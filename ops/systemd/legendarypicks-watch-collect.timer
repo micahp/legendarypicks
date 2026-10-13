@@ -1,0 +1,16 @@
+[Unit]
+Description=Collect verified Watch broadcasts
+
+[Timer]
+# Every 10 minutes.  A stream goes live on a schedule we do not control, so the
+# board is only as fresh as this cadence; 10 minutes is the longest a reader
+# would tolerate seeing an on-air game missing.  The job is bounded -- one
+# channel-page fetch per embeddable source, plus a few per live/upcoming
+# candidate -- so the cost per tick is a handful of youtube.com GETs, no ESPN
+# budget, no database.
+OnCalendar=*-*-* *:0/10:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

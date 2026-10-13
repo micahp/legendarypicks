@@ -9,10 +9,20 @@ title policy, and is embeddable before it can publish a Watch card.
 
 from __future__ import annotations
 
+import json
+import os
 from typing import Any, Mapping
 
 
 REGISTRY_VERSION = "watch-source-v1"
+
+# The bounded collector (``backend/watch_collect.py``) writes one published
+# snapshot here; this module only READS it.  Same division as swing_board and
+# set_watch: the writer owns the network, the router owns the destination file.
+MAX_SNAPSHOT_BYTES = 512 * 1024
+
+# Display order: what is on air now, then what is next, then the ended seed.
+_BROADCAST_RANK = {"live": 0, "upcoming": 1, "ended": 2}
 
 # `availability` is deliberately an enum, not a boolean.  A source that is
 # free only for some events must never be rendered as generally free.
@@ -161,11 +171,36 @@ def public_sources() -> dict[str, Any]:
 
 
 def public_broadcasts() -> dict[str, Any]:
-    """Concrete embeds already cleared for display, newest verification first."""
+    """Concrete embeds already cleared for display, newest verification first.
+
+    Reads the collector's published snapshot when one exists and falls back to
+    the hand-verified seed otherwise, so the page proves the player works before
+    the first collection tick.  A snapshot that is missing, oversized, or
+    malformed is treated as absent -- the seed is returned rather than a broken
+    board, and no unverified video is ever substituted.
+    """
     validate_registry()
     validate_broadcasts()
+
+    collected = _read_snapshot()
+    if collected:
+        rows = sorted(
+            collected,
+            key=lambda r: (_BROADCAST_RANK.get(str(r.get("status")), 9), str(r.get("id") or "")),
+        )
+        return {
+            "schemaVersion": "watch-broadcast-v1",
+            "source": "collector",
+            "broadcasts": rows,
+            "publicationRule": (
+                "Every listed broadcast is an official, free, concrete YouTube video that passed an "
+                "embed check. Status is the last verified state, not a prediction."
+            ),
+        }
+
     return {
         "schemaVersion": "watch-broadcast-v1",
+        "source": "seed",
         "broadcasts": [
             {
                 "id": row["id"],
@@ -183,3 +218,27 @@ def public_broadcasts() -> dict[str, Any]:
             "embed check. Status is the last verified state, not a prediction."
         ),
     }
+
+
+def _snapshot_path() -> str:
+    return os.environ.get("LP_WATCH_SNAPSHOT") or os.path.abspath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "watch_broadcasts.json")
+    )
+
+
+def _read_snapshot() -> list[dict[str, Any]]:
+    """The collector's broadcasts, or [] when the snapshot is absent or unusable."""
+    path = _snapshot_path()
+    try:
+        if os.path.getsize(path) > MAX_SNAPSHOT_BYTES:
+            return []
+        with open(path) as fh:
+            payload = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(payload, dict) or not isinstance(payload.get("broadcasts"), list):
+        return []
+    return [
+        row for row in payload["broadcasts"]
+        if isinstance(row, dict) and row.get("videoId") and row.get("status") in _BROADCAST_STATUS
+    ]

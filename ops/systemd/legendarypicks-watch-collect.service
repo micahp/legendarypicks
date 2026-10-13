@@ -1,0 +1,15 @@
+[Unit]
+Description=Collect verified Watch broadcasts from the audited source registry
+After=network-online.target
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks/backend
+Nice=10
+# Writes backend/data/watch_broadcasts.json, which /api/watch/broadcasts serves.
+# DEV database is not touched: the collector owns a file, not a table.
+Environment=LP_WATCH_SNAPSHOT=/root/legendarypicks/backend/data/watch_broadcasts.json
+ExecStart=/usr/bin/python3 /root/legendarypicks/backend/watch_collect.py
+TimeoutStartSec=600

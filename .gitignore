@@ -169,6 +169,8 @@ backend/data/swing_board.json
 backend/data/upcoming_board.json
 backend/data/set_watch.json
 backend/data/parlay_board.json
+# Watch broadcasts are a collected snapshot too: regenerated on a cron.
+backend/data/watch_broadcasts.json
 
 # radio_blackout_check.py output (rewritten every 5 minutes)
 backend/data/radio-blackouts.json*

@@ -12,8 +12,20 @@ performing upstream network work.
 
 ## Publication contract
 
-A future scheduled collector may publish a concrete Watch card only when all
-of these are true:
+The collector is `backend/watch_collect.py` (bounded scheduled job).  It reads
+this registry, runs the publication checks, and atomically writes one published
+snapshot to `backend/data/watch_broadcasts.json`, which `/api/watch/broadcasts`
+serves.  The registry module only reads that file; it never performs network
+work.
+
+## What the collector publishes
+
+Only `youtube_embed` rows are collected.  An `external_free` row (FIFA+) is a
+link-out destination and is skipped, never rendered as an iframe.  An
+`event_specific` row (FIBA) is not free by default, so each of its events must
+additionally clear the per-event free check before it can be published.
+
+A card is published only when all of these are true:
 
 1. The registry names the official publisher and evidence for that source.
 2. The exact video/event is live or upcoming, rather than a VOD, draw, press
@@ -49,3 +61,17 @@ it must not substitute a random or stale channel video.
 The next implementation slice is a bounded scheduled collector that reads this
 registry, writes an atomic published snapshot, and exposes only validated
 concrete events to `/api/watch`.
+
+**Status 2026-10-13: implemented.**  `backend/watch_collect.py` discovers
+live/upcoming videos on each embeddable source's official channel, runs the
+title, ownership, embed, and per-event-free gates, and atomically writes
+`backend/data/watch_broadcasts.json`.  `/api/watch/broadcasts` serves the
+snapshot when present and falls back to the hand-verified seed otherwise, so the
+page proves the player works before the first tick.  A discovery failure carries
+the source's last verified entries forward with their original `checkedAt` and
+records the failure in `errors`; it never substitutes a different video.
+`backend/test_watch_collect.py` covers every gate without network.
+
+Remaining work: install a timer (`ops/systemd/legendarypicks-watch-collect.*`)
+and decide whether `event_specific` sources should be promoted to auto-publish
+once their watch-notice check is automated.
