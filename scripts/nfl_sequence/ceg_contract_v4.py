@@ -3,11 +3,12 @@
 The exact before-state and legal dead-ball spot are authoritative. The V2
 payload is validated against its own integer statistical projection only;
 it is never used to decide downs, first downs, turnovers, or points.
-This slice intentionally excludes live fouls, kick and loose-ball rulings.
+The extended envelope retains validated V2/V3 statistical and role facts separately from exact legal placement.
 """
 from dataclasses import dataclass, fields
 import math
 import ceg_contract as v2
+import ceg_contract_v3 as v3
 import reducer
 
 VERSION = 'ceg-play-4-exact-scrimmage'
@@ -67,7 +68,8 @@ def validate(state, play):
     if play.fumble or play.kick is not None or play.event not in (
             'run', 'scramble', 'pass_complete', 'pass_incomplete', 'sack', 'kneel', 'spike', 'no_play'):
         raise ValueError('exact_scrimmage_event_not_supported')
-    if play.penalty is not None and play.penalty.phase != 'pre_snap':
+    if play.penalty is not None and play.penalty.phase == 'live_ball' and (
+            len(play.penalty.fouls) != 1 or play.penalty.fouls[0].penalty_type != 'defensive_pass_interference'):
         raise ValueError('exact_scrimmage_live_penalty_not_supported')
     if play.possession is not None and (play.possession.team != 'offense' or play.possession.how != 'kept'):
         raise ValueError('exact_scrimmage_possession_change_not_supported')
@@ -94,3 +96,122 @@ def validate(state, play):
         raise ValueError('exact_scrimmage_incomplete_moves_ball')
     if play.event == 'sack' and ruling.dead_ball_yardline_100 < before.yardline_100:
         raise ValueError('exact_scrimmage_sack_gains_legal_yards')
+
+
+EXTENDED_VERSION = 'ceg-play-4-exact-extended'
+
+
+@dataclass(frozen=True)
+class ExactExtendedV4(v3.GeneratedPlayV3):
+    """Typed exact legal placement plus the frozen statistical/role shell.
+
+    All legal spots are in the snap offense/kicking team's frame except the
+    awarded restart, which is in the final possessing team's own frame.
+    """
+    base_contract: str = ''
+    legal_before: reducer.PossessionState = None
+    legal_dead_ball_yardline_100: float = None
+    legal_restart_yardline_100: float = None
+
+
+def projected_state(state):
+    before = reducer.PossessionState.from_mapping(state)
+    y = statistical_spot(before.yardline_100)
+    t = min(y, max(1, math.floor(before.to_go + .5)))
+    return {**state, 'yl': y, 'togo': t}
+
+
+def exact_field_spot(x, direction):
+    if type(x) not in (int,float) or not math.isfinite(x) or not -10 <= x <= 110:
+        raise ValueError('exact_extended_geometry_invalid')
+    if type(direction) is not int or direction not in (-1,1):
+        raise ValueError('exact_extended_direction_invalid')
+    return min(100, max(0, 100-x if direction == 1 else x))
+
+
+def base_record(play):
+    cls = {v2.CONTRACT_V2_VERSION:v2.GeneratedPlayV2,
+           v3.CONTRACT_V3_VERSION:v3.GeneratedPlayV3}.get(play.base_contract)
+    if cls is None:
+        raise ValueError('exact_extended_base_contract_invalid')
+    values = {f.name:getattr(play,f.name) for f in fields(cls)}
+    values['contract'] = play.base_contract
+    return cls(**values)
+
+
+def from_extended(base, before, dead, restart=None):
+    if type(base) not in (v2.GeneratedPlayV2,v3.GeneratedPlayV3):
+        raise ValueError('exact_extended_base_invalid')
+    values = {f.name:getattr(base,f.name) for f in fields(v2.GeneratedPlayV2)}
+    values['contract'] = EXTENDED_VERSION
+    play = ExactExtendedV4(**values, turnover_chain=getattr(base,'turnover_chain',None),
+                           base_contract=base.contract, legal_before=before,
+                           legal_dead_ball_yardline_100=dead, legal_restart_yardline_100=restart)
+    validate_extended(before.as_mapping(),play)
+    return play
+
+
+def validate_extended(state, play):
+    if not isinstance(play,ExactExtendedV4) or play.contract != EXTENDED_VERSION:
+        raise ValueError('exact_extended_contract_mismatch')
+    before = reducer.PossessionState.from_mapping(state)
+    if before != play.legal_before:
+        raise ValueError('exact_extended_before_mismatch')
+    base = base_record(play)
+    projected = projected_state(state)
+    if isinstance(base,v3.GeneratedPlayV3):
+        v3.validate_v3(projected,base)
+    else:
+        v2.validate_v2(projected,base)
+    dead = play.legal_dead_ball_yardline_100
+    restart = play.legal_restart_yardline_100
+    if restart is not None and (type(restart) not in (int,float) or not math.isfinite(restart) or not 0 < restart < 100):
+        raise ValueError('exact_extended_restart_invalid')
+    if base.kick is not None:
+        k = base.kick
+        if k.kick_spot.yardline_100 != projected['yl']:
+            raise ValueError('exact_extended_kick_start_mismatch')
+        if k.result in ('made','period_expired'):
+            if dead is not None or restart is not None:
+                raise ValueError('exact_extended_kick_terminal_has_placement')
+            return base
+        if k.result == 'missed':
+            if dead is not None or restart != min(80,100-min(99,before.yardline_100+7)):
+                raise ValueError('exact_extended_missed_restart_mismatch')
+            return base
+        expected = v3._in_frame(k.dead_ball_spot,'kicking_team')
+        if k.result == 'touchback' or (k.result=='muff' and k.receiving_restart_spot is not None):
+            if restart != v3.touchback_restart_yardline_100(k):
+                raise ValueError('exact_extended_touchback_restart_mismatch')
+        elif k.kickoff_oob is not None:
+            option=k.kickoff_oob
+            expected_restart = (100-before.yardline_100+option.distance_yards
+                                if option.choice=='at_distance_from_kick' else 100-dead)
+            if restart != expected_restart:
+                raise ValueError('exact_extended_oob_restart_mismatch')
+        elif restart is not None:
+            raise ValueError('exact_extended_unexpected_kick_restart')
+    else:
+        if not base.fumble and base.event != 'interception':
+            raise ValueError('exact_extended_not_a_possession_event')
+        if base.penalty is not None:
+            raise ValueError('exact_extended_combined_penalty_not_supported')
+        if getattr(base,'turnover_chain',None) is not None:
+            expected=v3._in_frame(base.turnover_chain.dead_ball_spot,'offense')
+        else:
+            expected=base.possession.dead_ball_yardline_100
+        if base.possession.touchback:
+            if restart != base.possession.next_yardline_100:
+                raise ValueError('exact_extended_turnover_touchback_restart_mismatch')
+        elif restart is not None:
+            raise ValueError('exact_extended_unexpected_turnover_restart')
+    if statistical_spot(dead) != expected:
+        raise ValueError('exact_extended_dead_ball_projection_mismatch')
+    if base.scoring is not None:
+        role=base.scoring.team
+        scoring_y = 0 if role in ('offense','kicking_team') else 100
+        if dead != scoring_y or restart is not None:
+            raise ValueError('exact_extended_scoring_geometry_mismatch')
+    elif dead in (0,100) and restart is None:
+        raise ValueError('exact_extended_goal_line_without_ruling')
+    return base

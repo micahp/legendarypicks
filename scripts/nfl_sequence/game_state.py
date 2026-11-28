@@ -1869,7 +1869,9 @@ class _Game:
                 self._mark_two_minute_warning(plays[-1])
                 if self.execution_source is not None:
                     receiving_spot = plays[-1]['outcome'].get('field_goal_restart_yardline_100')
-                    if type(receiving_spot) is not int or not 1 <= receiving_spot <= 99:
+                    exact = getattr(self.execution_source,'exact_legal_placement',False)
+                    if (type(receiving_spot) not in ((int,float) if exact else (int,))
+                            or not math.isfinite(receiving_spot) or not 0 < receiving_spot < 100):
                         self.block('autonomous_missed_field_goal_ceg_play_3_restart_missing')
                         return
                     transition = {'status': 'rule_spot_no_return',

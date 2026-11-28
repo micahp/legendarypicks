@@ -10,7 +10,8 @@ VERSION = 'ceg-play-4-exact-scrimmage'
 
 
 def is_exact(play):
-    return (play.get('autonomous_execution', {}).get('ceg_event', {}).get('contract') == VERSION)
+    return (play.get('autonomous_execution', {}).get('ceg_event', {}).get('contract')
+            in (VERSION,'ceg-play-4-exact-extended'))
 
 
 def check(play):
@@ -25,6 +26,8 @@ def check(play):
             and type(d) is int and 1 <= d <= 4, 'illegal_snap')
     require(ev['legal_before'] == {'offense': b['offense_team'], 'defense': b['defense_team'],
             'yardline_100': y, 'to_go': t, 'down': d}, 'before_mismatch')
+    if ev['contract'] != VERSION:
+        return check_extended(play,require)
     ruling = ev['legal_ruling']
     require(isinstance(ruling, dict) and ev['event'] != 'no_play', 'unsupported_no_play')
     end, kind = ruling['dead_ball_yardline_100'], ruling['kind']
@@ -33,7 +36,12 @@ def check(play):
     direction = play['field']['before']['dir']
     require(direction in (-1, 1), 'invalid_direction')
     x = raw['final_ball_spot']['x_yards']
-    require(abs(end - (100 - x if direction == 1 else x)) <= .003, 'raw_spot_mismatch')
+    penalty=ev.get('penalty')
+    accepted_dpi=bool(penalty and penalty.get('disposition')=='accepted')
+    if penalty and raw['event']=='incomplete':
+        require(end==y,'incomplete_foul_play_moves_ball')
+    else:
+        require(abs(end - (100 - x if direction == 1 else x)) <= .003, 'raw_spot_mismatch')
     require((kind == 'touchdown' and end == 0 and raw['event'] == 'touchdown')
             or (kind == 'safety' and end == 100 and raw['event'] == 'safety')
             or (kind == 'down' and 0 < end < 100 and raw['event'] in
@@ -46,7 +54,12 @@ def check(play):
     offense, defense = b['offense_team'], b['defense_team']
     terminal = None
     first = False
-    if kind != 'down':
+    if accepted_dpi:
+        foul=penalty['fouls'][0]['foul_spot']
+        require(0<=foul<=y,'dpi_spot_invalid')
+        ny= (1 if y>=2 else y/2) if foul==0 else foul
+        nd,nt,first=1,min(10,ny),True
+    elif kind != 'down':
         terminal = kind
         nd = nt = ny = None
     elif end <= y - t:
@@ -60,7 +73,7 @@ def check(play):
     else:
         nd, nt, ny = d + 1, end - (y - t), end
     require(o['live_play_terminal'] == terminal, 'terminal_mismatch')
-    require(bool(o['touchdown']) == (kind == 'touchdown') and bool(o['safety']) == (kind == 'safety')
+    require(bool(o['touchdown']) == (terminal == 'touchdown') and bool(o['safety']) == (terminal == 'safety')
             and bool(o['turnover_on_downs']) == (terminal == 'turnover_on_downs')
             and bool(o.get('first_down')) == first, 'flags_mismatch')
     require(o['dead_ball_position'] == {'offense': offense, 'defense': defense,
@@ -70,3 +83,51 @@ def check(play):
         nd = nt = ny = None
     require((a['offense_team'], a['defense_team'], a['down'], a['yards_to_go'], a['yardline_100'])
             == (offense, defense, nd, nt, ny), 'after_mismatch')
+
+
+def check_extended(play,require):
+    """Exact placement reconciliation; independent of the production reducer."""
+    ev=play['autonomous_execution']['ceg_event']
+    b,a,o=play['state_before'],play['state_after'],play['outcome']
+    dead,restart=ev['legal_dead_ball_yardline_100'],ev['legal_restart_yardline_100']
+    kick=ev.get('kick')
+    raw=play['autonomous_execution']['result']['result']
+    offense,defense=b['offense_team'],b['defense_team']
+    terminal=o['live_play_terminal']
+    if kick and kick['result']=='missed':
+        require(restart==min(80,100-min(99,b['yardline_100']+7)) and o['field_goal_restart_yardline_100']==restart,'miss_restart')
+    elif dead is not None:
+        if kick:
+            if kick['result']!='touchback' and not (kick['result']=='muff' and kick.get('receiving_restart_spot')):
+                require(abs(dead-(100-raw['dead_ball_at']['x']))<=.003,'kick_raw_spot')
+            role=kick['possession_after']
+            retained=kick['result']=='blocked' and role=='kicking_team'
+        else:
+            direction=play['field']['before']['dir']
+            x=(raw['fumble']['dead_ball_spot']['x'] if raw.get('fumble') else raw['final_ball_spot']['x_yards'])
+            require(abs(dead-min(100,max(0,100-x if direction==1 else x)))<=.003,'turnover_raw_spot')
+            chain=ev.get('turnover_chain')
+            role=chain['final_possession_team'] if chain else ev['possession']['team']
+            retained=ev['fumble'] and role=='offense' and not chain
+        if ev.get('scoring'):
+            require(terminal==ev['scoring']['kind'] and o['dead_ball_position']['yl'] is None,'score_terminal')
+            return
+        if retained:
+            y,t,d=b['yardline_100'],b['yards_to_go'],b['down']
+            if dead<=y-t:
+                ny,nd,nt=dead,1,min(10,dead)
+            elif d==4:
+                offense,defense=defense,offense
+                ny,nd=100-dead,1
+                nt=min(10,ny)
+                require(terminal=='turnover_on_downs','retained_turnover_terminal')
+            else:
+                ny,nd,nt=dead,d+1,dead-(y-t)
+        else:
+            same=role in ('offense','kicking_team')
+            if not same: offense,defense=defense,offense
+            ny=restart if restart is not None else dead if same else 100-dead
+            nd,nt=1,min(10,ny)
+        require(o['dead_ball_position']=={'offense':offense,'defense':defense,'down':nd,'togo':nt,'yl':ny},'extended_dead_ball_position')
+        if not o.get('clock_only_terminal'):
+            require((a['offense_team'],a['defense_team'],a['down'],a['yards_to_go'],a['yardline_100'])==(offense,defense,nd,nt,ny),'extended_after')

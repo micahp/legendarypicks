@@ -357,7 +357,7 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
         sampled_yards = None if event in KICK_EVENTS else int(row['yards_gained'])
         yards = 0 if sampled_yards is None else sampled_yards
         yardage_boundary_adjustment = None
-        if sampled_yards is not None and not isinstance(typed_event_record, ceg_contract_v4.ExactScrimmageV4):
+        if sampled_yards is not None and not isinstance(typed_event_record, (ceg_contract_v4.ExactScrimmageV4,ceg_contract_v4.ExactExtendedV4)):
             yards, yardage_boundary_adjustment = _credit_field_boundary_yards(event, sampled_yards, st['yl'])
             if event_source is not None and yardage_boundary_adjustment is not None:
                 yardage_boundary_adjustment['generated_yards_gained'] = yardage_boundary_adjustment.pop('sampled_yards_gained')

@@ -493,7 +493,9 @@ class AutonomousGameExecution:
 
     def apply_event(self, state, event_record):
         try:
-            if isinstance(event_record, ceg_contract_v3.GeneratedPlayV3):
+            if isinstance(event_record, ceg_contract_v4.ExactExtendedV4):
+                applied = event_expansion_rules.apply_exact_extended(state,event_record,switches=self.event_switches)
+            elif isinstance(event_record, ceg_contract_v3.GeneratedPlayV3):
                 applied = event_expansion_rules.apply_v3_play(
                     state, event_record, switches=self.event_switches)
             else:
@@ -548,7 +550,8 @@ class AutonomousGameExecution:
         kick_distance = yl + 17
         if kick_distance <= 65:
             p_make = _sigmoid((62 - kick_distance) * 0.16 + 0.45)
-            missed_start = max(80, int(_clamp(round(100 - yl - 7), 1, 99)))
+            missed_start = (game_state.missed_field_goal_spot(game_state.kick_spot_yardline_100(yl))
+                            if getattr(self,'exact_legal_placement',False) else max(80,int(_clamp(round(100-yl-7),1,99))))
             candidates['field_goal'] = p_make * 3 - (1 - p_make) * expected_points(missed_start)
 
         quality = self.coaching_quality(side, 'fourth_down')
@@ -584,9 +587,6 @@ class AutonomousGameExecution:
         decision_note = None
         family = None
         selected = 'scrimmage'
-        if state['down'] == 4 and getattr(self, 'exact_legal_placement', False):
-            # The kick paths and fourth-down policy are not migrated. Never round or force a choice.
-            raise ValueError('exact_legal_placement_fourth_down_policy_not_migrated')
         if state['down'] == 4:
             selected, fourth_down = self._select_fourth_down(state, side, self.play_index)
             decision_note = {'coaching_decision': fourth_down}
@@ -685,22 +685,36 @@ class AutonomousGameExecution:
             gain = 0
         exact_before = exact_ruling = None
         if getattr(self, 'exact_legal_placement', False):
-            if interception is not None or fumble is not None or pass_interference is not None:
-                raise ValueError('exact_legal_placement_loose_ball_or_live_foul_not_migrated')
             exact_before = reducer.PossessionState.from_mapping(state)
-            exact_ruling = ceg_contract_v4.ruling_from_engine(exact_before, final_x, direction, reason, event)
-            gain = (ceg_contract_v4.statistical_spot(exact_before.yardline_100)
-                    - ceg_contract_v4.statistical_spot(exact_ruling.dead_ball_yardline_100))
+            if interception is None and fumble is None:
+                # A DPI-whistled incomplete pass returns to the previous spot;
+                # the foul's actual location is separately recorded.
+                exact_ruling = ceg_contract_v4.ruling_from_engine(
+                    exact_before, los_x if pass_interference and event=='pass_incomplete' else final_x,
+                    direction, reason, event)
+                gain = (ceg_contract_v4.statistical_spot(exact_before.yardline_100)
+                        - ceg_contract_v4.statistical_spot(exact_ruling.dead_ball_yardline_100))
+            else:
+                stat_end = (fumble['fumble_spot']['x'] if fumble is not None else interception['at']['x'])
+                gain = (0 if interception is not None and fumble is not None else
+                        ceg_contract_v4.statistical_spot(exact_before.yardline_100)
+                        - _physical_stat_spot(stat_end,direction))
         spot = None
         penalty_decision = (self._decide_pass_interference(call, result, state, direction,
                             pass_interference, context['play_index']) if pass_interference else None)
         event_record = self._ceg_play(call, result, event, gain, state, direction, los_x,
                                       final_x, reason, interception, caught, thrown, pass_interference,
                                       penalty_decision)
-        if exact_before is not None:
-            event_record = ceg_contract_v4.from_base(event_record, exact_before, exact_ruling)
         if interception is not None and fumble is not None:
             event_record = self._ceg_play_v3_turnover_chain(event_record, result, interception, direction)
+        if exact_before is not None:
+            if exact_ruling is not None:
+                event_record = ceg_contract_v4.from_base(event_record, exact_before, exact_ruling)
+            else:
+                dead_x = fumble['dead_ball_spot']['x'] if fumble is not None else final_x
+                dead = ceg_contract_v4.exact_field_spot(dead_x,direction)
+                restart = event_record.possession.next_yardline_100 if event_record.possession.touchback else None
+                event_record = ceg_contract_v4.from_extended(event_record,exact_before,dead,restart)
         if event == 'interception':
             receiving_yl = final_x if direction == 1 else 100 - final_x
             spot = int(round(receiving_yl))
@@ -830,7 +844,8 @@ class AutonomousGameExecution:
 
     def _decide_pass_interference(self, call, result, state, direction, pass_interference, play_index):
         spot_x = pass_interference['spot']['x']
-        foul_spot = _pass_interference_foul_spot_yardline100(spot_x, direction)
+        foul_spot = (ceg_contract_v4.exact_field_spot(spot_x,direction) if getattr(self,'exact_legal_placement',False)
+                     else _pass_interference_foul_spot_yardline100(spot_x,direction))
         accepted_y = 1 if foul_spot == 0 else foul_spot
         def expected_points(yards_to_goal):
             return max(0.0, 5.5 - 0.072 * _clamp(yards_to_goal, 0, 100))
@@ -1022,8 +1037,7 @@ class AutonomousGameExecution:
             draw_ids=(str(call['seed']),))
         penalty = None
         if pass_interference is not None:
-            foul_spot = _pass_interference_foul_spot_yardline100(
-                pass_interference['spot']['x'], direction)
+            foul_spot = penalty_decision['foul_spot_yardline_100']
             penalty = ceg_contract.PenaltyV2(
                 phase='live_ball',
                 fouls=(ceg_contract.PenaltyFoulV2(
@@ -1204,7 +1218,7 @@ class AutonomousGameExecution:
         return call, player_rows, provenance
 
     def _execute_live_special_teams(self, kind, kicking_team, receiving_team, yardline_100,
-                                    play_index, row=None, free_kick_kind=None):
+                                    play_index, row=None, free_kick_kind=None, state=None):
         kicking_side = (kicking_team if kicking_team in self.team_by_side else
                         next((side for side, team in self.team_by_side.items() if team == kicking_team), None))
         receiving_side = (receiving_team if receiving_team in self.team_by_side else
@@ -1216,11 +1230,15 @@ class AutonomousGameExecution:
         # GridIron's field-goal input yardline is the line of scrimmage. The
         # rules restart is measured from the holder's spot, seven yards behind
         # the line, where the live executor places the ball for the kick.
-        kick_spot_yardline = (game_state.kick_spot_yardline_100(int(yardline_100))
-                              if kind == 'field_goal' else int(yardline_100))
+        exact = getattr(self,'exact_legal_placement',False)
+        projected_y = ceg_contract_v4.statistical_spot(yardline_100) if exact else int(yardline_100)
+        kick_spot_yardline = (game_state.kick_spot_yardline_100(projected_y)
+                              if kind == 'field_goal' else projected_y)
         try:
             call, player_rows, rating_provenance = self._special_teams_call(
                 kind, kicking_club, receiving_club, yardline_100, play_index)
+            if exact:
+                call['legal_placement_version']='exact-legal-placement-v1'
             result, timing = self.session.special_teams(call)
         except (OSError, TypeError, ValueError) as exc:
             return {'blocker': str(exc)}
@@ -1444,7 +1462,7 @@ class AutonomousGameExecution:
             kind=kick_kind, kicking_team=kicking_side, receiving_team=receiving_side,
             # The contract's pre-kick state spot is the LOS. Miss enforcement
             # separately derives the actual holder spot from that LOS.
-            kick_spot=ceg_contract_v3.FieldSpotV3(int(yardline_100), 'kicking_team'),
+            kick_spot=ceg_contract_v3.FieldSpotV3(projected_y, 'kicking_team'),
             distance_yards=(int(facts['distance_yards']) if type(facts.get('distance_yards')) in (int, float)
                             and math.isfinite(facts['distance_yards']) else None),
             result=result_name, possession_after=possession_after,
@@ -1482,6 +1500,23 @@ class AutonomousGameExecution:
             fumble=(result_name == 'muff'), scoring=scoring, kick=kick, players=roles,
             probabilities=({'fair_catch': True} if result_name == 'fair_catch' else {}),
             turnover_chain=None)
+        if exact:
+            before = (reducer.PossessionState.from_mapping(state) if state is not None else
+                      reducer.new_series(kicking_side,receiving_side,yardline_100))
+            legal_dead = legal_restart = None
+            if result_name == 'missed':
+                legal_restart=game_state.missed_field_goal_spot(game_state.kick_spot_yardline_100(yardline_100))
+            elif result_name not in ('made','period_expired'):
+                if result_name == 'touchback' or (result_name=='muff' and restart_spot is not None):
+                    legal_dead=0
+                    legal_restart=ceg_contract_v3.touchback_restart_yardline_100(kick)
+                else:
+                    raw=facts.get('dead_ball_at') or {}
+                    legal_dead=ceg_contract_v4.exact_field_spot(raw.get('x'),1)
+                    if kickoff_oob is not None:
+                        legal_restart=(100-yardline_100+kickoff_oob.distance_yards
+                                       if kickoff_oob.choice=='at_distance_from_kick' else 100-legal_dead)
+            event_record=ceg_contract_v4.from_extended(event_record,before,legal_dead,legal_restart)
         participants = {'attribution': 'autonomous_execution',
                         'punter_id': call['lineups']['kicking'].get('punter') if kind == 'punt' else None,
                         'kicker_id': call['lineups']['kicking'].get('kicker') if kind != 'punt' else None,
@@ -1548,10 +1583,10 @@ class AutonomousGameExecution:
     def special_teams(self, event, state, row, _runoff, _spot, rng):
         if event == 'punt':
             return self._execute_live_special_teams('punt', state['offense'], state['defense'], state['yl'],
-                                                    row['play_id'], row)
+                                                    row['play_id'], row, state=state)
         if event == 'field_goal_attempt':
             return self._execute_live_special_teams('field_goal', state['offense'], state['defense'], state['yl'],
-                                                    row['play_id'], row)
+                                                    row['play_id'], row, state=state)
         return {'blocker': 'autonomous_special_teams_event_unsupported:' + str(event)}
     def _player_rating(self, player_id, name):
         path = self._rating_profile_path()

@@ -949,3 +949,45 @@ def _apply_v3_kick(state, play, switches):
         return AppliedEvent(_v3_next_state(state, next_offense, final_yard, 'kick_v3'), 'punt', flags)
     return AppliedEvent(_v3_next_state(state, next_offense, final_yard, 'kick_v3'),
                         'turnover' if next_offense != state['offense'] else 'kickoff', flags)
+
+
+def apply_exact_extended(state, play, switches=EXPANDED_DEFAULT):
+    """Use the established role/rule classifiers; exact placements own reduction.
+
+    Legacy projected transitions are used only to validate the frozen shell and
+    carry statistical attribution. No projected down/spot is committed.
+    """
+    base=contract_v4.validate_extended(state,play)
+    shadow=contract_v4.projected_state(state)
+    legacy=(apply_v3_play(shadow,base,switches) if isinstance(base,contract_v3.GeneratedPlayV3)
+            else apply_scrimmage_play(shadow,base,switches))
+    before=reducer.PossessionState.from_mapping(state)
+    dead=play.legal_dead_ball_yardline_100
+    restart=play.legal_restart_yardline_100
+    flags=dict(legacy.flags)
+    if base.kick is not None and base.kick.result == 'missed':
+        flags['field_goal_restart_yardline_100']=restart
+        return AppliedEvent(None,'field_goal_attempt',flags)
+    if base.scoring is not None or (base.kick is not None and base.kick.result=='period_expired'):
+        return AppliedEvent(None,legacy.terminal,flags,legacy.scoring_team)
+    if base.kick is not None:
+        role=base.kick.possession_after
+        retained_down=base.kick.result=='blocked' and role=='kicking_team'
+        if base.kick.kickoff_oob is not None:
+            flags['kickoff_out_of_bounds_enforcement']={
+                **flags['kickoff_out_of_bounds_enforcement'],'restart_yardline_100':restart}
+    else:
+        role=(base.turnover_chain.final_possession_team if getattr(base,'turnover_chain',None)
+              else base.possession.team)
+        retained_down=base.fumble and role=='offense' and getattr(base,'turnover_chain',None) is None
+    if retained_down:
+        after,terminal,legal_flags=reducer.reduce_scrimmage_ruling(before,reducer.ScrimmageRuling(dead))
+        changed=terminal=='turnover_on_downs'
+        flags.update(turnover=changed,turnover_on_downs=changed,possession_change=changed,
+                     first_down=not changed and after.down==1)
+        return AppliedEvent(after.as_mapping(),terminal,flags)
+    same=role in ('offense','kicking_team')
+    offense,defense=(before.offense,before.defense) if same else (before.defense,before.offense)
+    spot=restart if restart is not None else dead if same else 100-dead
+    after=reducer.new_series(offense,defense,spot)
+    return AppliedEvent(after.as_mapping(),legacy.terminal,flags,legacy.scoring_team)
