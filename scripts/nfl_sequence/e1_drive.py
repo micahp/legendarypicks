@@ -29,7 +29,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import e0_single_play as e0  # noqa: E402
 import holdout  # noqa: E402
-import reducer  # noqa: E402  the shared reducer
+import reducer  # noqa: E402
+import game_lifecycle as lifecycle  # noqa: E402  the shared reducer
 import ceg_contract_v4  # noqa: E402
 import exact_scrimmage_check  # noqa: E402
 import field_goal_feasibility as fg_feasibility  # noqa: E402
@@ -209,7 +210,8 @@ def _credit_field_boundary_yards(event, sampled_yards, yardline):
 
 def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, partial=None, sampling_policy=None,
              score_diff=None, play_index_start=1, drive_index=1, paired_random_streams=None, sampling_guard=None,
-             timeouts=None, execution_observer=None, event_source=None, event_applier=None):
+             timeouts=None, execution_observer=None, event_source=None, event_applier=None,
+             lifecycle_exact=False, warned_quarters=()):
     """`clock` is an optional research clock (clock_d.BoundaryClock). None keeps the E2 runoff from the pool.
     `partial`, when given, receives the plays made before a block, so a blocked drive keeps its evidence.
     `sampling_policy`, when given, samples events and source plays using the current simulated teams' context.
@@ -233,6 +235,8 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
     st = {'quarter': start_quarter, 'offense': start_offense, 'defense': start_defense, 'down': start['down'],
           'togo': start['togo'], 'yl': start['yl'], 'clock': start['clock']}
     plays, terminal = [], None
+    warned=set(warned_quarters)
+    untimed=False
     def halt(reason):
         if partial is not None:
             partial.extend(plays)
@@ -478,6 +482,30 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
         elif period_expired:
             # The sampled source outcome says this kick ends the period. Use this simulated state's exact remaining clock.
             runoff = st['clock']
+        # Exact candidate consumes timing facts before generating the next snap.
+        # Legacy sampled and autonomous control paths retain their prior timing.
+        clock_ruling=None
+        if lifecycle_exact:
+            no_play=event=='no_play'
+            live=0 if no_play else row.get('live_elapsed_seconds')
+            if no_play:
+                runoff=0
+            p=penalty_detail or {}
+            accepted_dpi=bool(p.get('accepted') and p.get('penalty_type')=='defensive_pass_interference' and not p.get('play_counts'))
+            stopped=bool(no_play or p.get('accepted') or (timeout_record or {}).get('caller_team') or
+                event=='pass_incomplete' or play_terminal is not None or
+                (row.get('out_of_bounds') and ((st['quarter']==2 and st['clock']<=120) or
+                   (st['quarter'] in (4,5) and st['clock']<=300))))
+            try:
+                clock_ruling=lifecycle.down_clock(st['quarter'],st['clock'],play_terminal,runoff,
+                    live_seconds=live,warning_taken=st['quarter'] in warned,untimed=untimed,
+                    extend=accepted_dpi,no_play=no_play,stopped=stopped)
+            except ValueError as exc:
+                return halt('exact_lifecycle_clock:'+str(exc))
+            if clock_ruling.warning:
+                warned.add(st['quarter'])
+            untimed=clock_ruling.untimed
+            runoff=clock_ruling.runoff
         clock_raw = st['clock'] - runoff
         if execution_observer is not None:
             execution_observer('apply_clock', {'play_index': play_index, 'runoff_seconds': runoff})
@@ -487,7 +515,7 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
         # The clock runs out on this play. A play that also hands the ball over still ends at the expiry. In Q1 or Q3 the quarter
         # changes on it and the other team starts the next quarter. In Q2 or Q4 the half or the game ends, and no possession
         # carries over: the next snap is the half-start kickoff.
-        clock_expired = clock_after == 0 and play_terminal in (None,) + POSSESSION_TERMINALS
+        clock_expired = clock_after == 0 and play_terminal in (None,) + POSSESSION_TERMINALS and not untimed
         if clock_expired and st['quarter'] in FLIP_AFTER:
             quarter_change = True  # change of ends; the drive and series continue, no kickoff; a turnover here still ends the drive
         elif clock_expired and st['quarter'] == 2:
@@ -501,6 +529,12 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
         ended_by_clock_only = clock_expired and not quarter_change and play_terminal is None  # a possession change keeps its spot
         next_quarter = st['quarter'] + 1 if quarter_change else st['quarter']
         state_clock_after = QUARTER_LENGTH if quarter_change else clock_after
+        if clock_ruling is not None:
+            quarter_change=clock_ruling.changed_ends
+            terminal=clock_ruling.terminal
+            next_quarter=clock_ruling.quarter
+            state_clock_after=clock_ruling.clock
+            ended_by_clock_only=clock_ruling.expired and not quarter_change and play_terminal is None
         yl_after = after['yl']
         state_before = {'quarter': st['quarter'], 'clock_seconds': st['clock'], 'offense_team': st['offense'],
                         'defense_team': st['defense'], 'home_score': None, 'away_score': None, 'down': st['down'],
@@ -600,6 +634,12 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                       'after': {'dir': after_dir,
                                 'los': e0.los(after_dir, yl_after) if after_has_position else None}},
         }
+        if clock_ruling is not None:
+            play['outcome']['lifecycle_clock'] = {'version': lifecycle.VERSION, **vars(clock_ruling)}
+            if clock_ruling.warning:
+                play['outcome']['two_minute_warning']=True
+            play['state_before']['untimed_down']=bool(st.get('untimed_down',False))
+            play['state_after']['untimed_down']=clock_ruling.untimed
         if timeout_record is not None:
             play['outcome']['timeout_decision'] = timeout_record
         if kick_metadata:
@@ -622,6 +662,8 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
             return halt('blocked_kick_period_expired_next_possession_unresolved')
         st = {'quarter': next_quarter, 'offense': after['offense'], 'defense': after['defense'],
               'down': after['down'], 'togo': after['togo'], 'yl': yl_after, 'clock': state_clock_after}
+        if lifecycle_exact:
+            st['untimed_down']=untimed
     return plays, terminal
 
 

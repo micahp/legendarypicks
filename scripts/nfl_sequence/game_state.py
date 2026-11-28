@@ -56,6 +56,7 @@ from execution_evidence import compact_live_execution  # noqa: E402
 import game_stats  # noqa: E402
 import pre_event as pe  # noqa: E402
 import reducer  # noqa: E402
+import game_lifecycle as lifecycle  # noqa: E402
 import football_assertions  # noqa: E402
 import field_goal_feasibility as fg_feasibility  # noqa: E402
 from paired_random_streams import PairedRandomStreams  # noqa: E402
@@ -779,7 +780,7 @@ def _autonomous_execution_complete(drives, kickoff_events):
     for event in kickoff_events:
         if not _has_22_player_execution(event.get('execution')):
             return False
-        if (event.get('terminal') == 'touchdown'
+        if (event.get('terminal') == 'touchdown' and event.get('try_source')!='not_attempted_game_ends'
                 and not _has_22_player_execution((event.get('try') or {}).get('execution'))):
             return False
     for drive in drives:
@@ -827,6 +828,125 @@ class _Game:
         self.points = Counter()
         self.status = None
         self.blocker = None
+        self.exact_lifecycle=bool(getattr(execution_source,'exact_legal_placement',False))
+        if self.exact_lifecycle:
+            first=self.kickoffs[0]
+            self.lifecycle_phase='free_kick_pending'
+            self.lifecycle_restart=lifecycle.Restart('half_start',first['kicking_team'],first['receiving_team'])
+            self.lifecycle_try_team=None
+            self.lifecycle_series=None
+            self.lifecycle_clock_status='stopped'
+            self.lifecycle_directions=tuple(ledger.attacks_x100('A',q) for q in range(1,6))
+            self.lifecycle_ot_opportunities=()
+            self.lifecycle_ot_possessions=()
+            self.lifecycle_ot_receiver=None
+            self.lifecycle_transitions=[]
+
+    def _life(self):
+        return lifecycle.State(self.quarter,self.clock,self.lifecycle_phase,
+            tuple(self.points[t] for t in lifecycle.TEAMS),tuple(self.timeouts[t] for t in lifecycle.TEAMS),
+            self.lifecycle_series,self.lifecycle_restart,self.lifecycle_try_team,False,
+            self.lifecycle_clock_status,self.lifecycle_directions,self.lifecycle_ot_opportunities,
+            self.lifecycle_ot_possessions,self.lifecycle_ot_receiver)
+
+    def _install_life(self,state,reason):
+        # These are the existing game fields, not a parallel simulation.
+        self.quarter,self.clock=state.quarter,state.clock
+        self.points=Counter(dict(zip(lifecycle.TEAMS,state.scores)))
+        self.timeouts=dict(zip(lifecycle.TEAMS,state.timeouts))
+        self.lifecycle_phase,self.lifecycle_series=state.phase,state.series
+        self.lifecycle_restart,self.lifecycle_try_team=state.restart,state.try_team
+        self.lifecycle_clock_status=state.clock_status
+        self.lifecycle_directions=state.directions
+        self.lifecycle_ot_opportunities,self.lifecycle_ot_possessions=state.ot_opportunities,state.ot_possessions
+        self.lifecycle_ot_receiver=state.ot_receiver
+        if state.series is not None:
+            s=state.series
+            self.offense,self.defense,self.yl,self.down,self.togo=s.offense,s.defense,s.yardline_100,s.down,s.to_go
+        else:
+            self.yl=self.down=self.togo=None
+        if self.overtime is not None:
+            self.overtime['possessions']=list(state.ot_possessions)
+            self.overtime['opportunities']=list(state.ot_opportunities)
+        self.lifecycle_transitions.append({'reason':reason,'after':asdict(state)})
+        if state.phase=='final':
+            if state.quarter==5:
+                self._end_overtime(state.leader())
+            else:
+                self.status='complete_regulation'
+
+    def _exact_series(self,after):
+        state=self._life()
+        next_series=reducer.PossessionState.from_mapping(after)
+        self._install_life(lifecycle.start_series(state,next_series),'new_possession')
+
+    def _exact_dispatch(self):
+        # No live executor is allowed to invent the next obligation.
+        while self.status is None:
+            state=self._life()
+            if state.phase=='try_pending':
+                raise ValueError('lifecycle_try_must_be_resolved_before_dispatch')
+            if state.clock==0:
+                if state.quarter==2 and state.restart is not None:
+                    self.boundaries.append({'from_quarter':2,'to_quarter':3,'kind':'skipped_post_score_kick',
+                        'skipped_kind':state.restart.kind,'clock_rule':PRACTICE_RULE,'drive_index':len(self.drives)})
+                k=self.kickoffs[1]
+                next_state=lifecycle.advance_period(state,lifecycle.Restart('half_start',k['kicking_team'],k['receiving_team']))
+                if next_state.quarter!=state.quarter:
+                    self.boundaries.append({'from_quarter':state.quarter,'to_quarter':next_state.quarter,
+                        'kind':'halftime' if state.quarter==2 else 'change_of_ends','clock_before':0,'drive_index':len(self.drives)})
+                    if state.quarter==2:self.warned_quarters=set()
+                self._install_life(next_state,'period_boundary')
+                if self.status is not None:return
+                if next_state.phase=='overtime_pending':
+                    self._begin_overtime();return
+                continue
+            if state.phase=='free_kick_pending':
+                k=state.restart
+                self._kick(k.kind,k.kicker,k.receiver);return
+            if state.phase=='scrimmage':return
+            raise ValueError('lifecycle_unhandled_phase:'+state.phase)
+
+    def _exact_score(self,kind,scorer,record,*,free_kick=False,article_5a=False):
+        state=self._life()
+        situation=self._try_situation(scorer) if kind=='touchdown' else None
+        if situation is not None:situation['scoring_team']=scorer
+        awarded=lifecycle.award(state,kind,scorer,article_5a=article_5a)
+        self._install_life(awarded,'score:'+kind)
+        points=lifecycle.SCORES[kind]
+        try_result=None; opponent_points=0
+        if kind=='touchdown':
+            if awarded.phase=='try_pending':
+                if hasattr(self.execution_source,'set_offense'):self.execution_source.set_offense(scorer)
+                added,try_result,why=self.execution_source.try_after_touchdown(situation)
+                if not why:
+                    opponent_points=try_result.get('opponent_points',0)
+                    try:
+                        if (try_result.get('kind') not in TRY_POINTS or type(try_result.get('made')) is not bool or
+                            added!=(TRY_POINTS[try_result['kind']] if try_result['made'] else 0)):
+                            raise ValueError('try_result_points_mismatch')
+                        settled=lifecycle.resolve_try(awarded,scorer,added,opponent_points)
+                    except (TypeError,ValueError) as exc:
+                        why=str(exc)
+                if why:
+                    why='exact_lifecycle_try_unavailable:'+str(why)
+                    if free_kick:record.update(points_scored=points,try_blocker=why,try_situation=situation,try=None)
+                    else:record.update(points_scored_on_drive={'team':scorer,'points':points,'try':None},try_blocker=why)
+                    self.block(why);return
+                self._install_life(settled,'try_resolved')
+                points+=added
+                if try_result.get('execution') is not None:
+                    try_result['execution']=compact_live_execution(try_result['execution'])
+            else:
+                record['try_source']='not_attempted_game_ends'
+        if free_kick:
+            record.update(points_scored=points,try=try_result)
+            if situation is not None:record['try_situation']=situation
+            if opponent_points:record['opponent_points']=opponent_points
+        else:
+            record['points_scored_on_drive']={'team':scorer,'points':points,'try':try_result,
+                **({'opponent_points':opponent_points} if opponent_points else {})}
+            if situation is not None and try_result is not None:record['try_policy']={**situation,'p_two':None,'kind':try_result['kind']}
 
     def block(self, reason):
         self.blocker, self.status = reason, 'blocked'
@@ -872,6 +992,9 @@ class _Game:
         """A kickoff, sampled from the observed kickoff pool, or a safety free kick sampled from the observed safety-kick
         table. A kick that runs the clock out ends the quarter on the return.
         """
+        if getattr(self, 'exact_lifecycle',False):
+            state=self._life()
+            self._install_life(lifecycle.kick_opportunity(state,lifecycle.Restart(kind,kicker,receiver)),'free_kick_started')
         if getattr(self, 'execution_source', None) is not None:
             return self._autonomous_kick(kind, kicker, receiver, clock_rule)
         observer = getattr(self.ref, 'execution_observer', None)
@@ -1023,6 +1146,18 @@ class _Game:
             'fair_catch': kick.result == 'fair_catch',
         }
         scorer = applied.scoring_team if applied.terminal in ('touchdown', 'safety') else None
+        if getattr(self,'exact_lifecycle',False):
+            self.events.append(event)
+            if applied.terminal in ('touchdown','safety'):
+                if scorer not in lifecycle.TEAMS:
+                    self.block('exact_lifecycle_kick_score_missing');return
+                self._exact_score(applied.terminal,scorer,event,free_kick=True)
+            elif applied.state_after is not None:
+                self._exact_series(applied.state_after)
+            else:
+                self.block('exact_lifecycle_kick_next_state_missing');return
+            if self.status is None:self._exact_dispatch()
+            return
         if scorer is not None and applied.terminal == 'touchdown':
             if hasattr(self.execution_source, 'set_offense'):
                 self.execution_source.set_offense(scorer)
@@ -1119,8 +1254,12 @@ class _Game:
                          'regulation_points': dict(self.points), 'possessions': [], 'winner': None, 'result': None}
         self.boundaries.append({'from_quarter': 4, 'to_quarter': 5, 'kind': 'overtime', 'clock_before': 0,
                                 'drive_index': len(self.drives)})
-        self.quarter, self.clock = 5, OVERTIME_LENGTH
-        self.timeouts = {'A': OVERTIME_TIMEOUTS, 'B': OVERTIME_TIMEOUTS}
+        if getattr(self,'exact_lifecycle',False):
+            self._install_life(lifecycle.begin_overtime(self._life(),lifecycle.Restart('overtime_start',kicker,receiver),
+                self.ledger.attacks_x100('A',5)),'overtime_start')
+        else:
+            self.quarter, self.clock = 5, OVERTIME_LENGTH
+            self.timeouts = {'A': OVERTIME_TIMEOUTS, 'B': OVERTIME_TIMEOUTS}
         self._kick('overtime_start', kicker, receiver)
 
     def _points_leader(self):
@@ -1219,7 +1358,7 @@ class _Game:
         before = (self.points['A'], self.points['B'])
         self._last_plays = None
         self._drive_body()
-        if self._last_plays:
+        if self._last_plays and not getattr(self,'exact_lifecycle',False):
             after = (self.points['A'], self.points['B'])
             _stamp_scores(self._last_plays, before, after)
 
@@ -1254,6 +1393,11 @@ class _Game:
         The game clock therefore keeps its observed value at the dead ball. The timeout has no game-clock runoff; the next snap
         resumes from that value. Returns the original sampled plays and terminal unchanged apart from the warning marker.
         """
+        if getattr(self,'exact_lifecycle',False):
+            for play in plays:
+                if play['outcome'].get('two_minute_warning'):
+                    self.warned_quarters.add(play['state_before']['quarter'])
+            return plays,terminal
         for i, play in enumerate(plays):
             # The duration of a made field-goal down is applied after its outcome is drawn. Check that terminal play then.
             if terminal == 'field_goal_attempt' and i == len(plays) - 1:
@@ -1299,7 +1443,10 @@ class _Game:
                 part['timeout'] = caller is not None
                 if caller is not None:
                     if self.timeouts[caller] > 0:
-                        self.timeouts[caller] -= 1
+                        if getattr(self,'exact_lifecycle',False):
+                            counts=lifecycle.charge_timeout(tuple(self.timeouts[t] for t in lifecycle.TEAMS),caller)
+                            self.timeouts=dict(zip(lifecycle.TEAMS,counts))
+                        else:self.timeouts[caller] -= 1
                         part['timeout_applied'] = True
                     else:
                         self.block('timeout_limit_exceeded')
@@ -1354,7 +1501,7 @@ class _Game:
                 reasons.append({'kind': 'period_end', 'team': None})
 
             late_window = ((before['quarter'] == 2 and after['clock_seconds'] <= TWO_MINUTE_MARK)
-                           or (before['quarter'] == 4 and after['clock_seconds'] <= 300))
+                           or (before['quarter'] in ((4,5) if getattr(self,'exact_lifecycle',False) else (4,)) and after['clock_seconds'] <= 300))
             if any(reason['kind'] in ('automatic_two_minute_warning', 'team_timeout', 'incomplete_pass')
                    for reason in reasons):
                 restart = 'next_snap'
@@ -1740,6 +1887,11 @@ class _Game:
         start = {'quarter': self.quarter, 'clock': self.clock, 'offense': self.offense, 'defense': self.defense,
                  'yl': self.yl, 'down': self.down, 'togo': self.togo,
                  'dir': self.ledger.attacks_x100(self.offense, self.quarter)}
+        if getattr(self,'exact_lifecycle',False):
+            life=self._life()
+            if life.phase!='scrimmage' or life.series.as_mapping()!={k:start[k] for k in ('offense','defense','yl','down','togo')}:
+                self.block('exact_lifecycle_snap_not_authorized');return
+            start['dir']=life.direction(self.offense)
         special_teams = (self.execution_source.special_teams if self.execution_source is not None else
                          self._resolve_special_teams if self.ref.blocked_kicks.get('rates')
                          or self.ref.kicks.get('field_goal_outcomes') else None)
@@ -1772,6 +1924,8 @@ class _Game:
                                       event_applier=(self.execution_source.apply_event
                                                      if self.execution_source is not None and
                                                      hasattr(self.execution_source, 'apply_event') else None),
+                                      lifecycle_exact=getattr(self,'exact_lifecycle',False),
+                                      warned_quarters=self.warned_quarters,
                                       **research)
         if plays is None:
             self.blocked_attempt = {'drive_index': len(self.drives) + 1, 'offense_team': self.offense,
@@ -1832,6 +1986,8 @@ class _Game:
         self.quarter, self.clock = last['quarter'], last['clock_seconds']
         if self.blocker:
             return
+        if getattr(self,'exact_lifecycle',False):
+            return self._finish_exact_drive(drive,last,terminal)
         if terminal == 'halftime':
             self._half_start()
         elif terminal in ('end_of_regulation', 'end_of_overtime'):
@@ -1945,6 +2101,51 @@ class _Game:
         else:
             self.block(f'unhandled_terminal:{terminal}')
 
+    def _finish_exact_drive(self,drive,last,terminal):
+        plays=drive['plays']; out=plays[-1]['outcome']; before=(self.points['A'],self.points['B'])
+        # E1 has already applied the possession and clock ruling; no second
+        # application of play yardage, penalty, down or direction occurs.
+        self.lifecycle_phase='period_end'
+        self.lifecycle_series=None
+        self.lifecycle_clock_status='stopped'
+        live=out['live_play_terminal']
+        if live in ('turnover','turnover_on_downs','punt'):
+            if last['yardline_100'] is None:
+                self.block('exact_lifecycle_turnover_spot_missing');return
+            self._exact_series({'offense':last['offense_team'],'defense':last['defense_team'],
+                'yl':last['yardline_100'],'down':last['down'],'togo':last['yards_to_go']})
+        elif live=='field_goal_attempt':
+            made=out.get('field_goal_result')
+            if made not in ('made','missed'):
+                self.block('exact_lifecycle_field_goal_unresolved');return
+            snap=plays[-1]['state_before']['yardline_100']; kick=kick_spot_yardline_100(snap)
+            drive.update(field_goal_made=made=='made',snap_yardline_100=snap,kick_spot_yardline_100=kick)
+            if made=='made':
+                self._exact_score('field_goal',out.get('scoring_team') or self.offense,drive)
+            else:
+                spot=out.get('field_goal_restart_yardline_100')
+                if type(spot) not in (int,float) or not 0<spot<100:
+                    self.block('exact_lifecycle_missed_field_goal_restart_missing');return
+                out['field_goal_return']={'status':'rule_spot_no_return','baseline_yardline_100':spot,
+                    'receiving_start_yardline_100':spot,'spot_adjustment_yards':0,'source':'ceg exact Rule 11-4-2'}
+                self._exact_series(reducer.new_series(self.defense,self.offense,spot).as_mapping())
+        elif live in ('touchdown','safety'):
+            scorer=out.get('scoring_team')
+            if scorer not in lifecycle.TEAMS:
+                self.block('exact_lifecycle_score_team_missing');return
+            if live=='touchdown':drive['touchdown_scored_by']=scorer
+            article_5a=bool(self.quarter==5 and len(self.lifecycle_ot_possessions)==2 and
+                self.overtime.get('first_possession_scored') and out.get('turnover') and
+                (plays[-1]['event_type']=='interception' or out.get('fumble')))
+            self._exact_score(live,scorer,drive,article_5a=article_5a)
+            if self.quarter==5 and len(self.lifecycle_ot_possessions)==1 and scorer==drive['offense_team']:
+                self.overtime['first_possession_scored']=True
+        elif terminal not in ('halftime','end_of_regulation','end_of_overtime'):
+            self.block('exact_lifecycle_unknown_drive_terminal:'+str(terminal));return
+        # Snapshot the score before the next kickoff, not after it.
+        _stamp_scores(plays,before,(self.points['A'],self.points['B']))
+        if self.status is None:self._exact_dispatch()
+
     def run(self, max_drives=None):
         k = self.kickoffs[0]
         self._kick('half_start', k['kicking_team'], k['receiving_team'])
@@ -2041,6 +2242,10 @@ class _Game:
                 'quarter_ends_during_kick_return': sum(1 for k in self.events if k['clock_rule'] == AUTHORED_RULE),
             },
         }
+        if getattr(self,'exact_lifecycle',False):
+            rec['lifecycle_version']=lifecycle.VERSION
+            rec['lifecycle_transitions']=self.lifecycle_transitions
+            rec['lifecycle_final_phase']='blocked' if self.blocker else self.lifecycle_phase
         if self.blocked_attempt is not None:
             rec['blocked_attempt'] = self.blocked_attempt
         paired_random_streams = getattr(self, 'paired_random_streams', None)
@@ -2198,6 +2403,10 @@ def _credit_free_kick_scores(record, by_team):
             continue
         if scorer not in ('A', 'B') or type(points) is not int:
             raise AssertionError('kickoff return touchdown has no scoring team or points')
+        if (record.get('lifecycle_version')==lifecycle.VERSION and kick.get('try_source')=='not_attempted_game_ends'
+                and result is None and points==TD_POINTS and record.get('status') in ('complete_regulation','complete_overtime')):
+            by_team[scorer]+=points
+            continue
         if (not isinstance(result, dict) or result.get('kind') not in TRY_POINTS
                 or type(result.get('made')) is not bool):
             raise AssertionError('kickoff return touchdown has no valid try record')
@@ -2460,9 +2669,13 @@ def _validate_game_impl(record):
                     raise AssertionError(f'touchdown drive without a recorded try: {d["index"]}')
             else:
                 t = p['try']
-                if t is None and d.get('try_source') == 'not_attempted_game_ends':
+                if t is None and d.get('try_blocker') is not None and record.get('lifecycle_version')==lifecycle.VERSION:
+                    if record.get('blocker')!=d['try_blocker'] or p['points']!=TD_POINTS:
+                        raise AssertionError('blocked exact drive try disagrees with score')
+                elif t is None and d.get('try_source') == 'not_attempted_game_ends':
                     # Rule 16: a touchdown that decides the game is the last scoring play, so no try is attempted.
-                    if not (d is record['drives'][-1] and record['status'] == 'complete_overtime' and p['points'] == TD_POINTS):
+                    allowed_status=('complete_overtime','complete_regulation') if record.get('lifecycle_version')==lifecycle.VERSION else ('complete_overtime',)
+                    if not (d is record['drives'][-1] and record['status'] in allowed_status and p['points'] == TD_POINTS):
                         raise AssertionError(f'a touchdown with no try must decide the overtime game: {d["index"]}')
                 else:
                     if t is None or t['kind'] not in TRY_POINTS:
@@ -2539,7 +2752,7 @@ def _validate_game_impl(record):
     for d in record.get('drives', []):
         for p in d['plays']:
             before, after = p['state_before'], p['state_after']
-            crossed = (before['quarter'] in LATE_QUARTERS and after['quarter'] == before['quarter']
+            crossed = (before['quarter'] in (LATE_QUARTERS+(5,) if record.get('lifecycle_version')==lifecycle.VERSION else LATE_QUARTERS) and after['quarter'] == before['quarter']
                        and before['clock_seconds'] > TWO_MINUTE_MARK >= after['clock_seconds'] > 0)
             marked = bool(p['outcome'].get('two_minute_warning'))
             has_stop = any(item.get('kind') == 'automatic_two_minute_warning'
@@ -2548,7 +2761,7 @@ def _validate_game_impl(record):
                 raise AssertionError(f"two-minute warning clock transition disagrees at drive {d['index']} play {p['sequence']}")
     for i, kick in enumerate(record.get('kickoffs', [])):
         after = kick['clock_after']
-        crossed = (kick['quarter'] in LATE_QUARTERS and not kick['clock_expired_during_kickoff']
+        crossed = (kick['quarter'] in (LATE_QUARTERS+(5,) if record.get('lifecycle_version')==lifecycle.VERSION else LATE_QUARTERS) and not kick['clock_expired_during_kickoff']
                    and kick['clock_before'] > TWO_MINUTE_MARK >= after > 0)
         marked = bool(kick.get('two_minute_warning'))
         has_stop = any(item.get('kind') == 'automatic_two_minute_warning'
