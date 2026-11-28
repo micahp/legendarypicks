@@ -215,3 +215,76 @@ def validate_extended(state, play):
     elif dead in (0,100) and restart is None:
         raise ValueError('exact_extended_goal_line_without_ruling')
     return base
+
+
+LOOSE_VERSION = 'ceg-play-4-loose-fumble'
+
+
+@dataclass(frozen=True)
+class LooseFumbleV4(ExactScrimmageV4):
+    """A loose ball becoming dead without a recovering player."""
+    release_yardline_100: float = None
+    exit_yardline_100: float = None
+    boundary_kind: str = ''
+    disposition: str = ''
+    restart_yardline_100: float = None
+
+
+def from_loose_fumble(base,before,fact,direction):
+    if fact.get('impetus')!='fumbler' or direction not in (-1,1):
+        raise ValueError('loose_fumble_impetus_or_frame_invalid')
+    coordinate=lambda x: 100-x if direction==1 else x
+    release=coordinate(fact['release']['x'])
+    exit=coordinate(fact['boundary']['x'])
+    placement=coordinate(fact['legal_x_yards'])
+    kind=fact['kind']
+    values={f.name:getattr(base,f.name) for f in fields(v2.GeneratedPlayV2)}
+    values.update(contract=LOOSE_VERSION,fumble=True,
+                  scoring=v2.ScoringV2('safety','defense') if kind=='safety' else None)
+    play=LooseFumbleV4(**values,legal_before=before,
+        legal_ruling=reducer.ScrimmageRuling(placement,'safety' if kind=='safety' else 'down')
+            if kind!='touchback' else None,
+        release_yardline_100=release,exit_yardline_100=exit,
+        boundary_kind=fact['boundary']['kind'],disposition=kind,
+        restart_yardline_100=fact['restart_yardline_100'])
+    validate_loose_fumble(before.as_mapping(),play)
+    if placement != (0 if kind=='touchback' else play.legal_ruling.dead_ball_yardline_100):
+        raise ValueError('loose_fumble_placement_mismatch')
+    return play
+
+
+def validate_loose_fumble(state,play):
+    before=reducer.PossessionState.from_mapping(state)
+    if (not isinstance(play,LooseFumbleV4) or play.contract!=LOOSE_VERSION
+            or play.legal_before!=before or not play.fumble or play.possession is not None
+            or play.penalty is not None or play.kick is not None
+            or play.players.fumbler.status!='named' or not play.out_of_bounds):
+        raise ValueError('loose_fumble_contract_invalid')
+    release,exit=play.release_yardline_100,play.exit_yardline_100
+    if any(type(x) not in (int,float) or not math.isfinite(x) or not -10<=x<=110 for x in (release,exit)):
+        raise ValueError('loose_fumble_geometry_invalid')
+    if (play.boundary_kind not in ('sideline','end_line') or
+            (play.boundary_kind=='end_line' and exit not in (-10,110))):
+        raise ValueError('loose_fumble_boundary_invalid')
+    kind='safety' if exit>=100 or release>=100 else 'touchback' if exit<=0 else 'retained'
+    if play.disposition!=kind:
+        raise ValueError('loose_fumble_disposition_mismatch')
+    legal=100 if kind=='safety' else 0 if kind=='touchback' else max(release,exit)
+    if kind=='touchback':
+        if play.legal_ruling is not None or play.restart_yardline_100!=80 or play.scoring is not None:
+            raise ValueError('loose_fumble_touchback_invalid')
+        stat_end=statistical_spot(release)
+    else:
+        if (play.restart_yardline_100 is not None or play.legal_ruling!=
+                reducer.ScrimmageRuling(legal,'safety' if kind=='safety' else 'down')):
+            raise ValueError('loose_fumble_ruling_mismatch')
+        if play.scoring!=(v2.ScoringV2('safety','defense') if kind=='safety' else None):
+            raise ValueError('loose_fumble_score_mismatch')
+        stat_end=statistical_spot(legal)
+    if play.yards_gained!=statistical_spot(before.yardline_100)-stat_end:
+        raise ValueError('loose_fumble_statistical_projection_mismatch')
+    # Legacy shell is checked for player attribution and statistical identity.
+    # It has no recovery/scoring authority over this new legal event.
+    values={f.name:getattr(play,f.name) for f in fields(v2.GeneratedPlayV2)}
+    values.update(contract=v2.CONTRACT_V2_VERSION,fumble=False,scoring=None)
+    v2.validate_v2({'yl':statistical_spot(before.yardline_100)},v2.GeneratedPlayV2(**values))

@@ -143,3 +143,30 @@ class ExactTransport(unittest.TestCase):
     def test_exact_mode_marks_integer_snaps_too(self):
         state={**r.new_series('A','B',20).as_mapping(),'exact_legal_placement':True}
         self.assertEqual(bridge.exact_call_placement(state,1)['legal_placement_version'],'exact-legal-placement-v1')
+
+
+    def test_loose_fumble_has_no_phantom_recovery(self):
+        from dataclasses import replace
+        before=r.PossessionState('A','B',4,10,2)
+        role=v2.PlayerRoleV2.named('rb')
+        base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,call=v2.PlayCallV2('designed_run'),
+            event='run',yards_gained=1,provenance=self.provenance,clock=v2.ClockV2(2),
+            players=v2.PlayerRolesV2(rusher=role,fumbler=role),out_of_bounds=True)
+        for d in (1,-1):
+            x=lambda y:100-y if d==1 else y
+            fact={'kind':'retained','impetus':'fumbler','release':{'x':x(9),'y':50},
+                  'boundary':{'kind':'sideline','x':x(7),'y':53.333},
+                  'legal_x_yards':x(9),'restart_yardline_100':None}
+            p=v4.from_loose_fumble(base,before,fact,d)
+            result=rules.apply_scrimmage_play(before.as_mapping(),p)
+            self.assertEqual(result.terminal,'turnover_on_downs')
+            self.assertEqual(result.state_after['yl'],91)
+            self.assertTrue(result.flags['fumble'])
+            self.assertFalse(result.flags.get('recoverer_id'))
+            fact.update(kind='touchback',boundary={'kind':'end_line','x':x(-10),'y':20},
+                        legal_x_yards=x(0),restart_yardline_100=80)
+            p=v4.from_loose_fumble(base,before,fact,d)
+            result=rules.apply_scrimmage_play(before.as_mapping(),p)
+            self.assertEqual(result.state_after['yl'],80)
+            self.assertEqual(result.flags['fumble_lost_team'],'A')
+            self.assertFalse(result.flags.get('recoverer_id'))

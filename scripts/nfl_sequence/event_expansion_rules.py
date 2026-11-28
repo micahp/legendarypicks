@@ -276,6 +276,8 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
     """
     if not isinstance(switches, EventExpansionSwitches):
         raise ValueError('event expansion switches must be typed')
+    if isinstance(play,contract_v4.LooseFumbleV4):
+        return apply_loose_fumble(state,play,switches)
     extended = play if isinstance(play, contract_v4.ExactExtendedV4) else None
     exact = isinstance(play, contract_v4.ExactScrimmageV4)
     if extended is not None:
@@ -993,3 +995,21 @@ def apply_exact_extended(state, play, switches=EXPANDED_DEFAULT):
             return _apply_v3_kick(state,base,switches,exact=play)
         return _apply_v3_turnover_chain(state,base,switches,exact=play)
     return apply_scrimmage_play(state,play,switches)
+
+
+def apply_loose_fumble(state,play,switches=EXPANDED_DEFAULT):
+    contract_v4.validate_loose_fumble(state,play)
+    _require_switch(switches,'sack_fumble_transitions' if play.event=='sack' else 'fumble_returns')
+    before=reducer.PossessionState.from_mapping(state)
+    if play.disposition=='touchback':
+        after=reducer.new_series(before.defense,before.offense,play.restart_yardline_100)
+        return AppliedEvent(after.as_mapping(),'turnover',{
+            'fumble':True,'turnover':True,'touchback':True,'possession_change':True,
+            'fumbler_id':play.players.fumbler.stat_player_id,'fumble_lost_team':before.offense})
+    after,terminal,flags=reducer.reduce_scrimmage_ruling(before,play.legal_ruling)
+    flags.update(fumble=True,fumbler_id=play.players.fumbler.stat_player_id,
+                 first_down=bool(after and terminal is None and after.down==1))
+    if play.event=='sack':
+        flags['sack']=True
+    return AppliedEvent(after.as_mapping() if after else None,terminal,flags,
+                        before.defense if terminal=='safety' else None)

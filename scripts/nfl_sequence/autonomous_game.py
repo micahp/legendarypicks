@@ -638,6 +638,8 @@ class AutonomousGameExecution:
                 or not isinstance(outcome['final_ball_spot'].get('x_yards'), (int, float))
                 or not math.isfinite(outcome['final_ball_spot']['x_yards'])):
             raise ValueError('gridiron_nonfinite_live_result')
+        if outcome.get('loose_ball_ruling') is not None:
+            return self._map_loose_fumble(call,result,timing,provenance,state,context,decision_note,family)
         direction = context['direction']
         los_x = call['situation']['yardline_100']
         final_x = outcome['final_ball_spot']['x_yards']
@@ -781,6 +783,66 @@ class AutonomousGameExecution:
         }
         return {'event': event, 'row': row, 'clock_runoff_seconds': runoff, 'spot': spot,
                 'execution': execution, 'event_record': event_record}
+
+    def _map_loose_fumble(self,call,result,timing,provenance,state,context,decision_note,family):
+        from dataclasses import replace
+        outcome=result['result']; fact=outcome['loose_ball_ruling']; events=result['events']
+        if (not getattr(self,'exact_legal_placement',False) or outcome['event']!='fumble_out_of_bounds'
+                or outcome.get('carrier_id') is not None or outcome.get('fumble') is not None
+                or any(e['type'] in ('interception','pass_interference','fumble_recovery') for e in events)):
+            raise ValueError('loose_fumble_context_unsupported')
+        releases=[e for e in events if e['type']=='fumble']
+        boundaries=[e for e in events if e['type']=='loose_ball_boundary_ruling']
+        if (len(releases)!=1 or len(boundaries)!=1 or releases[0]['fumbler_id']!=fact['fumbler_id']
+                or releases[0]['ball_spot']!=fact['release']
+                or any(boundaries[0].get(k)!=v for k,v in fact.items())
+                or abs(outcome['final_ball_spot']['x_yards']-fact['boundary']['x'])>1e-8):
+            raise ValueError('loose_fumble_evidence_mismatch')
+        before=reducer.PossessionState.from_mapping(state)
+        direction=context['direction']; los=call['situation']['yardline_100']
+        caught=next((e for e in events if e['type']=='catch'),None)
+        thrown=next((e for e in events if e['type']=='throw'),None)
+        fumbler=fact['fumbler_id']
+        if fumbler not in call['offense']['lineup'].values():
+            raise ValueError('loose_fumble_actor_not_on_offense')
+        if family=='run':
+            event='run'
+        elif caught and caught['player_id']==fumbler:
+            event='pass_complete'
+        elif not thrown and fumbler==call['offense']['lineup']['QB']:
+            release= fact['release']['x']
+            event='sack' if (release-los)*direction<0 else 'run'
+        else:
+            raise ValueError('loose_fumble_original_action_unresolved')
+        end=fact['release']['x'] if fact['kind']=='touchback' else fact['legal_x_yards']
+        gain=ceg_contract_v4.statistical_spot(before.yardline_100)-ceg_contract_v4.statistical_spot(
+            ceg_contract_v4.exact_field_spot(end,direction))
+        # The role adapter uses the last possessor only for snap-action attribution;
+        # the recorded physical result still has no carrier and no recovery.
+        roles_result={**result,'result':{**outcome,'carrier_id':fumbler},
+                      'participants':{**result['participants']}}
+        if event=='sack':
+            roles_result['participants']['sackers']=[fact['forced_by_id']]
+        base=self._ceg_play(call,roles_result,event,gain,state,direction,los,end,'out_of_bounds',
+                            None,caught,thrown)
+        base=replace(base,players=replace(base.players,fumbler=ceg_contract.PlayerRoleV2.named(fumbler)))
+        record=ceg_contract_v4.from_loose_fumble(base,before,fact,direction)
+        part=self._participants(call,roles_result,event,state)
+        part.update(fumbler_id=fumbler,fumbler_side=state['offense'],out_of_bounds=True)
+        actor=self._actor_row(fumbler,state['offense'])
+        part.update(fumbler_name=actor.get('player_name'),fumbler_position=actor.get('pos_abb'),
+                    fumbler_team=actor.get('team'))
+        elapsed=float(outcome['elapsed_seconds'])
+        row={'game_id':self.snapshot['schedule']['game_id'],'play_id':int(context['play_index']),
+             'play_type':'run' if event=='run' else 'pass','yards_gained':gain,
+             'live_elapsed_seconds':elapsed,'dead_ball_seconds':0,'clock_stopped':True,
+             'out_of_bounds':True,'decision_note':decision_note,'participants':part}
+        execution={'schema_version':result['schema_version'],'call':call,'result':result,
+                   'provenance':provenance,'timing':timing,'ceg_event':asdict(record),
+                   'viewer':'gridiron_result.trajectory.frames'}
+        self.last_generated_play={**self.last_generated_play,'event_record':asdict(record)}
+        return {'event':event,'row':row,'clock_runoff_seconds':elapsed,'spot':None,
+                'execution':execution,'event_record':record}
 
     @staticmethod
     def _ceg_play_v3_turnover_chain(base, result, interception, direction):

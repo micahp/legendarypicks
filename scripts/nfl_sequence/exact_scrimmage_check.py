@@ -11,7 +11,7 @@ VERSION = 'ceg-play-4-exact-scrimmage'
 
 def is_exact(play):
     return (play.get('autonomous_execution', {}).get('ceg_event', {}).get('contract')
-            in (VERSION,'ceg-play-4-exact-extended'))
+            in (VERSION,'ceg-play-4-exact-extended','ceg-play-4-loose-fumble'))
 
 
 def check(play):
@@ -26,6 +26,8 @@ def check(play):
             and type(d) is int and 1 <= d <= 4, 'illegal_snap')
     require(ev['legal_before'] == {'offense': b['offense_team'], 'defense': b['defense_team'],
             'yardline_100': y, 'to_go': t, 'down': d}, 'before_mismatch')
+    if ev['contract']=='ceg-play-4-loose-fumble':
+        return check_loose_fumble(play,require)
     if ev['contract'] != VERSION:
         return check_extended(play,require)
     ruling = ev['legal_ruling']
@@ -157,3 +159,43 @@ def check_no_play(play,require):
     require(o['dead_ball_position']==expected,'no_play_enforcement')
     require((a['offense_team'],a['defense_team'],a['down'],a['yards_to_go'],a['yardline_100'])==
         (expected['offense'],expected['defense'],nd,nt,ny),'no_play_after')
+
+
+def check_loose_fumble(play,require):
+    ev=play['autonomous_execution']['ceg_event']; b,a,o=play['state_before'],play['state_after'],play['outcome']
+    raw=play['autonomous_execution']['result']['result']; f=raw['loose_ball_ruling']
+    direction=play['field']['before']['dir']
+    frame=lambda x:100-x if direction==1 else x
+    release,exit=frame(f['release']['x']),frame(f['boundary']['x'])
+    require(raw['event']=='fumble_out_of_bounds' and raw['carrier_id'] is None and raw['fumble'] is None
+            and f['impetus']=='fumbler','loose_raw_evidence')
+    require(abs(raw['final_ball_spot']['x_yards']-f['boundary']['x'])<1e-8
+            and (release,exit)==(ev['release_yardline_100'],ev['exit_yardline_100']),'loose_geometry')
+    kind='safety' if exit>=100 or release>=100 else 'touchback' if exit<=0 else 'retained'
+    require(kind==f['kind']==ev['disposition'],'loose_disposition')
+    offense,defense=b['offense_team'],b['defense_team']; terminal=None; first=False
+    y,d,t=b['yardline_100'],b['down'],b['yards_to_go']
+    legal=100 if kind=='safety' else 0 if kind=='touchback' else max(release,exit)
+    project=lambda v:int(v) if v in (0,100) else max(1,min(99,math.floor(v+.5)))
+    require(o['yards_gained']==ev['yards_gained']==project(y)-project(release if kind=='touchback' else legal),
+            'loose_stat_projection')
+    require(o['fumble'] and o['fumbler_id']==f['fumbler_id'] and not o.get('recoverer_id'),'loose_actor')
+    require(abs(frame(f['legal_x_yards'])-legal)<1e-8,'loose_legal_spot')
+    if kind=='safety':
+        require(o['safety'] and o['scoring_team']==defense and o['live_play_terminal']=='safety'
+                and o['dead_ball_position'] is None,'loose_safety')
+        return
+    if kind=='touchback':
+        require(ev['restart_yardline_100']==80 and o['fumble_lost_team']==offense,'loose_touchback')
+        offense,defense=defense,offense; ny,nd,nt=80,1,10; terminal='turnover'
+    elif legal<=y-t:
+        ny,nd,nt=legal,1,min(10,legal); first=True
+    elif d==4:
+        offense,defense=defense,offense; ny,nd=100-legal,1; nt=min(10,ny); terminal='turnover_on_downs'
+    else:
+        ny,nd,nt=legal,d+1,legal-(y-t)
+    require(o['live_play_terminal']==terminal and bool(o.get('first_down'))==first,'loose_series')
+    require(o['dead_ball_position']=={'offense':offense,'defense':defense,'down':nd,'togo':nt,'yl':ny},'loose_after')
+    if not o.get('clock_only_terminal'):
+        require((a['offense_team'],a['defense_team'],a['down'],a['yards_to_go'],a['yardline_100'])==
+                (offense,defense,nd,nt,ny),'loose_recorded_after')

@@ -158,7 +158,7 @@ def check_downs_and_field(record):
                 findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yards to go {s.get("yards_to_go")} invalid')
             yl = s.get('yardline_100')
             exact=(p.get('autonomous_execution',{}).get('ceg_event',{}).get('contract','')
-                   in ('ceg-play-4-exact-scrimmage','ceg-play-4-exact-extended'))
+                   in ('ceg-play-4-exact-scrimmage','ceg-play-4-exact-extended','ceg-play-4-loose-fumble'))
             if yl is not None and (type(yl) not in (int,float) or not math.isfinite(yl)
                     or not (0<yl<100 if exact else 1<=yl<=99)):
                 findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yardline_100 {yl} invalid')
