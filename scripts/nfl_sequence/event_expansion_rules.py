@@ -163,7 +163,7 @@ def _apply_penalty(before, after, play, switches, *, exact_placement=False):
     return (after if terminal_play and not enforcement.accepted else
             None if terminal_play and enforcement.play_counts else
             _state_from_down_state(before, enforcement.state, exact_placement=exact_placement),
-            enforcement_record, True)
+            enforcement_record, enforcement.play_counts if exact_placement else True)
 
 
 def _defensive_recovery(before, play, *, exact=None):
@@ -369,8 +369,12 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
                               state['offense'] if terminal == 'touchdown' else
                               state['defense'] if terminal == 'safety' else None)
 
+    return _apply_result_penalty(state,play,switches,result,exact_placement=exact or extended is not None)
+
+
+def _apply_result_penalty(state,play,switches,result,*,exact_placement=False):
     if play.penalty is not None:
-        after, enforcement, play_counts = _apply_penalty(state, result.state_after, play, switches, exact_placement=exact)
+        after, enforcement, play_counts = _apply_penalty(state, result.state_after, play, switches, exact_placement=exact_placement)
         flags = dict(result.flags)
         foul_index = enforcement.get('selected_foul_index', 0)
         foul = play.penalty.fouls[foul_index]
@@ -410,6 +414,9 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
                 flags.pop(name, None)
             flags['turnover_on_downs'] = False
             flags['first_down'] = False
+        if exact_placement and not enforcement.get('play_counts'):
+            flags.update(possession_change=False,turnover_chain=None,fumble_lost_team=None,
+                         fumble_recovery_team=None,fumble_return_yards=None,fumbler_id=None,recoverer_id=None)
         flags.update({
             'penalty': True,
             'penalty_accepted': enforcement['accepted'],
@@ -993,7 +1000,8 @@ def apply_exact_extended(state, play, switches=EXPANDED_DEFAULT):
     if isinstance(base,contract_v3.GeneratedPlayV3):
         if base.kick is not None:
             return _apply_v3_kick(state,base,switches,exact=play)
-        return _apply_v3_turnover_chain(state,base,switches,exact=play)
+        result=_apply_v3_turnover_chain(state,base,switches,exact=play)
+        return _apply_result_penalty(state,base,switches,result,exact_placement=True)
     return apply_scrimmage_play(state,play,switches)
 
 

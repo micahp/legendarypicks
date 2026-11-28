@@ -661,6 +661,10 @@ class AutonomousGameExecution:
                     or not isinstance(pass_interference.get('spot'), dict)):
                 raise ValueError('gridiron_pass_interference_terminal_facts_invalid')
         event = classification['snap_event']
+        if getattr(self,'exact_legal_placement',False) and pass_interference is not None:
+            foul_index=events.index(pass_interference)
+            if any(events.index(item)<=foul_index for item in (caught,interception) if item is not None):
+                raise ValueError('dpi_must_precede_possession_acquisition')
         if outcome['turnover'] and interception is None and not (
                 fumble is not None and fumble.get('recovery_side') == 'D'):
             raise ValueError('gridiron_turnover_lacks_possession_change_fact')
@@ -909,7 +913,7 @@ class AutonomousGameExecution:
         spot_x = pass_interference['spot']['x']
         foul_spot = (ceg_contract_v4.exact_field_spot(spot_x,direction) if getattr(self,'exact_legal_placement',False)
                      else _pass_interference_foul_spot_yardline100(spot_x,direction))
-        accepted_y = 1 if foul_spot == 0 else foul_spot
+        accepted_y = (min(1,state['yl']/2) if getattr(self,'exact_legal_placement',False) else 1) if foul_spot == 0 else foul_spot
         def expected_points(yards_to_goal):
             return max(0.0, 5.5 - 0.072 * _clamp(yards_to_goal, 0, 100))
 

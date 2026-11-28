@@ -100,16 +100,20 @@ def team_stats(drives, points, kickoff_events=()):
                     if lost_team != play['state_before']['offense_team']:
                         team(lost_team)['turnovers'] += 1
                 recovery_team = out.get('fumble_recovery_team')
-                if recovery_team not in points:
-                    recovery_team = (play['state_before']['defense_team'] if out.get('turnover')
-                                     else play['state_before']['offense_team'])
-                recovered = team(recovery_team)
-                recovered['fumble_recoveries'] += 1
-                fumble_return_yards = out.get('fumble_return_yards')
-                if fumble_return_yards is None and out.get('turnover'):
-                    fumble_return_yards = out.get('return_yards')
-                if fumble_return_yards is not None:
-                    recovered['fumble_return_yards'] += int(fumble_return_yards)
+                # A boundary award is not a player/team recovery. Do not infer
+                # a phantom recovery from possession or a fourth-down turnover.
+                loose_boundary=(play.get('autonomous_execution') or {}).get('ceg_event',{}).get('contract')=='ceg-play-4-loose-fumble'
+                if not loose_boundary:
+                    if recovery_team not in points:
+                        recovery_team = (play['state_before']['defense_team'] if out.get('turnover')
+                                         else play['state_before']['offense_team'])
+                    recovered = team(recovery_team)
+                    recovered['fumble_recoveries'] += 1
+                    fumble_return_yards = out.get('fumble_return_yards')
+                    if fumble_return_yards is None and out.get('turnover'):
+                        fumble_return_yards = out.get('return_yards')
+                    if fumble_return_yards is not None:
+                        recovered['fumble_return_yards'] += int(fumble_return_yards)
             # Regular punts set `punt`; `punt_attempt` is only present on some
             # special-team outcomes (notably blocked kicks). Count either flag
             # once so ordinary punts are not omitted from the team boxscore.

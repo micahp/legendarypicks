@@ -194,7 +194,13 @@ def validate_extended(state, play):
     else:
         if not base.fumble and base.event != 'interception':
             raise ValueError('exact_extended_not_a_possession_event')
-        if base.penalty is not None:
+        if base.penalty is not None and not (base.penalty.phase=='live_ball'
+                and base.penalty.disposition in ('accepted','declined')
+                and len(base.penalty.fouls)==1
+                and base.penalty.fouls[0].penalty_type=='defensive_pass_interference'
+                and base.penalty.fouls[0].team=='defense'
+                and base.penalty.fouls[0].foul_spot is not None
+                and 0<=base.penalty.fouls[0].foul_spot<=before.yardline_100):
             raise ValueError('exact_extended_combined_penalty_not_supported')
         if getattr(base,'turnover_chain',None) is not None:
             expected=v3._in_frame(base.turnover_chain.dead_ball_spot,'offense')

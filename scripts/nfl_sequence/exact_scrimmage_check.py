@@ -113,8 +113,19 @@ def check_extended(play,require):
             chain=ev.get('turnover_chain')
             role=chain['final_possession_team'] if chain else ev['possession']['team']
             retained=ev['fumble'] and role=='offense' and not chain
+        penalty=ev.get('penalty')
+        if penalty and penalty['disposition']=='accepted':
+            foul=penalty['fouls'][0]; spot=foul['foul_spot']; y=b['yardline_100']
+            require(foul['penalty_type']=='defensive_pass_interference' and foul['team']=='defense' and 0<=spot<=y,'combined_dpi_fact')
+            ny=spot if spot else min(1,y/2)
+            require(o['live_play_terminal'] is None and not o['turnover'] and not o['fumble'] and not o['touchdown'] and not o['safety'] and o['first_down'],'combined_dpi_flags')
+            require(o['penalty_enforcement']['accepted'] and not o['penalty_enforcement']['play_counts'],'combined_dpi_enforcement')
+            require(o['dead_ball_position']=={'offense':offense,'defense':defense,'down':1,'togo':min(10,ny),'yl':ny},'combined_dpi_spot')
+            if not o.get('clock_only_terminal'):
+                require((a['offense_team'],a['defense_team'],a['down'],a['yards_to_go'],a['yardline_100'])==(offense,defense,1,min(10,ny),ny),'combined_dpi_after')
+            return
         if ev.get('scoring'):
-            require(terminal==ev['scoring']['kind'] and o['dead_ball_position']['yl'] is None,'score_terminal')
+            require(terminal==ev['scoring']['kind'] and o['dead_ball_position'] is None,'score_terminal')
             return
         if retained:
             y,t,d=b['yardline_100'],b['yards_to_go'],b['down']

@@ -170,3 +170,27 @@ class ExactTransport(unittest.TestCase):
             self.assertEqual(result.state_after['yl'],80)
             self.assertEqual(result.flags['fumble_lost_team'],'A')
             self.assertFalse(result.flags.get('recoverer_id'))
+
+
+    def test_dpi_before_interception_disposition_controls_transition(self):
+        from dataclasses import replace
+        before=r.PossessionState('A','B',4,40.25,7.5)
+        cb=v2.PlayerRoleV2.named('cb')
+        base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,
+            call=v2.PlayCallV2('dropback'),event='interception',yards_gained=10,
+            provenance=self.provenance,clock=v2.ClockV2(3),
+            players=v2.PlayerRolesV2(passer=v2.PlayerRoleV2.named('qb'),interceptor=cb),
+            possession=v2.PossessionV2(team='defense',how='interception',
+                turnover_spot_yardline_100=30,dead_ball_yardline_100=35,return_yards=5,returner=cb),
+            penalty=v2.PenaltyV2(phase='live_ball',fouls=(v2.PenaltyFoulV2(
+                'defensive_pass_interference','defense',0,foul_spot=29.125,player=cb),),disposition='accepted'))
+        p=v4.from_extended(base,before,35.125)
+        applied=rules.apply_exact_extended(before.as_mapping(),p)
+        self.assertEqual(applied.state_after,{'offense':'A','defense':'B','down':1,'yl':29.125,'togo':10})
+        self.assertFalse(applied.flags['turnover'])
+        self.assertFalse(applied.flags['possession_change'])
+        self.assertFalse(applied.penalty_enforcement['play_counts'])
+        p=v4.from_extended(replace(base,penalty=replace(base.penalty,disposition='declined')),before,35.125)
+        applied=rules.apply_exact_extended(before.as_mapping(),p)
+        self.assertEqual(applied.state_after['yl'],64.875)
+        self.assertEqual(applied.terminal,'turnover')
