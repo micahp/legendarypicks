@@ -33,6 +33,23 @@ def digest(obj):
     return hashlib.sha256(json.dumps(obj,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 
+def pass_measurements(call,result):
+    """Physical catch point and terminal displacement, never target-route depth."""
+    catch=next((e for e in result['events'] if e['type']=='catch'),None)
+    raw=result.get('result') or {}
+    if not catch or not isinstance(catch.get('at'),dict) or not raw.get('final_ball_spot'):
+        return None
+    x=catch['at']['x']
+    direction=call['situation']['offense_direction']
+    air=(x-call['situation']['yardline_100'])*direction
+    yac=(raw['final_ball_spot']['x_yards']-x)*direction
+    gain=air+yac
+    return {'air_yards':air,'yards_after_catch':yac,'gain':gain,
+            'gain_band':'nonpositive' if gain<1 else 'short' if gain<10 else 'medium' if gain<20 else 'explosive',
+            'air_band':'behind_los' if air<0 else 'short' if air<10 else 'medium' if air<20 else 'deep',
+            'catch_player':catch['player_id']}
+
+
 def positive(call,result,generated,applied,state,family):
     raw=result['result']; events=result['events']
     ids={e.get('player_id') for e in events if e['type']=='assignment_executed'}
@@ -47,7 +64,9 @@ def positive(call,result,generated,applied,state,family):
     if family=='run':
         correct_actor=raw['carrier_id']==call['offense']['lineup']['RB']
     else:
-        correct_actor=raw['carrier_id'] in [call['offense']['lineup'][slot] for slot in ('WR1','WR2','WR3','TE','RB')]
+        measured=pass_measurements(call,result)
+        correct_actor=(measured is not None and measured['catch_player']==raw['carrier_id'] and
+            raw['carrier_id'] in [call['offense']['lineup'][slot] for slot in ('WR1','WR2','WR3','TE','RB')])
     legal=applied.state_after
     positive_legal=(applied.terminal=='touchdown' and applied.scoring_team==state['offense']
         or legal is not None and legal['offense']==state['offense'] and legal['yl']<state['yl'])
@@ -64,6 +83,7 @@ def probe(source,side,family,direction,seed):
     state={'offense':side,'defense':'B' if side=='A' else 'A','quarter':2,'clock':430,
            'down':2,'togo':6,'yl':55,'offense_direction':direction,'exact_legal_placement':True}
     context={'direction':direction,'play_index':seed,'score_diff':0}
+    source.last_generated_play=None
     source.current_score_diff=0
     source.current_team=side
     source.play_index=seed
@@ -75,6 +95,7 @@ def probe(source,side,family,direction,seed):
         resolved_rosters=source._actor_resolved_rosters)
     # Isolated snap: do not commit participation history or consume a subsequent snap.
     call['output_mode']='result_only'
+    source.last_generated_play={'call':call,'state':state,'provenance':provenance}
     result,timing=source.session.play(call)
     generated=source._map_scrimmage_result(call,result,timing,provenance,state,context,
                   {'selection':'predeclared_capability_probe'},family)
@@ -84,6 +105,7 @@ def probe(source,side,family,direction,seed):
         'events_sha256':digest(result['events']),'typed_event':asdict(generated['event_record']),
         'mapped_event':generated['event'],'mapped_row':generated['row'],
         'legal_after':applied.state_after,'terminal':applied.terminal,'flags':applied.flags,
+        'pass_measurements':pass_measurements(call,result) if family=='pass' else None,
         'positive':positive(call,result,generated,applied,state,family)}
     return row
 
@@ -113,7 +135,9 @@ def run(args):
                     for direction in DIRECTIONS:
                         counts={'attempts':0,'executed':0,'positive':0,'errors':0}
                         name=f'{side}-{family}-{direction}'
-                        first=None
+                        bands=('positive',) if family=='run' else ('short','medium','explosive')
+                        first={}
+                        counts['positive_by_band']={b:0 for b in bands}
                         for seed in SEEDS:
                             counts['attempts']+=1
                             try:
@@ -121,27 +145,31 @@ def run(args):
                                 counts['executed']+=1
                                 if row['positive']:
                                     counts['positive']+=1
-                                    if first is None:first=row
+                                    band='positive' if family=='run' else row['pass_measurements']['gain_band']
+                                    counts['positive_by_band'][band]+=1
+                                    if band not in first:first[band]=row
                             except Exception as exc:
                                 counts['errors']+=1
                                 row={'side':side,'family':family,'direction':direction,'seed':seed,
                                      'positive':False,'error_type':type(exc).__name__,'error':str(exc),
                                      'last_generated_play':getattr(source,'last_generated_play',None)}
                             stream.write(json.dumps(row,sort_keys=True,separators=(',',':'))+'\n');stream.flush()
-                        if first:
+                        for band,example in first.items():
                             # Replay original call, with complete trajectory output. No other input changes.
                             from copy import deepcopy
-                            call=deepcopy(first['call']);call.pop('output_mode',None)
+                            call=deepcopy(example['call']);call.pop('output_mode',None)
                             replay,timing=source.session.play(call)
-                            if replay['result']!=first['result']['result'] or replay['events']!=first['result']['events']:
-                                raise AssertionError('witness replay changed result or events:'+name)
-                            (out/(name+'-witness.json')).write_text(json.dumps({'attempt':first,'replay_call':call,
+                            if replay['result']!=example['result']['result'] or replay['events']!=example['result']['events']:
+                                raise AssertionError('witness replay changed result or events:'+name+':'+band)
+                            (out/(name+'-'+band+'-witness.json')).write_text(json.dumps({'attempt':example,'replay_call':call,
                                 'replay':replay,'timing':timing},sort_keys=True,separators=(',',':'))+'\n')
-                            witnesses.append({'cell':name,'seed':first['seed'],'result':first['result']['result']})
+                            witnesses.append({'cell':name,'band':band,'seed':example['seed'],'result':example['result']['result'],
+                                              'pass_measurements':example['pass_measurements']})
+                        counts['missing_required_bands']=[b for b in (('positive',) if family=='run' else ('short','medium')) if b not in first]
                         meta['cells'].append({'side':side,'family':family,'direction':direction,**counts})
                         print(json.dumps(meta['cells'][-1],sort_keys=True),flush=True)
         meta['witnesses']=witnesses
-        meta['passed']=len(witnesses)==len(SIDES)*len(FAMILIES)*len(DIRECTIONS)
+        meta['passed']=not any(c['missing_required_bands'] for c in meta['cells'])
         (out/'summary.json').write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')
         return 0 if meta['passed'] else 1
     finally:source.close()
