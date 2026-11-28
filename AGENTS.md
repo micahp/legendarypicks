@@ -8,6 +8,10 @@ section numbers unchanged). Read the matching section there when a rule touches 
 verify against ground truth: the whole population, the real data, an independent source. Assume a
 gap remains until you have measured it.
 
+## FOOTBALL STATE AND SPATIAL FACTS — 2026-11-28 research migration
+
+Read the [state and spatial-facts contract](docs/rules/AUTHORITATIVE-FOOTBALL-REDUCER-2026-11-28.md) before changing play geometry, officiating or game-state transitions. Detect physical facts in shared sensors; derive legal rulings from ordered facts and rule context; LP alone reduces authoritative next state. Exact legal ball placement and distance to gain are not integer statistics or sampler buckets. Do not fix a legal fractional position by rounding or bypassing a checker, infer a score from a rounded endpoint, use referee truth as an AI input, or add per-play special-case geometry when an existing shared primitive can express the fact. This is an incremental migration, not evidence that the full lifecycle or cross-repo precision wire is complete. Keep legacy contracts and comparison baselines intact; no running package repin, deployment or full-game validity claim without end-to-end evidence.
+
 ## LATEST E1 VIEWER + OOB DECISION — 2026-10-24 (takes precedence)
 
 **Gridiron E1 repin DONE:** [`f2a00a09`](https://github.com/micahp/gridiron-physics/commit/f2a00a0973e901c7590220cd569dde80cdf6245c) is already pinned to LP `641e1b2ea7882389778a14e6c52b58583f7e9917`. Reports **25/25 Node tests**, E0a pass and ten Chromium DOM checks, plus `clock_clamped_plays` summary validation. The new LP SHA is **accepted as current read-only research pin**; earlier AGENTS text saying the viewer is still on `945754` is **stale historical status**. See [current LP integration decision](docs/research/E1-DRIVE-INTEGRATION-DECISION-2026-10-24.md).
