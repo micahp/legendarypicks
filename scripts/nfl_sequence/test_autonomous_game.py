@@ -1402,6 +1402,44 @@ class ResearchRPOAttributionTests(unittest.TestCase):
                     compact = compact_live_execution(mapped['execution'])
                     self.assertEqual(compact['result']['event_summary']['rpo_execution_events'], result['events'])
 
+    def test_drive_box_score_and_independent_reconciliation(self):
+        import copy
+        import exact_scrimmage_check
+        for direction in (-1, 1):
+            for branch in ('run', 'pass'):
+                with self.subTest(direction=direction, branch=branch):
+                    source, call, result, state = self.fixture(direction, branch)
+                    start = {**state, 'quarter': 4, 'clock': 1, 'dir': direction}
+                    def produce(st, context):
+                        return source._map_scrimmage_result(
+                            call, result, {}, {}, st, context, {'selection': 'pass'}, 'pass')
+                    plays, terminal = e1_drive.simulate(
+                        start, 1, {}, 'rpo-stats', event_source=produce,
+                        event_applier=source.apply_event, lifecycle_exact=True, warned_quarters=(4,))
+                    self.assertIsNotNone(plays, terminal)
+                    self.assertEqual(len(plays), 1)
+                    exact_scrimmage_check.check(plays[0])
+                    drive = {'offense_team': 'A', 'quarter_start': 4, 'clock_start': 1,
+                             'end_quarter': 4, 'end_clock': 0, 'terminal': terminal,
+                             'field_goal_made': None, 'plays': plays}
+                    stats = game_stats.compute([drive], {'A': 0, 'B': 0})
+                    team = stats['team']['A']
+                    lines = {line['player_id']: line for line in stats['player']}
+                    self.assertEqual(team.get('rush_att', 0), int(branch == 'run'))
+                    self.assertEqual(team.get('pass_att', 0), int(branch == 'pass'))
+                    if branch == 'run':
+                        self.assertEqual(lines['rb1']['rushing']['att'], 1)
+                        self.assertEqual(lines['rb1']['rushing']['yds'], 4)
+                        bad = copy.deepcopy(plays[0])
+                        bad['participants']['rusher_id'] = 'qb1'
+                        with self.assertRaisesRegex(AssertionError, 'rpo_give_stat_actor'):
+                            exact_scrimmage_check.check(bad)
+                    else:
+                        self.assertEqual(lines['qb1']['passing']['comp'], 1)
+                        self.assertEqual(lines['qb1']['passing']['yds'], 4)
+                        self.assertEqual(lines['wr1']['receiving']['rec'], 1)
+                        self.assertEqual(lines['wr1']['receiving']['yds'], 4)
+
     def test_false_give_labels_and_contradictory_mesh_events_rejected(self):
         for mutation in ('missing_give', 'wrong_recipient', 'throw_after_give', 'wrong_branch', 'missing_read'):
             with self.subTest(mutation=mutation):

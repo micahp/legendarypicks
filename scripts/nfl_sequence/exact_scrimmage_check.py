@@ -14,11 +14,63 @@ def is_exact(play):
             in (VERSION,'ceg-play-4-exact-extended','ceg-play-4-loose-fumble'))
 
 
+def check_rpo_attribution(play, require):
+    """Reconcile recorded branch, exchange actors and typed statistics independently."""
+    execution = play['autonomous_execution']
+    call = execution.get('call') or {}
+    record = execution.get('result') or {}
+    actual = (record.get('result') or {}).get('actual_family')
+    read_task = (((call.get('assignments') or {}).get('offense') or {}).get('QB') or {}).get('rpo_read')
+    if actual is None and read_task is None:
+        return
+    require(actual in ('run', 'pass') and isinstance(read_task, dict)
+            and call.get('research_playbook_version') == 'playbook-lab-v1', 'rpo_contract')
+    events = record.get('events')
+    if events is None:
+        events = (record.get('event_summary') or {}).get('rpo_execution_events')
+    require(isinstance(events, list), 'rpo_evidence_missing')
+    offense = call['offense']['lineup']
+    qb, rb = offense['QB'], offense['RB']
+    key = call['defense']['lineup'][read_task['defender_slot']]
+    receive = [i for i, e in enumerate(events)
+               if e.get('type') == 'snap_receive' and e.get('quarterback_id') == qb]
+    reads = [i for i, e in enumerate(events) if e.get('type') == 'rpo_read']
+    give = [i for i, e in enumerate(events)
+            if e.get('type') == 'handoff' and e.get('kind') == 'rpo_give']
+    require(len(receive) == len(reads) == 1 and receive[0] < reads[0], 'rpo_read_order')
+    read = events[reads[0]]
+    require(read.get('player_id') == qb and read.get('defender_id') == key
+            and read.get('choice') == ('give' if actual == 'run' else 'pass'), 'rpo_read_actor')
+    typed = execution['ceg_event']
+    roles = typed['players']
+    part = play['participants']
+    if actual == 'run':
+        require(len(give) == 1 and give[0] > reads[0], 'rpo_give_order')
+        transfer = events[give[0]]
+        require(transfer.get('from') == qb and transfer.get('to') == rb, 'rpo_give_actor')
+        require(not any(e.get('type') in ('throw', 'catch', 'interception', 'pass_interference')
+                        for e in events), 'rpo_give_pass_conflict')
+        require(typed['event'] == 'run' and typed['call']['intent'] == 'designed_run'
+                and play['event_type'] in ('run', 'fumble_lost'), 'rpo_give_classification')
+        require(roles['rusher'].get('status') == 'named' and roles['rusher'].get('player_id') == rb
+                and part.get('rusher_id') == rb and not part.get('passer_id')
+                and not part.get('receiver_id') and roles['passer'].get('status') == 'none'
+                and roles['receiver'].get('status') == 'none', 'rpo_give_stat_actor')
+    else:
+        require(not give and typed['call']['intent'] == 'dropback'
+                and typed['event'] in ('pass_complete', 'pass_incomplete', 'interception', 'sack', 'scramble'),
+                'rpo_pass_classification')
+        require(not any(i <= reads[0] for i, e in enumerate(events)
+                        if e.get('type') in ('throw', 'catch', 'interception', 'pass_interference')),
+                'rpo_pass_order')
+
+
 def check(play):
     def require(ok, reason):
         if not ok:
             raise AssertionError('exact_scrimmage_reconciliation:' + reason)
 
+    check_rpo_attribution(play, require)
     ev = play['autonomous_execution']['ceg_event']
     b, a, o = play['state_before'], play['state_after'], play['outcome']
     y, d, t = b['yardline_100'], b['down'], b['yards_to_go']
