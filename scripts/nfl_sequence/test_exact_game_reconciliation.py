@@ -27,6 +27,8 @@ def prefix():
        'kickoffs':[k],'drives':[],'boundaries':[],'points':{'A':0,'B':0},'final_quarter':1,'final_clock_seconds':900,
        'status':'blocked','blocker':'drive_limit','complete_game':False,'valid_full_game':False,'lifecycle_final_phase':'blocked',
        'lifecycle_transitions':[{'version':audit.LIFECYCLE,'reason':'free_kick_started','before':state,'after':copy.deepcopy(state)}]}
+    after={**state,'phase':'scrimmage','restart':None,'series':{'offense':'A','defense':'B','down':1,'yardline_100':65,'to_go':10}}
+    r['lifecycle_transitions'].append({'version':audit.LIFECYCLE,'reason':'new_possession','before':copy.deepcopy(state),'after':after})
     r['stats']=game_stats.compute([],r['points'],r['kickoffs'])
     return r
 
@@ -59,3 +61,47 @@ class Reconciliation(unittest.TestCase):
 
     def test_frozen_records_not_applicable(self):
         self.assertEqual(audit.reconcile({})['status'],'not_applicable')
+
+    def test_missing_version_cannot_bypass_checker(self):
+        r=prefix();del r['lifecycle_version']
+        self.assertEqual(audit.reconcile(r)['status'],'fail')
+        from evidence_e2 import legality_check
+        self.assertFalse(legality_check.legal_modelled(r))
+
+    def test_mutated_macro_possession_is_rejected(self):
+        r=prefix()
+        r['lifecycle_transitions'][1]['after']['series']['yardline_100']=64.25
+        result=audit.reconcile(r)
+        self.assertIn('transition_series_sequence',[f['code'] for f in result['findings']])
+
+    def test_live_game_record_prefix_passes(self):
+        """Real _Game.run -> typed kick adapter -> record -> independent checker."""
+        import game_state as gs
+        import ceg_contract as v2
+        import ceg_contract_v3 as v3
+        import ceg_contract_v4 as v4
+        import reducer
+        import event_expansion_rules as rules
+        from dataclasses import asdict
+        from types import SimpleNamespace
+        import random
+        class Source:
+            exact_legal_placement=True
+            def kick(self,kind,kicker,receiver,context):
+                k=v3.KickV3('kickoff',kicker,receiver,v3.FieldSpotV3(65,'kicking_team'),65,'touchback',
+                            possession_after='receiving_team',dead_ball_spot=v3.FieldSpotV3(0,'kicking_team'),
+                            receiving_restart_spot=v3.FieldSpotV3(65,'receiving_team'),landing_zone_touched=False)
+                p=v3.GeneratedPlayV3(contract=v3.CONTRACT_V3_VERSION,call=v2.PlayCallV2('kickoff'),
+                    event='kickoff',yards_gained=None,provenance=v2.ProvenanceV2('fixture','1','a'*64'),
+                    clock=v2.ClockV2(0),kick=k,players=v2.PlayerRolesV2(kicker=v2.PlayerRoleV2.named('k')))
+                e=v4.from_extended(p,reducer.new_series(kicker,receiver,65),0,65)
+                return {'clock_runoff_seconds':0,'event_record':e,'participants':{'kicker_id':'k','kicker_side':kicker},
+                        'execution':{'ceg_event':asdict(e),'result':{'result':{'clock_runoff_seconds':0}}}}
+            def apply_event(self,state,event):
+                return rules.apply_exact_extended(state,event)
+        game=gs._Game(1,SimpleNamespace(),gs.CoinTossLedger('A','B','receive'),random.Random(1),execution_source=Source())
+        record=game.run(max_drives=0).record()
+        self.assertEqual(record['blocker'],'drive_limit')
+        self.assertEqual(record['independent_reconciliation']['status'],'prefix_pass',record['independent_reconciliation'])
+        self.assertFalse(record['valid_full_game'])
+        gs.validate_game(record)

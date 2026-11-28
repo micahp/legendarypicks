@@ -528,18 +528,37 @@ UNMODELLED_CHECKS = (check_unmodelled,)
 CHECKS = MODELLED_CHECKS + UNMODELLED_CHECKS
 
 
+def exact_report(record):
+    # Standalone invocation from evidence_e2 needs only the read-only checker.
+    from pathlib import Path
+    parent=str(Path(__file__).resolve().parents[1])
+    if parent not in sys.path:sys.path.insert(0,parent)
+    from exact_game_reconciliation import reconcile
+    return reconcile(record)
+
+
 def run(record):
     """{check name: findings} for every check, modelled and unmodelled."""
+    result=exact_report(record)
+    if result['status']!='not_applicable':
+        return {'exact_game_reconciliation':result['findings']}
     return {fn.__name__: fn(record) for fn in CHECKS}
 
 
 def legal_modelled(record):
     """Every check on what the engine models passes. Unmodelled transitions are not judged here."""
+    result=exact_report(record)
+    if result['status']!='not_applicable':return result['status'] in ('pass','prefix_pass')
     return all(not findings for fn in MODELLED_CHECKS for findings in [fn(record)])
 
 
 def legal_complete_game(record):
     """A legal complete game: consistent under the modelled rules, complete regulation, and with no unmodelled transition."""
+    result=exact_report(record)
+    if result['status']!='not_applicable':
+        return (result['status']=='pass' and record.get('complete_game') is True
+                and record.get('valid_full_game') is True and not record.get('blocker')
+                and not record.get('unsupported_rules') and not record.get('unmodelled_transitions'))
     return (legal_modelled(record) and bool(record.get('complete_regulation'))
             and not check_unmodelled(record)
             and (record.get('mode') != 'pregame_full_game' or record.get('valid_full_game') is True))

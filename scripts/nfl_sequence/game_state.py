@@ -2276,6 +2276,8 @@ class _Game:
             if rec['independent_reconciliation']['status']=='fail':
                 rec['legal_game_complete']=False
                 rec['complete_game']=False
+                rec['complete_regulation']=False
+                rec['status']='reconciliation_failed'
         return rec
 
 
@@ -2453,10 +2455,10 @@ def _validate_game_impl(record):
     """Fail closed on the ledger, clock and points invariants of one record. Returns the list of checks that passed.
     """
     checks = []
-    if record.get('lifecycle_version')==lifecycle.VERSION:
-        independent=reconciliation.reconcile(record)
-        if independent['status']=='fail':
-            raise AssertionError('exact_game_reconciliation:'+str(independent['findings'][:8]))
+    independent=reconciliation.reconcile(record)
+    if independent['status']=='fail':
+        raise AssertionError('exact_game_reconciliation:'+str(independent['findings'][:8]))
+    if independent['status']!='not_applicable':
         checks.append('independent exact lifecycle and selected actor/team statistics')
     for d in record.get('drives', []):
         for p in d['plays']:

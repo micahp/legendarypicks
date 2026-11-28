@@ -82,7 +82,7 @@ def award_spot(ev,raw,kicker,receiver):
         if team!=receiver:raise ValueError('out-of-bounds possession')
         if oob['choice']=='at_distance_from_kick':
             expected=100-start['yardline_100']+oob['distance_yards']
-        elif oob['choice']=='out_of_bounds_spot':
+        elif oob['choice'] in ('at_out_of_bounds_spot','at_short_landing_spot','at_inbounds_spot'):
             expected=100-dead
         else:
             # Do not silently treat an unknown choice as the exit spot.
@@ -109,6 +109,7 @@ class Audit:
         self.checked=Counter()
         self.expected_awards=[]
         self.expected_kicks=[]
+        self.expected_series=[]
         self.period_edges=[]
         ledger=record['ledger']
         winner=ledger['winner'];loser=ledger['loser'];choice=ledger['winner_choice']
@@ -159,7 +160,8 @@ class Audit:
             self.ball=None;self.pending=None;self.final=True
 
     def possession(self,ball):
-        if self.q==5 and ball:
+        if ball is not None:self.expected_series.append((self.q,self.clock,ball))
+        if self.q==5 and ball and self.clock>0:
             # Second possession must actually finish, not merely start.
             if len(set(self.ot_possessions))==2 and self.score[0]!=self.score[1]:
                 self.final=True;self.ball=None;return
@@ -444,12 +446,12 @@ class Audit:
                 spot=min(80,100-min(99,b['yardline_100']+7))
                 self.same(o.get('field_goal_restart_yardline_100'),spot,'missed_fg_spot')
                 self.same((o.get('field_goal_return') or {}).get('receiving_start_yardline_100'),spot,'missed_fg_award')
-                if self.clock>0 or self.q in (1,3):self.possession(new_series(b['defense_team'],spot))
+                self.possession(new_series(b['defense_team'],spot))
             else:self.need(False,'unknown_fg_result')
         elif terminal in POSSESSION:
             self.same(credit,None,'points_on_nonscore')
             if expected_terminal=='turnover_on_downs':self.team[b['offense_team']]['turnovers_on_downs']+=1
-            if self.clock>0 or self.q in (1,3):self.possession(self.ball)
+            self.possession(self.ball)
         else:self.same(credit,None,'points_on_nonscore')
         self.same(points(a),tuple(self.score),'drive_final_score')
         self.same((drive['end_quarter'],drive['end_clock']),(self.q,self.clock),'drive_end_clock')
@@ -516,7 +518,7 @@ class Audit:
                 self.need(False,'kick_award',e);ball=None
             self.same(k.get('spot_yardline_100'),ball[3] if ball else None,'kick_restart_spot')
             self.same(k.get('possession_after'),ball[0] if ball else None,'kick_possession')
-            if ball and (end>0 or self.q in (1,3)):self.possession(ball)
+            if ball:self.possession(ball)
             else:self.ball=None
 
     def stats(self):
@@ -557,7 +559,7 @@ class Audit:
         # Phase 5 currently records macro actions, not a contiguous per-down
         # reducer chain. Verify observable deltas against reconstructed scores
         # and kicks; never assert it is a complete replay log.
-        scores=[];kicks=[]
+        scores=[];kicks=[];series_awards=[]
         for i,t in enumerate(self.r['lifecycle_transitions']):
             self.at=f'lifecycle_transition:{i}'
             b,a=t['before'],t['after'];reason=t['reason']
@@ -574,10 +576,19 @@ class Audit:
                 self.need(b['phase']=='try_pending' and a['phase']!='try_pending','transition_try_phase')
                 scores.append(('try',b['try_team'],after))
             else:self.same(after,before,'non_score_transition_changes_points')
+            if reason=='new_possession':
+                self.need(a['phase'] in ('scrimmage','period_end','final'),'transition_possession_phase')
+                if a['series'] is not None:
+                    s=a['series'];series_awards.append((a['quarter'],a['clock'],(s['offense'],s['defense'],s['down'],s['yardline_100'],s['to_go'])))
+                elif a['phase']!='final':self.need(False,'transition_missing_series')
             if reason=='free_kick_started':
                 k=b['restart'];self.need(b['phase']=='free_kick_pending','transition_kick_phase')
                 kicks.append((b['quarter'],b['clock'],k['kind'],k['kicker'],k['receiver']))
         self.same(scores,self.expected_awards,'transition_score_sequence')
+        # A legal terminal possession can decide OT without exposing a next snap.
+        expected=self.expected_series
+        if self.q==5 and self.final and len(series_awards)==len(expected)-1:expected=expected[:-1]
+        self.same(series_awards,expected,'transition_series_sequence')
         # A failed kick can have a start obligation without completed result.
         self.same(kicks[:len(self.expected_kicks)],self.expected_kicks,'transition_kick_sequence')
         self.need(len(kicks)==len(self.expected_kicks) or self.r.get('blocker') and len(kicks)==len(self.expected_kicks)+1,'unmatched_kick_start')
@@ -617,7 +628,7 @@ class Audit:
         if self.r.get('overtime'):
             ot=self.r['overtime']
             self.same(ot.get('possessions'),self.ot_possessions,'ot_possession_history')
-            self.same(set(ot.get('opportunities',[])),self.ot_opportunities,'ot_opportunities') if False else self.need(set(ot.get('opportunities',[]))==self.ot_opportunities,'ot_opportunities')
+            self.need(set(ot.get('opportunities',[]))==self.ot_opportunities,'ot_opportunities')
             if self.final:
                 winner=None if self.score[0]==self.score[1] else TEAMS[int(self.score[1]>self.score[0])]
                 self.same(ot.get('winner'),winner,'ot_winner')
@@ -627,6 +638,10 @@ class Audit:
 def reconcile(record):
     """Return structured findings without trusting any stored verdict."""
     if record.get('lifecycle_version')!=LIFECYCLE:
+        exact=bool(record.get('lifecycle_version') or record.get('lifecycle_transitions') or
+                   any(downs.is_exact(p) for d in record.get('drives',[]) for p in d.get('plays',[])) or
+                   any((k.get('ceg_event') or {}).get('contract')=='ceg-play-4-exact-extended' for k in record.get('kickoffs',[])))
+        if exact:return {'version':VERSION,'status':'fail','findings':[{'location':'game','code':'missing_or_unknown_lifecycle_version'}],'checked':{}}
         return {'version':VERSION,'status':'not_applicable','findings':[],'checked':{}}
     audit=None
     try:
