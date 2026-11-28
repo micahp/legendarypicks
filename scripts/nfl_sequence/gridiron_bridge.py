@@ -418,8 +418,38 @@ def _validate_special_teams_result(call, result):
         raise ValueError('gridiron_special_teams_trajectory_invalid')
     expected_results = (('made', 'missed', 'blocked') if call.get('kind') == 'field_goal'
                         else ('return', 'touchback', 'muff', 'downed', 'fair_catch', 'out_of_bounds'))
-    if result.get('result', {}).get('result') not in expected_results:
+    if call.get('kind') == 'kickoff':
+        expected_results += ('short_of_landing_zone', 'kicking_team_recovery')
+    facts = result.get('result', {})
+    if facts.get('result') not in expected_results:
         raise ValueError('gridiron_special_teams_result_classification_invalid')
+    contact = facts.get('kick_contact')
+    if call.get('kind') == 'kickoff' and (contact is not None or
+            facts['result'] in ('short_of_landing_zone', 'kicking_team_recovery')):
+        if not isinstance(contact, dict):
+            raise ValueError('gridiron_kick_contact_missing')
+        first = contact.get('first')
+        x = None if first is None else first.get('at', {}).get('x')
+        if first is not None and (type(x) not in (int, float) or not math.isfinite(x)):
+            raise ValueError('gridiron_kick_first_contact_invalid')
+        landed = x is not None and 80 <= x < 100
+        if contact.get('landing_zone_touched') is not landed:
+            raise ValueError('gridiron_kick_landing_zone_evidence_mismatch')
+        if facts['result'] == 'touchback' or facts.get('touchback'):
+            expected_restart = 20 if landed or facts['kick_spot_yardline_100'] == 50 else 35
+            if facts.get('receiving_restart_yardline_100') != expected_restart:
+                raise ValueError('gridiron_kick_touchback_restart_mismatch')
+        if facts['result'] == 'short_of_landing_zone' and (x is None or x >= 80):
+            raise ValueError('gridiron_short_landing_evidence_mismatch')
+        if facts['result'] == 'kicking_team_recovery' and (
+                not landed or contact.get('last_player_touch_team') != 'K' or
+                facts.get('possession_after') != 'kicking_team' or not facts.get('recoverer_id')):
+            raise ValueError('gridiron_kicking_team_recovery_evidence_mismatch')
+        if facts['result'] == 'out_of_bounds':
+            cause = ('receiving_team_last_touched' if contact.get('last_player_touch_team') == 'R'
+                     else 'kicking_team_out_of_bounds')
+            if facts.get('kickoff_oob_cause') != cause:
+                raise ValueError('gridiron_kick_oob_last_touch_mismatch')
     return result
 
 

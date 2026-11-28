@@ -878,8 +878,9 @@ def _apply_v3_kick(state, play, switches):
     if kick.result in ('out_of_bounds', 'short_of_landing_zone') and kick.kickoff_oob is not None:
         dead = kick.kickoff_oob.restart_spot
         flags['kickoff_out_of_bounds'] = True
-        flags['penalty'] = True
-        flags['penalty_accepted'] = True
+        penalized = kick.kickoff_oob.cause != 'receiving_team_last_touched'
+        flags['penalty'] = penalized
+        flags['penalty_accepted'] = penalized
         flags['kickoff_out_of_bounds_enforcement'] = {
             'cause': kick.kickoff_oob.cause, 'choice': kick.kickoff_oob.choice,
             'restart_yardline_100': kick.kickoff_oob.restart_spot.yardline_100,
@@ -887,7 +888,7 @@ def _apply_v3_kick(state, play, switches):
     if kick.result == 'touchback':
         dead = kick.receiving_restart_spot
         flags['touchback'] = True
-        expected_restart = 80 if kick.kind in ('punt', 'safety_kick') or kick_spot == 50 else 65
+        expected_restart = contract_v3.touchback_restart_yardline_100(kick)
         if _v3_spot(dead, 'receiving_team', 'touchback_restart') != expected_restart:
             raise UnsupportedEventTransition('kick_v3_touchback_restart_spot_invalid')
         if _v3_spot(kick.dead_ball_spot, 'kicking_team', 'touchback_dead_ball') != 0:
@@ -902,8 +903,7 @@ def _apply_v3_kick(state, play, switches):
                     kick.dead_ball_spot, 'receiving_team', 'muff_touchback_dead_ball') != 100:
                 raise UnsupportedEventTransition('kick_muff_touchback_requires_receiving_end_zone_dead_ball')
             dead = kick.receiving_restart_spot
-            expected_restart = 80 if kick.kind in ('punt', 'safety_kick') else (
-                20 if kick.kick_spot.yardline_100 in (50, 80) else 65)
+            expected_restart = contract_v3.touchback_restart_yardline_100(kick)
             if _v3_spot(dead, 'receiving_team', 'muff_touchback_restart') != expected_restart:
                 raise UnsupportedEventTransition('kick_muff_touchback_restart_spot_invalid')
             flags['touchback'] = True

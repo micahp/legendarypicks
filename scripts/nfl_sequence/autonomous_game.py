@@ -140,6 +140,8 @@ GRIDIRON_SPECIAL_TEAMS_RESULT_HANDLERS = {
         'return': 'return_facts', 'muff': 'muff_roles_and_recovery',
         'touchback': 'dead_ball_and_receiving_restart', 'fair_catch': 'fair_catch_signal',
         'downed': 'dead_ball_spot', 'out_of_bounds': 'kickoff_oob_choice_and_restart',
+        'short_of_landing_zone': 'kickoff_short_landing_choice_and_restart',
+        'kicking_team_recovery': 'kickoff_dead_ball_recovery',
     },
 }
 
@@ -1219,14 +1221,25 @@ class AutonomousGameExecution:
 
         # The rule choice is made after the live kick has gone out, from the
         # receiving coach's available options and pre-whistle field position.
-        if kind == 'kickoff' and result_name == 'out_of_bounds':
-            out_spot = facts.get('out_of_bounds_spot_yardline_100', facts.get('dead_ball_yardline_100'))
+        if kind == 'kickoff' and result_name in ('out_of_bounds', 'short_of_landing_zone'):
+            short = result_name == 'short_of_landing_zone'
+            cause = ('short_of_landing_zone' if short else
+                     facts.get('kickoff_oob_cause', 'kicking_team_out_of_bounds'))
+            spot_key = 'landing_spot_yardline_100' if short else 'out_of_bounds_spot_yardline_100'
+            out_spot = facts.get(spot_key, facts.get('dead_ball_yardline_100'))
             if type(out_spot) is not int:
                 return {'blocker': 'kickoff_out_of_bounds_spot_missing',
                         'execution': {'call': call, 'result': result, 'timing': timing}}
             distance = 30 if free_kick_kind == 'safety_free_kick' else 25
-            legal_options = [('inbounds_spot', out_spot),
-                             ('distance_from_kick', int(yardline_100) - distance)]
+            distance_spot = int(yardline_100) - distance
+            if cause == 'receiving_team_last_touched':
+                legal_options = [('inbounds_spot', out_spot)]
+            elif short:
+                legal_options = [('distance_from_kick', distance_spot)]
+                if out_spot > distance_spot:
+                    legal_options.append(('short_landing_spot', out_spot))
+            else:
+                legal_options = [('inbounds_spot', out_spot), ('distance_from_kick', distance_spot)]
             legal_options = [(name, spot) for name, spot in legal_options if 0 < spot < 100]
             if not legal_options:
                 return {'blocker': 'autonomous_kickoff_out_of_bounds_has_no_legal_restart_spot'}
@@ -1241,7 +1254,7 @@ class AutonomousGameExecution:
             choose_best = random.Random(self._decision_seed(
                 play_index, 'kickoff_out_of_bounds_option')).random() < quality / 100
             restart_option, enforced_spot = best if choose_best else worst
-            facts = {**facts, 'out_of_bounds_spot_yardline_100': out_spot,
+            facts = {**facts, 'kickoff_oob_cause': cause, spot_key: out_spot,
                      'dead_ball_yardline_100': out_spot,
                      'restart_yardline_100': enforced_spot,
                      'restart_option': restart_option,
@@ -1332,20 +1345,31 @@ class AutonomousGameExecution:
         elif result_name == 'downed':
             if dead_spot is None:
                 return {'blocker': 'downed_kick_spot_missing'}
-        elif result_name == 'out_of_bounds':
-            dead_spot = spot(facts.get('out_of_bounds_spot_yardline_100'))
+        elif result_name == 'kicking_team_recovery':
+            if (kind != 'kickoff' or recovery_team != 'kicking_team' or
+                    possession_after != 'kicking_team' or recovery_spot != dead_spot or
+                    recoverer.status == 'none'):
+                return {'blocker': 'kickoff_recovery_facts_invalid'}
+        elif result_name in ('out_of_bounds', 'short_of_landing_zone'):
+            short = result_name == 'short_of_landing_zone'
+            dead_spot = spot(facts.get('landing_spot_yardline_100' if short else
+                                       'out_of_bounds_spot_yardline_100'))
             if dead_spot is None:
                 return {'blocker': 'kick_out_of_bounds_spot_missing'}
             if kind == 'kickoff':
-                choice = {'inbounds_spot': 'at_out_of_bounds_spot',
+                cause = facts.get('kickoff_oob_cause', 'kicking_team_out_of_bounds')
+                choice = {'inbounds_spot': ('at_inbounds_spot' if cause == 'receiving_team_last_touched'
+                                           else 'at_out_of_bounds_spot'),
+                          'short_landing_spot': 'at_short_landing_spot',
                           'distance_from_kick': 'at_distance_from_kick'}.get(facts.get('restart_option'))
                 raw_restart = facts.get('restart_yardline_100')
                 if choice is None or type(raw_restart) is not int:
                     return {'blocker': 'kickoff_out_of_bounds_choice_unresolved'}
                 restart_spot = ceg_contract_v3.FieldSpotV3(100 - raw_restart, 'receiving_team')
                 kickoff_oob = ceg_contract_v3.KickoffOutOfBoundsV3(
-                    cause='kicking_team_out_of_bounds', choice=choice,
-                    out_of_bounds_spot=dead_spot, restart_spot=restart_spot,
+                    cause=cause, choice=choice,
+                    out_of_bounds_spot=None if short else dead_spot, restart_spot=restart_spot,
+                    landing_spot=dead_spot if short else None,
                     distance_yards=(30 if free_kick_kind == 'safety_free_kick' else 25)
                     if choice == 'at_distance_from_kick' else None)
         elif result_name == 'missed':
@@ -1406,12 +1430,14 @@ class AutonomousGameExecution:
                             and math.isfinite(facts['distance_yards']) else None),
             result=result_name, possession_after=possession_after,
             dead_ball_spot=dead_spot,
-            receiving_restart_spot=(None if kind == 'kickoff' and result_name == 'out_of_bounds'
+            receiving_restart_spot=(None if kind == 'kickoff' and result_name in ('out_of_bounds', 'short_of_landing_zone')
                                     else restart_spot),
             recovery_team=recovery_team, recovery_spot=recovery_spot, recoverer=recoverer,
             return_facts=return_facts, fair_catcher=fair_catcher,
             out_of_bounds_spot=(dead_spot if result_name == 'out_of_bounds' else None),
-            kickoff_oob=kickoff_oob, safety=safety, blocked_field_goal_return=blocked_fg)
+            kickoff_oob=kickoff_oob, safety=safety, blocked_field_goal_return=blocked_fg,
+            landing_zone_touched=(facts.get('kick_contact', {}).get('landing_zone_touched')
+                                  if kind == 'kickoff' else None))
         elapsed = max(0, int(math.ceil(facts.get('live_elapsed_seconds', facts.get('elapsed_seconds')) or 0)))
         runoff = max(0, int(facts.get('clock_runoff_seconds') or 0))
         dead_seconds = 0

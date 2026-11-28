@@ -136,6 +136,17 @@ class KickV3:
     kickoff_oob: Optional[KickoffOutOfBoundsV3] = None
     safety: Optional[KickSafetyV3] = None
     blocked_field_goal_return: Optional[BlockedFieldGoalReturnV3] = None
+    # None preserves legacy pinned-engine records.
+    landing_zone_touched: Optional[bool] = None
+
+
+def touchback_restart_yardline_100(kick):
+    """Receiving team's yards to goal, not its own-yard-line number."""
+    if kick.kind == 'punt':
+        return 80
+    if kick.landing_zone_touched is None:
+        return 80 if kick.kind == 'safety_kick' or kick.kick_spot.yardline_100 == 50 else 65
+    return 80 if kick.landing_zone_touched or kick.kick_spot.yardline_100 == 50 else 65
 
 
 @dataclass(frozen=True)
@@ -628,6 +639,15 @@ def validate_v3(state, play, require_clock=True):
             _fail('made_field_goal_requires_matching_scoring_fact')
         if play.scoring.team != 'kicking_team':
             _fail('field_goal_score_team_mismatch')
+    if kick.landing_zone_touched is not None and (
+            type(kick.landing_zone_touched) is not bool or kick.kind not in ('kickoff', 'safety_kick')):
+        _fail('kick_landing_zone_evidence_invalid')
+    if kick.result == 'kicking_team_recovery' and kick.landing_zone_touched is not None:
+        if (kick.kind not in ('kickoff', 'safety_kick') or kick.possession_after != 'kicking_team'
+                or kick.recovery_team != 'kicking_team' or kick.recovery_spot is None
+                or kick.recovery_spot != kick.dead_ball_spot or kick.landing_zone_touched is not True):
+            _fail('kickoff_recovery_facts_invalid')
+        _role(kick.recoverer, 'kickoff_recoverer', required=True)
     if kick.result == 'touchback' and (kick.possession_after != 'receiving_team'
                                        or kick.dead_ball_spot is None
                                        or kick.receiving_restart_spot is None):
@@ -643,13 +663,15 @@ def validate_v3(state, play, require_clock=True):
     if kick.receiving_restart_spot is not None and kick.result not in ('touchback', 'missed', 'muff') \
             and not (play.scoring is not None and play.scoring.kind == 'safety'):
         _fail('receiving_restart_spot_without_restart_context')
+    if kick.result == 'touchback' and kick.landing_zone_touched is not None:
+        if kick.receiving_restart_spot.yardline_100 != touchback_restart_yardline_100(kick):
+            _fail('kick_touchback_restart_spot_invalid')
     if kick.result == 'muff' and kick.receiving_restart_spot is not None:
         if kick.possession_after != 'receiving_team' or kick.recovery_team != 'receiving_team':
             _fail('muff_touchback_requires_receiving_team_recovery')
         if kick.return_facts is None or _in_frame(kick.dead_ball_spot, 'receiving_team') != 100:
             _fail('muff_touchback_requires_receiving_end_zone_dead_ball')
-        expected = 80 if kick.kind in ('punt', 'safety_kick') else (
-            20 if kick.kick_spot.yardline_100 in (50, 80) else 65)
+        expected = touchback_restart_yardline_100(kick)
         if kick.receiving_restart_spot.yardline_100 != expected:
             _fail('muff_touchback_restart_spot_invalid')
 
