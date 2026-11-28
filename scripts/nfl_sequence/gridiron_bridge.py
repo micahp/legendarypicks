@@ -188,6 +188,10 @@ def _check_engine(root):
                 raise ValueError('gridiron_engine_symlink_forbidden')
             if path.is_file():
                 actual[path.relative_to(root).as_posix()] = _sha(path)
+        package = root / 'package.json'
+        if not package.is_file() or package.is_symlink():
+            raise ValueError('gridiron_engine_package_metadata_missing')
+        actual['package.json'] = _sha(package)
         if actual != expected:
             raise ValueError('gridiron_engine_integrity_mismatch')
         return ENGINE_COMMIT
