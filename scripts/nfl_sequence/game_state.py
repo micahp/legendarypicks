@@ -57,6 +57,7 @@ import game_stats  # noqa: E402
 import pre_event as pe  # noqa: E402
 import reducer  # noqa: E402
 import game_lifecycle as lifecycle  # noqa: E402
+import exact_game_reconciliation as reconciliation  # noqa: E402
 import football_assertions  # noqa: E402
 import field_goal_feasibility as fg_feasibility  # noqa: E402
 from paired_random_streams import PairedRandomStreams  # noqa: E402
@@ -2268,6 +2269,13 @@ class _Game:
         paired_random_streams = getattr(self, 'paired_random_streams', None)
         if paired_random_streams is not None:
             rec['paired_random_streams'] = paired_random_streams.manifest()
+        if getattr(self,'exact_lifecycle',False):
+            rec['independent_reconciliation']=reconciliation.reconcile(rec)
+            if rec['independent_reconciliation']['status']!='pass':
+                rec['valid_full_game']=False
+            if rec['independent_reconciliation']['status']=='fail':
+                rec['legal_game_complete']=False
+                rec['complete_game']=False
         return rec
 
 
@@ -2445,6 +2453,11 @@ def _validate_game_impl(record):
     """Fail closed on the ledger, clock and points invariants of one record. Returns the list of checks that passed.
     """
     checks = []
+    if record.get('lifecycle_version')==lifecycle.VERSION:
+        independent=reconciliation.reconcile(record)
+        if independent['status']=='fail':
+            raise AssertionError('exact_game_reconciliation:'+str(independent['findings'][:8]))
+        checks.append('independent exact lifecycle and selected actor/team statistics')
     for d in record.get('drives', []):
         for p in d['plays']:
             if p['state_before']['clock_seconds'] < 0 or p['state_after']['clock_seconds'] < 0:
