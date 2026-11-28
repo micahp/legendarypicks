@@ -53,6 +53,13 @@ class UnmodelledOutcome(ValueError):
         self.reason = reason
 
 
+def fumble_infield_eligible(yardline, event, yards):
+    """Ordinary lost-fumble rows do not contain end-zone recovery facts."""
+    return (type(yardline) is int and type(yards) is int
+            and (event != 'sack_fumble_lost' or yards <= 0)
+            and 0 < yardline - yards < 100)
+
+
 def apply_play(st, event, yards, spot=None, kick_outcome=None):
     """Apply one sampled play. Returns (after, terminal, flags).
 
@@ -76,6 +83,8 @@ def apply_play(st, event, yards, spot=None, kick_outcome=None):
                 raise ValueError(f'{event} loss {yards} carries the ball past its own goal line')
         if event in ('sack', 'sack_fumble_lost') and yards > 0:
             raise ValueError('a sack cannot produce positive yardage')
+    if event in ('fumble_lost', 'sack_fumble_lost') and not fumble_infield_eligible(st['yl'], event, yards):
+        raise UnmodelledOutcome('goal_line_fumble_recovery_unresolved')
     flags = _no_flags()
     if event == 'field_goal_attempt':
         flags['field_goal_attempt'] = True

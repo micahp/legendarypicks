@@ -111,8 +111,7 @@ def _reproduction_command(args, seed):
         command.append('--no-safety-table')
     if args.playcall_artifact:
         command.extend(['--playcall-artifact', str(args.playcall_artifact)])
-    if getattr(args, 'slc_geometry_filter', False):
-        command.append('--slc-geometry-filter')
+    command.append('--slc-geometry-filter')  # mandatory on this moving engine
     for fix in args.slc_blocker_fix:
         command.extend(['--slc-blocker-fix', fix])
     for fix in args.slc_disable_blocker_fix:
@@ -1076,15 +1075,12 @@ def run_batch(args):
                 contextual_bandwidth=args.context_bandwidth,
                 contextual_min_effective_games=args.context_min_source_games,
                 safety_kick_table=safety_kick_table)
-    ref.geometry_filter = bool(getattr(args, 'slc_geometry_filter', False))
+    ref.geometry_filter = True  # retained for legacy tooling; the drive path enforces legality independently
     require_overtime_reference(ref)
     reference_seconds = time.monotonic() - reference_started
     snapshot['model_reference']['observed_reference'] = ref.model_inputs
     snapshot['model_reference']['pool_scope'] = ref.pool_scope
-    if ref.geometry_filter:
-        snapshot['model_reference']['geometry_filter'] = 'turnover_goal_line_v1'
-    else:
-        snapshot['model_reference'].pop('geometry_filter', None)
+    snapshot['model_reference']['geometry_filter'] = e1.TURNOVER_GEOMETRY_POLICY
     pregame_snapshot.reseal(snapshot)
     playcall_description = slc_engine.describe(ref)
     if slc_engine.is_slc(ref):
@@ -1454,9 +1450,9 @@ def main(argv=None):
     ap.add_argument('--playcall-artifact',
                     help='SLC v1: the frozen score-clock play-call artifact, fitted before the game season; the pool is cut to '
                          'the weeks before the game. Omit for the S0 control')
-    ap.add_argument('--slc-geometry-filter', action='store_true',
-                    help='leave out fumble source rows whose net gain crosses a goal line at the live state '
-                         '(sack fumble behind its own goal line); off keeps the frozen V1.6 sampling')
+    ap.add_argument('--slc-geometry-filter', action='store_true', default=True,
+                    help='compatibility flag: turnover goal-line eligibility is now mandatory; historical unfiltered '
+                         'replays require the original frozen engine')
     ap.add_argument('--slc-blocker-fix', action='append', choices=er.BLOCKER_FIXES, default=[],
                     help='SLC blocker fix (all fixes default on with --playcall-artifact)')
     ap.add_argument('--slc-disable-blocker-fix', action='append', choices=er.BLOCKER_FIXES, default=[],

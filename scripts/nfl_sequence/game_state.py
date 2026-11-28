@@ -1438,7 +1438,7 @@ class _Game:
                                       drive_index=len(self.drives) + 1,
                                       paired_random_streams=self.paired_random_streams,
                                       sampling_guard=timeout_guard,
-                                      geometry_filter=getattr(self.ref, 'geometry_filter', False), **research)
+                                      geometry_filter=True, **research)
         if plays is None:
             self.blocked_attempt = {'drive_index': len(self.drives) + 1, 'offense_team': self.offense,
                                     'quarter_start': start['quarter'], 'clock_start': start['clock'],
@@ -1596,6 +1596,7 @@ class _Game:
         scope_out = scope_out_reasons(blocker, complete) + guard_reasons(guarded)
         rec = {
             'mode': record_mode, 'seed': self.seed, 'simulation_id': self.simulation_id,
+            'turnover_geometry_policy': e1.TURNOVER_GEOMETRY_POLICY,
             'pregame_snapshot': snapshot,
             'game_id': snapshot['schedule']['game_id'] if snapshot else None,
             'as_of_utc': snapshot['as_of'] if snapshot else None,

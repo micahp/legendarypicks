@@ -41,6 +41,7 @@ EVENTS = ('run', 'pass_complete', 'pass_incomplete', 'sack', 'sack_fumble_lost',
           'field_goal_attempt')
 KICK_EVENTS = ('punt', 'field_goal_attempt', 'blocked_punt', 'blocked_field_goal')
 POSSESSION_TERMINALS = ('turnover', 'turnover_on_downs', 'punt')  # a play that hands the ball over; a score or a field goal does not
+TURNOVER_GEOMETRY_POLICY = 'turnover_goal_line_v1'
 MIN_POOL = 50  # 4th-down cells hold fewer observed plays than the others; sizes are recorded in each play
 MAX_PLAYS = 60
 PLAY_TYPES = ('run', 'pass', 'punt', 'field_goal')
@@ -266,27 +267,29 @@ def _turnover_geometry_eligible(sample, state):
     """Reject turnover samples whose implied net gain crosses a goal line.
 
     A clean next-offense snap does not identify the fumble spot or recovery in either end zone, so a transition of this
-    class cannot be moved to a simulated field position where its net gain crosses a goal line. With the geometry
-    filter on, only these source rows are left out of the draw. Ported from the V1.7 line (3b8e8890).
+    class cannot be moved to a simulated field position where its net gain reaches or crosses a goal line.
+    This is mandatory eligibility, not a fitted conditioning layer. Ported from the V1.7 line (3b8e8890).
     """
     event, row, _runoff, _spot = sample
     if event not in ('fumble_lost', 'sack_fumble_lost'):
         return True
     yards = row.get('yards_gained')
-    if type(yards) not in (int, float):
+    if type(yards) not in (int, float) or (type(yards) is float and not yards.is_integer()):
         return False
-    destination = state['yl'] - yards
-    return 0 < destination < 100
+    return reducer.fumble_infield_eligible(state['yl'], event, int(yards))
 
 
 def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, partial=None, sampling_policy=None,
              score_diff=None, play_index_start=1, drive_index=1, paired_random_streams=None, sampling_guard=None,
-             geometry_filter=False):
+             geometry_filter=True):
     """`clock` is an optional research clock (clock_d.BoundaryClock). None keeps the E2 runoff from the pool.
     `partial`, when given, receives the plays made before a block, so a blocked drive keeps its evidence.
     `sampling_policy`, when given, samples events and source plays using the current simulated teams' context.
     `sampling_guard` may remove source rows that are illegal in the live simulation state.
-    `geometry_filter` leaves out turnover source rows whose net gain crosses a goal line at the live state."""
+    `geometry_filter` is retained for caller compatibility but cannot disable the mandatory legality constraint.
+    Replay the original frozen engine for the historical unfiltered control."""
+    if geometry_filter is not True:
+        raise ValueError('turnover geometry is mandatory; use the frozen engine for historical control')
     rng = random.Random(seed)
     start_offense, start_defense = start['offense'], start['defense']
     start_quarter, start_dir = start['quarter'], start['dir']
@@ -328,13 +331,11 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                 stream_keys['clock_runoff'] = paired_random_streams.key('clock_runoff', drive_index, play_index)
         key = (st['down'], e0.ydstogo_bucket(st['togo']), e0.yardline_bucket(st['yl']))
         source_cell = pool.get(key, [])
-        geometry_rejections = 0
-        if geometry_filter:
-            legal_cell = [sample for sample in source_cell if _turnover_geometry_eligible(sample, st)]
-            geometry_rejections = len(source_cell) - len(legal_cell)
-        else:
-            legal_cell = source_cell
-        if geometry_filter and not legal_cell and source_cell:
+        legal_cell = [sample for sample in source_cell if _turnover_geometry_eligible(sample, st)]
+        geometry_rejections = len(source_cell) - len(legal_cell)
+        if not geometry_rejections:
+            legal_cell = source_cell  # preserve identity and the sampler's existing stable-cell cache
+        if not legal_cell and source_cell:
             return halt('goal_line_fumble_source_cell_has_no_geometrically_legal_outcome')
         cell = sampling_guard.filter_cell(legal_cell, st) if sampling_guard is not None else legal_cell
         if not cell and source_cell:
@@ -357,21 +358,18 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                               'yl': st['yl'], 'score_diff': score_diff,
                               'field_goal_feasibility': field_goal_distance,
                               '_source_cell_filtered': cell is not source_cell or geometry_rejections > 0}
-            if geometry_filter:
-                def source_row_filter(sample, target_state):
-                    return (_turnover_geometry_eligible(sample, target_state)
-                            and (sampling_guard is None or not sampling_guard.requires_source_filter
-                                 or sampling_guard.permits(sample, target_state)))
-                sampling_state['_source_row_filter'] = source_row_filter
-            elif sampling_guard is not None and sampling_guard.requires_source_filter:
-                sampling_state['_source_row_filter'] = sampling_guard.permits
+            def source_row_filter(sample, target_state):
+                return (_turnover_geometry_eligible(sample, target_state)
+                        and (sampling_guard is None or not sampling_guard.requires_source_filter
+                             or sampling_guard.permits(sample, target_state)))
+            sampling_state['_source_row_filter'] = source_row_filter
             try:
                 selected_event, row, runoff, spot = sampling_policy.sample(
                     playcall_rng, cell, offense=st['offense'], defense=st['defense'], state=sampling_state)
             except SamplingUnavailable as unavailable:
                 return halt(str(unavailable))
         event = selected_event
-        if geometry_filter and not _turnover_geometry_eligible((selected_event, row, runoff, spot), st):
+        if not _turnover_geometry_eligible((selected_event, row, runoff, spot), st):
             return halt('goal_line_fumble_geometry_requires_source_conditional')
         if sampling_guard is not None:
             selected_sample = (selected_event, row, runoff, spot)
@@ -484,6 +482,9 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
         sequence = len(plays) + 1
         sampling = {'cell': list(key), 'cell_size': len(cell), 'cell_event_counts': dict(shares),
                     'field_goal_feasibility': field_goal_distance}
+        if geometry_rejections:
+            sampling['turnover_geometry_filter'] = {'policy': TURNOVER_GEOMETRY_POLICY,
+                                                    'excluded_rows': geometry_rejections}
         if (sampling_guard is not None and sampling_guard.last_filter['excluded_rows']
                 and not sampling_guard.last_filter_reused):
             sampling['timeout_source_filter'] = dict(sampling_guard.last_filter)
@@ -551,6 +552,9 @@ def check_drive(plays, terminal):
         raise AssertionError('last play does not carry the terminal')
     for i, p in enumerate(plays):
         sb, sa, o = p['state_before'], p['state_after'], p['outcome']
+        if p['event_type'] in ('fumble_lost', 'sack_fumble_lost') and not reducer.fumble_infield_eligible(
+                sb.get('yardline_100'), p['event_type'], o.get('yards_gained')):
+            raise AssertionError(f'play {i + 1}: goal-line fumble recovery unresolved')
         if p['event_type'] in ('run', 'pass_complete', 'pass_incomplete', 'sack', 'sack_fumble_lost'):
             yards = o.get('yards_gained')
             yardline = sb.get('yardline_100')

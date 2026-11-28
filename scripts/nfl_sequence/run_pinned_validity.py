@@ -138,6 +138,7 @@ def main():
     ref, excluded = er.load(args.db, safety_kick_table=table, overtime_table=ot_table, overtime_toss=args.overtime_toss, overtime_choice=args.overtime_choice, **regime) if policy is None else er.load(
         args.db, try_policy=policy, safety_kick_table=table, overtime_table=ot_table, overtime_toss=args.overtime_toss, overtime_choice=args.overtime_choice, **regime)
     snapshot['model_reference']['observed_reference'] = ref.model_inputs
+    snapshot['model_reference']['geometry_filter'] = gs.e1.TURNOVER_GEOMETRY_POLICY
     ps.reseal(snapshot)
     load_seconds = time.monotonic() - started
 
