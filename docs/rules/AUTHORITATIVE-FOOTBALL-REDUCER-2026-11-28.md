@@ -29,3 +29,10 @@ Do not claim all NFL fouls or full physical contact semantics: pylon and grounde
 
 ### Follow-up integration (November 28)
 The exact research CLI selects a separate engine revision, and exact runs are labeled research even with verified snapshots. The underlying run/pass scenario validators now accept strict interior sub-yard spots only when the exact wire explicitly opts in. The box-score red-zone boundary compares the actual numeric spot, not a truncated integer. Frozen production engine pin remains unchanged. The exact candidate also distinguishes retreat across the offense's own goal from a dead ball there; interception momentum and unresolved loose-ball impetus are not inferred from coordinates alone.
+
+### Phase 4 follow-up — scoped officiating
+
+- Engine `aa3e9db263c3d80e76ece056ef1450a2c5dc8c91` adjudicates a snap-offense loose fumble crossing the field boundary before a recovery attempt. The physical exit and legal award are distinct; no player recovery is fabricated. CEG `ceg-play-4-loose-fumble` transports this ruling to the existing possession reducer and independent drive checker. Team statistics do not infer a recovery from that award. Both directions, retained and lost possession cases are covered by focused fixtures.
+- LP `d2a0cf9f92e09f1c502ba00fe5ef029d600d8c64` applies single pre-acquisition defensive pass interference to exact turnover outcomes, with explicit accepted/declined disposition and removal of voided scoring/possession/statistical flags. This is not a general multi-foul adjudicator.
+- Phase 4 is not complete. Physical support contacts and pylon geometry cannot be inferred from the planar-disc player model; original momentum and new impetus after possession changes require additional physical evidence. Fourth-down, after-warning and try teammate fumble-recovery restrictions, defensive loose-fumble exits and other combined fouls still need implementation. See NFL 2026 Rule 8-7 and Rule 11-5. Do not substitute invented support contacts or a fixed five-yard momentum cutoff.
+- No full-game batch, calibration, or production pin change. CI success is component/regression evidence, not complete-game certification.
