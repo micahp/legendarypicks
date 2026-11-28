@@ -5,12 +5,12 @@ from dataclasses import replace
 import autonomous_game as a
 import ceg_contract_v3 as c
 import gridiron_bridge as bridge
-from test_autonomous_game import AutonomousSpecialTeamsTests
+import test_autonomous_game as fixtures
 
 
 class KickRules2026(unittest.TestCase):
     def execute(self, facts, first_x, last_touch=None, spot=65, safety=False, kind='kickoff'):
-        source = AutonomousSpecialTeamsTests()._source()
+        source = fixtures.AutonomousSpecialTeamsTests()._source()
         kicking = [f'AAA-P{i}' for i in range(11)]
         receiving = [f'BBB-P{i}' for i in range(11)]
         call = {'kind': kind, 'seed': '1', 'yardline_100': spot,
