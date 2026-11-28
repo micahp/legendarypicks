@@ -8,7 +8,7 @@ import reducer as r
 
 class ExactTransport(unittest.TestCase):
     def setUp(self):
-        self.provenance = v2.ProvenanceV2(generator='test', version='1')
+        self.provenance = v2.ProvenanceV2(generator='test', version='1', manifest_sha256='a'*64)
 
     def test_exact_pre_snap_bridge_in_both_directions(self):
         for d,x in [(1,96.5),(-1,3.5)]:
@@ -43,3 +43,17 @@ class ExactTransport(unittest.TestCase):
         with self.assertRaises(ValueError):
             v4.ruling_from_engine(before,99.9,1,'touchdown','run')
         self.assertEqual(v4.ruling_from_engine(before,100,1,'touchdown','run').kind,'touchdown')
+
+    def test_exact_penalty_replay_then_next_snap(self):
+        before=r.new_series('A','B',7)
+        base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,call=None,event='no_play',
+            yards_gained=None,provenance=self.provenance,clock=v2.ClockV2(0),play_void=True,
+            penalty=v2.PenaltyV2(phase='pre_snap',
+                fouls=(v2.PenaltyFoulV2('neutral_zone_infraction','defense',5),),
+                disposition='accepted',play_void=True))
+        play=v4.from_base(base,before,None)
+        applied=rules.apply_scrimmage_play(before.as_mapping(),play)
+        self.assertEqual(applied.state_after,{'offense':'A','defense':'B','down':1,'yl':3.5,'togo':3.5})
+        self.assertEqual(bridge.exact_call_placement(applied.state_after,1)['yardline_100'],96.5)
+        with self.assertRaisesRegex(rules.UnsupportedEventTransition,'fractional_penalty_state'):
+            rules.apply_scrimmage_play(before.as_mapping(),base)
