@@ -69,3 +69,62 @@ class Lifecycle(unittest.TestCase):
             self.assertTrue(x.expired)
         self.assertEqual(l.charge_timeout((1,2),'A'),(0,2))
         with self.assertRaises(ValueError):l.charge_timeout((0,2),'A')
+
+
+    def test_second_possession_touchdown_can_require_try(self):
+        s=self.state(5,40,scores=(0,7),timeouts=(2,2),ot_receiver='B',
+                     ot_opportunities=('B','A'),ot_possessions=('B','A'))
+        n=l.award(s,'touchdown','A')
+        self.assertEqual((n.phase,n.scores),('try_pending',(6,7)))
+        n=l.resolve_try(n,'A',1,0)
+        self.assertEqual((n.phase,n.scores),('free_kick_pending',(7,7)))
+        n=l.award(s,'touchdown','A')
+        n=l.resolve_try(n,'A',2,0)
+        self.assertEqual((n.phase,n.scores),('final',(8,7)))
+
+    def test_free_kick_clock_is_not_scrimmage_clock(self):
+        self.assertEqual(l.free_kick_clock(1,900,0).clock,900)
+        self.assertEqual(l.free_kick_clock(5,122,4).clock,118)
+        self.assertTrue(l.free_kick_clock(5,122,4).warning)
+
+    def test_actual_game_score_and_kick_dispatch(self):
+        import game_state as gs
+        from types import SimpleNamespace
+        import random
+        class Source:
+            exact_legal_placement=True
+            def try_after_touchdown(self,situation):
+                self.try_situation=situation
+                return 1,gs.try_record('extra_point',True),None
+        source=Source()
+        game=gs._Game(1,SimpleNamespace(),gs.CoinTossLedger('A','B','receive'),random.Random(1),execution_source=source)
+        game._exact_series(new_series('A','B',3.5).as_mapping())
+        game.clock=10
+        record={}
+        game._exact_score('touchdown','A',record)
+        self.assertEqual(game.points['A'],7)
+        self.assertEqual(source.try_situation['margin'],6)
+        self.assertEqual(game.lifecycle_phase,'free_kick_pending')
+        self.assertIsNone(game.yl)
+        seen=[]
+        game._kick=lambda *args:seen.append(args)
+        game._exact_dispatch()
+        self.assertEqual(seen,[('post_score','A','B')])
+        self.assertEqual(record['points_scored_on_drive']['points'],7)
+
+    def test_actual_game_does_not_start_try_on_final_irrelevant_td(self):
+        import game_state as gs
+        from types import SimpleNamespace
+        import random
+        source=SimpleNamespace(exact_legal_placement=True)
+        game=gs._Game(1,SimpleNamespace(),gs.CoinTossLedger('A','B','receive'),random.Random(1),execution_source=source)
+        game._exact_series(new_series('A','B',3.5).as_mapping())
+        game.quarter=4
+        game.clock=0
+        game.lifecycle_phase='period_end'
+        game.lifecycle_series=None
+        record={}
+        game._exact_score('touchdown','A',record)
+        self.assertEqual(game.status,'complete_regulation')
+        self.assertEqual(game.points['A'],6)
+        self.assertIsNone(record['points_scored_on_drive']['try'])

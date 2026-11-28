@@ -930,7 +930,7 @@ class _Game:
                         why=str(exc)
                 if why:
                     why='exact_lifecycle_try_unavailable:'+str(why)
-                    if free_kick:record.update(points_scored=points,try_blocker=why,try_situation=situation,try=None)
+                    if free_kick:record.update({'points_scored':points,'try_blocker':why,'try_situation':situation,'try':None})
                     else:record.update(points_scored_on_drive={'team':scorer,'points':points,'try':None},try_blocker=why)
                     self.block(why);return
                 self._install_life(settled,'try_resolved')
@@ -940,7 +940,7 @@ class _Game:
             else:
                 record['try_source']='not_attempted_game_ends'
         if free_kick:
-            record.update(points_scored=points,try=try_result)
+            record.update({'points_scored':points,'try':try_result})
             if situation is not None:record['try_situation']=situation
             if opponent_points:record['opponent_points']=opponent_points
         else:
@@ -1089,6 +1089,10 @@ class _Game:
         after_clock = 0 if expires else clock_before - runoff
         after_clock, stopped = (0, False) if expires else two_minute_stop(
             self.quarter, clock_before, after_clock, self.warned_quarters)
+        if getattr(self,'exact_lifecycle',False):
+            clock_result=lifecycle.free_kick_clock(self.quarter,clock_before,runoff,
+                warning_taken=self.quarter in self.warned_quarters,period_expired=applied.terminal=='end_of_period')
+            after_clock,stopped,expires=clock_result.clock,clock_result.warning,clock_result.expired
         if stopped:
             self.warned_quarters.add(self.quarter)
         self.clock = after_clock
@@ -1145,6 +1149,8 @@ class _Game:
             'execution': compact_live_execution(result.get('execution')),
             'fair_catch': kick.result == 'fair_catch',
         }
+        if getattr(self,'exact_lifecycle',False):
+            event['lifecycle_clock']={'version':lifecycle.VERSION,**asdict(clock_result)}
         scorer = applied.scoring_team if applied.terminal in ('touchdown', 'safety') else None
         if getattr(self,'exact_lifecycle',False):
             self.events.append(event)
@@ -1502,7 +1508,9 @@ class _Game:
 
             late_window = ((before['quarter'] == 2 and after['clock_seconds'] <= TWO_MINUTE_MARK)
                            or (before['quarter'] in ((4,5) if getattr(self,'exact_lifecycle',False) else (4,)) and after['clock_seconds'] <= 300))
-            if any(reason['kind'] in ('automatic_two_minute_warning', 'team_timeout', 'incomplete_pass')
+            if getattr(self,'exact_lifecycle',False) and outcome.get('lifecycle_clock',{}).get('expired'):
+                restart='period_restart'
+            elif any(reason['kind'] in ('automatic_two_minute_warning', 'team_timeout', 'incomplete_pass')
                    for reason in reasons):
                 restart = 'next_snap'
             elif any(reason['kind'] == 'period_end' for reason in reasons):
@@ -2122,6 +2130,8 @@ class _Game:
             drive.update(field_goal_made=made=='made',snap_yardline_100=snap,kick_spot_yardline_100=kick)
             if made=='made':
                 self._exact_score('field_goal',out.get('scoring_team') or self.offense,drive)
+                if self.quarter==5 and len(self.lifecycle_ot_possessions)==1:
+                    self.overtime['first_possession_scored']=True
             else:
                 spot=out.get('field_goal_restart_yardline_100')
                 if type(spot) not in (int,float) or not 0<spot<100:

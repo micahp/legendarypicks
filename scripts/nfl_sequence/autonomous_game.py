@@ -270,8 +270,11 @@ class AutonomousTimeoutDecisions:
                 or event == 'pass_incomplete' or row.get('out_of_bounds')):
             return None, {'caller_team': None, 'decision': 'no_live_clock_value'}
         quarter, clock = before['quarter'], before['clock']
-        if quarter not in (2, 4) or not 0 < clock <= 120:
+        exact=getattr(self.execution,'exact_legal_placement',False)
+        if quarter not in ((2,4,5) if exact else (2,4)) or not 0 < clock <= 120:
             return None, {'caller_team': None, 'decision': 'outside_late_half_window'}
+        if exact and math.ceil(row.get('live_elapsed_seconds',0))>=clock:
+            return None, {'caller_team': None, 'decision': 'period_expired_before_timeout'}
         offense, defense = after['offense'], after['defense']
         trailing = [team for team in (offense, defense)
                     if self.points.get(team, 0) < self.points.get(defense if team == offense else offense, 0)]

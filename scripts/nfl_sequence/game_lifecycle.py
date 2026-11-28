@@ -180,10 +180,13 @@ def start_series(state,series,*,new_possession=True):
     opportunities=state.ot_opportunities
     possessions=state.ot_possessions
     if state.quarter==5 and new_possession:
+        # A legal kicking-team recovery consumes the receiver's opportunity.
+        ended_second_kick=(state.phase=='free_kick_pending' and state.restart.kicker==series.offense
+                           and len(set(opportunities))==2 and bool(possessions))
         # When a trailing second possession has ended, do not start a
         # third possession. A leading team cannot win merely on receipt of
         # the second team's first opportunity.
-        if len(set(possessions))==2 and state.leader() is not None:
+        if (len(set(possessions))==2 or ended_second_kick) and state.leader() is not None:
             return replace(state,phase='final',series=None,restart=None,try_team=None,untimed=False)
         if series.offense not in opportunities:
             opportunities+= (series.offense,)
@@ -211,7 +214,9 @@ def award(state,kind,team,*,article_5a=False):
     # Both teams can score on the try. A lead of one or two may be lost/tied.
     irrelevant_last_try=state.clock==0 and state.quarter in (4,5) and abs(margin)>2
     if kind=='touchdown':
-        if (ot_decided and not article_5a) or irrelevant_last_try:
+        # A second possession can score a touchdown yet still trail by one or two.
+        ot_no_try=ot_decided and (margin>0 or margin<-2) and not article_5a
+        if ot_no_try or irrelevant_last_try:
             return replace(scored,phase='final' if ot_decided or state.quarter==4 or state.quarter==5 else 'period_end')
         return replace(scored,phase='try_pending',try_team=team)
     if ot_decided:
@@ -266,3 +271,15 @@ def kick_opportunity(state,restart):
     if state.quarter==5 and restart.receiver not in state.ot_opportunities:
         return replace(state,ot_opportunities=state.ot_opportunities+(restart.receiver,))
     return state
+
+
+def free_kick_clock(quarter,clock,live_seconds,*,warning_taken=False,period_expired=False):
+    """Free kicks with no legal clock start may consume zero seconds."""
+    if type(clock) is not int or not 0<clock<=(600 if quarter==5 else 900) or quarter not in range(1,6):
+        raise ValueError('free_kick_clock_invalid')
+    if type(live_seconds) not in (int,float) or not math.isfinite(live_seconds) or live_seconds<0:
+        raise ValueError('free_kick_live_interval_invalid')
+    after=0 if period_expired else max(0,clock-math.ceil(live_seconds))
+    warning=quarter in (2,4,5) and not warning_taken and clock>120>=after>0
+    return ClockRuling(quarter,after,clock-after,after==0,False,None,warning,False,
+                       'period_restart' if after==0 else 'next_snap')

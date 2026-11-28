@@ -125,7 +125,7 @@ def check_extended(play,require):
                 require((a['offense_team'],a['defense_team'],a['down'],a['yards_to_go'],a['yardline_100'])==(offense,defense,1,min(10,ny),ny),'combined_dpi_after')
             return
         if ev.get('scoring'):
-            require(terminal==ev['scoring']['kind'] and o['dead_ball_position'] is None,'score_terminal')
+            require(terminal==ev['scoring']['kind'] and o['dead_ball_position']=={'offense':offense,'defense':defense,'down':None,'togo':None,'yl':None},'score_terminal')
             return
         if retained:
             y,t,d=b['yardline_100'],b['yards_to_go'],b['down']
@@ -194,7 +194,7 @@ def check_loose_fumble(play,require):
     require(abs(frame(f['legal_x_yards'])-legal)<1e-8,'loose_legal_spot')
     if kind=='safety':
         require(o['safety'] and o['scoring_team']==defense and o['live_play_terminal']=='safety'
-                and o['dead_ball_position'] is None,'loose_safety')
+                and o['dead_ball_position']=={'offense':offense,'defense':defense,'down':None,'togo':None,'yl':None},'loose_safety')
         return
     if kind=='touchback':
         require(ev['restart_yardline_100']==80 and o['fumble_lost_team']==offense,'loose_touchback')
