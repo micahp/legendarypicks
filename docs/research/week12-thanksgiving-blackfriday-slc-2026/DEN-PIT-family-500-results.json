@@ -1,5 +1,18 @@
 {
+  "actual": {
+    "away": "DEN",
+    "away_points": 5,
+    "espn_event_id": "401873083",
+    "home": "PIT",
+    "home_margin": 22,
+    "home_points": 27,
+    "kickoff_utc": "2026-11-27T20:00:00Z",
+    "source": "LP schedule/scoreboard API",
+    "total": 32
+  },
   "ceg_frozen": {
+    "actual_home_margin_error": -23.422,
+    "actual_total_error": 10.534,
     "artifact_sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d",
     "attempted": 500,
     "blocked": 0,
@@ -3553,6 +3566,8 @@
   ],
   "models": {
     "v1.6": {
+      "actual_home_margin_error": -27.988,
+      "actual_total_error": 6.8297,
       "attempted": 500,
       "experimental_configuration": null,
       "failed": 1,
@@ -7102,6 +7117,14 @@
           "valid_full_game": true
         }
       ],
+      "player_prop_grade": {
+        "actual_unavailable_rows": 9,
+        "graded_nonpush_rows": 76,
+        "matched_market_rows": 85,
+        "mean_sim_p_over": 0.49414124705882356,
+        "player_prop_brier": 0.2995352065789474,
+        "pushes": 0
+      },
       "reference_sha256": "a54b8bb668d20559a77c60a39e2c4636010b8518152d5860cee3167a08cdebef",
       "rng_protocol": {
         "scheme": "v1",
@@ -7146,6 +7169,8 @@
       "valid_full_games": 499
     },
     "v2_frozen": {
+      "actual_home_margin_error": -27.472,
+      "actual_total_error": 7.668,
       "attempted": 500,
       "experimental_configuration": null,
       "failed": 0,
@@ -10679,6 +10704,14 @@
           "valid_full_game": true
         }
       ],
+      "player_prop_grade": {
+        "actual_unavailable_rows": 9,
+        "graded_nonpush_rows": 76,
+        "matched_market_rows": 85,
+        "mean_sim_p_over": 0.4955058823529412,
+        "player_prop_brier": 0.3772201052631579,
+        "pushes": 0
+      },
       "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
       "rng_protocol": {
         "model_input_sha256": "09d6bd4c2f9445174af22d802d7074f15af51ae022e10c6210a5363f23d9b822",
@@ -10728,6 +10761,8 @@
       "valid_full_games": 500
     },
     "v2_simplified": {
+      "actual_home_margin_error": -24.514,
+      "actual_total_error": 5.058,
       "attempted": 500,
       "experimental_configuration": {
         "base_package_sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
@@ -14316,6 +14351,14 @@
           "valid_full_game": true
         }
       ],
+      "player_prop_grade": {
+        "actual_unavailable_rows": 9,
+        "graded_nonpush_rows": 76,
+        "matched_market_rows": 85,
+        "mean_sim_p_over": 0.49927058823529413,
+        "player_prop_brier": 0.38461136842105265,
+        "pushes": 0
+      },
       "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
       "rng_protocol": {
         "model_input_sha256": "169160d39a740ef919226a61e9f2e16f5ae4a35a78bdd5075590307777ff4222",
@@ -14365,6 +14408,8 @@
       "valid_full_games": 500
     },
     "v2_soft_conditioning": {
+      "actual_home_margin_error": -24.64,
+      "actual_total_error": 5.22,
       "attempted": 500,
       "experimental_configuration": {
         "base_package_sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
@@ -17945,6 +17990,14 @@
           "valid_full_game": true
         }
       ],
+      "player_prop_grade": {
+        "actual_unavailable_rows": 9,
+        "graded_nonpush_rows": 76,
+        "matched_market_rows": 85,
+        "mean_sim_p_over": 0.4956705882352941,
+        "player_prop_brier": 0.3799942631578947,
+        "pushes": 0
+      },
       "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
       "rng_protocol": {
         "model_input_sha256": "169160d39a740ef919226a61e9f2e16f5ae4a35a78bdd5075590307777ff4222",
@@ -17994,6 +18047,8 @@
       "valid_full_games": 500
     },
     "v2_support_aware": {
+      "actual_home_margin_error": -24.602,
+      "actual_total_error": 0.974,
       "attempted": 500,
       "experimental_configuration": {
         "base_package_sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
@@ -21585,6 +21640,14 @@
           "valid_full_game": true
         }
       ],
+      "player_prop_grade": {
+        "actual_unavailable_rows": 9,
+        "graded_nonpush_rows": 76,
+        "matched_market_rows": 85,
+        "mean_sim_p_over": 0.4786117647058824,
+        "player_prop_brier": 0.3679405263157895,
+        "pushes": 0
+      },
       "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
       "rng_protocol": {
         "model_input_sha256": "169160d39a740ef919226a61e9f2e16f5ae4a35a78bdd5075590307777ff4222",
