@@ -104,7 +104,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         'game_id': snapshot['schedule']['game_id'],
         'as_of_utc': snapshot['as_of'],
         'seed': seed,
-        'run_class': 'research' if execution_args['allow_unverified_snapshot'] else 'verified_snapshot_game',
+        'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False)) else 'verified_snapshot_game',
         'inputs': {
             'snapshot_sha256': snapshot['snapshot_sha256'],
             'snapshot_file_sha256': _sha(args.snapshot),
@@ -158,7 +158,7 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
     manifest = {'schema': 'lp-autonomous-gridiron-batch-1',
                 'game_id': snapshot['schedule']['game_id'], 'snapshot_sha256': snapshot['snapshot_sha256'],
                 'snapshot_file_sha256': _sha(args.snapshot),
-                'run_class': 'research' if execution_args['allow_unverified_snapshot'] else 'verified_snapshot_batch',
+                'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False)) else 'verified_snapshot_batch',
                 'requested_games': args.games, 'seed_start': args.seed,
                 'seed_end_inclusive': args.seed + args.games - 1,
                 'attempted_games': 0, 'valid_full_games': 0, 'status': 'preflight',
