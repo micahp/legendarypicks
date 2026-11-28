@@ -341,8 +341,10 @@ def _kickoff_oob(facts, kick):
             if facts.out_of_bounds_spot is not None or facts.landing_spot is None:
                 _fail('short_landing_needs_only_landing_spot')
             _spot(facts.landing_spot, 'kickoff_landing')
-            if _in_frame(facts.landing_spot, receiver_frame) - kick_y >= distance:
-                _fail('short_landing_not_shorter_than_distance_option')
+            # The distance award is legal even when the kick lands farther
+            # downfield than that award, provided it is short of the landing zone.
+            if _in_frame(facts.landing_spot, receiver_frame) > 80:
+                _fail('short_landing_spot_inside_landing_zone')
     elif facts.choice == 'at_out_of_bounds_spot':
         _spot(facts.out_of_bounds_spot, 'kickoff_out_of_bounds')
         oob_y = _in_frame(facts.out_of_bounds_spot, receiver_frame)

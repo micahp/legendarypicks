@@ -122,7 +122,8 @@ GRIDIRON_SCRIMMAGE_POSSESSION_EVENTS = frozenset({
 GRIDIRON_SPECIAL_TEAMS_EMITTED_RESULTS = {
     'punt': frozenset({'return', 'muff', 'touchback', 'fair_catch', 'downed', 'out_of_bounds'}),
     'field_goal': frozenset({'made', 'missed', 'blocked'}),
-    'kickoff': frozenset({'return', 'muff', 'touchback', 'downed', 'out_of_bounds'}),
+    'kickoff': frozenset({'return', 'muff', 'touchback', 'downed', 'out_of_bounds',
+                          'short_of_landing_zone', 'kicking_team_recovery'}),
 }
 # Each listed result has an explicit V3 conversion branch below. Unlisted
 # executor output is a named blocker; it is never rewritten into a nearby case.
