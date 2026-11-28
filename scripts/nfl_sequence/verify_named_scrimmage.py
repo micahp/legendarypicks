@@ -79,7 +79,7 @@ def positive(call,result,generated,applied,state,family):
         and generated['row']['yards_gained']>0 and gain>=1 and positive_legal)
 
 
-def probe(source,side,family,direction,seed):
+def probe(source,side,family,direction,seed,concept='default'):
     state={'offense':side,'defense':'B' if side=='A' else 'A','quarter':2,'clock':430,
            'down':2,'togo':6,'yl':55,'offense_direction':direction,'exact_legal_placement':True}
     context={'direction':direction,'play_index':seed,'score_diff':0}
@@ -93,6 +93,13 @@ def probe(source,side,family,direction,seed):
         source.profile_paths,source.playbook_manifest,seed=source._decision_seed(seed,'gridiron'),
         family=family,state=state,ratings_path=source._rating_profile_path(),prepared_participation=prepared,
         resolved_rosters=source._actor_resolved_rosters)
+    if family=='pass' and concept!='default':
+        # Explicit pre-snap research calls, not a modification of the game playcaller.
+        call['assignments']=source.session.request('example_assignments',
+            concept='slant_flat' if concept=='flat_first' else concept,
+            coverage='man',direction=call['offense']['call']['direction'])['value']
+        if concept=='flat_first':call['assignments']['offense']['QB']['read_order']=['WR3','WR2','WR1','RB']
+    provenance={**provenance,'probe_concept':concept}
     # Isolated snap: do not commit participation history or consume a subsequent snap.
     call['output_mode']='result_only'
     source.last_generated_play={'call':call,'state':state,'provenance':provenance}
@@ -100,7 +107,7 @@ def probe(source,side,family,direction,seed):
     generated=source._map_scrimmage_result(call,result,timing,provenance,state,context,
                   {'selection':'predeclared_capability_probe'},family)
     applied=source.apply_event(state,generated['event_record'])
-    row={'side':side,'family':family,'direction':direction,'seed':seed,'state':state,
+    row={'side':side,'family':family,'direction':direction,'seed':seed,'state':state,'probe_concept':concept,
         'call':call,'call_sha256':digest(call),'provenance':provenance,'result':result,
         'events_sha256':digest(result['events']),'typed_event':asdict(generated['event_record']),
         'mapped_event':generated['event'],'mapped_row':generated['row'],
@@ -138,22 +145,27 @@ def run(args):
                         bands=('positive',) if family=='run' else ('short','medium','explosive')
                         first={}
                         counts['positive_by_band']={b:0 for b in bands}
-                        for seed in SEEDS:
-                            counts['attempts']+=1
-                            try:
-                                row=probe(source,side,family,direction,seed)
-                                counts['executed']+=1
-                                if row['positive']:
-                                    counts['positive']+=1
-                                    band='positive' if family=='run' else row['pass_measurements']['gain_band']
-                                    counts['positive_by_band'][band]+=1
-                                    if band not in first:first[band]=row
-                            except Exception as exc:
-                                counts['errors']+=1
-                                row={'side':side,'family':family,'direction':direction,'seed':seed,
-                                     'positive':False,'error_type':type(exc).__name__,'error':str(exc),
-                                     'last_generated_play':getattr(source,'last_generated_play',None)}
-                            stream.write(json.dumps(row,sort_keys=True,separators=(',',':'))+'\n');stream.flush()
+                        concepts=('default',) if family=='run' else ('default','flat_first','curls')
+                        counts['by_concept']={}
+                        for concept in concepts:
+                            cell={'attempts':0,'executed':0,'positive':0,'errors':0,'positive_by_band':{b:0 for b in bands}}
+                            counts['by_concept'][concept]=cell
+                            for seed in SEEDS:
+                                counts['attempts']+=1;cell['attempts']+=1
+                                try:
+                                    row=probe(source,side,family,direction,seed,concept)
+                                    counts['executed']+=1;cell['executed']+=1
+                                    if row['positive']:
+                                        counts['positive']+=1;cell['positive']+=1
+                                        band='positive' if family=='run' else row['pass_measurements']['gain_band']
+                                        counts['positive_by_band'][band]+=1;cell['positive_by_band'][band]+=1
+                                        if band not in first:first[band]=row
+                                except Exception as exc:
+                                    counts['errors']+=1;cell['errors']+=1
+                                    row={'side':side,'family':family,'direction':direction,'seed':seed,'probe_concept':concept,
+                                         'positive':False,'error_type':type(exc).__name__,'error':str(exc),
+                                         'last_generated_play':getattr(source,'last_generated_play',None)}
+                                stream.write(json.dumps(row,sort_keys=True,separators=(',',':'))+'\n');stream.flush()
                         for band,example in first.items():
                             # Replay original call, with complete trajectory output. No other input changes.
                             from copy import deepcopy
@@ -170,6 +182,7 @@ def run(args):
                         print(json.dumps(meta['cells'][-1],sort_keys=True),flush=True)
         meta['witnesses']=witnesses
         meta['passed']=not any(c['missing_required_bands'] for c in meta['cells'])
+        meta['scope']='512 isolated named-player snaps; default and authored alternative calls reported separately'
         (out/'summary.json').write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')
         return 0 if meta['passed'] else 1
     finally:source.close()
