@@ -1344,5 +1344,81 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
         self.assertIn('AAA-P1.ratings_missing:KAC', generated['blocker'])
 
 
+class ResearchRPOAttributionTests(unittest.TestCase):
+    def fixture(self, direction=1, branch='run'):
+        source = object.__new__(autonomous_game.AutonomousGameExecution)
+        source.exact_legal_placement = True
+        source.event_manifest_sha256 = 'f' * 64
+        source.team_by_side = {'A': 'GB', 'B': 'LAR'}
+        source.event_switches = EventExpansionSwitches()
+        source.snapshot = {'schedule': {'game_id': 'rpo-fixture'}, 'rosters': {
+            'home': {'players': [
+                {'gsis_id': p, 'team': 'GB', 'pos_abb': pos}
+                for p, pos in [('qb1', 'QB'), ('rb1', 'RB'), ('wr1', 'WR')]]},
+            'away': {'players': [{'gsis_id': 'lb1', 'team': 'LAR', 'pos_abb': 'LB'}]}}}
+        los = 40 if direction == 1 else 60
+        call = {'play_id': 'rpo-fixture', 'seed': '1', 'research_playbook_version': 'playbook-lab-v1',
+                'situation': {'yardline_100': los},
+                'offense': {'team': 'GB', 'lineup': {'QB': 'qb1', 'RB': 'rb1', 'WR1': 'wr1'},
+                            'call': {'family': 'pass', 'concept': 'assigned'}},
+                'defense': {'lineup': {'MLB': 'lb1'}},
+                'assignments': {'offense': {'QB': {'rpo_read': {'defender_slot': 'MLB'}}}}}
+        events = [{'type': 'snap_receive', 'quarterback_id': 'qb1'},
+                  {'type': 'rpo_read', 'player_id': 'qb1', 'defender_id': 'lb1',
+                   'choice': 'give' if branch == 'run' else 'pass'}]
+        if branch == 'run':
+            events.append({'type': 'handoff', 'kind': 'rpo_give', 'from': 'qb1', 'to': 'rb1'})
+        else:
+            events.extend([{'type': 'throw', 'target_id': 'wr1'},
+                           {'type': 'catch', 'player_id': 'wr1', 'at': {'x': los + 2 * direction}}])
+        result = {'schema_version': 'gridiron.autonomous-result.v1',
+                  'events': events, 'participants': {'sackers': []},
+                  'result': {'event': 'tackle', 'actual_family': branch, 'possession_team': 'GB',
+                             'carrier_id': 'rb1' if branch == 'run' else 'wr1',
+                             'final_ball_spot': {'x_yards': los + 4 * direction, 'y_yards': 26},
+                             'yards_gained': 4, 'elapsed_seconds': 2, 'is_touchdown': False,
+                             'turnover': False, 'fumble': None}}
+        state = {'offense': 'A', 'defense': 'B', 'down': 2, 'togo': 7, 'yl': 60}
+        return source, call, result, state
+
+    def test_mesh_branch_reaches_typed_reducer_and_participant_attribution(self):
+        for direction in (-1, 1):
+            for branch in ('run', 'pass'):
+                with self.subTest(direction=direction, branch=branch):
+                    source, call, result, state = self.fixture(direction, branch)
+                    mapped = source._map_scrimmage_result(
+                        call, result, {}, {}, state, {'direction': direction, 'play_index': 1},
+                        {'selection': 'pass'}, 'pass')
+                    record = mapped['event_record']
+                    self.assertEqual(record.event, 'run' if branch == 'run' else 'pass_complete')
+                    self.assertEqual(record.call.intent, 'designed_run' if branch == 'run' else 'dropback')
+                    self.assertEqual(mapped['row']['participants']['rusher_id'], 'rb1' if branch == 'run' else None)
+                    self.assertEqual(mapped['row']['participants']['passer_id'], None if branch == 'run' else 'qb1')
+                    self.assertEqual(mapped['row']['participants']['receiver_id'], None if branch == 'run' else 'wr1')
+                    self.assertEqual(mapped['execution']['classification']['original_offensive_action']['family'], 'pass')
+                    applied = source.apply_event(state, record)
+                    self.assertEqual(applied.state_after, {**state, 'down': 3, 'togo': 3, 'yl': 56})
+                    from execution_evidence import compact_live_execution
+                    compact = compact_live_execution(mapped['execution'])
+                    self.assertEqual(compact['result']['event_summary']['rpo_execution_events'], result['events'])
+
+    def test_false_give_labels_and_contradictory_mesh_events_rejected(self):
+        for mutation in ('missing_give', 'wrong_recipient', 'throw_after_give', 'wrong_branch', 'missing_read'):
+            with self.subTest(mutation=mutation):
+                _, call, result, _ = self.fixture()
+                if mutation == 'missing_give':
+                    result['events'].pop()
+                elif mutation == 'wrong_recipient':
+                    result['events'][-1]['to'] = 'wr1'
+                elif mutation == 'throw_after_give':
+                    result['events'].append({'type': 'throw', 'target_id': 'wr1'})
+                elif mutation == 'wrong_branch':
+                    result['result']['actual_family'] = 'pass'
+                elif mutation == 'missing_read':
+                    result['events'].pop(1)
+                with self.assertRaisesRegex(ValueError, 'gridiron_rpo_'):
+                    autonomous_game.classify_live_scrimmage_result(call, result)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -164,6 +164,54 @@ def _sigmoid(value):
     return 1 / (1 + math.exp(-_clamp(value, -30, 30)))
 
 
+def _executed_rpo_branch(call, result):
+    """Validate the live mesh evidence, not merely the executor's family label.
+
+    The original assigned pass call remains unchanged for replay. Only an
+    observed QB-to-RB give can become a designed rushing attempt. Unresolved
+    mesh plays fail closed until their own ruling is implemented.
+    """
+    outcome = result.get('result') or {}
+    events = result.get('events') or []
+    offense = call.get('offense') or {}
+    assignment = ((call.get('assignments') or {}).get('offense') or {}).get('QB') or {}
+    rpo = assignment.get('rpo_read')
+    actual = outcome.get('actual_family')
+    reads = [(i, e) for i, e in enumerate(events) if e.get('type') == 'rpo_read']
+    gives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'handoff'
+             and e.get('kind') == 'rpo_give']
+    if rpo is None and actual is None and not reads and not gives:
+        return None
+    if (not isinstance(rpo, dict) or call.get('research_playbook_version') != 'playbook-lab-v1'
+            or (offense.get('call') or {}).get('family') != 'pass'
+            or actual not in ('run', 'pass')):
+        raise ValueError('gridiron_rpo_contract_mismatch')
+    qb, rb = (offense.get('lineup') or {}).get('QB'), (offense.get('lineup') or {}).get('RB')
+    defender = ((call.get('defense') or {}).get('lineup') or {}).get(rpo.get('defender_slot'))
+    receives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'snap_receive']
+    if (not qb or not rb or qb == rb or not defender or len(receives) != 1
+            or receives[0][1].get('quarterback_id') != qb or len(reads) != 1):
+        raise ValueError('gridiron_rpo_mesh_evidence_missing')
+    i, read = reads[0]
+    if (i <= receives[0][0] or read.get('player_id') != qb or read.get('defender_id') != defender
+            or read.get('choice') != ('give' if actual == 'run' else 'pass')):
+        raise ValueError('gridiron_rpo_read_mismatch')
+    passing_events = [(j, e) for j, e in enumerate(events)
+                      if e.get('type') in ('throw', 'catch', 'interception', 'pass_interference')]
+    if actual == 'run':
+        original_actor = ((outcome.get('fumble') or {}).get('fumbler_id')
+                          or (outcome.get('loose_ball_ruling') or {}).get('fumbler_id')
+                          or outcome.get('carrier_id'))
+        if (len(gives) != 1 or gives[0][0] <= i or gives[0][1].get('from') != qb
+                or gives[0][1].get('to') != rb or original_actor != rb or passing_events
+                or (result.get('participants') or {}).get('sackers')
+                or outcome.get('event') in ('incomplete', 'sack', 'touchback')):
+            raise ValueError('gridiron_rpo_give_evidence_mismatch')
+    elif gives or any(j <= i for j, _ in passing_events):
+        raise ValueError('gridiron_rpo_pass_evidence_mismatch')
+    return actual
+
+
 def classify_live_scrimmage_result(call, result):
     """Separate snap action, possession history, score facts and dead-ball cause."""
     outcome = result.get('result') or {}
@@ -183,6 +231,7 @@ def classify_live_scrimmage_result(call, result):
     # from the later carrier, which may be a defender or a fumble recoverer.
     if family not in ('run', 'pass'):
         raise ValueError('gridiron_original_offensive_action_unsupported:' + str(family))
+    rpo_branch = _executed_rpo_branch(call, result)
     if reason == 'touchback' and not interceptions:
         raise ValueError('gridiron_touchback_missing_defensive_possession')
     if interceptions:
@@ -191,7 +240,7 @@ def classify_live_scrimmage_result(call, result):
         snap_event = 'pass_incomplete'
     elif reason == 'sack' or sackers:
         snap_event = 'sack'
-    elif family == 'run':
+    elif family == 'run' or rpo_branch == 'run':
         snap_event = 'run'
     elif catches:
         snap_event = 'pass_complete'
@@ -247,6 +296,7 @@ def classify_live_scrimmage_result(call, result):
     return {
         'original_offensive_action': {'family': family, 'concept': action.get('concept')},
         'snap_event': snap_event,
+        **({'executed_rpo_family': rpo_branch} if rpo_branch is not None else {}),
         'possession_history': possession_history,
         'final_possession_team': final_possession,
         'scoring': scoring,
@@ -863,7 +913,7 @@ class AutonomousGameExecution:
         fumbler=fact['fumbler_id']
         if fumbler not in call['offense']['lineup'].values():
             raise ValueError('loose_fumble_actor_not_on_offense')
-        if family=='run':
+        if family=='run' or _executed_rpo_branch(call, result) == 'run':
             event='run'
         elif caught and caught['player_id']==fumbler:
             event='pass_complete'
@@ -1030,7 +1080,9 @@ class AutonomousGameExecution:
                        thrown.get('target_id') if thrown else None)
         interceptor_id = players.get('interceptor')
         sacker_ids = players.get('sackers') or []
-        call_intent = 'designed_run' if call['offense']['call']['family'] == 'run' else 'dropback'
+        rpo_branch = _executed_rpo_branch(call, result)
+        call_intent = ('designed_run' if call['offense']['call']['family'] == 'run'
+                       or rpo_branch == 'run' else 'dropback')
         ceg_event = ('scramble' if event == 'run' and call_intent == 'dropback' else event)
         touchdown = bool(outcome.get('is_touchdown'))
         scoring = None

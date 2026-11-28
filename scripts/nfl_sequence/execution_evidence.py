@@ -55,6 +55,11 @@ def compact_live_execution(execution):
             'sha256': hashlib.sha256(
                 json.dumps(events, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
         }
+    if isinstance(events, list) and (result.get('result') or {}).get('actual_family') is not None:
+        # Preserve the ordered branch evidence even when the full trace is compacted.
+        compact_result['event_summary']['rpo_execution_events'] = [
+            e for e in events if e.get('type') in
+            ('snap_receive', 'rpo_read', 'handoff', 'throw', 'catch', 'interception', 'pass_interference')]
     diagnostics = result.get('diagnostics')
     if isinstance(diagnostics, dict):
         compact_diagnostics = dict(diagnostics)
