@@ -1524,6 +1524,15 @@ class _Game:
                 restart = 'period_restart'
             elif any(reason['kind'] in ('score_or_try_transition', 'possession_change') for reason in reasons):
                 restart = 'free_kick_or_next_snap'
+            elif getattr(self,'exact_lifecycle',False) and any(reason['kind']=='runner_out_of_bounds' for reason in reasons):
+                # Exact lifecycle uses measured whistle timing, not the next-snap clock.
+                timing=outcome['lifecycle_clock']['inputs']
+                whistle=max(0,before['clock_seconds']-(timing['measured_live_seconds'] or 0))
+                restart='next_snap' if ((before['quarter']==2 and before['clock_seconds']<=120) or
+                    (before['quarter'] in (4,5) and whistle<300)) else 'referee_signal'
+            elif getattr(self,'exact_lifecycle',False) and any(reason['kind']=='first_down' for reason in reasons):
+                # First down alone does not stop the NFL clock until the next snap.
+                restart='continuous'
             elif any(reason['kind'] == 'first_down' for reason in reasons):
                 restart = 'next_snap' if late_window else 'referee_signal'
             elif any(reason['kind'] == 'runner_out_of_bounds' for reason in reasons):

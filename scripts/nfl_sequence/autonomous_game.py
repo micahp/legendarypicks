@@ -539,8 +539,27 @@ class AutonomousGameExecution:
         return self._play_prior_cache[team]
 
     def _select_fourth_down(self, state, side, play_index):
-        """Compare generated go, punt and field-goal expected points before the snap."""
+        """Historical control uses authored EV; exact research uses an explicit uncalibrated policy."""
         yl, togo = state['yl'], state['togo']
+        if getattr(self,'exact_legal_placement',False):
+            # Do not optimize fabricated conversion/make probabilities. A deliberately
+            # simple control policy until measured engine capability is available.
+            margin=self.current_score_diff
+            late=state['quarter'] in (4,5) and state['clock']<=120
+            distance=yl+17
+            if late and margin<-3:
+                choice,reason='go','late_deficit_requires_touchdown'
+            elif togo<=1:
+                choice,reason='go','one_yard_or_less'
+            elif distance<=40:
+                choice,reason='field_goal','short_kick_control'
+            else:
+                choice,reason='punt','field_position_control'
+            return choice,{'choice':choice,'policy':'uncalibrated_fourth_down_control_v1',
+                'reason':reason,'kick_distance_yards':distance,'score_margin':margin,
+                'candidate_expected_points':None,'conversion_probability':None,'field_goal_make_probability':None,
+                'information_available':['down','distance','field_position','score','clock'],
+                'calibration_status':'not_calibrated'}
         prior = self._playbook_prior(self.team_by_side[side])
         q_go = _sigmoid(1.65 - 0.2 * togo)
         def expected_points(yards_to_goal):
@@ -1694,6 +1713,12 @@ class AutonomousGameExecution:
                       or situation['margin'] == -1 and situation['quarter'] == 4
                       and situation['clock'] <= 120)
         two_is_optimal = urgent_two or expected_two > expected_extra
+        if getattr(self,'exact_legal_placement',False):
+            # Explicit scoreboard control, not an invented engine success rate.
+            # In late/OT situations a one-point deficit can be won with two.
+            urgent_two=(situation['margin']==-2 or (situation['margin']==-1 and
+                situation['quarter'] in (4,5) and (situation['quarter']==5 or situation['clock']<=120)))
+            two_is_optimal=urgent_two
         two_probability = (tendency + quality / 100 * (1 - tendency) if two_is_optimal
                            else tendency * (1 - quality / 100))
         choose_two = random.Random(

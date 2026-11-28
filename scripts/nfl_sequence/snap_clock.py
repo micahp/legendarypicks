@@ -105,14 +105,24 @@ class SnapClock:
         raise ValueError(f'too few dead-ball times for {win} {score} {tempo}')
 
     def runoff_after_live(self, rng, *, quarter, qsr, event, live_seconds, out_of_bounds,
-                          timeout_called, margin, possession_change=False):
+                          timeout_called, margin, possession_change=False, exact_lifecycle=False):
         """Apply clock rules and next-snap timing to an already measured live-ball duration."""
         if not isinstance(live_seconds, (int, float)) or live_seconds < 0:
             raise ValueError('live-ball duration must be nonnegative')
         if event not in CLOCK_EVENTS and not possession_change:
             raise ValueError(f'the snap clock does not cover {event}')
-        win, score = table.window(quarter, qsr), table.score_bucket(margin)
+        # Rule 16 applies fourth-quarter timing in regular-season OT. On the
+        # exact path use the measured whistle, not the pre-snap clock, for the
+        # OOB restart rule; reuse the pinned Q4 tempo data only as a disclosed proxy.
+        rule_quarter=4 if exact_lifecycle and quarter==5 else quarter
+        whistle=max(0,qsr-live_seconds)
+        win, score = table.window(rule_quarter, qsr), table.score_bucket(margin)
+        oob_late=(rule_quarter==4 and whistle<300 or rule_quarter==2 and qsr<=120) if exact_lifecycle else win!='other'
         record = {'live_seconds': live_seconds, 'window': win}
+        if exact_lifecycle:
+            record.update({'whistle_clock_seconds':whistle,'timing_table_sha256':self.sha256,
+                'timing_basis':'q4_proxy_for_regular_season_ot' if quarter==5 else 'regulation',
+                'out_of_bounds_restart':'next_snap' if out_of_bounds and oob_late else 'ready_signal' if out_of_bounds else None})
         if timeout_called:
             dead, record['stop'] = 0.0, 'timeout'
         elif possession_change:
@@ -123,7 +133,7 @@ class SnapClock:
             record['stop'] = 'clock_starts_on_next_snap'
         elif event == 'pass_incomplete':
             dead, record['stop'] = 0.0, 'incomplete_pass'
-        elif out_of_bounds and win != 'other':
+        elif out_of_bounds and oob_late:
             dead, record['stop'] = 0.0, 'out_of_bounds_late'
         elif out_of_bounds:
             dead, record['stop'] = _draw(rng, self.data['oob_ready_dead_seconds']['other']), 'out_of_bounds_ready'
@@ -132,7 +142,7 @@ class SnapClock:
             tempo = 'no_huddle' if rng.random() < p_no_huddle else 'huddle'
             dead, record['dead_level'] = self.dead(rng, win, score, tempo)
             record['tempo'] = tempo
-        if quarter in (2, 4) and qsr > 120:
+        if rule_quarter in (2, 4) and qsr > 120:
             if qsr - live_seconds <= 120:
                 dead, record['two_minute_warning'] = 0.0, 'after_the_down'
             elif qsr - live_seconds - dead < 120:

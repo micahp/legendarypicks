@@ -369,6 +369,17 @@ class Audit:
             self.need(equal(measured,live) or math.ceil(measured)==live,'measured_live_disagreement')
         elif not inp['no_play']:
             self.need(False,'missing_raw_live_duration')
+        proposal_evidence=inp.get('dead_ball_proposal')
+        if inp.get('timing_source')=='snap_clock_with_measured_live_time':
+            self.need(isinstance(proposal_evidence,dict),'missing_snap_clock_evidence')
+            if isinstance(proposal_evidence,dict):
+                self.same(proposal_evidence.get('live_seconds'),live,'snap_clock_measured_live')
+                self.same(proposal_evidence.get('game_clock_runoff_seconds'),inp['proposed_runoff_seconds'],'snap_clock_proposal')
+                dead=proposal_evidence.get('game_clock_dead_seconds')
+                self.need(type(dead) in (int,float) and 0<=dead<=40,'snap_clock_dead_interval')
+                if type(dead) in (int,float):self.same(round(live+dead),inp['proposed_runoff_seconds'],'snap_clock_interval_sum')
+                if proposal_evidence.get('stop') in ('incomplete_pass','timeout','out_of_bounds_late','clock_starts_on_next_snap'):
+                    self.same(dead,0,'stopped_clock_dead_interval')
         if inp['no_play'] or self.untimed:charge=0
         else:
             duration=max(1,math.ceil(live))

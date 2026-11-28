@@ -198,3 +198,16 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(drive['plays'][-1]['state_after']['away_score'],0)
         self.assertEqual(kicks,[('half_start','A','B',3,900,{'A':3,'B':3})])
         self.assertEqual((game.points['A'],game.points['B']),(7,7))
+
+
+    def test_exact_fourth_down_control_has_no_invented_ev(self):
+        from autonomous_game import AutonomousGameExecution
+        source=object.__new__(AutonomousGameExecution)
+        source.exact_legal_placement=True
+        for y,togo,q,c,margin,expected in ((60,5,1,500,0,'punt'),(23,4,1,500,0,'field_goal'),
+                (24,4,1,500,0,'punt'),(40,1,1,500,0,'go'),(15,7,4,90,-7,'go')):
+            source.current_score_diff=margin
+            decision,evidence=source._select_fourth_down({'yl':y,'togo':togo,'quarter':q,'clock':c},'A',1)
+            self.assertEqual(decision,expected)
+            self.assertIsNone(evidence['candidate_expected_points'])
+            self.assertIsNone(evidence['field_goal_make_probability'])

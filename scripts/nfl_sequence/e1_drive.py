@@ -444,7 +444,7 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                             live_seconds=live_elapsed, out_of_bounds=timeouts.out_of_bounds(row),
                             timeout_called=caller is not None, margin=timeouts.margin(
                                 after['offense'] if possession_change else st['offense']),
-                            possession_change=possession_change)
+                            possession_change=possession_change, **({'exact_lifecycle':True} if lifecycle_exact else {}))
                     except ValueError as unsupported:
                         return halt(f'autonomous_snap_clock_unavailable:{unsupported}')
                     timeout_record['runoff_source'] = 'snap_clock_with_measured_live_time'
@@ -493,13 +493,16 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                 runoff=0
             p=penalty_detail or {}
             accepted_dpi=bool(p.get('accepted') and p.get('penalty_type')=='defensive_pass_interference' and not p.get('play_counts'))
+            whistle=max(0,st['clock']-(live or 0))
+            oob_late=row.get('out_of_bounds') and ((st['quarter']==2 and st['clock']<=120) or
+                   (st['quarter'] in (4,5) and whistle<300))
             stopped=bool(no_play or p.get('accepted') or (timeout_record or {}).get('caller_team') or
-                event=='pass_incomplete' or play_terminal is not None or
-                (row.get('out_of_bounds') and ((st['quarter']==2 and st['clock']<=120) or
-                   (st['quarter'] in (4,5) and st['clock']<=300))))
+                event=='pass_incomplete' or play_terminal is not None or oob_late)
             lifecycle_timing={'measured_live_seconds':live,'proposed_runoff_seconds':runoff,
                 'clock_stopped_at_whistle':stopped,'extension_choice':'extend' if accepted_dpi else None,
-                'untimed_before':untimed,'no_play':no_play}
+                'untimed_before':untimed,'no_play':no_play,
+                'timing_source':(timeout_record or {}).get('runoff_source','authored_source_or_kick'),
+                'dead_ball_proposal':(timeout_record or {}).get('clock')}
             try:
                 clock_ruling=lifecycle.down_clock(st['quarter'],st['clock'],play_terminal,runoff,
                     live_seconds=live,warning_taken=st['quarter'] in warned,untimed=untimed,
