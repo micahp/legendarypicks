@@ -12,4 +12,6 @@ jobs:
           python-version: '3.12'
       - run: pip install numpy pandas requests scipy psycopg2-binary python-dotenv pydantic sqlalchemy httpx
       - working-directory: scripts/nfl_sequence
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: python -m unittest -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026
