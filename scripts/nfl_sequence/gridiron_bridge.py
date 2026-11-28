@@ -411,6 +411,9 @@ def _validate_result(call, result):
         raise ValueError(_execution_failure_message('gridiron_play_incomplete', call, result, 'play'))
     if not result.get('diagnostics', {}).get('reconciliation', {}).get('ok'):
         raise ValueError('gridiron_reconciliation_failed')
+    payload = result.get('result') or {}
+    if 'actual_family' in payload or 'backward_pass' in payload:
+        raise ValueError('gridiron_lab_ruling_not_admitted_to_game')
     if result['diagnostics'].get('outcome_inputs') != [] or result.get('seed') != str(call['seed']):
         raise ValueError('gridiron_outcome_or_seed_mismatch')
     expected = set(call['offense']['lineup'].values()) | set(call['defense']['lineup'].values())
@@ -573,6 +576,10 @@ class GridironSession:
         return response
 
     def play(self, call):
+        # The playbook lab uses a research wire and may produce new live-ball
+        # terminal/attribution types. The pinned game reducer cannot consume it.
+        if call.get('research_playbook_version') is not None:
+            raise ValueError('gridiron_lab_call_not_admitted_to_game')
         if call.get('offense', {}).get('call', {}).get('family') == 'run' and 'assignments' not in call:
             direction = call['offense']['call']['direction']
             call['assignments'] = self.request('example_run_assignments', direction=direction)['value']

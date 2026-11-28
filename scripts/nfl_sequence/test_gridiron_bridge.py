@@ -520,3 +520,11 @@ def test_persistent_session_executes_generated_field_goal_with_all_22_players(ev
     if evaluation_mode:
         assert result['diagnostics']['player_evaluation_mode'] == evaluation_mode
         assert timing['engine_commit'] == bridge.ENGINE_COMMIT
+
+
+def test_lab_call_cannot_enter_game_executor(monkeypatch):
+    session = bridge.GridironSession.__new__(bridge.GridironSession)
+    monkeypatch.setattr(session, 'request', lambda *a, **k: pytest.fail('lab call reached game engine'))
+    with pytest.raises(ValueError, match='gridiron_lab_call_not_admitted_to_game'):
+        session.play({'research_playbook_version': 'playbook-lab-v1'})
+

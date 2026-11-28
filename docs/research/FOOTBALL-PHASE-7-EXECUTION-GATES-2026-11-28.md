@@ -107,3 +107,34 @@ the two-point path is not included in ordinary-scrimmage selection metrics.
   pass.
 
 Source-level candidate; host execution and named-roster evidence are pending.
+
+
+## Playbook capability boundary correction — 2026-11-28
+
+The Gridiron lab at 0fa53f9d completed only 768/864 attempts. All 96 pitch
+calls failed, and no screen had a clean mechanism witness. Diagnostic CI
+success was not acceptance. At 895cae90, the identical 864-attempt matrix
+completed with 864 reconciled records; pitch recovery was executed but zero
+clean airborne pitch acquisitions were demonstrated. The existing regression
+suite passed; strict lab acceptance failed (230/432 cells without a positive
+mechanism witness). RPO give/pass positive witnesses were 10/8. These are
+synthetic mechanism experiments, not named roster or NFL-rate evidence.
+
+Candidate 45d2dc71 shares the existing receiving contact geometry and
+skill policy with backward transfers, coordinates screen protection release
+and lead blocking, and checks the actual snap alignment with a seven-on-line
+body-centre proxy. Alternate packages require explicitly declared player
+positions. No claim of acceptance before CI results. Neither the existing LP
+research pin nor the game-facing four-alternative selector is expanded.
+Experimental lab calls and lab-only backward-pass/RPO attribution records
+must not enter the pinned LP game reducer. This boundary is an admission
+guard, not a substitute for implementing missing engine behavior.
+
+Next: separate complete legal execution from clean positive witnesses,
+verify the extended fixed seeds and first failing mechanism by coverage,
+package, direction and play side, finish shared scrimmage phase/possession
+and penalty adjudication, support real defensive and offensive personnel
+mappings, then integrate actual play family and credited players into the
+LP reducer and named-roster gates. Do not increase selector breadth or
+calibrate rates to hide the engine defects. No production or research repin
+until cross-repo acceptance.
