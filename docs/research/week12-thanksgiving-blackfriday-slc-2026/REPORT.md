@@ -67,6 +67,24 @@ These retrospective runs use frozen Nov 26 game inputs and must not be presented
 
 ## Black Friday: DEN–PIT
 
+### V1 Complete updated-engine 100-seed replay
+
+The November 28 replay attempted seeds 300001–300100 using LP `5564a0c0a03104c167c03d859a43858039b8f9bf` and Gridiron `1cb375c6d95bdb24caea263f5d41801016ef173f`. The package SHA-256 is `1ae5b6848b8973ddff7fe74dba7bc079607457fdae07ca5a3e8bdcbc5c61c33a`; the frozen snapshot file SHA-256 is `af7d7ad6b18bf2e2c528848655620b2eb9b817e5f1724cb03f054849db383293`. This is a retrospective research replay, not a verified prospective forecast. The package was executed with the explicitly enabled research replay option; that temporary runner option was subsequently removed from local development and is not part of the committed runtime.
+
+| Measure | Result |
+| --- | --- |
+| Attempts | 100 |
+| Valid completed games | 96 |
+| Blocked games | 4 |
+| Denver wins / Pittsburgh wins / ties, valid games | 28 / 67 / 1 |
+| Mean Denver / Pittsburgh points, valid games | 10.50 / 19.53 |
+| Bo Nix mean attempts / completions / passing yards | 87.24 / 0.94 / 15.30 |
+| Mason Rudolph mean attempts / completions / passing yards | 82.73 / 0.29 / 7.29 |
+
+The passing results remain substantially unrealistic, so game completion does not establish football realism or forecasting readiness. The prior partial run averaged 10.67 Denver points and 18.81 Pittsburgh points over 532 valid games; it used a different engine revision and a different sample size, so this is not a controlled estimate of the engine change.
+
+The four blocked seeds were `300016` (`fractional_penalty_state_not_supported_by_integer_game_state`), `300074` and `300097` (`goal_line_gain_needs_offensive_touchdown_fact`), and `300091` (`play_yardage_crosses_end_line`). No failed seeds were replaced. The compact [results and player box scores](DEN-PIT-v1-complete-5564a0c0-100-results.json) include all attempts and have SHA-256 `7e802a5e463902774ec413e629832a18ed892657cdf71dbd5bfa1ad3f32ca136`. Full per-seed records remain on the fast host at `/root/runs/week-12/smoke-v1-complete-20261128/den-pit-5564-100-attempts.jsonl.gz`.
+
 The DEN–PIT pregame snapshot is frozen at SHA-256 `af7d7ad6b18bf2e2c528848655620b2eb9b817e5f1724cb03f054849db383293`. The 500-seed lineup is V1, V1.6, Frozen V2, Simplified V2, Support-Aware V2, Soft Conditioning V2 and Frozen CEG (seeds 300001–300500); V1 Complete is intentionally excluded. V1 has completed 500/500 valid games. The per-seed V1 and partial V1 Complete player box scores are included as linked compressed JSONL files below. The remaining models run sequentially, two concurrent 125-seed shards at a time to stay within host memory. V1.6's initial package selection failed before executing seeds because its code pin disagreed with the portable registry. A four-shard retry was then OOM-killed: each V1.6 process reached about 2.6 GB RSS. The current retry uses the registry-matched V1.6 package at commit `1bb3bd50` (SHA-256 `6cf1e83677dc325632c49b2659de3ab04c856fc63d44b19fccc26a6f674f03a2`) and two concurrent shards. Frozen CEG player-line output is not yet verified for DEN–PIT. Live manifests, shard outputs and logs are on the fast host under `/root/runs/week-12/games/2026_12_DEN_PIT/family-500-no-v1complete-20261127/`.
 
 Player box-score exports: [V1, 500 seeds](DEN-PIT-V1-player-boxscores-seeds-300001-300500.jsonl.gz), SHA-256 `8479ad1085d32fe8390fd815a9b07e53e5ddec6a1f01aa196abe2babe5d3b665`; and [V1 Complete, 541 recovered attempts](DEN-PIT-V1-COMPLETE-player-boxscores-partial-541.jsonl.gz), SHA-256 `a28d1246c2b6b0f08b13570777671852bcb260fb605bdffd9a290c38af35a616`. Each line contains one seed's player statistics; V1 Complete also retains team statistics and game-validity fields. Both extracted files contain the expected number of JSONL rows and pass gzip integrity validation. The original V1 Complete source stream itself remains truncated.
