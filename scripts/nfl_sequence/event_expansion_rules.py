@@ -52,17 +52,12 @@ def _down_state(state, possession=None):
 
 
 def _state_from_down_state(before, result):
-    if result.possession == before['offense']:
-        offense, defense = before['offense'], before['defense']
-    elif result.possession == before['defense']:
-        offense, defense = before['defense'], before['offense']
-    else:
-        raise UnsupportedEventTransition('penalty_transition_changed_to_unknown_team')
-    yardline, to_go = result.yardline_100, result.to_go
-    if not float(yardline).is_integer() or not float(to_go).is_integer():
-        raise UnsupportedEventTransition('fractional_penalty_state_not_supported_by_integer_game_state')
-    return {'offense': offense, 'defense': defense, 'down': result.down,
-            'togo': int(to_go), 'yl': int(yardline)}
+    try:
+        legal = reducer.enforced_possession(reducer.PossessionState.from_mapping(before), result)
+        return legal.legacy_mapping()
+    except ValueError as exc:
+        raise UnsupportedEventTransition(str(exc)) from exc
+
 
 
 def _apply_penalty(before, after, play, switches):
@@ -724,8 +719,7 @@ def _v3_next_state(state, offense, yardline, label):
     if type(yardline) is not int or not 1 <= yardline <= 99:
         raise UnsupportedEventTransition(label + '_restart_spot_out_of_bounds_without_score')
     defense = state['defense'] if offense == state['offense'] else state['offense']
-    return {'offense': offense, 'defense': defense, 'down': 1,
-            'togo': min(10, yardline), 'yl': yardline}
+    return reducer.new_series(offense, defense, yardline).as_mapping()
 
 
 def _apply_v3_turnover_chain(state, play, switches):

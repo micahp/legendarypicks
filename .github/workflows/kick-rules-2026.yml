@@ -1,7 +1,7 @@
 name: 2026 kick rule integration
 on:
   push:
-    branches: [research/v1-kick-rules-2026-11-28]
+    branches: [research/v1-kick-rules-2026-11-28, research/football-state-reducer-2026-11-28]
 jobs:
   focused:
     runs-on: ubuntu-latest
@@ -14,4 +14,8 @@ jobs:
       - working-directory: scripts/nfl_sequence
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: python -m unittest -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026
+        run: python -m unittest -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026 test_legal_possession_reducer
+      - working-directory: scripts/nfl_sequence
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest -v test_e1_transitions.Reducer

@@ -848,8 +848,9 @@ class _Game:
             self._overtime_possession(offense)
             if self.status is not None:
                 return
-        self.offense, self.defense = offense, other(offense, self.ledger.teams)
-        self.yl, self.down, self.togo = yl, 1, min(10, yl)
+        series = reducer.new_series(offense, other(offense, self.ledger.teams), yl)
+        self.offense, self.defense = series.offense, series.defense
+        self.yl, self.down, self.togo = series.yardline_100, series.down, series.to_go
 
     def _new_quarter(self, kind):
         self.boundaries.append({'from_quarter': self.quarter, 'to_quarter': self.quarter + 1, 'kind': kind,

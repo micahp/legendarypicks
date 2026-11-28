@@ -1,0 +1,21 @@
+# Authoritative football state and reducer contract (research) — 2026-11-28
+
+This is the migration design for the existing LP reducer, not a new independent simulation engine. Read the 2026 rule reference and Gridiron spatial-facts counterpart. The previous engine pin and CEG v2 integer wire remain frozen.
+
+## State and ownership
+
+- Gridiron physical state is absolute metres and within-step time. Physical sensors produce contact, crossings, control and other facts, not legal awards. A within-play adjudicator uses football rules and emits a typed ruling with exact legal placement in a named frame, possession, terminal reason, clock facts and attribution. An AI cannot consume referee-only facts.
+- LP possession state: offense and defense, down, exact distance to the attacked goal (strictly between 0 and 100), exact distance to gain, derived line to gain = yardline minus to_go. Change possession transforms yardline once, new series min(10, yards to goal). A quarter change changes physical orientation via the existing team/period ledger, not this offense-relative coordinate.
+- Full game lifecycle state also owns phase (pre-snap, live, dead, try pending, free-kick pending, intermission, final), period/clock, legal clock status, score, timeouts, current possession/series, team-direction ledger and pending enforcement/restart. A score/period terminal has no ordinary next snap; pending restart is explicit. Existing `game_state._Game` and event-expansion adapter are not yet consolidated into one typed lifecycle reducer.
+- Rulings are inputs to a pure reducer; no RNG, data reads, AI, UI, or statistics projection. A failed guard rejects contradictory evidence, not a legal fractional spot. One authoritative state change per accepted ruling. Statistical whole-yard endpoints and sampling buckets must be derived separately, with independent reconciliation.
+
+## Implemented first slice
+
+`reducer.PossessionState`, `ScrimmageRuling`, `reduce_scrimmage_ruling`, `new_series`, `enforced_possession` formalize the existing down/series core. Ordinary legacy integer down outcomes now delegate to the same pure core after existing validation, and the game possession/kick restart paths use the same series constructor. Penalty enforcement converts to the exact legal state before the old explicit compatibility gate. Exact fractional half-distance can continue through subsequent legal rulings in this core. It is NOT yet accepted by the running whole-game pipeline. No rounding, no weakening the legacy v2 check. CEG play-2/3 records, bridge LOS int conversion, statistical callers and checker must migrate together before enabling exact state end-to-end.
+
+## Gates for next slice
+
+1. Version exact legal-placement and ruling transport (frame, before/after, ordered physical evidence; keep old statistical yards separate); audit every integer cast, sampling key, kick geometry, down/distance, serializer and checker. Preserve frozen contract bytes and legacy tests.
+2. Migrate actual full-game autonomous play adapter, call builder and checker to consume precise legal spots, not integer gain. Include penalty replay/no-play, half-distance repeated near goal, exact line-to-gain, turnover, and score/no score on a sub-yard spot.
+3. Consolidate legal phase and lifecycle transitions across kickoff, try, overtime, clock/timeout and penalty. Distinguish facts and rulings, not a flat event-type switch that guesses context. Use real engine-to-reducer fixture and full games on the candidate version. The reported DEN–PIT seed 300016 remains unverified and blocked in the frozen runtime until this integration.
+4. Require independent game/state/stat reconciliation and no regression in the frozen controls. No between-play learning or exact historical player trajectories; no new simulation complexity without evidence.
