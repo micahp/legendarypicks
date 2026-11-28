@@ -92,16 +92,40 @@ class Reconciliation(unittest.TestCase):
                             possession_after='receiving_team',dead_ball_spot=v3.FieldSpotV3(0,'kicking_team'),
                             receiving_restart_spot=v3.FieldSpotV3(65,'receiving_team'),landing_zone_touched=False)
                 p=v3.GeneratedPlayV3(contract=v3.CONTRACT_V3_VERSION,call=v2.PlayCallV2('kickoff'),
-                    event='kickoff',yards_gained=None,provenance=v2.ProvenanceV2('fixture','1','a'*64'),
+                    event='kickoff',yards_gained=None,provenance=v2.ProvenanceV2('fixture','1','a'*64),
                     clock=v2.ClockV2(0),kick=k,players=v2.PlayerRolesV2(kicker=v2.PlayerRoleV2.named('k')))
                 e=v4.from_extended(p,reducer.new_series(kicker,receiver,65),0,65)
                 return {'clock_runoff_seconds':0,'event_record':e,'participants':{'kicker_id':'k','kicker_side':kicker},
                         'execution':{'ceg_event':asdict(e),'result':{'result':{'clock_runoff_seconds':0}}}}
+            def special_teams(self,*args):
+                raise AssertionError('unexpected scrimmage kick')
+            def event_source(self,state,context):
+                before=reducer.PossessionState.from_mapping(state)
+                base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,call=v2.PlayCallV2('designed_run'),
+                    event='run',yards_gained=0,provenance=v2.ProvenanceV2('fixture','1','a'*64),
+                    clock=v2.ClockV2(4),players=v2.PlayerRolesV2(rusher=v2.PlayerRoleV2.named('rb')))
+                e=v4.from_base(base,before,reducer.ScrimmageRuling(before.yardline_100))
+                x=100-before.yardline_100 if context['direction']==1 else before.yardline_100
+                return {'event':'run','row':{'game_id':'fixture','play_id':context['play_index'],'play_type':'run',
+                    'yards_gained':0,'live_elapsed_seconds':4,'participants':{'timeout':False,'out_of_bounds':False,
+                    'rusher_id':'rb','rusher_side':state['offense'],'attribution':'autonomous_execution'}},
+                    'clock_runoff_seconds':4,'spot':None,'event_record':e,
+                    'execution':{'ceg_event':asdict(e),'result':{'result':{'event':'tackle','elapsed_seconds':4,
+                    'final_ball_spot':{'x_yards':x}}}}}
             def apply_event(self,state,event):
-                return rules.apply_exact_extended(state,event)
+                return rules.apply_exact_extended(state,event) if isinstance(event,v4.ExactExtendedV4) else rules.apply_scrimmage_play(state,event)
         game=gs._Game(1,SimpleNamespace(),gs.CoinTossLedger('A','B','receive'),random.Random(1),execution_source=Source())
-        record=game.run(max_drives=0).record()
+        record=game.run(max_drives=1).record()
         self.assertEqual(record['blocker'],'drive_limit')
         self.assertEqual(record['independent_reconciliation']['status'],'prefix_pass',record['independent_reconciliation'])
         self.assertFalse(record['valid_full_game'])
         gs.validate_game(record)
+        self.assertEqual(len(record['drives'][0]['plays']),4)
+        self.assertEqual(record['drives'][0]['terminal'],'turnover_on_downs')
+        self.assertEqual(record['stats']['team']['A']['rush_att'],4)
+        bad=copy.deepcopy(record)
+        bad['drives'][0]['plays'][1]['state_before']['yardline_100']+=.5
+        self.assertEqual(audit.reconcile(bad)['status'],'fail')
+        bad=copy.deepcopy(record)
+        next(p for p in bad['stats']['player'] if p['player_id']=='rb')['rushing']['att']=3
+        self.assertEqual(audit.reconcile(bad)['status'],'fail')

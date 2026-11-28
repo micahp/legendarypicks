@@ -651,6 +651,6 @@ def reconcile(record):
         if audit:audit.findings.append(finding)
         else:return {'version':VERSION,'status':'fail','findings':[finding],'checked':{}}
     findings=audit.findings
-    return {'version':VERSION,'status':'fail' if findings else 'prefix_pass' if record.get('blocker') else 'pass',
+    return {'version':VERSION,'status':'fail' if findings else 'prefix_pass' if record.get('blocker') or not audit.final else 'pass',
             'findings':findings,'checked':dict(audit.checked),
             'scope':'recorded exact lifecycle and selected actor/team statistics; not physical replay or comprehensive NFL rules certification'}
