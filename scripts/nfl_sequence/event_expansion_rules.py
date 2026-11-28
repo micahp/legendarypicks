@@ -246,6 +246,7 @@ def _apply_base_play(state, play, yards_override=None):
             legal, terminal, flags = reducer.reduce_scrimmage_ruling(
                 reducer.PossessionState.from_mapping(state), play.legal_ruling)
             after = legal.as_mapping() if legal is not None else None
+            flags['first_down'] = bool(after is not None and terminal is None and after['down'] == 1)
         else:
             after, terminal, flags = reducer.apply_play(
                 state, event, play.yards_gained if yards_override is None else yards_override)

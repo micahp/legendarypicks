@@ -14,6 +14,8 @@ from pathlib import Path
 
 import ceg_contract
 import ceg_contract_v3
+import ceg_contract_v4
+import reducer
 import event_expansion_rules
 from event_expansion import EventExpansionSwitches
 import game_state
@@ -357,7 +359,8 @@ class AutonomousGameExecution:
     def __init__(self, *, seed, snapshot_path, participation_path, participation_sha256,
                  playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                  coaching_profiles=None, participation_snap_counts=None, participation_entry_current=True,
-                 allow_unverified_snapshot=False):
+                 allow_unverified_snapshot=False, exact_legal_placement=False):
+        self.exact_legal_placement = bool(exact_legal_placement)
         self.seed = int(seed)
         self.snapshot_path = str(snapshot_path)
         self.snapshot = pregame_snapshot.load_frozen_snapshot(self.snapshot_path)
@@ -383,7 +386,8 @@ class AutonomousGameExecution:
         self.contract_v3_commit = gridiron_bridge._check_ceg_contract_v3()
         self._play_prior_cache = {}
         self.preflight_report = self.preflight_inputs()
-        self.session = gridiron_bridge.GridironSession(self.engine_root, player_evaluation_mode='shared_snapshot')
+        self.session = gridiron_bridge.GridironSession(self.engine_root, player_evaluation_mode='shared_snapshot',
+            exact_legal_placement=self.exact_legal_placement)
         try:
             # Exercise the actual server protocol without simulating or consuming a seed.
             self.session.request('example_run_assignments', direction='right')
@@ -409,7 +413,8 @@ class AutonomousGameExecution:
         This tests executable role coverage, not just the generic snapshot schema.
         No play is executed and no participation state is committed.
         """
-        engine_commit = gridiron_bridge._check_engine(self.engine_root)
+        engine_commit = gridiron_bridge._check_engine(self.engine_root,
+            exact_legal_placement=getattr(self, 'exact_legal_placement', False))
         rating_path = self._rating_profile_path()
         if not Path(rating_path).is_file():
             raise ValueError('AUTONOMOUS_RATINGS_FILE_MISSING: ' + rating_path)
@@ -579,6 +584,9 @@ class AutonomousGameExecution:
         decision_note = None
         family = None
         selected = 'scrimmage'
+        if state['down'] == 4 and getattr(self, 'exact_legal_placement', False):
+            # The kick paths and fourth-down policy are not migrated. Never round or force a choice.
+            raise ValueError('exact_legal_placement_fourth_down_policy_not_migrated')
         if state['down'] == 4:
             selected, fourth_down = self._select_fourth_down(state, side, self.play_index)
             decision_note = {'coaching_decision': fourth_down}
@@ -675,12 +683,22 @@ class AutonomousGameExecution:
                 gain = math.floor(outcome['yards_gained'])
         else:
             gain = 0
+        exact_before = exact_ruling = None
+        if getattr(self, 'exact_legal_placement', False):
+            if interception is not None or fumble is not None or pass_interference is not None:
+                raise ValueError('exact_legal_placement_loose_ball_or_live_foul_not_migrated')
+            exact_before = reducer.PossessionState.from_mapping(state)
+            exact_ruling = ceg_contract_v4.ruling_from_engine(exact_before, final_x, direction, reason, event)
+            gain = (ceg_contract_v4.statistical_spot(exact_before.yardline_100)
+                    - ceg_contract_v4.statistical_spot(exact_ruling.dead_ball_yardline_100))
         spot = None
         penalty_decision = (self._decide_pass_interference(call, result, state, direction,
                             pass_interference, context['play_index']) if pass_interference else None)
         event_record = self._ceg_play(call, result, event, gain, state, direction, los_x,
                                       final_x, reason, interception, caught, thrown, pass_interference,
                                       penalty_decision)
+        if exact_before is not None:
+            event_record = ceg_contract_v4.from_base(event_record, exact_before, exact_ruling)
         if interception is not None and fumble is not None:
             event_record = self._ceg_play_v3_turnover_chain(event_record, result, interception, direction)
         if event == 'interception':
@@ -1659,7 +1677,8 @@ class AutonomousGameExecution:
 def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, participation_sha256,
                          playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                          coaching_profiles=None, participation_snap_counts=None,
-                         participation_entry_current=True, allow_unverified_snapshot=False, **game_kwargs):
+                         participation_entry_current=True, allow_unverified_snapshot=False,
+                         exact_legal_placement=False, **game_kwargs):
     """Run one complete SLC game whose snaps are generated by Gridiron agents."""
     source = AutonomousGameExecution(
         seed=seed, snapshot_path=snapshot_path, participation_path=participation_path,
@@ -1667,7 +1686,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
         playbook_manifest=playbook_manifest, engine_root=engine_root, ratings_path=ratings_path,
         coaching_profiles=coaching_profiles, participation_snap_counts=participation_snap_counts,
         participation_entry_current=participation_entry_current,
-        allow_unverified_snapshot=allow_unverified_snapshot)
+        allow_unverified_snapshot=allow_unverified_snapshot, exact_legal_placement=exact_legal_placement)
     try:
         original_event_source = source.event_source
         def event_source(state, context):

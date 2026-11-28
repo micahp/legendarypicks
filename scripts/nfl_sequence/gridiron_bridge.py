@@ -22,6 +22,7 @@ import v1_complete_roster
 from scripts import nfl_team_codes
 
 ENGINE_COMMIT = '1cb375c6d95bdb24caea263f5d41801016ef173f'
+EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = 'b10c6d9f17bb80f05bddad7ee106795d5f7cf415'
 PLAYBOOK_MANIFEST_SHA256 = '220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac'
 DEFENSE_SLOTS = ('LEDGE', 'LDT', 'RDT', 'REDGE', 'MLB', 'WLB', 'NB', 'LCB', 'RCB', 'SS', 'FS')
 DEFENSE_POSITION_CANDIDATES = {
@@ -171,12 +172,13 @@ def _sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _check_engine(root):
+def _check_engine(root, *, exact_legal_placement=False):
+    expected_commit = EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT
     root = Path(root)
     manifest_path = root / 'slc-gridiron-manifest.json'
     if manifest_path.is_file() and not (root / '.git').exists():
         manifest = json.loads(manifest_path.read_text())
-        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') != ENGINE_COMMIT:
+        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') != expected_commit:
             raise ValueError('gridiron_engine_manifest_mismatch')
         expected = manifest.get('files')
         if not isinstance(expected, dict) or not expected:
@@ -194,9 +196,9 @@ def _check_engine(root):
         actual['package.json'] = _sha(package)
         if actual != expected:
             raise ValueError('gridiron_engine_integrity_mismatch')
-        return ENGINE_COMMIT
+        return expected_commit
     commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
-    if commit != ENGINE_COMMIT:
+    if commit != expected_commit:
         raise ValueError('gridiron_engine_commit_mismatch:' + commit)
     if subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain',
                                 '--untracked-files=all', '--', 'engine'], text=True).strip():
@@ -519,11 +521,11 @@ def _execution_failure_message(prefix, call, result, operation):
 class GridironSession:
     """One persistent, sequential engine process for many independent plays."""
 
-    def __init__(self, engine_root, player_evaluation_mode=None):
+    def __init__(self, engine_root, player_evaluation_mode=None, *, exact_legal_placement=False):
         if player_evaluation_mode not in (None, 'legacy_sequential', 'shared_snapshot'):
             raise ValueError('gridiron_player_evaluation_mode_unsupported')
         self.player_evaluation_mode = player_evaluation_mode
-        self.commit = _check_engine(engine_root)
+        self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement)
         self.proc = subprocess.Popen(['node', str(Path(engine_root) / 'engine/autonomous/slc-server.js')],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.next_id = 0

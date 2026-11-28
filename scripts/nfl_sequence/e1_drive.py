@@ -30,6 +30,8 @@ sys.path.insert(0, str(HERE))
 import e0_single_play as e0  # noqa: E402
 import holdout  # noqa: E402
 import reducer  # noqa: E402  the shared reducer
+import ceg_contract_v4  # noqa: E402
+import exact_scrimmage_check  # noqa: E402
 import field_goal_feasibility as fg_feasibility  # noqa: E402
 import football_assertions  # noqa: E402
 from execution_evidence import compact_live_execution  # noqa: E402
@@ -355,7 +357,7 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
         sampled_yards = None if event in KICK_EVENTS else int(row['yards_gained'])
         yards = 0 if sampled_yards is None else sampled_yards
         yardage_boundary_adjustment = None
-        if sampled_yards is not None:
+        if sampled_yards is not None and not isinstance(typed_event_record, ceg_contract_v4.ExactScrimmageV4):
             yards, yardage_boundary_adjustment = _credit_field_boundary_yards(event, sampled_yards, st['yl'])
             if event_source is not None and yardage_boundary_adjustment is not None:
                 yardage_boundary_adjustment['generated_yards_gained'] = yardage_boundary_adjustment.pop('sampled_yards_gained')
@@ -654,7 +656,10 @@ def check_drive(plays, terminal):
         raise AssertionError('last play does not carry the terminal')
     for i, p in enumerate(plays):
         sb, sa, o = p['state_before'], p['state_after'], p['outcome']
-        if p['event_type'] in ('run', 'pass_complete', 'pass_incomplete', 'sack'):
+        exact = exact_scrimmage_check.is_exact(p)
+        if exact:
+            exact_scrimmage_check.check(p)
+        if not exact and p['event_type'] in ('run', 'pass_complete', 'pass_incomplete', 'sack'):
             yards = o.get('yards_gained')
             yardline = sb.get('yardline_100')
             if not isinstance(yards, int) or not isinstance(yardline, int):
@@ -710,7 +715,8 @@ def check_drive(plays, terminal):
         if i < len(plays) - 1:
             if sa['down'] is None or not 1 <= sa['down'] <= 4 or sa['yardline_100'] is None:
                 raise AssertionError(f'play {i + 1}: non-terminal play has no legal down or field')
-            if not 1 <= sa['yardline_100'] <= 99 or sa['yards_to_go'] < 1:
+            if (exact and not (0 < sa['yards_to_go'] <= sa['yardline_100'] < 100)) or (
+                    not exact and (not 1 <= sa['yardline_100'] <= 99 or sa['yards_to_go'] < 1)):
                 raise AssertionError(f'play {i + 1}: illegal field or distance after the play')
         for side in ('before', 'after'):
             los = p['field'][side]['los']
@@ -762,7 +768,7 @@ def check_drive(plays, terminal):
             raise AssertionError(f'play {i + 1}: a punt must give the receiving spot')
     first_downs = sum(
         1 for p in plays
-        if p['outcome'].get('first_down') or (p['state_before']['offense_team'] == p['state_after']['offense_team']
+        if p['outcome'].get('first_down') or (not exact_scrimmage_check.is_exact(p) and p['state_before']['offense_team'] == p['state_after']['offense_team']
         and p['state_after'].get('end_of_drive') is None and p['state_after']['down'] == 1
         and p['outcome']['yards_gained'] is not None
         and p['outcome']['yards_gained'] >= p['state_before']['yards_to_go']))

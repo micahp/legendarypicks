@@ -57,3 +57,27 @@ class ExactTransport(unittest.TestCase):
         self.assertEqual(bridge.exact_call_placement(applied.state_after,1)['yardline_100'],96.5)
         with self.assertRaisesRegex(rules.UnsupportedEventTransition,'fractional_penalty_state'):
             rules.apply_scrimmage_play(before.as_mapping(),base)
+
+    def test_live_mapper_emits_exact_ruling(self):
+        import autonomous_game as ag
+        from unittest.mock import patch
+        source = object.__new__(ag.AutonomousGameExecution)
+        source.exact_legal_placement = True
+        source.event_manifest_sha256 = 'f'*64
+        source.snapshot = {'schedule': {'game_id': 'fixture'}}
+        before = r.new_series('A', 'B', 3.5).as_mapping()
+        call = {'play_id': 'fixture', 'seed': '1', 'offense': {'team': 'AAA',
+                'lineup': {'QB': 'qb1', 'RB': 'rb1'},
+                'call': {'family': 'run', 'concept': 'inside_zone'}},
+                'situation': {'yardline_100': 96.5}}
+        result = {'schema_version': 'gridiron.autonomous-result.v1', 'result': {
+            'event': 'tackle', 'possession_team': 'AAA', 'carrier_id': 'rb1',
+            'yards_gained': 1.25, 'is_touchdown': False, 'turnover': False,
+            'elapsed_seconds': 3, 'final_ball_spot': {'x_yards': 97.75}},
+            'participants': {'sackers': []}, 'events': []}
+        with patch.object(source, '_participants', return_value={}):
+            generated = source._map_scrimmage_result(call, result, {}, {}, before,
+                {'direction': 1, 'play_index': 1}, {'selection': 'fixture'}, 'run')
+        self.assertEqual(generated['row']['yards_gained'], 2)
+        self.assertIsInstance(generated['event_record'], v4.ExactScrimmageV4)
+        self.assertEqual(rules.apply_scrimmage_play(before, generated['event_record']).state_after['yl'], 2.25)
