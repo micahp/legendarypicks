@@ -29,7 +29,9 @@ def check(play):
     if ev['contract'] != VERSION:
         return check_extended(play,require)
     ruling = ev['legal_ruling']
-    require(isinstance(ruling, dict) and ev['event'] != 'no_play', 'unsupported_no_play')
+    if ev['event']=='no_play':
+        return check_no_play(play,require)
+    require(isinstance(ruling, dict), 'missing_legal_ruling')
     end, kind = ruling['dead_ball_yardline_100'], ruling['kind']
     require(type(end) in (int, float) and math.isfinite(end), 'nonfinite_spot')
     raw = play['autonomous_execution']['result']['result']
@@ -131,3 +133,27 @@ def check_extended(play,require):
         require(o['dead_ball_position']=={'offense':offense,'defense':defense,'down':nd,'togo':nt,'yl':ny},'extended_dead_ball_position')
         if not o.get('clock_only_terminal'):
             require((a['offense_team'],a['defense_team'],a['down'],a['yards_to_go'],a['yardline_100'])==(offense,defense,nd,nt,ny),'extended_after')
+
+
+def check_no_play(play,require):
+    ev=play['autonomous_execution']['ceg_event']
+    b,a,o=play['state_before'],play['state_after'],play['outcome']
+    require(ev['legal_ruling'] is None and ev['play_void'] and ev['yards_gained'] is None,'no_play_facts')
+    p=ev['penalty']; y=b['yardline_100']; t=b['yards_to_go']
+    require(p['phase']=='pre_snap' and o['yards_gained']==0,'no_play_phase')
+    if p['disposition']=='offsetting':
+        ny,nt,nd=y,t,b['down']
+    else:
+        require(p['disposition']=='accepted' and len(p['fouls'])==1,'no_play_disposition')
+        f=p['fouls'][0]; role=f['team']
+        require(role in ('offense','defense') and f['penalty_type'] in
+            ('false_start','delay_of_game','neutral_zone_infraction','encroachment') and f['yards_assessed']==5,'no_play_foul')
+        ny=y+min(5,(100-y)/2) if role=='offense' else y-min(5,y/2)
+        if role=='defense' and ny<=y-t:
+            nd,nt=1,min(10,ny)
+        else:
+            nd,nt=b['down'],ny-(y-t)
+    expected={'offense':b['offense_team'],'defense':b['defense_team'],'down':nd,'togo':nt,'yl':ny}
+    require(o['dead_ball_position']==expected,'no_play_enforcement')
+    require((a['offense_team'],a['defense_team'],a['down'],a['yards_to_go'],a['yardline_100'])==
+        (expected['offense'],expected['defense'],nd,nt,ny),'no_play_after')

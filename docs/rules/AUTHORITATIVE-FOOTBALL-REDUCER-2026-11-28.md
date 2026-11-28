@@ -19,3 +19,10 @@ This is the migration design for the existing LP reducer, not a new independent 
 2. Migrate actual full-game autonomous play adapter, call builder and checker to consume precise legal spots, not integer gain. Include penalty replay/no-play, half-distance repeated near goal, exact line-to-gain, turnover, and score/no score on a sub-yard spot.
 3. Consolidate legal phase and lifecycle transitions across kickoff, try, overtime, clock/timeout and penalty. Distinguish facts and rulings, not a flat event-type switch that guesses context. Use real engine-to-reducer fixture and full games on the candidate version. The reported DEN–PIT seed 300016 remains unverified and blocked in the frozen runtime until this integration.
 4. Require independent game/state/stat reconciliation and no regression in the frozen controls. No between-play learning or exact historical player trajectories; no new simulation complexity without evidence.
+
+
+## Phase 3/4 continuation — exact candidate, not frozen runtime
+
+The opt-in `--exact-legal-placement` launch selects the isolated Gridiron candidate. CEG 4 exact scrimmage and extended envelopes retain exact before/dead/restart placement plus the frozen V2/V3 statistical and role shell. The existing penalty adapter handles exact DPI, and the same possession reducer controls retained-ball downs. Kick returns, misses, touchbacks, OOB awards, interceptions, and recovered fumbles have explicit exact placement transport; rounded fields remain statistical. Independent drive checks inspect the exact record; full-game lifecycle and complete independent reconciliation remain phases 5–6. The frozen production pin and CEG 2/3 are unchanged.
+
+Do not claim all NFL fouls or full physical contact semantics: pylon and grounded body parts, fumbles leaving the field without recovery, ambiguous impetus/momentum, and combined foul/turnover sequences are not fully represented. Complete-game acceptance and calibration remain unverified; no candidate seed batch has been run.

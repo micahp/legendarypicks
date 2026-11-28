@@ -22,7 +22,7 @@ import v1_complete_roster
 from scripts import nfl_team_codes
 
 ENGINE_COMMIT = '1cb375c6d95bdb24caea263f5d41801016ef173f'
-EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '8566d2e23528e97e5aaa17e7dbad0e4e08149864'
+EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = 'adf8600dda326c246cb4459e39ae6938aa251b8a'
 PLAYBOOK_MANIFEST_SHA256 = '220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac'
 DEFENSE_SLOTS = ('LEDGE', 'LDT', 'RDT', 'REDGE', 'MLB', 'WLB', 'NB', 'LCB', 'RCB', 'SS', 'FS')
 DEFENSE_POSITION_CANDIDATES = {
@@ -267,7 +267,8 @@ def exact_call_placement(state, direction):
     legal = reducer.PossessionState.from_mapping(state)
     x = 100 - legal.yardline_100 if direction == 1 else legal.yardline_100
     placement = {'yardline_100': x, 'yards_to_go': legal.to_go}
-    if not float(legal.yardline_100).is_integer() or not float(legal.to_go).is_integer():
+    if (state.get('exact_legal_placement') or not float(legal.yardline_100).is_integer()
+            or not float(legal.to_go).is_integer()):
         placement['legal_placement_version'] = 'exact-legal-placement-v1'
     return placement
 

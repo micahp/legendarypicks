@@ -81,3 +81,65 @@ class ExactTransport(unittest.TestCase):
         self.assertEqual(generated['row']['yards_gained'], 2)
         self.assertIsInstance(generated['event_record'], v4.ExactScrimmageV4)
         self.assertEqual(rules.apply_scrimmage_play(before, generated['event_record']).state_after['yl'], 2.25)
+
+
+    def test_exact_punt_and_missed_field_goal_restart(self):
+        import ceg_contract_v3 as v3
+        from test_ceg_contract_v3 import punt_record
+        before=r.PossessionState('A','B',4,40.25,7.5)
+        kick=v3.KickV3('punt','A','B',v3.FieldSpotV3(40,'kicking_team'),45,
+                       'downed',possession_after='receiving_team',
+                       dead_ball_spot=v3.FieldSpotV3(8,'kicking_team'))
+        p=v4.from_extended(punt_record(kick),before,8.25)
+        applied=rules.apply_exact_extended(before.as_mapping(),p)
+        self.assertEqual(applied.state_after['yl'],91.75)
+        self.assertEqual(applied.state_after['offense'],'B')
+        with self.assertRaisesRegex(ValueError,'dead_ball_projection_mismatch'):
+            v4.from_extended(punt_record(kick),before,9.25)
+        fg=v3.KickV3('field_goal','A','B',v3.FieldSpotV3(40,'kicking_team'),57,
+            'missed',possession_after='receiving_team',
+            dead_ball_spot=v3.FieldSpotV3(0,'kicking_team'),
+            receiving_restart_spot=v3.FieldSpotV3(53,'receiving_team'))
+        base=v3.GeneratedPlayV3(contract=v3.CONTRACT_V3_VERSION,call=v2.PlayCallV2('field_goal'),
+            event='field_goal_attempt',yards_gained=None,provenance=self.provenance,
+            clock=v2.ClockV2(5),kick=fg,players=v2.PlayerRolesV2(kicker=v2.PlayerRoleV2.named('k')))
+        p=v4.from_extended(base,before,None,52.75)
+        applied=rules.apply_exact_extended(before.as_mapping(),p)
+        self.assertEqual(applied.flags['field_goal_restart_yardline_100'],52.75)
+        self.assertEqual(applied.terminal,'field_goal_attempt')
+
+    def test_exact_interception_return(self):
+        before=r.PossessionState('A','B',2,40.25,7.5)
+        defender=v2.PlayerRoleV2.named('cb')
+        base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,
+            call=v2.PlayCallV2('dropback'),event='interception',yards_gained=10,
+            provenance=self.provenance,clock=v2.ClockV2(3),
+            players=v2.PlayerRolesV2(passer=v2.PlayerRoleV2.named('qb'),interceptor=defender),
+            possession=v2.PossessionV2(team='defense',how='interception',
+                turnover_spot_yardline_100=30,dead_ball_yardline_100=35,
+                return_yards=5,returner=defender))
+        p=v4.from_extended(base,before,35.125)
+        applied=rules.apply_exact_extended(before.as_mapping(),p)
+        self.assertEqual(applied.state_after,{'offense':'B','defense':'A','down':1,'yl':64.875,'togo':10})
+        self.assertEqual(applied.flags['return_yards'],5)
+
+    def test_exact_dpi_half_distance_and_decline(self):
+        from dataclasses import replace
+        before=r.PossessionState('A','B',4,1.5,1.5)
+        penalty=v2.PenaltyV2(phase='live_ball',fouls=(v2.PenaltyFoulV2(
+            'defensive_pass_interference','defense',0,foul_spot=0,
+            player=v2.PlayerRoleV2.named('cb')),),disposition='accepted')
+        base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,
+            call=v2.PlayCallV2('dropback'),event='pass_incomplete',yards_gained=0,
+            provenance=self.provenance,clock=v2.ClockV2(3),penalty=penalty,
+            players=v2.PlayerRolesV2(passer=v2.PlayerRoleV2.named('qb')))
+        p=v4.from_base(base,before,r.ScrimmageRuling(1.5))
+        self.assertEqual(rules.apply_scrimmage_play(before.as_mapping(),p).state_after['yl'],.75)
+        p=v4.from_base(replace(base,penalty=replace(penalty,disposition='declined')),before,r.ScrimmageRuling(1.5))
+        result=rules.apply_scrimmage_play(before.as_mapping(),p)
+        self.assertEqual(result.terminal,'turnover_on_downs')
+        self.assertEqual(result.state_after['yl'],98.5)
+
+    def test_exact_mode_marks_integer_snaps_too(self):
+        state={**r.new_series('A','B',20).as_mapping(),'exact_legal_placement':True}
+        self.assertEqual(bridge.exact_call_placement(state,1)['legal_placement_version'],'exact-legal-placement-v1')

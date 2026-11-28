@@ -11,6 +11,7 @@ complete game are skipped only for blocked records, and then the blocked status 
 Usage: python3 legality_check.py RECORD.json
 """
 import json
+import math
 import sys
 
 TEAMS = ('A', 'B')
@@ -156,8 +157,13 @@ def check_downs_and_field(record):
             if s.get('down') is not None and (s.get('yards_to_go') is None or s['yards_to_go'] < 0):
                 findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yards to go {s.get("yards_to_go")} invalid')
             yl = s.get('yardline_100')
-            if yl is not None and not 1 <= yl <= 99:
-                findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yardline_100 {yl} outside 1..99')
+            exact=(p.get('autonomous_execution',{}).get('ceg_event',{}).get('contract','')
+                   in ('ceg-play-4-exact-scrimmage','ceg-play-4-exact-extended'))
+            if yl is not None and (type(yl) not in (int,float) or not math.isfinite(yl)
+                    or not (0<yl<100 if exact else 1<=yl<=99)):
+                findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yardline_100 {yl} invalid')
+            if exact and s.get('down') is not None and (yl is None or not 0<s['yards_to_go']<=yl):
+                findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: illegal exact line to gain')
     return findings
 
 

@@ -600,7 +600,8 @@ class AutonomousGameExecution:
             prepared = self.participation.prepare(self.team_by_side[side], state,
                                                   self._decision_seed(self.play_index, 'gridiron'), group='11')
             family = selected if selected in ('run', 'pass') else self._choose_family(state, side, self.play_index)
-            call_state = {**state, 'offense_direction': context['direction']}
+            call_state = {**state, 'offense_direction': context['direction'],
+                          'exact_legal_placement':getattr(self,'exact_legal_placement',False)}
             call, provenance = gridiron_bridge.build_call(
                 self.snapshot_path, self.field, self.participation_sha256,
                 self.profile_paths, self.playbook_manifest,
@@ -1037,7 +1038,9 @@ class AutonomousGameExecution:
             draw_ids=(str(call['seed']),))
         penalty = None
         if pass_interference is not None:
-            foul_spot = penalty_decision['foul_spot_yardline_100']
+            foul_spot = (ceg_contract_v4.exact_field_spot(pass_interference['spot']['x'],direction)
+                         if getattr(self,'exact_legal_placement',False) else
+                         _pass_interference_foul_spot_yardline100(pass_interference['spot']['x'],direction))
             penalty = ceg_contract.PenaltyV2(
                 phase='live_ball',
                 fouls=(ceg_contract.PenaltyFoulV2(
@@ -1634,7 +1637,8 @@ class AutonomousGameExecution:
             # LP yardline_100 measures distance to the opponent's goal.
             play_state = {'offense': side, 'defense': opponent, 'quarter': situation['quarter'],
                           'clock': situation['clock'], 'down': 1, 'togo': 2, 'yl': 2,
-                          'offense_direction': direction}
+                          'offense_direction': direction,
+                          'exact_legal_placement':getattr(self,'exact_legal_placement',False)}
             family = self._choose_family(play_state, side, try_index)
             call, provenance = gridiron_bridge.build_call(
                 self.snapshot_path, self.field, self.participation_sha256,
