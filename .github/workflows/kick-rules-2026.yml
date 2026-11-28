@@ -14,7 +14,7 @@ jobs:
       - working-directory: scripts/nfl_sequence
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: python -m unittest -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026 test_legal_possession_reducer
+        run: python -m unittest -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026 test_legal_possession_reducer test_exact_scrimmage_transport
       - working-directory: scripts/nfl_sequence
         env:
           PYTHONPATH: ${{ github.workspace }}

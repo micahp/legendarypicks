@@ -258,6 +258,18 @@ def _ratings(path):
     return _RATING_CACHE[key]
 
 
+def exact_call_placement(state, direction):
+    """Use the legal snap frame, never a sampling/statistical integer bucket."""
+    if type(direction) is not int or direction not in (-1, 1):
+        raise ValueError('gridiron_bridge_offense_direction_invalid')
+    legal = reducer.PossessionState.from_mapping(state)
+    x = 100 - legal.yardline_100 if direction == 1 else legal.yardline_100
+    placement = {'yardline_100': x, 'yards_to_go': legal.to_go}
+    if not float(legal.yardline_100).is_integer() or not float(legal.to_go).is_integer():
+        placement['legal_placement_version'] = 'exact-legal-placement-v1'
+    return placement
+
+
 def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_path, *, seed, family, state,
                ratings_path=None, prepared_participation=None, resolved_rosters=None):
     snapshot = pregame_snapshot.load_frozen_snapshot(snapshot_path)
@@ -319,7 +331,7 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
     direction = state.get('offense_direction', 1)
     if direction not in (-1, 1):
         raise ValueError('gridiron_bridge_offense_direction_invalid')
-    x = 100 - int(state['yl']) if direction == 1 else int(state['yl'])
+    placement = exact_call_placement(state, direction)
     rating_rows, rating_source = _ratings(ratings_path)
     if rating_source.get('schema') == 'gridiron-player-ratings-provenance-v1':
         if (rating_source.get('game_id') != snapshot['schedule']['game_id']
@@ -351,7 +363,7 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
                           'period_type': state.get('period_type',
                                                    'overtime' if state['quarter'] > 4 else 'regulation'),
                           'clock_seconds': state['clock'], 'down': state['down'],
-                          'yards_to_go': state['togo'], 'yardline_100': x, 'offense_direction': direction,
+                          **placement, 'offense_direction': direction,
                           'ball_lateral_yards': 160 / 6},
             'offense': {'team': offense_team, 'formation': 'singleback_11',
                         'call': {'family': family, 'concept': 'inside_zone' if family == 'run' else 'assigned',

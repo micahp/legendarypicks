@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 
 import ceg_contract as contract
 import ceg_contract_v3 as contract_v3
+import ceg_contract_v4 as contract_v4
 import game_state
 import penalty_enforcement
 import reducer
@@ -51,16 +52,16 @@ def _down_state(state, possession=None):
         raise UnsupportedEventTransition('penalty_state_invalid:' + str(exc)) from exc
 
 
-def _state_from_down_state(before, result):
+def _state_from_down_state(before, result, *, exact_placement=False):
     try:
         legal = reducer.enforced_possession(reducer.PossessionState.from_mapping(before), result)
-        return legal.legacy_mapping()
+        return legal.as_mapping() if exact_placement else legal.legacy_mapping()
     except ValueError as exc:
         raise UnsupportedEventTransition(str(exc)) from exc
 
 
 
-def _apply_penalty(before, after, play, switches):
+def _apply_penalty(before, after, play, switches, *, exact_placement=False):
     penalty = play.penalty
     if penalty is None:
         return after, None, True
@@ -106,7 +107,7 @@ def _apply_penalty(before, after, play, switches):
                                   'foul_spot': foul.foul_spot,
                                   'offender_id': foul.player.stat_player_id}
                                  for foul, _ in classifications]}
-        return _state_from_down_state(before, state), enforcement, False
+        return _state_from_down_state(before, state, exact_placement=exact_placement), enforcement, False
 
     if penalty.disposition == 'accepted' and len(penalty.fouls) != 1:
         raise UnsupportedEventTransition('multiple_accepted_fouls_need_shared_ceg_play_2_rules')
@@ -158,10 +159,10 @@ def _apply_penalty(before, after, play, switches):
         enforcement_record['play_counts'] = False
         return None, enforcement_record, False
     if terminal_play and enforcement.accepted and not enforcement.play_counts:
-        return _state_from_down_state(before, enforcement.state), enforcement_record, False
+        return _state_from_down_state(before, enforcement.state, exact_placement=exact_placement), enforcement_record, False
     return (after if terminal_play and not enforcement.accepted else
             None if terminal_play and enforcement.play_counts else
-            _state_from_down_state(before, enforcement.state),
+            _state_from_down_state(before, enforcement.state, exact_placement=exact_placement),
             enforcement_record, True)
 
 
@@ -239,8 +240,15 @@ def _apply_base_play(state, play, yards_override=None):
     if event == 'field_goal_attempt':
         return None, 'field_goal_attempt', {'field_goal_attempt': True}
     try:
-        after, terminal, flags = reducer.apply_play(
-            state, event, play.yards_gained if yards_override is None else yards_override)
+        if isinstance(play, contract_v4.ExactScrimmageV4):
+            if yards_override is not None:
+                raise ValueError('exact_scrimmage_cannot_use_statistical_override')
+            legal, terminal, flags = reducer.reduce_scrimmage_ruling(
+                reducer.PossessionState.from_mapping(state), play.legal_ruling)
+            after = legal.as_mapping() if legal is not None else None
+        else:
+            after, terminal, flags = reducer.apply_play(
+                state, event, play.yards_gained if yards_override is None else yards_override)
     except (AssertionError, ValueError) as exc:
         raise UnsupportedEventTransition('base_event_reducer_rejected:' + str(exc)) from exc
     if play.scoring is not None:
@@ -267,11 +275,15 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
     """
     if not isinstance(switches, EventExpansionSwitches):
         raise ValueError('event expansion switches must be typed')
-    contract.validate_v2(state, play)
+    exact = isinstance(play, contract_v4.ExactScrimmageV4)
+    if exact:
+        contract_v4.validate(state, play)
+    else:
+        contract.validate_v2(state, play)
     if play.event in ('punt', 'field_goal_attempt', 'kickoff'):
         raise UnsupportedEventTransition('kick_transition_not_integrated_in_scrimmage_adapter')
     if play.event == 'no_play':
-        after, enforcement, _ = _apply_penalty(state, state, play, switches)
+        after, enforcement, _ = _apply_penalty(state, state, play, switches, exact_placement=exact)
         foul_index = 0
         foul = play.penalty.fouls[foul_index]
         flags = {'no_play': True, 'snap_occurred': False, 'penalty': True,
@@ -339,7 +351,7 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
                               state['defense'] if terminal == 'safety' else None)
 
     if play.penalty is not None:
-        after, enforcement, play_counts = _apply_penalty(state, result.state_after, play, switches)
+        after, enforcement, play_counts = _apply_penalty(state, result.state_after, play, switches, exact_placement=exact)
         flags = dict(result.flags)
         foul_index = enforcement.get('selected_foul_index', 0)
         foul = play.penalty.fouls[foul_index]
