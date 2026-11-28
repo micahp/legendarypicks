@@ -52,6 +52,29 @@ GENERIC_DEFENSE_POSITIONS = {
 }
 EXAMPLE_ASSIGNMENT_COVERAGE = {'cover_1': 'man', 'cover_3': 'zone'}
 MIN_COVERAGE_ASSIGNMENTS = {'cover_1': ('man', 1), 'cover_3': ('zone', 3)}
+# Authored concepts supported by the pinned assigned executor, not team frequencies.
+RESEARCH_PASS_CONCEPTS = ('slant_flat', 'flat_first', 'curls', 'four_verticals')
+RESEARCH_PASS_POLICY = 'uniform_authored_pass_breadth_v1'
+
+
+def assign_research_pass(session, call, concept):
+    """Attach an existing executable diagram; never supply a target or result."""
+    if concept not in RESEARCH_PASS_CONCEPTS:
+        raise ValueError('gridiron_research_pass_concept_unsupported:' + str(concept))
+    action = call['offense']['call']
+    if action['family'] != 'pass' or action['concept'] != 'assigned' or 'assignments' in call:
+        raise ValueError('gridiron_research_pass_call_invalid')
+    coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(call['defense']['call']['coverage'])
+    if coverage is None:
+        raise ValueError('gridiron_research_pass_coverage_unsupported')
+    assignments = session.request('example_assignments',
+        concept='slant_flat' if concept == 'flat_first' else concept,
+        coverage=coverage, direction=action['direction'])['value']
+    if concept == 'flat_first':
+        assignments['offense']['QB']['read_order'] = ['WR3', 'WR2', 'WR1', 'RB']
+    call['assignments'] = assignments
+    _validate_coverage_assignments(call)
+
 COMMON_LIVE_RATINGS = ('SPD', 'ACC', 'AGI', 'STR', 'AWR')
 OFFENSE_LIVE_RATINGS = {
     'QB': ('THA',),

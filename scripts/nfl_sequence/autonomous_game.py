@@ -396,6 +396,14 @@ class AutonomousGameExecution:
             # Exercise the actual server protocol without simulating or consuming a seed.
             self.session.request('example_run_assignments', direction='right')
             self.session.request('example_assignments', concept='slant_flat', coverage='man', direction='right')
+            if self.exact_legal_placement:
+                for concept in gridiron_bridge.RESEARCH_PASS_CONCEPTS:
+                    for coverage in ('cover_1', 'cover_3'):
+                        for direction in ('left', 'right'):
+                            call = {'offense': {'call': {'family': 'pass', 'concept': 'assigned',
+                                                         'direction': direction}},
+                                    'defense': {'call': {'coverage': coverage}}}
+                            gridiron_bridge.assign_research_pass(self.session, call, concept)
         except Exception:
             self.session.close()
             raise
@@ -405,6 +413,10 @@ class AutonomousGameExecution:
              f'{self.snap_clock.sha256}:{shared_participation.VERSION}:'
              f'{snaps.sha256 if snaps else None}:{participation_entry_current}').encode()
         ).hexdigest()
+        if self.exact_legal_placement:
+            self.event_manifest_sha256 = hashlib.sha256(
+                (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_PASS_POLICY + ':' +
+                 ','.join(gridiron_bridge.RESEARCH_PASS_CONCEPTS)).encode()).hexdigest()
         self.play_index = 0
         self.last_generated_play = None
         self.last_failed_transition = None
@@ -603,6 +615,12 @@ class AutonomousGameExecution:
         return 'pass' if random.Random(self._decision_seed(play_index, 'play_family')).random() < _clamp(
             pass_rate, 0.05, 0.95) else 'run'
 
+    def _choose_research_pass_concept(self, play_index):
+        # Independent pre-snap RNG domain. Equal support is a diagnostic control,
+        # not an estimated NFL call distribution or a promise of equal outcomes.
+        return random.Random(self._decision_seed(play_index, 'research_pass_concept_v1')).choice(
+            gridiron_bridge.RESEARCH_PASS_CONCEPTS)
+
     def event_source(self, state, context):
         self.play_index = int(context['play_index'])
         self.current_score_diff = int(context.get('score_diff', 0))
@@ -631,6 +649,17 @@ class AutonomousGameExecution:
                 seed=self._decision_seed(self.play_index, 'gridiron'), family=family, state=call_state,
                 ratings_path=self._rating_profile_path(), prepared_participation=prepared,
                 resolved_rosters=getattr(self, '_actor_resolved_rosters', None))
+            if family == 'pass' and getattr(self, 'exact_legal_placement', False):
+                concept = self._choose_research_pass_concept(self.play_index)
+                selection = {'policy': gridiron_bridge.RESEARCH_PASS_POLICY,
+                             'selected_concept': concept,
+                             'eligible_concepts': list(gridiron_bridge.RESEARCH_PASS_CONCEPTS),
+                             'selection_seed': self._decision_seed(self.play_index, 'research_pass_concept_v1'),
+                             'calibration_status': 'not_calibrated'}
+                provenance['pass_concept_selection'] = selection
+                decision_note = {**(decision_note or {}), 'pass_concept_selection': selection}
+                self.last_generated_play = {'call': call, 'state': dict(state), 'provenance': provenance}
+                gridiron_bridge.assign_research_pass(self.session, call, concept)
             result, timing = self.session.play(call)
             self.participation.commit(prepared)
             return self._map_scrimmage_result(call, result, timing, provenance, state, context,
@@ -654,6 +683,8 @@ class AutonomousGameExecution:
             'gridiron_result': {'result': outcome, 'participants': result.get('participants'),
                                 'events': result.get('events')},
             'state': dict(state),
+            **({'pass_concept_selection': provenance['pass_concept_selection']}
+               if 'pass_concept_selection' in provenance else {}),
         }
         if (not all(isinstance(outcome.get(key), (int, float)) and math.isfinite(outcome[key])
                     for key in ('yards_gained', 'elapsed_seconds'))

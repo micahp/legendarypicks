@@ -55,3 +55,55 @@ Candidate [Gridiron 9044efc1, CI 46183845876](https://github.com/micahp/gridiron
 Same 768 calls/seed matrix: 227 raw catches (unchanged); 125 clean positives, 0 short, 5 medium, 120 explosive; mean clean gain 30.418 yd (baseline 44.550). This is directional evidence of improved pursuit, not closure of excessive YAC. Additional 256 flat-first calls: 130 raw catches, 126 clean positive, 22 short, 65 medium, 39 explosive, mean clean gain 17.185 yd. Deterministic clean short witnesses: man flat-first seed 10 direction +1, 2.163 gain (2.163 air, 0 YAC); seed 1 direction -1, 1.348 gain (1.348 air, 0 YAC). Medium curls: seed 44 man direction -1, 12.496 gain (10.602 air, 1.894 YAC); seed 4 zone direction +1, 19.361 gain (8.637 air, 10.724 YAC). Run seed 5 unchanged +2.317 both directions. Full CI artifacts retain calls, events and tick traces. The short gain witnesses come from the additional pre-snap call, not from a claim that the default slant-flat path now has short completions. That default path is still a blocker for realistic full-game play selection and distribution.
 
 The LP research engine pin is advanced to 9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1; frozen production pin unchanged. Named probe now retains the original 256 default attempts and adds 256 flat-first/curls attempts, **512 total**. For each team/direction, require positive designed run and short/medium legal completed gains over predeclared pass concepts; preserve by-concept counts, including the default path and all failures. Named probe and full game gates remain unexecuted. A full-game call-selection redesign is a separate task; do not silently switch all game calls to flat-first or fit concept weights to this fixture. Before Gate C, test the actual default game call selection and diagnose the remaining excessive YAC. Supersedes earlier 256-attempt-only scope and earlier exact pin in this runbook.
+
+
+## Play-selection breadth candidate — research control, not calibration
+
+The exact-placement ordinary scrimmage path now chooses a named executable pass
+concept after personnel and family selection, using an independent seeded
+domain. Four equally supported alternatives: slant-flat, flat-first (same
+diagram, changed QB progression), curls, four verticals. It attaches the actual
+existing engine assignments before execution, records selection policy, eligible
+set, seed and selected concept in decision/provenance evidence, and verifies
+the assignment protocol at startup. The historical no-assignment fallback and
+frozen engine pin are unchanged. No new routes or physics, no historical
+outcomes, no probability or rating tuning. The named probe uses the same
+assignment helper but retains its predeclared 512 attempts.
+
+Equal support is an authored baseline, not a coaching model or a claim that the
+concepts are equally appropriate at every field position. Ordinary run calls
+remain inside zone; the fixed 11 personnel, fixed defensive coverage/front,
+fixed snap and direction, WR role ordering and separate two-point try policy
+remain unchanged. Do not interpret this as a complete playbook. In particular
+the two-point path is not included in ordinary-scrimmage selection metrics.
+
+### Required paired experiment before Gate C
+
+* First execute B0 with immutable named inputs and all prescribed attempts.
+  Report each concept/family/direction separately, including all failures.
+* With the same actual pre-snap calls and named rosters, execute four pass
+  variants for each of 32 seeds, two teams, two field directions, two shells
+  (man/zone): 1024 attempts. Keep the same roster, seed, ratings, snap and
+  geometry within each matched cell; vary only the concept (and shell between
+  shell cells). Include clean short/medium/explosive gains, air depth, YAC,
+  pass funnel, sacks, interceptions, penalties, and reconciliation failures
+  by concept. No seed replacement and no historical post-snap input.
+* On the full-game entry path use Gate A's five seeds; compare original
+  533a4117 to this candidate with the same inputs and engine. Count all called
+  ordinary scrimmage passes including failed attempts, by selected concept
+  and actual assignment/read-order fingerprint. Report unique diagrams and
+  progressions, coverage, formations, personnel, down/distance, field
+  position, outcome and raw event/reducer agreement. Verify all four calls
+  are reachable and that selected assignments really execute; do not count
+  the generic wire label "assigned" as a concept. Preserve every blocker,
+  and separately report tries. If full-game attempts fail early, use isolated
+  matched calls and report the game gate as blocked, not passed.
+* Keep frozen legacy mode unchanged; paired comparisons are diagnostic,
+  not NFL calibration. If breadth still yields unrealistic results, isolate
+  execution defects by concept before building a situational/team-specific
+  selector. Do not optimize weights to hide poor execution. Further run
+  schemes, coverage breadth and roster-role choice require their own
+  executable witnesses. Stop before Gate C until A/B/B0 and breadth evidence
+  pass.
+
+Source-level candidate; host execution and named-roster evidence are pending.

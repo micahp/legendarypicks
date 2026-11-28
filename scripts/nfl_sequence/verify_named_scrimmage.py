@@ -95,10 +95,7 @@ def probe(source,side,family,direction,seed,concept='default'):
         resolved_rosters=source._actor_resolved_rosters)
     if family=='pass' and concept!='default':
         # Explicit pre-snap research calls, not a modification of the game playcaller.
-        call['assignments']=source.session.request('example_assignments',
-            concept='slant_flat' if concept=='flat_first' else concept,
-            coverage='man',direction=call['offense']['call']['direction'])['value']
-        if concept=='flat_first':call['assignments']['offense']['QB']['read_order']=['WR3','WR2','WR1','RB']
+        bridge.assign_research_pass(source.session,call,concept)
     provenance={**provenance,'probe_concept':concept}
     # Isolated snap: do not commit participation history or consume a subsequent snap.
     call['output_mode']='result_only'

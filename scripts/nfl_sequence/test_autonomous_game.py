@@ -23,6 +23,75 @@ import v1_complete_roster  # noqa: E402
 from event_expansion import EventExpansionSwitches  # noqa: E402
 
 
+class ResearchPassBreadthTests(unittest.TestCase):
+    def source(self):
+        source = object.__new__(autonomous_game.AutonomousGameExecution)
+        source.seed = 300001
+        return source
+
+    def test_research_selector_reproducible_and_reaches_all_concepts(self):
+        source = self.source()
+        draws = [source._choose_research_pass_concept(i) for i in range(256)]
+        self.assertEqual(draws, [source._choose_research_pass_concept(i) for i in range(256)])
+        self.assertEqual(set(draws), set(gridiron_bridge.RESEARCH_PASS_CONCEPTS))
+        self.assertNotEqual(source._decision_seed(1, 'play_family'),
+                            source._decision_seed(1, 'research_pass_concept_v1'))
+
+    def test_flat_first_uses_existing_diagram_with_distinct_progression(self):
+        call = {'offense': {'call': {'family': 'pass', 'concept': 'assigned', 'direction': 'right'}},
+                'defense': {'call': {'coverage': 'cover_1'}}}
+        assignments = {'offense': {'QB': {'read_order': ['WR2', 'WR3', 'WR1', 'RB']}},
+                       'defense': {'LCB': {'kind': 'man', 'target_slot': 'WR1'}}}
+        calls = []
+        def request(op, **kwargs):
+            calls.append((op, kwargs))
+            return {'value': assignments}
+        session = SimpleNamespace(request=request)
+        with patch.object(gridiron_bridge, '_validate_coverage_assignments') as validate:
+            gridiron_bridge.assign_research_pass(session, call, 'flat_first')
+            validate.assert_called_once_with(call)
+        self.assertEqual(calls, [('example_assignments',
+                                  {'concept': 'slant_flat', 'coverage': 'man', 'direction': 'right'})])
+        self.assertEqual(call['assignments']['offense']['QB']['read_order'], ['WR3', 'WR2', 'WR1', 'RB'])
+        with self.assertRaises(ValueError):
+            gridiron_bridge.assign_research_pass(session, call, 'not_a_concept')
+
+    def test_game_event_source_selects_before_execution_and_keeps_legacy(self):
+        from unittest.mock import Mock
+        for exact in (False, True):
+            source = self.source()
+            source.exact_legal_placement = exact
+            source.team_by_side = {'A': 'AAA', 'B': 'BBB'}
+            source.snapshot_path = source.field = source.participation_sha256 = None
+            source.profile_paths = source.playbook_manifest = None
+            source.participation = Mock()
+            source._choose_family = Mock(return_value='pass')
+            source._rating_profile_path = Mock(return_value=None)
+            source._choose_research_pass_concept = Mock(return_value='curls')
+            source._map_scrimmage_result = Mock(return_value={'event': 'pass_complete'})
+            call = {'offense': {'call': {'family': 'pass', 'concept': 'assigned', 'direction': 'right'}},
+                    'defense': {'call': {'coverage': 'cover_1'}}}
+            provenance = {}
+            def attach(session, actual, concept):
+                self.assertEqual(concept, 'curls')
+                actual['assignments'] = {'diagram': concept}
+            def execute(actual):
+                self.assertEqual('assignments' in actual, exact)
+                return {}, {}
+            source.session = SimpleNamespace(play=execute)
+            state = {'offense': 'A', 'down': 2, 'togo': 6, 'yl': 55}
+            with patch.object(gridiron_bridge, 'build_call', return_value=(call, provenance)), \
+                    patch.object(gridiron_bridge, 'assign_research_pass', side_effect=attach) as assign:
+                source.event_source(state, {'play_index': 9, 'direction': 1})
+                self.assertEqual(assign.call_count, int(exact))
+            source.participation.commit.assert_called_once()
+            self.assertEqual('pass_concept_selection' in provenance, exact)
+            if exact:
+                self.assertEqual(provenance['pass_concept_selection']['selected_concept'], 'curls')
+                note = source._map_scrimmage_result.call_args.args[6]
+                self.assertEqual(note['pass_concept_selection'], provenance['pass_concept_selection'])
+
+
 class AutonomousLaunchGate(unittest.TestCase):
     def test_unverified_snapshot_rejected_before_roster_or_engine_work(self):
         with patch.object(roster_preflight, 'check') as check:
