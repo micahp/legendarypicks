@@ -849,7 +849,7 @@ class _Game:
             self.lifecycle_clock_status,self.lifecycle_directions,self.lifecycle_ot_opportunities,
             self.lifecycle_ot_possessions,self.lifecycle_ot_receiver)
 
-    def _install_life(self,state,reason):
+    def _install_life(self,state,reason,before=None):
         # These are the existing game fields, not a parallel simulation.
         self.quarter,self.clock=state.quarter,state.clock
         self.points=Counter(dict(zip(lifecycle.TEAMS,state.scores)))
@@ -868,7 +868,9 @@ class _Game:
         if self.overtime is not None:
             self.overtime['possessions']=list(state.ot_possessions)
             self.overtime['opportunities']=list(state.ot_opportunities)
-        self.lifecycle_transitions.append({'reason':reason,'after':asdict(state)})
+            self.overtime['direction_by_team']={team:state.direction(team) for team in lifecycle.TEAMS}
+        self.lifecycle_transitions.append({'version':lifecycle.VERSION,'reason':reason,
+            'before':asdict(before) if before is not None else None,'after':asdict(state)})
         if state.phase=='final':
             if state.quarter==5:
                 self._end_overtime(state.leader())
@@ -878,7 +880,7 @@ class _Game:
     def _exact_series(self,after):
         state=self._life()
         next_series=reducer.PossessionState.from_mapping(after)
-        self._install_life(lifecycle.start_series(state,next_series),'new_possession')
+        self._install_life(lifecycle.start_series(state,next_series),'new_possession',state)
 
     def _exact_dispatch(self):
         # No live executor is allowed to invent the next obligation.
@@ -896,7 +898,7 @@ class _Game:
                     self.boundaries.append({'from_quarter':state.quarter,'to_quarter':next_state.quarter,
                         'kind':'halftime' if state.quarter==2 else 'change_of_ends','clock_before':0,'drive_index':len(self.drives)})
                     if state.quarter==2:self.warned_quarters=set()
-                self._install_life(next_state,'period_boundary')
+                self._install_life(next_state,'period_boundary',state)
                 if self.status is not None:return
                 if next_state.phase=='overtime_pending':
                     self._begin_overtime();return
@@ -912,13 +914,14 @@ class _Game:
         situation=self._try_situation(scorer) if kind=='touchdown' else None
         if situation is not None:situation['scoring_team']=scorer
         awarded=lifecycle.award(state,kind,scorer,article_5a=article_5a)
-        self._install_life(awarded,'score:'+kind)
+        self._install_life(awarded,'score:'+kind,state)
         points=lifecycle.SCORES[kind]
         try_result=None; opponent_points=0
         if kind=='touchdown':
             if awarded.phase=='try_pending':
                 if hasattr(self.execution_source,'set_offense'):self.execution_source.set_offense(scorer)
                 added,try_result,why=self.execution_source.try_after_touchdown(situation)
+                if not why and not isinstance(try_result,dict):why='missing_try_record'
                 if not why:
                     opponent_points=try_result.get('opponent_points',0)
                     try:
@@ -933,7 +936,7 @@ class _Game:
                     if free_kick:record.update({'points_scored':points,'try_blocker':why,'try_situation':situation,'try':None})
                     else:record.update(points_scored_on_drive={'team':scorer,'points':points,'try':None},try_blocker=why)
                     self.block(why);return
-                self._install_life(settled,'try_resolved')
+                self._install_life(settled,'try_resolved',awarded)
                 points+=added
                 if try_result.get('execution') is not None:
                     try_result['execution']=compact_live_execution(try_result['execution'])
@@ -994,7 +997,7 @@ class _Game:
         """
         if getattr(self, 'exact_lifecycle',False):
             state=self._life()
-            self._install_life(lifecycle.kick_opportunity(state,lifecycle.Restart(kind,kicker,receiver)),'free_kick_started')
+            self._install_life(lifecycle.kick_opportunity(state,lifecycle.Restart(kind,kicker,receiver)),'free_kick_started',state)
         if getattr(self, 'execution_source', None) is not None:
             return self._autonomous_kick(kind, kicker, receiver, clock_rule)
         observer = getattr(self.ref, 'execution_observer', None)
@@ -1051,7 +1054,8 @@ class _Game:
         """Run a generated free kick through the same game clock and possession lifecycle."""
         context = {'quarter': self.quarter, 'clock_seconds': self.clock, 'kicking_team': kicker,
                    'receiving_team': receiver, 'score': dict(self.points), 'kind': kind,
-                   'offense_direction': self.ledger.attacks_x100(receiver, self.quarter)}
+                   'offense_direction': (self._life().direction(receiver) if getattr(self,'exact_lifecycle',False)
+                                         else self.ledger.attacks_x100(receiver, self.quarter))}
         result = self.execution_source.kick(kind, kicker, receiver, context)
         if not isinstance(result, dict):
             self.block('autonomous_kick_result_missing')
@@ -1261,8 +1265,10 @@ class _Game:
         self.boundaries.append({'from_quarter': 4, 'to_quarter': 5, 'kind': 'overtime', 'clock_before': 0,
                                 'drive_index': len(self.drives)})
         if getattr(self,'exact_lifecycle',False):
-            self._install_life(lifecycle.begin_overtime(self._life(),lifecycle.Restart('overtime_start',kicker,receiver),
-                self.ledger.attacks_x100('A',5)),'overtime_start')
+            before=self._life()
+            # The toss/choice determines a fresh field-end assignment, not the Q4 sign.
+            self._install_life(lifecycle.begin_overtime(before,lifecycle.Restart('overtime_start',kicker,receiver),
+                1 if kicker=='A' else -1),'overtime_start',before)
         else:
             self.quarter, self.clock = 5, OVERTIME_LENGTH
             self.timeouts = {'A': OVERTIME_TIMEOUTS, 'B': OVERTIME_TIMEOUTS}
@@ -1788,7 +1794,8 @@ class _Game:
             'margin': self.points[scorer] + TD_POINTS - self.points[opponent], 'quarter': self.quarter, 'clock': self.clock,
             'opening_drive': scorer == self.offense and sum(1 for d in self.drives if d['offense_team'] == scorer) == 1,
             'first_td': sum(1 for d in self.drives if d.get('touchdown_scored_by')) == 1,
-            'offense_direction': self.ledger.attacks_x100(scorer, self.quarter),
+            'offense_direction': (self._life().direction(scorer) if getattr(self,'exact_lifecycle',False)
+                                  else self.ledger.attacks_x100(scorer, self.quarter)),
         }
 
     def _overtime_decided(self):

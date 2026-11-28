@@ -128,3 +128,73 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(game.status,'complete_regulation')
         self.assertEqual(game.points['A'],6)
         self.assertIsNone(record['points_scored_on_drive']['try'])
+
+
+    def test_actual_e1_drive_extension_then_touchdown_and_restart(self):
+        """Typed producer fixture through the real E1 and _Game paths; no physics or random batch."""
+        import game_state as gs
+        import reducer as r
+        import ceg_contract as v2
+        import ceg_contract_v4 as v4
+        import event_expansion_rules as rules
+        from dataclasses import asdict
+        from types import SimpleNamespace
+        import random
+        seen=[]
+        class Source:
+            exact_legal_placement=True
+            def special_teams(self,*args):raise AssertionError('unexpected kick in drive')
+            def event_source(self,state,context):
+                seen.append(dict(state))
+                before=r.PossessionState.from_mapping(state)
+                p=v2.ProvenanceV2('fixture','1','a'*64)
+                if len(seen)==1:
+                    ev='pass_incomplete'; reason='incomplete'; end=before.yardline_100; yards=0
+                    base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,call=v2.PlayCallV2('dropback'),
+                        event=ev,yards_gained=yards,provenance=p,clock=v2.ClockV2(4),
+                        players=v2.PlayerRolesV2(passer=v2.PlayerRoleV2.named('qb')),
+                        penalty=v2.PenaltyV2(phase='live_ball',fouls=(v2.PenaltyFoulV2(
+                            'defensive_pass_interference','defense',0,foul_spot=0,
+                            player=v2.PlayerRoleV2.named('cb')),),disposition='accepted'))
+                    ruling=r.ScrimmageRuling(end)
+                else:
+                    ev='run'; reason='touchdown'; end=0; yards=v4.statistical_spot(before.yardline_100)
+                    base=v2.GeneratedPlayV2(contract=v2.CONTRACT_V2_VERSION,call=v2.PlayCallV2('designed_run'),
+                        event=ev,yards_gained=yards,provenance=p,clock=v2.ClockV2(4),
+                        players=v2.PlayerRolesV2(rusher=v2.PlayerRoleV2.named('rb')),
+                        scoring=v2.ScoringV2('touchdown','offense'))
+                    ruling=r.ScrimmageRuling(0,'touchdown')
+                record=v4.from_base(base,before,ruling)
+                x=100-end if context['direction']==1 else end
+                return {'event':ev,'row':{'game_id':'fixture','play_id':context['play_index'],
+                    'play_type':'run' if ev=='run' else 'pass','yards_gained':yards,'live_elapsed_seconds':4,
+                    'participants':{'timeout':False,'out_of_bounds':False}},
+                    'clock_runoff_seconds':4,'spot':None,'event_record':record,
+                    'execution':{'ceg_event':asdict(record),'result':{'result':{'event':reason,
+                        'final_ball_spot':{'x_yards':x}}}}}
+            def apply_event(self,state,record):
+                return rules.apply_scrimmage_play(state,record)
+            def try_after_touchdown(self,situation):
+                self.situation=situation
+                return 1,gs.try_record('extra_point',True),None
+        source=Source()
+        game=gs._Game(1,SimpleNamespace(),gs.CoinTossLedger('A','B','receive'),random.Random(1),execution_source=source)
+        game._exact_series(new_series('A','B',1.5).as_mapping())
+        game.quarter,game.clock=2,2
+        kicks=[]
+        def kick(kind,kicker,receiver):
+            kicks.append((kind,kicker,receiver,game.quarter,game.clock,dict(game.timeouts)))
+            # A score on the next kick must not leak into the preceding drive.
+            game._exact_score('touchdown',receiver,{},free_kick=True)
+        game._kick=kick
+        game._drive()
+        self.assertIsNone(game.blocker)
+        self.assertEqual(len(seen),2)
+        self.assertEqual((seen[1]['clock'],seen[1]['yl'],seen[1]['untimed_down']),(0,.75,True))
+        drive=game.drives[0]
+        self.assertEqual(drive['terminal'],'touchdown')
+        self.assertEqual(drive['plays'][-1]['outcome']['clock_runoff_seconds'],0)
+        self.assertEqual(drive['plays'][-1]['state_after']['home_score'],7)
+        self.assertEqual(drive['plays'][-1]['state_after']['away_score'],0)
+        self.assertEqual(kicks,[('half_start','A','B',3,900,{'A':3,'B':3})])
+        self.assertEqual((game.points['A'],game.points['B']),(7,7))

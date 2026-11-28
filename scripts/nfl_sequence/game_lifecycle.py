@@ -83,6 +83,7 @@ def down_clock(quarter,clock,terminal,proposed_runoff,*,live_seconds=None,
             if not no_play:
                 runoff=max(clock-120,min(runoff,max(1,math.ceil(live_seconds))))
     after=max(0,clock-runoff)
+    warning=warning and after>0
     # Report the charged interval, not hypothetical seconds beyond expiry.
     charged=clock-after
     if after==0 and (extend or (untimed and no_play)):

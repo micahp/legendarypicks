@@ -485,6 +485,7 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
         # Exact candidate consumes timing facts before generating the next snap.
         # Legacy sampled and autonomous control paths retain their prior timing.
         clock_ruling=None
+        lifecycle_timing=None
         if lifecycle_exact:
             no_play=event=='no_play'
             live=0 if no_play else row.get('live_elapsed_seconds')
@@ -496,6 +497,9 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                 event=='pass_incomplete' or play_terminal is not None or
                 (row.get('out_of_bounds') and ((st['quarter']==2 and st['clock']<=120) or
                    (st['quarter'] in (4,5) and st['clock']<=300))))
+            lifecycle_timing={'measured_live_seconds':live,'proposed_runoff_seconds':runoff,
+                'clock_stopped_at_whistle':stopped,'extension_choice':'extend' if accepted_dpi else None,
+                'untimed_before':untimed,'no_play':no_play}
             try:
                 clock_ruling=lifecycle.down_clock(st['quarter'],st['clock'],play_terminal,runoff,
                     live_seconds=live,warning_taken=st['quarter'] in warned,untimed=untimed,
@@ -635,7 +639,8 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                                 'los': e0.los(after_dir, yl_after) if after_has_position else None}},
         }
         if clock_ruling is not None:
-            play['outcome']['lifecycle_clock'] = {'version': lifecycle.VERSION, **vars(clock_ruling)}
+            play['outcome']['lifecycle_clock'] = {'version': lifecycle.VERSION, **vars(clock_ruling),
+                'inputs':lifecycle_timing}
             if clock_ruling.warning:
                 play['outcome']['two_minute_warning']=True
             play['state_before']['untimed_down']=bool(st.get('untimed_down',False))

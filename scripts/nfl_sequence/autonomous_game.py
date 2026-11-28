@@ -19,6 +19,7 @@ import reducer
 import event_expansion_rules
 from event_expansion import EventExpansionSwitches
 import game_state
+from execution_evidence import compact_live_execution
 import gridiron_bridge
 import participation_field
 import pregame_snapshot
@@ -1708,27 +1709,51 @@ class AutonomousGameExecution:
                           'clock': situation['clock'], 'down': 1, 'togo': 2, 'yl': 2,
                           'offense_direction': direction,
                           'exact_legal_placement':getattr(self,'exact_legal_placement',False)}
-            family = self._choose_family(play_state, side, try_index)
-            call, provenance = gridiron_bridge.build_call(
-                self.snapshot_path, self.field, self.participation_sha256,
-                self.profile_paths, self.playbook_manifest,
-                seed=self._decision_seed(try_index, 'two_point_gridiron'), family=family,
-                state=play_state, ratings_path=self._rating_profile_path(),
-                resolved_rosters=getattr(self, '_actor_resolved_rosters', None))
-            try:
-                result, timing = self.session.play(call)
-                generated = self._map_scrimmage_result(
-                    call, result, timing, provenance, play_state,
-                    {'play_index': try_index, 'direction': direction},
-                    {'selection': 'two_point_try', 'family': family}, family)
-                applied = self.apply_event(play_state, generated['event_record'])
-            except (AssertionError, OSError, TypeError, ValueError) as exc:
-                generated_play = getattr(self, 'last_generated_play', None) or {}
-                self.last_failed_transition = {
-                    **generated_play, 'state': dict(play_state),
-                    'error_type': type(exc).__name__, 'error': str(exc),
-                }
-                return 0, game_state.try_record('two_point', False), 'autonomous_two_point_execution:' + str(exc)
+            replay_evidence=[]
+            exact=getattr(self,'exact_legal_placement',False)
+            for replay_count in range(16):
+                family = self._choose_family(play_state, side, try_index)
+                call, provenance = gridiron_bridge.build_call(
+                    self.snapshot_path, self.field, self.participation_sha256,
+                    self.profile_paths, self.playbook_manifest,
+                    seed=self._decision_seed(try_index, 'two_point_gridiron' if not replay_count else f'two_point_gridiron_replay_{replay_count}'), family=family,
+                    state=play_state, ratings_path=self._rating_profile_path(),
+                    resolved_rosters=getattr(self, '_actor_resolved_rosters', None))
+                try:
+                    result, timing = self.session.play(call)
+                    generated = self._map_scrimmage_result(
+                        call, result, timing, provenance, play_state,
+                        {'play_index': try_index, 'direction': direction},
+                        {'selection': 'two_point_try', 'family': family}, family)
+                    applied = self.apply_event(play_state, generated['event_record'])
+                except (AssertionError, OSError, TypeError, ValueError) as exc:
+                    generated_play = getattr(self, 'last_generated_play', None) or {}
+                    self.last_failed_transition = {
+                        **generated_play, 'state': dict(play_state),
+                        'error_type': type(exc).__name__, 'error': str(exc),
+                    }
+                    return 0, game_state.try_record('two_point', False), 'autonomous_two_point_execution:' + str(exc)
+                if not exact:
+                    break
+                enforcement=applied.penalty_enforcement or {}
+                if applied.terminal=='safety':
+                    return 0,game_state.try_record('two_point',False),'exact_try_one_point_safety_unmodelled'
+                if enforcement and not enforcement.get('play_counts'):
+                    after=applied.state_after
+                    if (after is None or after['offense']!=side or not 0<after['yl']<100
+                            or (not enforcement.get('accepted') and not enforcement.get('offsetting'))):
+                        return 0,game_state.try_record('two_point',False),'exact_try_penalty_disposition_unmodelled'
+                    if enforcement.get('penalty_type') not in ('defensive_pass_interference','false_start','encroachment',
+                            'neutral_zone_infraction','delay_of_game') and not enforcement.get('offsetting'):
+                        return 0,game_state.try_record('two_point',False),'exact_try_foul_unmodelled'
+                    replay_evidence.append(compact_live_execution(generated['execution']))
+                    play_state={**play_state,'yl':after['yl'],'togo':after['yl'],'down':1}
+                    continue
+                if enforcement.get('accepted'):
+                    return 0,game_state.try_record('two_point',False),'exact_try_penalty_carryover_unmodelled'
+                break
+            else:
+                return 0,game_state.try_record('two_point',False),'exact_try_replay_limit'
             made = applied.terminal == 'touchdown' and applied.scoring_team == side
             opponent_points = (2 if applied.terminal == 'touchdown'
                                and applied.scoring_team == opponent else 0)
@@ -1742,6 +1767,8 @@ class AutonomousGameExecution:
                                                              'expected_points_of_available_tries']},
                       'execution': {**generated['execution'], 'kind': 'two_point_scrimmage',
                                     'family': family}}
+            if replay_evidence:
+                record['replayed_attempts']=replay_evidence
             participants = (generated.get('row') or {}).get('participants') or {}
             record['execution']['player_ids'] = participants
             record['try_actor_ids'] = [pid for pid in (
@@ -1756,6 +1783,8 @@ class AutonomousGameExecution:
             return 0, game_state.try_record('extra_point', False), result['blocker']
         kicker_id = result['execution']['call']['lineups']['kicking']['kicker']
         execution_result = result['execution']['result']['result']
+        if getattr(self,'exact_legal_placement',False) and execution_result.get('scoring')=='safety':
+            return 0,game_state.try_record('extra_point',False),'exact_try_one_point_safety_unmodelled'
         made = execution_result['result'] == 'made'
         opponent_points = (2 if execution_result.get('scoring') == 'touchdown'
                            and execution_result.get('scoring_team') == 'receiving_team' else 0)
