@@ -233,10 +233,14 @@ def scoreboard_kickoff(fetch, row):
     Refuses unless the scoreboard lists the same home and away teams on the schedule's ET day, at the time the schedule
     holds. A missing or ambiguous event is refused too, never guessed."""
     url = f"{SCOREBOARD}?dates={row['gameday'].replace('-', '')}"
+    # Compare identities in the canonical NFL vocabulary, not source spellings.
+    from team_codes import normalize
+    expected_teams = (normalize('nfl', row['home_team']), normalize('nfl', row['away_team']))
     matches = []
     for event in fetch.json(url).get('events', []):
-        teams = {c['homeAway']: c['team']['abbreviation'] for c in event['competitions'][0]['competitors']}
-        if teams.get('home') == row['home_team'] and teams.get('away') == row['away_team']:
+        teams = {c['homeAway']: normalize('nfl', c['team']['abbreviation'])
+                 for c in event['competitions'][0]['competitors']}
+        if (teams.get('home'), teams.get('away')) == expected_teams:
             matches.append(datetime.strptime(event['date'], '%Y-%m-%dT%H:%MZ'))
     if len(matches) != 1:
         raise ValueError(f"{row['game_id']}: scoreboard has {len(matches)} matching events at {url}")

@@ -243,3 +243,23 @@ def test_streak_file_counts_only_games_available_at_the_cutoff(tmp_path):
     assert payload['teams']['LA'] == {'streak': 'W1'}
     assert payload['teams']['WAS'] == {'streak': 'L1'}
     assert 'DEN' not in payload['teams']
+
+
+@pytest.mark.parametrize(('home', 'away', 'espn_home', 'espn_away'), [
+    ('LA', 'WAS', 'LAR', 'WSH'),
+    ('LAR', 'WSH', 'LA', 'WAS'),
+])
+def test_scoreboard_kickoff_compares_canonical_team_ids(home, away, espn_home, espn_away):
+    row = dict(TNF, home_team=home, away_team=away)
+    valid = espn_event('2026-11-20T01:15Z', espn_home, espn_away)
+    kickoff, _ = oracle.scoreboard_kickoff(FakeScoreboard([valid]), row)
+    assert kickoff == oracle.datetime(2026, 11, 20, 1, 15)
+    with pytest.raises(ValueError, match='differs from schedule'):
+        oracle.scoreboard_kickoff(FakeScoreboard([
+            espn_event('2026-11-20T00:15Z', espn_home, espn_away)]), row)
+    with pytest.raises(ValueError, match='2 matching'):
+        oracle.scoreboard_kickoff(FakeScoreboard([
+            valid, espn_event('2026-11-20T01:15Z', home, away)]), row)
+    with pytest.raises(ValueError, match='0 matching'):
+        oracle.scoreboard_kickoff(FakeScoreboard([
+            espn_event('2026-11-20T01:15Z', espn_away, espn_home)]), row)

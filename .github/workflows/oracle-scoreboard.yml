@@ -1,0 +1,15 @@
+name: Oracle scoreboard regression
+on:
+  push:
+    branches: [feat/oracle-walkforward-builders]
+    paths: [backend/oracle.py, backend/test_oracle.py, backend/team_codes.py, .github/workflows/oracle-scoreboard.yml]
+jobs:
+  scoreboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest pytz
+      - run: pytest --noconftest backend/test_oracle.py -k scoreboard_kickoff -q
