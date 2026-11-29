@@ -23,3 +23,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m unittest -v test_autonomous_game.ResearchRPOAttributionTests
+      - working-directory: scripts/nfl_sequence
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest -v test_reconcile_rating_identities
