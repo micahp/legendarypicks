@@ -1,0 +1,23 @@
+{
+  "game": "2026_12_ATL_MIN",
+  "model": "v2_frozen",
+  "all_full_records_equal": true,
+  "rows": [
+    {
+      "seed": 300001,
+      "record_sha256": "8478ccf873f298f4332a8127e266b530d35961a8d7896cbfc1bbd3be5976a447"
+    },
+    {
+      "seed": 300002,
+      "record_sha256": "5c980389a47205a9a38ae5d507292ca98f7bbdb2aea18ba30b887b3f47554ea8"
+    },
+    {
+      "seed": 300003,
+      "record_sha256": "001290d3cb339ef1dddfc1fe2fa3b9572a88dcf789a905719fd158aa27e91654"
+    },
+    {
+      "seed": 300004,
+      "record_sha256": "536e0eb7d18aa153b1ef8d57bb79a877c2a5dfb898979f46c5caee9fc5f7e9be"
+    }
+  ]
+}

@@ -90,3 +90,20 @@ The DEN–PIT pregame snapshot is frozen at SHA-256 `af7d7ad6b18bf2e2c5288486556
 Player box-score exports: [V1, 500 seeds](DEN-PIT-V1-player-boxscores-seeds-300001-300500.jsonl.gz), SHA-256 `8479ad1085d32fe8390fd815a9b07e53e5ddec6a1f01aa196abe2babe5d3b665`; and [V1 Complete, 541 recovered attempts](DEN-PIT-V1-COMPLETE-player-boxscores-partial-541.jsonl.gz), SHA-256 `a28d1246c2b6b0f08b13570777671852bcb260fb605bdffd9a290c38af35a616`. Each line contains one seed's player statistics; V1 Complete also retains team statistics and game-validity fields. Both extracted files contain the expected number of JSONL rows and pass gzip integrity validation. The original V1 Complete source stream itself remains truncated.
 
 The separate 1,000-seed V1 Complete DEN–PIT run was paused after 541 emitted seed records. A direct audit recovered **532 valid completed games** (509 regulation and 23 overtime) and **9 blocked attempts**: 2 `fractional_penalty_state_not_supported_by_integer_game_state`, 4 `goal_line_gain_needs_offensive_touchdown_fact`, and 3 `play_yardage_crosses_end_line`. The compressed attempt stream lacks its final gzip trailer, but all 541 JSONL records were recovered before the truncation error. This remains a partial run, not a completed 1,000-game batch. Its manifest, stream and stack trace are preserved at `/root/runs/week-12/games/2026_12_DEN_PIT/family-1000-early-capture-20261127T172208Z/2026_12_DEN_PIT-20261127T191433Z-af7d7ad6b18b/`.
+
+
+## Sunday November 29 slate: partial run evidence
+
+The 100-seed family batch is still running. This section records the state captured at 2026-11-29 21:44 UTC; files in the attached archive are an immutable copy of the outputs available at that time. These are post-kickoff retrospective simulations and must not be presented as pregame forecasts.
+
+At capture, V1, frozen CEG and frozen V2 each had completed 100 valid games for all 10 scheduled matchups. V2 Simplified had completed eight matchups, was running WAS–ARI, and had one failed ATL–MIN run: 53 attempts, 52 valid games. Seed `300051` failed with `ILLEGAL_STATE: two kickoffs follow drive 25`; the runtime stopped that seed wave and did not replace it. Support-Aware and Soft Conditioning had not started. V1 Complete remained queued. The earlier V1 1,000-seed ATL–MIN run completed 1,000/1,000 valid games. The frozen V2 1,000-seed ATL–MIN run was stopped after 609 valid attempts to free capacity for the 100-seed slate; its output is partial and must not be treated as a completed 1,000-game result.
+
+The first 100 ATL–MIN V1 seeds and first 100 frozen V2 seeds were retained as separate 100-seed cohorts with all player box scores. Four V2 seeds (300001–300004) matched full normalized records between the previous serial runner and the shared-reference four-worker runner. The four-seed comparison is a plumbing check, not a broad parity certification. Runs used four workers; each statistical run loaded its reference once and forked workers. Experimental configurations were registered before execution and not tuned from results.
+
+Evidence files:
+
+- `runs/2026-11-29/week12-slc-partial-2026-11-29.tar.gz` contains the saved run outputs, per-seed attempt streams, manifests, logs and progress available at capture time.
+- `runs/2026-11-29/slc-publish-v2/v2-frozen-atl-min-interrupted-609.jsonl.gz` contains the interrupted V2 frozen seed records, including each seed result and player box score.
+- The adjacent V1 and V2 JSON files contain the first 100 ATL–MIN seed results and player box scores. The V2 four-seed record hashes and interrupted-run manifest are also included.
+
+The interrupted V2 run's reference and four-worker runtime hashes are recorded in its manifest and experiment output. The V2 Simplified failure is preserved in the archived attempt stream and log. These are partial research results; no candidate is promoted.

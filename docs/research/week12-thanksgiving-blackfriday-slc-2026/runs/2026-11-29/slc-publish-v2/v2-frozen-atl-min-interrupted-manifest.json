@@ -1,0 +1,39 @@
+{
+  "game_id": "2026_12_ATL_MIN",
+  "models": [
+    "v2_frozen",
+    "v2_simplified",
+    "v2_support_aware",
+    "v2_soft_conditioning",
+    "ceg_frozen"
+  ],
+  "portable_runner_sha256": "732b2372264f8d06a7bf917fa6bc6626b273d5a929be82a8bf42c26b82f1fc92",
+  "registry_sha256": "f9c6028207c6290e7e815dbac8afb4e396d6b67fe58518be50a01ef61ce68884",
+  "run_id": "2026_12_ATL_MIN-20261129T170208Z-a72978b70883",
+  "runs": [
+    {
+      "artifact_sha256": null,
+      "code_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2",
+      "model_id": "v2_frozen",
+      "pack_sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+      "python_abi": "3.8",
+      "started_at_utc": "2026-11-29T17:02:08Z",
+      "status": "running"
+    }
+  ],
+  "schema": "lp-slc-automated-family-run-1",
+  "seed_plan": {
+    "count_per_model": 1000,
+    "first": 300001,
+    "last_inclusive": 301000
+  },
+  "snapshot": {
+    "as_of": "2026-11-29T12:30:55Z",
+    "path": "/dev/shm/slc-inputs/2026-11-29-r1/2026_12_ATL_MIN.json",
+    "roster_resolution_hash": "1294776fbbf965f9d8c8b9693b7cca1b6ca9827505c02bdfc14b9a93496f252b",
+    "sha256": "a72978b7088304e02186b36b9fdd624ef2de047e2352896d2d4d9ccc9a263888"
+  },
+  "started_at_utc": "2026-11-29T17:02:08Z",
+  "status": "running",
+  "workers_per_model": 4
+}
