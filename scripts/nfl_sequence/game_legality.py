@@ -273,9 +273,16 @@ def _kicks_after(record):
                   f'legality checks and cannot be checked')
         if kick['after_drive'] in kicks:
             first = kicks[kick['after_drive']]
-            if not (_ends_first_half(first) and kick['kind'] == 'half_start'):
+            # A free kick can consume the last seconds of a half. The
+            # next period's opening kick then has the same after_drive index.
+            # Do not accept a third kick or a kick of the wrong period/kind.
+            restart = ('half_start' if _ends_first_half(first) else
+                       'overtime_start' if _ends_regulation_kick(first) else None)
+            expected_quarter = first['quarter'] + 1
+            if (restart is None or kick['kind'] != restart or kick['quarter'] != expected_quarter
+                    or restart in first):
                 _fail(f'two kickoffs follow drive {kick["after_drive"]}')
-            first['half_start'] = kick  # the second-half kickoff that a first-half kickoff expiring the half is followed by
+            first[restart] = kick
             continue
         kicks[kick['after_drive']] = dict(kick)
     return kicks
@@ -284,6 +291,13 @@ def _kicks_after(record):
 def _ends_first_half(kick):
     """A post-score kickoff in the second quarter whose runoff expires the half: the second-half kickoff follows it."""
     return (kick['kind'] in POST_SCORE_KICKS + ('safety_free_kick',) and kick['quarter'] == 2
+            and kick['clock_expired_during_kickoff'])
+
+
+def _ends_regulation_kick(kick):
+    """A free kick consumes the last seconds of Q4; a tie requires an OT restart."""
+    return (kick is not None and kick['kind'] in POST_SCORE_KICKS + ('safety_free_kick',)
+            and kick['quarter'] == 4 and kick['clock_after'] == 0
             and kick['clock_expired_during_kickoff'])
 
 
@@ -364,6 +378,23 @@ def _ends_regulation(drive):
             or (drive['end_quarter'], drive['end_clock']) == (4, 0))
 
 
+def _check_scoring_kick(drive, kick):
+    """Check the source and teams of a scoring restart, including a safety free kick."""
+    scored = drive.get('points_scored_on_drive')
+    if kick['kicking_team'] != _other(kick['receiving_team']):
+        _fail(f'the kickoff after {_where(drive)} is kicked and received by the same team')
+    if kick['kind'] == 'safety_free_kick':
+        if (drive['terminal'] != 'safety' or kick['kicking_team'] != drive['offense_team']
+                or kick['receiving_team'] != _other(drive['offense_team'])):
+            _fail(f'the safety free kick after {_where(drive)} has the wrong origin or teams')
+    elif kick['kind'] in POST_SCORE_KICKS:
+        if not scored:
+            _fail(f'the {kick["kind"]} kickoff after {_where(drive)} has no scoring drive')
+        if kick['kicking_team'] != scored['team']:
+            _fail(f'the {kick["kind"]} kickoff after {_where(drive)} is kicked by {kick["kicking_team"]}, '
+                  f'but {scored["team"]} scored')
+
+
 def _possession_and_clock(record, drives, kicks):
     """Each drive picks up the ball and the clock where the previous drive or kickoff left them."""
     opening = kicks.get(0)
@@ -376,14 +407,29 @@ def _possession_and_clock(record, drives, kicks):
             _fail(f'drive numbering breaks at {drive["index"]}: expected {index + 1}')
         nxt = drives[index + 1] if index + 1 < len(drives) else None
         kick = kicks.get(drive['index'])
-        if _ends_regulation(drive):
+        regulation_kick_expiry = _ends_regulation_kick(kick)
+        if _ends_regulation(drive) or regulation_kick_expiry:
             tied = _score(drive['plays'][-1]['state_after'], 'A') == _score(drive['plays'][-1]['state_after'], 'B')
-            if tied and (kick is None or kick['kind'] != 'overtime_start'):
+            overtime_kick = (kick.get('overtime_start') if regulation_kick_expiry else kick)
+            if tied and (overtime_kick is None or overtime_kick['kind'] != 'overtime_start'):
                 _fail(f'{_where(drive)} ends regulation tied but no overtime kickoff follows it')
-            if not tied and (kick is not None or nxt is not None):
-                _fail(f'{_where(drive)} ends regulation untied, so the game must end there')
+            if tied and nxt is None:
+                _fail(f'{_where(drive)} ends regulation tied but no overtime drive follows it')
             if not tied:
+                if nxt is not None or (kick is not None and not regulation_kick_expiry) or (
+                        regulation_kick_expiry and overtime_kick is not None):
+                    _fail(f'{_where(drive)} ends regulation untied, so the game must end there')
+                if not regulation_kick_expiry:
+                    continue
+                # A legitimate final free kick may expire untied regulation.
+                # Validate its origin and clock before accepting the ending.
+                if not _expects_kickoff(drive):
+                    _fail(f'{_where(drive)} ends with {drive["terminal"]} and no kickoff can follow it')
+                _kickoff_clock(drive, kick)
+                _check_scoring_kick(drive, kick)
                 continue
+            if regulation_kick_expiry and not _expects_kickoff(drive):
+                _fail(f'{_where(drive)} ends with {drive["terminal"]} and no kickoff can follow it')
         elif drive['terminal'] == 'end_of_overtime' and nxt is None:
             if drive['end_quarter'] != OVERTIME_QUARTER or drive['end_clock'] != 0 or kick is not None:
                 _fail(f'{_where(drive)} ends overtime but is not an overtime drive that ends at 0:00 with no kick after')
@@ -419,11 +465,16 @@ def _possession_and_clock(record, drives, kicks):
             half = kick.get('half_start') if _ends_first_half(kick) else None
             if _ends_first_half(kick) and half is None:
                 _fail(f'the kickoff after {_where(drive)} expires the first half, but no second-half kickoff follows it')
-            handoff = half or kick  # after a first-half expiry the ball changes hands on the second-half kickoff
-            scored = drive.get('points_scored_on_drive')
-            if scored and kick['kind'] in POST_SCORE_KICKS and kick['kicking_team'] != scored['team']:
-                _fail(f'the {kick["kind"]} kickoff after {_where(drive)} is kicked by {kick["kicking_team"]}, '
-                      f'but {scored["team"]} scored')
+            overtime_restart = kick.get('overtime_start') if regulation_kick_expiry else None
+            restart = half or overtime_restart
+            handoff = restart or kick
+            _check_scoring_kick(drive, kick)
+            if restart is not None:
+                _kickoff_clock(drive, restart)
+                if restart['kicking_team'] != _other(restart['receiving_team']):
+                    _fail(f'the period restart after {_where(drive)} is kicked and received by the same team')
+                if restart['clock_expired_during_kickoff'] or restart['clock_clamped_to_zero']:
+                    _fail(f'the period restart after {_where(drive)} expires before its next drive')
             if nxt['offense_team'] != handoff['receiving_team']:
                 _fail(f'{_where(nxt)} has {nxt["offense_team"]} on offense but the kickoff went to {handoff["receiving_team"]}')
             if kick['kicking_team'] != _other(kick['receiving_team']):
@@ -431,9 +482,10 @@ def _possession_and_clock(record, drives, kicks):
             expired = kick['clock_clamped_to_zero'] or kick['clock_expired_during_kickoff']
             if not expired and nxt['clock_start'] != kick['clock_after']:
                 _fail(f'{_where(nxt)} starts at {nxt["clock_start"]}, but the kickoff ends at {kick["clock_after"]}')
-            if half is not None:
-                if nxt['quarter_start'] != half['quarter'] or nxt['clock_start'] != half['clock_after']:
-                    _fail(f'{_where(nxt)} should open the second half at {half["clock_after"]} after the second-half kickoff, '
+            if restart is not None:
+                label = 'the second half' if half is not None else 'overtime'
+                if nxt['quarter_start'] != restart['quarter'] or nxt['clock_start'] != restart['clock_after']:
+                    _fail(f'{_where(nxt)} should open {label} at {restart["clock_after"]} after its kickoff, '
                           f'found quarter {nxt["quarter_start"]} at {nxt["clock_start"]}')
             elif kick['clock_clamped_to_zero'] or kick['clock_expired_during_kickoff']:
                 # the period ends during the kick: the next quarter opens where the kick left off, not with a second kick
@@ -446,10 +498,11 @@ def _possession_and_clock(record, drives, kicks):
                 _fail(f'a second-half kickoff follows {_where(drive)}, which does not end the first half')
             if kick['kind'] == 'overtime_start' and not _ends_regulation(drive):
                 _fail(f'an overtime kickoff follows {_where(drive)}, which does not end regulation')
-        _check_boundary(drive, nxt, kick_expired_half=kick is not None and _ends_first_half(kick))
+        _check_boundary(drive, nxt, kick_expired_half=kick is not None and _ends_first_half(kick),
+                        kick_expired_regulation=regulation_kick_expiry)
 
 
-def _check_boundary(drive, nxt, kick_expired_half=False):
+def _check_boundary(drive, nxt, kick_expired_half=False, kick_expired_regulation=False):
     """Quarters step forward by one, and the score and the timeouts run continuously across the drive boundary."""
     last = drive['plays'][-1]['state_after']
     first = nxt['plays'][0]['state_before']
@@ -465,7 +518,7 @@ def _check_boundary(drive, nxt, kick_expired_half=False):
         for side in ('home_timeouts', 'away_timeouts'):
             if first[side] != TIMEOUTS_PER_HALF:
                 _fail(f'{_where(nxt)} starts the second half with {side} {first[side]}, not {TIMEOUTS_PER_HALF}')
-    elif _ends_regulation(drive):
+    elif _ends_regulation(drive) or kick_expired_regulation:
         if nxt['quarter_start'] != OVERTIME_QUARTER:
             _fail(f'{_where(nxt)} starts in quarter {nxt["quarter_start"]} after regulation')
         for side in ('home_timeouts', 'away_timeouts'):

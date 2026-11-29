@@ -500,5 +500,84 @@ class SafetyKickEndOfRegulation(unittest.TestCase):
         }))
 
 
+
+class RegulationKickExpiry(FirstHalfExpiry):
+    """A Q4 free kick can expire tied regulation immediately before the OT kickoff."""
+
+    def sequence(self, kind='post_field_goal'):
+        final = {'home_score': 17, 'away_score': 17, 'home_timeouts': 0, 'away_timeouts': 1}
+        after = dict(final, home_timeouts=2, away_timeouts=2)
+        drive = {'index': 1, 'offense_team': 'A', 'terminal': 'field_goal_attempt',
+                 'field_goal_made': True, 'points_scored_on_drive': {'team': 'A', 'points': 3},
+                 'end_quarter': 4, 'end_clock': 5, 'plays': [{'state_after': final}]}
+        if kind == 'safety_free_kick':
+            drive.update(terminal='safety', points_scored_on_drive={'team': 'B', 'points': 2})
+        elif kind == 'post_score':
+            drive.update(terminal='touchdown', points_scored_on_drive={'team': 'A', 'points': 7})
+        nxt = {'index': 2, 'offense_team': 'A', 'quarter_start': 5, 'clock_start': 595,
+               'end_quarter': 5, 'end_clock': 0, 'terminal': 'end_of_overtime',
+               'plays': [{'state_before': after, 'state_after': after}]}
+        opening = self.kick(kind='half_start', after_drive=0, quarter=1,
+                            expired=False, clock_before=900, clock_after=895,
+                            kicking_team='B', receiving_team='A')
+        late = self.kick(kind=kind, after_drive=1, quarter=4)
+        ot = self.kick(kind='overtime_start', after_drive=1, quarter=5, expired=False,
+                       clock_before=600, clock_after=595, kicking_team='B', receiving_team='A')
+        record = {'kickoffs': [opening, late, ot], 'drives': [drive, nxt],
+                  'ledger': {'winner_choice': 'receive', 'winner': 'A', 'loser': 'B'},
+                  'points': {'A': 17, 'B': 17}}
+        return record
+
+    def check_sequence(self, record):
+        gl._possession_and_clock(record, record['drives'], gl._kicks_after(record))
+
+    def test_regulation_expiry_after_each_scoring_restart(self):
+        for kind in ('post_score', 'post_field_goal', 'safety_free_kick'):
+            with self.subTest(kind=kind):
+                self.check_sequence(self.sequence(kind))
+
+    def test_overtime_must_not_follow_an_untied_kick_expiry(self):
+        record = self.sequence()
+        record['drives'][0]['plays'][-1]['state_after']['away_score'] = 14
+        with self.assertRaisesRegex(FootballAssertionError, 'ends regulation untied'):
+            self.check_sequence(record)
+
+    def test_tied_regulation_expiry_requires_overtime_kick(self):
+        record = self.sequence()
+        record['kickoffs'].pop()
+        with self.assertRaisesRegex(FootballAssertionError, 'no overtime kickoff'):
+            self.check_sequence(record)
+
+    def test_overtime_kick_cannot_follow_nonexpiring_q4_kick(self):
+        record = self.sequence()
+        record['kickoffs'][1]['clock_expired_during_kickoff'] = False
+        with self.assertRaisesRegex(FootballAssertionError, 'two kickoffs'):
+            self.check_sequence(record)
+
+    def test_third_kick_is_rejected(self):
+        record = self.sequence()
+        record['kickoffs'].append(dict(record['kickoffs'][-1]))
+        with self.assertRaisesRegex(FootballAssertionError, 'two kickoffs'):
+            self.check_sequence(record)
+
+    def test_restart_clock_must_be_full(self):
+        record = self.sequence()
+        record['kickoffs'][-1]['clock_before'] = 599
+        with self.assertRaisesRegex(FootballAssertionError, 'starts at 599, not 600'):
+            self.check_sequence(record)
+
+    def test_overtime_drive_matches_restart_clock_and_receiver(self):
+        for field, value in (('clock_start', 594), ('offense_team', 'B')):
+            record = self.sequence()
+            record['drives'][1][field] = value
+            with self.assertRaises(FootballAssertionError):
+                self.check_sequence(record)
+
+    def test_overtime_timeout_reset_is_required(self):
+        record = self.sequence()
+        record['drives'][1]['plays'][0]['state_before']['home_timeouts'] = 3
+        with self.assertRaisesRegex(FootballAssertionError, 'starts overtime with home_timeouts'):
+            self.check_sequence(record)
+
 if __name__ == '__main__':
     unittest.main()
