@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import sqlite3
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -74,7 +75,7 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
     if baseline > end:
         raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
     events, gaps = [], []
-    with sqlite3.connect(f'file:{Path(db_path).resolve()}?mode=ro', uri=True) as con:
+    with closing(sqlite3.connect(f'file:{Path(db_path).resolve()}?mode=ro', uri=True)) as con:
         con.row_factory = sqlite3.Row
         if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nfl_transactions'").fetchone():
             return {'events': [], 'unresolved': [{'reason': 'transaction_table_missing'}], 'source': SOURCE_URL}
@@ -135,12 +136,10 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
 
 
 def previous_game_day(db_path, team, gameday):
-    codes = {nfl_team_codes.to_db(team), nfl_team_codes.to_nflverse(team)}
-    with sqlite3.connect(f'file:{Path(db_path).resolve()}?mode=ro', uri=True) as con:
+    codes = (nfl_team_codes.to_db(team), nfl_team_codes.to_nflverse(team))
+    with closing(sqlite3.connect(f'file:{Path(db_path).resolve()}?mode=ro', uri=True)) as con:
         return con.execute(
             "SELECT max(gameday) FROM nfl_schedule WHERE gameday<? "
             "AND (home_team IN (?,?) OR away_team IN (?,?))",
-            (gameday, *sorted(codes | {team})[:2], *sorted(codes | {team})[:2])
-        ).fetchone()[0] if len(codes) == 2 else con.execute(
-            "SELECT max(gameday) FROM nfl_schedule WHERE gameday<? AND (home_team=? OR away_team=?)",
-            (gameday, team, team)).fetchone()[0]
+            (gameday, *codes, *codes)
+        ).fetchone()[0]

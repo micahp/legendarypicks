@@ -114,9 +114,14 @@ def resolve(snapshot):
                 raise ValueError(f"ROSTER_REPLAY_UNRESOLVED {roster['team']}: {len(replay['unresolved'])} source rows")
             if _utc(replay['baseline_at']) > _utc(snap['as_of']):
                 raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+            from scripts import nfl_team_codes
             events = [e for e in replay['events'] if e.get('kind') != 'elevation' or e.get('game_id') == snap['schedule']['game_id']]
-            if any(e.get('team') != roster['team'] for e in events):
+            if any(nfl_team_codes.to_db(e['team']) != nfl_team_codes.to_db(roster['team']) for e in events):
                 raise ValueError('ROSTER_REPLAY_WRONG_TEAM')
+            if any(_utc(e['observed_utc']) <= _utc(replay['baseline_at']) or
+                   _utc(e['observed_utc']) > _utc(snap['as_of']) or
+                   _utc(e['effective_utc']) > _utc(snap['as_of']) for e in events):
+                raise ValueError('ROSTER_REPLAY_EVENT_OUTSIDE_WINDOW')
         rows = {}
         for p in roster['players']:
             member = members.get(p['gsis_id'])

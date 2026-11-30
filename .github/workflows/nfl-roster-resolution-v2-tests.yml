@@ -13,6 +13,9 @@ on:
       - 'scripts/nfl_sequence/roster_preflight.py'
       - 'scripts/nfl_sequence/build_current_snapshots.py'
       - 'scripts/nfl_sequence/espn_roster.py'
+      - 'scripts/nfl_sequence/roster_event_sources.py'
+      - 'scripts/nfl_sequence/compare_roster_reconstruction.py'
+      - 'scripts/nfl_sequence/test_roster_reconstruction.py'
       - 'scripts/nfl_sequence/test_build_current_snapshots.py'
       - 'scripts/nfl_sequence/test_roster_preflight.py'
       - 'backend/oracle.py'
@@ -43,6 +46,9 @@ on:
       - 'scripts/nfl_sequence/roster_preflight.py'
       - 'scripts/nfl_sequence/build_current_snapshots.py'
       - 'scripts/nfl_sequence/espn_roster.py'
+      - 'scripts/nfl_sequence/roster_event_sources.py'
+      - 'scripts/nfl_sequence/compare_roster_reconstruction.py'
+      - 'scripts/nfl_sequence/test_roster_reconstruction.py'
       - 'scripts/nfl_sequence/test_build_current_snapshots.py'
       - 'scripts/nfl_sequence/test_roster_preflight.py'
       - 'backend/oracle.py'
@@ -83,4 +89,4 @@ jobs:
         env:
           PYTHONPATH: .:backend:scripts/nfl_sequence
         run: |
-          python -m pytest -q scripts/nfl_sequence/test_build_current_snapshots.py scripts/nfl_sequence/test_roster_preflight.py backend/test_team_codes.py backend/test_ingest_team_injury_articles.py backend/test_ingest_rotowire_soccer_stats.py backend/test_mlb_identity_invariants.py
+          python -m pytest -q scripts/nfl_sequence/test_roster_reconstruction.py scripts/nfl_sequence/test_build_current_snapshots.py scripts/nfl_sequence/test_roster_preflight.py backend/test_team_codes.py backend/test_ingest_team_injury_articles.py backend/test_ingest_rotowire_soccer_stats.py backend/test_mlb_identity_invariants.py
