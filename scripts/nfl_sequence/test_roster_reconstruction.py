@@ -104,6 +104,28 @@ class Reconstruction(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'ROSTER_REPLAY_EVENT_OUTSIDE_WINDOW'):
             rp.resolve(self.replay(snapshot({}),evidence))
 
+    def test_builder_attaches_replay_and_marks_research_only(self):
+        self.insert('Placed Carson Beck on injured reserve')
+        snap = snapshot({})
+        snap['schedule']['gameday']='2026-11-22'
+        snap['evaluation']={'verified': True, 'unverified_inputs': []}
+        rows = []
+        for side in ('away','home'):
+            roster = snap['rosters'][side]
+            for player in roster['membership']['players']:
+                rows.append({'team':roster['team'], 'week':11, 'gsis_id':player['gsis_id'],
+                             'full_name':player['name'], 'position':player['position'],
+                             'status':player['status'], 'status_description_abbr':None})
+        audit = Path(self.tmp.name)/'audit.json'
+        builder.attach_reconstructed_membership(snap,rows,{'fetched_utc':BASE,'url':'fixture','sha256':'a'*64},
+                                                self.db,CUTOFF,audit)
+        self.assertFalse(snap['evaluation']['verified'])
+        self.assertEqual(snap['evaluation']['class'],'roster_reconstruction_research')
+        self.assertEqual(rp.resolved_qb1(rp.resolve(snap)['away']),JOHNSON)
+        captured = json.loads(audit.read_text())
+        self.assertEqual(captured['away']['events'][0]['source_sha256'],
+                         events.digest(captured['away']['events'][0]['source_row']))
+
     def test_baseline_hash_and_prior_week_inactive_expiry(self):
         import pandas as pd
         path = Path(self.tmp.name)/'weekly.parquet'

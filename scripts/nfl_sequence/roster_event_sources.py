@@ -88,13 +88,6 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
         for record in con.execute(query, (baseline.date().isoformat(), end.date().isoformat())):
             raw = dict(record)
             try:
-                if nfl_team_codes.to_db(raw['team_abbr']) != team:
-                    continue
-            except ValueError:
-                # Unattributed transactions cannot certify a complete team feed.
-                gaps.append({'reason': 'unknown_transaction_team', 'row': raw})
-                continue
-            try:
                 observed = utc(raw['ingested_at'])
                 source_day = date.fromisoformat(raw['txn_date'][:10])
             except (TypeError, ValueError):
@@ -103,6 +96,12 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
             if observed > end or source_day > end.date() or utc(z(observed)) > end:
                 continue
             if observed <= baseline:
+                continue
+            try:
+                if nfl_team_codes.to_db(raw['team_abbr']) != team:
+                    continue
+            except (TypeError, ValueError):
+                gaps.append({'reason': 'unknown_transaction_team', 'row': raw})
                 continue
             if source_day <= baseline.date() or source_day > observed.date():
                 gaps.append({'reason': 'ambiguous_baseline_or_future_effective_day', 'row': raw})
@@ -120,7 +119,7 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
             event = {'id': 'nfl-txn:' + str(raw['id']), 'kind': kind, 'gsis_id': person['nfl_gsis_id'],
                      'name': person['name'], 'pos': person['position'], 'team': team,
                      'observed_utc': z(observed), 'effective_utc': z(observed),
-                     'source_url': SOURCE_URL, 'source_sha256': digest(raw),
+                     'source_url': SOURCE_URL, 'source_sha256': digest(raw), 'source_row': raw,
                      'source_date': source_day.isoformat(), 'identity_basis': 'unique_exact_name_to_gsis'}
             if kind == 'elevation':
                 if previous_gameday is None:
