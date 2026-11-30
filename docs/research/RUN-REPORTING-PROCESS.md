@@ -19,17 +19,18 @@ Use this for every simulation run: a single game, a slate, or a sweep. Raw outpu
 
 1. Write the report: `docs/research/<scope>/REPORT.md`. Include the question, the result, the validation status, and what it does not show.
 2. Save the manifest: `manifest.json`. Include the command, code commit, input checksums, seed list, validation counts, and missing outputs.
-3. Save the small key data: a summary JSON and one line per game (teams, final score, key stats). These files are kept in the repo.
-4. Grade the run against the actual results if they exist. Save the grades in the repo.
+3. Save the small key data as plain files, unarchived: a summary JSON and one line per game (teams, final score, key stats). Keep them in the run folder on the fast host, next to the archive.
+4. Transfer the summaries, manifest and grading inputs to this machine. Grade the run here against the actual results, if they exist. Save the grades in the repo.
 5. Commit the report, manifest, summary, and grades. Push when the user asks.
 
 ## Raw outputs
 
-1. Compress raw box scores, seed files, and logs into one archive per run.
-2. Check the archive: test it, count the files, and compare file sizes.
-3. Keep one copy on this machine (about 43 GB free). The fast host keeps only the active run.
-4. Delete the raw files on the fast host only after the report is pushed, the archive checks out, and the user says yes.
+1. Archive raw box scores, seed files, and logs as one `.tar.gz` per run, on the fast host, in `/root/runs/archives/`.
+2. Check the archive on the fast host: test it with `gzip -t`, count the files, and compare each file's size and sha256 with its source.
+3. Archives stay on the fast host. Do not move archives to this machine.
+4. Keep summaries unarchived. Summary JSON, manifests, reports, grades and `.md` files stay in place and are never put in the archive. Small files (under 100 KB) and `.git` folders also stay in place.
+5. Delete the raw files on the fast host only after the report is saved, the archive checks out, and the user says yes.
 
 ## Deletion rule
 
-Never delete raw outputs without the user's OK. Never delete the walk-forward or frozen databases without the user's OK.
+Never delete raw outputs without the user's OK. Never delete an archive on the fast host without the user's OK. Never delete the walk-forward or frozen databases without the user's OK.
