@@ -1,43 +1,43 @@
-# V1 Complete 100-seed slate batch - status
+# V1 Complete 100-seed slate batch and grades
 
-Status recorded at 2026-11-30 06:25 UTC. The batch was still running.
+Updated 2026-11-30 07:28 UTC. Five matchups have 100 attempted seeds each. This is a retrospective diagnostic, not a pregame forecast. The remaining slate is not included in these grades.
 
-## Run identity
+Run `slc-family-v1c-20261129-100-r1` used V1 Complete, seeds 300001–300100, four workers and player box scores. Package SHA-256: `0c4809ca3fa4728336fcc8d65288ce1663030051d9b293d1aaa39bffd0ebd3cf`. Completed simulations alone enter the probabilities below.
 
-- Run ID: `slc-family-v1c-20261129-100-r1`
-- Model: `v1-complete` only
-- Requested slate: 10 matchups, seeds 300001 through 300100 per matchup
-- Execution: 4 workers; one matchup at a time
-- Package: `/root/runs/week-12/inputs/v1-complete-1cb375c-edge-roster-0c4809ca.slcpack`
-- Package SHA-256: `0c4809ca3fa4728336fcc8d65288ce1663030051d9b293d1aaa39bffd0ebd3cf`
-- Player box-score output was enabled with `--with-player-lines`.
-- Input snapshots and raw output ledgers were under `/dev/shm`; this report preserves the measured summary and failures, not the larger temporary artifacts.
-
-## Results at the status check
-
-| Matchup | Attempts | Valid full games | Regulation | Overtime | Blocked |
+| Matchup | Valid / attempts | OT | Actual away–home | Simulated mean away–home | Home win probability |
 |---|---:|---:|---:|---:|---:|
-| ATL-MIN | 100 | 99 | 94 | 5 | 1 |
-| BAL-HOU | 100 | 99 | 97 | 2 | 1 |
-| LV-CLE | 100 | 95 | 92 | 3 | 5 |
-| NE-LAC | 24 recorded, running | Not final | - | - | Not final |
-| Finalized total | 300 | 293 | 283 | 10 | 7 |
+| ATL–MIN | 99/100 | 5 | 14–28 | 13.7–12.1 | 41.4% |
+| BAL–HOU | 99/100 | 2 | 23–26 | 17.8–12.4 | 33.3% |
+| LV–CLE | 95/100 | 3 | 16–13 | 15.0–18.0 | 58.9% |
+| NE–LAC | 95/100 | 1 | 35–10 | 16.1–8.4 | 23.2% |
+| NO–CIN | 97/100 | 2 | 9–19 | 10.9–27.5 | 82.5% |
 
-Six additional matchups had not started at this check: NO-CIN, NYG-IND, NYJ-MIA, SEA-SF, TEN-JAX, and WAS-ARI. The batch remained active.
+485 of 500 attempted games were valid. The source scoreboard is the Legendary Picks NFL games API. The detailed [game grades and seed failures](slc-family-v1-complete-100-2026-11-29-grades.json) include snapshot hashes and local raw-archive checksums.
 
-## Exact blocked seeds
+## Player props
 
-- ATL-MIN: seed 300084 - `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
-- BAL-HOU: seed 300027 - `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
-- LV-CLE:
-  - 300025 - `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
-  - 300038 - `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
-  - 300063 - `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
-  - 300084 - `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
-  - 300090 - `autonomous_event_transition_unsupported:fractional_penalty_state_not_supported_by_integer_game_state`
+The [prop evidence](slc-family-v1-complete-100-2026-11-29-props.json) contains 1,972 graded, pre-kickoff paired sportsbook quotes across 122 game/player/market combinations, including individual lines, actuals, model probabilities and market probabilities. Model Brier score: 0.449; no-vig market Brier: 0.242. Lower is better. Multiple quotes for a player are correlated and are not independent observations.
 
-## Input provenance caveat
+Only supported markets, settled outcomes and matched player identities are graded. A player with no simulated box-score entry in any valid seed is excluded; an absent entry in an individual seed is treated as zero when that player appears in another seed. Pushes and unsupported markets are excluded. Each probability uses the valid-seed count for its game.
 
-The live runner command passed the KC-BUF participation field and snap-count files to every matchup, including LV-CLE and NE-LAC. Those paths are under `v1-complete-game-inputs/2026_12_KC_BUF/`. Verify that this shared use is intentional before treating these matchup results as fully input-parity verified. The batch was not interrupted.
+## Failed seeds
 
-Completed per-game JSON summaries and compressed attempt ledgers were in `/dev/shm/slc-family-v1c-20261129-100-r1/output/` at the status check. They included per-seed results and player box scores but were not included in this report commit.
+- 2026_12_ATL_MIN seed 300084: `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
+- 2026_12_BAL_HOU seed 300027: `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
+- 2026_12_LV_CLE seed 300025: `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
+- 2026_12_LV_CLE seed 300038: `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
+- 2026_12_LV_CLE seed 300063: `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
+- 2026_12_LV_CLE seed 300084: `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
+- 2026_12_LV_CLE seed 300090: `autonomous_event_transition_unsupported:fractional_penalty_state_not_supported_by_integer_game_state`
+- 2026_12_NE_LAC seed 300014: `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
+- 2026_12_NE_LAC seed 300043: `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
+- 2026_12_NE_LAC seed 300066: `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
+- 2026_12_NE_LAC seed 300072: `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
+- 2026_12_NE_LAC seed 300091: `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
+- 2026_12_NO_CIN seed 300018: `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
+- 2026_12_NO_CIN seed 300028: `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`
+- 2026_12_NO_CIN seed 300081: `autonomous_event_transition_unsupported:play_yardage_crosses_end_line`
+
+## Reproducibility and limitations
+
+The runner reused the KC–BUF participation field and snap-count inputs for each matchup. Whether that reuse is valid has not been established. Treat these grades as exploratory until the game-specific input provenance is verified. These runs were started after kickoff and are not prospective forecasts. Raw archives, including player box scores and attempt ledgers, are stored on the local host at the paths in the game-grade JSON; their hashes are recorded there. No failed seeds were replaced.
