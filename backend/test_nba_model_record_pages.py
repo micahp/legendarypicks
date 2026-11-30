@@ -79,6 +79,10 @@ def test_projection_view_omits_past_game_rows_but_keeps_full_season_summaries(tm
         con.close()
 
     monkeypatch.setattr(nba_model, "MODEL_DB", str(path))
+    # Exercise the route at the same explicit cutoff as the store assertions.
+    monkeypatch.setattr(nba_model, "export_projection_payload",
+                        lambda con, season, benchmark: export_projection_payload(
+                            con, season, benchmark, dt.datetime(2026, 10, 31, 12, tzinfo=UTC)))
     response = nba_model.nba_model_locks(Response(), 2027, "projections")
     payload = json.loads(response.body)
 
