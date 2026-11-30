@@ -10,3 +10,18 @@ For this new research candidate, current-season bench entry is enabled by defaul
 ## Consolidation (November 27)
 
 Preserve the frozen `8d86d430` research baseline and its artifact unchanged. This moving candidate uses the V1 Complete eligible-roster helper, refuses stale/future depth and mismatched sealed roster resolution, excludes the starting QB from any separate skill slot, and commits lineup state only when the actual E1 accepted-play callback fires. A live penalty replacement does not consume a lineup stint. Player-aware runs require the expected digest of a trusted local generator pickle (`--artifact-sha256 SHA`); never load an untrusted pickle. `--preflight-only` checks actual player input construction before seeds. Single-matchup runs stop on the first blocked seed unless `--allow-blocked-research` is explicitly selected, and incomplete cohorts return nonzero. Completion is only the CEG loop and drive-checker scope; not certified NFL full-game validity or prospective evidence. No changes to the separate multi-matchup historical evaluation path, full NFL game lifecycle, or frozen model identities. No engine-level testing in this consolidation.
+
+## Smoke execution (November 30)
+
+One player-aware CEG + HE smoke and the available one-seed V1 Complete execution were checked. These are execution checks, not a paired model comparison: they use different games and systems.
+
+| Model | Game / seed | Result | Box-score evidence |
+| --- | --- | --- | --- |
+| CEG player-aware + HE | DEN–PIT, 300001 | Completed 1/1; PIT 14, DEN 15; no CEG blocker | 26 player records with nonzero stats; player provenance present |
+| V1 Complete | BUF–KC, 300001 | Accepted and valid full game; BUF 3, KC 6; 303 scrimmage plays, 80 drives | 26 player-stat records |
+
+CEG ran from source commit `df6d8e6ffd984d833472f44bec33426f93ff0917` with Python 3.12.13 and `--entry-current`. Its fitted artifact was the available local `ceg-sel-e-2026w12.pkl` (SHA-256 `59e36cddea48e41b655918c59478f590ab1d729216fd65f4d229fd9c912d3628`), with opportunity artifact SHA-256 `b1c6a88f0592bbd243395d8ca63f0add6782a6847c2cfdd3298d970960518739`. Participation-field and snap-count SHA-256 values were `9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41` and `9c99574d5605c2bf853e658767cfa5b6915a3e9b7febaa05d191ba731e790be6`. The DEN–PIT snapshot file SHA-256 was `af7d7ad6b18bf2e2c528848655620b2eb9b817e5f1724cb03f054849db383293`. Player-input preflight passed before seed execution. Output: `/root/runs/week-12/games/ceg-smoke-2026-11-30/den-pit-seed300001.json` (SHA-256 `a48aaf0f577af678bcc2275c1302493f81734aa4f94fcfe689b05209821f570a`).
+
+The CEG smoke used the available local fitted artifact, not the separately registered `.frozen.pkl` artifact (SHA-256 `05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d`). This verifies the latest source path and player-stat export, not that separately registered artifact. CEG completion means its configured game-loop and drive checks passed; it is not certified NFL full-game validity or a forecast. The DEN–PIT snapshot was cutoff-valid for the November 27 game and is now retrospective.
+
+The V1 Complete record is `/root/runs/week-12/direct-execution-2026-11-30/KC_BUF-300001.json` (SHA-256 `99c283217e5245b714dc60d6f4c902dd5498e660073b8c673b4d04cbfd806028`). It reports `accepted=true`, `valid_full_game=true`, `snapshot_verified=true`, and no validation error. Runtime pins: V1 Complete `c7da950ca129bdbaf5c7f83c6415921d61e4673a`; Gridiron `1cb375c6d95bdb24caea263f5d41801016ef173f`; snapshot-file SHA-256 `15271af975f47bb4cae80bd59f89c2f6e995b1ee11f32035b617a31594d201a0`. This single seed establishes execution and exported player-stat presence only, not model quality.
