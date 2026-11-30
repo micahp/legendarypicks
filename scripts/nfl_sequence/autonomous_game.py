@@ -1357,6 +1357,15 @@ class AutonomousGameExecution:
             los = call['situation'].get('yardline_100')
             if direction in (-1, 1) and isinstance(los, (int, float)) and isinstance(catch_spot.get('x'), (int, float)):
                 participants['catch_depth_yards'] = (catch_spot['x'] - los) * direction
+        if event == 'run' and rusher and not fumble:
+            contacts = [e for e in events if e['type'] in ('tackle_attempt', 'broken_tackle')
+                        and e.get('carrier_id') == rusher]
+            direction = call['offense'].get('direction')
+            los = call['situation'].get('yardline_100')
+            if contacts and direction in (-1, 1) and isinstance(los, (int, float)):
+                spot = contacts[0].get('carrier_spot') or {}
+                if isinstance(spot.get('x'), (int, float)):
+                    participants['first_contact_depth_yards'] = (spot['x'] - los) * direction
         participants['stat_facts'] = facts
         if fumble:
             fumbler_side = defense if event == 'interception' else side
