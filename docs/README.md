@@ -1,6 +1,6 @@
 # Legendary Picks research and modeling handbook
 
-Start here. This is the maintained navigation layer for current definitions, model identities and evidence, **not** a new research log. Last reconciled 2026-11-26; research pins below are snapshots, not deployments.
+Start here. This is the maintained navigation layer for current definitions, model identities and evidence, **not** a new research log. Navigation updated 2026-11-30; research pins below are snapshots, not deployments.
 
 **Documentation framework:** [Diátaxis (Diataxis) and the Legendary Picks documentation philosophy](DOCUMENTATION-PHILOSOPHY.md). Read before creating or reorganizing documentation.
 
@@ -16,6 +16,9 @@ Start here. This is the maintained navigation layer for current definitions, mod
 | What models exist, exact identities and status | [Model registry](model-cards/README.md) |
 | NFL versions and variants | [NFL card](model-cards/nfl.md), [SLC model registry](model-cards/nfl/README.md) |
 | How performance is measured | [Evaluation](evaluation/README.md), [Model comparison](evaluation/MODEL-COMPARISON.md), [Benchmark ladder](evaluation/BENCHMARKS.md), [Methodology](evaluation/METHODOLOGY.md) |
+| How ESPN, PFF and other fantasy providers project players | [Projection methodology and visual diagnostic ladder](PROJECTIONS-METHODOLOGY.md) |
+| Current football progress and agent assignments | [Gridiron roadmap and capability map](https://github.com/micahp/gridiron-physics/blob/research/football-headless-regression-2026-11-29/ROADMAP.md), [LP simulation learnings](SIMULATION-LEARNINGS.md), [V1 Complete design and benchmark](https://github.com/micahp/legendarypicks/blob/v1-complete/docs/research/V1-COMPLETE-DESIGN.md) |
+| How Gridiron and the LP reducer integrate | [Gridiron architecture](architecture/GRIDIRON.md), [authoritative reducer contract](https://github.com/micahp/legendarypicks/blob/v1-complete/docs/rules/AUTHORITATIVE-FOOTBALL-REDUCER-2026-11-28.md) |
 | Active specs and contracts | [Specifications](specifications/README.md) |
 | What has been investigated and why | [Research index](research/README.md), [Decisions](decisions/README.md) |
 | Old handoffs and superseded indexes | [Archive](archive/README.md) |
