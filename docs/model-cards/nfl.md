@@ -92,6 +92,8 @@ The seed-level differences were within simulation noise. This result evaluates p
 
 ## Player projections
 
+**2026-11-30 research baseline:** [Opportunity fantasy V1](nfl/opportunity-fantasy-v1.md) implements independent ESPN-style point projections and rankings using Spec B estimators; runtime acceptance pending. Historical entries below are unchanged.
+
 The live player route is `GET /api/projections/player/{id}` (`backend/routers/players/projections.py`), backed
 by `backend/analytics/projections.py`. It is Marcel-lite, not a fitted model. `project_stat` returns a
 recency-weighted mean (0.5 over the last five games, 0.3 over the last ten, 0.2 over the season) plus
