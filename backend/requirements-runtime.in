@@ -1,14 +1,18 @@
-# Shared active-runtime direct dependency input; NOT a resolved lock.
+# Shared active-runtime direct dependency input. Canonical pins match every Python 3.12 frozen pack (NumPy 2.4.4, SciPy 1.17.1).
+# The resolved, hashed lock is backend/requirements-runtime.lock.
 -r requirements.txt
 pytest
-numpy
-pandas
+numpy==2.4.4
+pandas==3.1.1
 requests
-scipy
+scipy==1.17.1
 psycopg2-binary
 python-dotenv
 sqlalchemy
 httpx
-pyarrow==22.0.0
-scikit-learn
+pyarrow==26.0.1
+scikit-learn==1.8.0
 beautifulsoup4==4.14.2
+matplotlib
+nfl-data-py
+pybaseball

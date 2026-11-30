@@ -13,6 +13,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(REPO), str(REPO / 'backend')]
 
+import runtime_provenance  # noqa: E402
+runtime_provenance.enforce()  # refuse a wrong interpreter or package set before the heavy imports
 import autonomous_game  # noqa: E402
 import e1_drive  # noqa: E402
 import e2_reference  # noqa: E402
@@ -87,6 +89,19 @@ def accepted_game(payload, *, allow_unverified_snapshot=False):
             and (summary.get('snapshot_verified') is True or allow_unverified_snapshot))
 
 
+def runtime_provenance_block(args, payload):
+    """Interpreter, locked dependencies, LP commit, Gridiron engine commit and input hashes for this run."""
+    lp_root = Path(__file__).resolve().parents[2]
+    inputs = {'snapshot_file_sha256': payload['inputs']['snapshot_file_sha256'],
+              'participation_field_sha256': payload['inputs']['participation_field_sha256'],
+              'participation_snap_counts_sha256': payload['inputs']['participation_snap_counts_sha256'],
+              'playbook_manifest_sha256': payload['inputs']['playbook_manifest_sha256'],
+              'ratings_profile_sha256': payload['inputs']['ratings_profile_sha256']}
+    return runtime_provenance.provenance(runtime_provenance.probe(), engine_root=Path(args.engine_root),
+                                         model_commits={'v1-complete': runtime_provenance.engine_commit(lp_root)},
+                                         inputs=inputs)
+
+
 def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, seed, output):
     if output.exists():
         raise FileExistsError(f'refusing to overwrite autonomous output: {output}')
@@ -140,6 +155,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         'record': record,
     }
     payload['accepted'] = accepted_game(payload, allow_unverified_snapshot=execution_args['allow_unverified_snapshot'])
+    payload['runtime_provenance'] = runtime_provenance_block(args, payload)
     write_output(output, payload)
     return payload
 
