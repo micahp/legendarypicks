@@ -109,3 +109,38 @@ def test_only_executed_snap_commits_participation(prepared_game):
         if pid not in following['selection'].get('entrants', []):
             assert following['lineup'][pid] >= 1
     assert game.participation.previous['MIN'] == selected
+
+
+@pytest.mark.parametrize('down,decision', [(2, None), (4, 'go'), (4, 'punt')])
+def test_actual_event_source_orders_personnel_selection_and_execution(prepared_game, down, decision):
+    game, state, _ = prepared_game
+    state = dict(state, down=down)
+    game.snapshot = {'schedule': {'game_id': 'fixture-personnel-first'}}
+    game._select_fourth_down = Mock(return_value=(decision, {}))
+    sequence = []
+    def choose(situation, side, play_index, personnel):
+        assert side == 'A' and play_index == 1 and situation['down'] == down
+        assert not game.participation.previous
+        assert len(personnel['offense_lineup']) == len(personnel['defense_lineup']) == 11
+        sequence.append(('choose', personnel))
+        return 'run'
+    def play(call):
+        assert sequence[0][0] == 'choose'
+        assert call['offense']['lineup'] == sequence[0][1]['offense_lineup']
+        assert call['defense']['lineup'] == sequence[0][1]['defense_lineup']
+        sequence.append(('play', call))
+        return {'events': [{'type': 'snap'}]}, {}
+    game._choose_family = choose
+    game.session = Mock()
+    game.session.play.side_effect = play
+    game._map_scrimmage_result = Mock(return_value={'event': 'run'})
+    result = game.event_source(state, {'play_index': 1, 'direction': 1})
+    if decision == 'punt':
+        assert result['event'] == 'punt'
+        assert not sequence and not game.participation.previous
+        game.session.play.assert_not_called()
+    else:
+        assert result['event'] == 'run'
+        assert [step[0] for step in sequence] == ['choose', 'play']
+        assert game.participation.previous['MIN']['group'] == '11'
+        game._map_scrimmage_result.assert_called_once()
