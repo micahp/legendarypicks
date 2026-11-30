@@ -2,6 +2,9 @@ name: SLC portable package offline contracts
 on:
   push:
     paths:
+      - '.python-version'
+      - 'backend/requirements-runtime.in'
+      - 'backend/requirements.txt'
       - 'scripts/nfl_sequence/portable_model_pack.py'
       - 'scripts/nfl_sequence/test_portable_model_pack.py'
       - 'scripts/nfl_sequence/compile_portable_pack.py'
@@ -12,6 +15,9 @@ on:
       - '.github/workflows/slc-portable-pack-tests.yml'
   pull_request:
     paths:
+      - '.python-version'
+      - 'backend/requirements-runtime.in'
+      - 'backend/requirements.txt'
       - 'scripts/nfl_sequence/portable_model_pack.py'
       - 'scripts/nfl_sequence/test_portable_model_pack.py'
       - 'scripts/nfl_sequence/compile_portable_pack.py'
@@ -29,9 +35,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version-file: '.python-version'
       - name: Install scientific runtime
-        run: python -m pip install numpy scipy
+        run: python -m pip install -r backend/requirements-runtime.in
       - name: Offline portable codec and CLI tests
         env:
           PYTHONPATH: .:backend:scripts/nfl_sequence

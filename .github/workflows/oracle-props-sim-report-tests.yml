@@ -4,10 +4,16 @@ on:
     branches:
       - dev
     paths:
+      - '.python-version'
+      - 'backend/requirements-runtime.in'
+      - 'backend/requirements.txt'
       - 'docs/research/props-sim-comparison-2026-11-19/**'
       - '.github/workflows/oracle-props-sim-report-tests.yml'
   push:
     paths:
+      - '.python-version'
+      - 'backend/requirements-runtime.in'
+      - 'backend/requirements.txt'
       - 'docs/research/props-sim-comparison-2026-11-19/**'
       - '.github/workflows/oracle-props-sim-report-tests.yml'
 permissions:
@@ -19,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version-file: '.python-version'
       - name: Verify self-contained SQLite and simulation fixture
         run: |
           python -m py_compile docs/research/props-sim-comparison-2026-11-19/props_sim_comparison.py
