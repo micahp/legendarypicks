@@ -1,7 +1,7 @@
 name: Focused personnel-first live boundary
 on:
   push:
-    branches: ['v1-complete', 'v1-complete', 'research/football-state-reducer-2026-11-28', 'fix/v1-complete-state-regressions-2026-11-30']
+    branches: ['v1-complete', 'research/football-state-reducer-2026-11-28', 'fix/v1-complete-state-regressions-2026-11-30']
     paths:
       - '.python-version'
       - 'backend/requirements-runtime.in'
@@ -58,6 +58,10 @@ jobs:
         run: |
           python -m pytest -q -s scripts/nfl_sequence/test_personnel_first_gridiron.py scripts/nfl_sequence/test_shared_participation.py scripts/nfl_sequence/test_autonomous_game.py::AutonomousTryExecutionTests::test_two_point_branch_reads_participants_from_generated_row
       - name: Focused state-transition regressions
+        env:
+          GRIDIRON_ENGINE_TEST_ROOT: ${{ github.workspace }}/.gridiron
+          GRIDIRON_TEST_EXACT: ${{ matrix.exact }}
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python -m pytest -q scripts/nfl_sequence/test_autonomous_game.py -k 'live_boundary_projection or goal_line_gain or near_goal_line_interception'
           python -m pytest -q scripts/nfl_sequence/test_gridiron_bridge.py -k 'defensive_player_roles_require_position_specific_ratings'
