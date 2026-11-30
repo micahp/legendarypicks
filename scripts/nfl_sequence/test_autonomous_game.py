@@ -912,8 +912,9 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
         source.snapshot['schedule']['game_id'] = 'goal-line-interception-touchback'
         call = {
             'play_id': 'goal-line-interception-touchback', 'seed': '17',
-            'offense': {'team': 'AAA', 'lineup': {'QB': 'AAA-P0'},
+            'offense': {'team': 'AAA', 'lineup': {'QB': 'AAA-P0', 'WR1': 'AAA-P1'},
                         'call': {'family': 'pass', 'concept': 'assigned'}},
+            'defense': {'team': 'BBB', 'lineup': {'LCB': 'BBB-P0'}},
             'situation': {'yardline_100': 8},
         }
         result = {
@@ -951,8 +952,9 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
                 source = self._source()
                 source.snapshot['schedule']['game_id'] = 'near-goal-interception'
                 call = {'play_id': 'near-goal-interception', 'seed': 'fixture',
-                        'offense': {'team': 'AAA', 'lineup': {'QB': 'AAA-P0'},
+                        'offense': {'team': 'AAA', 'lineup': {'QB': 'AAA-P0', 'WR1': 'AAA-P1'},
                                     'call': {'family': 'pass', 'concept': 'assigned'}},
+                        'defense': {'team': 'BBB', 'lineup': {'LCB': 'BBB-P0'}},
                         'situation': {'yardline_100': los}}
                 result = {
                     'schema_version': 'gridiron.autonomous-pass.v1',

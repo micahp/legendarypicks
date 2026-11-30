@@ -204,6 +204,7 @@ class Lifecycle(unittest.TestCase):
         from autonomous_game import AutonomousGameExecution
         source=object.__new__(AutonomousGameExecution)
         source.exact_legal_placement=True
+        source.research_play_policy=True
         for y,togo,q,c,margin,expected in ((60,5,1,500,0,'punt'),(23,4,1,500,0,'field_goal'),
                 (24,4,1,500,0,'punt'),(40,1,1,500,0,'go'),(15,7,4,90,-7,'go')):
             source.current_score_diff=margin
