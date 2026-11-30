@@ -721,6 +721,7 @@ def _parser():
                     help="stream compact per-seed results and player box scores as JSONL")
     ap.add_argument("--decisions-out", type=Path,
                     help="write per-seed play-call decisions and available probability stages as JSONL")
+    ap.add_argument("--jobs", type=Path, help="JSON list of per-game jobs: one pack load, one fork per game")
     return ap
 
 
@@ -760,7 +761,8 @@ def run_jobs(argv):
     for action in ap._actions:
         if action.dest in ("game", "snapshot", "out"):
             action.required = False
-    ap.add_argument("--jobs", type=Path, required=True, help="JSON list of per-game jobs")
+    if args.jobs is None:
+        ap.error("--jobs FILE is required")
     args = ap.parse_args(argv)
     if args.workers > 1:
         ap.error("--jobs runs games one after another; use --workers for seed workers inside a game")

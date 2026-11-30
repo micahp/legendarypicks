@@ -144,6 +144,7 @@ def main(argv=None):
         raise SystemExit('RUNTIME_VALIDITY_CONTRACT_UNSUPPORTED: use the maintained runtime')
     runtime_sha256 = sha256_file(args.runtime)
     worker_option = '--workers' in help_result.stdout
+    jobs_option = '--jobs' in help_result.stdout and args.runtime_workers == 1
     attempts_option = '--attempts-out' in help_result.stdout
     if args.runtime_workers != 1 and not worker_option:
         raise SystemExit('RUNTIME_WORKERS_UNSUPPORTED: use --runtime-workers 1')
@@ -215,6 +216,48 @@ def main(argv=None):
 
     heavy = threading.Semaphore(1)
 
+    batched = {}  # (game, model, root) -> exit code of the one runtime process that ran this model's games
+
+    def run_model_batch(model, games, seeds=args.seeds, root=args.out):
+        """One runtime process per model: the pack loads once, then each game runs in a forked child."""
+        root.mkdir(parents=True, exist_ok=True)
+        entry = registry[model]
+        jobs = []
+        for game in games:
+            f, snap, resolved = snapshots[game]
+            folder = root / game
+            folder.mkdir(parents=True, exist_ok=True)
+            output, attempts = folder / f'{model}.json', folder / f'{model}.attempts.jsonl'
+            if output.exists() or (folder / f'{model}.log').exists() or attempts.exists():
+                continue
+            if sha256_file(f) != preflight[game]['file_sha256']:
+                continue
+            job = {'game': game, 'snapshot': str(f), 'out': str(output)}
+            if attempts_option:
+                job['attempts_out'] = str(attempts)
+            jobs.append(job)
+        if not jobs:
+            return
+        jobs_file, jobs_log = root / f'{model}.jobs.json', root / f'{model}.jobs.log'
+        with jobs_file.open('x') as handle:
+            handle.write(json.dumps(jobs, indent=1) + '\n')
+        cmd = [args.python, str(args.runtime), '--model', model, '--pack', str(args.packs / entry['package']),
+               '--pack-sha256', entry['sha256'], '--games', str(seeds), '--seed-start', str(args.seed_start),
+               '--jobs', str(jobs_file)]
+        if entry.get('player_lines_available') is False:
+            cmd.append('--no-player-lines')
+        with jobs_log.open('x') as handle:
+            proc = subprocess.run(cmd, stdout=handle, stderr=subprocess.STDOUT,
+                                  env=dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1'))
+        exit_codes = {}
+        for line in jobs_log.read_text().splitlines():
+            if line.startswith('{') and '"exit_code"' in line:
+                record = json.loads(line)
+                exit_codes[record['game']] = record['exit_code']
+        for job in jobs:
+            batched[(job['game'], model, str(root))] = exit_codes.get(job['game'], -1)
+        return proc.returncode
+
     def run(game, model, seeds=args.seeds, root=args.out):
         f, snap, resolved = snapshots[game]
         folder = root / game
@@ -230,19 +273,26 @@ def main(argv=None):
             return {'game_id': game, 'model': model, 'status': 'runtime_changed_after_preflight'}
         if sha256_file(f) != preflight[game]['file_sha256']:
             return {'game_id': game, 'model': model, 'status': 'snapshot_changed_after_preflight'}
-        cmd = [args.python, str(args.runtime), '--model', model, '--game', game, '--snapshot', str(f),
-               '--pack', str(args.packs / entry['package']), '--pack-sha256', entry['sha256'], '--games', str(seeds),
-               '--seed-start', str(args.seed_start), '--out', str(output)]
-        if worker_option:
-            cmd.extend(['--workers', str(args.runtime_workers)])
-        if attempts_option:
-            cmd.extend(['--attempts-out', str(attempts)])
-        if score_only:
-            cmd.append('--no-player-lines')
         start = time.time()
-        with log.open('x') as handle:
-            proc = subprocess.run(cmd, stdout=handle, stderr=subprocess.STDOUT,
-                                  env=dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1'))
+        key = (game, model, str(root))
+        if key in batched:
+            returncode = batched[key]
+            with log.open('x') as handle:
+                handle.write(f'run in one batched runtime process per model; stdout is in {root / (model + ".jobs.log")}\n')
+        else:
+            cmd = [args.python, str(args.runtime), '--model', model, '--game', game, '--snapshot', str(f),
+                   '--pack', str(args.packs / entry['package']), '--pack-sha256', entry['sha256'], '--games', str(seeds),
+                   '--seed-start', str(args.seed_start), '--out', str(output)]
+            if worker_option:
+                cmd.extend(['--workers', str(args.runtime_workers)])
+            if attempts_option:
+                cmd.extend(['--attempts-out', str(attempts)])
+            if score_only:
+                cmd.append('--no-player-lines')
+            with log.open('x') as handle:
+                proc = subprocess.run(cmd, stdout=handle, stderr=subprocess.STDOUT,
+                                      env=dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1'))
+            returncode = proc.returncode
         stream_info = {'attempts': str(attempts) if attempts.exists() else None,
                        'attempts_stream_supported': attempts_option}
         try:
@@ -251,7 +301,7 @@ def main(argv=None):
                 raise ValueError('run output must be an object')
         except (ValueError, OSError) as exc:
             return {'game_id': game, 'model': model, 'status': 'failed_postflight',
-                    'returncode': proc.returncode, 'postflight': [('run output readable', 'FAIL', str(exc))],
+                    'returncode': returncode, 'postflight': [('run output readable', 'FAIL', str(exc))],
                     'output': str(output), 'log': str(log), **stream_info}
         post = validate_run(data, seeds, args.seed_start, game, model, entry['sha256'],
                             roster_preflight.unwrap(snap)['snapshot_sha256'], score_only=score_only)
@@ -260,9 +310,9 @@ def main(argv=None):
         if not roster_preflight.failed(post):
             post += roster_preflight.postflight(snap, data, resolved, score_only=score_only)
         failures = [row for row in post if row[1] != 'PASS' and not (score_only and row[1] == 'NOT_APPLICABLE')]
-        ok = proc.returncode == 0 and not failures
-        status = ('completed_score_only' if score_only else 'completed') if ok else 'failed_postflight' if proc.returncode == 0 else 'failed'
-        return {'game_id': game, 'model': model, 'status': status, 'returncode': proc.returncode,
+        ok = returncode == 0 and not failures
+        status = ('completed_score_only' if score_only else 'completed') if ok else 'failed_postflight' if returncode == 0 else 'failed'
+        return {'game_id': game, 'model': model, 'status': status, 'returncode': returncode,
                 'player_lines_available': not score_only,
                 'valid_full_games': data.get('simulation', {}).get('valid_full_games'), 'postflight': post,
                 'elapsed_seconds': round(time.time() - start, 1), 'output': str(output), 'log': str(log), **stream_info}
@@ -293,11 +343,17 @@ def main(argv=None):
         return on_result
 
     manifest['smoke'] = []
+    if jobs_option:
+        for m in models:
+            run_model_batch(m, list(snapshots), seeds=1, root=args.out / 'smoke')
     if not run_stage(pairs, lambda pair: job(*pair, smoke=True), collect('smoke'), args.parallel):
         manifest['status'] = 'blocked_by_smoke_test'
         save()
         raise SystemExit('SMOKE_TEST_FAILED, no full run started')
     print('SMOKE_TEST_PASSED', len(manifest['smoke']), 'runs', flush=True)
+    if jobs_option:
+        for m in models:
+            run_model_batch(m, list(snapshots), seeds=args.seeds, root=args.out)
     ok = run_stage(pairs, lambda pair: job(*pair), collect('runs'), args.parallel)
     manifest['status'] = 'completed' if ok else 'aborted_after_failure'
     save()
