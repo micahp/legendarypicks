@@ -1,12 +1,12 @@
 # Legendary Picks Python runtime
 
-Owner decision 2026-11-30: CPython 3.12 supersedes the 2026-11-24 Python 3.8 decision. Status: repository target configuration; host and dependency migration pending.
+Owner decision 2026-11-30: CPython 3.12 supersedes the 2026-11-24 Python 3.8 decision. Status: lock committed and consumed by CI and Docker; host migration pending.
 
 ## Contract
 
 One active interpreter version and centrally resolved dependency graph across development, fast host, CI and backend. `.python-version` selects 3.12. Managed hosts use `lp-python`; CI/containers use their provisioned interpreter. The OS Python is not an LP runtime. No per-model or per-branch active environments. The backend subset may omit research packages but must resolve from the same approved lock.
 
-`backend/requirements-runtime.in` is the shared inventory of identified CI and backend direct requirements, including the existing service subset `backend/requirements.txt`. Neither is a resolved lock. Existing explicit CI PyArrow and Beautiful Soup pins are retained; research-specific pins and host-only dependencies must be reconciled. Until the lock is generated and consumed, CI installs from the shared input, not a reproducible lock.
+`backend/requirements-runtime.in` is the shared inventory of identified CI and backend direct requirements, including the existing service subset `backend/requirements.txt`. Neither is a resolved lock. Existing explicit CI PyArrow and Beautiful Soup pins are retained; research-specific pins and host-only dependencies must be reconciled. `backend/requirements-runtime.lock` is the hashed lock for Python 3.12.13. CI installs from it with `--require-hashes`. `backend/requirements-service.lock` is the Docker service subset, resolved against the runtime lock. Simulation entrypoints refuse to start when the interpreter or an installed package differs from the lock (`scripts/nfl_sequence/runtime_provenance.py`), and every batch manifest records the provenance block.
 
 ## Migration gates
 

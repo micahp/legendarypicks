@@ -99,6 +99,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     models = args.models.split(',')
+    # Refuse an incompatible interpreter or package set before any simulation work starts.
+    import runtime_provenance
+    described_runtime = runtime_provenance.preflight(args.python)
     if (args.seeds < 1 or args.seed_start < 0 or args.parallel < 1 or args.runtime_workers < 1
             or not all(models) or len(set(models)) != len(models)):
         ap.error('positive seed count, nonnegative start and unique model IDs required')
@@ -163,7 +166,11 @@ def main(argv=None):
                 'packages': {m: {**{k: registry[m][k] for k in ('sha256', 'code_commit', 'package')},
                                  'player_lines_available': registry[m].get('player_lines_available') is not False}
                              for m in models},
-                'preflight': preflight, 'runs': [], 'status': 'blocked' if blocked else 'running'}
+                'preflight': preflight, 'runs': [], 'status': 'blocked' if blocked else 'running',
+                'runtime_provenance': runtime_provenance.provenance(
+                    described_runtime, engine_root=Path(args.runtime).resolve().parents[2],
+                    model_commits={m: registry[m]['code_commit'] for m in models},
+                    inputs={'runtime_sha256': runtime_sha256, 'snapshots': {k: v['file_sha256'] for k, v in preflight.items()}})}
 
     def save():
         tmp = manifest_path.with_suffix('.tmp')
