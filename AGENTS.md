@@ -1,8 +1,14 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## CURRENT FOOTBALL EVALUATION PRIORITY — 2026-11-30
+
+Maintain three independent reports: game winner prediction, player prop prediction, and video game completeness. The latter is the current engineering priority: build coherent Madden-style gameplay and improve prediction through underlying mechanisms, not forced outcomes or Brier-directed tuning. Read the [Gridiron roadmap and ten-dimension completeness rubric](https://github.com/micahp/gridiron-physics/blob/92b94aa1ef9c7a1a8086ff52dc68db93f2e5aa47/ROADMAP.md#current-evaluation-and-delivery-decision--2026-11-30) and [LP benchmark/scoring protocol](https://github.com/micahp/legendarypicks/blob/4012b2c2ca79335adc289da774340510d3234146/docs/research/V1-COMPLETE-DESIGN.md#three-category-evaluation-and-historical-benchmark--2026-11-30). Madden 64 is the immediate reference; Madden 2005/06 is later research. Historical emulator benchmarking is parallel and must not block focused repairs. Do not interpret a small retrospective slate as forecast superiority, or component success as integration. Preserve existing launch, legal, causal, accounting, cutoff and promotion gates. No new model variant, acceleration mechanism, large batch or production repin is authorized by this decision.
+
 ## CANONICAL PYTHON RUNTIME — 2026-11-30 (supersedes Python 3.8)
 
 - Active development, backend, ingestion, grading, simulation and CI target CPython 3.12; see [runtime policy](docs/PYTHON-RUNTIME.md) and the repository `.python-version`.
+- Exact patch 3.12.13 (`.python-version`) and the pins in `backend/requirements-runtime.lock`: NumPy 2.4.4, SciPy 1.17.1, pandas 3.1.1, PyArrow 26.0.1, scikit-learn 1.8.0. nfl-data-py stays at 0.3.2 because 0.3.3 needs pandas below 2.0.
+- Every simulation and pack entrypoint calls `runtime_provenance.enforce()` before any work. Do not bypass it or set `PYTHONPATH` or `PYTHONHOME`.
 - Managed hosts use centrally provisioned `lp-python`; CI and containers use their provisioned 3.12 interpreter. No branch-specific or model-specific active environments, system Python, user-site installs or opportunistic pip installs. Only authorized central provisioning from the reviewed lock may install packages. Missing dependencies block execution, not justify code backports.
 - The existing 3.8 environment is a migration source, not the active target. Do not deploy, change live services, remove old environments or start fast-host runs without the applicable approval. Preserve historical frozen ABI/dependency pins; use a separately identified historical environment only for reproducing frozen evidence.
 - Before batch execution, verify interpreter/dependencies, input preflight and a bounded validated smoke. Host cutover is pending until the migration gates pass.

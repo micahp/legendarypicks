@@ -375,6 +375,8 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
 
 
 def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--engine-root", required=True, help="clean code checkout for this model version")
     ap.add_argument("--model-id", required=True, help="true variant name, e.g. v1.7-penalties-on or pbv1-label-only")

@@ -200,6 +200,8 @@ def run_chunk(cfg, job, smoke=False):
 
 
 def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("config")
     ap.add_argument("--only", nargs="*", help="game ids to run; default all games in the snapshot folder")

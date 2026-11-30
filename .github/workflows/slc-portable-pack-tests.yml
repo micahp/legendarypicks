@@ -4,6 +4,7 @@ on:
     paths:
       - '.python-version'
       - 'backend/requirements-runtime.in'
+      - 'backend/requirements-runtime.lock'
       - 'backend/requirements.txt'
       - 'scripts/nfl_sequence/portable_model_pack.py'
       - 'scripts/nfl_sequence/test_portable_model_pack.py'
@@ -12,11 +13,14 @@ on:
       - 'scripts/nfl_sequence/slc_cli.py'
       - 'scripts/nfl_sequence/run_portable_batch.py'
       - 'scripts/nfl_sequence/test_shared_portable_workers.py'
+      - 'scripts/nfl_sequence/runtime_provenance.py'
+      - 'scripts/nfl_sequence/test_runtime_provenance.py'
       - '.github/workflows/slc-portable-pack-tests.yml'
   pull_request:
     paths:
       - '.python-version'
       - 'backend/requirements-runtime.in'
+      - 'backend/requirements-runtime.lock'
       - 'backend/requirements.txt'
       - 'scripts/nfl_sequence/portable_model_pack.py'
       - 'scripts/nfl_sequence/test_portable_model_pack.py'
@@ -25,6 +29,8 @@ on:
       - 'scripts/nfl_sequence/slc_cli.py'
       - 'scripts/nfl_sequence/run_portable_batch.py'
       - 'scripts/nfl_sequence/test_shared_portable_workers.py'
+      - 'scripts/nfl_sequence/runtime_provenance.py'
+      - 'scripts/nfl_sequence/test_runtime_provenance.py'
       - '.github/workflows/slc-portable-pack-tests.yml'
 permissions:
   contents: read
@@ -37,11 +43,11 @@ jobs:
         with:
           python-version-file: '.python-version'
       - name: Install scientific runtime
-        run: python -m pip install -r backend/requirements-runtime.in
+        run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
       - name: Offline portable codec and CLI tests
-        env:
-          PYTHONPATH: .:backend:scripts/nfl_sequence
         run: |
           python -m unittest discover -s scripts/nfl_sequence -p test_portable_model_pack.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_shared_portable_workers.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_run_portable_batch.py -v
+          python -m unittest discover -s scripts/nfl_sequence -p test_runtime_provenance.py -v
+          python scripts/nfl_sequence/runtime_provenance.py --check > /dev/null

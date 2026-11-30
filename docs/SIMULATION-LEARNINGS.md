@@ -1,5 +1,11 @@
 # Simulation learnings: Legendary Picks × Gridiron Physics
 
+## CURRENT FOOTBALL RESEARCH DIRECTION — 2026-11-30
+
+The primary engineering goal is a coherent Madden-style video game with autonomous execution. Evaluate **game winners**, **player props**, and **video game completeness** independently; better underlying football producing better predictions is a testable hypothesis, not an assumption. [Current Gridiron roadmap and completeness rubric](https://github.com/micahp/gridiron-physics/blob/92b94aa1ef9c7a1a8086ff52dc68db93f2e5aa47/ROADMAP.md#current-evaluation-and-delivery-decision--2026-11-30) governs gameplay work; [V1 Complete design and historical Madden benchmark](https://github.com/micahp/legendarypicks/blob/4012b2c2ca79335adc289da774340510d3234146/docs/research/V1-COMPLETE-DESIGN.md#three-category-evaluation-and-historical-benchmark--2026-11-30) governs LP evaluation. Madden 64 is the immediate reference, Madden 2005/06 later. Use focused headless interaction repairs, shared runtime integration and existing playbook/role tests; reference-game research runs in parallel. No new acceleration mechanism, NFL-equivalent gameplay quota, or new statistical model variant by default.
+
+The [November 29 updated slate report](https://github.com/micahp/legendarypicks/blob/1cdd7f39/docs/reports/slc-family-v1-complete-100-2026-11-29.md) is a frozen retrospective checkpoint: V1 Complete 973/1000 valid, winner Brier 0.1824 (ten actual matchups; home-win convention), props 0.461 on 4,178 quotes; frozen V2 winner Brier 0.1876; V2 Simplified/Support-Aware props 0.283 on a different 6,390-quote cohort. See the linked design for the full table, provenance caveats, and benchmark plan. No prospective superiority claim; participation reuse and common-quote comparison remain open. Earlier dated work-order instructions below are historical where they conflict; preserve all evidence and legal/cutoff/integration gates.
+
 **Status:** Living research document · **Established:** 2026-10-22 · **Branch:** `dev`  
 **Scope:** NFL predictive play-by-play, Gridiron Physics, and transferable simulation lessons from NHL and other sports.  
 **Purpose:** Preserve what we have actually learned, what remains a hypothesis, what we have decided, and what experiment would change our minds.
