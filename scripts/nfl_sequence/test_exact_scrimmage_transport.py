@@ -158,6 +158,62 @@ class ExactTransport(unittest.TestCase):
         self.assertEqual(result.terminal,'turnover_on_downs')
         self.assertEqual(result.state_after['yl'],98.5)
 
+    def test_live_dpi_fractional_enforcement_continues_to_next_engine_call(self):
+        import autonomous_game as ag
+        from event_expansion import EventExpansionSwitches
+        for direction in (-1, 1):
+            with self.subTest(direction=direction):
+                source = object.__new__(ag.AutonomousGameExecution)
+                source.exact_legal_placement = True
+                source.research_play_policy = False
+                source.event_manifest_sha256 = 'f' * 64
+                source.seed = 17
+                source.team_by_side = {'A': 'AAA', 'B': 'BBB'}
+                source.coaching_profiles = {}
+                source.coaching_quality = lambda *_args: 100
+                source.event_switches = EventExpansionSwitches()
+                source.snapshot = {
+                    'schedule': {'game_id': 'dpi-fractional-fixture'},
+                    'rosters': {
+                        'home': {'players': [
+                            {'gsis_id': 'qb', 'pos_abb': 'QB', 'team': 'AAA'},
+                            {'gsis_id': 'wr', 'pos_abb': 'WR', 'team': 'AAA'}]},
+                        'away': {'players': [
+                            {'gsis_id': 'cb', 'pos_abb': 'CB', 'team': 'BBB'}]}}}
+                state = {'offense': 'A', 'defense': 'B', 'down': 2, 'yl': 1, 'togo': 1}
+                goal = 100 if direction == 1 else 0
+                los = goal - direction
+                call = {'play_id': 'dpi', 'seed': '1',
+                        'situation': {'yardline_100': los},
+                        'offense': {'team': 'AAA', 'lineup': {'QB': 'qb', 'WR1': 'wr'},
+                                    'call': {'family': 'pass', 'concept': 'assigned'}},
+                        'defense': {'team': 'BBB', 'lineup': {'LCB': 'cb'}}}
+                result = {'schema_version': 'gridiron.autonomous-result.v1',
+                          'result': {'event': 'incomplete', 'possession_team': 'AAA',
+                                     'carrier_id': None, 'yards_gained': 1,
+                                     'is_touchdown': False, 'turnover': False,
+                                     'elapsed_seconds': 3, 'final_ball_spot': {'x_yards': goal}},
+                          'participants': {'sackers': []},
+                          'events': [{'type': 'snap'},
+                                     {'type': 'throw', 'target_id': 'wr'},
+                                     {'type': 'pass_interference', 'defender_id': 'cb',
+                                      'receiver_id': 'wr', 'spot': {'x': goal, 'y': 17}},
+                                     {'type': 'whistle', 'reason': 'incomplete',
+                                      'ball_spot': {'x': goal, 'y': 17}}]}
+                generated = source._map_scrimmage_result(
+                    call, result, {}, {}, state, {'play_index': 1, 'direction': direction},
+                    {'selection': 'pass'}, 'pass')
+                self.assertIsInstance(generated['event_record'], v4.ExactScrimmageV4)
+                self.assertEqual(generated['event_record'].yards_gained, 0)
+                applied = source.apply_event(state, generated['event_record'])
+                self.assertEqual(applied.state_after, {
+                    'offense': 'A', 'defense': 'B', 'down': 1, 'yl': .5, 'togo': .5})
+                self.assertFalse(applied.penalty_enforcement['play_counts'])
+                self.assertIsNone(applied.terminal)
+                self.assertEqual(bridge.exact_call_placement(applied.state_after, direction),
+                    {'yardline_100': goal - .5 * direction, 'yards_to_go': .5,
+                     'legal_placement_version': 'exact-legal-placement-v1'})
+
     def test_exact_mode_marks_integer_snaps_too(self):
         state={**r.new_series('A','B',20).as_mapping(),'exact_legal_placement':True}
         self.assertEqual(bridge.exact_call_placement(state,1)['legal_placement_version'],'exact-legal-placement-v1')
