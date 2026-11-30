@@ -372,6 +372,11 @@ def player_lines(drives, kickoff_events=()):
                     c['yds'] += _credited(play, _player_yards(play, 'receiving_yards', yards))
                     c['td'] += int(td and not out.get('return_touchdown'))
                     c['long'] = max(c.get('long', float('-inf')), _credited(play, _player_yards(play, 'receiving_yards', yards)))
+                    if part.get('catch_depth_yards') is not None:
+                        air = int(round(part['catch_depth_yards']))
+                        c['completed_air_yds'] += air
+                        c['yac'] += _credited(play, _player_yards(play, 'receiving_yards', yards)) - air
+                        c['air_yac_observed_completions'] += 1
             if ev == 'punt' and part.get('punter_id'):
                 k = line(part['punter_id'], part, 'punter')['kicking']
                 k['punt_att'] += 1
@@ -396,6 +401,8 @@ def player_lines(drives, kickoff_events=()):
                 r['td'] += int(bool(out.get('return_touchdown')))
     for event in kickoff_events:
         part = event.get('participants') or {}
+        for fact in part.get('stat_facts', ()):
+            line(fact['player_id'], part, fact['role'])[fact['category']][fact['key']] += fact['value']
         kicker_id = part.get('kicker_id')
         if kicker_id:
             line(kicker_id, part, 'kicker')['kicking']['kickoffs'] += 1
@@ -435,6 +442,9 @@ def player_lines(drives, kickoff_events=()):
         if not isinstance(try_result, dict):
             continue
         part = {'attribution': 'autonomous_execution'}
+        stat_part = try_result.get('stat_participants') or {}
+        for fact in stat_part.get('stat_facts', ()):
+            line(fact['player_id'], stat_part, fact['role'])[fact['category']][fact['key']] += fact['value']
         if try_result.get('kind') == 'extra_point' and try_result.get('kicker_id'):
             details = try_result.get('kicker_details') or {}
             part.update({f'try_kicker_{field}': details.get(field)
