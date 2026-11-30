@@ -527,6 +527,8 @@ def run_batch(args):
 
 
 def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game-id', help='published nfl_schedule game_id; required unless --snapshot-file is used')
     ap.add_argument('--as-of', help='timezone-qualified ISO-8601 cutoff; required unless --snapshot-file is used')
