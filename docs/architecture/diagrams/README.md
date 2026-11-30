@@ -14,3 +14,9 @@ Standalone SVGs have explicit viewBox dimensions, box widths and label positions
 | [Check-release](check-release.svg) | Protection, release and proactive contest eligibility |
 
 Use Mermaid for control flow and state transitions; preserve meaningful wording, wrap long labels with explicit line breaks, and split overly wide diagrams. Prefer SVG if the geometry or node width must be exact. Use an opaque neutral background, readable labels, accessible title/description and relative image links. Review desktop and narrow rendered widths; no claim of renderer verification without inspecting the rendered output. Keep schematic geometry distinct from actual traces and measured units.
+
+## Fantasy projection research
+
+- [Projection pipeline](fantasy-projection-pipeline.svg) — provider methodology and opportunity-first forecasting.
+- [Projection error attribution](projection-error-attribution.svg) — LP opportunity, Gridiron execution and reducer accounting; separate predictive and gameplay acceptance.
+- [Source methodology and evidence](../../PROJECTIONS-METHODOLOGY.md).
