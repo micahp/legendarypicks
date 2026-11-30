@@ -772,6 +772,52 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
         self.assertEqual(applied.state_after, {'offense': 'B', 'defense': 'A',
                                                'down': 1, 'togo': 10, 'yl': 80})
 
+    def test_near_goal_line_interception_does_not_round_into_a_score(self):
+        # A defender acquires the ball a quarter-yard short of the goal line.
+        # The statistical turnover spot is the one, not the end zone. Exercise
+        # the actual mapping and reducer, with mirrored physical coordinates.
+        for direction, los, catch_x, dead_x in (
+                (1, 92, 99.75, 98), (-1, 8, .25, 2)):
+            with self.subTest(direction=direction):
+                source = self._source()
+                source.snapshot['schedule']['game_id'] = 'near-goal-interception'
+                call = {'play_id': 'near-goal-interception', 'seed': 'fixture',
+                        'offense': {'team': 'AAA', 'lineup': {'QB': 'AAA-P0'},
+                                    'call': {'family': 'pass', 'concept': 'assigned'}},
+                        'situation': {'yardline_100': los}}
+                result = {
+                    'schema_version': 'gridiron.autonomous-pass.v1',
+                    'result': {'yards_gained': (dead_x-los)*direction,
+                               'elapsed_seconds': 4.5,
+                               'final_ball_spot': {'x_yards': dead_x},
+                               'event': 'tackle', 'turnover': True,
+                               'is_touchdown': False, 'carrier_id': 'BBB-P0',
+                               'possession_team': 'BBB', 'fumble': None},
+                    'events': [{'type': 'throw', 'target_id': 'AAA-P1'},
+                               {'type': 'interception', 'player_id': 'BBB-P0',
+                                'at': {'x': catch_x, 'y': 13}}],
+                    'participants': {'interceptor': 'BBB-P0', 'sackers': []}}
+                state = {'offense': 'A', 'defense': 'B', 'down': 2,
+                         'togo': 8, 'yl': 8}
+                generated = source._map_scrimmage_result(
+                    call, result, {}, {}, state, {'play_index': 1, 'direction': direction},
+                    {'selection': 'pass'}, 'pass')
+                record = generated['event_record']
+                self.assertEqual(record.possession.turnover_spot_yardline_100, 1)
+                self.assertEqual(record.possession.dead_ball_yardline_100, 2)
+                self.assertEqual(record.possession.return_yards, 1)
+                self.assertFalse(record.possession.touchback)
+                self.assertIsNone(record.scoring)
+                applied = source.apply_event(state, record)
+                self.assertEqual(applied.terminal, 'turnover')
+                self.assertEqual(applied.state_after,
+                                 {'offense': 'B', 'defense': 'A', 'down': 1,
+                                  'togo': 10, 'yl': 98})
+                self.assertEqual(record.yards_gained, 7)
+                self.assertEqual(generated['row']['yards_gained'], 7)
+                self.assertEqual(generated['execution']['result']['events'][1]['at']['x'],
+                                 catch_x)
+
     def test_live_gridiron_punt_enters_slc_adapter_with_22_executed_players(self):
         source = self._source()
         with tempfile.TemporaryDirectory() as tmp:

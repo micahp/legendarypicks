@@ -661,8 +661,11 @@ class AutonomousGameExecution:
             interception_at = interception.get('at')
             if not isinstance(interception_at, dict) or not isinstance(interception_at.get('x'), (int, float)):
                 raise ValueError('gridiron_interception_location_missing')
-            catch_x = _clamp(interception_at['x'], 0, 100)
-            gain = int(round((catch_x - los_x) * direction))
+            # The contract and possession geometry must share one projection.
+            # Rounding displacement independently can turn an interior catch
+            # inside the one-yard line into a false goal-line scoring claim.
+            turnover_yl = _physical_stat_spot(interception_at['x'], direction)
+            gain = state['yl'] - turnover_yl
         elif event in ('run', 'pass_complete', 'sack'):
             if outcome.get('is_touchdown'):
                 gain = state['yl']
