@@ -1,0 +1,36 @@
+{
+ "scope": "p0-p4-profiling",
+ "date": "2026-11-30",
+ "command": "scripts/run-profile.sh (cProfile); scripts/p3.py; scripts/p2.py; scripts/p1_driver_p1.py via scripts/p1_chain.sh; scripts/p4_scratch_bench_load.py",
+ "interpreter": {
+  "version": "3.12.13",
+  "prefix": "/root/envs/lp-py312",
+  "lock_sha256_prefix": "81355592"
+ },
+ "code_commit": {
+  "lp_repo_scripts": "origin/dev at time of push (see git log)",
+  "pack_model_commit": "2eab8a89efffad23c00a1d451ac80e856579ac5a",
+  "runtime_file_sha256_prefix": "b0b612b1"
+ },
+ "input_sha256_prefix": {
+  "v1_5_pack": "727820b9",
+  "IND_HOU_snapshot": "7d2275d6",
+  "ARI_KC_snapshot": "3b1c0edf",
+  "lock": "81355592"
+ },
+ "seed_plan": {
+  "seeds": [
+   300001
+  ],
+  "games": [
+   "2026_11_IND_HOU",
+   "2026_11_ARI_KC"
+  ]
+ },
+ "outputs_outside_repo": "/root/runs/week-12/p0p4-profile-2026-11-30/ (full records and results stay on the fast host)",
+ "validation": [
+  "P1 outputs identical to cold route (3 games)",
+  "P4 prototype reference hash identical"
+ ],
+ "status": "complete for P0-P4 measurements; P0 launcher change not made"
+}

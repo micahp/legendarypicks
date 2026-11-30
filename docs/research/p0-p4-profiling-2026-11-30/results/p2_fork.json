@@ -1,0 +1,37 @@
+{
+ "load_seconds": 124.0,
+ "parent_after_load": {
+  "Rss": 1531,
+  "Pss": 1528,
+  "Shared_Clean": 4,
+  "Shared_Dirty": 0,
+  "Private_Clean": 30,
+  "Private_Dirty": 1497
+ },
+ "children": [
+  {
+   "Rss": 1504,
+   "Pss": 501,
+   "Shared_Clean": 7,
+   "Shared_Dirty": 1495,
+   "Private_Clean": 0,
+   "Private_Dirty": 1
+  },
+  {
+   "Rss": 1504,
+   "Pss": 558,
+   "Shared_Clean": 7,
+   "Shared_Dirty": 1495,
+   "Private_Clean": 0,
+   "Private_Dirty": 1
+  }
+ ],
+ "parent_after_children": {
+  "Rss": 1531,
+  "Pss": 1528,
+  "Shared_Clean": 4,
+  "Shared_Dirty": 0,
+  "Private_Clean": 30,
+  "Private_Dirty": 1496
+ }
+}

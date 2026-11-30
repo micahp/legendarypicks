@@ -1,0 +1,9 @@
+wrote /root/runs/week-12/p0p4-profile-2026-11-30/p3/results.json: 1/1 complete valid games
+{
+ "import": 0.45,
+ "load_pack": 126.21,
+ "simulate_one_seed": 5.18,
+ "total_main": 146.39,
+ "peak_rss_mb": 1767.11,
+ "serialize_validate_other": 15.0
+}

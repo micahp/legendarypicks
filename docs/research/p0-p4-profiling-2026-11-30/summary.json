@@ -1,0 +1,37 @@
+{
+ "p3": {
+  "import_s": 0.45,
+  "load_pack_s": 126.2,
+  "simulate_one_seed_s": 5.2,
+  "serialize_validate_other_s": 15.0,
+  "total_s": 146.4,
+  "peak_rss_mb": 1767
+ },
+ "p2": {
+  "parent_private_dirty_mb": 1497,
+  "child_private_dirty_mb": [
+   1,
+   1
+  ],
+  "child_shared_dirty_mb": 1495
+ },
+ "p1": {
+  "overlay_load_s": 105.1,
+  "overlay_game_walls_s": [
+   121.4,
+   11.8,
+   11.7
+  ],
+  "cold_walls_s": [
+   125,
+   121,
+   125
+  ],
+  "identical_outputs": 3
+ },
+ "p4": {
+  "baseline_load_s": 108.8,
+  "prototype_load_s": 132.6,
+  "reference_hash_match": true
+ }
+}
