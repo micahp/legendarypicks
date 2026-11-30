@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import sqlite3
+from zoneinfo import ZoneInfo
 
 import nfl_player_projection_v2 as eng
 
@@ -232,10 +233,16 @@ def forecast(con, slate, league_size=12, reception_points=1.0):
     hist, history_hash = load_history(con, season, week)
     players, budgets = [], []
     for g in sorted(slate["games"], key=lambda g: g["game_id"]):
-        found = con.execute("SELECT away_team,home_team,season,week FROM nfl_schedule WHERE game_id=? "
+        found = con.execute("SELECT away_team,home_team,season,week,gameday,gametime FROM nfl_schedule WHERE game_id=? "
                             "AND game_type='REG'", (g["game_id"],)).fetchone()
-        if found is None or tuple(found) != (g["away"], g["home"], season, week):
+        if found is None or tuple(found[:4]) != (g["away"], g["home"], season, week):
             raise ValueError(f"schedule mismatch: {g['game_id']}")
+        if not found[4] or not found[5]:
+            raise ValueError(f"missing scheduled kickoff: {g['game_id']}")
+        kickoff = dt.datetime.strptime(f"{found[4]} {found[5]}", "%Y-%m-%d %H:%M").replace(
+            tzinfo=ZoneInfo("America/New_York"))
+        if timestamp(g["kickoff"]) != kickoff:
+            raise ValueError(f"snapshot kickoff differs from schedule: {g['game_id']}")
         for team, opp in ((g["away"], g["home"]), (g["home"], g["away"])):
             rows, budget = project_team(hist, season, week, team, opp, g["rosters"][team])
             for p in rows:
@@ -252,6 +259,10 @@ def forecast(con, slate, league_size=12, reception_points=1.0):
                             "no goal-line/route role model yet", "no calibrated distributions or prop probabilities",
                             "no special teams or two-point scoring", "non-QB passing omitted",
                             "independent passing/receiving efficiency; no joint game score"],
+            "rank_scope": "supplied eligible slate only",
+            "coverage": {"roster_players": len(players),
+                         "ranked_players": sum(p["position_rank"] is not None for p in players),
+                         "unscored_players": sum(p["fantasy_points"] is None for p in players)},
             "players": players, "team_opportunity": budgets}
 
 
