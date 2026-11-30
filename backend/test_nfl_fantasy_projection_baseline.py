@@ -69,6 +69,21 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(sorted(p["position_rank"] for p in rb),[1,2,3,4])
         self.assertTrue(all(p["position_tier"] == "RB1" for p in rb))
 
+    def test_sparse_phase_blocks(self):
+        stats = {"targets": 0, "carries": 18, "rush_yds": 80, "rush_td": 1,
+                 "fum_lost": 0}
+        r = baseline.Row(2, 2026, 1, "A", "B", "2026_01_A_B", "RB", stats)
+        self.assertEqual((r.att, r.intc, r.rec, r.rec_yds, r.rec_td), (0, 0, 0, 0, 0))
+        stats["targets"] = 1
+        with self.assertRaises(ValueError):
+            baseline.Row(2, 2026, 1, "A", "B", "2026_01_A_B", "RB", stats)
+
+    def test_lateral_receiving_touchdown(self):
+        stats = {"targets": 0, "carries": 0, "rec": 0, "rec_yds": 12,
+                 "rec_td": 1, "fum_lost": 0}
+        r = baseline.Row(2, 2026, 1, "A", "B", "2026_01_A_B", "RB", stats)
+        self.assertEqual((r.rec, r.rec_yds, r.rec_td), (0,12,1))
+
     def test_target_outcome_does_not_change_prediction(self):
         before = self.run_forecast()
         self.con.execute("UPDATE player_game_logs SET stats='{}' WHERE game_id='2026_02_A_B'")
