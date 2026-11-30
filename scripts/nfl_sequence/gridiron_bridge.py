@@ -22,7 +22,9 @@ import v1_complete_roster
 from scripts import nfl_team_codes
 
 ENGINE_COMMIT = '1cb375c6d95bdb24caea263f5d41801016ef173f'
-EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1'
+# Exact-placement research only: newer shared engine, NOT unified game dispatch.
+# Frozen previous exact reference: 9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1.
+EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '0fb220068564f9397a96ea330df5d5eb43b6624f'
 PLAYBOOK_MANIFEST_SHA256 = '220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac'
 DEFENSE_SLOTS = ('LEDGE', 'LDT', 'RDT', 'REDGE', 'MLB', 'WLB', 'NB', 'LCB', 'RCB', 'SS', 'FS')
 DEFENSE_POSITION_CANDIDATES = {

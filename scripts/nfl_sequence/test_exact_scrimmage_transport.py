@@ -7,6 +7,24 @@ import gridiron_bridge as bridge
 import reducer as r
 
 class ExactTransport(unittest.TestCase):
+    def test_research_and_frozen_pins_are_distinct(self):
+        self.assertEqual(bridge.ENGINE_COMMIT, '1cb375c6d95bdb24caea263f5d41801016ef173f')
+        self.assertEqual(bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
+                         '0fb220068564f9397a96ea330df5d5eb43b6624f')
+        from unittest.mock import patch
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as root:
+            for exact, pin in [(False, bridge.ENGINE_COMMIT),
+                               (True, bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT)]:
+                with patch.object(bridge.subprocess, 'check_output', side_effect=[pin+'\n', '']):
+                    self.assertEqual(bridge._check_engine(Path(root), exact_legal_placement=exact), pin)
+                with patch.object(bridge.subprocess, 'check_output', return_value=(
+                        bridge.ENGINE_COMMIT if exact else bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT)+'\n'):
+                    with self.assertRaisesRegex(ValueError, 'gridiron_engine_commit_mismatch'):
+                        bridge._check_engine(Path(root), exact_legal_placement=exact)
+
+
     def setUp(self):
         self.provenance = v2.ProvenanceV2(generator='test', version='1', manifest_sha256='a'*64)
 
