@@ -58,3 +58,82 @@ Only supported markets, settled outcomes and matched player identities are grade
 ## Reproducibility and limitations
 
 The runner reused the KC–BUF participation field and snap-count inputs for each matchup. Whether that reuse is valid has not been established. Treat these grades as exploratory until the game-specific input provenance is verified. These runs were started after kickoff and are not prospective forecasts. Raw archives, including player box scores and attempt ledgers, are stored on the local host at the paths in the game-grade JSON; their hashes are recorded there. No failed seeds were replaced.
+
+## Other model results
+
+The completed SLC family batch is graded below. The ATL–MIN V1 and frozen V2 entries are the explicitly derived first-100-seed cohorts of larger runs. CEG does not export player box scores, so player props cannot be graded for that model. V1.6 produced no completed results in this batch. Results are descriptive; the timing and snapshot provenance of each run must be assessed before calling it prospective.
+
+| Model | Matchup | Valid / attempted | Actual away–home | Simulated mean away–home | Home win probability |
+|---|---|---:|---:|---:|---:|
+| ceg_frozen | ATL–MIN | 100/100 | 14–28 | 20.1–21.9 | 49.0% |
+| ceg_frozen | BAL–HOU | 100/100 | 23–26 | 19.1–23.4 | 58.0% |
+| ceg_frozen | LV–CLE | 100/100 | 16–13 | 20.1–21.8 | 56.0% |
+| ceg_frozen | NE–LAC | 100/100 | 35–10 | 20.0–20.1 | 51.0% |
+| ceg_frozen | NO–CIN | 100/100 | 9–19 | 19.9–22.6 | 55.0% |
+| ceg_frozen | NYG–IND | 100/100 | 34–30 | 21.4–22.0 | 48.0% |
+| ceg_frozen | NYJ–MIA | 100/100 | 23–12 | 22.5–21.0 | 46.0% |
+| ceg_frozen | SEA–SF | 100/100 | 17–20 | 22.0–22.5 | 47.0% |
+| ceg_frozen | TEN–JAX | 100/100 | 20–37 | 19.4–22.8 | 56.0% |
+| ceg_frozen | WAS–ARI | 100/100 | 27–17 | 22.4–20.6 | 44.0% |
+| v1 | ATL–MIN | 100/100 | 14–28 | 21.8–24.6 | 61.0% |
+| v1 | BAL–HOU | 100/100 | 23–26 | 21.9–22.6 | 48.0% |
+| v1 | LV–CLE | 100/100 | 16–13 | 18.0–20.2 | 59.0% |
+| v1 | NE–LAC | 100/100 | 35–10 | 20.9–23.6 | 63.0% |
+| v1 | NO–CIN | 100/100 | 9–19 | 21.6–26.0 | 61.0% |
+| v1 | NYG–IND | 100/100 | 34–30 | 22.2–20.8 | 46.0% |
+| v1 | NYJ–MIA | 100/100 | 23–12 | 19.6–19.7 | 48.0% |
+| v1 | SEA–SF | 100/100 | 17–20 | 26.5–22.1 | 37.0% |
+| v1 | TEN–JAX | 100/100 | 20–37 | 15.9–24.4 | 79.0% |
+| v1 | WAS–ARI | 100/100 | 27–17 | 24.1–20.2 | 36.0% |
+| v2_frozen | ATL–MIN | 100/100 | 14–28 | 19.1–23.3 | 62.0% |
+| v2_frozen | BAL–HOU | 100/100 | 23–26 | 17.0–20.9 | 63.0% |
+| v2_frozen | LV–CLE | 100/100 | 16–13 | 17.3–19.7 | 60.0% |
+| v2_frozen | NE–LAC | 100/100 | 35–10 | 16.5–19.2 | 58.0% |
+| v2_frozen | NO–CIN | 100/100 | 9–19 | 19.9–26.8 | 71.0% |
+| v2_frozen | NYG–IND | 100/100 | 34–30 | 21.6–17.3 | 36.0% |
+| v2_frozen | NYJ–MIA | 100/100 | 23–12 | 18.8–16.3 | 40.0% |
+| v2_frozen | SEA–SF | 100/100 | 17–20 | 22.5–24.7 | 54.0% |
+| v2_frozen | TEN–JAX | 100/100 | 20–37 | 16.7–24.8 | 77.0% |
+| v2_frozen | WAS–ARI | 100/100 | 27–17 | 20.8–21.6 | 51.0% |
+| v2_simplified | ATL–MIN | 52/53 | 14–28 | 21.9–25.5 | 57.7% |
+| v2_simplified | BAL–HOU | 100/100 | 23–26 | 20.3–20.3 | 51.0% |
+| v2_simplified | LV–CLE | 100/100 | 16–13 | 19.0–18.6 | 50.0% |
+| v2_simplified | NE–LAC | 100/100 | 35–10 | 17.9–19.1 | 53.0% |
+| v2_simplified | NO–CIN | 100/100 | 9–19 | 20.8–27.5 | 67.0% |
+| v2_simplified | NYG–IND | 100/100 | 34–30 | 19.8–17.0 | 36.0% |
+| v2_simplified | NYJ–MIA | 100/100 | 23–12 | 16.4–16.9 | 52.0% |
+| v2_simplified | SEA–SF | 100/100 | 17–20 | 20.8–24.4 | 63.0% |
+| v2_simplified | TEN–JAX | 100/100 | 20–37 | 17.8–24.1 | 69.0% |
+| v2_simplified | WAS–ARI | 100/100 | 27–17 | 19.9–19.6 | 49.0% |
+| v2_soft_conditioning | ATL–MIN | 100/100 | 14–28 | 21.4–22.4 | 55.0% |
+| v2_soft_conditioning | BAL–HOU | 100/100 | 23–26 | 19.8–21.0 | 56.0% |
+| v2_soft_conditioning | LV–CLE | 100/100 | 16–13 | 16.6–18.0 | 55.0% |
+| v2_soft_conditioning | NE–LAC | 48/49 | 35–10 | 17.1–18.8 | 66.7% |
+| v2_soft_conditioning | NO–CIN | 100/100 | 9–19 | 18.2–28.0 | 76.0% |
+| v2_soft_conditioning | NYG–IND | 100/100 | 34–30 | 19.8–16.3 | 35.0% |
+| v2_soft_conditioning | NYJ–MIA | 100/100 | 23–12 | 18.7–16.2 | 46.0% |
+| v2_soft_conditioning | SEA–SF | 100/100 | 17–20 | 22.6–22.3 | 45.0% |
+| v2_soft_conditioning | TEN–JAX | 100/100 | 20–37 | 17.8–26.2 | 73.0% |
+| v2_soft_conditioning | WAS–ARI | 100/100 | 27–17 | 18.7–19.8 | 52.0% |
+| v2_support_aware | ATL–MIN | 100/100 | 14–28 | 17.6–19.2 | 53.0% |
+| v2_support_aware | BAL–HOU | 100/100 | 23–26 | 17.7–17.3 | 43.0% |
+| v2_support_aware | LV–CLE | 100/100 | 16–13 | 15.3–16.3 | 53.0% |
+| v2_support_aware | NE–LAC | 100/100 | 35–10 | 17.2–17.6 | 56.0% |
+| v2_support_aware | NO–CIN | 100/100 | 9–19 | 17.0–24.1 | 76.0% |
+| v2_support_aware | NYG–IND | 100/100 | 34–30 | 18.1–15.6 | 40.0% |
+| v2_support_aware | NYJ–MIA | 100/100 | 23–12 | 16.5–13.7 | 40.0% |
+| v2_support_aware | SEA–SF | 100/100 | 17–20 | 20.3–19.9 | 51.0% |
+| v2_support_aware | TEN–JAX | 100/100 | 20–37 | 16.3–22.2 | 69.0% |
+| v2_support_aware | WAS–ARI | 100/100 | 27–17 | 16.8–17.2 | 52.0% |
+
+Player props use valid-seed box scores and paired pregame sportsbook quotes, using the same criteria described above, plus rushing yards and attempts when available. Multiple quotes per player are correlated.
+
+| Model | Graded quotes | Player/game/markets | Model Brier | Market Brier |
+|---|---:|---:|---:|---:|
+| v1 | 6,390 | 396 | 0.302 | 0.244 |
+| v2_frozen | 6,390 | 396 | 0.301 | 0.244 |
+| v2_simplified | 6,390 | 396 | 0.283 | 0.244 |
+| v2_support_aware | 6,390 | 396 | 0.283 | 0.244 |
+| v2_soft_conditioning | 6,390 | 396 | 0.285 | 0.244 |
+
+[Game grades, exact failures, model identities and prop summaries](slc-family-v1-complete-100-2026-11-29-other-model-grades.json). [Individual graded prop quotes (compressed JSON)](slc-family-v1-complete-100-2026-11-29-other-model-props.json.gz). The transferred raw batch archive is `/root/runs/week-12/summary/sunday-20261129/slc-other-20261129.tar.gz`; its SHA-256 is `65bf03fb4105e10ff72305deff9d1e8a795427460ca37bcac962d495241a3ab3`.
