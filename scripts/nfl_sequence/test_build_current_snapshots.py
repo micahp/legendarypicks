@@ -1,7 +1,8 @@
 """Prop preflight must resolve stored full team names and exact ESPN event IDs."""
 import sqlite3
 import hashlib
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from types import SimpleNamespace
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -109,6 +110,43 @@ class MarketQuarterbacks(unittest.TestCase):
         self.assertEqual([p['gsis_id'] for p in added], ['00-0040153'])
 
 class BoundedSnapshotInputs(unittest.TestCase):
+    def test_default_membership_acquisition_never_fetches_espn_roster(self):
+        args = SimpleNamespace(season=2026, week=13, db='unused.db')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(builder, 'download', return_value='a'*64), \
+                patch.object(builder, 'weekly_roster_rows', return_value=[{'gsis_id': 'a'}]), \
+                patch.object(builder.espn_roster, 'gsis_by_espn_id', side_effect=AssertionError('ESPN identity lookup')):
+            fetch = Mock()
+            rows, captures, sources = builder.capture_membership_inputs(
+                builder.DEFAULT_MEMBERSHIP_SOURCE, args, ['KC', 'LA'], Path(tmp),
+                datetime(2026, 11, 30, 15, tzinfo=timezone.utc), fetch)
+            self.assertEqual(builder.DEFAULT_MEMBERSHIP_SOURCE, 'nflverse')
+            self.assertEqual(rows, [{'gsis_id': 'a'}])
+            self.assertEqual(captures, {})
+            self.assertEqual(set(sources), {'weekly_roster'})
+            fetch.json.assert_not_called()
+
+    def test_weekly_roster_projection_matches_legacy_membership(self):
+        import pandas as pd
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'weekly.parquet'
+            rows = [
+                ('KC', 12, 'old', 'ACT'), ('KC', 13, 'a', 'ACT'),
+                ('LA', 13, 'b', 'DEV'), ('BUF', 13, 'other', 'ACT'),
+                ('KC', 13, 'c', 'RES'), ('LA', 13, None, 'ACT'),
+            ]
+            frame = pd.DataFrame(rows, columns=['team', 'week', 'gsis_id', 'status'])
+            frame['full_name'] = frame['gsis_id']
+            frame['position'] = 'QB'
+            frame['status_description_abbr'] = None
+            frame.to_parquet(path)
+            snapshot = {'schedule': {'week': 13}, 'rosters': {'away': {'team': 'KC'}, 'home': {'team': 'LA'}}}
+            expected = builder.roster_preflight.attach_membership(deepcopy(snapshot), frame.to_dict('records'), 'same')
+            bounded = builder.weekly_roster_rows(path, ['KC', 'LAR'], 13, batch_size=2)
+            actual = builder.roster_preflight.attach_membership(deepcopy(snapshot), bounded, 'same')
+            self.assertEqual(actual, expected)
+            self.assertEqual(len(bounded), 4)
+
     def test_file_hash_does_not_read_entire_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'test.db'

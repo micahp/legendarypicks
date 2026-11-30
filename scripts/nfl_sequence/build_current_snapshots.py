@@ -7,7 +7,7 @@ Every run downloads the published nflverse depth chart and schedule, so it never
     refuses one older than 24 hours (STALE_DEPTH_CHART)
   - injuries are the RotoWire news in --db, each with its publish time; a game status from a team's previous game is
     dropped (oracle.rotowire_injury_report)
-  - each team's membership is captured from ESPN before the cutoff, with source hashes
+  - membership defaults to the nflverse weekly roster; ESPN is an explicit comparison source only
   - roster_preflight resolves each team's playable roster (Out and inactive players excluded, the next eligible player
     promoted, reasons recorded) and writes it into the snapshot as roster_resolution, so every model reads one roster.
     Any preflight FAIL refuses the game: depth chart over 24 hours old, injury report without publish times, no
@@ -47,6 +47,8 @@ from scripts import nfl_team_codes  # noqa: E402
 
 DEPTH_URL = 'https://github.com/nflverse/nflverse-data/releases/download/depth_charts/depth_charts_{season}.parquet'
 GAMES_URL = 'https://github.com/nflverse/nfldata/raw/master/data/games.csv'
+WEEKLY_ROSTER_URL = 'https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_{season}.parquet'
+DEFAULT_MEMBERSHIP_SOURCE = 'nflverse'
 
 
 CHUNK_BYTES = 1 << 20
@@ -106,6 +108,51 @@ def current_depth_by_team(path, teams, cutoff, captured, *, batch_size=8192):
         for alias in {team, nfl_team_codes.to_nflverse(team)}:
             out[alias] = {stamp.to_pydatetime(): selected[team]}
     return out
+
+
+def weekly_roster_rows(path, teams, week, *, batch_size=8192):
+    """Project only the fields used by attach_membership and retain the requested week/teams."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import pyarrow.compute as pc
+    columns = ['team', 'week', 'gsis_id', 'full_name', 'position', 'status', 'status_description_abbr']
+    wanted = sorted({nfl_team_codes.to_nflverse(team) for team in teams})
+    selected = []
+    with pq.ParquetFile(path) as parquet:
+        for batch in parquet.iter_batches(batch_size=batch_size, columns=columns):
+            team_match = pc.is_in(batch.column('team'), value_set=pa.array(wanted, type=batch.column('team').type))
+            week_match = pc.equal(batch.column('week'), int(week))
+            selected.extend(batch.filter(pc.and_(team_match, week_match)).to_pylist())
+    return selected
+
+
+def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
+    """Only the explicitly selected source is acquired. No automatic ESPN fallback."""
+    if source == 'nflverse':
+        url = WEEKLY_ROSTER_URL.format(season=args.season)
+        path = sources / f'roster_weekly_{args.season}.{stamp:%Y%m%dT%H%M%SZ}.parquet'
+        digest = download(url, path)
+        acquired = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        rows = weekly_roster_rows(path, teams, args.week)
+        return rows, {}, {'weekly_roster': {'url': url, 'fetched_utc': acquired,
+                                             'path': str(path), 'sha256': digest}}
+    if source != 'espn':
+        raise ValueError(f'unknown membership source: {source}')
+    gsis_for = espn_roster.gsis_by_espn_id(args.db)
+    captures = {}
+    for team in teams:
+        url = espn_roster.roster_url(team)
+        payload = fetch.json(url, ttl=0)
+        acquired = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        path = sources / f'espn_roster_{team}.{stamp:%Y%m%dT%H%M%SZ}.json'
+        with path.open('x') as handle:
+            json.dump(payload, handle, sort_keys=True)
+        rows, gaps = espn_roster.membership_rows(payload, gsis_for)
+        captures[team] = {'url': url, 'fetched_utc': acquired, 'path': str(path),
+                          'sha256': file_sha256(path), 'players': rows, 'unmatched': gaps}
+    return [], captures, {'espn_rosters': {
+        team: {k: capture[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
+        for team, capture in captures.items()}}
 
 
 def memory_marker(stage, started):
@@ -182,6 +229,8 @@ def main(argv=None):
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
     ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--membership-source', choices=('nflverse', 'espn'), default=DEFAULT_MEMBERSHIP_SOURCE,
+                    help='nflverse (default); espn only for explicitly requested comparison builds')
     args = ap.parse_args(argv)
     args.props_db = args.props_db or args.db
 
@@ -204,22 +253,11 @@ def main(argv=None):
 
     teams = sorted({nfl_team_codes.to_nflverse(schedule[game][0][1][side + '_team'])
                     for game in wanted for side in ('away', 'home')})
-    fetch = Fetcher(min_interval=3.0, host_budget=len(teams) + len(wanted) + 5,
+    fetch = Fetcher(min_interval=3.0,
+                    host_budget=len(wanted) + 5 + (len(teams) if args.membership_source == 'espn' else 0),
                     on_exhausted='refuse')
-    gsis_for = espn_roster.gsis_by_espn_id(args.db)
-    captures = {}
-    for team in teams:
-        url = espn_roster.roster_url(team)
-        # Fresh Fetcher, no disk cache; each unique team is requested once.
-        payload = fetch.json(url, ttl=0)
-        acquired = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
-        path = sources / f'espn_roster_{team}.{now:%Y%m%dT%H%M%SZ}.json'
-        with path.open('x') as handle:
-            json.dump(payload, handle, sort_keys=True)
-        rows, gaps = espn_roster.membership_rows(payload, gsis_for)
-        captures[team] = {'url': url, 'fetched_utc': acquired, 'path': str(path),
-                          'sha256': file_sha256(path), 'players': rows, 'unmatched': gaps}
-    del gsis_for
+    weekly_roster, captures, membership_sources = capture_membership_inputs(
+        args.membership_source, args, teams, sources, now, fetch)
     now = datetime.now(timezone.utc)
     cutoff = now.isoformat().replace('+00:00', 'Z')
     memory_marker('roster_captures', started)
@@ -243,7 +281,12 @@ def main(argv=None):
             refused.append(str(exc))
             continue
         try:
-            attach_espn_membership(snap, captures, cutoff)
+            if args.membership_source == 'nflverse':
+                meta = membership_sources['weekly_roster']
+                roster_preflight.attach_membership(
+                    snap, weekly_roster, f"{meta['url']} fetched {meta['fetched_utc']}")
+            else:
+                attach_espn_membership(snap, captures, cutoff)
         except ValueError as exc:
             refused.append(str(exc))
             continue
@@ -266,12 +309,11 @@ def main(argv=None):
     db_hash = file_sha256(args.db)
     memory_marker('database_hash', started)
     manifest = {'schema': 'lp-nfl-current-snapshot-build-1', 'cutoff_utc': cutoff, 'db': args.db,
-                'db_sha256': db_hash, 'props_db': args.props_db,
+                'db_sha256': db_hash, 'props_db': args.props_db, 'membership_source': args.membership_source,
                 'sources': {'depth_chart': {'url': DEPTH_URL.format(season=args.season), 'fetched_utc': depth_at.isoformat(),
                                             'path': str(depth_path), 'sha256': depth_sha},
                             'schedule': {'url': GAMES_URL, 'fetched_utc': games_at.isoformat(), 'path': str(games_path), 'sha256': games_sha},
-                            'espn_rosters': {team: {k: capture[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
-                                             for team, capture in captures.items()},
+                            **membership_sources,
                             'injury_news': {'table': 'nfl_player_news_updates', 'newest_published_utc': newest_news,
                                             'players_listed': injury['listed'], 'obsolete_dropped': len(injury['obsolete']),
                                             'unmatched': len(unmatched)}},
