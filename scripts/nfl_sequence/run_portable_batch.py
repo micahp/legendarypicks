@@ -82,6 +82,33 @@ def validate_run(data, requested, seed_start, game, model, pack_sha, snapshot_sh
     return rows
 
 
+def validate_attempts(path, data):
+    """The compact stream must reconcile with the final report, never replace it."""
+    try:
+        outcomes = (data.get('summary') or {}).get('outcomes')
+        if not isinstance(outcomes, list):
+            raise ValueError('final seed census unavailable')
+        boxes = {item['seed']: item for item in data.get('player_boxscores_by_seed', [])}
+        count = 0
+        with Path(path).open() as handle:
+            for line in handle:
+                if not line.endswith('\n'):
+                    raise ValueError('unterminated attempt record')
+                row = json.loads(line)
+                if count >= len(outcomes):
+                    raise ValueError('extra attempt record')
+                expected = outcomes[count]
+                seed = expected['seed']
+                if row != {'seed': seed, 'result': expected, 'player_boxscore': boxes.get(seed)}:
+                    raise ValueError(f'attempt mismatch at seed {seed}')
+                count += 1
+        if count != len(outcomes):
+            raise ValueError(f'expected {len(outcomes)} attempts, found {count}')
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return ('attempt stream reconciliation', 'FAIL', str(exc))
+    return ('attempt stream reconciliation', 'PASS', str(count))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--name', required=True)
@@ -117,6 +144,7 @@ def main(argv=None):
         raise SystemExit('RUNTIME_VALIDITY_CONTRACT_UNSUPPORTED: use the maintained runtime')
     runtime_sha256 = sha256_file(args.runtime)
     worker_option = '--workers' in help_result.stdout
+    attempts_option = '--attempts-out' in help_result.stdout
     if args.runtime_workers != 1 and not worker_option:
         raise SystemExit('RUNTIME_WORKERS_UNSUPPORTED: use --runtime-workers 1')
     registry = {e['model_id']: e for e in json.loads((args.packs / 'registry.json').read_text())['packages']}
@@ -162,7 +190,7 @@ def main(argv=None):
     manifest = {'schema': 'lp-slc-portable-batch-2', 'name': args.name, 'snapshots': str(args.snapshots), 'models': models,
                 'seeds_per_game_model': args.seeds, 'seed_start': args.seed_start, 'runtime': str(args.runtime),
                 'runtime_sha256': runtime_sha256, 'runtime_workers': args.runtime_workers,
-                'parallel_model_jobs': args.parallel,
+                'parallel_model_jobs': args.parallel, 'attempts_stream_supported': attempts_option,
                 'packages': {m: {**{k: registry[m][k] for k in ('sha256', 'code_commit', 'package')},
                                  'player_lines_available': registry[m].get('player_lines_available') is not False}
                              for m in models},
@@ -192,8 +220,10 @@ def main(argv=None):
         folder = root / game
         folder.mkdir(parents=True, exist_ok=True)
         output, log = folder / f'{model}.json', folder / f'{model}.log'
-        if output.exists() or log.exists():
-            return {'game_id': game, 'model': model, 'status': 'existing_output_refused', 'output': str(output)}
+        attempts = folder / f'{model}.attempts.jsonl'
+        if output.exists() or log.exists() or attempts.exists():
+            return {'game_id': game, 'model': model, 'status': 'existing_output_refused', 'output': str(output),
+                    'attempts': str(attempts) if attempts.exists() else None}
         entry = registry[model]
         score_only = entry.get('player_lines_available') is False
         if sha256_file(args.runtime) != runtime_sha256:
@@ -205,12 +235,16 @@ def main(argv=None):
                '--seed-start', str(args.seed_start), '--out', str(output)]
         if worker_option:
             cmd.extend(['--workers', str(args.runtime_workers)])
+        if attempts_option:
+            cmd.extend(['--attempts-out', str(attempts)])
         if score_only:
             cmd.append('--no-player-lines')
         start = time.time()
         with log.open('x') as handle:
             proc = subprocess.run(cmd, stdout=handle, stderr=subprocess.STDOUT,
                                   env=dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1'))
+        stream_info = {'attempts': str(attempts) if attempts.exists() else None,
+                       'attempts_stream_supported': attempts_option}
         try:
             data = json.loads(output.read_text()) if output.exists() else {}
             if not isinstance(data, dict):
@@ -218,9 +252,11 @@ def main(argv=None):
         except (ValueError, OSError) as exc:
             return {'game_id': game, 'model': model, 'status': 'failed_postflight',
                     'returncode': proc.returncode, 'postflight': [('run output readable', 'FAIL', str(exc))],
-                    'output': str(output), 'log': str(log)}
+                    'output': str(output), 'log': str(log), **stream_info}
         post = validate_run(data, seeds, args.seed_start, game, model, entry['sha256'],
                             roster_preflight.unwrap(snap)['snapshot_sha256'], score_only=score_only)
+        if attempts_option:
+            post.append(validate_attempts(attempts, data))
         if not roster_preflight.failed(post):
             post += roster_preflight.postflight(snap, data, resolved, score_only=score_only)
         failures = [row for row in post if row[1] != 'PASS' and not (score_only and row[1] == 'NOT_APPLICABLE')]
@@ -229,7 +265,7 @@ def main(argv=None):
         return {'game_id': game, 'model': model, 'status': status, 'returncode': proc.returncode,
                 'player_lines_available': not score_only,
                 'valid_full_games': data.get('simulation', {}).get('valid_full_games'), 'postflight': post,
-                'elapsed_seconds': round(time.time() - start, 1), 'output': str(output), 'log': str(log)}
+                'elapsed_seconds': round(time.time() - start, 1), 'output': str(output), 'log': str(log), **stream_info}
 
     def job(game, model, smoke=False):
         kwargs = {'seeds': 1, 'root': args.out / 'smoke'} if smoke else {}

@@ -1,7 +1,10 @@
 """Regression tests for the portable batch acceptance boundary."""
 import unittest
+import json
+import tempfile
+from pathlib import Path
 from copy import deepcopy
-from run_portable_batch import validate_run
+from run_portable_batch import validate_run, validate_attempts
 from roster_preflight import failed
 
 
@@ -54,6 +57,34 @@ class RunAcceptance(unittest.TestCase):
         self.assertTrue(self.check(score_only=True))
         self.data['player_lines_available'] = False
         self.assertFalse(self.check(score_only=True))
+
+    def test_attempt_stream_matches_final_report_and_rejects_corruption(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'attempts.jsonl'
+            rows = [{'seed': row['seed'], 'result': row, 'player_boxscore': box}
+                    for row, box in zip(self.data['summary']['outcomes'],
+                                        self.data['player_boxscores_by_seed'])]
+            lines = [json.dumps(row) + '\n' for row in rows]
+            path.write_text(''.join(lines))
+            self.assertEqual(validate_attempts(path, self.data)[1], 'PASS')
+            for corrupt in (lines[:1], lines + lines[:1], lines[::-1],
+                            [lines[0], lines[1].rstrip('\n')]):
+                path.write_text(''.join(corrupt))
+                self.assertEqual(validate_attempts(path, self.data)[1], 'FAIL')
+            path.unlink()
+            self.assertEqual(validate_attempts(path, self.data)[1], 'FAIL')
+
+    def test_failed_attempt_can_reconcile_without_passing_batch(self):
+        self.data['summary']['outcomes'][1]['valid_full_game'] = False
+        self.data['player_boxscores_by_seed'].pop()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'attempts.jsonl'
+            rows = self.data['summary']['outcomes']
+            path.write_text(''.join(json.dumps({'seed': row['seed'], 'result': row,
+                'player_boxscore': self.data['player_boxscores_by_seed'][0] if i == 0 else None}) + '\n'
+                for i, row in enumerate(rows)))
+            self.assertEqual(validate_attempts(path, self.data)[1], 'PASS')
+            self.assertTrue(self.check())
 
 
 if __name__ == '__main__':

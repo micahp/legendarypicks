@@ -71,6 +71,7 @@ class PortableRuntime(unittest.TestCase):
             "scripts/nfl_sequence/game_state.py": (
                 "def play_game(seed, ref, pregame_snapshot=None):\n"
                 "    assert ref.contextual_sampler.current_streak == {'NYG': 'W3', 'DAL': 'L2'}\n"
+                "    if seed == 53: raise ValueError('injected seed failure')\n"
                 "    return {'status': 'complete', 'blocker': None, 'valid_full_game': True,\n"
                 "            'complete_game': True, 'regulation_end_reached': True,\n"
                 "            'points': {'A': 10, 'B': 7}, 'stats': {'player': []},\n"
@@ -80,7 +81,7 @@ class PortableRuntime(unittest.TestCase):
             ).encode(),
             "scripts/nfl_sequence/pregame_batch.py": (
                 "def summarize_outcomes(rows, requested):\n"
-                "    return {'valid_full_games': sum(row['valid_full_game'] for row in rows)}\n"
+                "    return {'valid_full_games': sum(row['valid_full_game'] for row in rows), 'outcomes': rows}\n"
             ).encode(),
             "scripts/nfl_sequence/pregame_snapshot.py": (
                 "import json\n"
@@ -155,7 +156,7 @@ class PortableRuntime(unittest.TestCase):
                 "--pack", str(pack_path), "--pack-sha256", pack["sha256"],
                 "--snapshot", str(snapshot_path),
                 "--games", "2", "--seed-start", "51", "--out", str(report_path), "--allow-invalid-research",
-                "--records-out", str(records_path),
+                "--records-out", str(records_path), "--attempts-out", str(root / "attempts.jsonl"),
             ], probe_file=root / "research.csv")
             report = json.loads(report_path.read_text())
             rows = [json.loads(line) for line in records_path.read_text().splitlines()]
@@ -167,6 +168,26 @@ class PortableRuntime(unittest.TestCase):
             self.assertEqual(report["simulation"]["valid_full_games"], 2)
             self.assertEqual([row["seed"] for row in rows], [51, 52])
             self.assertEqual(rows[0]["record"]["points"], {"A": 10, "B": 7})
+            from run_portable_batch import validate_attempts
+            self.assertEqual(validate_attempts(root / "attempts.jsonl", report)[1], "PASS")
+            verified = {**runtime_snapshot, "evaluation": {"verified": True}}
+            snapshot_path.write_text(json.dumps({"pregame_snapshot": verified, "runtime_model_inputs": model_inputs}))
+            failed_out = root / "failed.json"
+            failed_attempts = root / "failed.attempts.jsonl"
+            with self.assertRaisesRegex(RuntimeError, "exit 1:"):
+                _run_main_isolated(["--model", "v1", "--game", "2026_12_NYG_DAL",
+                    "--pack", str(pack_path), "--pack-sha256", pack["sha256"],
+                    "--snapshot", str(snapshot_path), "--games", "4", "--seed-start", "52",
+                    "--out", str(failed_out), "--attempts-out", str(failed_attempts)])
+            failed_report = json.loads(failed_out.read_text())
+            self.assertEqual(failed_report["run_status"], "incomplete")
+            self.assertEqual(failed_report["simulation"]["attempted_games"], 2)
+            attempts = [json.loads(line) for line in failed_attempts.read_text().splitlines()]
+            self.assertEqual([row["seed"] for row in attempts], [52, 53])
+            self.assertIsNone(attempts[1]["player_boxscore"])
+            self.assertIn("injected seed failure", attempts[1]["result"]["error"])
+            self.assertEqual(validate_attempts(failed_attempts, failed_report)[1], "PASS")
+            snapshot_path.write_text(json.dumps({"pregame_snapshot": runtime_snapshot, "runtime_model_inputs": model_inputs}))
             self.assertEqual(report["regulation_end_diagnostics"]["games_tied_at_regulation_end"], 2)
             self.assertEqual(report["regulation_end_diagnostics"]["regulation_scores_by_seed"][0],
                              {"seed": 51, "home_points": 7, "away_points": 7})
