@@ -215,7 +215,7 @@ def project_team(hist, season, week, team, opp, roster):
             rate = turnover_rate(hist, season, pid, pos, stat, opp_col, strength)
             stats[stat] = 0.0 if volume == 0 else (None if rate is None else volume * rate)
         players.append({"player_id": pid, "team": team, "position": pos,
-                        "availability": p["availability"], "p_plays": P_PLAY[p["availability"]],
+                        "availability": p["availability"], "p_available": P_PLAY[p["availability"]],
                         "prior_games": sum(r.week < week for r in hist.by_player.get((season, pid), [])),
                         "stats": stats})
     return players, {"team": team, "volume": budgets, "unallocated": residuals}
@@ -225,7 +225,7 @@ def rank(players, league_size, reception_points):
     for p in players:
         p["fantasy_points"] = fantasy(p["stats"], reception_points)
         p["position_rank"] = p["position_tier"] = p["flex_rank"] = None
-    eligible = [p for p in players if p["fantasy_points"] is not None and p["p_plays"] > 0]
+    eligible = [p for p in players if p["fantasy_points"] is not None and p["p_available"] > 0]
     ordered = sorted(eligible, key=lambda p: (-p["fantasy_points"], p["player_id"]))
     for pos in POSITIONS:
         for i, p in enumerate((p for p in ordered if p["position"] == pos), 1):
@@ -264,7 +264,7 @@ def forecast(con, slate, league_size=12, reception_points=1.0):
             "source_status": "retrospective_or_unverified", "snapshot_sha256": digest(slate),
             "history_extract_sha256": history_hash, "conditional_on_playing": False,
             "league_size": league_size, "reception_points": reception_points,
-            "limitations": ["explicit roster coverage not certified", "independent injury availability",
+            "limitations": ["explicit roster coverage not certified", "independent injury availability; available is not guaranteed to play",
                             "historical position mapping not as-of certified", "no in-game injury model",
                             "no goal-line/route role model yet", "no calibrated distributions or prop probabilities",
                             "no special teams or two-point scoring", "non-QB passing omitted",
