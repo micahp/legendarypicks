@@ -1,5 +1,14 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## CANONICAL PYTHON RUNTIME — 2026-11-30 (supersedes Python 3.8)
+
+- Active development, backend, ingestion, grading, simulation and CI target CPython 3.12; see [runtime policy](docs/PYTHON-RUNTIME.md) and the repository `.python-version`.
+- Managed hosts use centrally provisioned `lp-python`; CI and containers use their provisioned 3.12 interpreter. No branch-specific or model-specific active environments, system Python, user-site installs or opportunistic pip installs. Only authorized central provisioning from the reviewed lock may install packages. Missing dependencies block execution, not justify code backports.
+- The existing 3.8 environment is a migration source, not the active target. Do not deploy, change live services, remove old environments or start fast-host runs without the applicable approval. Preserve historical frozen ABI/dependency pins; use a separately identified historical environment only for reproducing frozen evidence.
+- Before batch execution, verify interpreter/dependencies, input preflight and a bounded validated smoke. Host cutover is pending until the migration gates pass.
+
+
+
 These are the rules, short. Each comes from a real incident; the incident, the measurements and
 the examples are in [docs/AGENTS-REFERENCE.md](docs/AGENTS-REFERENCE.md) (the full previous text,
 section numbers unchanged). Read the matching section there when a rule touches your task.

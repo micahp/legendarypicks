@@ -1,0 +1,14 @@
+# Shared active-runtime direct dependency input; NOT a resolved lock.
+-r requirements.txt
+pytest
+numpy
+pandas
+requests
+scipy
+psycopg2-binary
+python-dotenv
+sqlalchemy
+httpx
+pyarrow==22.0.0
+scikit-learn
+beautifulsoup4==4.14.2

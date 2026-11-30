@@ -1,5 +1,7 @@
 # Plan: one pinned Python environment per runner
 
+> **Superseded 2026-11-30:** the owner selected Python 3.12 for active development. See [canonical runtime policy](../PYTHON-RUNTIME.md). The original measurements and 3.8 decision below are historical evidence, not active instructions.
+
 Date: 2026-11-24. Status: plan only. Nothing is installed, removed or changed by this document.
 
 ## The problem, measured
