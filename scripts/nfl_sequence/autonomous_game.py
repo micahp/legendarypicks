@@ -1350,6 +1350,13 @@ class AutonomousGameExecution:
                 stat(e.get('blocker_id'), 'diagnostics', 'block_engagements')
             elif e['type'] == 'block_release' and e.get('by') == e.get('defender_id'):
                 stat(e.get('defender_id'), 'diagnostics', 'block_sheds')
+        # Catch depth and post-catch gain use the same credited endpoint.
+        if event == 'pass_complete' and receiver_event and not fumble:
+            catch_spot = receiver_event.get('at') or {}
+            direction = call['offense'].get('direction')
+            los = call['situation'].get('yardline_100')
+            if direction in (-1, 1) and isinstance(los, (int, float)) and isinstance(catch_spot.get('x'), (int, float)):
+                participants['catch_depth_yards'] = (catch_spot['x'] - los) * direction
         participants['stat_facts'] = facts
         if fumble:
             fumbler_side = defense if event == 'interception' else side
@@ -1781,6 +1788,24 @@ class AutonomousGameExecution:
                 ('name', 'player_name'), ('position', 'pos_abb'), ('team', 'team'))})
             participants[f'{role}_side'] = (kicking_side if player['team'] == kicking_club
                                              else receiving_side)
+        stat_facts = []
+        def special_stat(pid, category, key):
+            player = player_rows.get(pid)
+            if player is None or player.get('team') not in (kicking_club, receiving_club):
+                raise ValueError(f'gridiron_special_teams_stat_actor_invalid:{pid}')
+            role = f'stat_actor_{len(stat_facts)}'
+            participants.update({f'{role}_{field}': player.get(source) for field, source in (
+                ('name', 'player_name'), ('position', 'pos_abb'), ('team', 'team'))})
+            participants[f'{role}_side'] = kicking_side if player['team'] == kicking_club else receiving_side
+            stat_facts.append({'player_id': pid, 'role': role, 'category': category, 'key': key, 'value': 1})
+        for unit in call['lineups'].values():
+            for value in unit.values():
+                for pid in (value if isinstance(value, list) else [value]):
+                    special_stat(pid, 'participation', 'special_teams_snaps')
+        for kick_event in result.get('events', ()):
+            if kick_event['type'] == 'kick_blocked' and kick_event.get('blocker_id'):
+                special_stat(kick_event['blocker_id'], 'defense', 'kick_blocks')
+        participants['stat_facts'] = stat_facts
         execution = {'schema_version': result['schema_version'], 'call': call, 'result': result,
                      'timing': timing, 'rating_provenance': rating_provenance,
                      'ceg_event': asdict(event_record), 'viewer': 'gridiron_result.trajectory.frames'}
@@ -1955,6 +1980,7 @@ class AutonomousGameExecution:
                            and execution_result.get('scoring_team') == 'receiving_team' else 0)
         record = {**game_state.try_record('extra_point', made),
                   'opponent_points': opponent_points, 'kicker_id': kicker_id,
+                  'stat_participants': result['participants'],
                   'kicker_details': {field: result['participants'].get('kicker_' + field)
                                      for field in ('name', 'position', 'team', 'side')},
                   'decision': {'expected_points_extra_point': expected_extra,
