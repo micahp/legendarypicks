@@ -558,7 +558,12 @@ class AutonomousGameExecution:
                         'decision_temperature': temperature,
                         'information_available': ['down', 'distance', 'field_position', 'score', 'clock']}
 
-    def _choose_family(self, state, side, play_index):
+    def _choose_family(self, state, side, play_index, personnel):
+        supported = personnel['supported_families']
+        if not supported or any(f not in ('run', 'pass') for f in supported):
+            raise ValueError('autonomous_unsupported_family_candidates')
+        if len(supported) == 1:
+            return supported[0]
         team = self.team_by_side[side]
         pass_rate = self._playbook_prior(team)['pass_rate']
         # Distance and down shape the decision around the prior; nothing uses a future result.
@@ -568,6 +573,25 @@ class AutonomousGameExecution:
             pass_rate += _clamp((state['togo'] - 5) * 0.035, -0.1, 0.25)
         return 'pass' if random.Random(self._decision_seed(play_index, 'play_family')).random() < _clamp(
             pass_rate, 0.05, 0.95) else 'run'
+
+    def _prepare_scrimmage_call(self, state, side, play_index, purpose, forced_family=None):
+        """Resolve persistent skill players and the complete lineup before choosing a call."""
+        seed = self._decision_seed(play_index, purpose)
+        prepared = self.participation.prepare(self.team_by_side[side], state, seed, group='11')
+        def select(personnel):
+            return forced_family if forced_family is not None else self._choose_family(
+                state, side, play_index, personnel)
+        call, provenance = gridiron_bridge.build_call(
+            self.snapshot_path, self.field, self.participation_sha256,
+            self.profile_paths, self.playbook_manifest, seed=seed, family=None, state=state,
+            ratings_path=self._rating_profile_path(), prepared_participation=prepared,
+            resolved_rosters=getattr(self, '_actor_resolved_rosters', None), choose_family=select)
+        return call, provenance, prepared
+
+    def _commit_scrimmage_participation(self, prepared, result):
+        # A pre-snap penalty is not a played snap. Tries share normal stints.
+        if any(event.get('type') == 'snap' for event in result.get('events', ())):
+            self.participation.commit(prepared)
 
     def event_source(self, state, context):
         self.play_index = int(context['play_index'])
@@ -584,20 +608,13 @@ class AutonomousGameExecution:
         elif selected == 'punt':
             event, play_type = 'punt', 'punt'
         else:
-            # The engine currently supports only 11 personnel. Select the actual players before the run/pass draw.
-            # Do not pretend other formations have executable assignments.
-            prepared = self.participation.prepare(self.team_by_side[side], state,
-                                                  self._decision_seed(self.play_index, 'gridiron'), group='11')
-            family = selected if selected in ('run', 'pass') else self._choose_family(state, side, self.play_index)
             call_state = {**state, 'offense_direction': context['direction']}
-            call, provenance = gridiron_bridge.build_call(
-                self.snapshot_path, self.field, self.participation_sha256,
-                self.profile_paths, self.playbook_manifest,
-                seed=self._decision_seed(self.play_index, 'gridiron'), family=family, state=call_state,
-                ratings_path=self._rating_profile_path(), prepared_participation=prepared,
-                resolved_rosters=getattr(self, '_actor_resolved_rosters', None))
+            call, provenance, prepared = self._prepare_scrimmage_call(
+                call_state, side, self.play_index, 'gridiron',
+                forced_family=selected if selected in ('run', 'pass') else None)
+            family = call['offense']['call']['family']
             result, timing = self.session.play(call)
-            self.participation.commit(prepared)
+            self._commit_scrimmage_participation(prepared, result)
             return self._map_scrimmage_result(call, result, timing, provenance, state, context,
                                               decision_note, family)
         play_id = int(context['play_index'])
@@ -1558,15 +1575,12 @@ class AutonomousGameExecution:
             play_state = {'offense': side, 'defense': opponent, 'quarter': situation['quarter'],
                           'clock': situation['clock'], 'down': 1, 'togo': 2, 'yl': 2,
                           'offense_direction': direction}
-            family = self._choose_family(play_state, side, try_index)
-            call, provenance = gridiron_bridge.build_call(
-                self.snapshot_path, self.field, self.participation_sha256,
-                self.profile_paths, self.playbook_manifest,
-                seed=self._decision_seed(try_index, 'two_point_gridiron'), family=family,
-                state=play_state, ratings_path=self._rating_profile_path(),
-                resolved_rosters=getattr(self, '_actor_resolved_rosters', None))
             try:
+                call, provenance, prepared = self._prepare_scrimmage_call(
+                    play_state, side, try_index, 'two_point_gridiron')
+                family = call['offense']['call']['family']
                 result, timing = self.session.play(call)
+                self._commit_scrimmage_participation(prepared, result)
                 generated = self._map_scrimmage_result(
                     call, result, timing, provenance, play_state,
                     {'play_index': try_index, 'direction': direction},

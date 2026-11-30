@@ -259,7 +259,7 @@ def _ratings(path):
 
 
 def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_path, *, seed, family, state,
-               ratings_path=None, prepared_participation=None, resolved_rosters=None):
+               ratings_path=None, prepared_participation=None, resolved_rosters=None, choose_family=None):
     snapshot = pregame_snapshot.load_frozen_snapshot(snapshot_path)
     resolved = resolved_rosters
     if resolved is None:
@@ -276,7 +276,10 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
     if offense_team not in side_by_team or defense_team not in side_by_team or offense_team == defense_team:
         raise ValueError('gridiron_bridge_team_identity_mismatch')
     offense_side, defense_side = side_by_team[offense_team], side_by_team[defense_team]
-    if family not in ('run', 'pass', 'prior'):
+    if choose_family is not None:
+        if family is not None or not callable(choose_family):
+            raise ValueError('gridiron_bridge_family_selector_invalid')
+    elif family not in ('run', 'pass', 'prior'):
         raise ValueError('gridiron_bridge_family_unsupported')
     season = int(snapshot['schedule']['season'])
     selected_profile_path = profile_path.get(offense_team) if isinstance(profile_path, dict) else profile_path
@@ -284,9 +287,6 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
         raise ValueError('gridiron_team_playbook_profile_missing:' + offense_team)
     prior = _profile(selected_profile_path, manifest_path, season, offense_team)
     selection = 'explicit_supported_concept'
-    if family == 'prior':
-        family = 'pass' if random.Random(f'slc-gridiron-prior:{seed}').random() < prior['pass_rate'] else 'run'
-        selection = 'seeded_prior_season_team_pass_rate'
     field = (field_path if isinstance(field_path, participation_field.Field)
              else participation_field.Field.load(field_path, field_hash))
     roster = v1_complete_roster.eligible_rows(resolved[offense_side])
@@ -302,11 +302,12 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
     if not set(players).issubset(allowed):
         raise ValueError('gridiron_prepared_participation_ineligible')
     _add_offensive_line(players, roster)
-    slots = {role: next(pid for pid, value in players.items() if value == role)
-             for role in ('QB', 'RB', 'TE', 'LT', 'LG', 'C', 'RG', 'RT')}
-    receivers = sorted(pid for pid, role in players.items() if role == 'WR')
-    if len(players) != 11 or len(receivers) != 3:
+    required_roles = ('QB', 'RB', 'TE', 'LT', 'LG', 'C', 'RG', 'RT')
+    if sorted(players.values()) != sorted((*required_roles, 'WR', 'WR', 'WR')):
         raise ValueError('gridiron_offensive_group_unsupported')
+    slots = {role: next(pid for pid, value in players.items() if value == role)
+             for role in required_roles}
+    receivers = sorted(pid for pid, role in players.items() if role == 'WR')
     slots.update({f'WR{i + 1}': pid for i, pid in enumerate(receivers)})
     dslots = _defensive_lineup(resolved[defense_side], v1_complete_roster.eligible_rows(resolved[defense_side]))
     dslots = {slot: next(pid for pid, value in dslots.items() if value == slot) for slot in DEFENSE_SLOTS}
@@ -314,6 +315,20 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
     ids = list(slots.values()) + list(dslots.values())
     if len(ids) != 22 or len(set(ids)) != 22:
         raise ValueError('gridiron_lineup_not_unique')
+    # The pinned game-facing singleback_11 / nickel_over package admits these
+    # two families. Historical tendencies do not expand engine capabilities.
+    supported_families = ('run', 'pass')
+    if choose_family is not None:
+        family = choose_family({'personnel': '11', 'formation': 'singleback_11',
+                                'defense_front': 'nickel_over',
+                                'offense_lineup': dict(slots), 'defense_lineup': dict(dslots),
+                                'supported_families': supported_families})
+        selection = 'personnel_first_supported_family'
+    elif family == 'prior':
+        family = 'pass' if random.Random(f'slc-gridiron-prior:{seed}').random() < prior['pass_rate'] else 'run'
+        selection = 'seeded_prior_season_team_pass_rate'
+    if family not in supported_families:
+        raise ValueError('gridiron_bridge_family_unsupported:' + str(family))
     # Gridiron uses absolute x despite the contract field's name. For +x offense,
     # LP's offense-relative yardline_100 maps to 100 - yardline_100.
     direction = state.get('offense_direction', 1)
@@ -364,6 +379,8 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
                   'participation_sha256': field_hash, 'playbook_prior': prior,
                   'lineup_selection': selected, 'attribute_source': 'named_player_specific_estimated_ratings',
                   'concept_selection': selection, 'formation_selection': 'explicit_11_personnel',
+                  'supported_families': list(supported_families),
+                  'family_selection_after_lineup': choose_family is not None or selection == 'seeded_prior_season_team_pass_rate',
                   'player_rating_sources': rating_ids,
                   'player_rating_coverage': len(rating_ids) / len(ids)}
 

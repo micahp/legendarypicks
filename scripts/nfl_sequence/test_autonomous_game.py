@@ -562,13 +562,15 @@ class AutonomousTryExecutionTests(unittest.TestCase):
         source.coaching_quality = lambda *_args: 1
         source._decision_seed = lambda *_args: 11
         source._choose_family = lambda *_args: 'run'
+        from unittest.mock import Mock
+        source.participation = Mock()
         source.snapshot_path = 'fixture-snapshot.json'
         source.field = object()
         source.participation_sha256 = 'a' * 64
         source.profile_paths = {}
         source.playbook_manifest = 'fixture-playbook-manifest.json'
         source._rating_profile_path = lambda: 'fixture-ratings.json'
-        source.session = SimpleNamespace(play=lambda _call: ({'live': 'result'}, {'elapsed': 1}))
+        source.session = SimpleNamespace(play=lambda _call: ({'live': 'result', 'events': [{'type': 'snap'}]}, {'elapsed': 1}))
         participants = {'rusher_id': 'AAA-RB', 'receiver_id': None, 'passer_id': None}
         generated = {'row': {'participants': participants}, 'execution': {'trace': 'live'},
                      'event_record': object()}
@@ -579,7 +581,9 @@ class AutonomousTryExecutionTests(unittest.TestCase):
         def build_call(*_args, **kwargs):
             observed.update(kwargs['state'])
             observed['direction'] = kwargs['state']['offense_direction']
-            return {'offense': {'call': {'concept': 'inside_zone'}}}, {}
+            self.assertIs(kwargs['prepared_participation'], source.participation.prepare.return_value)
+            family = kwargs['choose_family']({'supported_families': ('run', 'pass')})
+            return {'offense': {'call': {'concept': 'inside_zone', 'family': family}}}, {}
 
         class FixedRandom:
             def __init__(self, *_args):
@@ -599,6 +603,7 @@ class AutonomousTryExecutionTests(unittest.TestCase):
         self.assertEqual(observed['direction'], -1)
         self.assertEqual((observed['quarter'], observed['clock'], observed['yl'], observed['togo']),
                          (3, 400, 2, 2))
+        source.participation.commit.assert_called_once_with(source.participation.prepare.return_value)
         self.assertEqual(record['try_actor_ids'], ['AAA-RB'])
         self.assertEqual(record['execution']['player_ids'], participants)
 
