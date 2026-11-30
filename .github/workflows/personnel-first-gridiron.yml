@@ -1,9 +1,15 @@
 name: Focused personnel-first live boundary
 on:
   push:
-    branches: ['research/football-state-reducer-2026-11-28', 'fix/v1-complete-state-regressions-2026-11-30']
+    branches: ['v1-complete', 'research/football-state-reducer-2026-11-28', 'fix/v1-complete-state-regressions-2026-11-30']
     paths:
       - 'scripts/nfl_sequence/gridiron_bridge.py'
+      - 'scripts/nfl_sequence/reducer.py'
+      - 'scripts/nfl_sequence/event_expansion_rules.py'
+      - 'scripts/nfl_sequence/ceg_contract*.py'
+      - 'scripts/nfl_sequence/e1_drive.py'
+      - 'scripts/nfl_sequence/game_state.py'
+      - 'scripts/nfl_sequence/test_exact*.py'
       - 'scripts/nfl_sequence/autonomous_game.py'
       - 'scripts/nfl_sequence/test_personnel_first_gridiron.py'
       - 'scripts/nfl_sequence/shared_participation.py'
