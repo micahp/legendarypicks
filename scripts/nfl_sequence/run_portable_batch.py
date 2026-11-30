@@ -10,7 +10,7 @@ hash. After each run, roster_preflight.postflight checks the player box scores: 
 team's passer was its resolved QB1. The manifest holds every preflight and postflight table and each run's result.
 
 Usage (on the host with the packs):
-  python3.12 run_portable_batch.py --name NAME --snapshots DIR --packs DIR --runtime simulate_portable_pack.py \\
+  lp-python run_portable_batch.py --name NAME --snapshots DIR --packs DIR --runtime simulate_portable_pack.py \\
       --out DIR --models v1,v1.5,v1.6,v2,pbv1 --seeds 100 [--games G1,G2 (run in this order)] [--parallel 2] [--runtime-workers 2]
 """
 from __future__ import annotations
@@ -95,7 +95,7 @@ def main(argv=None):
     ap.add_argument('--games')
     ap.add_argument('--parallel', type=int, default=1)
     ap.add_argument('--runtime-workers', type=int, default=1)
-    ap.add_argument('--python', default='/usr/bin/python3.12')
+    ap.add_argument('--python', default=sys.executable, help='defaults to the launcher interpreter; explicit override for pinned historical runtime')
     args = ap.parse_args(argv)
 
     models = args.models.split(',')
