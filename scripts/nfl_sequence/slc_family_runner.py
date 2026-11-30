@@ -6,9 +6,9 @@ the SLC repo with its own extra flags), the shared flags, the blocker fixes and 
 paths or hashes of its own.
 
 Each model is extracted to its own runtime tree with a git dir, because simulate_pregame_batch records its producer
-commit and branch and exits 128 without one. Work order: games in kickoff order, models inside each game, seed chunks
-last. Every game/model must pass a one-seed smoke before any full batch.
-Full runs use bounded chunks and refuse existing outputs; no blind resume.
+commit and branch and exits 128 without one. Each (model, game) runs in one process for all its seed chunks: the
+game's reference loads once, and each chunk runs in a forked child. Every game/model must pass a one-seed smoke before
+any full batch. Full runs use bounded chunks and refuse existing outputs; no blind resume.
 
     python3 scripts/nfl_sequence/slc_family_runner.py CONFIG.json --dry-run
     python3 scripts/nfl_sequence/slc_family_runner.py CONFIG.json [--only GAME_ID ...]
@@ -26,8 +26,11 @@ from pathlib import Path
 REQUIRED = ("out_dir", "db", "snapshot_dir", "game_glob", "source_repo", "models", "shared_args",
             "blocker_fixes", "seeds", "concurrency")
 BATCH = "scripts/nfl_sequence/simulate_pregame_batch.py"
+DRIVER = str(Path(__file__).with_name("run_pregame_model_batch.py"))  # runs in the model tree, see its docstring
 GIT_LOCK = threading.Lock()
 MAX_CHUNK = 25  # bound work lost when a frozen engine cannot abort within a chunk
+CONTROLLED = {"--snapshot-file", "--db", "--games", "--seed-start", "--seed-list", "--out", "--resume",
+              "--register-dir", "--game-id", "--as-of", "--jobs"}
 
 from batch_launch_gate import run_stage, require_full_seed_census
 import pregame_snapshot
@@ -107,13 +110,23 @@ def plan_jobs(cfg, games, only=None):
 def build_command(cfg, model, snapshot, start, count, out):
     """The batch command for one chunk, run from the model's runtime tree."""
     cmd = [sys.executable, BATCH, "--snapshot-file", str(snapshot), "--db", cfg["db"]]
-    controlled = {"--snapshot-file", "--db", "--games", "--seed-start", "--seed-list", "--out",
-                  "--resume", "--register-dir", "--game-id", "--as-of"}
     for flag in cfg["shared_args"] + list(model.get("extra_args", [])):
-        if flag.split("=", 1)[0] in controlled:
+        if flag.split("=", 1)[0] in CONTROLLED:
             raise ValueError("RUNNER_CONTROLLED_ARGUMENT: " + flag)
     cmd += cfg["shared_args"]
     cmd += ["--games", str(count), "--seed-start", str(start), "--out", str(out)]
+    for blocker in cfg["blocker_fixes"]:
+        cmd += ["--slc-blocker-fix", blocker]
+    return cmd + list(model.get("extra_args", []))
+
+
+def build_batch_command(cfg, model, jobs_file):
+    """One command for every chunk of one model, run from its runtime tree: the reference loads once, then each chunk
+    runs in a forked child."""
+    for flag in cfg["shared_args"] + list(model.get("extra_args", [])):
+        if flag.split("=", 1)[0] in CONTROLLED:
+            raise ValueError("RUNNER_CONTROLLED_ARGUMENT: " + flag)
+    cmd = [sys.executable, DRIVER, "--jobs", str(jobs_file), "--db", cfg["db"]] + cfg["shared_args"]
     for blocker in cfg["blocker_fixes"]:
         cmd += ["--slc-blocker-fix", blocker]
     return cmd + list(model.get("extra_args", []))
@@ -171,32 +184,54 @@ def require_report(report, game, snapshot_sha, commit, start, count):
     return count
 
 
-def run_chunk(cfg, job, smoke=False):
-    name, game, snapshot, start, count = job
+def run_model_batch(cfg, name, chunk_jobs, root):
+    """Every chunk of one model on one game in one runtime process. Returns (job, result, error) for each chunk."""
     model = next(m for m in cfg["models"] if m["name"] == name)
-    root = "smoke" if smoke else "runs"
-    out = Path(cfg["out_dir"]) / root / name / ("%s-seed-%06d-%06d.json" % (game, start, start + count - 1))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    log = out.with_suffix(".log")
-    if any(path.exists() for path in (out, log, out.with_suffix(".seeds.jsonl"),
-                                      out.with_suffix(".boxscores.jsonl"))):
-        raise ValueError(f"EXISTING_OUTPUT_REFUSED: {out}")
-    if sha256(snapshot) != cfg["snapshot_pins"][snapshot]["file_sha256"]:
-        raise ValueError(f"SNAPSHOT_CHANGED_AFTER_PREFLIGHT: {snapshot}")
+    base = Path(cfg["out_dir"]) / root / name
+    base.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for _, game, snapshot, start, count in chunk_jobs:
+        out = base / ("%s-seed-%06d-%06d.json" % (game, start, start + count - 1))
+        if any(path.exists() for path in (out, out.with_suffix(".seeds.jsonl"), out.with_suffix(".boxscores.jsonl"))):
+            raise ValueError(f"EXISTING_OUTPUT_REFUSED: {out}")
+        if sha256(snapshot) != cfg["snapshot_pins"][snapshot]["file_sha256"]:
+            raise ValueError(f"SNAPSHOT_CHANGED_AFTER_PREFLIGHT: {snapshot}")
+        entries.append({"snapshot": snapshot, "games": count, "seed_start": start, "out": str(out)})
+    jobs_file, log = base / f"{chunk_jobs[0][1]}.batch.jobs.json", base / f"{chunk_jobs[0][1]}.batch.log"
+    with jobs_file.open("x") as handle:
+        handle.write(json.dumps(entries, indent=1) + "\n")
     metadata, runtime = runtime_paths(cfg, model)
     with log.open("x") as handle:
-        result = subprocess.run(build_command(cfg, model, snapshot, start, count, out), cwd=runtime,
-                                stdout=handle, stderr=subprocess.STDOUT,
-                                env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
-                                     "GIT_DIR": str(metadata), "GIT_WORK_TREE": str(runtime)})
-    if result.returncode:
-        raise RuntimeError(f"{name} {game} {start} exited {result.returncode}; see {log}")
-    report = json.loads(out.read_text())
-    valid = require_report(report, game, cfg["snapshot_pins"][snapshot]["snapshot_sha256"],
-                           model["commit"], start, count)
-    return {"model": name, "game_id": game, "seed_start": start, "games": count,
-            "valid_games": valid, "reported_valid_games": report["summary"].get("valid_full_games"),
-            "status": "completed", "out": str(out), "log": str(log), "bytes": out.stat().st_size}
+        subprocess.run(build_batch_command(cfg, model, jobs_file), cwd=runtime,
+                       stdout=handle, stderr=subprocess.STDOUT,
+                       env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
+                            "GIT_DIR": str(metadata), "GIT_WORK_TREE": str(runtime)})
+    exit_codes = {}
+    for line in log.read_text().splitlines():
+        if line.startswith('{"out"'):
+            record = json.loads(line)
+            exit_codes[record["out"]] = record["exit_code"]
+    outcomes = []
+    for job, entry in zip(chunk_jobs, entries):
+        _, game, snapshot, start, count = job
+        out = entry["out"]
+        try:
+            if out not in exit_codes and any(exit_codes.values()):
+                raise RuntimeError(f"NOT_RUN_AFTER_EARLIER_FAILURE: {out}")
+            if exit_codes.get(out):
+                raise RuntimeError(f"{name} {game} {start} exited {exit_codes[out]}; see {log}")
+            if not Path(out).exists():
+                raise RuntimeError(f"NO_OUTPUT: {out}; see {log}")
+            report = json.loads(Path(out).read_text())
+            valid = require_report(report, game, cfg["snapshot_pins"][snapshot]["snapshot_sha256"],
+                                   model["commit"], start, count)
+            result = {"model": name, "game_id": game, "seed_start": start, "games": count,
+                      "valid_games": valid, "reported_valid_games": report["summary"].get("valid_full_games"),
+                      "status": "completed", "out": out, "log": str(log), "bytes": Path(out).stat().st_size}
+            outcomes.append((job, result, None))
+        except Exception as exc:
+            outcomes.append((job, None, exc))
+    return outcomes
 
 
 def main(argv=None):
@@ -216,8 +251,8 @@ def main(argv=None):
         raise ValueError("NO_JOBS_OR_MISSING_SELECTED_GAME")
     if a.dry_run:
         print("games %d, models %d, jobs %d" % (len(games), len(cfg["models"]), len(jobs)))
-        print(" ".join(build_command(cfg, cfg["models"][0], jobs[0][2], jobs[0][3], jobs[0][4],
-                                     Path(cfg["out_dir"]) / "runs" / "example.json")) if jobs else "no jobs")
+        print(" ".join(build_batch_command(cfg, cfg["models"][0], Path(cfg["out_dir"]) / "example.jobs.json"))
+              if jobs else "no jobs")
         return
     base = Path(cfg["out_dir"])
     base.mkdir(parents=True, exist_ok=True)
@@ -270,27 +305,41 @@ def main(argv=None):
         return 1
 
     def collect(stage):
-        def on_result(job, result, error):
+        def on_result(key, outcomes, error):
             if error is not None:
-                manifest["failures"].append({"stage": stage, "job": list(job), "error": repr(error)})
-                print(f"FAILED {stage} {job}: {error}", file=sys.stderr, flush=True)
-            else:
-                manifest[stage].append(result)
+                manifest["failures"].append({"stage": stage, "model": key[0], "game_id": key[1], "error": repr(error)})
+                print(f"FAILED {stage} {key}: {error}", file=sys.stderr, flush=True)
+                save()
+                return False
+            accepted = True
+            for job, result, failure in outcomes:
+                if failure is not None:
+                    manifest["failures"].append({"stage": stage, "job": list(job), "error": repr(failure)})
+                    print(f"FAILED {stage} {job}: {failure}", file=sys.stderr, flush=True)
+                    accepted = False
+                else:
+                    manifest[stage].append(result)
             save()
-            return error is None
+            return accepted
         return on_result
+
+    def run_models(stage, stage_jobs, root):
+        keys = list(dict.fromkeys((job[0], job[1]) for job in stage_jobs))
+        return run_stage(keys, lambda key: run_model_batch(cfg, key[0], [j for j in stage_jobs if (j[0], j[1]) == key],
+                                                           root),
+                         collect(stage), cfg["concurrency"])
 
     smoke = list(dict.fromkeys((name, game, snapshot, cfg["seeds"]["start"], 1)
                                for name, game, snapshot, _, _ in jobs))
     manifest["status"] = "smoke"
     save()
-    if not run_stage(smoke, lambda job: run_chunk(cfg, job, smoke=True), collect("smoke"), cfg["concurrency"]):
+    if not run_models("smoke", smoke, "smoke"):
         manifest["status"] = "blocked_by_smoke_test"
         save()
         return 1
     manifest["status"] = "running"
     save()
-    ok = run_stage(jobs, lambda job: run_chunk(cfg, job), collect("results"), cfg["concurrency"])
+    ok = run_models("results", jobs, "runs")
     manifest.update({"status": "complete" if ok else "aborted_invalid_chunk", "completed_at_utc": now()})
     save()
     return 0 if ok else 1
