@@ -25,7 +25,7 @@ class BaselineTest(unittest.TestCase):
             roster = []
             for i, pos in enumerate(("QB", "RB", "RB", "WR", "TE"), 1):
                 pid = offset+i
-                roster.append({"player_id": pid, "position": pos, "availability": "available"})
+                roster.append({"player_id": pid, "position": pos, "availability": "available", "depth_rank": i})
                 self.con.execute("INSERT INTO players VALUES (?,?,'nfl')", (pid, pos))
             self.rosters[team] = roster
         for s, w, date in ((2025, 1, "2025-09-07"), (2026, 1, "2026-09-13"),
@@ -88,6 +88,14 @@ class BaselineTest(unittest.TestCase):
         means,residual = baseline.allocate(roster,{1:1},20,0)
         self.assertAlmostEqual(means[1],20*.682)
         self.assertAlmostEqual(residual,20*(1-.682))
+
+    def test_questionable_qb_promotes_backup(self):
+        roster = [{"player_id":1,"position":"QB","depth_rank":1,"availability":"questionable"},
+                  {"player_id":2,"position":"QB","depth_rank":2,"availability":"available"}]
+        means,residual = baseline.allocate(roster,{1:1,2:1},30,0)
+        self.assertAlmostEqual(means[1],30*.682)
+        self.assertAlmostEqual(means[2],30*(1-.682))
+        self.assertAlmostEqual(residual,0)
 
     def test_reject_bad_cutoff_and_kickoff(self):
         self.slate["as_of"]="2026-09-20T13:00:00-04:00"
