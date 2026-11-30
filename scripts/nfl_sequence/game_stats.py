@@ -65,6 +65,11 @@ def team_stats(drives, points, kickoff_events=()):
                 charged['penalty_yards'] += int(round(enforcement['yards']))
             if enforcement is not None and not enforcement.get('play_counts', False):
                 continue
+            for fact in part.get('stat_facts', ()):
+                if fact['category'] == 'defense':
+                    actor_side = part.get(f"{fact['role']}_side")
+                    if actor_side in points:
+                        team(actor_side)[fact['key']] += fact['value']
             if ev in SCRIMMAGE_EVENTS:
                 t['plays'] += 1
             if ev in ('pass_complete', 'pass_incomplete', 'interception') and part.get('receiver_id'):
@@ -272,7 +277,8 @@ def player_lines(drives, kickoff_events=()):
         entry = lines.setdefault(pid, {'passing': defaultdict(int), 'rushing': defaultdict(int),
                                        'receiving': defaultdict(int), 'kicking': defaultdict(int),
                                        'returning': defaultdict(int), 'miscellaneous': defaultdict(int),
-                                       'defense': defaultdict(int),
+                                       'defense': defaultdict(int), 'participation': defaultdict(int),
+                                       'diagnostics': defaultdict(int),
                                        'attribution': attribution})
         for field in ('name', 'position', 'team', 'side'):
             value = part.get(f'{role}_{field}')
@@ -298,6 +304,8 @@ def player_lines(drives, kickoff_events=()):
                 p['penalty_yards'] += int(round(enforcement['yards']))
             if enforcement is not None and not enforcement.get('play_counts', False):
                 continue
+            for fact in part.get('stat_facts', ()):
+                line(fact['player_id'], part, fact['role'])[fact['category']][fact['key']] += fact['value']
             if ev == 'sack':
                 sackers = list(dict.fromkeys(part.get('sacker_ids') or []))
                 for index, pid in enumerate(sackers):
@@ -453,7 +461,7 @@ def player_lines(drives, kickoff_events=()):
         for field in ('player_name', 'player_position', 'player_team', 'player_side'):
             if field in lines[pid]:
                 entry[field] = lines[pid][field]
-        for cat in ('passing', 'rushing', 'receiving', 'kicking', 'returning', 'miscellaneous', 'defense'):
+        for cat in ('passing', 'rushing', 'receiving', 'kicking', 'returning', 'miscellaneous', 'defense', 'participation', 'diagnostics'):
             if lines[pid][cat]:
                 entry[cat] = dict(sorted(lines[pid][cat].items()))
         out.append(entry)
