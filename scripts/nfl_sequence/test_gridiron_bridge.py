@@ -283,10 +283,30 @@ def test_defensive_player_roles_require_position_specific_ratings(role, missing_
 
     state = {'quarter': 1, 'clock': 600, 'offense': 'A', 'defense': 'B',
              'down': 1, 'togo': 10, 'yl': 50, 'offense_direction': 1}
+    observed = []
+    def choose_family(personnel):
+        assert personnel['personnel'] == '11'
+        assert personnel['formation'] == 'singleback_11'
+        assert set(personnel['offense_lineup'].values()) == set(offense_positions)
+        assert set(personnel['defense_lineup'].values()) == set(defense_ids)
+        assert len(set(personnel['offense_lineup'].values()) |
+                   set(personnel['defense_lineup'].values())) == 22
+        assert set(personnel['supported_families']) == {'run', 'pass'}
+        observed.append(personnel)
+        return 'pass'
+
     with pytest.raises(ValueError, match=f'gridiron_bridge_player_rating_missing:d-{role}:{missing_rating}'):
         bridge.build_call(
             'snapshot.json', 'participation.json', 'field-hash', 'profile.json',
-            'manifest.json', seed=1, family='pass', state=state, ratings_path='ratings.json')
+            'manifest.json', seed=1, family=None, state=state, ratings_path='ratings.json',
+            choose_family=choose_family)
+    assert len(observed) == 1
+
+    with pytest.raises(ValueError, match='gridiron_bridge_family_unsupported:screen'):
+        bridge.build_call(
+            'snapshot.json', 'participation.json', 'field-hash', 'profile.json',
+            'manifest.json', seed=1, family=None, state=state, ratings_path='ratings.json',
+            choose_family=lambda personnel: 'screen')
 
 
 def test_nickel_front_resolves_second_interior_role_from_an_eligible_three_four_end():
