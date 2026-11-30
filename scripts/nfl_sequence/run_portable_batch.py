@@ -101,7 +101,10 @@ def main(argv=None):
     models = args.models.split(',')
     # Refuse an incompatible interpreter or package set before any simulation work starts.
     import runtime_provenance
-    described_runtime = runtime_provenance.preflight(args.python)
+    try:
+        described_runtime = runtime_provenance.preflight(args.python)
+    except runtime_provenance.RuntimeMismatch as error:
+        raise SystemExit(str(error))
     if (args.seeds < 1 or args.seed_start < 0 or args.parallel < 1 or args.runtime_workers < 1
             or not all(models) or len(set(models)) != len(models)):
         ap.error('positive seed count, nonnegative start and unique model IDs required')
