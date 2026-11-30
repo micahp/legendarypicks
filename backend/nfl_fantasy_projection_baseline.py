@@ -117,6 +117,9 @@ def validate_slate(slate):
                 seen_players.add(pid)
                 if p["position"] not in POSITIONS or p["availability"] not in P_PLAY:
                     raise ValueError(f"unknown position/availability: {pid}")
+            qb_ranks = [p.get("depth_rank") for p in roster if p["position"] == "QB"]
+            if not qb_ranks or any(type(n) is not int or n < 1 for n in qb_ranks) or len(set(qb_ranks)) != len(qb_ranks):
+                raise ValueError(f"missing/ambiguous QB depth order: {team}")
             if sum(p["availability"] == "questionable" for p in roster) > MAX_QUESTIONABLE:
                 raise ValueError(f"too many uncertain players for exact baseline: {team}")
 
@@ -132,10 +135,17 @@ def allocate(roster, weights, volume, reserve):
     means = dict.fromkeys(ids, 0.0)
     definite = [p["player_id"] for p in roster if P_PLAY[p["availability"]] == 1]
     uncertain = [p["player_id"] for p in roster if p["availability"] == "questionable"]
+    qb_ranks = {p["player_id"]: p["depth_rank"] for p in roster if p.get("position") == "QB"}
     residual = 0.0
     for bits in itertools.product((0, 1), repeat=len(uncertain)):
         prob = math.prod(P_PLAY["questionable"] if b else 1-P_PLAY["questionable"] for b in bits)
         active = definite + [pid for pid, bit in zip(uncertain, bits) if bit]
+        # Only the highest depth-ranked available QB is the expected passer.
+        # Do not allocate every healthy reserve QB a starter-like workload.
+        qbs = [pid for pid in active if pid in qb_ranks]
+        if qbs:
+            starter = min(qbs, key=lambda pid: qb_ranks[pid])
+            active = [pid for pid in active if pid not in qb_ranks or pid == starter]
         total = sum(weights.get(pid, 0.0) for pid in active)
         if total <= 0:
             residual += prob * volume
@@ -181,7 +191,7 @@ def project_team(hist, season, week, team, opp, roster):
         weights = {}
         for p in roster:
             pid, pos = p["player_id"], p["position"]
-            weights[pid] = (0.0 if col == "att" and pos != "QB" else
+            weights[pid] = ((1.0 if pos == "QB" else 0.0) if col == "att" else
                             max(0.0, hist.raw_share(season, pid, pos, week, col, eng.DEFAULTS, None)[0]))
         alloc, residual = allocate(roster, weights, volume, 0.0 if col == "att" else eng.DEFAULTS["OTHER"])
         budgets[col], residuals[col], allocations[col] = volume, residual, alloc
