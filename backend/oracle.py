@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import sqlite3
@@ -1058,6 +1059,53 @@ def batch_report(arm_dirs):
     return {'arms': arms, 'paired': paired}
 
 
+def update_score_source(db_path, snapshot_file, model_source, score_manifest_file):
+    """Verify a cutoff-available score release through the selected model's coverage check."""
+    _nfl_sequence_modules()
+    import pregame_snapshot
+    snapshot = pregame_snapshot.load_frozen_snapshot(str(snapshot_file))
+    source_manifest_path = Path(score_manifest_file).resolve()
+    source = json.loads(source_manifest_path.read_text())
+    required = ('path', 'sha256', 'available_at_utc')
+    if not isinstance(source, dict) or any(not source.get(key) for key in required):
+        raise ValueError('score source manifest requires path, sha256 and available_at_utc')
+    score_path = Path(source['path'])
+    if not score_path.is_absolute():
+        score_path = source_manifest_path.parent / score_path
+    score_path = score_path.resolve()
+    available_at = pregame_snapshot.parse_as_of(source['available_at_utc'])
+    cutoff = pregame_snapshot.parse_as_of(snapshot['as_of'])
+    if available_at > cutoff:
+        raise ValueError('SCORE_SOURCE_AFTER_CUTOFF: ' + source['available_at_utc'])
+    model_path = Path(model_source).resolve() / 'scripts' / 'nfl_sequence'
+    module_path = model_path / 'season_layers.py'
+    if not module_path.is_file():
+        raise ValueError(f'model source has no season_layers.check_score_source: {module_path}')
+    spec = importlib.util.spec_from_file_location('oracle_model_season_layers', module_path)
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(model_path))
+    try:
+        spec.loader.exec_module(module)
+        if not hasattr(module, 'check_score_source'):
+            raise ValueError(f'model source has no season_layers.check_score_source: {module_path}')
+        schedule = snapshot['schedule']
+        evidence = module.Evidence.for_target(
+            str(db_path), int(schedule['season']), schedule['game_id'],
+            pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc']))
+        if evidence.cutoff != cutoff:
+            raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: snapshot and model use different cutoffs')
+        checked = module.check_score_source(str(db_path), evidence, score_path, source['sha256'])
+    finally:
+        sys.path.remove(str(model_path))
+    return {'schema': 'oracle_score_source_v1', 'game_id': schedule['game_id'],
+            'snapshot_sha256': snapshot['snapshot_sha256'], 'cutoff_utc': cutoff.isoformat(),
+            'model_source_sha256': hashlib.sha256(module_path.read_bytes()).hexdigest(),
+            'score_source_manifest_sha256': hashlib.sha256(source_manifest_path.read_bytes()).hexdigest(),
+            'score_source_available_at_utc': available_at.isoformat(),
+            'season_score_file': checked['path'], 'season_score_file_sha256': checked['sha256'],
+            'games_checked': checked['games_checked']}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--db', default=str(DEFAULT_DB), help='picks database (opened read-only)')
@@ -1072,6 +1120,11 @@ def main(argv=None):
     parser.add_argument('--game', metavar='GAME_ID', help='every stored fact about one game, as JSON')
     parser.add_argument('--props-db', help='optional separate cutoff-aware prop database for snapshot preflight')
     parser.add_argument('--snapshot', metavar='GAME_ID', help='a frozen pregame snapshot for one game, as JSON')
+    parser.add_argument('--update-score-source', type=Path, metavar='SNAPSHOT_FILE',
+                        help='verify and select a newer score release for a frozen game snapshot')
+    parser.add_argument('--model-source', type=Path, help='model checkout containing season_layers.check_score_source')
+    parser.add_argument('--score-manifest', type=Path,
+                        help='JSON with path, sha256 and available_at_utc for a play-by-play score release')
     parser.add_argument('--as-of', help='with --snapshot or --injury-articles: timezone-qualified cutoff')
     parser.add_argument('--injury-articles', metavar='TEAM',
                         help='read-only team sitemap discovery catalog, as of --as-of; not player status')
@@ -1100,6 +1153,17 @@ def main(argv=None):
     parser.add_argument('--batch', action='append', default=[], metavar='MODEL=FOLDER',
                         help='with --grade-week: a model and its batch folder; repeat for each model')
     args = parser.parse_args(argv)
+    if args.update_score_source:
+        if not all((args.model_source, args.score_manifest, args.out)):
+            parser.error('--update-score-source needs --model-source, --score-manifest and --out')
+        result = update_score_source(args.db, args.update_score_source, args.model_source, args.score_manifest)
+        destination = Path(args.out)
+        if destination.exists():
+            raise ValueError(f'refusing to overwrite existing score-source selection: {destination}')
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
+        print(json.dumps({'out': str(destination), **result}, sort_keys=True))
+        return 0
     if args.injury_articles:
         if not args.as_of:
             parser.error('--injury-articles needs --as-of')

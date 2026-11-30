@@ -1,4 +1,6 @@
 """The oracle answers from stored rows only: next slate, projection status, last sim run, and unknowns as None."""
+import hashlib
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -7,6 +9,45 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oracle  # noqa: E402
+
+
+def test_score_source_update_uses_model_checker_and_pins_source(tmp_path):
+    oracle._nfl_sequence_modules()
+    import pregame_snapshot
+    model = tmp_path / 'model' / 'scripts' / 'nfl_sequence'
+    model.mkdir(parents=True)
+    (model / 'season_layers.py').write_text(
+        'import hashlib\nfrom datetime import timedelta\n'
+        'class Evidence:\n'
+        '    @classmethod\n'
+        '    def for_target(cls, db, season, game_id, kickoff):\n'
+        '        obj = cls(); obj.cutoff = kickoff - timedelta(minutes=90); return obj\n'
+        'def check_score_source(db, evidence, path, expected_sha256):\n'
+        '    actual = hashlib.sha256(open(path, "rb").read()).hexdigest()\n'
+        '    if actual != expected_sha256: raise ValueError("score hash mismatch")\n'
+        '    return {"path": str(path), "sha256": actual, "games_checked": 3}\n')
+    snapshot = pregame_snapshot.reseal({
+        'schema': pregame_snapshot.SCHEMA, 'as_of': '2026-11-27T18:30:00Z',
+        'schedule': {'game_id': '2026_12_DEN_PIT', 'season': 2026, 'week': 12, 'game_type': 'REG',
+                     'home_team': 'PIT', 'away_team': 'DEN', 'scheduled_kickoff_utc': '2026-11-27T20:00:00Z'},
+        'model_reference': {}, 'rosters': {'home': {'team': 'PIT', 'players': []},
+                                           'away': {'team': 'DEN', 'players': []}}})
+    snapshot_file = tmp_path / 'snapshot.json'
+    snapshot_file.write_text(json.dumps(snapshot))
+    score_file = tmp_path / 'scores.parquet'
+    score_file.write_bytes(b'fixture')
+    score_manifest = tmp_path / 'source.json'
+    source = {'path': score_file.name, 'sha256': hashlib.sha256(score_file.read_bytes()).hexdigest(),
+              'available_at_utc': '2026-11-27T18:00:00Z'}
+    score_manifest.write_text(json.dumps(source))
+    result = oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model', score_manifest)
+    assert result['games_checked'] == 3
+    assert result['season_score_file_sha256'] == source['sha256']
+    assert result['snapshot_sha256'] == snapshot['snapshot_sha256']
+    source['available_at_utc'] = '2026-11-27T19:00:00Z'
+    score_manifest.write_text(json.dumps(source))
+    with pytest.raises(ValueError, match='SCORE_SOURCE_AFTER_CUTOFF'):
+        oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model', score_manifest)
 
 SCHEMA = """
 CREATE TABLE nfl_schedule (game_id TEXT, season INTEGER, game_type TEXT, week INTEGER, gameday TEXT, gametime TEXT,

@@ -21,10 +21,10 @@ from importlib import metadata
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-LOCK_PATH = Path(os.environ.get('LP_RUNTIME_LOCK', REPO_ROOT / 'backend' / 'requirements-runtime.lock'))
-PYTHON_VERSION_FILE = Path(os.environ.get('LP_PYTHON_VERSION_FILE', REPO_ROOT / '.python-version'))
+LOCK_PATH = REPO_ROOT / 'backend' / 'requirements-runtime.lock'
+PYTHON_VERSION_FILE = REPO_ROOT / '.python-version'
 PIN = re.compile(r'^([A-Za-z0-9_.-]+)==([^\s\\]+)')
-UNSAFE_ENV = ('PYTHONPATH', 'PYTHONHOME')
+UNSAFE_ENV = ('PYTHONPATH', 'PYTHONHOME', 'LP_RUNTIME_LOCK', 'LP_PYTHON_VERSION_FILE')
 
 
 class RuntimeMismatch(RuntimeError):
@@ -144,14 +144,19 @@ def engine_commit(root: Path) -> str:
     return result.stdout.strip()
 
 
-def provenance(described: dict, *, engine_root: Path, model_commits: dict[str, str], inputs: dict) -> dict:
+def provenance(described: dict, *, model_commits: dict[str, str], inputs: dict,
+               engine_root: Path | None = None, verified_engine_commit: str | None = None) -> dict:
     """The mandatory provenance block for a simulation manifest."""
+    if (engine_root is None) == (verified_engine_commit is None):
+        raise ValueError('provide exactly one engine root or previously verified engine commit')
+    if verified_engine_commit is not None and not re.fullmatch(r'[0-9a-f]{40}', verified_engine_commit):
+        raise ValueError('invalid verified engine commit')
     lock = LOCK_PATH.relative_to(REPO_ROOT) if LOCK_PATH.is_relative_to(REPO_ROOT) else LOCK_PATH
     return {'python_version': described['python_version'], 'python_executable': described['python_executable'],
             'python_prefix': described['prefix'], 'dependency_lock': str(lock),
             'dependency_lock_sha256': lock_sha256(),
             'dependency_versions': {k: v['version'] for k, v in described['packages'].items()},
-            'engine_commit': engine_commit(engine_root), 'model_commits': model_commits, 'input_sha256': inputs}
+            'engine_commit': verified_engine_commit if verified_engine_commit is not None else engine_commit(engine_root), 'model_commits': model_commits, 'input_sha256': inputs}
 
 
 if __name__ == '__main__':
