@@ -478,6 +478,45 @@ def player_lines(drives, kickoff_events=()):
     return out
 
 
+def statistical_availability(drives, kickoff_events, attribution):
+    """Describe evidence coverage without converting missing observations to zero."""
+    plays = [p for d in drives for p in d['plays']
+             if not (p['outcome'].get('penalty_enforcement') is not None
+                     and not p['outcome']['penalty_enforcement'].get('play_counts', False))]
+    scrimmage = [p for p in plays if p['event_type'] in SCRIMMAGE_EVENTS]
+    completions = [p for p in scrimmage if p['event_type'] == 'pass_complete']
+    def coverage(observed, eligible):
+        return {'status': ('observed' if eligible and observed == eligible else
+                           'partial' if observed else 'unavailable'),
+                'observed_plays': observed, 'eligible_plays': eligible}
+    facts = sum('stat_facts' in p['participants'] for p in scrimmage)
+    depth = sum(p['participants'].get('catch_depth_yards') is not None for p in completions)
+    return {
+        'schema_version': 1,
+        'player_attribution': attribution,
+        'player': {
+            'participation.offensive_snaps': coverage(facts, len(scrimmage)),
+            'participation.defensive_snaps': coverage(facts, len(scrimmage)),
+            'receiving.completed_air_yds': coverage(depth, len(completions)),
+            'receiving.yac': coverage(depth, len(completions)),
+            'rushing.yards_after_contact': {'status': 'unavailable'},
+            'receiving.intended_air_yds': {'status': 'unavailable'},
+            'defense.pressures': {'status': 'unavailable'},
+            'defense.qb_hits': {'status': 'unavailable'},
+            'defense.tackles_for_loss': {'status': 'unavailable'},
+            'participation.special_teams_snaps': {'status': 'unverified'},
+            'defense.kick_blocks': {'status': 'unverified'},
+            'defense.tackles': {'status': 'unverified'},
+            'defense.sacks': {'status': 'unverified'},
+            'defense.interceptions': {'status': 'unverified'},
+        },
+        'team': {
+            'sacks': {'status': 'observed'},
+            'defensive_interceptions': {'status': 'observed'},
+        },
+    }
+
+
 def compute(drives, points, kickoff_events=()):
     """The game's stat block: team lines, player lines, and the label that says what the player lines are."""
     players = player_lines(drives, kickoff_events)
@@ -504,6 +543,7 @@ def compute(drives, points, kickoff_events=()):
         'team': team_lines,
         'player': players,
         'player_attribution': attribution,
+        'statistical_availability': statistical_availability(drives, kickoff_events, attribution),
         'player_note': note,
     }
 
