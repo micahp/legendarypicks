@@ -320,6 +320,9 @@ def player_lines(drives, kickoff_events=()):
                 r['yds'] += _credited(play, _player_yards(play, 'rushing_yards', yards))
                 r['td'] += int(ev == 'run' and td and not out.get('return_touchdown'))
                 r['long'] = max(r.get('long', float('-inf')), _credited(play, _player_yards(play, 'rushing_yards', yards)))
+                if part.get('first_contact_depth_yards') is not None:
+                    r['yards_after_contact'] += _credited(play, _player_yards(play, 'rushing_yards', yards)) - math.floor(part['first_contact_depth_yards'] + .5)
+                    r['contact_observed_attempts'] += 1
             if ev == 'fumble_lost':
                 role = 'rusher' if part.get('rusher_id') else 'passer'
                 fumbler = part.get(f'{role}_id')
@@ -491,6 +494,10 @@ def statistical_availability(drives, kickoff_events, attribution):
                 'observed_plays': observed, 'eligible_plays': eligible}
     facts = sum('stat_facts' in p['participants'] for p in scrimmage)
     depth = sum(p['participants'].get('catch_depth_yards') is not None for p in completions)
+    rushes = [p for p in scrimmage if p['event_type'] == 'run' or (p['event_type'] == 'fumble_lost' and p['participants'].get('rusher_id'))]
+    contact = sum(p['participants'].get('first_contact_depth_yards') is not None for p in rushes)
+    sacks = [p for p in scrimmage if p['event_type'] == 'sack']
+    interceptions = [p for p in scrimmage if p['event_type'] == 'interception']
     return {
         'schema_version': 1,
         'player_attribution': attribution,
@@ -499,16 +506,24 @@ def statistical_availability(drives, kickoff_events, attribution):
             'participation.defensive_snaps': coverage(facts, len(scrimmage)),
             'receiving.completed_air_yds': coverage(depth, len(completions)),
             'receiving.yac': coverage(depth, len(completions)),
-            'rushing.yards_after_contact': {'status': 'unavailable'},
-            'receiving.intended_air_yds': {'status': 'unavailable'},
+            'rushing.yards_after_contact': coverage(contact, len(rushes)),
+            'rushing.long': coverage(sum(bool(p['participants'].get('rusher_id')) for p in rushes), len(rushes)),
+            'receiving.long': coverage(sum(bool(p['participants'].get('receiver_id')) for p in completions), len(completions)),
+            'passing.long': coverage(sum(bool(p['participants'].get('passer_id')) for p in completions), len(completions)),
+            'diagnostics.broken_tackles': coverage(facts, len(scrimmage)),
+            'diagnostics.block_engagements': coverage(facts, len(scrimmage)),
+            'diagnostics.block_sheds': coverage(facts, len(scrimmage)),
+            'defense.forced_fumbles': coverage(facts, len(scrimmage)),
+            'defense.pass_deflections': coverage(facts, len(scrimmage)),
             'defense.pressures': {'status': 'unavailable'},
             'defense.qb_hits': {'status': 'unavailable'},
             'defense.tackles_for_loss': {'status': 'unavailable'},
             'participation.special_teams_snaps': {'status': 'unverified'},
             'defense.kick_blocks': {'status': 'unverified'},
             'defense.tackles': {'status': 'unverified'},
-            'defense.sacks': {'status': 'unverified'},
-            'defense.interceptions': {'status': 'unverified'},
+            'defense.sacks': coverage(sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
+            'defense.sack_yds': coverage(sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
+            'defense.interceptions': coverage(sum(bool(p['participants'].get('interceptor_id')) for p in interceptions), len(interceptions)),
         },
         'team': {
             'sacks': {'status': 'observed'},
