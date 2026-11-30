@@ -1,5 +1,29 @@
 # V1 Complete: football execution design
 
+## Binding product direction — 2026-11-29: Madden-style football, not an NFL replica
+
+The owner clarifies that our objective is a Madden-style football game engine with an autonomous/headless controller for predictive simulations. NFL statistical realism and tracking are guides to design choices, not requirements to match physical-time distributions or individual paths. The retro Madden game is the primary gameplay reference; modern Madden is additional design prior art. A deliberately accelerated or simplified mechanic may be preferable even if it increases raw distance from NFL measurements. Earlier wording requiring NFL distribution equivalence or measured biomechanics before gameplay acceptance is superseded. Preserve rules and internal accounting for the chosen ruleset, causal information boundaries, deterministic replay, rating differentiation, and meaningful opportunities for offense and defense. Prediction remains a separate held-out evaluation for LP, not a demand that the playable engine imitate the NFL.
+
+Distinguish three clocks: (1) wall-clock execution/rendering, which can be accelerated without changing outcomes; (2) live gameplay time, where movement, decisions, route development, contact, action and ball flight may be intentionally compressed; (3) football game/play-clock accounting, where dead-ball runoff, quarter length, stoppages and explicit live-time mapping determine snap count and drive pace. Never conflate them. LP alone owns authoritative game-clock accounting; do not double-apply runoff or scale timeouts, penalties or restarts blindly. Headless and playable modes share mechanics at a given named pace profile. Animation cannot secretly change outcomes. No universal acceleration multiplier or final quarter length has yet been selected.
+
+### Design and comparison protocol
+
+First measure a fixed Madden edition/platform/mode/settings panel (retro reference, neutral CPU-vs-CPU, practice and controlled input tests where possible). Record snap-to-release, route break and arrival times, pressure arrival, engagement duration, throw/flight time, receiver and defender access windows, play duration, game-clock debit and snaps/drive/game. Distinguish game ticks, displayed game clock and wall time. Record any inability to obtain emulator evidence; do not claim EA internals from product docs. Compare to frozen Gridiron controls 3518c222 (timed), 60f45ae9 (instant), 6a44ee7d (restored guard), 0fb22006 (physical action) and 1cb375c6 (legacy game pin). NFL distributions supply context and guide design tradeoffs; do not minimize NFL distribution error as the sole objective.
+
+Evaluate a minimal common game-speed baseline first: unchanged mechanics with fast headless execution; then common live-time compression versus selective compression. Jointly evaluate QB decision/preparation and pocket movement, route progress, rush/coverage reaction, blocking/shed windows, ball flight and acquisition. Preserve causal order and meaningful contest opportunities. Use coupled timing measurements (release minus pressure-arrival, release minus route-ready, defender arrival minus ball arrival) rather than requiring a particular completion percentage. Try between-play/game-clock compensation independently before changing the live game. Any selective speed changes require an explicit design rationale and coupled counterfactual, not isolated rating multipliers or catch probability patches. A faster gameplay clock is not a larger integration timestep. If a common time mapping suffices, do not add per-role knobs.
+
+Accept capability using controlled positive and negative cases; accept contested execution by legality, ownership, causal ordering and reconciliation, not favorable outcomes. Gameplay acceptance is responsiveness, readable football, meaningful offensive/defensive counterplay, differentiated ratings and chosen pace/balance versus Madden controls. Statistical reference checks characterize costs/tradeoffs and guide the compensation policy; no mandatory raw NFL equivalence margin for gameplay. Keep all outcomes in the denominator. Separately test game pace, snap/drive counts, clock management, boxscores and held-out LP predictive scores. Do not use actual historical outcomes as inputs or impose output quotas. Stop added complexity when simpler mechanics provide comparable gameplay and predictive evidence.
+
+### Prior art
+
+- [EA Madden NFL 19 settings guide](https://www.ea.com/able/resources/madden-nfl/madden-nfl-19/ps4/guides) documents distinct game speed, quarter length, accelerated clock and minimum play-clock options.
+- [EA Madden NFL 23 game options](https://www.ea.com/able/resources/madden-nfl/madden-nfl-23/pc/game-options) documents separate quarter length, accelerated clock and player speed parity controls.
+- [EA Madden NFL 26 gameplay deep dive](https://www.ea.com/games/madden-nfl/madden-nfl-26/news/madden-26-gridiron-notes-gameplay-deep-dive) describes responsiveness, faster movement, QB processing ratings and animation transitions. These are documented game-design techniques, not evidence of the exact retro implementation or a selected speed factor.
+- Existing retro Madden research and QB prior-art references remain useful. Use the simpler game abstractions before pursuing anatomical fidelity. Tracking-based reference extractors are optional design diagnostics, not a blocker to controlled gameplay research.
+
+No change to the frozen V1 Complete engine pin 1cb375c6 or the isolated exact-placement research pin 0fb22006. No new timing values adopted by this decision; first compare and choose a pace/compensation strategy.
+
+
 Starting point: `research/slc-v1-pure-2026-11-21` at `8a99925f`. This document defines acceptance gates, not completed features. V1 Complete has a distinct identity from V1 Pure and from participation/RNG V2 and semantic strength V2.
 
 ## Status and objective — 2026-11-26

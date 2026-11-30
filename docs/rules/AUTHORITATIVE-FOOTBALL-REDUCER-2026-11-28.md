@@ -1,5 +1,7 @@
 # Authoritative football state and reducer contract (research) — 2026-11-28
 
+> **2026-11-29 owner clarification (takes precedence):** Read [binding Madden-style product direction](../research/V1-COMPLETE-DESIGN.md). NFL tracking and statistical realism guide gameplay design; raw NFL timing/distribution equivalence is not required. Choose acceleration and compensations versus Madden, retaining causal rules, balance and accounting. Earlier realism requirements are subordinate to this direction. Existing research and controls remain evidence, not mandatory numerical targets.
+
 This is the migration design for the existing LP reducer, not a new independent simulation engine. Read the 2026 rule reference and Gridiron spatial-facts counterpart. The previous engine pin and CEG v2 integer wire remain frozen.
 
 ## State and ownership

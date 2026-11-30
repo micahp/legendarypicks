@@ -1,5 +1,9 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## HIGHEST PRIORITY — MADDEN-STYLE GAMEPLAY AND PACE (2026-11-29)
+
+The owner corrected the product direction: build a Madden-style football game engine, not a real-time NFL replica. Use NFL statistical realism and tracking as design guides, not mandatory raw distribution targets. Choose gameplay acceleration and compensating mechanics jointly versus a measured Madden reference; distinguish wall time, live gameplay time and legal game-clock accounting. Preserve causal outcomes, meaningful counterplay, rating differences, rules and reconciliation. Controlled capability and contested execution are outcome-neutral. Held-out forecasting is a separate LP goal. Read the binding product direction in [V1 Complete design](docs/research/V1-COMPLETE-DESIGN.md); it supersedes earlier mandatory NFL equivalence language and anatomical-fidelity requirements. No new role expansion or production repin. Do not blindly tune individual mechanisms to real statistics.
+
 These are the rules, short. Each comes from a real incident; the incident, the measurements and
 the examples are in [docs/AGENTS-REFERENCE.md](docs/AGENTS-REFERENCE.md) (the full previous text,
 section numbers unchanged). Read the matching section there when a rule touches your task.
