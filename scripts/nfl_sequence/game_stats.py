@@ -498,6 +498,18 @@ def statistical_availability(drives, kickoff_events, attribution):
     contact = sum(p['participants'].get('first_contact_depth_yards') is not None for p in rushes)
     sacks = [p for p in scrimmage if p['event_type'] == 'sack']
     interceptions = [p for p in scrimmage if p['event_type'] == 'interception']
+    special = [p['participants'] for p in plays
+               if p['outcome'].get('punt') or p['outcome'].get('punt_attempt')
+               or p['outcome'].get('field_goal_attempt')]
+    special.extend(e.get('participants') or {} for e in kickoff_events)
+    tries = [(d.get('points_scored_on_drive') or {}).get('try') for d in drives]
+    tries.extend(e.get('try') for e in kickoff_events)
+    special.extend(t.get('stat_participants') or {} for t in tries
+                   if isinstance(t, dict) and t.get('kind') == 'extra_point')
+    def lineup_observed(part, key):
+        return len({f['player_id'] for f in part.get('stat_facts', ())
+                    if f['category'] == 'participation' and f['key'] == key}) == 22
+    special_count = sum(lineup_observed(p, 'special_teams_snaps') for p in special)
     return {
         'schema_version': 1,
         'player_attribution': attribution,
@@ -518,9 +530,11 @@ def statistical_availability(drives, kickoff_events, attribution):
             'defense.pressures': {'status': 'unavailable'},
             'defense.qb_hits': {'status': 'unavailable'},
             'defense.tackles_for_loss': {'status': 'unavailable'},
-            'participation.special_teams_snaps': {'status': 'unverified'},
+            'participation.special_teams_snaps': coverage(special_count, len(special)),
             'defense.kick_blocks': {'status': 'unverified'},
             'defense.tackles': {'status': 'unverified'},
+            'defense.solo_tackles': {'status': 'unverified'},
+            'defense.assisted_tackles': {'status': 'unverified'},
             'defense.sacks': coverage(sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
             'defense.sack_yds': coverage(sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
             'defense.interceptions': coverage(sum(bool(p['participants'].get('interceptor_id')) for p in interceptions), len(interceptions)),
