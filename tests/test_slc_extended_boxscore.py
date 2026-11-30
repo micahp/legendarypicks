@@ -54,3 +54,29 @@ def test_kickoff_participation():
                                               'category': 'participation',
                                               'key': 'special_teams_snaps', 'value': 1}]}}
     assert game_stats.player_lines([], [event])[0]['participation']['special_teams_snaps'] == 1
+
+
+def test_completed_air_yards_and_yac():
+    p = play('pass_complete', 12, passer_id='qb', receiver_id='wr', catch_depth_yards=5)
+    rows = {r['player_id']: r for r in game_stats.player_lines([drive(p)])}
+    receiving = rows['wr']['receiving']
+    assert receiving['completed_air_yds'] == 5
+    assert receiving['yac'] == 7
+    assert receiving['completed_air_yds'] + receiving['yac'] == receiving['yds']
+
+
+def test_special_teams_coverage_requires_full_lineup():
+    facts = [{'player_id': str(i), 'role': str(i), 'category': 'participation',
+              'key': 'special_teams_snaps', 'value': 1} for i in range(22)]
+    events = [{'participants': {'stat_facts': facts}}, {'participants': {}}]
+    result = game_stats.statistical_availability([], events, 'autonomous_execution')
+    assert result['player']['participation.special_teams_snaps'] == {
+        'status': 'partial', 'observed_plays': 1, 'eligible_plays': 2}
+
+
+def test_individual_kick_block():
+    p = play('punt', 0, stat_actor_0_side='B', stat_facts=[
+        {'player_id': 'd', 'role': 'stat_actor_0', 'category': 'defense',
+         'key': 'kick_blocks', 'value': 1}])
+    rows = game_stats.player_lines([drive(p)])
+    assert rows[0]['defense']['kick_blocks'] == 1
