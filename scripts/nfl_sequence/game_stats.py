@@ -8,14 +8,17 @@ Yards credited on a touchdown are capped at the distance to the goal line in the
 the observed play, not the simulated spot, and a line that said otherwise would contradict the field.
 """
 from collections import defaultdict
+import math
 
 QUARTER_LENGTH = 900
 ATTRIBUTION = 'sampled_observed_play'
 SCRIMMAGE_EVENTS = ('run', 'pass_complete', 'pass_incomplete', 'sack', 'interception', 'fumble_lost')
 
 
-def _elapsed(quarter, clock):
+def _elapsed(quarter, clock, exact=False):
     """Game seconds elapsed at (quarter, clock)."""
+    if exact and quarter==5:
+        return 4*QUARTER_LENGTH+600-clock
     return (quarter - 1) * QUARTER_LENGTH + (QUARTER_LENGTH - clock)
 
 
@@ -45,8 +48,9 @@ def team_stats(drives, points, kickoff_events=()):
         fg_attempt_recorded = False
         fg_result_recorded = False
         t['drives'] += 1
-        end = _elapsed(d['end_quarter'], d['end_clock'])
-        t['possession_seconds'] += end - _elapsed(d['quarter_start'], d['clock_start'])
+        exact=bool(d['plays'] and d['plays'][0]['outcome'].get('lifecycle_clock'))
+        end = _elapsed(d['end_quarter'], d['end_clock'],exact)
+        t['possession_seconds'] += end - _elapsed(d['quarter_start'], d['clock_start'],exact)
         for play in d['plays']:
             ev, out, part = play['event_type'], play['outcome'], play['participants']
             enforcement = out.get('penalty_enforcement')
@@ -100,16 +104,20 @@ def team_stats(drives, points, kickoff_events=()):
                     if lost_team != play['state_before']['offense_team']:
                         team(lost_team)['turnovers'] += 1
                 recovery_team = out.get('fumble_recovery_team')
-                if recovery_team not in points:
-                    recovery_team = (play['state_before']['defense_team'] if out.get('turnover')
-                                     else play['state_before']['offense_team'])
-                recovered = team(recovery_team)
-                recovered['fumble_recoveries'] += 1
-                fumble_return_yards = out.get('fumble_return_yards')
-                if fumble_return_yards is None and out.get('turnover'):
-                    fumble_return_yards = out.get('return_yards')
-                if fumble_return_yards is not None:
-                    recovered['fumble_return_yards'] += int(fumble_return_yards)
+                # A boundary award is not a player/team recovery. Do not infer
+                # a phantom recovery from possession or a fourth-down turnover.
+                loose_boundary=(play.get('autonomous_execution') or {}).get('ceg_event',{}).get('contract')=='ceg-play-4-loose-fumble'
+                if not loose_boundary:
+                    if recovery_team not in points:
+                        recovery_team = (play['state_before']['defense_team'] if out.get('turnover')
+                                         else play['state_before']['offense_team'])
+                    recovered = team(recovery_team)
+                    recovered['fumble_recoveries'] += 1
+                    fumble_return_yards = out.get('fumble_return_yards')
+                    if fumble_return_yards is None and out.get('turnover'):
+                        fumble_return_yards = out.get('return_yards')
+                    if fumble_return_yards is not None:
+                        recovered['fumble_return_yards'] += int(fumble_return_yards)
             # Regular punts set `punt`; `punt_attempt` is only present on some
             # special-team outcomes (notably blocked kicks). Count either flag
             # once so ordinary punts are not omitted from the team boxscore.
@@ -195,6 +203,11 @@ def team_stats(drives, points, kickoff_events=()):
             if scorer is None:
                 raise ValueError('kickoff safety is missing its scoring team')
             team(scorer)['safeties'] += 1
+        if event.get('lifecycle_clock') and isinstance(event.get('try'),dict):
+            tr=event['try']; line=team(event['scoring_team'])
+            prefix='extra_point' if tr['kind']=='extra_point' else 'two_point'
+            line[prefix+'_att']+=1
+            line[prefix+'_made']+=int(tr['made'])
         flags = event.get('flags') or {}
         if flags.get('fumble'):
             fumbler_team = (event.get('participants') or {}).get('fumbler_side')
@@ -217,6 +230,15 @@ def team_stats(drives, points, kickoff_events=()):
 
 def _credited(play, yards):
     """Credit only the distance the ball can legally travel before becoming dead at either goal line."""
+    if play['outcome'].get('lifecycle_clock'):
+        # Exact legal geometry and integer statistical endpoints are distinct.
+        y=play['state_before']['yardline_100']
+        projected=max(1,min(99,math.floor(y+.5)))
+        if play['outcome']['touchdown'] and not play['outcome'].get('return_touchdown'):
+            return min(yards,projected)
+        if play['outcome'].get('safety'):
+            return max(yards,projected-100)
+        return yards
     if play['outcome']['touchdown']:
         return min(yards, play['state_before']['yardline_100'])
     if play['outcome'].get('safety'):
@@ -381,8 +403,10 @@ def player_lines(drives, kickoff_events=()):
             r['kickoff_returns'] += 1
             r['kickoff_return_yds'] += int(event.get('return_yards') or 0)
             r['td'] += int(event.get('terminal') == 'touchdown')
-    for drive in drives:
-        scoring = drive.get('points_scored_on_drive') or {}
+    conversions=[(drive.get('points_scored_on_drive') or {}) for drive in drives]
+    conversions.extend({'try':event['try']} for event in kickoff_events
+                       if event.get('lifecycle_clock') and isinstance(event.get('try'),dict))
+    for scoring in conversions:
         try_result = scoring.get('try')
         if not isinstance(try_result, dict):
             continue

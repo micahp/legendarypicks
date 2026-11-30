@@ -1,5 +1,9 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## HIGHEST PRIORITY — MADDEN-STYLE GAMEPLAY AND PACE (2026-11-29)
+
+The owner corrected the product direction: build a Madden-style football game engine, not a real-time NFL replica. Use NFL statistical realism and tracking as design guides, not mandatory raw distribution targets. No new acceleration mechanism. Follow the [current simulation roadmap and focused headless protocol](https://github.com/micahp/gridiron-physics/blob/78db6f59/ROADMAP.md): one failing actual-engine play and a few matched controls, compare trajectory/contact/decision evidence before widening; distinguish wall time, live gameplay time and legal game-clock accounting. Preserve causal outcomes, meaningful counterplay, rating differences, rules and reconciliation. Controlled capability and contested execution are outcome-neutral. Held-out forecasting is a separate LP goal. Read the binding product direction in [V1 Complete design](docs/research/V1-COMPLETE-DESIGN.md); it supersedes earlier mandatory NFL equivalence language and anatomical-fidelity requirements. No new role expansion or production repin. Do not blindly tune individual mechanisms to real statistics.
+
 These are the rules, short. Each comes from a real incident; the incident, the measurements and
 the examples are in [docs/AGENTS-REFERENCE.md](docs/AGENTS-REFERENCE.md) (the full previous text,
 section numbers unchanged). Read the matching section there when a rule touches your task.
@@ -7,6 +11,16 @@ section numbers unchanged). Read the matching section there when a rule touches 
 **Guiding principle.** Before trusting a result, define what "correct and complete" requires, then
 verify against ground truth: the whole population, the real data, an independent source. Assume a
 gap remains until you have measured it.
+
+## 2026-11-29 research engine and evaluation decision
+
+Gridiron research reference is [0fb22006](https://github.com/micahp/gridiron-physics/commit/0fb220068564f9397a96ea330df5d5eb43b6624f), with the outcome-neutral [evaluation methodology](https://github.com/micahp/gridiron-physics/blob/799b0fc88674d963f28e0e285cb4840588c05531/docs/research/FOOTBALL-EVALUATION-METHODOLOGY-2026-11-29.md) and [QB prior-art index](https://github.com/micahp/gridiron-physics/blob/ff245a4a38a03e7ece1131b97d638dba4422212d/docs/research/FOOTBALL-QB-PRIOR-ART-2026-11-29.md). The opt-in exact-placement research pin advances from 9044efc1 to 0fb22006; the ordinary V1 Complete engine stays 1cb375c6. This is an experimental reference update, not gameplay approval. The exact game-facing bridge still uses ordinary split play and rejects research playbook calls: the unified QB action is NOT active in this full-game adapter. The candidate has known split rushing defects and unvalidated passing distributions. Preserve the older exact reference for comparison; run actual bridge/reducer and full-game checks before advancing any production pin.
+
+Tracking is evaluation-only evidence for conditional distributions, feasible movement and interactions, never a target historical path or a forced outcome. A legally resolved incompletion, sack, interception or negative run is a successful execution. Do not require a catch/positive-yardage quota or a chosen completion percentage; separate action capability, structural/causal correctness, statistical realism and held-out forecast skill. Use prior art and existing research before changing any mechanism; document hypothesis, source, baseline, metrics, practical margin and stopping rule.
+
+## FOOTBALL STATE AND SPATIAL FACTS — 2026-11-28 research migration
+
+Read the [state and spatial-facts contract](docs/rules/AUTHORITATIVE-FOOTBALL-REDUCER-2026-11-28.md) before changing play geometry, officiating or game-state transitions. Detect physical facts in shared sensors; derive legal rulings from ordered facts and rule context; LP alone reduces authoritative next state. Exact legal ball placement and distance to gain are not integer statistics or sampler buckets. Do not fix a legal fractional position by rounding or bypassing a checker, infer a score from a rounded endpoint, use referee truth as an AI input, or add per-play special-case geometry when an existing shared primitive can express the fact. This is an incremental migration, not evidence that the full lifecycle or cross-repo precision wire is complete. Keep legacy contracts and comparison baselines intact; no running package repin, deployment or full-game validity claim without end-to-end evidence.
 
 ## LATEST E1 VIEWER + OOB DECISION — 2026-10-24 (takes precedence)
 

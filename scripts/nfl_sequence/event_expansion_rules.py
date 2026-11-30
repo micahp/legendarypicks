@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 
 import ceg_contract as contract
 import ceg_contract_v3 as contract_v3
+import ceg_contract_v4 as contract_v4
 import game_state
 import penalty_enforcement
 import reducer
@@ -51,21 +52,16 @@ def _down_state(state, possession=None):
         raise UnsupportedEventTransition('penalty_state_invalid:' + str(exc)) from exc
 
 
-def _state_from_down_state(before, result):
-    if result.possession == before['offense']:
-        offense, defense = before['offense'], before['defense']
-    elif result.possession == before['defense']:
-        offense, defense = before['defense'], before['offense']
-    else:
-        raise UnsupportedEventTransition('penalty_transition_changed_to_unknown_team')
-    yardline, to_go = result.yardline_100, result.to_go
-    if not float(yardline).is_integer() or not float(to_go).is_integer():
-        raise UnsupportedEventTransition('fractional_penalty_state_not_supported_by_integer_game_state')
-    return {'offense': offense, 'defense': defense, 'down': result.down,
-            'togo': int(to_go), 'yl': int(yardline)}
+def _state_from_down_state(before, result, *, exact_placement=False):
+    try:
+        legal = reducer.enforced_possession(reducer.PossessionState.from_mapping(before), result)
+        return legal.as_mapping() if exact_placement else legal.legacy_mapping()
+    except ValueError as exc:
+        raise UnsupportedEventTransition(str(exc)) from exc
 
 
-def _apply_penalty(before, after, play, switches):
+
+def _apply_penalty(before, after, play, switches, *, exact_placement=False):
     penalty = play.penalty
     if penalty is None:
         return after, None, True
@@ -111,7 +107,7 @@ def _apply_penalty(before, after, play, switches):
                                   'foul_spot': foul.foul_spot,
                                   'offender_id': foul.player.stat_player_id}
                                  for foul, _ in classifications]}
-        return _state_from_down_state(before, state), enforcement, False
+        return _state_from_down_state(before, state, exact_placement=exact_placement), enforcement, False
 
     if penalty.disposition == 'accepted' and len(penalty.fouls) != 1:
         raise UnsupportedEventTransition('multiple_accepted_fouls_need_shared_ceg_play_2_rules')
@@ -163,14 +159,14 @@ def _apply_penalty(before, after, play, switches):
         enforcement_record['play_counts'] = False
         return None, enforcement_record, False
     if terminal_play and enforcement.accepted and not enforcement.play_counts:
-        return _state_from_down_state(before, enforcement.state), enforcement_record, False
+        return _state_from_down_state(before, enforcement.state, exact_placement=exact_placement), enforcement_record, False
     return (after if terminal_play and not enforcement.accepted else
             None if terminal_play and enforcement.play_counts else
-            _state_from_down_state(before, enforcement.state),
-            enforcement_record, True)
+            _state_from_down_state(before, enforcement.state, exact_placement=exact_placement),
+            enforcement_record, enforcement.play_counts if exact_placement else True)
 
 
-def _defensive_recovery(before, play):
+def _defensive_recovery(before, play, *, exact=None):
     possession = play.possession
     if possession is None or possession.team != 'defense':
         raise UnsupportedEventTransition('defensive_return_requires_defense_possession')
@@ -219,7 +215,7 @@ def _defensive_recovery(before, play):
     if possession.touchback:
         if dead_spot != 0 or play.scoring is not None:
             raise UnsupportedEventTransition('defensive_touchback_fact_disagrees_with_dead_ball')
-        restart = possession.next_yardline_100
+        restart = exact.legal_restart_yardline_100 if exact is not None else possession.next_yardline_100
         after = {'offense': before['defense'], 'defense': before['offense'], 'down': 1,
                  'togo': min(10, restart), 'yl': restart}
         flags['touchback'] = True
@@ -231,7 +227,7 @@ def _defensive_recovery(before, play):
         return AppliedEvent(None, 'safety', flags, before['offense'])
     if play.scoring is not None:
         raise UnsupportedEventTransition('nonterminal_defensive_return_has_scoring_fact')
-    receiving_spot = 100 - dead_spot
+    receiving_spot = 100 - (exact.legal_dead_ball_yardline_100 if exact is not None else dead_spot)
     after = {'offense': before['defense'], 'defense': before['offense'], 'down': 1,
              'togo': min(10, receiving_spot), 'yl': receiving_spot}
     return AppliedEvent(after, 'turnover', flags)
@@ -244,8 +240,16 @@ def _apply_base_play(state, play, yards_override=None):
     if event == 'field_goal_attempt':
         return None, 'field_goal_attempt', {'field_goal_attempt': True}
     try:
-        after, terminal, flags = reducer.apply_play(
-            state, event, play.yards_gained if yards_override is None else yards_override)
+        if isinstance(play, contract_v4.ExactScrimmageV4):
+            if yards_override is not None:
+                raise ValueError('exact_scrimmage_cannot_use_statistical_override')
+            legal, terminal, flags = reducer.reduce_scrimmage_ruling(
+                reducer.PossessionState.from_mapping(state), play.legal_ruling)
+            after = legal.as_mapping() if legal is not None else None
+            flags['first_down'] = bool(after is not None and terminal is None and after['down'] == 1)
+        else:
+            after, terminal, flags = reducer.apply_play(
+                state, event, play.yards_gained if yards_override is None else yards_override)
     except (AssertionError, ValueError) as exc:
         raise UnsupportedEventTransition('base_event_reducer_rejected:' + str(exc)) from exc
     if play.scoring is not None:
@@ -272,11 +276,22 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
     """
     if not isinstance(switches, EventExpansionSwitches):
         raise ValueError('event expansion switches must be typed')
-    contract.validate_v2(state, play)
+    if isinstance(play,contract_v4.LooseFumbleV4):
+        return apply_loose_fumble(state,play,switches)
+    extended = play if isinstance(play, contract_v4.ExactExtendedV4) else None
+    exact = isinstance(play, contract_v4.ExactScrimmageV4)
+    if extended is not None:
+        play = contract_v4.validate_extended(state, extended)
+        if isinstance(play, contract_v3.GeneratedPlayV3):
+            raise UnsupportedEventTransition('exact_extended_v3_requires_v3_adapter')
+    elif exact:
+        contract_v4.validate(state, play)
+    else:
+        contract.validate_v2(state, play)
     if play.event in ('punt', 'field_goal_attempt', 'kickoff'):
         raise UnsupportedEventTransition('kick_transition_not_integrated_in_scrimmage_adapter')
     if play.event == 'no_play':
-        after, enforcement, _ = _apply_penalty(state, state, play, switches)
+        after, enforcement, _ = _apply_penalty(state, state, play, switches, exact_placement=exact)
         foul_index = 0
         foul = play.penalty.fouls[foul_index]
         flags = {'no_play': True, 'snap_occurred': False, 'penalty': True,
@@ -313,17 +328,28 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
             _require_switch(switches, 'fumble_returns')
 
     if play.event == 'interception' or (play.fumble and play.possession.team == 'defense'):
-        result = _defensive_recovery(state, play)
+        result = _defensive_recovery(state, play, exact=extended)
     elif play.fumble and play.possession.team == 'offense':
         dead_spot = _int_spot(play.possession.dead_ball_yardline_100, 'offense_fumble_dead_ball_spot')
-        net_yards = state['yl'] - dead_spot
-        after, terminal, flags = _apply_base_play(state, play, yards_override=net_yards)
+        if extended is not None:
+            legal_dead = extended.legal_dead_ball_yardline_100
+            kind = play.scoring.kind if play.scoring is not None else 'down'
+            legal, terminal, flags = reducer.reduce_scrimmage_ruling(
+                reducer.PossessionState.from_mapping(state), reducer.ScrimmageRuling(legal_dead, kind))
+            after = legal.as_mapping() if legal is not None else None
+            flags['first_down'] = bool(after is not None and terminal is None and after['down']==1)
+            if play.event=='sack':
+                flags['sack']=True
+        else:
+            legal_dead = dead_spot
+            net_yards = state['yl'] - dead_spot
+            after, terminal, flags = _apply_base_play(state, play, yards_override=net_yards)
         if terminal == 'touchdown' and dead_spot != 0:
             raise UnsupportedEventTransition('offensive_fumble_touchdown_spot_mismatch')
         if terminal == 'safety' and dead_spot != 100:
             raise UnsupportedEventTransition('offensive_fumble_safety_spot_mismatch')
         if after is not None:
-            expected_spot = dead_spot if after['offense'] == state['offense'] else 100 - dead_spot
+            expected_spot = legal_dead if after['offense'] == state['offense'] else 100 - legal_dead
             if after['yl'] != expected_spot:
                 raise UnsupportedEventTransition('offense_recovery_spot_disagrees_with_play_yards')
         flags['fumble'] = True
@@ -343,8 +369,12 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
                               state['offense'] if terminal == 'touchdown' else
                               state['defense'] if terminal == 'safety' else None)
 
+    return _apply_result_penalty(state,play,switches,result,exact_placement=exact or extended is not None)
+
+
+def _apply_result_penalty(state,play,switches,result,*,exact_placement=False):
     if play.penalty is not None:
-        after, enforcement, play_counts = _apply_penalty(state, result.state_after, play, switches)
+        after, enforcement, play_counts = _apply_penalty(state, result.state_after, play, switches, exact_placement=exact_placement)
         flags = dict(result.flags)
         foul_index = enforcement.get('selected_foul_index', 0)
         foul = play.penalty.fouls[foul_index]
@@ -384,6 +414,9 @@ def apply_scrimmage_play(state, play, switches=EXPANDED_DEFAULT):
                 flags.pop(name, None)
             flags['turnover_on_downs'] = False
             flags['first_down'] = False
+        if exact_placement and not enforcement.get('play_counts'):
+            flags.update(possession_change=False,turnover_chain=None,fumble_lost_team=None,
+                         fumble_recovery_team=None,fumble_return_yards=None,fumbler_id=None,recoverer_id=None)
         flags.update({
             'penalty': True,
             'penalty_accepted': enforcement['accepted'],
@@ -720,15 +753,15 @@ def _v3_team(role, state):
     raise UnsupportedEventTransition('ceg_play_3_team_role_invalid:' + str(role))
 
 
-def _v3_next_state(state, offense, yardline, label):
-    if type(yardline) is not int or not 1 <= yardline <= 99:
+def _v3_next_state(state, offense, yardline, label, *, exact=False):
+    if (type(yardline) not in ((int,float) if exact else (int,))
+            or not (0 < yardline < 100 if exact else 1 <= yardline <= 99)):
         raise UnsupportedEventTransition(label + '_restart_spot_out_of_bounds_without_score')
     defense = state['defense'] if offense == state['offense'] else state['offense']
-    return {'offense': offense, 'defense': defense, 'down': 1,
-            'togo': min(10, yardline), 'yl': yardline}
+    return reducer.new_series(offense, defense, yardline).as_mapping()
 
 
-def _apply_v3_turnover_chain(state, play, switches):
+def _apply_v3_turnover_chain(state, play, switches, *, exact=None):
     chain = play.turnover_chain
     _require_switch(switches, 'interception_returns' if chain.initial_turnover == 'interception'
                     else 'fumble_returns')
@@ -768,18 +801,19 @@ def _apply_v3_turnover_chain(state, play, switches):
         scorer = _v3_team(chain.scoring_team, state)
         flags.update({'safety': True, 'scoring_team': scorer})
         return AppliedEvent(None, 'safety', flags, scorer)
+    legal_dead = exact.legal_dead_ball_yardline_100 if exact is not None else dead_offense
     return AppliedEvent(_v3_next_state(state, final_offense,
-                                       dead_offense if final_offense == state['offense'] else 100 - dead_offense,
-                                       'turnover_chain'),
+                                       legal_dead if final_offense == state['offense'] else 100 - legal_dead,
+                                       'turnover_chain',exact=exact is not None),
                         'turnover' if final_offense != state['offense'] else None, flags)
 
 
-def _apply_v3_kick(state, play, switches):
+def _apply_v3_kick(state, play, switches, *, exact=None):
     kick = play.kick
     if (kick.kicking_team, kick.receiving_team) != (state['offense'], state['defense']):
         raise UnsupportedEventTransition('kick_v3_team_roles_disagree_with_pre_kick_state')
     kick_spot = _v3_spot(kick.kick_spot, 'kicking_team', 'kick')
-    if kick_spot != state['yl']:
+    if kick_spot != (contract_v4.statistical_spot(state['yl']) if exact is not None else state['yl']):
         raise UnsupportedEventTransition('kick_v3_spot_disagrees_with_pre_kick_state')
     is_punt = kick.kind == 'punt'
     is_field_goal = kick.kind == 'field_goal'
@@ -804,8 +838,8 @@ def _apply_v3_kick(state, play, switches):
     if kick.result == 'missed':
         if not is_field_goal:
             raise UnsupportedEventTransition('non_field_goal_cannot_be_missed')
-        flags['field_goal_restart_yardline_100'] = _v3_spot(
-            kick.receiving_restart_spot, 'receiving_team', 'missed_field_goal_restart')
+        flags['field_goal_restart_yardline_100'] = (exact.legal_restart_yardline_100 if exact is not None else _v3_spot(
+            kick.receiving_restart_spot, 'receiving_team', 'missed_field_goal_restart'))
         return AppliedEvent(None, 'field_goal_attempt', flags)
 
     if kick.result == 'blocked':
@@ -828,14 +862,23 @@ def _apply_v3_kick(state, play, switches):
                           'return_touchdown': facts.scoring_kind == 'touchdown',
                           'scoring_team': scorer})
             return AppliedEvent(None, facts.scoring_kind, flags, scorer)
+        if exact is not None:
+            dead_kicking = exact.legal_dead_ball_yardline_100
         if recovery_team != state['offense']:
             # A blocked kick changes possession without an interception or lost fumble.
             flags['possession_change'] = True
             next_yard = 100 - dead_kicking
-            return AppliedEvent(_v3_next_state(state, recovery_team, next_yard, 'blocked_field_goal'),
+            return AppliedEvent(_v3_next_state(state, recovery_team, next_yard, 'blocked_field_goal',exact=exact is not None),
                                 'turnover', flags)
         # A same-team recovery keeps the down series live and can still turn
         # fourth down over if the carrier does not reach the line to gain.
+        if exact is not None:
+            legal, terminal, legal_flags = reducer.reduce_scrimmage_ruling(
+                reducer.PossessionState.from_mapping(state),reducer.ScrimmageRuling(dead_kicking))
+            changed = terminal == 'turnover_on_downs'
+            flags.update(turnover=changed,turnover_on_downs=changed,possession_change=changed,
+                         first_down=not changed and legal.down==1)
+            return AppliedEvent(legal.as_mapping(),terminal,flags)
         net_yards = state['yl'] - dead_kicking
         next_team = state['offense']
         if net_yards >= state['togo']:
@@ -878,16 +921,18 @@ def _apply_v3_kick(state, play, switches):
     if kick.result in ('out_of_bounds', 'short_of_landing_zone') and kick.kickoff_oob is not None:
         dead = kick.kickoff_oob.restart_spot
         flags['kickoff_out_of_bounds'] = True
-        flags['penalty'] = True
-        flags['penalty_accepted'] = True
+        penalized = kick.kickoff_oob.cause != 'receiving_team_last_touched'
+        flags['penalty'] = penalized
+        flags['penalty_accepted'] = penalized
         flags['kickoff_out_of_bounds_enforcement'] = {
             'cause': kick.kickoff_oob.cause, 'choice': kick.kickoff_oob.choice,
-            'restart_yardline_100': kick.kickoff_oob.restart_spot.yardline_100,
+            'restart_yardline_100': (exact.legal_restart_yardline_100 if exact is not None
+                                      else kick.kickoff_oob.restart_spot.yardline_100),
             'rule_basis': 'NFL Rule 6-2-4'}
     if kick.result == 'touchback':
         dead = kick.receiving_restart_spot
         flags['touchback'] = True
-        expected_restart = 80 if kick.kind in ('punt', 'safety_kick') or kick_spot == 50 else 65
+        expected_restart = contract_v3.touchback_restart_yardline_100(kick)
         if _v3_spot(dead, 'receiving_team', 'touchback_restart') != expected_restart:
             raise UnsupportedEventTransition('kick_v3_touchback_restart_spot_invalid')
         if _v3_spot(kick.dead_ball_spot, 'kicking_team', 'touchback_dead_ball') != 0:
@@ -902,8 +947,7 @@ def _apply_v3_kick(state, play, switches):
                     kick.dead_ball_spot, 'receiving_team', 'muff_touchback_dead_ball') != 100:
                 raise UnsupportedEventTransition('kick_muff_touchback_requires_receiving_end_zone_dead_ball')
             dead = kick.receiving_restart_spot
-            expected_restart = 80 if kick.kind in ('punt', 'safety_kick') else (
-                20 if kick.kick_spot.yardline_100 in (50, 80) else 65)
+            expected_restart = contract_v3.touchback_restart_yardline_100(kick)
             if _v3_spot(dead, 'receiving_team', 'muff_touchback_restart') != expected_restart:
                 raise UnsupportedEventTransition('kick_muff_touchback_restart_spot_invalid')
             flags['touchback'] = True
@@ -914,6 +958,10 @@ def _apply_v3_kick(state, play, switches):
         raise UnsupportedEventTransition('kick_v3_possession_after_required')
     next_offense = _v3_team(final_role, state)
     final_yard = _v3_spot(dead, final_role, 'kick_v3_next_offense')
+    if exact is not None:
+        final_yard = (exact.legal_restart_yardline_100 if exact.legal_restart_yardline_100 is not None else
+                      exact.legal_dead_ball_yardline_100 if final_role=='kicking_team' else
+                      100-exact.legal_dead_ball_yardline_100)
 
     scoring = play.scoring
     if scoring is not None:
@@ -939,6 +987,37 @@ def _apply_v3_kick(state, play, switches):
         return AppliedEvent(None, 'field_goal_attempt', flags)
     flags['possession_change'] = next_offense != state['offense']
     if is_punt:
-        return AppliedEvent(_v3_next_state(state, next_offense, final_yard, 'kick_v3'), 'punt', flags)
-    return AppliedEvent(_v3_next_state(state, next_offense, final_yard, 'kick_v3'),
+        return AppliedEvent(_v3_next_state(state, next_offense, final_yard, 'kick_v3',exact=exact is not None), 'punt', flags)
+    return AppliedEvent(_v3_next_state(state, next_offense, final_yard, 'kick_v3',exact=exact is not None),
                         'turnover' if next_offense != state['offense'] else 'kickoff', flags)
+
+
+def apply_exact_extended(state, play, switches=EXPANDED_DEFAULT):
+    """Validate the statistical shell, then execute exactly one legal reducer path."""
+    if not isinstance(switches, EventExpansionSwitches):
+        raise ValueError('event expansion switches must be typed')
+    base = contract_v4.validate_extended(state,play)
+    if isinstance(base,contract_v3.GeneratedPlayV3):
+        if base.kick is not None:
+            return _apply_v3_kick(state,base,switches,exact=play)
+        result=_apply_v3_turnover_chain(state,base,switches,exact=play)
+        return _apply_result_penalty(state,base,switches,result,exact_placement=True)
+    return apply_scrimmage_play(state,play,switches)
+
+
+def apply_loose_fumble(state,play,switches=EXPANDED_DEFAULT):
+    contract_v4.validate_loose_fumble(state,play)
+    _require_switch(switches,'sack_fumble_transitions' if play.event=='sack' else 'fumble_returns')
+    before=reducer.PossessionState.from_mapping(state)
+    if play.disposition=='touchback':
+        after=reducer.new_series(before.defense,before.offense,play.restart_yardline_100)
+        return AppliedEvent(after.as_mapping(),'turnover',{
+            'fumble':True,'turnover':True,'touchback':True,'possession_change':True,
+            'fumbler_id':play.players.fumbler.stat_player_id,'fumble_lost_team':before.offense})
+    after,terminal,flags=reducer.reduce_scrimmage_ruling(before,play.legal_ruling)
+    flags.update(fumble=True,fumbler_id=play.players.fumbler.stat_player_id,
+                 first_down=bool(after and terminal is None and after.down==1))
+    if play.event=='sack':
+        flags['sack']=True
+    return AppliedEvent(after.as_mapping() if after else None,terminal,flags,
+                        before.defense if terminal=='safety' else None)

@@ -23,6 +23,75 @@ import v1_complete_roster  # noqa: E402
 from event_expansion import EventExpansionSwitches  # noqa: E402
 
 
+class ResearchPassBreadthTests(unittest.TestCase):
+    def source(self):
+        source = object.__new__(autonomous_game.AutonomousGameExecution)
+        source.seed = 300001
+        return source
+
+    def test_research_selector_reproducible_and_reaches_all_concepts(self):
+        source = self.source()
+        draws = [source._choose_research_pass_concept(i) for i in range(256)]
+        self.assertEqual(draws, [source._choose_research_pass_concept(i) for i in range(256)])
+        self.assertEqual(set(draws), set(gridiron_bridge.RESEARCH_PASS_CONCEPTS))
+        self.assertNotEqual(source._decision_seed(1, 'play_family'),
+                            source._decision_seed(1, 'research_pass_concept_v1'))
+
+    def test_flat_first_uses_existing_diagram_with_distinct_progression(self):
+        call = {'offense': {'call': {'family': 'pass', 'concept': 'assigned', 'direction': 'right'}},
+                'defense': {'call': {'coverage': 'cover_1'}}}
+        assignments = {'offense': {'QB': {'read_order': ['WR2', 'WR3', 'WR1', 'RB']}},
+                       'defense': {'LCB': {'kind': 'man', 'target_slot': 'WR1'}}}
+        calls = []
+        def request(op, **kwargs):
+            calls.append((op, kwargs))
+            return {'value': assignments}
+        session = SimpleNamespace(request=request)
+        with patch.object(gridiron_bridge, '_validate_coverage_assignments') as validate:
+            gridiron_bridge.assign_research_pass(session, call, 'flat_first')
+            validate.assert_called_once_with(call)
+        self.assertEqual(calls, [('example_assignments',
+                                  {'concept': 'slant_flat', 'coverage': 'man', 'direction': 'right'})])
+        self.assertEqual(call['assignments']['offense']['QB']['read_order'], ['WR3', 'WR2', 'WR1', 'RB'])
+        with self.assertRaises(ValueError):
+            gridiron_bridge.assign_research_pass(session, call, 'not_a_concept')
+
+    def test_game_event_source_selects_before_execution_and_keeps_legacy(self):
+        from unittest.mock import Mock
+        for exact in (False, True):
+            source = self.source()
+            source.exact_legal_placement = exact
+            source.team_by_side = {'A': 'AAA', 'B': 'BBB'}
+            source.snapshot_path = source.field = source.participation_sha256 = None
+            source.profile_paths = source.playbook_manifest = None
+            source.participation = Mock()
+            source._choose_family = Mock(return_value='pass')
+            source._rating_profile_path = Mock(return_value=None)
+            source._choose_research_pass_concept = Mock(return_value='curls')
+            source._map_scrimmage_result = Mock(return_value={'event': 'pass_complete'})
+            call = {'offense': {'call': {'family': 'pass', 'concept': 'assigned', 'direction': 'right'}},
+                    'defense': {'call': {'coverage': 'cover_1'}}}
+            provenance = {}
+            def attach(session, actual, concept):
+                self.assertEqual(concept, 'curls')
+                actual['assignments'] = {'diagram': concept}
+            def execute(actual):
+                self.assertEqual('assignments' in actual, exact)
+                return {'events': [{'type': 'snap'}]}, {}
+            source.session = SimpleNamespace(play=execute)
+            state = {'offense': 'A', 'down': 2, 'togo': 6, 'yl': 55}
+            with patch.object(gridiron_bridge, 'build_call', return_value=(call, provenance)), \
+                    patch.object(gridiron_bridge, 'assign_research_pass', side_effect=attach) as assign:
+                source.event_source(state, {'play_index': 9, 'direction': 1})
+                self.assertEqual(assign.call_count, int(exact))
+            source.participation.commit.assert_called_once()
+            self.assertEqual('pass_concept_selection' in provenance, exact)
+            if exact:
+                self.assertEqual(provenance['pass_concept_selection']['selected_concept'], 'curls')
+                note = source._map_scrimmage_result.call_args.args[6]
+                self.assertEqual(note['pass_concept_selection'], provenance['pass_concept_selection'])
+
+
 class AutonomousLaunchGate(unittest.TestCase):
     def test_unverified_snapshot_rejected_before_roster_or_engine_work(self):
         with patch.object(roster_preflight, 'check') as check:
@@ -1371,6 +1440,120 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
             finally:
                 source.session.close()
         self.assertIn('AAA-P1.ratings_missing:KAC', generated['blocker'])
+
+
+class ResearchRPOAttributionTests(unittest.TestCase):
+    def fixture(self, direction=1, branch='run'):
+        source = object.__new__(autonomous_game.AutonomousGameExecution)
+        source.exact_legal_placement = True
+        source.event_manifest_sha256 = 'f' * 64
+        source.team_by_side = {'A': 'GB', 'B': 'LAR'}
+        source.event_switches = EventExpansionSwitches()
+        source.snapshot = {'schedule': {'game_id': 'rpo-fixture'}, 'rosters': {
+            'home': {'players': [
+                {'gsis_id': p, 'team': 'GB', 'pos_abb': pos}
+                for p, pos in [('qb1', 'QB'), ('rb1', 'RB'), ('wr1', 'WR')]]},
+            'away': {'players': [{'gsis_id': 'lb1', 'team': 'LAR', 'pos_abb': 'LB'}]}}}
+        los = 40 if direction == 1 else 60
+        call = {'play_id': 'rpo-fixture', 'seed': '1', 'research_playbook_version': 'playbook-lab-v1',
+                'situation': {'yardline_100': los},
+                'offense': {'team': 'GB', 'lineup': {'QB': 'qb1', 'RB': 'rb1', 'WR1': 'wr1'},
+                            'call': {'family': 'pass', 'concept': 'assigned'}},
+                'defense': {'lineup': {'MLB': 'lb1'}},
+                'assignments': {'offense': {'QB': {'rpo_read': {'defender_slot': 'MLB'}}}}}
+        events = [{'type': 'snap_receive', 'quarterback_id': 'qb1'},
+                  {'type': 'rpo_read', 'player_id': 'qb1', 'defender_id': 'lb1',
+                   'choice': 'give' if branch == 'run' else 'pass'}]
+        if branch == 'run':
+            events.append({'type': 'handoff', 'kind': 'rpo_give', 'from': 'qb1', 'to': 'rb1'})
+        else:
+            events.extend([{'type': 'throw', 'target_id': 'wr1'},
+                           {'type': 'catch', 'player_id': 'wr1', 'at': {'x': los + 2 * direction}}])
+        result = {'schema_version': 'gridiron.autonomous-result.v1',
+                  'events': events, 'participants': {'sackers': []},
+                  'result': {'event': 'tackle', 'actual_family': branch, 'possession_team': 'GB',
+                             'carrier_id': 'rb1' if branch == 'run' else 'wr1',
+                             'final_ball_spot': {'x_yards': los + 4 * direction, 'y_yards': 26},
+                             'yards_gained': 4, 'elapsed_seconds': 2, 'is_touchdown': False,
+                             'turnover': False, 'fumble': None}}
+        state = {'offense': 'A', 'defense': 'B', 'down': 2, 'togo': 7, 'yl': 60}
+        return source, call, result, state
+
+    def test_mesh_branch_reaches_typed_reducer_and_participant_attribution(self):
+        for direction in (-1, 1):
+            for branch in ('run', 'pass'):
+                with self.subTest(direction=direction, branch=branch):
+                    source, call, result, state = self.fixture(direction, branch)
+                    mapped = source._map_scrimmage_result(
+                        call, result, {}, {}, state, {'direction': direction, 'play_index': 1},
+                        {'selection': 'pass'}, 'pass')
+                    record = mapped['event_record']
+                    self.assertEqual(record.event, 'run' if branch == 'run' else 'pass_complete')
+                    self.assertEqual(record.call.intent, 'designed_run' if branch == 'run' else 'dropback')
+                    self.assertEqual(mapped['row']['participants']['rusher_id'], 'rb1' if branch == 'run' else None)
+                    self.assertEqual(mapped['row']['participants']['passer_id'], None if branch == 'run' else 'qb1')
+                    self.assertEqual(mapped['row']['participants']['receiver_id'], None if branch == 'run' else 'wr1')
+                    self.assertEqual(mapped['execution']['classification']['original_offensive_action']['family'], 'pass')
+                    applied = source.apply_event(state, record)
+                    self.assertEqual(applied.state_after, {**state, 'down': 3, 'togo': 3, 'yl': 56})
+                    from execution_evidence import compact_live_execution
+                    compact = compact_live_execution(mapped['execution'])
+                    self.assertEqual(compact['result']['event_summary']['rpo_execution_events'], result['events'])
+
+    def test_drive_box_score_and_independent_reconciliation(self):
+        import copy
+        import exact_scrimmage_check
+        for direction in (-1, 1):
+            for branch in ('run', 'pass'):
+                with self.subTest(direction=direction, branch=branch):
+                    source, call, result, state = self.fixture(direction, branch)
+                    start = {**state, 'quarter': 4, 'clock': 1, 'dir': direction}
+                    def produce(st, context):
+                        return source._map_scrimmage_result(
+                            call, result, {}, {}, st, context, {'selection': 'pass'}, 'pass')
+                    plays, terminal = e1_drive.simulate(
+                        start, 1, {}, 'rpo-stats', event_source=produce,
+                        event_applier=source.apply_event, lifecycle_exact=True, warned_quarters=(4,))
+                    self.assertIsNotNone(plays, terminal)
+                    self.assertEqual(len(plays), 1)
+                    exact_scrimmage_check.check(plays[0])
+                    drive = {'offense_team': 'A', 'quarter_start': 4, 'clock_start': 1,
+                             'end_quarter': 4, 'end_clock': 0, 'terminal': terminal,
+                             'field_goal_made': None, 'plays': plays}
+                    stats = game_stats.compute([drive], {'A': 0, 'B': 0})
+                    team = stats['team']['A']
+                    lines = {line['player_id']: line for line in stats['player']}
+                    self.assertEqual(team.get('rush_att', 0), int(branch == 'run'))
+                    self.assertEqual(team.get('pass_att', 0), int(branch == 'pass'))
+                    if branch == 'run':
+                        self.assertEqual(lines['rb1']['rushing']['att'], 1)
+                        self.assertEqual(lines['rb1']['rushing']['yds'], 4)
+                        bad = copy.deepcopy(plays[0])
+                        bad['participants']['rusher_id'] = 'qb1'
+                        with self.assertRaisesRegex(AssertionError, 'rpo_give_stat_actor'):
+                            exact_scrimmage_check.check(bad)
+                    else:
+                        self.assertEqual(lines['qb1']['passing']['comp'], 1)
+                        self.assertEqual(lines['qb1']['passing']['yds'], 4)
+                        self.assertEqual(lines['wr1']['receiving']['rec'], 1)
+                        self.assertEqual(lines['wr1']['receiving']['yds'], 4)
+
+    def test_false_give_labels_and_contradictory_mesh_events_rejected(self):
+        for mutation in ('missing_give', 'wrong_recipient', 'throw_after_give', 'wrong_branch', 'missing_read'):
+            with self.subTest(mutation=mutation):
+                _, call, result, _ = self.fixture()
+                if mutation == 'missing_give':
+                    result['events'].pop()
+                elif mutation == 'wrong_recipient':
+                    result['events'][-1]['to'] = 'wr1'
+                elif mutation == 'throw_after_give':
+                    result['events'].append({'type': 'throw', 'target_id': 'wr1'})
+                elif mutation == 'wrong_branch':
+                    result['result']['actual_family'] = 'pass'
+                elif mutation == 'missing_read':
+                    result['events'].pop(1)
+                with self.assertRaisesRegex(ValueError, 'gridiron_rpo_'):
+                    autonomous_game.classify_live_scrimmage_result(call, result)
 
 
 if __name__ == '__main__':

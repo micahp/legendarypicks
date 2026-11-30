@@ -61,6 +61,7 @@ def prepare(args):
         participation_snap_counts=(snap_path, snap_hash) if snap_path else None,
         participation_entry_current=entry_current,
         allow_unverified_snapshot=getattr(args, 'allow_unverified_snapshot', False),
+        exact_legal_placement=getattr(args,'exact_legal_placement',False),
     )
     return snapshot, reference, excluded_kickoffs, execution_args
 
@@ -103,7 +104,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         'game_id': snapshot['schedule']['game_id'],
         'as_of_utc': snapshot['as_of'],
         'seed': seed,
-        'run_class': 'research' if execution_args['allow_unverified_snapshot'] else 'verified_snapshot_game',
+        'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False)) else 'verified_snapshot_game',
         'inputs': {
             'snapshot_sha256': snapshot['snapshot_sha256'],
             'snapshot_file_sha256': _sha(args.snapshot),
@@ -113,7 +114,8 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'playbook_manifest_sha256': _sha(args.playbook_manifest),
             'playbook_manifest_expected_sha256': gridiron_bridge.PLAYBOOK_MANIFEST_SHA256,
             'ratings_profile_sha256': _sha(execution_args['ratings_path']),
-            'gridiron_engine_commit': gridiron_bridge._check_engine(str(args.engine_root)),
+            'gridiron_engine_commit': gridiron_bridge._check_engine(str(args.engine_root),
+                exact_legal_placement=execution_args.get('exact_legal_placement',False)),
             'e2_reference_model_inputs': reference.model_inputs,
         },
         'excluded_kickoffs': excluded_kickoffs,
@@ -156,7 +158,7 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
     manifest = {'schema': 'lp-autonomous-gridiron-batch-1',
                 'game_id': snapshot['schedule']['game_id'], 'snapshot_sha256': snapshot['snapshot_sha256'],
                 'snapshot_file_sha256': _sha(args.snapshot),
-                'run_class': 'research' if execution_args['allow_unverified_snapshot'] else 'verified_snapshot_batch',
+                'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False)) else 'verified_snapshot_batch',
                 'requested_games': args.games, 'seed_start': args.seed,
                 'seed_end_inclusive': args.seed + args.games - 1,
                 'attempted_games': 0, 'valid_full_games': 0, 'status': 'preflight',
@@ -251,6 +253,8 @@ def main(argv=None):
                         help='validate actual model inputs and live engine startup without simulating a game')
     parser.add_argument('--allow-unverified-snapshot', action='store_true',
                         help='explicit research replay, not verified forecast evidence')
+    parser.add_argument('--exact-legal-placement', action='store_true',
+                        help='opt into the separately pinned exact legal-placement research runtime')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
     if args.games < 1 or args.seed < 0 or (args.preflight_only and args.games != 1):

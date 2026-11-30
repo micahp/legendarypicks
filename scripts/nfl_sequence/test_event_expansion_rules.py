@@ -431,8 +431,21 @@ class EventExpansionRulesTests(unittest.TestCase):
         play = c.GeneratedPlayV2(
             c.CONTRACT_V2_VERSION, None, 'no_play', None, P,
             c.ClockV2(0, 0, 0, 'stopped'), penalty=penalty, play_void=True)
-        result = apply_scrimmage_play(state, play, EventExpansionSwitches())
+        # The frozen V2 wire cannot represent this state; the existing V4
+        # transport is the precision-capable implementation, not rounding.
+        import ceg_contract_v4 as v4
+        import reducer
+        import gridiron_bridge
+        from event_expansion_rules import UnsupportedEventTransition
+        with self.assertRaisesRegex(UnsupportedEventTransition, 'fractional_penalty_state'):
+            apply_scrimmage_play(state, play, EventExpansionSwitches())
+        exact = v4.from_base(play, reducer.PossessionState.from_mapping(state), None)
+        result = apply_scrimmage_play(state, exact, EventExpansionSwitches())
         self.assertEqual(result.state_after, dict(state, yl=98.5, togo=11.5))
+        for direction, expected in ((1, 1.5), (-1, 98.5)):
+            placement = gridiron_bridge.exact_call_placement(result.state_after, direction)
+            self.assertEqual(placement['yardline_100'], expected)
+            self.assertEqual(placement['yards_to_go'], 11.5)
         self.assertIsNone(result.terminal)
         self.assertFalse(result.flags['snap_occurred'])
         self.assertEqual(result.penalty_enforcement['yards'], 1.5)

@@ -11,6 +11,7 @@ complete game are skipped only for blocked records, and then the blocked status 
 Usage: python3 legality_check.py RECORD.json
 """
 import json
+import math
 import sys
 
 TEAMS = ('A', 'B')
@@ -156,8 +157,13 @@ def check_downs_and_field(record):
             if s.get('down') is not None and (s.get('yards_to_go') is None or s['yards_to_go'] < 0):
                 findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yards to go {s.get("yards_to_go")} invalid')
             yl = s.get('yardline_100')
-            if yl is not None and not 1 <= yl <= 99:
-                findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yardline_100 {yl} outside 1..99')
+            exact=(p.get('autonomous_execution',{}).get('ceg_event',{}).get('contract','')
+                   in ('ceg-play-4-exact-scrimmage','ceg-play-4-exact-extended','ceg-play-4-loose-fumble'))
+            if yl is not None and (type(yl) not in (int,float) or not math.isfinite(yl)
+                    or not (0<yl<100 if exact else 1<=yl<=99)):
+                findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: yardline_100 {yl} invalid')
+            if exact and s.get('down') is not None and (yl is None or not 0<s['yards_to_go']<=yl):
+                findings.append(f'drive {d["index"]} play {p["sequence"]} {side}: illegal exact line to gain')
     return findings
 
 
@@ -522,18 +528,37 @@ UNMODELLED_CHECKS = (check_unmodelled,)
 CHECKS = MODELLED_CHECKS + UNMODELLED_CHECKS
 
 
+def exact_report(record):
+    # Standalone invocation from evidence_e2 needs only the read-only checker.
+    from pathlib import Path
+    parent=str(Path(__file__).resolve().parents[1])
+    if parent not in sys.path:sys.path.insert(0,parent)
+    from exact_game_reconciliation import reconcile
+    return reconcile(record)
+
+
 def run(record):
     """{check name: findings} for every check, modelled and unmodelled."""
+    result=exact_report(record)
+    if result['status']!='not_applicable':
+        return {'exact_game_reconciliation':result['findings']}
     return {fn.__name__: fn(record) for fn in CHECKS}
 
 
 def legal_modelled(record):
     """Every check on what the engine models passes. Unmodelled transitions are not judged here."""
+    result=exact_report(record)
+    if result['status']!='not_applicable':return result['status'] in ('pass','prefix_pass')
     return all(not findings for fn in MODELLED_CHECKS for findings in [fn(record)])
 
 
 def legal_complete_game(record):
     """A legal complete game: consistent under the modelled rules, complete regulation, and with no unmodelled transition."""
+    result=exact_report(record)
+    if result['status']!='not_applicable':
+        return (result['status']=='pass' and record.get('complete_game') is True
+                and record.get('valid_full_game') is True and not record.get('blocker')
+                and not record.get('unsupported_rules') and not record.get('unmodelled_transitions'))
     return (legal_modelled(record) and bool(record.get('complete_regulation'))
             and not check_unmodelled(record)
             and (record.get('mode') != 'pregame_full_game' or record.get('valid_full_game') is True))

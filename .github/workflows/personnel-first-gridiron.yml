@@ -1,7 +1,7 @@
 name: Focused personnel-first live boundary
 on:
   push:
-    branches: ['v1-complete', 'fix/v1-complete-state-regressions-2026-11-30']
+    branches: ['research/football-state-reducer-2026-11-28', 'fix/v1-complete-state-regressions-2026-11-30']
     paths:
       - 'scripts/nfl_sequence/gridiron_bridge.py'
       - 'scripts/nfl_sequence/autonomous_game.py'
@@ -25,6 +25,8 @@ jobs:
         include:
           - engine: 1cb375c6d95bdb24caea263f5d41801016ef173f
             exact: '0'
+          - engine: 0fb220068564f9397a96ea330df5d5eb43b6624f
+            exact: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -46,10 +48,9 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           python -m pytest -q -s scripts/nfl_sequence/test_personnel_first_gridiron.py scripts/nfl_sequence/test_shared_participation.py scripts/nfl_sequence/test_autonomous_game.py::AutonomousTryExecutionTests::test_two_point_branch_reads_participants_from_generated_row
-      - name: Focused transition and lineup regression tests
+      - name: Focused state-transition regressions
         run: |
           python -m pytest -q scripts/nfl_sequence/test_autonomous_game.py -k 'live_boundary_projection or goal_line_gain or near_goal_line_interception'
           python -m pytest -q scripts/nfl_sequence/test_gridiron_bridge.py -k 'defensive_player_roles_require_position_specific_ratings'
-      - name: Exact half-distance acceptance gate (known open until precision migration)
-        if: always()
-        run: python -m pytest -q scripts/nfl_sequence/test_event_expansion_rules.py -k half_distance_penalty_retains_exact_spot_and_distance
+          python -m pytest -q scripts/nfl_sequence/test_event_expansion_rules.py -k half_distance_penalty_retains_exact_spot_and_distance
+          python -m pytest -q scripts/nfl_sequence/test_exact_scrimmage_transport.py scripts/nfl_sequence/test_exact_game_reconciliation.py

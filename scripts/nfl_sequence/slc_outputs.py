@@ -100,7 +100,7 @@ def _red_zone_diagnostics(record):
                                          'red_zone_scoring_drives': 0})
         in_zone = [play for play in drive.get('plays', [])
                    if play.get('state_before', {}).get('yardline_100') is not None
-                   and int(play['state_before']['yardline_100']) <= 20]
+                   and play['state_before']['yardline_100'] <= 20]
         if not in_zone:
             continue
         item['red_zone_trips'] += 1

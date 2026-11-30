@@ -1,0 +1,29 @@
+name: 2026 kick rule integration
+on:
+  push:
+    branches: [research/v1-kick-rules-2026-11-28, research/football-state-reducer-2026-11-28]
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy pandas requests scipy psycopg2-binary python-dotenv pydantic sqlalchemy httpx pyarrow scikit-learn
+      - working-directory: scripts/nfl_sequence
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026 test_legal_possession_reducer test_exact_scrimmage_transport test_game_lifecycle test_exact_game_reconciliation test_snap_clock
+      - working-directory: scripts/nfl_sequence
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest -v test_e1_transitions.Reducer
+      - working-directory: scripts/nfl_sequence
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest -v test_autonomous_game.ResearchRPOAttributionTests
+      - working-directory: scripts/nfl_sequence
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest -v test_reconcile_rating_identities

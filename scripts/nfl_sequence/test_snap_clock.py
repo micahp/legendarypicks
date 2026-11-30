@@ -114,6 +114,31 @@ class Rules(unittest.TestCase):
         self.assertEqual(record['game_clock_dead_seconds'], 0)
         self.assertEqual(record['wall_time_to_next_snap'], None)
 
+    def test_exact_out_of_bounds_crosses_late_window_during_down(self):
+        for q in (4,5):
+            seconds,record=self.clock.runoff_after_live(random.Random(1),quarter=q,qsr=303,event='run',
+                live_seconds=5,out_of_bounds=True,timeout_called=False,margin=0,exact_lifecycle=True)
+            self.assertEqual(seconds,5)
+            self.assertEqual(record['out_of_bounds_restart'],'next_snap')
+            self.assertEqual(record['game_clock_dead_seconds'],0)
+        # Same exact call outside the late window still incurs ready-to-snap clock time.
+        seconds,record=self.clock.runoff_after_live(random.Random(1),quarter=4,qsr=310,event='run',
+            live_seconds=5,out_of_bounds=True,timeout_called=False,margin=0,exact_lifecycle=True)
+        self.assertEqual(seconds,13)
+        self.assertEqual(record['out_of_bounds_restart'],'ready_signal')
+
+    def test_exact_regular_season_ot_warning(self):
+        seconds,record=self.clock.runoff_after_live(random.Random(1),quarter=5,qsr=130,event='run',
+            live_seconds=5,out_of_bounds=False,timeout_called=False,margin=0,exact_lifecycle=True)
+        self.assertEqual(seconds,10)
+        self.assertEqual(record['two_minute_warning'],'clock_stopped_at_2:00')
+        self.assertEqual(record['timing_basis'],'q4_proxy_for_regular_season_ot')
+
+    def test_frozen_out_of_bounds_behavior_unchanged(self):
+        seconds,record=self.clock.runoff_after_live(random.Random(1),quarter=4,qsr=303,event='run',
+            live_seconds=5,out_of_bounds=True,timeout_called=False,margin=0)
+        self.assertEqual(seconds,13)
+
 
 if __name__ == '__main__':
     unittest.main()

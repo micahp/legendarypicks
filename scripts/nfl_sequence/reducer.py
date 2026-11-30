@@ -11,6 +11,103 @@ Decisions:
 - A field-goal attempt is a terminal with no result. Made or missed is not in the published columns.
 """
 
+
+# The legal possession state is distinct from the legacy integer statistical
+# adapter. This is the existing reducer's precision-capable core, not a
+# second game loop. Floats represent continuous geometry in yards.
+from dataclasses import dataclass
+import math
+
+
+@dataclass(frozen=True)
+class PossessionState:
+    offense: str
+    defense: str
+    down: int
+    yardline_100: float
+    to_go: float
+
+    def __post_init__(self):
+        if not self.offense or not self.defense or self.offense == self.defense:
+            raise ValueError('legal possession requires two distinct teams')
+        if type(self.down) is not int or not 1 <= self.down <= 4:
+            raise ValueError('legal possession down outside 1..4')
+        if type(self.yardline_100) not in (int, float) or not math.isfinite(self.yardline_100) or not 0 < self.yardline_100 < 100:
+            raise ValueError('legal snap spot must be strictly inside the goal lines')
+        if type(self.to_go) not in (int, float) or not math.isfinite(self.to_go) or not 0 < self.to_go <= self.yardline_100:
+            raise ValueError('legal line to gain must be ahead and within the field')
+
+    @property
+    def line_to_gain(self):
+        return self.yardline_100 - self.to_go
+
+    @classmethod
+    def from_mapping(cls, state):
+        return cls(state['offense'], state['defense'], state['down'], state['yl'], state['togo'])
+
+    def as_mapping(self):
+        return {'offense': self.offense, 'defense': self.defense, 'down': self.down,
+                'togo': self.to_go, 'yl': self.yardline_100}
+
+    def legacy_mapping(self):
+        # Preserve the frozen integer wire until all downstream consumers are
+        # migrated. Never round an actual legal position to satisfy the wire.
+        if not float(self.yardline_100).is_integer() or not float(self.to_go).is_integer():
+            raise ValueError('fractional_penalty_state_not_supported_by_integer_game_state')
+        return {**self.as_mapping(), 'yl': int(self.yardline_100), 'togo': int(self.to_go)}
+
+
+def new_series(offense, defense, yardline_100):
+    return PossessionState(offense, defense, 1, yardline_100, min(10, yardline_100))
+
+
+def enforced_possession(before, enforcement_state):
+    """Consume a legal enforcement ruling; never recompute enforcement yards."""
+    if enforcement_state.possession == before.offense:
+        offense, defense = before.offense, before.defense
+    elif enforcement_state.possession == before.defense:
+        offense, defense = before.defense, before.offense
+    else:
+        raise ValueError('penalty_transition_changed_to_unknown_team')
+    return PossessionState(offense, defense, enforcement_state.down,
+                           enforcement_state.yardline_100, enforcement_state.to_go)
+
+
+@dataclass(frozen=True)
+class ScrimmageRuling:
+    # End spot in the snap offense frame, not a statistical yards-gained value.
+    dead_ball_yardline_100: float
+    kind: str = 'down'  # 'down', 'touchdown', 'safety'
+
+
+def reduce_scrimmage_ruling(before, ruling):
+    """Pure down/series transition for adjudicated same-possession scrimmage.
+    Does not decide whether control, a goal-plane crossing or foul occurred.
+    Kicks, loose-ball possession changes, clocks and scoring lifecycle are
+    separate existing paths until migrated to explicit typed rulings.
+    """
+    if not isinstance(before, PossessionState) or not isinstance(ruling, ScrimmageRuling):
+        raise TypeError('typed legal state and ruling required')
+    y = ruling.dead_ball_yardline_100
+    if type(y) not in (int, float) or not math.isfinite(y) or not 0 <= y <= 100:
+        raise ValueError('ruling spot outside field')
+    flags = _no_flags()
+    if ruling.kind in ('touchdown', 'safety'):
+        if y != (0 if ruling.kind == 'touchdown' else 100):
+            raise ValueError('scoring ruling and legal spot disagree')
+        flags[ruling.kind] = True
+        return None, ruling.kind, flags
+    if ruling.kind != 'down' or not 0 < y < 100:
+        raise ValueError('non-scoring down requires an interior spot')
+    if y <= before.line_to_gain:
+        return new_series(before.offense, before.defense, y), None, flags
+    if before.down == 4:
+        flags['turnover_on_downs'] = True
+        return new_series(before.defense, before.offense, 100-y), 'turnover_on_downs', flags
+    return PossessionState(before.offense, before.defense, before.down+1,
+                           y, y-before.line_to_gain), None, flags
+
+
 TURNOVER_EVENTS = ('interception', 'fumble_lost')
 DOWN_EVENTS = ('run', 'pass_complete', 'pass_incomplete', 'sack')
 EVENT_VOCABULARY = DOWN_EVENTS + TURNOVER_EVENTS + (
@@ -86,33 +183,22 @@ def apply_play(st, event, yards, spot=None, kick_outcome=None):
         if spot is None or not 1 <= spot <= 99:
             raise ValueError('punt needs the receiving team\'s published spot')
         flags['punt'] = True
-        return {'offense': st['defense'], 'defense': st['offense'], 'down': 1,
-                'togo': min(10, spot), 'yl': spot}, 'punt', flags
+        return new_series(st['defense'], st['offense'], spot).as_mapping(), 'punt', flags
     if event in TURNOVER_EVENTS:
         if spot is None or not 1 <= spot <= 99:
             raise ValueError(f'{event} needs the new offense\'s published spot')
         flags['turnover'] = True
-        return {'offense': st['defense'], 'defense': st['offense'], 'down': 1,
-                'togo': min(10, spot), 'yl': spot}, 'turnover', flags
-    if event in ('run', 'pass_complete') and yards >= st['yl']:
-        flags['touchdown'] = True
-        return None, 'touchdown', flags
+        return new_series(st['defense'], st['offense'], spot).as_mapping(), 'turnover', flags
+    # Frozen sampled outcomes keep their original scoring semantics. Convert
+    # once at the legacy boundary, then reduce the explicit legal ruling.
     new_yl = st['yl'] - yards
-    if new_yl >= 100:
-        flags['safety'] = True
-        return None, 'safety', flags
-    if new_yl <= 0:
+    kind = ('touchdown' if event in ('run', 'pass_complete') and yards >= st['yl']
+            else 'safety' if new_yl >= 100 else 'down')
+    if kind == 'down' and new_yl <= 0:
         raise AssertionError(f'unreachable: gain {yards} from yardline {st["yl"]} is a touchdown')
-    if yards >= st['togo']:
-        return {'offense': st['offense'], 'defense': st['defense'], 'down': 1,
-                'togo': min(10, new_yl), 'yl': new_yl}, None, flags
-    if st['down'] == 4:
-        flags['turnover_on_downs'] = True
-        flipped = 100 - new_yl
-        return {'offense': st['defense'], 'defense': st['offense'], 'down': 1,
-                'togo': min(10, flipped), 'yl': flipped}, 'turnover_on_downs', flags
-    return {'offense': st['offense'], 'defense': st['defense'], 'down': st['down'] + 1,
-            'togo': st['togo'] - yards, 'yl': new_yl}, None, flags
+    after, terminal, flags = reduce_scrimmage_ruling(
+        PossessionState.from_mapping(st), ScrimmageRuling(new_yl, kind))
+    return after.legacy_mapping() if after is not None else None, terminal, flags
 
 
 def apply_blocked_kick(st, event, outcome):

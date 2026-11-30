@@ -22,6 +22,9 @@ import v1_complete_roster
 from scripts import nfl_team_codes
 
 ENGINE_COMMIT = '1cb375c6d95bdb24caea263f5d41801016ef173f'
+# Exact-placement research only: newer shared engine, NOT unified game dispatch.
+# Frozen previous exact reference: 9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1.
+EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '0fb220068564f9397a96ea330df5d5eb43b6624f'
 PLAYBOOK_MANIFEST_SHA256 = '220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac'
 DEFENSE_SLOTS = ('LEDGE', 'LDT', 'RDT', 'REDGE', 'MLB', 'WLB', 'NB', 'LCB', 'RCB', 'SS', 'FS')
 DEFENSE_POSITION_CANDIDATES = {
@@ -51,6 +54,29 @@ GENERIC_DEFENSE_POSITIONS = {
 }
 EXAMPLE_ASSIGNMENT_COVERAGE = {'cover_1': 'man', 'cover_3': 'zone'}
 MIN_COVERAGE_ASSIGNMENTS = {'cover_1': ('man', 1), 'cover_3': ('zone', 3)}
+# Authored concepts supported by the pinned assigned executor, not team frequencies.
+RESEARCH_PASS_CONCEPTS = ('slant_flat', 'flat_first', 'curls', 'four_verticals')
+RESEARCH_PASS_POLICY = 'uniform_authored_pass_breadth_v1'
+
+
+def assign_research_pass(session, call, concept):
+    """Attach an existing executable diagram; never supply a target or result."""
+    if concept not in RESEARCH_PASS_CONCEPTS:
+        raise ValueError('gridiron_research_pass_concept_unsupported:' + str(concept))
+    action = call['offense']['call']
+    if action['family'] != 'pass' or action['concept'] != 'assigned' or 'assignments' in call:
+        raise ValueError('gridiron_research_pass_call_invalid')
+    coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(call['defense']['call']['coverage'])
+    if coverage is None:
+        raise ValueError('gridiron_research_pass_coverage_unsupported')
+    assignments = session.request('example_assignments',
+        concept='slant_flat' if concept == 'flat_first' else concept,
+        coverage=coverage, direction=action['direction'])['value']
+    if concept == 'flat_first':
+        assignments['offense']['QB']['read_order'] = ['WR3', 'WR2', 'WR1', 'RB']
+    call['assignments'] = assignments
+    _validate_coverage_assignments(call)
+
 COMMON_LIVE_RATINGS = ('SPD', 'ACC', 'AGI', 'STR', 'AWR')
 OFFENSE_LIVE_RATINGS = {
     'QB': ('THA',),
@@ -171,12 +197,13 @@ def _sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _check_engine(root):
+def _check_engine(root, *, exact_legal_placement=False):
+    expected_commit = EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT
     root = Path(root)
     manifest_path = root / 'slc-gridiron-manifest.json'
     if manifest_path.is_file() and not (root / '.git').exists():
         manifest = json.loads(manifest_path.read_text())
-        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') != ENGINE_COMMIT:
+        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') != expected_commit:
             raise ValueError('gridiron_engine_manifest_mismatch')
         expected = manifest.get('files')
         if not isinstance(expected, dict) or not expected:
@@ -194,9 +221,9 @@ def _check_engine(root):
         actual['package.json'] = _sha(package)
         if actual != expected:
             raise ValueError('gridiron_engine_integrity_mismatch')
-        return ENGINE_COMMIT
+        return expected_commit
     commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
-    if commit != ENGINE_COMMIT:
+    if commit != expected_commit:
         raise ValueError('gridiron_engine_commit_mismatch:' + commit)
     if subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain',
                                 '--untracked-files=all', '--', 'engine'], text=True).strip():
@@ -256,6 +283,19 @@ def _ratings(path):
                                'roster_snapshot_sha256': meta.get('roster_snapshot_sha256'),
                                'source': 'provenance_aware_player_ratings'})
     return _RATING_CACHE[key]
+
+
+def exact_call_placement(state, direction):
+    """Use the legal snap frame, never a sampling/statistical integer bucket."""
+    if type(direction) is not int or direction not in (-1, 1):
+        raise ValueError('gridiron_bridge_offense_direction_invalid')
+    legal = reducer.PossessionState.from_mapping(state)
+    x = 100 - legal.yardline_100 if direction == 1 else legal.yardline_100
+    placement = {'yardline_100': x, 'yards_to_go': legal.to_go}
+    if (state.get('exact_legal_placement') or not float(legal.yardline_100).is_integer()
+            or not float(legal.to_go).is_integer()):
+        placement['legal_placement_version'] = 'exact-legal-placement-v1'
+    return placement
 
 
 def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_path, *, seed, family, state,
@@ -334,7 +374,7 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
     direction = state.get('offense_direction', 1)
     if direction not in (-1, 1):
         raise ValueError('gridiron_bridge_offense_direction_invalid')
-    x = 100 - int(state['yl']) if direction == 1 else int(state['yl'])
+    placement = exact_call_placement(state, direction)
     rating_rows, rating_source = _ratings(ratings_path)
     if rating_source.get('schema') == 'gridiron-player-ratings-provenance-v1':
         if (rating_source.get('game_id') != snapshot['schedule']['game_id']
@@ -366,7 +406,7 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
                           'period_type': state.get('period_type',
                                                    'overtime' if state['quarter'] > 4 else 'regulation'),
                           'clock_seconds': state['clock'], 'down': state['down'],
-                          'yards_to_go': state['togo'], 'yardline_100': x, 'offense_direction': direction,
+                          **placement, 'offense_direction': direction,
                           'ball_lateral_yards': 160 / 6},
             'offense': {'team': offense_team, 'formation': 'singleback_11',
                         'call': {'family': family, 'concept': 'inside_zone' if family == 'run' else 'assigned',
@@ -390,6 +430,9 @@ def _validate_result(call, result):
         raise ValueError(_execution_failure_message('gridiron_play_incomplete', call, result, 'play'))
     if not result.get('diagnostics', {}).get('reconciliation', {}).get('ok'):
         raise ValueError('gridiron_reconciliation_failed')
+    payload = result.get('result') or {}
+    if 'actual_family' in payload or 'backward_pass' in payload:
+        raise ValueError('gridiron_lab_ruling_not_admitted_to_game')
     if result['diagnostics'].get('outcome_inputs') != [] or result.get('seed') != str(call['seed']):
         raise ValueError('gridiron_outcome_or_seed_mismatch')
     expected = set(call['offense']['lineup'].values()) | set(call['defense']['lineup'].values())
@@ -435,8 +478,38 @@ def _validate_special_teams_result(call, result):
         raise ValueError('gridiron_special_teams_trajectory_invalid')
     expected_results = (('made', 'missed', 'blocked') if call.get('kind') == 'field_goal'
                         else ('return', 'touchback', 'muff', 'downed', 'fair_catch', 'out_of_bounds'))
-    if result.get('result', {}).get('result') not in expected_results:
+    if call.get('kind') == 'kickoff':
+        expected_results += ('short_of_landing_zone', 'kicking_team_recovery')
+    facts = result.get('result', {})
+    if facts.get('result') not in expected_results:
         raise ValueError('gridiron_special_teams_result_classification_invalid')
+    contact = facts.get('kick_contact')
+    if call.get('kind') == 'kickoff' and (contact is not None or
+            facts['result'] in ('short_of_landing_zone', 'kicking_team_recovery')):
+        if not isinstance(contact, dict):
+            raise ValueError('gridiron_kick_contact_missing')
+        first = contact.get('first')
+        x = None if first is None else first.get('at', {}).get('x')
+        if first is not None and (type(x) not in (int, float) or not math.isfinite(x)):
+            raise ValueError('gridiron_kick_first_contact_invalid')
+        landed = x is not None and 80 <= x < 100
+        if contact.get('landing_zone_touched') is not landed:
+            raise ValueError('gridiron_kick_landing_zone_evidence_mismatch')
+        if facts['result'] == 'touchback' or facts.get('touchback'):
+            expected_restart = 20 if landed or facts['kick_spot_yardline_100'] == 50 else 35
+            if facts.get('receiving_restart_yardline_100') != expected_restart:
+                raise ValueError('gridiron_kick_touchback_restart_mismatch')
+        if facts['result'] == 'short_of_landing_zone' and (x is None or x >= 80):
+            raise ValueError('gridiron_short_landing_evidence_mismatch')
+        if facts['result'] == 'kicking_team_recovery' and (
+                not landed or contact.get('last_player_touch_team') != 'K' or
+                facts.get('possession_after') != 'kicking_team' or not facts.get('recoverer_id')):
+            raise ValueError('gridiron_kicking_team_recovery_evidence_mismatch')
+        if facts['result'] == 'out_of_bounds':
+            cause = ('receiving_team_last_touched' if contact.get('last_player_touch_team') == 'R'
+                     else 'kicking_team_out_of_bounds')
+            if facts.get('kickoff_oob_cause') != cause:
+                raise ValueError('gridiron_kick_oob_last_touch_mismatch')
     return result
 
 
@@ -494,11 +567,11 @@ def _execution_failure_message(prefix, call, result, operation):
 class GridironSession:
     """One persistent, sequential engine process for many independent plays."""
 
-    def __init__(self, engine_root, player_evaluation_mode=None):
+    def __init__(self, engine_root, player_evaluation_mode=None, *, exact_legal_placement=False):
         if player_evaluation_mode not in (None, 'legacy_sequential', 'shared_snapshot'):
             raise ValueError('gridiron_player_evaluation_mode_unsupported')
         self.player_evaluation_mode = player_evaluation_mode
-        self.commit = _check_engine(engine_root)
+        self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement)
         self.proc = subprocess.Popen(['node', str(Path(engine_root) / 'engine/autonomous/slc-server.js')],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.next_id = 0
@@ -522,6 +595,10 @@ class GridironSession:
         return response
 
     def play(self, call):
+        # The playbook lab uses a research wire and may produce new live-ball
+        # terminal/attribution types. The pinned game reducer cannot consume it.
+        if call.get('research_playbook_version') is not None:
+            raise ValueError('gridiron_lab_call_not_admitted_to_game')
         if call.get('offense', {}).get('call', {}).get('family') == 'run' and 'assignments' not in call:
             direction = call['offense']['call']['direction']
             call['assignments'] = self.request('example_run_assignments', direction=direction)['value']
