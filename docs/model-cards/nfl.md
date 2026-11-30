@@ -92,6 +92,8 @@ The seed-level differences were within simulation noise. This result evaluates p
 
 ## Player projections
 
+**New research baseline (2026-11-30):** [Opportunity fantasy V1](https://github.com/micahp/legendarypicks/blob/research/fantasy-projection-baseline-2026-11-30/docs/model-cards/nfl/opportunity-fantasy-v1.md) is implemented on its research branch, not deployed or runtime-verified. Independent opportunity-based point estimates and fantasy tiers/ranks; no current promotion decision.
+
 The live player route is `GET /api/projections/player/{id}` (`backend/routers/players/projections.py`), backed
 by `backend/analytics/projections.py`. It is Marcel-lite, not a fitted model. `project_stat` returns a
 recency-weighted mean (0.5 over the last five games, 0.3 over the last ten, 0.2 over the season) plus
