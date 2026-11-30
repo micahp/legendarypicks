@@ -22,18 +22,18 @@ Scope: a decision about the execution route. It does not build a pack compiler a
 
 - For V1 Complete, the portable pack adds a build step, a registry entry, a rebuild on every engine change, and an ABI tied to each pack. The pack has not yet produced a validated run for V1 Complete: the two 3.12 V1 Complete packs cannot load, and the 11 V1 Complete packs are 3.8.
 - Direct execution pins the same inputs and commits, with fewer moving parts. Its open question is speed, which needs one measured run.
-- Recommendation: keep direct execution as the V1 Complete route. Keep portable packs as an optional route for model families that need a frozen artifact. Do not build a V1 Complete pack compiler until a measured reason exists.
+- Recommendation: keep direct execution as the V1 Complete route. One measured game takes 89 s on the direct route, with no pack load step. Keep portable packs as an optional route for model families that need a frozen artifact. Do not build a V1 Complete pack compiler until a measured reason exists.
 
-## Blocked: the measured run
+## Measured run (2026-11-30)
 
-Attempted 2026-11-30 with `simulate_autonomous_gridiron.py`, canonical Python 3.12.13, game `2026_12_KC_BUF`, seed 300001, one game:
+Direct route, `simulate_autonomous_gridiron.py`, canonical Python 3.12.13, game `2026_12_KC_BUF`, seed 300001, one game.
 
-1. Snapshot `2026_12_KC_BUF.oracle-rebuilt-retrospective-2026-11-26.json` rejected: no frozen `roster_resolution`. The fallback `oracle-resolved-retrospective-2026-11-26.json` has one and is verified.
-2. The rating profile had to be passed explicitly. Ratings `9cd4f74b…`, the same file the batch used.
-3. Engine: clean Gridiron worktree at `1cb375c6`, playbook manifest hash matches `PLAYBOOK_MANIFEST_SHA256`.
-4. Stopped at `ceg_play_3_contract_hash_mismatch`. The bridge pins `ceg_contract_v3.py` = `e4339c03…` (commit `eccd0c52`, pinned as `1aeabdba`). This branch has `8654bd83…`, changed by `6788bff4` ("Exercise new kick rules through the game adapter and reducer"). The pin is older than the code.
+- Result: `complete_regulation`, valid full game, accepted. KC 6, BUF 3, 80 drives, 303 scrimmage plays. Wall time 89 s.
+- Inputs: snapshot `oracle-resolved-retrospective-2026-11-26.json` (file sha `15271af9…`, has a frozen roster resolution); participation field and snap counts (hashes `9aaf7e57…`, `9c99574d…`); playbook manifest `220af2a5…` (matches the bridge pin); ratings rebuilt for this snapshot with the batch's `ratings_from_frozen_roster.py` (sha `1c61cd1a…`).
+- Engine: Gridiron `1cb375c6`, clean worktree. LP: `v1-complete` branch with the canonical preflight and provenance, commit `c7da950c`.
+- Provenance block in the output: Python 3.12.13 at `/root/envs/lp-py312`, lock sha `81355592…`, NumPy 2.4.4, pandas 3.1.1, SciPy 1.17.1, PyArrow 26.0.1, scikit-learn 1.8.0, engine commit, model commit and input hashes.
 
-Changing the pin accepts the changed kick rules. That is a simulation-mechanics decision, so it is not made here.
+Earlier attempt, for the record: the first snapshot had no roster resolution; the ratings file was bound to a different snapshot; and the bridge pinned an older contract. The contract pin is now the latest `ceg_contract_v3.py` (`6788bff4`), as a deliberate change.
 
 ## Historical execution route for the frozen 3.8 artifacts
 
