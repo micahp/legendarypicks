@@ -150,28 +150,67 @@ def _validate_coverage_assignments(call):
 
 
 def _defensive_lineup(resolved, roster):
-    """Resolve authored nickel roles against equivalent roster position labels."""
+    """Select a complete eligible nickel lineup, preserving viable depth preferences.
+
+    Greedy allocation can consume a multi-position player needed in a later slot.
+    A deterministic matching feasibility check avoids that dead end without
+    widening role eligibility or changing a previously successful greedy lineup.
+    """
     allowed = v1_complete_roster.eligible_ids(resolved)
-    selected = {}
+    options = {}
     for slot in DEFENSE_SLOTS:
-        position_groups = [DEFENSE_POSITION_CANDIDATES[slot]]
-        if slot in DEFENSE_POSITION_FALLBACKS:
-            position_groups.append(DEFENSE_POSITION_FALLBACKS[slot])
-        position_groups.append(GENERIC_DEFENSE_POSITIONS[slot])
-        choices = []
-        for group in position_groups:
+        groups = [DEFENSE_POSITION_CANDIDATES[slot],
+                  DEFENSE_POSITION_FALLBACKS.get(slot, ()),
+                  GENERIC_DEFENSE_POSITIONS[slot]]
+        candidates = []
+        for group in groups:
             for position in group:
-                choices = [p for p in roster if p.get('gsis_id') in allowed and p.get('gsis_id') not in selected
-                           and p.get('pos_abb') == position
-                           and type(p.get('pos_rank')) is int and p['pos_rank'] > 0]
-                if choices:
-                    break
-            if choices:
-                break
-        if not choices:
-            raise ValueError('gridiron_live_defense_role_unresolved:' + slot)
-        choices.sort(key=lambda p: (p['pos_rank'], p['gsis_id']))
-        selected[choices[0]['gsis_id']] = slot
+                rows = sorted(
+                    (p for p in roster if p.get('gsis_id') in allowed
+                     and p.get('pos_abb') == position
+                     and type(p.get('pos_rank')) is int and p['pos_rank'] > 0),
+                    key=lambda p: (p['pos_rank'], p['gsis_id']))
+                candidates.extend(p['gsis_id'] for p in rows)
+        options[slot] = tuple(dict.fromkeys(candidates))
+
+    def complete_matching(slots, unavailable):
+        assigned = {}
+
+        def augment(slot, visited):
+            for pid in options[slot]:
+                if pid in unavailable or pid in visited:
+                    continue
+                visited.add(pid)
+                if pid not in assigned or augment(assigned[pid], visited):
+                    assigned[pid] = slot
+                    return True
+            return False
+
+        return all(augment(slot, set()) for slot in slots)
+
+    # Preserve the old first-failure slot in the diagnostic, but do not
+    # treat a greedy failure as proof that no valid lineup exists.
+    greedy = {}
+    first_failure = None
+    for slot in DEFENSE_SLOTS:
+        pid = next((p for p in options[slot] if p not in greedy), None)
+        if pid is None:
+            first_failure = slot
+            break
+        greedy[pid] = slot
+    if first_failure is None:
+        return greedy
+    if not complete_matching(DEFENSE_SLOTS, set()):
+        counts = ','.join(f'{slot}={len(options[slot])}' for slot in DEFENSE_SLOTS)
+        raise ValueError('gridiron_live_defense_role_unresolved:' + first_failure
+                         + ':eligible_candidate_counts:' + counts)
+
+    selected = {}
+    for index, slot in enumerate(DEFENSE_SLOTS):
+        remaining = DEFENSE_SLOTS[index + 1:]
+        pid = next(p for p in options[slot] if p not in selected
+                   and complete_matching(remaining, set(selected) | {p}))
+        selected[pid] = slot
     return selected
 
 

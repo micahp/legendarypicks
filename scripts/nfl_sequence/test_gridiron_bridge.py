@@ -548,3 +548,40 @@ def test_lab_call_cannot_enter_game_executor(monkeypatch):
     with pytest.raises(ValueError, match='gridiron_lab_call_not_admitted_to_game'):
         session.play({'research_playbook_version': 'playbook-lab-v1'})
 
+
+
+@pytest.mark.parametrize('reverse_roster', [False, True])
+def test_nickel_matching_reserves_multi_position_player_for_right_edge(reverse_roster):
+    # Greedy LDT consumes the only remaining right-edge-capable ID.
+    # Two distinct interior players are available, so a legal assignment exists.
+    positions = [
+        ('edge-left', 'LDE', 1), ('edge-right', 'RDE', 1),
+        ('edge-right', 'LDT', 1), ('interior-1', 'NT', 1),
+        ('interior-2', 'DT', 1), ('mlb', 'MLB', 1), ('wlb', 'WLB', 1),
+        ('nb', 'NB', 1), ('lcb', 'LCB', 1), ('rcb', 'RCB', 1),
+        ('ss', 'SS', 1), ('fs', 'FS', 1),
+    ]
+    roster = [{'gsis_id': pid, 'pos_abb': pos, 'pos_rank': rank}
+              for pid, pos, rank in positions]
+    if reverse_roster:
+        roster.reverse()
+    resolved = {
+        'schema': 'lp-nfl-resolved-roster-2', 'blocks': [], 'roles': [],
+        'players': [{'gsis_id': pid, 'official_eligible': True,
+                     'membership': 'ACTIVE_ROSTER', 'exclusion_reason': None}
+                    for pid in sorted({p[0] for p in positions})],
+    }
+    lineup = bridge._defensive_lineup(resolved, roster)
+    assert len(lineup) == 11
+    assert set(lineup.values()) == set(bridge.DEFENSE_SLOTS)
+    assert lineup['edge-left'] == 'LEDGE'
+    assert lineup['edge-right'] == 'REDGE'
+    assert {lineup['interior-1'], lineup['interior-2']} == {'LDT', 'RDT'}
+
+    # An actually unavailable edge must not be conjured or replaced by an
+    # incompatible or ineligible player merely to pass preflight.
+    for row in resolved['players']:
+        if row['gsis_id'] == 'edge-right':
+            row.update(official_eligible=False, exclusion_reason='inactive')
+    with pytest.raises(ValueError, match='gridiron_live_defense_role_unresolved'):
+        bridge._defensive_lineup(resolved, roster)
