@@ -56,4 +56,37 @@ The four in-game attempts preserve player box-score records in their full local 
 
 Candidate implementation, not a validated game result. The maintained direct CLI now defaults to the already-existing exact-placement research engine (0fb22006) with ordinary pass, fourth-down and try decision policies. The previously coupled experimental policy is independently opt-in via `--research-play-policy`. Supply the exact engine checkout to `--engine-root`. The original 1cb375c6 engine and integer comparison remain available via `--no-exact-legal-placement`; neither frozen pin nor portable artifacts are changed. Exact runs retain research classification and independent game reconciliation; no production promotion or gameplay equivalence claim.
 
-The ordinary adapter also adjudicates a confirmed held-ball whistle in established snap-offense possession in its own end zone as a safety, without mutating raw Gridiron facts. Unresolved turnover/loose-ball impetus and contradictory facts remain blocked. The lineup matcher expands to outside/generic linebacker labels only if the original role graph has no complete matching. Actual eligible IDs, unique assignment and rating validation still apply. Focused authored tests cover both field directions, exact and integer paths, roster fallback and rejection controls. The original saved events and actual LV–CLE snapshot are not present in Git; the targeted fixtures and full-game rerun remain acceptance gates.
+The ordinary adapter also adjudicates a confirmed held-ball whistle in established snap-offense possession in its own end zone as a safety, without mutating raw Gridiron facts. Unresolved turnover/loose-ball impetus and contradictory facts remain blocked. The lineup matcher expands to outside/generic linebacker labels only if the original role graph has no complete matching. Actual eligible IDs, unique assignment and rating validation still apply. Focused authored tests cover both field directions, exact and integer paths, roster fallback and rejection controls. At that commit, the original saved events and actual LV–CLE snapshot were not in Git; see the latest targeted replay below.
+
+## Targeted verification at `f2ea3d07` (2026-11-30)
+
+The latest direct-run repair was pulled and tested against the exact Gridiron commit it requires. No portable package was rebuilt. The nine failed full-game seeds were each launched as an independent one-game invocation with the same derived frozen snapshots, participation field, snap-count input, playbook manifest and ratings. Exact legal placement was enabled with the maintained default; `--research-play-policy` was not enabled. The three fractional-penalty cases were run with the exact-placement engine. All reported runs used CPython 3.12.13 and Node 22.22.0.
+
+**Full-game result: 10/10 valid regulation completions.** This includes the nine-seed queue plus the separate exact-placement replay of TEN–JAX seed `300081`. Every result reports `snapshot_verified=true`, `valid_full_game=true`, and independent reconciliation `pass`. No current blocker remains in these targeted runs. The previous REDGE preflight blocker is cleared for all five LV–CLE seeds; end-line and fractional-penalty whole-game blockers also did not recur.
+
+The archived-play gate is separate from full-game completion. All 27 frozen play calls and states were replayed through current LP mapping and reduction: **27/27 accepted**. The 24 non-fractional cases ran against Gridiron `1cb375c6` and matched their archived normalized engine results. The three fractional cases ran against exact-placement Gridiron `0fb22006`; those event results may differ from the old integer-placement archive, and all three were accepted without rounding. Thus the saved failing transitions are accepted by the current adapter/reducer. The new game trajectories are not claimed to reproduce the archived game trajectories.
+
+| Game | Seed | Archived blocker | Prior `a7972a31` blocker | Current | Score H–A | Drives / scrimmage plays | Player box-score rows | Clock runoff (s) | Wall (s) |
+|---|---:|---|---|---|---:|---:|---:|---:|---:|
+| LV–CLE | 300025 | `play_yardage_crosses_end_line` | REDGE unresolved | valid | 28–7 | 76 / 322 | 64 | 3,536 | 69.9 |
+| LV–CLE | 300038 | `play_yardage_crosses_end_line` | REDGE unresolved | valid | 36–3 | 72 / 310 | 64 | 3,511 | 68.2 |
+| LV–CLE | 300063 | `goal_line_gain_needs_offensive_touchdown_fact` | REDGE unresolved | valid | 42–13 | 66 / 275 | 64 | 3,505 | 70.9 |
+| LV–CLE | 300084 | `play_yardage_crosses_end_line` | REDGE unresolved | valid | 38–27 | 75 / 320 | 64 | 3,495 | 73.7 |
+| LV–CLE | 300090 | `fractional_penalty_state_not_supported_by_integer_game_state` | REDGE unresolved | valid | 20–10 | 69 / 291 | 64 | 3,560 | 64.3 |
+| NE–LAC | 300066 | `play_yardage_crosses_end_line` | end-line transition | valid | 43–60 | 53 / 212 | 65 | 3,482 | 57.3 |
+| SEA–SF | 300003 | `play_yardage_crosses_end_line` | end-line transition | valid | 34–27 | 72 / 278 | 62 | 3,502 | 73.6 |
+| TEN–JAX | 300081 | `fractional_penalty_state_not_supported_by_integer_game_state` | Not in prior full-game queue; saved event had fractional blocker | valid | 365–83 | 117 / 361 | 64 | 3,203 | ~102 |
+| TEN–JAX | 300086 | `goal_line_gain_needs_offensive_touchdown_fact` | fractional-penalty transition | valid | 355–85 | 125 / 375 | 64 | 3,179 | 100.4 |
+| TEN–JAX | 300095 | `fractional_penalty_state_not_supported_by_integer_game_state` | fractional-penalty transition | valid | 338–53 | 106 / 346 | 63 | 3,260 | 93.5 |
+
+The TEN–JAX scores are grossly implausible (338–365 points by one team). These results establish that the listed transition and legality blockers no longer prevent completion; they do **not** establish realistic football distributions, forecast readiness or production acceptance. Exact-placement remains research-classified.
+
+The full-game JSON outputs, including per-play records and all player box-score rows, remain on the run host under `/root/runs/week-12/v1-complete-targeted-replay-2026-11-30-r3/`. The compact pushed evidence includes per-seed hashes and results, team box scores and 638 player box-score rows. Node 26.7.0 attempts were excluded: LV–CLE `300025` was interrupted before producing an output, and a TEN–JAX `300081` duplicate completed. Both are preserved; the reported seeds use Node 22.22.0.
+
+Focused CI gates were rerun with the pinned exact-placement Gridiron checkout: 10 tests plus 5 subtests passed for personnel/participation/two-point execution; 3 boundary/goal-line tests passed; 2 linebacker-role tests passed; 1 exact penalty-spot test passed; 20 transport/reconciliation tests passed; runtime provenance passed. No gameplay coefficients, frozen models or production configuration changed.
+
+- [Latest per-seed results](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/f2ea3d07/results.jsonl)
+- [Saved-play adapter and reducer replays](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/f2ea3d07/saved-play-replay.jsonl)
+- [Player box scores](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/f2ea3d07/player-box-scores.jsonl)
+- [Team box scores](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/f2ea3d07/team-box-scores.jsonl)
+- [Run manifest and archived-play replay summary](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/f2ea3d07/manifest.json)

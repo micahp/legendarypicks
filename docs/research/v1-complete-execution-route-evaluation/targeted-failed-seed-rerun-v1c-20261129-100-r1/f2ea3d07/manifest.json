@@ -1,0 +1,87 @@
+{
+  "archived_call_adapter_reducer_replay": {
+    "accepted": 27,
+    "engine_replay_matches": 24,
+    "errors": {},
+    "evidence_file_sha256": "ad3c61cf1075dfdc8d86b756b8e8378f33cf3ffe3869f1becc10e2de69d72799",
+    "mode_counts": {
+      "exact": {
+        "accepted": 3
+      },
+      "standard": {
+        "accepted": 24
+      }
+    },
+    "rejected": 0,
+    "requested": 27
+  },
+  "execution_policy": "exact legal placement; ordinary coaching policies; no research play policy",
+  "full_games_valid": 10,
+  "full_run_artifacts_root": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30-r3",
+  "gridiron_exact_commit": "0fb220068564f9397a96ea330df5d5eb43b6624f",
+  "gridiron_ordinary_control_commit": "1cb375c6d95bdb24caea263f5d41801016ef173f",
+  "lp_commit": "f2ea3d073296dd2916115800f87fe1f7d39bee26",
+  "node": "22.22.0",
+  "node26_completed_duplicate": "TEN-JAX 300081 at /root/runs/week-12/v1-complete-targeted-replay-2026-11-30-r3/fractional/2026_12_TEN_JAX-300081.json; retained but excluded; exact output repeated under node22.",
+  "node26_interrupted_attempt": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30-r3/interrupted-attempts.jsonl",
+  "note": "24 saved calls replay on ordinary 1cb engine and match archived normalized engine result; three fractional cases use exact 0fb engine and are expected to differ from the archived integer-placement result.",
+  "original_saved_plays_accepted": 27,
+  "original_saved_plays_rejected": 0,
+  "original_saved_plays_requested": 27,
+  "participation_sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41",
+  "playbook_manifest_sha256": "220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac",
+  "python": "3.12.13",
+  "reproduction_command_template": [
+    "/usr/local/bin/lp-python",
+    "scripts/nfl_sequence/simulate_autonomous_gridiron.py",
+    "--snapshot",
+    "<derived-snapshot>",
+    "--game-id",
+    "<game-id>",
+    "--participation-field",
+    "<participation-field>",
+    "--participation-sha256",
+    "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41",
+    "--participation-snap-counts",
+    "<snap-counts>",
+    "--participation-snap-counts-sha256",
+    "9c99574d5605c2bf853e658767cfa5b6915a3e9b7febaa05d191ba731e790be6",
+    "--playbook-dir",
+    "<playbook-dir>",
+    "--playbook-manifest",
+    "<playbook-manifest>",
+    "--engine-root",
+    "<gridiron-0fb-checkout>",
+    "--rating-profile",
+    "<ratings>",
+    "--db",
+    "<cutoff-db>",
+    "--seed",
+    "<original-seed>",
+    "--output",
+    "<new-output-path>",
+    "--exact-legal-placement"
+  ],
+  "requested_full_game_seed_count": 10,
+  "required_environment": {
+    "PATH_prefix": "/root/.nvm/versions/node/v22.22.0/bin",
+    "node": "22.22.0",
+    "python": "3.12.13"
+  },
+  "saved_play_engine_replay_matches": 24,
+  "saved_play_replay_file": "saved-play-replay.jsonl",
+  "saved_play_replay_sha256": "ad3c61cf1075dfdc8d86b756b8e8378f33cf3ffe3869f1becc10e2de69d72799",
+  "snap_count_sha256": "9c99574d5605c2bf853e658767cfa5b6915a3e9b7febaa05d191ba731e790be6",
+  "source_database_sha256": "b5213dcc7bfd8408306f7b6e309caf8eabed0262989606fc92a9f3299c902f2c",
+  "source_inputs": {
+    "database": "/root/runs/week-12/inputs/picks-2026-11-27T1828Z.cutoff-source.db",
+    "engine_exact": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30/inputs/gridiron-0fb220068564f9397a96ea330df5d5eb43b6624f",
+    "participation_field": "/root/runs/week-12/v1-complete/inputs/participation-field-v4.json",
+    "participation_snap_counts": "/root/runs/week-12/v1-complete/inputs/participation-snap-counts-2026-preweek12.json",
+    "playbook_manifest": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30/inputs/playbook-manifest.json",
+    "playbook_profiles": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30/inputs/playbooks/",
+    "ratings": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30/inputs/derived-ratings/",
+    "snapshots": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30/inputs/derived-snapshots/"
+  },
+  "source_run": "slc-family-v1c-20261129-100-r1"
+}
