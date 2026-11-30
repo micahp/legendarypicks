@@ -1,0 +1,77 @@
+{
+  "previous_targeted_run": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30",
+  "progress_file": "/root/runs/week-12/v1-complete-targeted-replay-2026-11-30-r2/progress.jsonl",
+  "queue": [
+    {
+      "game_id": "2026_12_LV_CLE",
+      "mode": "standard",
+      "seed": 300025
+    },
+    {
+      "game_id": "2026_12_LV_CLE",
+      "mode": "standard",
+      "seed": 300038
+    },
+    {
+      "game_id": "2026_12_LV_CLE",
+      "mode": "standard",
+      "seed": 300063
+    },
+    {
+      "game_id": "2026_12_LV_CLE",
+      "mode": "standard",
+      "seed": 300084
+    },
+    {
+      "game_id": "2026_12_LV_CLE",
+      "mode": "standard",
+      "seed": 300090
+    },
+    {
+      "game_id": "2026_12_NE_LAC",
+      "mode": "standard",
+      "seed": 300066
+    },
+    {
+      "game_id": "2026_12_SEA_SF",
+      "mode": "standard",
+      "seed": 300003
+    },
+    {
+      "game_id": "2026_12_TEN_JAX",
+      "mode": "standard",
+      "seed": 300086
+    },
+    {
+      "game_id": "2026_12_TEN_JAX",
+      "mode": "standard",
+      "seed": 300095
+    },
+    {
+      "game_id": "2026_12_LV_CLE",
+      "mode": "exact",
+      "seed": 300090
+    }
+  ],
+  "report": "report.md",
+  "results": "results.jsonl",
+  "runtime": {
+    "database_sha256": "b5213dcc7bfd8408306f7b6e309caf8eabed0262989606fc92a9f3299c902f2c",
+    "gridiron_exact_commit": "0fb220068564f9397a96ea330df5d5eb43b6624f",
+    "gridiron_standard_commit": "1cb375c6d95bdb24caea263f5d41801016ef173f",
+    "lp_commit": "a7972a3118f98eeb2ab340080733c84d3dadf9a7",
+    "node": "22.22.0",
+    "participation_sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41",
+    "playbook_manifest_sha256": "220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac",
+    "python": "3.12.13",
+    "snap_count_sha256": "9c99574d5605c2bf853e658767cfa5b6915a3e9b7febaa05d191ba731e790be6"
+  },
+  "source_run": "slc-family-v1c-20261129-100-r1",
+  "status": "complete",
+  "summary": {
+    "attempted": 10,
+    "in_game_blocked": 4,
+    "preflight_failures": 6,
+    "valid_full_games": 0
+  }
+}

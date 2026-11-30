@@ -38,3 +38,15 @@ Earlier attempt, for the record: the first snapshot had no roster resolution; th
 ## Historical execution route for the frozen 3.8 artifacts
 
 Frozen V1 Complete packs `41680940` and `7f628333` (ABI 3.8, NumPy 1.24.4, SciPy 1.10.1) run only on the rollback environment `/root/envs/lp-standard` (Python 3.8.20), with the same runner and the same pack hash. The pack loader refuses them on 3.12. Keep the runner command, pack hash and environment path in the run manifest. Do not repack, and do not edit the pack.
+
+## Targeted rerun of the remaining failed seeds (2026-11-30)
+
+After pulling LP `v1-complete` at `a7972a3118f98eeb2ab340080733c84d3dadf9a7`, I reran each of the nine remaining ordinary failures from `slc-family-v1c-20261129-100-r1` as an independent one-game invocation, plus the exact-placement retry for LV–CLE seed `300090`. All original seed IDs and frozen inputs were retained. The Gridiron pins remained ordinary `1cb375c6d95bdb24caea263f5d41801016ef173f` and exact-placement `0fb220068564f9397a96ea330df5d5eb43b6624f`.
+
+None of the ten attempts became a valid full game: four reached play and blocked, and six failed preflight. Five ordinary LV–CLE seeds and its exact-placement retry still fail to resolve `REDGE`; the new diagnostic lists two eligible candidates for both `LEDGE` and `REDGE`, but the assignment remains unresolved. NE–LAC `300066` and SEA–SF `300003` still fail on `play_yardage_crosses_end_line`. TEN–JAX `300086` and `300095` still fail on `fractional_penalty_state_not_supported_by_integer_game_state` in the ordinary integer-placement runtime. No validation was bypassed and no model behavior was tuned.
+
+The four in-game attempts preserve player box-score records in their full local outputs. They are not accepted games. The six preflight failures have no play or box score. Per-seed scores, box-score row counts, clock runoff, wall time, snapshot/rating hashes and full preflight stack tails are in the linked evidence bundle. These targeted results do not establish statistical realism or forecast readiness.
+
+- [Rerun report](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/report.md)
+- [Per-seed machine-readable results](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/results.jsonl)
+- [Run manifest and pinned inputs](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/manifest.json)
