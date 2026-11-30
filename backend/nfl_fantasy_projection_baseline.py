@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import sqlite3
+import sys
 from zoneinfo import ZoneInfo
 
 import nfl_player_projection_v2 as eng
@@ -276,16 +277,80 @@ def forecast(con, slate, league_size=12, reception_points=1.0):
             "players": players, "team_opportunity": budgets}
 
 
+def slate_from_lp_snapshots(con, paths):
+    """Adapt existing sealed LP runner snapshots, without fetching roster/news.
+    Use the existing validator, not a second checksum or roster resolution.
+    All games must be from one common pregame capture.
+    """
+    scripts = Path(__file__).resolve().parents[1] / "scripts" / "nfl_sequence"
+    sys.path.insert(0, str(scripts))
+    from pregame_snapshot import load_frozen_snapshot
+    ids = {}
+    for pid, gsis in con.execute("SELECT id,nfl_gsis_id FROM players WHERE league='nfl' AND nfl_gsis_id IS NOT NULL"):
+        if gsis in ids:
+            raise ValueError(f"ambiguous LP GSIS identity: {gsis}")
+        ids[gsis] = pid
+    slate = None
+    for path in paths:
+        snap = load_frozen_snapshot(str(path))
+        sched, as_of = snap["schedule"], snap["as_of"]
+        key = (sched["season"], sched["week"], as_of)
+        if sched["game_type"] != "REG":
+            raise ValueError("non-regular-season snapshot")
+        if slate is None:
+            slate = {"season": key[0], "week": key[1], "as_of": key[2], "games": []}
+        elif (slate["season"], slate["week"], slate["as_of"]) != key:
+            raise ValueError("snapshots must share season, week and capture cutoff")
+        resolved = snap.get("roster_resolution")
+        if not resolved or resolved.get("matchup_blocks"):
+            raise ValueError("missing or blocked sealed roster resolution")
+        game = {"game_id": sched["game_id"], "away": sched["away_team"], "home": sched["home_team"],
+                "kickoff": sched["scheduled_kickoff_utc"], "source_snapshot_sha256": snap["snapshot_sha256"],
+                "rosters": {}}
+        for side in ("away", "home"):
+            team, rows = game[side], {}
+            team_resolution = resolved[side]
+            if team_resolution["team"] != team:
+                raise ValueError("resolved roster team mismatch")
+            for p in team_resolution["players"]:
+                pos = "RB" if p["pos"] == "FB" else p["pos"]
+                if pos not in POSITIONS or not p["official_eligible"]:
+                    continue
+                gsis = p["gsis_id"]
+                if gsis not in ids:
+                    raise ValueError(f"missing LP player identity: {gsis}")
+                flags = set(p["flags"])
+                avail = ("doubtful" if "game_status_doubtful" in flags else
+                         "questionable" if "game_status_questionable" in flags else "available")
+                record = {"player_id": ids[gsis], "position": pos, "availability": avail,
+                          "depth_rank": p["depth_rank"], "source_flags": sorted(flags)}
+                if gsis in rows and rows[gsis] != record:
+                    raise ValueError(f"ambiguous skill-player roster role: {gsis}")
+                rows[gsis] = record
+            qbs = [p for p in rows.values() if p["position"] == "QB"]
+            if len(qbs) == 1 and qbs[0]["depth_rank"] is None:
+                qbs[0]["depth_rank"] = 1
+            game["rosters"][team] = list(rows.values())
+        slate["games"].append(game)
+    if slate is None:
+        raise ValueError("no LP snapshots")
+    validate_slate(slate)
+    return slate
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--db", required=True)
-    ap.add_argument("--snapshot", required=True)
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--snapshot", help="explicit frozen slate manifest")
+    source.add_argument("--lp-snapshot", nargs="+", help="existing sealed LP matchup snapshots")
     ap.add_argument("--output", required=True)
     ap.add_argument("--league-size", type=int, default=12)
     ap.add_argument("--reception-points", type=float, choices=(0, .5, 1), default=1)
     args = ap.parse_args()
-    slate = json.loads(Path(args.snapshot).read_text())
     with sqlite3.connect(Path(args.db).resolve().as_uri() + "?mode=ro", uri=True) as con:
+        slate = (json.loads(Path(args.snapshot).read_text()) if args.snapshot else
+                 slate_from_lp_snapshots(con, args.lp_snapshot))
         result = forecast(con, slate, args.league_size, args.reception_points)
     with Path(args.output).open("x") as f:
         json.dump(result, f, indent=2, allow_nan=False)
