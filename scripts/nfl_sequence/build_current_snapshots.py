@@ -42,6 +42,7 @@ import roster_preflight  # noqa: E402
 from prop_identity import resolve_market_qbs, priced_qbs as qb_sets  # noqa: E402
 from cutoff_to_model_snapshot import write_runner_file, BUILD_RUNTIME_READINESS  # noqa: E402
 from paced_http import Fetcher  # noqa: E402
+import espn_roster  # noqa: E402
 from scripts import nfl_team_codes  # noqa: E402
 
 DEPTH_URL = 'https://github.com/nflverse/nflverse-data/releases/download/depth_charts/depth_charts_{season}.parquet'
@@ -94,6 +95,26 @@ def attach_espn_roster_statuses(snapshot, db_path, cutoff):
     return added
 
 
+def attach_espn_membership(snapshot, fetch, gsis_for, cutoff):
+    """Membership for each team from ESPN's current roster (canonical). Any unmatched player refuses the team."""
+    snap = roster_preflight.unwrap(snapshot)
+    week = int(snap['schedule']['week'])
+    for side in ('away', 'home'):
+        team = nfl_team_codes.to_nflverse(snap['rosters'][side]['team'])
+        if team not in espn_roster.ESPN_TEAM_IDS:
+            raise ValueError(f'ESPN_TEAM_UNKNOWN {team}')
+        roster = fetch.json(espn_roster.roster_url(team), ttl=espn_roster.CACHE_SECONDS)
+        rows, unmatched = espn_roster.membership_rows(roster, gsis_for)
+        playing_gaps = [u for u in unmatched if u['status'] == 'ACT']
+        if playing_gaps:
+            raise ValueError(f"ESPN_UNMATCHED_ACTIVE {team}: " + '; '.join(f"{u['espn_id']} {u['name']}" for u in playing_gaps[:5]))
+        if not rows:
+            raise ValueError(f'ESPN_EMPTY {team}')
+        snap['rosters'][side]['membership'] = {'source': 'espn_roster', 'fetched_utc': cutoff, 'week': week, 'players': rows,
+                                               'not_in_players_table': unmatched}
+    return snapshot
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--db', required=True, help='database with players and RotoWire news (nfl_player_news_updates)')
@@ -133,6 +154,7 @@ def main(argv=None):
     newest_news = max(p['published_utc'] for p in injury['players'])
 
     fetch = Fetcher(min_interval=3.0, host_budget=len(wanted) + 5, on_exhausted='refuse')
+    gsis_for = espn_roster.gsis_by_espn_id(args.db)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
         row = schedule[game_id][0][1]
@@ -148,7 +170,7 @@ def main(argv=None):
             refused.append(str(exc))
             continue
         try:
-            roster_preflight.attach_membership(snap, weekly_roster, f'{WEEKLY_ROSTER_URL.format(season=args.season)} fetched {cutoff}')
+            attach_espn_membership(snap, fetch, gsis_for, cutoff)
         except ValueError as exc:
             refused.append(str(exc))
             continue
