@@ -77,6 +77,9 @@ def team_stats(drives, points, kickoff_events=()):
                 if ev == 'sack':
                     t['sacks_taken'] += 1
                     t['sack_yds'] += yards
+                    defense = team(play['state_before']['defense_team'])
+                    defense['sacks'] += 1
+                    defense['defensive_sack_yds'] += -yards
                 else:
                     t['pass_att'] += 1
                     if ev == 'pass_complete':
@@ -91,6 +94,7 @@ def team_stats(drives, points, kickoff_events=()):
                 t['turnovers'] += 1
             if ev == 'interception':
                 t['interceptions'] += 1
+                team(play['state_before']['defense_team'])['defensive_interceptions'] += 1
             if ev == 'fumble_lost':
                 t['fumbles_lost'] += 1
             if out.get('fumble'):
@@ -268,6 +272,7 @@ def player_lines(drives, kickoff_events=()):
         entry = lines.setdefault(pid, {'passing': defaultdict(int), 'rushing': defaultdict(int),
                                        'receiving': defaultdict(int), 'kicking': defaultdict(int),
                                        'returning': defaultdict(int), 'miscellaneous': defaultdict(int),
+                                       'defense': defaultdict(int),
                                        'attribution': attribution})
         for field in ('name', 'position', 'team', 'side'):
             value = part.get(f'{role}_{field}')
@@ -293,11 +298,20 @@ def player_lines(drives, kickoff_events=()):
                 p['penalty_yards'] += int(round(enforcement['yards']))
             if enforcement is not None and not enforcement.get('play_counts', False):
                 continue
+            if ev == 'sack':
+                sackers = list(dict.fromkeys(part.get('sacker_ids') or []))
+                for index, pid in enumerate(sackers):
+                    defense = line(pid, part, f'sacker_{index}')['defense']
+                    defense['sacks'] += 1 / len(sackers)
+                    defense['sack_yds'] += -yards / len(sackers)
+            if ev == 'interception' and part.get('interceptor_id'):
+                line(part['interceptor_id'], part, 'interceptor')['defense']['interceptions'] += 1
             if (ev == 'run' or (ev == 'fumble_lost' and part.get('rusher_id'))) and part['rusher_id']:
                 r = line(part['rusher_id'], part, 'rusher')['rushing']
                 r['att'] += 1
                 r['yds'] += _credited(play, _player_yards(play, 'rushing_yards', yards))
                 r['td'] += int(ev == 'run' and td and not out.get('return_touchdown'))
+                r['long'] = max(r.get('long', float('-inf')), _credited(play, _player_yards(play, 'rushing_yards', yards)))
             if ev == 'fumble_lost':
                 role = 'rusher' if part.get('rusher_id') else 'passer'
                 fumbler = part.get(f'{role}_id')
@@ -341,6 +355,7 @@ def player_lines(drives, kickoff_events=()):
                     p['comp'] += 1
                     p['yds'] += _credited(play, _player_yards(play, 'passing_yards', yards))
                     p['td'] += int(td and not out.get('return_touchdown'))
+                    p['long'] = max(p.get('long', float('-inf')), _credited(play, _player_yards(play, 'passing_yards', yards)))
             if ev in ('pass_complete', 'pass_incomplete', 'interception') and part['receiver_id']:
                 c = line(part['receiver_id'], part, 'receiver')['receiving']
                 c['tgt'] += 1
@@ -348,6 +363,7 @@ def player_lines(drives, kickoff_events=()):
                     c['rec'] += 1
                     c['yds'] += _credited(play, _player_yards(play, 'receiving_yards', yards))
                     c['td'] += int(td and not out.get('return_touchdown'))
+                    c['long'] = max(c.get('long', float('-inf')), _credited(play, _player_yards(play, 'receiving_yards', yards)))
             if ev == 'punt' and part.get('punter_id'):
                 k = line(part['punter_id'], part, 'punter')['kicking']
                 k['punt_att'] += 1
@@ -437,7 +453,7 @@ def player_lines(drives, kickoff_events=()):
         for field in ('player_name', 'player_position', 'player_team', 'player_side'):
             if field in lines[pid]:
                 entry[field] = lines[pid][field]
-        for cat in ('passing', 'rushing', 'receiving', 'kicking', 'returning', 'miscellaneous'):
+        for cat in ('passing', 'rushing', 'receiving', 'kicking', 'returning', 'miscellaneous', 'defense'):
             if lines[pid][cat]:
                 entry[cat] = dict(sorted(lines[pid][cat].items()))
         out.append(entry)
