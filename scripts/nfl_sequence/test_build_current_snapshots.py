@@ -1,5 +1,7 @@
 """Prop preflight must resolve stored full team names and exact ESPN event IDs."""
 import sqlite3
+import hashlib
+from unittest.mock import patch
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -105,6 +107,48 @@ class MarketQuarterbacks(unittest.TestCase):
         self.assertEqual([p['gsis_id'] for p in snap['rosters']['away']['injury_report']['players']], ['00-0040153'])
         self.assertEqual(snap['rosters']['home']['injury_report']['players'], [])
         self.assertEqual([p['gsis_id'] for p in added], ['00-0040153'])
+
+class BoundedSnapshotInputs(unittest.TestCase):
+    def test_file_hash_does_not_read_entire_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'test.db'
+            raw = b'abc' * (builder.CHUNK_BYTES + 1)
+            path.write_bytes(raw)
+            with patch.object(Path, 'read_bytes', side_effect=AssertionError('unbounded read')):
+                self.assertEqual(builder.file_sha256(path), hashlib.sha256(raw).hexdigest())
+
+    def test_current_depth_matches_archive_latest_across_batches(self):
+        import pandas as pd
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'depth.parquet'
+            captured = datetime(2026, 11, 30, 15, tzinfo=timezone.utc)
+            cutoff = captured
+            rows = [
+                ('KC', '2026-11-28T12:00:00Z', 'old', 1),
+                ('LA', '2026-11-30T12:00:00Z', 'a', 1),
+                ('KC', '2026-11-30T12:00:00Z', 'b', 1),
+                ('LA', '2026-11-30T12:00:00Z', 'c', 2),
+                ('KC', '2026-11-30T12:00:00Z', 'd', 2),
+                ('KC', '2026-12-01T12:00:00Z', 'future', 1),
+                ('BUF', '2026-11-30T12:00:00Z', 'unrelated', 1),
+                ('LA', '2026-11-30T13:00:00Z', None, 1),
+            ]
+            frame = pd.DataFrame(rows, columns=['team', 'dt', 'gsis_id', 'pos_rank'])
+            frame['player_name'] = frame['gsis_id']
+            frame['pos_abb'] = 'QB'
+            frame.to_parquet(path)
+            old = builder.oracle.archive_depth_by_team(Path(tmp) / 'none', extra_parquet=[(path, captured)])
+            actual = builder.current_depth_by_team(path, ['KC', 'LA'], cutoff, captured, batch_size=2)
+            self.assertEqual(set(actual), {'KC', 'LA', 'LAR'})
+            for team in actual:
+                stamp = max(t for t in old[team] if t <= cutoff)
+                self.assertEqual(actual[team], {stamp: old[team][stamp]})
+
+    def test_roster_capture_after_cutoff_refused(self):
+        snap = {'schedule': {'week': 13}, 'rosters': {'away': {'team': 'KC'}, 'home': {'team': 'LA'}}}
+        captures = {'KC': {'fetched_utc': '2026-11-30T15:00:01Z'}}
+        with self.assertRaisesRegex(ValueError, 'ESPN_ROSTER_AFTER_CUTOFF'):
+            builder.attach_espn_membership(snap, captures, '2026-11-30T15:00:00Z')
 
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ Every run downloads the published nflverse depth chart and schedule, so it never
     refuses one older than 24 hours (STALE_DEPTH_CHART)
   - injuries are the RotoWire news in --db, each with its publish time; a game status from a team's previous game is
     dropped (oracle.rotowire_injury_report)
-  - each team's membership is the nflverse weekly roster for the game's week, fetched now (attach_membership)
+  - each team's membership is captured from ESPN before the cutoff, with source hashes
   - roster_preflight resolves each team's playable roster (Out and inactive players excluded, the next eligible player
     promoted, reasons recorded) and writes it into the snapshot as roster_resolution, so every model reads one roster.
     Any preflight FAIL refuses the game: depth chart over 24 hours old, injury report without publish times, no
@@ -26,9 +26,9 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import io
 import json
-import sqlite3
+import resource
+import time
 import sys
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -47,14 +47,71 @@ from scripts import nfl_team_codes  # noqa: E402
 
 DEPTH_URL = 'https://github.com/nflverse/nflverse-data/releases/download/depth_charts/depth_charts_{season}.parquet'
 GAMES_URL = 'https://github.com/nflverse/nfldata/raw/master/data/games.csv'
-WEEKLY_ROSTER_URL = 'https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_{season}.parquet'
+
+
+CHUNK_BYTES = 1 << 20
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as handle:
+        for chunk in iter(lambda: handle.read(CHUNK_BYTES), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def download(url, path):
-    with urllib.request.urlopen(url, timeout=120) as response:
-        data = response.read()
-    path.write_bytes(data)
-    return hashlib.sha256(data).hexdigest()
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(url, timeout=120) as response, path.open('wb') as handle:
+        for chunk in iter(lambda: response.read(CHUNK_BYTES), b''):
+            digest.update(chunk)
+            handle.write(chunk)
+    return digest.hexdigest()
+
+
+def current_depth_by_team(path, teams, cutoff, captured, *, batch_size=8192):
+    """Read projected parquet batches, retaining only the latest eligible chart per requested team.
+
+    Preserve the original chart selection boundary: choose the newest timestamp
+    with non-null identity/rank before the downstream identity/rank checks.
+    Historical replay continues to use oracle.archive_depth_by_team.
+    """
+    import pandas as pd
+    import pyarrow.parquet as pq
+    columns = ['team', 'dt', 'gsis_id', 'player_name', 'pos_abb', 'pos_rank']
+    wanted = {nfl_team_codes.to_db(team) for team in teams}
+    latest, selected = {}, {}
+    if captured > cutoff:
+        raise ValueError('DEPTH_CAPTURE_AFTER_CUTOFF')
+    with pq.ParquetFile(path) as parquet:
+        for batch in parquet.iter_batches(batch_size=batch_size, columns=columns):
+            frame = batch.to_pandas()
+            frame = frame[frame['gsis_id'].notna() & frame['pos_rank'].notna()]
+            frame = frame.assign(_dt=pd.to_datetime(frame['dt'], utc=True))
+            for (source_team, stamp), group in frame.groupby(['team', '_dt'], sort=False):
+                team = nfl_team_codes.to_db(source_team)
+                if team not in wanted or stamp > cutoff:
+                    continue
+                if team in latest and stamp < latest[team]:
+                    continue
+                if team not in latest or stamp > latest[team]:
+                    latest[team] = stamp
+                    selected[team] = []
+                selected[team].extend(
+                    {'gsis_id': str(row.gsis_id), 'player_name': str(row.player_name),
+                     'pos_abb': str(row.pos_abb), 'pos_rank': int(float(row.pos_rank)),
+                     'captured_utc': captured} for row in group.itertuples())
+    out = {}
+    for team, stamp in latest.items():
+        for alias in {team, nfl_team_codes.to_nflverse(team)}:
+            out[alias] = {stamp.to_pydatetime(): selected[team]}
+    return out
+
+
+def memory_marker(stage, started):
+    print(f'SNAPSHOT_STAGE {stage} elapsed_s={time.monotonic()-started:.2f} '
+          f'peak_rss_kib={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}',
+          file=sys.stderr, flush=True)
 
 
 def schedule_rows(path, season, week, fetched_at):
@@ -95,7 +152,7 @@ def attach_espn_roster_statuses(snapshot, db_path, cutoff):
     return added
 
 
-def attach_espn_membership(snapshot, fetch, gsis_for, cutoff):
+def attach_espn_membership(snapshot, captures, cutoff):
     """Membership for each team from ESPN's current roster (canonical). Any unmatched player refuses the team."""
     snap = roster_preflight.unwrap(snapshot)
     week = int(snap['schedule']['week'])
@@ -103,14 +160,16 @@ def attach_espn_membership(snapshot, fetch, gsis_for, cutoff):
         team = nfl_team_codes.to_nflverse(snap['rosters'][side]['team'])
         if team not in espn_roster.ESPN_TEAM_IDS:
             raise ValueError(f'ESPN_TEAM_UNKNOWN {team}')
-        roster = fetch.json(espn_roster.roster_url(team), ttl=espn_roster.CACHE_SECONDS)
-        rows, unmatched = espn_roster.membership_rows(roster, gsis_for)
-        playing_gaps = [u for u in unmatched if u['status'] == 'ACT']
+        capture = captures[team]
+        if pregame_snapshot.parse_as_of(capture['fetched_utc']) > pregame_snapshot.parse_as_of(cutoff):
+            raise ValueError(f'ESPN_ROSTER_AFTER_CUTOFF {team}')
+        rows, unmatched = capture['players'], capture['unmatched']
+        playing_gaps = [u for u in unmatched if u['status'] in ('ACT', 'RES')]
         if playing_gaps:
-            raise ValueError(f"ESPN_UNMATCHED_ACTIVE {team}: " + '; '.join(f"{u['espn_id']} {u['name']}" for u in playing_gaps[:5]))
+            raise ValueError(f"ESPN_UNMATCHED_ACTIVE_OR_RESERVE {team}: " + '; '.join(f"{u['espn_id']} {u['name']}" for u in playing_gaps[:5]))
         if not rows:
             raise ValueError(f'ESPN_EMPTY {team}')
-        snap['rosters'][side]['membership'] = {'source': 'espn_roster', 'fetched_utc': cutoff, 'week': week, 'players': rows,
+        snap['rosters'][side]['membership'] = {'source': capture['url'], 'fetched_utc': capture['fetched_utc'], 'sha256': capture['sha256'], 'week': week, 'players': rows,
                                                'not_in_players_table': unmatched}
     return snapshot
 
@@ -126,6 +185,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     args.props_db = args.props_db or args.db
 
+    started = time.monotonic()
     now = datetime.now(timezone.utc).replace(microsecond=0)
     sources = args.out / 'sources'
     sources.mkdir(parents=True, exist_ok=True)
@@ -135,26 +195,39 @@ def main(argv=None):
     depth_at = datetime.now(timezone.utc)
     games_sha = download(GAMES_URL, games_path)
     games_at = datetime.now(timezone.utc)
-    roster_path = sources / f'roster_weekly_{args.season}.{now:%Y%m%dT%H%M%SZ}.parquet'
-    roster_sha = download(WEEKLY_ROSTER_URL.format(season=args.season), roster_path)
-    roster_at = datetime.now(timezone.utc)
-    now = roster_at
-    cutoff = now.isoformat().replace('+00:00', 'Z')
-    import pandas as pd
-    weekly_roster = pd.read_parquet(roster_path).to_dict('records')
-    depth = oracle.archive_depth_by_team(sources / 'no-archives', since=f'{args.season}-08-01T00:00:00Z',
-                                         extra_parquet=[(depth_path, depth_at)])
+    memory_marker('downloads', started)
     schedule = schedule_rows(games_path, args.season, args.week, games_at)
     wanted = args.games or sorted(schedule)
     missing = [g for g in wanted if g not in schedule]
     if missing:
         raise SystemExit(f'NOT_IN_SCHEDULE: {missing}')
 
+    teams = sorted({nfl_team_codes.to_nflverse(schedule[game][0][1][side + '_team'])
+                    for game in wanted for side in ('away', 'home')})
+    fetch = Fetcher(min_interval=3.0, host_budget=len(teams) + len(wanted) + 5,
+                    on_exhausted='refuse')
+    gsis_for = espn_roster.gsis_by_espn_id(args.db)
+    captures = {}
+    for team in teams:
+        url = espn_roster.roster_url(team)
+        # Fresh Fetcher, no disk cache; each unique team is requested once.
+        payload = fetch.json(url, ttl=0)
+        acquired = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+        path = sources / f'espn_roster_{team}.{now:%Y%m%dT%H%M%SZ}.json'
+        with path.open('x') as handle:
+            json.dump(payload, handle, sort_keys=True)
+        rows, gaps = espn_roster.membership_rows(payload, gsis_for)
+        captures[team] = {'url': url, 'fetched_utc': acquired, 'path': str(path),
+                          'sha256': file_sha256(path), 'players': rows, 'unmatched': gaps}
+    del gsis_for
+    now = datetime.now(timezone.utc)
+    cutoff = now.isoformat().replace('+00:00', 'Z')
+    memory_marker('roster_captures', started)
+    depth = current_depth_by_team(depth_path, teams, now, depth_at)
+    memory_marker('current_depth', started)
     injury, unmatched = oracle.rotowire_injury_report(args.db, now)
     newest_news = max(p['published_utc'] for p in injury['players'])
-
-    fetch = Fetcher(min_interval=3.0, host_budget=len(wanted) + 5, on_exhausted='refuse')
-    gsis_for = espn_roster.gsis_by_espn_id(args.db)
+    memory_marker('injury_report', started)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
         row = schedule[game_id][0][1]
@@ -170,7 +243,7 @@ def main(argv=None):
             refused.append(str(exc))
             continue
         try:
-            attach_espn_membership(snap, fetch, gsis_for, cutoff)
+            attach_espn_membership(snap, captures, cutoff)
         except ValueError as exc:
             refused.append(str(exc))
             continue
@@ -189,13 +262,16 @@ def main(argv=None):
         print('\n'.join(f'REFUSED {line}' for line in refused))
         raise SystemExit(f'{len(refused)} refusals, {len(built)} of {len(wanted)} games passed; nothing written')
 
+    memory_marker('snapshots_validated', started)
+    db_hash = file_sha256(args.db)
+    memory_marker('database_hash', started)
     manifest = {'schema': 'lp-nfl-current-snapshot-build-1', 'cutoff_utc': cutoff, 'db': args.db,
-                'db_sha256': hashlib.sha256(Path(args.db).read_bytes()).hexdigest(), 'props_db': args.props_db,
+                'db_sha256': db_hash, 'props_db': args.props_db,
                 'sources': {'depth_chart': {'url': DEPTH_URL.format(season=args.season), 'fetched_utc': depth_at.isoformat(),
                                             'path': str(depth_path), 'sha256': depth_sha},
                             'schedule': {'url': GAMES_URL, 'fetched_utc': games_at.isoformat(), 'path': str(games_path), 'sha256': games_sha},
-                            'weekly_roster': {'url': WEEKLY_ROSTER_URL.format(season=args.season), 'fetched_utc': roster_at.isoformat(),
-                                              'path': str(roster_path), 'sha256': roster_sha},
+                            'espn_rosters': {team: {k: capture[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
+                                             for team, capture in captures.items()},
                             'injury_news': {'table': 'nfl_player_news_updates', 'newest_published_utc': newest_news,
                                             'players_listed': injury['listed'], 'obsolete_dropped': len(injury['obsolete']),
                                             'unmatched': len(unmatched)}},
@@ -211,6 +287,7 @@ def main(argv=None):
                                   'roster_resolution_hash': loaded['roster_resolution']['content_hash'],
                                   'espn_player_statuses_added': espn_statuses_by_game.get(game_id, [])})
     (args.out / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+    memory_marker('outputs_written', started)
     print(f'BUILT {len(built)} snapshots in {args.out}; model readiness NOT_EVALUATED')
     return 0
 
