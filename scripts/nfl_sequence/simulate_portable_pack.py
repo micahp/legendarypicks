@@ -665,6 +665,8 @@ def _run(args, engine_dir):
 
 
 def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", required=True, help="registered model ID")
     ap.add_argument("--game", required=True, help="game ID for this simulation")

@@ -82,6 +82,8 @@ def row_for(seed, label, record, error):
 
 
 def main():
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--policy', default='unconditional', help="'unconditional' or 'K=<int>' (margin_period_opening)")
     ap.add_argument('--structure', default=tp.CANDIDATE)

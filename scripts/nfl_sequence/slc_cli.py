@@ -190,6 +190,8 @@ def repack(args):
 
 
 def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     parser = argparse.ArgumentParser(prog="slc")
     commands = parser.add_subparsers(dest="command", required=True)
     pack_cmd = commands.add_parser("pack")
