@@ -39,6 +39,10 @@ Track team plays and drives, individual snaps/routes/carries/targets, their situ
 
 Report mean/RMSE, median/MAE, calibration and quantiles separately. Grade prop Brier only from probabilities (not point forecasts alone); common quotes, availability and settlement rules matter. Publish coverage and cutoff-valid snapshots. Keep ESPN and other provider outputs external benchmarks, not features or tuning targets. V1 gameplay acceptance remains coherent Madden '95/64-quality football, not exact NFL stat matching; Madden 2005/06 later. See [Gridiron roadmap](https://github.com/micahp/gridiron-physics/blob/research/football-headless-regression-2026-11-29/ROADMAP.md).
 
+### Implemented independent baseline (2026-11-30)
+
+[Opportunity fantasy V1 model card](https://github.com/micahp/legendarypicks/blob/research/fantasy-projection-baseline-2026-11-30/docs/model-cards/nfl/opportunity-fantasy-v1.md) — implemented on a research branch, pending execution and historical benchmark. Uses shared team budgets, availability mixtures, QB starter selection, mean offensive stat lines and position/FLEX ranks; does not use ESPN predictions as inputs. Distribution and ranking calibration remain open.
+
 ### Reuse the existing LP research
 
 - [Spec B](SPEC-player-projections-availability-2026-10-09.md), [October backtest](RESULTS-player-projection-v2-2026-10-12.md), [ESPN capture](../backend/capture_espn_weekly_projections.py), [CBS capture](../backend/capture_cbs_weekly_projections.py).
