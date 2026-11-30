@@ -177,3 +177,9 @@ Deliverables: authoritative design, source-grounded controller/assignment audit,
 ## Delivery
 
 Implement and test each gate in scoped commits after this document. Proposed research steps do not authorize a rewrite, production promotion, large batch, or relaxation of existing acceptance gates. A component passes only when it is wired into real full-game execution and its acceptance tests pass. Keep unimplemented cases explicitly blocked rather than silently using old sampled outcomes or durations. No fast-host runs without Micah's approval.
+
+## Personnel-first live call boundary — 2026-11-30
+
+[Gridiron roadmap](https://github.com/micahp/gridiron-physics/blob/78db6f59/ROADMAP.md#playcaller-matrix--film-room-handoff--2026-11-30). Ordinary scrimmage already prepared persistent skill players before drawing a family; complete lineup resolution still followed and two-point tries bypassed persistence. The candidate moves the family selector into the bridge after the full 22-player unit is resolved, passes copied lineup/formation/front and supported families, rejects unsupported choices before RPC, and shares prepare/commit with live tries. Only an actual snap commits participation. Direct prior draws also follow lineup resolution. Existing 11 personnel, singleback and nickel restrictions, family probability, seed domains and engine pin remain. No fitted personnel-conditioned probabilities, new formations, production promotion or full-game validation claimed. Use small focused headless tests; preserve known-defect and integration gates.
+
+Exact placement retains its existing opt-in concept policy and engine pin. Replay attempts re-prepare using the existing separate seed domains, and only actual snap events advance participation; no-snap penalties must not create a stint. The existing exact try concept behavior is unchanged.
