@@ -6,6 +6,8 @@ Use this index to avoid repeating investigations. Dated reports, raw evidence, m
 
 | Investigation | Starting point |
 |---|---|
+| Fantasy provider projections and subsystem attribution | [Methodology](../PROJECTIONS-METHODOLOGY.md), [October matched backtest](../RESULTS-player-projection-v2-2026-10-12.md) |
+| Current V1 Complete evaluation and next assignments | [Gridiron visual roadmap](https://github.com/micahp/gridiron-physics/blob/research/football-headless-regression-2026-11-29/ROADMAP.md), [V1 Complete design](https://github.com/micahp/legendarypicks/blob/v1-complete/docs/research/V1-COMPLETE-DESIGN.md), [November 29 grades](https://github.com/micahp/legendarypicks/blob/1cdd7f39/docs/reports/slc-family-v1-complete-100-2026-11-29.md) |
 | Historical NFL feature experiments | [October 12 archived index](../archive/INDEX-nfl-model-research-2026-10-12.md) |
 | SLC V1 historical research | [Original card](https://github.com/micahp/legendarypicks/blob/9a2e8624/docs/research/SLC-MODEL-CARD-2026-10-29.md) |
 | SLC V2 | [Roadmap](https://github.com/micahp/legendarypicks/blob/9a2e8624/docs/research/SLC-V2-RESEARCH-PLAN-2026-11-02.md) |
