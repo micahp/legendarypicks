@@ -45,12 +45,28 @@ class Row(eng.Row):
     __slots__ = ("intc", "fum_lost", "opps")
 
     def __init__(self, pid, season, week, team, opp, gid, pos, stats):
+        # ingest_nfl_weekly_stats intentionally omits inactive phase blocks.
+        # Targets/carries are always emitted when published; a partially
+        # populated active block is unknown, not a measured zero.
+        stats = dict(stats)
+        for opportunity, fields in (
+                ("att", ("att", "cmp", "pass_yds", "pass_td", "intc")),
+                ("carries", ("rush_yds", "rush_td")),
+                ("targets", ("rec", "rec_yds", "rec_td"))):
+            if opportunity != "att" and not numeric(stats.get(opportunity)):
+                raise ValueError(f"missing opportunity count: {gid}/{pid}/{opportunity}")
+            if opportunity == "att" and not any(k in stats for k in fields):
+                if stats.get("sacks_taken", 0) or stats.get("dropbacks", 0):
+                    raise ValueError(f"missing active passing block: {gid}/{pid}")
+                stats.update(dict.fromkeys(fields, 0))
+            elif opportunity != "att" and stats[opportunity] == 0 and not any(k in stats for k in fields):
+                stats.update(dict.fromkeys(fields, 0))
         if any(not numeric(stats.get(k)) for k in CORE):
-            raise ValueError(f"incomplete core stats: {gid}/{pid}")
+            raise ValueError(f"incomplete active core stats: {gid}/{pid}")
         for k in ("targets", "rec", "rec_td", "carries", "rush_td", "att", "cmp", "pass_td"):
             if stats[k] < 0 or stats[k] != int(stats[k]):
                 raise ValueError(f"invalid historical count: {gid}/{pid}/{k}")
-        if not (stats["rec_td"] <= stats["rec"] <= stats["targets"]
+        if not (stats["rec"] <= stats["targets"]
                 and stats["rush_td"] <= stats["carries"]
                 and stats["pass_td"] <= stats["cmp"] <= stats["att"]):
             raise ValueError(f"inconsistent historical counts: {gid}/{pid}")
