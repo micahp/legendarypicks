@@ -421,6 +421,22 @@ class EventExpansionRulesTests(unittest.TestCase):
         self.assertTrue(result.flags['penalty'])
         self.assertTrue(result.flags['automatic_first_down'])
 
+    def test_half_distance_penalty_retains_exact_spot_and_distance(self):
+        # False start from the offense's own three: enforce half the distance,
+        # not a rounded integer and not a fabricated safety.
+        state = {'offense': 'A', 'defense': 'B', 'down': 2, 'togo': 10, 'yl': 97}
+        penalty = c.PenaltyV2(
+            'pre_snap', (c.PenaltyFoulV2('false_start', 'offense', 5),),
+            'accepted', provenance=P, play_void=True)
+        play = c.GeneratedPlayV2(
+            c.CONTRACT_V2_VERSION, None, 'no_play', None, P,
+            c.ClockV2(0, 0, 0, 'stopped'), penalty=penalty, play_void=True)
+        result = apply_scrimmage_play(state, play, EventExpansionSwitches())
+        self.assertEqual(result.state_after, dict(state, yl=98.5, togo=11.5))
+        self.assertIsNone(result.terminal)
+        self.assertFalse(result.flags['snap_occurred'])
+        self.assertEqual(result.penalty_enforcement['yards'], 1.5)
+
     def test_pre_snap_penalty_returns_a_no_snap_replay_transition(self):
         penalty = c.PenaltyV2(
             'pre_snap', (c.PenaltyFoulV2('false_start', 'offense', 5),),

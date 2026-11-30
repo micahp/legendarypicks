@@ -330,6 +330,53 @@ class AutonomousPossessionHistoryTests(unittest.TestCase):
         self.assertEqual(applied.flags['fumble_recovery_team'], 'A')
         self.assertEqual(source._participants(call, result, 'run', state)['returner_side'], 'A')
 
+    def test_live_boundary_projection_keeps_interior_tackles_and_fumble_geometry(self):
+        # Both field directions; the old floor-of-displacement turns a tackle
+        # inside the one-yard line into a safety, and end-zone fumbles can
+        # produce a statistical gain outside the field.
+        for direction in (-1, 1):
+            for fumble_y in (None, 99.75, 100.25):
+                with self.subTest(direction=direction, fumble_y=fumble_y):
+                    source = object.__new__(autonomous_game.AutonomousGameExecution)
+                    source.event_manifest_sha256 = 'f' * 64
+                    source.team_by_side = {'A': 'MIN', 'B': 'SF'}
+                    source.snapshot = {'schedule': {'game_id': 'boundary-fixture'}}
+                    source._participants = lambda *_args: {}
+                    source.event_switches = EventExpansionSwitches()
+                    state = {'offense': 'A', 'defense': 'B', 'down': 1, 'togo': 10, 'yl': 99}
+                    x = lambda y: 100-y if direction == 1 else y
+                    los = x(99)
+                    dead_y = 99.75 if fumble_y is None else 98
+                    final = x(dead_y)
+                    fumble = None if fumble_y is None else {
+                        'fumbler_id': 'rb', 'recoverer_id': 'rb', 'returner_id': 'rb',
+                        'recovery_side': 'O', 'recovery_team': 'MIN',
+                        'fumble_spot': {'x': x(fumble_y)},
+                        'recovery_spot': {'x': x(99)},
+                        'dead_ball_spot': {'x': final},
+                        'return_yards': 1, 'return_displacement_yards': 1,
+                    }
+                    call = {'play_id': 'boundary', 'seed': '1',
+                            'offense': {'team': 'MIN', 'lineup': {'QB': 'qb', 'RB': 'rb'},
+                                        'call': {'family': 'run', 'concept': 'inside_zone'}},
+                            'situation': {'yardline_100': los}}
+                    result = {'schema_version': 'gridiron.autonomous-result.v1',
+                              'result': {'event': 'tackle', 'possession_team': 'MIN',
+                                         'carrier_id': 'rb', 'yards_gained': (final-los)*direction,
+                                         'is_touchdown': False, 'turnover': False,
+                                         'elapsed_seconds': 3, 'final_ball_spot': {'x_yards': final},
+                                         'fumble': fumble},
+                              'participants': {'sackers': []}, 'events': []}
+                    generated = source._map_scrimmage_result(
+                        call, result, {}, {}, state, {'play_index': 1, 'direction': direction},
+                        {'selection': 'run'}, 'run')
+                    record = generated['event_record']
+                    self.assertEqual(record.yards_gained, -1 if fumble_y == 100.25 else 0)
+                    applied = source.apply_event(state, record)
+                    self.assertIsNone(applied.terminal)
+                    self.assertEqual(applied.state_after['yl'], 99 if fumble is None else 98)
+                    self.assertFalse(applied.flags['safety'])
+
     def test_gridiron_field_spot_rounding_matches_javascript_at_half_yards(self):
         for value, expected in ((32.499999, 32), (32.5, 33), (32.500001, 33), (0.5, 1), (99.5, 100)):
             with self.subTest(value=value):
