@@ -673,7 +673,9 @@ class AutonomousGameExecution:
             fumble_x = fumble.get('fumble_spot', {}).get('x')
             if not isinstance(fumble_x, (int, float)) or not math.isfinite(fumble_x):
                 raise ValueError('gridiron_fumble_spot_missing')
-            gain = math.floor((fumble_x - los_x) * direction)
+            # Use the same measured spot projection as the typed possession
+            # fact; do not floor raw displacement past a field boundary.
+            gain = state['yl'] - _physical_stat_spot(fumble_x, direction)
         elif event == 'interception':
             interception_at = interception.get('at')
             if not isinstance(interception_at, dict) or not isinstance(interception_at.get('x'), (int, float)):
@@ -690,6 +692,12 @@ class AutonomousGameExecution:
                 gain = state['yl'] - 100
             else:
                 gain = math.floor(outcome['yards_gained'])
+                # Preserve the existing whole-yard convention away from the
+                # goal lines. An interior endpoint cannot round into a score.
+                end = state['yl'] - gain
+                projected = _physical_stat_spot(final_x, direction)
+                if 0 < projected < 100 and not 0 < end < 100:
+                    gain = state['yl'] - projected
         else:
             gain = 0
         spot = None

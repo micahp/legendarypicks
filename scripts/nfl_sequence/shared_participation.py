@@ -38,7 +38,11 @@ def configure(field, snapshot, snaps=None, entry_current=False, resolved=None):
     if snaps is not None:
         if snaps.season != season:
             raise ValueError('shared_participation_snap_season_mismatch')
-        if any(w < week for _team, w in snaps.team_snaps):
+        # A league-wide file may be reused across games. Verify coverage by
+        # the actual matchup teams and cutoff, never by the file's directory.
+        # Week one has no earlier regular-season games; later weeks must not
+        # silently fall back when the input is empty or only contains future rows.
+        if week > 1:
             missing = [team for team in rosters if not snaps.weeks_before(team, week)]
             if missing:
                 raise ValueError('shared_participation_snap_coverage_missing:' + ','.join(missing))
