@@ -325,6 +325,8 @@ def build_snapshot(db_path, game_id, as_of, fetch=None, *, weekly_roster=None,
     source = '{} sha256 {} available {}'.format(path.name, hashlib.sha256(path.read_bytes()).hexdigest(),
                                                 weekly_roster_available_at)
     roster_preflight.attach_membership(snapshot, pd.read_parquet(path).to_dict('records'), source)
+    from roster_event_sources import attach_observed_elevations
+    attach_observed_elevations(snapshot, db_path, cutoff)
     for side in ('away', 'home'):
         snapshot['rosters'][side]['injury_report']['source_available_utc'] = injury_available_at
     from prop_identity import resolve_market_qbs, priced_qbs

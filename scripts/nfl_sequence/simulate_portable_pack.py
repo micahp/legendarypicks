@@ -362,9 +362,11 @@ def _run(args, engine_dir):
     if not model.get("runtime_supported", False):
         raise ModelPackError("MODEL_PACKAGE_NOT_ENABLED: " + args.model)
     engine_root = Path(engine_dir)
+    print(f"MODEL_LOAD_STARTED model={args.model}", file=sys.stderr, flush=True)
     reference, snapshot, manifest, config = load_pack(
         args.pack, expected_sha256=args.pack_sha256,
         expected_code_commit=model["code_commit"], engine_dir=engine_root)
+    print(f"MODEL_LOAD_COMPLETE model={args.model}", file=sys.stderr, flush=True)
     if manifest["model_id"] != args.model:
         raise ModelPackError("MODEL_ID_MISMATCH")
     enabled = set(manifest.get("enabled_layers") or ())
@@ -592,10 +594,19 @@ def _run(args, engine_dir):
     with ExitStack() as stack:
         records_stream = _open_jsonl(stack, args.records_out)
         decisions_stream = _open_jsonl(stack, getattr(args, "decisions_out", None))
+        attempts_stream = _open_jsonl(stack, getattr(args, "attempts_out", None))
         for row, detail, seed_record, decision_record in _seed_results(
                 range(args.seed_start, args.seed_start + args.games), run_one,
                 workers=workers, research=research):
             rows.append(row)
+            if attempts_stream is not None:
+                json.dump({'seed': row['seed'], 'result': row, 'player_boxscore': detail},
+                          attempts_stream, sort_keys=True)
+                attempts_stream.write('\n')
+                attempts_stream.flush()
+            if len(rows) == 1 or len(rows) % 10 == 0 or len(rows) == args.games or not row['valid_full_game']:
+                print(f"SEED_PROGRESS attempted={len(rows)}/{args.games} seed={row['seed']} "
+                      f"valid={sum(bool(item['valid_full_game']) for item in rows)}", file=sys.stderr, flush=True)
             if detail is not None:
                 details.append(detail)
             if records_stream is not None:
@@ -693,6 +704,8 @@ def main(argv=None):
                     help="leave player box stats out of the output")
     ap.add_argument("--records-out", type=Path,
                     help="write each full per-seed game record as JSONL for exact parity checks")
+    ap.add_argument("--attempts-out", type=Path,
+                    help="stream compact per-seed results and player box scores as JSONL")
     ap.add_argument("--decisions-out", type=Path,
                     help="write per-seed play-call decisions and available probability stages as JSONL")
     args = ap.parse_args(argv)
