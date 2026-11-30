@@ -1,0 +1,45 @@
+name: Focused personnel-first live boundary
+on:
+  push:
+    branches: ['research/football-state-reducer-2026-11-28']
+    paths:
+      - 'scripts/nfl_sequence/gridiron_bridge.py'
+      - 'scripts/nfl_sequence/autonomous_game.py'
+      - 'scripts/nfl_sequence/test_personnel_first_gridiron.py'
+      - '.github/workflows/personnel-first-gridiron.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: 1cb375c6d95bdb24caea263f5d41801016ef173f
+            exact: '0'
+          - engine: 0fb220068564f9397a96ea330df5d5eb43b6624f
+            exact: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: micahp/gridiron-physics
+          ref: ${{ matrix.engine }}
+          path: .gridiron
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest numpy scipy
+      - name: Two actual plays and focused refusal/stint tests
+        env:
+          GRIDIRON_ENGINE_TEST_ROOT: ${{ github.workspace }}/.gridiron
+          GRIDIRON_TEST_EXACT: ${{ matrix.exact }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python -m pytest -q -s scripts/nfl_sequence/test_personnel_first_gridiron.py scripts/nfl_sequence/test_shared_participation.py scripts/nfl_sequence/test_autonomous_game.py::AutonomousTryExecutionTests::test_two_point_branch_reads_participants_from_generated_row
