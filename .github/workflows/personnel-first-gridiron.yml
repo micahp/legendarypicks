@@ -1,8 +1,11 @@
 name: Focused personnel-first live boundary
 on:
   push:
-    branches: ['v1-complete', 'research/football-state-reducer-2026-11-28', 'fix/v1-complete-state-regressions-2026-11-30']
+    branches: ['v1-complete', 'v1-complete', 'research/football-state-reducer-2026-11-28', 'fix/v1-complete-state-regressions-2026-11-30']
     paths:
+      - '.python-version'
+      - 'backend/requirements-runtime.in'
+      - 'backend/requirements.txt'
       - 'scripts/nfl_sequence/gridiron_bridge.py'
       - 'scripts/nfl_sequence/reducer.py'
       - 'scripts/nfl_sequence/event_expansion_rules.py'
@@ -45,8 +48,8 @@ jobs:
           node-version: '22'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - run: python -m pip install pytest numpy pandas requests scipy psycopg2-binary python-dotenv pydantic sqlalchemy httpx pyarrow scikit-learn
+          python-version-file: '.python-version'
+      - run: python -m pip install -r backend/requirements-runtime.in
       - name: Two actual plays and focused refusal/stint tests
         env:
           GRIDIRON_ENGINE_TEST_ROOT: ${{ github.workspace }}/.gridiron

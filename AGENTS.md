@@ -1,5 +1,13 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## CANONICAL PYTHON RUNTIME — 2026-11-30 (supersedes Python 3.8)
+
+- Active development, backend, ingestion, grading, simulation and CI target CPython 3.12; see [runtime policy](docs/PYTHON-RUNTIME.md) and the repository `.python-version`.
+- Managed hosts use centrally provisioned `lp-python`; CI and containers use their provisioned 3.12 interpreter. No branch-specific or model-specific active environments, system Python, user-site installs or opportunistic pip installs. Only authorized central provisioning from the reviewed lock may install packages. Missing dependencies block execution, not justify code backports.
+- The existing 3.8 environment is a migration source, not the active target. Do not deploy, change live services, remove old environments or start fast-host runs without the applicable approval. Preserve historical frozen ABI/dependency pins; use a separately identified historical environment only for reproducing frozen evidence.
+- Before batch execution, verify interpreter/dependencies, input preflight and a bounded validated smoke. Host cutover is pending until the migration gates pass.
+
+
 ## HIGHEST PRIORITY — MADDEN-STYLE GAMEPLAY AND PACE (2026-11-29)
 
 The owner corrected the product direction: build a Madden-style football game engine, not a real-time NFL replica. Use NFL statistical realism and tracking as design guides, not mandatory raw distribution targets. No new acceleration mechanism. Follow the [current simulation roadmap and focused headless protocol](https://github.com/micahp/gridiron-physics/blob/78db6f59/ROADMAP.md): one failing actual-engine play and a few matched controls, compare trajectory/contact/decision evidence before widening; distinguish wall time, live gameplay time and legal game-clock accounting. Preserve causal outcomes, meaningful counterplay, rating differences, rules and reconciliation. Controlled capability and contested execution are outcome-neutral. Held-out forecasting is a separate LP goal. Read the binding product direction in [V1 Complete design](docs/research/V1-COMPLETE-DESIGN.md); it supersedes earlier mandatory NFL equivalence language and anatomical-fidelity requirements. No new role expansion or production repin. Do not blindly tune individual mechanisms to real statistics.
@@ -184,4 +192,4 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
 - Keep generated game outputs outside the repository and write them only after validation passes.
 - Do not persist full-resolution trajectories for batch runs; retain compact summaries and the minimum replay needed to reproduce a defect.
 - Reuse pinned input datasets and caches instead of copying them into each worktree. Check free disk and memory before seeded batches; run one bounded batch at a time.
-- Run Python with `/root/envs/lp-standard/bin/python` (`lp-python`) and never install packages.
+- Follow the canonical Python 3.12 runtime policy above; use `lp-python` after verified central provisioning.

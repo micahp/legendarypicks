@@ -1,7 +1,7 @@
 name: 2026 kick rule integration
 on:
   push:
-    branches: [research/v1-kick-rules-2026-11-28, research/football-state-reducer-2026-11-28]
+    branches: ['v1-complete', research/v1-kick-rules-2026-11-28, research/football-state-reducer-2026-11-28]
 jobs:
   focused:
     runs-on: ubuntu-latest
@@ -9,8 +9,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - run: pip install numpy pandas requests scipy psycopg2-binary python-dotenv pydantic sqlalchemy httpx pyarrow scikit-learn
+          python-version-file: '.python-version'
+      - run: python -m pip install -r backend/requirements-runtime.in
       - working-directory: scripts/nfl_sequence
         env:
           PYTHONPATH: ${{ github.workspace }}

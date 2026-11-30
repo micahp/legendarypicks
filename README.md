@@ -40,6 +40,8 @@ The browser request path is database-backed. It must not scrape ESPN, load large
 
 ## Development
 
+[Canonical Python runtime and migration policy](docs/PYTHON-RUNTIME.md). Use centrally provisioned `lp-python`, not an independent backend venv.
+
 The normal development stack is Next.js plus FastAPI:
 
 ```bash
@@ -48,7 +50,7 @@ npm run dev
 
 # Terminal 2 — backend dependencies live in the project virtualenv
 cd backend
-venv/bin/python -m uvicorn sports_service:app --reload
+lp-python -m uvicorn sports_service:app --reload
 ```
 
 The frontend proxies `/api/*` through `API_PROXY_TARGET`; use the environment configuration for the active stack rather than hardcoding a backend host in browser code.
