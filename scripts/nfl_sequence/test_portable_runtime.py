@@ -33,8 +33,10 @@ def _run_main_isolated(argv, probe_file=None):
             "status = m.main(json.loads(sys.argv[1]))\n" + probe + "sys.exit(status)\n")
     here = str(Path(__file__).resolve().parent)
     extra = [str(probe_file)] if probe_file is not None else []
+    # No PYTHONPATH: the runtime preflight refuses it. `-c` already imports from the working directory.
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
     result = subprocess.run([sys.executable, "-c", code, json.dumps(argv)] + extra, cwd=here,
-                            env={**os.environ, "PYTHONPATH": here}, capture_output=True, text=True)
+                            env=env, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"exit {result.returncode}: {result.stderr[-1200:]}")
     return 0
