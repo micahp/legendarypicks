@@ -112,3 +112,12 @@ The interrupted V2 run's reference and four-worker runtime hashes are recorded i
 ### Run progress update, 2026-11-30 00:13 UTC
 
 The latest immutable output snapshot is `runs/2026-11-29/week12-slc-progress-2026-11-30T0013Z.tar.gz` (SHA-256 `ea985b39b5c18a0b73dfaef7b44afae5920e668fe11ee8e5df3d8a9dc00a509b`). At capture, V1, CEG and frozen V2 remained complete for all 10 games (100 valid each). V2 Simplified had completed 9 games at 100 valid each; ATL–MIN remained the one failed arm at 52/100 after seed 300051's duplicate-kickoff assertion. V2 Support-Aware had completed seven games at 100 valid each and was on SEA–SF, with 93 attempts persisted at capture. V2 Soft Conditioning had not started. V1 Complete remained queued behind the family batch. The archive includes the latest attempt streams and logs, including the partial active run. This snapshot is postgame research evidence.
+
+
+### Final family batch and V1 Complete continuation, 2026-11-30 05:28 UTC
+
+The 100-seed family queue completed at 03:22 UTC. V1, CEG, frozen V2 and Support-Aware each completed 100 valid games for all 10 matchups. Simplified completed nine matchups at 100/100; ATL–MIN stopped at 52 valid of 100 after seed 300051 failed with `ILLEGAL_STATE: two kickoffs follow drive 25`. Soft Conditioning completed nine matchups at 100/100; NE–LAC stopped at 48 valid of 100. Both failed seed streams are retained, with no replacements. The family outputs are postgame research runs.
+
+The V1 Complete queue originally stopped after ATL–MIN returned 99 valid of 100. Seed 300084 was blocked by `autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact`. The remaining nine games were then started sequentially with the same frozen package and inputs. BAL–HOU was running at capture with 24 attempt records persisted; its gzip attempt stream was still open, so that in-flight stream is not a completed artifact. The ATL–MIN 100-attempt output and BAL–HOU partial output are included in the archive. The remaining V1 Complete games had not yet run at capture.
+
+Archive: `runs/2026-11-29/week12-slc-progress-2026-11-30T0528Z.tar.gz`, SHA-256 `900f35489f59087cf39e86e990e04fb55b58801bd70694ad33a265a9d6be0bd2`.
