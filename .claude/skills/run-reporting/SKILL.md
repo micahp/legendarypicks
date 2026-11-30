@@ -1,6 +1,6 @@
 ---
 name: run-reporting
-description: MUST load before starting, reporting on, archiving, or deleting any simulation run (single game, slate, or sweep), and before deleting any run output folder on the fast host or this machine. Saves the insights, manifest, summary, and grades first; archives raw outputs; deletes only with the user's OK.
+description: MUST load before starting, reporting on, archiving, or deleting any simulation run (single game, slate, or sweep), and before deleting any run output folder or archive on the fast host or this machine. Saves the insights, manifest, summary, and grades first; archives raw outputs on the fast host; transfers results to this machine for grading; deletes only with the user's OK.
 ---
 
 # Run reporting and storage
@@ -21,19 +21,22 @@ The full runbook is `docs/research/RUN-REPORTING-PROCESS.md`. Follow it.
 
 1. Write `docs/research/<scope>/REPORT.md`: question, result, validation, and what it does not show.
 2. Save `manifest.json`: command, code commit, input checksums, seed list, validation counts, missing outputs.
-3. Save a summary JSON and one line per game (teams, final score, key stats).
-4. Grade against the actual result, if it exists.
+3. Save a summary JSON and one line per game (teams, final score, key stats), unarchived, in the run folder on the fast host.
+4. Transfer the summaries and manifest to this machine. Grade against the actual result here, if it exists.
 5. Commit the report, manifest, summary, and grades. Push only when the user asks.
 
 ## Raw outputs
 
-1. Archive raw box scores, seed files, and logs as one `.tar.gz` per run, on this machine.
-2. Verify the archive: `gzip -t`, file count against the host, and file sizes.
-3. Keep the local copy. The fast host keeps only the active run.
-4. Delete host copies only after the report is pushed, the archive checks out, and the user says yes.
+1. Archive raw box scores, seed files, and logs as one `.tar.gz` per run, on the fast host, in `/root/runs/archives/`.
+2. Verify the archive on the fast host: `gzip -t`, file count, and each file's size and sha256 against its source.
+3. Archives stay on the fast host. Never move archives to this machine.
+4. Summaries stay unarchived: summary JSON, manifests, reports, grades, `.md` files, small files (under 100 KB) and `.git` folders are never put in the archive.
+5. Delete host copies only after the report is saved, the archive checks out, and the user says yes.
 
 ## Never
 
 - Delete raw outputs without the user's OK.
+- Delete an archive on the fast host without the user's OK.
+- Move an archive to this machine.
 - Delete the walk-forward or frozen databases without the user's OK.
 - Run two jobs that write to the same folder.
