@@ -1319,6 +1319,38 @@ class AutonomousGameExecution:
         participants['sacker_ids'] = list(dict.fromkeys(result['participants'].get('sackers') or []))
         for index, pid in enumerate(participants['sacker_ids']):
             actor(f'sacker_{index}', pid, defense)
+        # Preserve observed snap participants and interaction facts, not inferred outcomes.
+        roles = {pid: side for pid in call['offense']['lineup'].values()}
+        roles.update({pid: defense for pid in call['defense']['lineup'].values()})
+        facts = []
+        def stat(pid, category, key, value=1):
+            if pid not in roles:
+                return
+            role = f'stat_actor_{len(facts)}'
+            actor(role, pid, roles[pid])
+            facts.append({'player_id': pid, 'role': role, 'category': category,
+                          'key': key, 'value': value})
+        events = result['events']
+        if any(e['type'] == 'snap' for e in events):
+            for pid, player_side in roles.items():
+                stat(pid, 'participation', 'offensive_snaps' if player_side == side else 'defensive_snaps')
+        tacklers = list(dict.fromkeys(result['participants'].get('tacklers') or []))
+        if outcome.get('event') in ('tackle', 'sack') and tacklers:
+            for pid in tacklers:
+                stat(pid, 'defense', 'tackles')
+                stat(pid, 'defense', 'solo_tackles' if len(tacklers) == 1 else 'assisted_tackles')
+        for e in events:
+            if e['type'] == 'fumble':
+                stat(e.get('forced_by_id'), 'defense', 'forced_fumbles')
+            elif e['type'] == 'pass_deflected':
+                stat(e.get('by'), 'defense', 'pass_deflections')
+            elif e['type'] == 'broken_tackle':
+                stat(e.get('carrier_id'), 'diagnostics', 'broken_tackles')
+            elif e['type'] == 'block_engage':
+                stat(e.get('blocker_id'), 'diagnostics', 'block_engagements')
+            elif e['type'] == 'block_release' and e.get('by') == e.get('defender_id'):
+                stat(e.get('defender_id'), 'diagnostics', 'block_sheds')
+        participants['stat_facts'] = facts
         if fumble:
             fumbler_side = defense if event == 'interception' else side
             recovery_side = {'O': side, 'D': defense}.get(fumble.get('recovery_side'))
