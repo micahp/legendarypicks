@@ -1,0 +1,146 @@
+"""Conservative offline replay of the existing NFL transaction ticker.
+
+Date-only transactions use first observation as the effective-time upper bound.
+Unresolved descriptions or identities are evidence gaps, never guessed events.
+No network requests and no changes to the source database.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sqlite3
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from scripts import nfl_team_codes
+
+SOURCE_URL = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/transactions'
+PATTERNS = (
+    ('signing_active', r'Signed (.+?) to (?:the |their )?(?:active|53-man) roster'),
+    ('signing_practice', r'Signed (.+?) to (?:the |their )?practice squad'),
+    ('elevation', r'Elevated (.+?) from (?:the |their )?practice squad'),
+    ('ir', r'Placed (.+?) on (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
+    ('activation', r'Activated (.+?) from (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
+    ('return_to_practice', r'Designated (.+?) to return to practice'),
+    ('suspension', r'Placed (.+?) on (?:the )?reserve/suspended(?: list)?'),
+    ('release', r'(?:Released|Waived) (.+)'),
+    ('trade_away', r'Traded (.+?) to (?:the )?.+'),
+)
+POSITION = re.compile(r'^(?:QB|RB|FB|WR|TE|OT|OG|OL|C|T|G|DE|DT|DL|NT|LB|ILB|OLB|CB|DB|S|FS|SS|K|PK|P|LS|EDGE)\s+', re.I)
+
+
+def utc(value):
+    parsed = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    if parsed.tzinfo is None:
+        raise ValueError('transaction evidence requires timezone')
+    return parsed.astimezone(timezone.utc)
+
+
+def z(value):
+    # Never move an observation backward across a second-resolution cutoff.
+    if value.microsecond:
+        value += timedelta(seconds=1)
+    return value.replace(microsecond=0).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def name_key(value):
+    return ' '.join(str(value).replace('’', "'").casefold().split())
+
+
+def parse(description):
+    text = description.strip().rstrip('.')
+    for kind, pattern in PATTERNS:
+        match = re.fullmatch(pattern, text, re.I)
+        if match:
+            return kind, POSITION.sub('', match.group(1)).strip()
+    return None
+
+
+def digest(row):
+    return hashlib.sha256(json.dumps(row, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_gameday):
+    """Return normalized events and unresolved source rows for one team's game.
+
+    Only transactions whose source day is after the baseline day can be safely
+    ordered relative to a date-only baseline. Same-day newly observed rows are
+    quarantined. Elevations apply to the next game only (caller supplies the
+    previous and target game dates); a past-game elevation is not replayed.
+    """
+    team = nfl_team_codes.to_db(team)
+    baseline, end = utc(baseline_at), utc(cutoff)
+    if baseline > end:
+        raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+    events, gaps = [], []
+    with sqlite3.connect(f'file:{Path(db_path).resolve()}?mode=ro', uri=True) as con:
+        con.row_factory = sqlite3.Row
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nfl_transactions'").fetchone():
+            return {'events': [], 'unresolved': [{'reason': 'transaction_table_missing'}], 'source': SOURCE_URL}
+        identities = {}
+        for row in con.execute("SELECT name,nfl_gsis_id,position FROM players WHERE league='nfl' AND nfl_gsis_id IS NOT NULL"):
+            identities.setdefault(name_key(row['name']), []).append(dict(row))
+        query = ("SELECT id,txn_date,team_abbr,description,ingested_at FROM nfl_transactions "
+                 "WHERE substr(txn_date,1,10)>=? AND substr(txn_date,1,10)<=? "
+                 "ORDER BY txn_date,ingested_at,id")
+        for record in con.execute(query, (baseline.date().isoformat(), end.date().isoformat())):
+            raw = dict(record)
+            try:
+                if nfl_team_codes.to_db(raw['team_abbr']) != team:
+                    continue
+            except ValueError:
+                # Unattributed transactions cannot certify a complete team feed.
+                gaps.append({'reason': 'unknown_transaction_team', 'row': raw})
+                continue
+            try:
+                observed = utc(raw['ingested_at'])
+                source_day = date.fromisoformat(raw['txn_date'][:10])
+            except (TypeError, ValueError):
+                gaps.append({'reason': 'invalid_transaction_time', 'row': raw})
+                continue
+            if observed > end or source_day > end.date() or utc(z(observed)) > end:
+                continue
+            if observed <= baseline:
+                continue
+            if source_day <= baseline.date() or source_day > observed.date():
+                gaps.append({'reason': 'ambiguous_baseline_or_future_effective_day', 'row': raw})
+                continue
+            parsed = parse(raw['description'])
+            if parsed is None:
+                gaps.append({'reason': 'unsupported_description', 'row': raw})
+                continue
+            kind, name = parsed
+            matches = identities.get(name_key(name), [])
+            if len(matches) != 1 or not matches[0]['position']:
+                gaps.append({'reason': 'unresolved_or_ambiguous_identity', 'row': raw, 'name': name})
+                continue
+            person = matches[0]
+            event = {'id': 'nfl-txn:' + str(raw['id']), 'kind': kind, 'gsis_id': person['nfl_gsis_id'],
+                     'name': person['name'], 'pos': person['position'], 'team': team,
+                     'observed_utc': z(observed), 'effective_utc': z(observed),
+                     'source_url': SOURCE_URL, 'source_sha256': digest(raw),
+                     'source_date': source_day.isoformat(), 'identity_basis': 'unique_exact_name_to_gsis'}
+            if kind == 'elevation':
+                if previous_gameday is None:
+                    gaps.append({'reason': 'elevation_game_scope_unknown', 'row': raw})
+                    continue
+                if source_day.isoformat() <= previous_gameday:
+                    continue
+                if source_day.isoformat() > gameday:
+                    continue
+                event['game_id'] = game_id
+            events.append(event)
+    return {'events': events, 'unresolved': gaps, 'source': SOURCE_URL}
+
+
+def previous_game_day(db_path, team, gameday):
+    codes = {nfl_team_codes.to_db(team), nfl_team_codes.to_nflverse(team)}
+    with sqlite3.connect(f'file:{Path(db_path).resolve()}?mode=ro', uri=True) as con:
+        return con.execute(
+            "SELECT max(gameday) FROM nfl_schedule WHERE gameday<? "
+            "AND (home_team IN (?,?) OR away_team IN (?,?))",
+            (gameday, *sorted(codes | {team})[:2], *sorted(codes | {team})[:2])
+        ).fetchone()[0] if len(codes) == 2 else con.execute(
+            "SELECT max(gameday) FROM nfl_schedule WHERE gameday<? AND (home_team=? OR away_team=?)",
+            (gameday, team, team)).fetchone()[0]

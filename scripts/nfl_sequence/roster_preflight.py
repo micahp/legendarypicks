@@ -105,7 +105,18 @@ def resolve(snapshot):
         roster = snap['rosters'][side]
         report = roster.get('injury_report') or {}
         status = {p['gsis_id']: p['report_status'] for p in report.get('players', []) if p.get('source') != EXCLUSION_SOURCE}
-        members = {m['gsis_id']: m for m in (roster.get('membership') or {}).get('players', [])}
+        membership = roster.get('membership') or {}
+        members = {m['gsis_id']: m for m in membership.get('players', [])}
+        replay = roster.get('membership_replay')
+        events = []
+        if replay is not None:
+            if replay['unresolved']:
+                raise ValueError(f"ROSTER_REPLAY_UNRESOLVED {roster['team']}: {len(replay['unresolved'])} source rows")
+            if _utc(replay['baseline_at']) > _utc(snap['as_of']):
+                raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+            events = [e for e in replay['events'] if e.get('kind') != 'elevation' or e.get('game_id') == snap['schedule']['game_id']]
+            if any(e.get('team') != roster['team'] for e in events):
+                raise ValueError('ROSTER_REPLAY_WRONG_TEAM')
         rows = {}
         for p in roster['players']:
             member = members.get(p['gsis_id'])
@@ -116,17 +127,25 @@ def resolve(snapshot):
                 'observed_utc': _z(roster['snapshot_at']), 'positions': []})
             row['positions'].append((p['pos_abb'], p['pos_rank']))
         for gsis, m in members.items():
-            if gsis not in rows and m['status'] in ('ACT', 'DEV'):
+            if gsis not in rows and (m['status'] in ('ACT', 'DEV') or replay is not None):
                 pos = ROSTER_POS.get(m['position'], m['position'])
-                rows[gsis] = {'gsis_id': gsis, 'name': m['name'], 'pos': pos, 'membership': MEMBERSHIP[m['status']],
+                rows[gsis] = {'gsis_id': gsis, 'name': m['name'], 'pos': pos, 'membership': MEMBERSHIP.get(m['status'], 'UNKNOWN'),
                               'depth_rank': None, 'injury': INJURY.get(status.get(gsis)),
                               'observed_utc': _z(roster['snapshot_at']), 'positions': [(pos, None)]}
+        # New signings enter the candidate pool even without a depth-chart row.
+        for event in events:
+            gsis = event['gsis_id']
+            if gsis not in rows and event['kind'].startswith('signing_'):
+                pos = ROSTER_POS.get(event['pos'], event['pos'])
+                rows[gsis] = {'gsis_id': gsis, 'name': event['name'], 'pos': pos,
+                              'membership': 'UNKNOWN', 'depth_rank': None,
+                              'injury': INJURY.get(status.get(gsis)), 'observed_utc': event['observed_utc']}
         for gsis, flags in _obsolete_flags(roster, report, as_of, status).items():
             if gsis in rows:
                 rows[gsis]['extra_flags'] = flags
         inactives = [g for g, m in members.items() if m['status'] == 'INA']
         out[side] = roster_resolution.resolve_team(snap['schedule']['game_id'], roster['team'], as_of,
-                                                   list(rows.values()), [], ROLES, inactives=inactives)
+                                                   list(rows.values()), events, ROLES, inactives=inactives)
     out['matchup_blocks'] = roster_resolution.check_matchup([out['away'], out['home']])
     out['content_hash'] = _digest({k: (v['content_hash'] if isinstance(v, dict) else v) for k, v in out.items()})
     return out

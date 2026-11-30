@@ -8,6 +8,7 @@ Start here. This is the maintained navigation layer for current definitions, mod
 |---|---|
 | Python runtime, dependencies and migration | [Runtime policy](PYTHON-RUNTIME.md) |
 | How to query LP data and select a snapshot game | [API agent guide](API-AGENT-GUIDE.md) |
+| How NFL roster reconstruction works | [Roster resolution and carry-forward research](SLC-NFL-ROSTER-RESOLUTION-V2.md) |
 | How the models and engines fit together | [Architecture](architecture/README.md) |
 | What an acronym means | [Glossary](architecture/GLOSSARY.md) |
 | What CEG is | [Conditional Event Generation](architecture/CEG.md) |

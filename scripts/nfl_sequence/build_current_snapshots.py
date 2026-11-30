@@ -43,6 +43,7 @@ from prop_identity import resolve_market_qbs, priced_qbs as qb_sets  # noqa: E40
 from cutoff_to_model_snapshot import write_runner_file, BUILD_RUNTIME_READINESS  # noqa: E402
 from paced_http import Fetcher  # noqa: E402
 import espn_roster  # noqa: E402
+import roster_event_sources  # noqa: E402
 from scripts import nfl_team_codes  # noqa: E402
 
 DEPTH_URL = 'https://github.com/nflverse/nflverse-data/releases/download/depth_charts/depth_charts_{season}.parquet'
@@ -126,8 +127,67 @@ def weekly_roster_rows(path, teams, week, *, batch_size=8192):
     return selected
 
 
+def load_roster_baseline(manifest_path, season, week, teams):
+    """Reuse an immutable prior nflverse capture; never pretend a new download is historical."""
+    manifest_path = Path(manifest_path)
+    manifest = json.loads(manifest_path.read_text())
+    meta = manifest['sources']['weekly_roster']
+    if manifest.get('membership_source', 'nflverse') != 'nflverse':
+        raise ValueError('ROSTER_BASELINE_NOT_NFLVERSE')
+    ids = [item['game_id'].split('_') for item in manifest['games']]
+    pairs = {(int(parts[0]), int(parts[1])) for parts in ids}
+    if len(pairs) != 1:
+        raise ValueError('ROSTER_BASELINE_WEEK_AMBIGUOUS')
+    base_season, base_week = pairs.pop()
+    if base_season != season or base_week not in (week, week - 1):
+        raise ValueError('ROSTER_BASELINE_WEEK_UNSUPPORTED')
+    path = Path(meta['path'])
+    if not path.is_file():
+        path = manifest_path.parent / 'sources' / path.name
+    if file_sha256(path) != meta['sha256']:
+        raise ValueError('ROSTER_BASELINE_HASH_MISMATCH')
+    rows = weekly_roster_rows(path, teams, base_week)
+    for row in rows:
+        row['week'] = week
+        # A game-specific inactive label does not survive into a new game.
+        if base_week != week and row['status'] == 'INA':
+            row['status'] = 'ACT'
+            row['status_description_abbr'] = None
+    return rows, {}, {'weekly_roster': {**meta, 'path': str(path), 'baseline_week': base_week,
+                                         'baseline_manifest_sha256': file_sha256(manifest_path)}}
+
+
+def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path):
+    baseline_at = meta['fetched_utc']
+    if pregame_snapshot.parse_as_of(baseline_at) > pregame_snapshot.parse_as_of(cutoff):
+        raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+    roster_preflight.attach_membership(snap, rows, f"{meta['url']} baseline {baseline_at}")
+    audits = {}
+    for side in ('away', 'home'):
+        roster = snap['rosters'][side]
+        team = nfl_team_codes.to_db(roster['team'])
+        schedule = snap['schedule']
+        previous = roster_event_sources.previous_game_day(db, team, schedule['gameday'])
+        evidence = roster_event_sources.load_events(db, team, baseline_at, cutoff,
+                                                   schedule['game_id'], schedule['gameday'], previous)
+        roster['membership_replay'] = {**evidence, 'baseline_at': baseline_at,
+                                       'baseline_sha256': meta['sha256']}
+        audits[side] = roster['membership_replay']
+    with audit_path.open('x') as handle:
+        json.dump(audits, handle, indent=2, sort_keys=True)
+    if any(audit['unresolved'] for audit in audits.values()):
+        raise ValueError(f'ROSTER_REPLAY_UNRESOLVED {audit_path}')
+    # Candidate evidence has not established complete transaction coverage.
+    snap['evaluation']['verified'] = False
+    snap['evaluation']['class'] = 'roster_reconstruction_research'
+    snap['evaluation'].setdefault('unverified_inputs', []).append('transaction feed coverage not established')
+    return snap
+
+
 def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
     """Only the explicitly selected source is acquired. No automatic ESPN fallback."""
+    if source == 'reconstructed':
+        return load_roster_baseline(args.roster_baseline_manifest, args.season, args.week, teams)
     if source == 'nflverse':
         url = WEEKLY_ROSTER_URL.format(season=args.season)
         path = sources / f'roster_weekly_{args.season}.{stamp:%Y%m%dT%H%M%SZ}.parquet'
@@ -229,10 +289,13 @@ def main(argv=None):
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--membership-source', choices=('nflverse', 'espn'), default=DEFAULT_MEMBERSHIP_SOURCE,
-                    help='nflverse (default); espn only for explicitly requested comparison builds')
+    ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed'), default=DEFAULT_MEMBERSHIP_SOURCE,
+                    help='nflverse default; espn reference; reconstructed offline candidate')
+    ap.add_argument('--roster-baseline-manifest', type=Path, help='prior nflverse build manifest for reconstructed membership')
     args = ap.parse_args(argv)
     args.props_db = args.props_db or args.db
+    if (args.membership_source == 'reconstructed') != bool(args.roster_baseline_manifest):
+        ap.error('reconstructed membership requires --roster-baseline-manifest; other modes do not accept it')
 
     started = time.monotonic()
     now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -285,6 +348,9 @@ def main(argv=None):
                 meta = membership_sources['weekly_roster']
                 roster_preflight.attach_membership(
                     snap, weekly_roster, f"{meta['url']} fetched {meta['fetched_utc']}")
+            elif args.membership_source == 'reconstructed':
+                attach_reconstructed_membership(snap, weekly_roster, membership_sources['weekly_roster'],
+                                                args.db, cutoff, sources / f'{game_id}.roster-replay.json')
             else:
                 attach_espn_membership(snap, captures, cutoff)
         except ValueError as exc:
@@ -294,7 +360,11 @@ def main(argv=None):
         evidence = resolve_market_qbs(args.props_db, game_id, row['gameday'], row.get('espn'), cutoff)
         snap['market_qb_evidence'] = evidence
         priced_qbs = qb_sets(evidence)
-        rows, resolved = roster_preflight.check(snap, priced_qbs)
+        try:
+            rows, resolved = roster_preflight.check(snap, priced_qbs)
+        except ValueError as exc:
+            refused.append(f'{game_id}: {exc}')
+            continue
         print(roster_preflight.render(f'PREFLIGHT {game_id}', rows))
         bad = roster_preflight.failed(rows)
         if bad:
