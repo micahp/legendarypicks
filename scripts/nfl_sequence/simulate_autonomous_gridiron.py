@@ -14,7 +14,6 @@ REPO = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(REPO), str(REPO / 'backend')]
 
 import runtime_provenance  # noqa: E402
-runtime_provenance.enforce()  # refuse a wrong interpreter or package set before the heavy imports
 import autonomous_game  # noqa: E402
 import e1_drive  # noqa: E402
 import e2_reference  # noqa: E402
@@ -74,7 +73,9 @@ def preflight(args, snapshot, reference, execution_args):
         return {'schema': 'lp-autonomous-gridiron-preflight-1', 'status': 'ready_for_smoke',
                 'game_id': snapshot['schedule']['game_id'], 'snapshot_file_sha256': _sha(args.snapshot),
                 'e2_reference_model_inputs': reference.model_inputs,
-                'preflight': source.preflight_report}
+                'preflight': source.preflight_report,
+                'runtime_provenance': runtime_provenance_block(args, reference, execution_args,
+                    source.preflight_report['gridiron_engine_commit'])}
     finally:
         source.close()
 
@@ -89,15 +90,17 @@ def accepted_game(payload, *, allow_unverified_snapshot=False):
             and (summary.get('snapshot_verified') is True or allow_unverified_snapshot))
 
 
-def runtime_provenance_block(args, payload):
-    """Interpreter, locked dependencies, LP commit, Gridiron engine commit and input hashes for this run."""
+def runtime_provenance_block(args, reference, execution_args, verified_engine_commit):
+    """Use the engine identity already validated by the bridge, including manifest exports."""
     lp_root = Path(__file__).resolve().parents[2]
-    inputs = {'snapshot_file_sha256': payload['inputs']['snapshot_file_sha256'],
-              'participation_field_sha256': payload['inputs']['participation_field_sha256'],
-              'participation_snap_counts_sha256': payload['inputs']['participation_snap_counts_sha256'],
-              'playbook_manifest_sha256': payload['inputs']['playbook_manifest_sha256'],
-              'ratings_profile_sha256': payload['inputs']['ratings_profile_sha256']}
-    return runtime_provenance.provenance(runtime_provenance.probe(), engine_root=Path(args.engine_root),
+    inputs = {'snapshot_file_sha256': _sha(args.snapshot),
+              'participation_field_sha256': args.participation_sha256,
+              'participation_snap_counts_sha256': (execution_args['participation_snap_counts'] or (None, None))[1],
+              'playbook_manifest_sha256': _sha(args.playbook_manifest),
+              'ratings_profile_sha256': _sha(execution_args['ratings_path']),
+              'e2_reference_model_inputs': reference.model_inputs}
+    return runtime_provenance.provenance(runtime_provenance.preflight(),
+                                         verified_engine_commit=verified_engine_commit,
                                          model_commits={'v1-complete': runtime_provenance.engine_commit(lp_root)},
                                          inputs=inputs)
 
@@ -155,7 +158,8 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         'record': record,
     }
     payload['accepted'] = accepted_game(payload, allow_unverified_snapshot=execution_args['allow_unverified_snapshot'])
-    payload['runtime_provenance'] = runtime_provenance_block(args, payload)
+    payload['runtime_provenance'] = runtime_provenance_block(args, reference, execution_args,
+        payload['inputs']['gridiron_engine_commit'])
     write_output(output, payload)
     return payload
 
@@ -178,7 +182,7 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
                 'requested_games': args.games, 'seed_start': args.seed,
                 'seed_end_inclusive': args.seed + args.games - 1,
                 'attempted_games': 0, 'valid_full_games': 0, 'status': 'preflight',
-                'results': [], 'failure': None}
+                'results': [], 'failure': None, 'runtime_provenance': None}
     write_output(output, manifest)
 
     def save():
@@ -191,6 +195,7 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
         if ready['snapshot_file_sha256'] != manifest['snapshot_file_sha256']:
             raise ValueError('SNAPSHOT_CHANGED_DURING_PREFLIGHT')
         manifest['preflight'] = ready
+        manifest['runtime_provenance'] = ready['runtime_provenance']
         manifest['status'] = 'smoke'
         save()
     except Exception as exc:
@@ -212,7 +217,8 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
                     or record.get('seed') != seed or record.get('game_id') != manifest['game_id']
                     or record.get('snapshot_hash') != manifest['snapshot_sha256']
                     or payload['inputs']['snapshot_file_sha256'] != manifest['snapshot_file_sha256']
-                    or record.get('autonomous_input_preflight') != ready['preflight']):
+                    or record.get('autonomous_input_preflight') != ready['preflight']
+                    or payload.get('runtime_provenance') != manifest['runtime_provenance']):
                 raise ValueError('GAME_INPUT_IDENTITY_CHANGED_AFTER_PREFLIGHT')
             manifest['results'].append({'seed': seed, 'path': str(path), 'sha256': _sha(path),
                                         'accepted': payload['accepted'], 'summary': payload['summary']})
@@ -235,6 +241,7 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
 
 
 def run(args):
+    runtime_provenance.enforce()
     if args.output.exists():
         raise FileExistsError(f'refusing to overwrite autonomous output: {args.output}')
     snapshot, reference, excluded_kickoffs, execution_args = prepare(args)

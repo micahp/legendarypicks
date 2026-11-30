@@ -71,6 +71,22 @@ class RuntimeProvenanceTests(unittest.TestCase):
                 rp.preflight(None)
             self.assertIn('is not the venv', str(ctx.exception))
 
+    def test_canonical_files_cannot_be_overridden(self):
+        for key in ('LP_RUNTIME_LOCK', 'LP_PYTHON_VERSION_FILE'):
+            with self.subTest(key=key), mock.patch.dict(os.environ, {key: '/tmp/fake'}, clear=True):
+                with self.assertRaisesRegex(rp.RuntimeMismatch, key):
+                    rp.preflight()
+        self.assertEqual(rp.LOCK_PATH, rp.REPO_ROOT / 'backend' / 'requirements-runtime.lock')
+        self.assertEqual(rp.PYTHON_VERSION_FILE, rp.REPO_ROOT / '.python-version')
+
+    def test_verified_export_provenance_does_not_call_git(self):
+        with mock.patch.object(rp, 'engine_commit', side_effect=AssertionError('unexpected git')):
+            p = rp.provenance(described(), verified_engine_commit='a'*40,
+                              model_commits={'model': 'b'*40}, inputs={'snapshot': 'c'*64})
+        self.assertEqual(p['engine_commit'], 'a'*40)
+        with self.assertRaises(ValueError):
+            rp.provenance(described(), model_commits={}, inputs={})
+
     def test_missing_lock_is_refused(self):
         with self.assertRaises(rp.RuntimeMismatch):
             rp.lock_pins(Path(self.tmp.name) / 'absent.lock')

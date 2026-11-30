@@ -17,7 +17,7 @@ class BatchAcceptance(unittest.TestCase):
             snapshot_path.write_text('{}')
             args = SimpleNamespace(output=root / 'batch.json', snapshot=snapshot_path, seed=10, games=count)
             snapshot = {'schedule': {'game_id': 'g'}, 'snapshot_sha256': 's'}
-            ready = {'snapshot_file_sha256': runner._sha(snapshot_path), 'preflight': {'pin': 'p'}}
+            ready = {'snapshot_file_sha256': runner._sha(snapshot_path), 'preflight': {'pin': 'p'}, 'runtime_provenance': {'engine_commit': 'a'*40}}
             attempted = []
             def one(args, snapshot, ref, excluded, execution_args, seed, path):
                 attempted.append(seed)
@@ -26,7 +26,7 @@ class BatchAcceptance(unittest.TestCase):
                            'blocker': 'fixture_failure' if seed == bad else None, 'unsupported_rules': [],
                            'status': 'blocked' if seed == bad else 'complete_regulation'}
                 payload = {'seed': seed, 'game_id': 'g', 'summary': summary,
-                           'accepted': seed != bad, 'inputs': {'snapshot_file_sha256': ready['snapshot_file_sha256']},
+                           'accepted': seed != bad, 'runtime_provenance': ready['runtime_provenance'], 'inputs': {'snapshot_file_sha256': ready['snapshot_file_sha256']},
                            'record': {'seed': seed, 'game_id': 'g', 'snapshot_hash': 's',
                                       'autonomous_input_preflight': ready['preflight']}}
                 runner.write_output(path, payload)
@@ -60,6 +60,7 @@ class BatchAcceptance(unittest.TestCase):
         self.assertEqual(attempted, [10, 11, 12, 13])
         self.assertEqual(result['status'], 'complete')
         self.assertEqual(result['valid_full_games'], 4)
+        self.assertEqual(result['runtime_provenance'], {'engine_commit': 'a'*40})
 
 
 if __name__ == '__main__':

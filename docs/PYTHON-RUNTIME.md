@@ -25,7 +25,7 @@ Each portable pack records `python_abi` and `runtime_dependencies`. The loader r
 | v1, v1.5, v1.6, v1.7, pbv1, pbv1-off, v2 (2026 frozen) | 40 | 3.12 | 2.4.4 / 1.17.1 | Compatible with the canonical environment. Keep unchanged. |
 | v1-complete `5564a0c0`, `fd7e0dd2` | 2 | 3.12 | 2.4.4 / 1.17.1 | Compatible in version. Their model commits are not in the runtime registry, so they cannot load yet. |
 | v1-complete `41680940`, `7f628333` | 11 | 3.8 | 1.24.4 / 1.10.1 | Incompatible. Preserved. Replacement packs are rebuilt as new artifacts. |
-| v2 `9a2e8624` (personnel-first and row-conditioning) | 2 | 3.8 | 1.24.4 / 1.10.1 | Incompatible. Preserved. Run only on the rollback environment. |
+| v2 `9a2e8624` (personnel-first and row-conditioning) | 2 | 3.8 | 1.24.4 / 1.10.1 | Incompatible. Preserved. Run only on the rollback environment with the original frozen runner checkout. |
 
 Historical packs are never edited, deleted or re-hashed. A 3.8 pack cannot become a 3.12 pack. Do not bypass ABI or dependency validation.
 
@@ -35,12 +35,12 @@ Simulation and pack entrypoints call `runtime_provenance.enforce()` before any w
 - an interpreter that is not exactly the `.python-version` patch;
 - a locked package whose installed version differs;
 - a locked package loaded from outside the interpreter's own environment;
-- `PYTHONPATH` or `PYTHONHOME` set in the caller's environment;
+- `PYTHONPATH`, `PYTHONHOME`, `LP_RUNTIME_LOCK` or `LP_PYTHON_VERSION_FILE` set in the caller's environment;
 - an interpreter path whose environment prefix does not own it.
 
 Interpreter identity uses the path as given, never the resolved binary. Two virtual environments can share one binary, and they stay distinct.
 
-Every batch manifest carries a `runtime_provenance` block: interpreter and executable, dependency versions, the lock SHA-256, the engine commit, model commits and input hashes.
+Maintained portable and autonomous batch manifests carry a `runtime_provenance` block: interpreter and executable, dependency versions, the lock SHA-256, the engine commit, model commits and input hashes.
 
 ## Rollback
 
@@ -58,3 +58,7 @@ Every batch manifest carries a `runtime_provenance` block: interpreter and execu
 ## Acceptance
 
 Migration is complete only when the hashed locks are committed and consumed, every active entrypoint enforces the preflight, the bounded parity tests pass on both hosts, and the evidence file lists each command and result. Evidence: `docs/research/PYTHON-312-MIGRATION-EVIDENCE-2026-11-30.md`.
+
+## Historical replay boundary
+
+Use the original recorded runner revision (not the canonical entrypoint) with its original interpreter, pack hash and inputs for historical reproduction. Do not override the canonical lock or version file. The V1 Complete direct route is independent of portable pack rebuilding; see its route evaluation on the v1-complete branch. A single valid game is not a full migration or gameplay acceptance gate.
