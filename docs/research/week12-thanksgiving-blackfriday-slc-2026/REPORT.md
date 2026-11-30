@@ -107,3 +107,8 @@ Evidence files:
 - The adjacent V1 and V2 JSON files contain the first 100 ATL–MIN seed results and player box scores. The V2 four-seed record hashes and interrupted-run manifest are also included.
 
 The interrupted V2 run's reference and four-worker runtime hashes are recorded in its manifest and experiment output. The V2 Simplified failure is preserved in the archived attempt stream and log. These are partial research results; no candidate is promoted.
+
+
+### Run progress update, 2026-11-30 00:13 UTC
+
+The latest immutable output snapshot is `runs/2026-11-29/week12-slc-progress-2026-11-30T0013Z.tar.gz` (SHA-256 `ea985b39b5c18a0b73dfaef7b44afae5920e668fe11ee8e5df3d8a9dc00a509b`). At capture, V1, CEG and frozen V2 remained complete for all 10 games (100 valid each). V2 Simplified had completed 9 games at 100 valid each; ATL–MIN remained the one failed arm at 52/100 after seed 300051's duplicate-kickoff assertion. V2 Support-Aware had completed seven games at 100 valid each and was on SEA–SF, with 93 attempts persisted at capture. V2 Soft Conditioning had not started. V1 Complete remained queued behind the family batch. The archive includes the latest attempt streams and logs, including the partial active run. This snapshot is postgame research evidence.
