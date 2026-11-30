@@ -91,8 +91,8 @@ SCRIMMAGE_RATING_KEYS = frozenset({
     'SPD', 'ACC', 'AGI', 'STR', 'AWR', 'RBK', 'IBL', 'PBK', 'BSH', 'PMV', 'FMV',
     'TAK', 'BTK', 'ELU', 'BCV', 'TRK', 'PUR', 'CAR', 'PRC', 'CTH', 'CIT', 'THA',
 })
-CEG_CONTRACT_V3_COMMIT = '1aeabdba'
-CEG_CONTRACT_V3_SHA256 = 'e4339c033a5933be74cf38492f83b21d8e63822d238ffa1cd2ccf0e6431abc35'
+CEG_CONTRACT_V3_COMMIT = '6788bff4'
+CEG_CONTRACT_V3_SHA256 = '8654bd8322a1fab04642001e1030f3ec5a8f63582b2729b9f365529d30f53768'
 
 
 def _scrimmage_ratings(ratings, *, family, player_id, quarterback_id):
