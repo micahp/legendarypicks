@@ -1315,6 +1315,10 @@ class AutonomousGameExecution:
 
         for role, pid in (('passer', passer), ('rusher', rusher), ('receiver', receiver)):
             actor(role, pid, side)
+        actor('interceptor', participants['interceptor_id'], defense)
+        participants['sacker_ids'] = list(dict.fromkeys(result['participants'].get('sackers') or []))
+        for index, pid in enumerate(participants['sacker_ids']):
+            actor(f'sacker_{index}', pid, defense)
         if fumble:
             fumbler_side = defense if event == 'interception' else side
             recovery_side = {'O': side, 'D': defense}.get(fumble.get('recovery_side'))
