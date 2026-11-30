@@ -6,6 +6,8 @@ The primary engineering goal is a coherent Madden-style video game with autonomo
 
 The [November 29 updated slate report](https://github.com/micahp/legendarypicks/blob/1cdd7f39/docs/reports/slc-family-v1-complete-100-2026-11-29.md) is a frozen retrospective checkpoint: V1 Complete 973/1000 valid, winner Brier 0.1824 (ten actual matchups; home-win convention), props 0.461 on 4,178 quotes; frozen V2 winner Brier 0.1876; V2 Simplified/Support-Aware props 0.283 on a different 6,390-quote cohort. See the linked design for the full table, provenance caveats, and benchmark plan. No prospective superiority claim; participation reuse and common-quote comparison remain open. Earlier dated work-order instructions below are historical where they conflict; preserve all evidence and legal/cutoff/integration gates.
 
+**Projection attribution:** Read [provider methodology and visual diagnostic ladder](PROJECTIONS-METHODOLOGY.md#weekly-nfl-projection-methodology--2026-11-30). Separate opportunities, role uncertainty, conditional execution and accounting before tuning. A plausible alternative game is valid; no exact NFL replay or forced statistical compensation. Madden '95/64 gameplay is the V1 target. Use existing provider captures and statistical V2 baseline; actual-workload oracle is diagnostic only.
+
 **Status:** Living research document · **Established:** 2026-10-22 · **Branch:** `dev`  
 **Scope:** NFL predictive play-by-play, Gridiron Physics, and transferable simulation lessons from NHL and other sports.  
 **Purpose:** Preserve what we have actually learned, what remains a hypothesis, what we have decided, and what experiment would change our minds.
