@@ -50,3 +50,10 @@ The four in-game attempts preserve player box-score records in their full local 
 - [Rerun report](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/report.md)
 - [Per-seed machine-readable results](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/results.jsonl)
 - [Run manifest and pinned inputs](v1-complete-execution-route-evaluation/targeted-failed-seed-rerun-v1c-20261129-100-r1/manifest.json)
+
+
+## Rules repair after the failed targeted rerun (2026-11-30)
+
+Candidate implementation, not a validated game result. The maintained direct CLI now defaults to the already-existing exact-placement research engine (0fb22006) with ordinary pass, fourth-down and try decision policies. The previously coupled experimental policy is independently opt-in via `--research-play-policy`. Supply the exact engine checkout to `--engine-root`. The original 1cb375c6 engine and integer comparison remain available via `--no-exact-legal-placement`; neither frozen pin nor portable artifacts are changed. Exact runs retain research classification and independent game reconciliation; no production promotion or gameplay equivalence claim.
+
+The ordinary adapter also adjudicates a confirmed held-ball whistle in established snap-offense possession in its own end zone as a safety, without mutating raw Gridiron facts. Unresolved turnover/loose-ball impetus and contradictory facts remain blocked. The lineup matcher expands to outside/generic linebacker labels only if the original role graph has no complete matching. Actual eligible IDs, unique assignment and rating validation still apply. Focused authored tests cover both field directions, exact and integer paths, roster fallback and rejection controls. The original saved events and actual LV–CLE snapshot are not present in Git; the targeted fixtures and full-game rerun remain acceptance gates.

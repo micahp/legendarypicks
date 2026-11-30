@@ -58,9 +58,10 @@ class ResearchPassBreadthTests(unittest.TestCase):
 
     def test_game_event_source_selects_before_execution_and_keeps_legacy(self):
         from unittest.mock import Mock
-        for exact in (False, True):
+        for exact, research in ((False, False), (True, False), (True, True)):
             source = self.source()
             source.exact_legal_placement = exact
+            source.research_play_policy = research
             source.team_by_side = {'A': 'AAA', 'B': 'BBB'}
             source.snapshot_path = source.field = source.participation_sha256 = None
             source.profile_paths = source.playbook_manifest = None
@@ -76,17 +77,17 @@ class ResearchPassBreadthTests(unittest.TestCase):
                 self.assertEqual(concept, 'curls')
                 actual['assignments'] = {'diagram': concept}
             def execute(actual):
-                self.assertEqual('assignments' in actual, exact)
+                self.assertEqual('assignments' in actual, research)
                 return {'events': [{'type': 'snap'}]}, {}
             source.session = SimpleNamespace(play=execute)
             state = {'offense': 'A', 'down': 2, 'togo': 6, 'yl': 55}
             with patch.object(gridiron_bridge, 'build_call', return_value=(call, provenance)), \
                     patch.object(gridiron_bridge, 'assign_research_pass', side_effect=attach) as assign:
                 source.event_source(state, {'play_index': 9, 'direction': 1})
-                self.assertEqual(assign.call_count, int(exact))
+                self.assertEqual(assign.call_count, int(research))
             source.participation.commit.assert_called_once()
-            self.assertEqual('pass_concept_selection' in provenance, exact)
-            if exact:
+            self.assertEqual('pass_concept_selection' in provenance, research)
+            if research:
                 self.assertEqual(provenance['pass_concept_selection']['selected_concept'], 'curls')
                 note = source._map_scrimmage_result.call_args.args[6]
                 self.assertEqual(note['pass_concept_selection'], provenance['pass_concept_selection'])
@@ -445,6 +446,53 @@ class AutonomousPossessionHistoryTests(unittest.TestCase):
                     self.assertIsNone(applied.terminal)
                     self.assertEqual(applied.state_after['yl'], 99 if fumble is None else 98)
                     self.assertFalse(applied.flags['safety'])
+
+    def test_dead_ball_in_established_offense_end_zone_reaches_authoritative_safety(self):
+        for direction in (-1, 1):
+            for exact in (False, True):
+                with self.subTest(direction=direction, exact=exact):
+                    source = object.__new__(autonomous_game.AutonomousGameExecution)
+                    source.event_manifest_sha256 = 'f' * 64
+                    source.exact_legal_placement = exact
+                    source.team_by_side = {'A': 'MIN', 'B': 'SF'}
+                    source.snapshot = {'schedule': {'game_id': 'held-end-zone'}}
+                    source._participants = lambda *_args: {}
+                    source.event_switches = EventExpansionSwitches()
+                    state = {'offense': 'A', 'defense': 'B', 'down': 1, 'togo': 10, 'yl': 97}
+                    x = lambda y: 100-y if direction == 1 else y
+                    los, raw = x(97), x(100.4)
+                    call = {'play_id': 'safety', 'seed': '1',
+                            'offense': {'team': 'MIN', 'lineup': {'QB': 'qb', 'RB': 'rb'},
+                                        'call': {'family': 'run', 'concept': 'inside_zone'}},
+                            'situation': {'yardline_100': los}}
+                    result = {'schema_version': 'gridiron.autonomous-result.v1',
+                              'result': {'event': 'out_of_bounds', 'possession_team': 'MIN',
+                                         'carrier_id': 'rb', 'yards_gained': (raw-los)*direction,
+                                         'is_touchdown': False, 'turnover': False,
+                                         'elapsed_seconds': 3, 'final_ball_spot': {'x_yards': raw}},
+                              'participants': {'sackers': []},
+                              'events': [{'type': 'snap'},
+                                         {'type': 'handoff', 'from': 'qb', 'to': 'rb'},
+                                         {'type': 'whistle', 'reason': 'out_of_bounds',
+                                          'ball_spot': {'x': raw, 'y': 0}}]}
+                    generated = source._map_scrimmage_result(
+                        call, result, {}, {}, state, {'play_index': 1, 'direction': direction},
+                        {'selection': 'run'}, 'run')
+                    record = generated['event_record']
+                    self.assertEqual(record.yards_gained, -3)
+                    self.assertEqual(record.scoring.kind, 'safety')
+                    applied = source.apply_event(state, record)
+                    self.assertEqual(applied.terminal, 'safety')
+                    self.assertEqual(applied.scoring_team, 'B')
+                    self.assertIsNone(applied.state_after)
+                    self.assertTrue(applied.flags['safety'])
+                    self.assertEqual(result['result']['event'], 'out_of_bounds')
+                    self.assertEqual(result['result']['final_ball_spot']['x_yards'], raw)
+                    result['result']['possession_team'] = 'SF'
+                    with self.assertRaisesRegex(ValueError, 'needs_established_offense_possession'):
+                        source._map_scrimmage_result(
+                            call, result, {}, {}, state, {'play_index': 1, 'direction': direction},
+                            {'selection': 'run'}, 'run')
 
     def test_gridiron_field_spot_rounding_matches_javascript_at_half_yards(self):
         for value, expected in ((32.499999, 32), (32.5, 33), (32.500001, 33), (0.5, 1), (99.5, 100)):

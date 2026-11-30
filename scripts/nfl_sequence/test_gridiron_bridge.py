@@ -585,3 +585,25 @@ def test_nickel_matching_reserves_multi_position_player_for_right_edge(reverse_r
             row.update(official_eligible=False, exclusion_reason='inactive')
     with pytest.raises(ValueError, match='gridiron_live_defense_role_unresolved'):
         bridge._defensive_lineup(resolved, roster)
+
+
+def test_nickel_matching_uses_generic_linebacker_only_when_natural_front_is_infeasible():
+    positions = [('edge', 'LDE'), ('dt1', 'NT'), ('dt2', 'DT'),
+                 ('inside1', 'MLB'), ('inside2', 'RILB'), ('generic', 'LB'),
+                 ('nb', 'NB'), ('lcb', 'LCB'), ('rcb', 'RCB'), ('ss', 'SS'), ('fs', 'FS')]
+    roster = [{'gsis_id': pid, 'pos_abb': pos, 'pos_rank': 1} for pid, pos in positions]
+    resolved = {'schema': 'lp-nfl-resolved-roster-2', 'team': 'FIXTURE',
+                'blocks': [], 'roles': [],
+                'players': [{'gsis_id': pid, 'official_eligible': True,
+                             'membership': 'ACTIVE_ROSTER', 'exclusion_reason': None}
+                            for pid, _ in positions]}
+    lineup = bridge._defensive_lineup(resolved, roster)
+    assert len(lineup) == 11
+    assert lineup['edge'] == 'LEDGE'
+    assert lineup['generic'] == 'REDGE'
+    assert lineup['inside1'] == 'MLB'
+    assert lineup['inside2'] == 'WLB'
+    next(p for p in resolved['players'] if p['gsis_id'] == 'generic').update(
+        official_eligible=False, exclusion_reason='inactive')
+    with pytest.raises(ValueError, match='gridiron_live_defense_role_unresolved'):
+        bridge._defensive_lineup(resolved, roster)

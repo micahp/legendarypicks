@@ -201,9 +201,27 @@ def _defensive_lineup(resolved, roster):
     if first_failure is None:
         return greedy
     if not complete_matching(DEFENSE_SLOTS, set()):
-        counts = ','.join(f'{slot}={len(options[slot])}' for slot in DEFENSE_SLOTS)
-        raise ValueError('gridiron_live_defense_role_unresolved:' + first_failure
-                         + ':eligible_candidate_counts:' + counts)
+        # The engine's edge slot is a rushing assignment, not a roster label.
+        # NFL depth/membership feeds also label outside linebackers WLB, SLB,
+        # or simply LB. Use these only after the original compatibility graph
+        # has no complete assignment. Explicit inside-LB labels are not edges.
+        for slot in ('LEDGE', 'REDGE'):
+            extra = []
+            for position in ('SLB', 'WLB', 'LB'):
+                rows = sorted(
+                    (p for p in roster if p.get('gsis_id') in allowed
+                     and p.get('pos_abb') == position
+                     and type(p.get('pos_rank')) is int and p['pos_rank'] > 0),
+                    key=lambda p: (p['pos_rank'], p['gsis_id']))
+                extra.extend(p['gsis_id'] for p in rows)
+            options[slot] = tuple(dict.fromkeys((*options[slot], *extra)))
+        if not complete_matching(DEFENSE_SLOTS, set()):
+            counts = ','.join(f'{slot}={len(options[slot])}' for slot in DEFENSE_SLOTS)
+            candidates = ';'.join(f'{slot}={",".join(options[slot])}' for slot in DEFENSE_SLOTS)
+            raise ValueError('gridiron_live_defense_role_unresolved:' + first_failure
+                             + ':eligible_candidate_counts:' + counts
+                             + ':team:' + str(resolved.get('team', 'unknown'))
+                             + ':eligible_candidate_ids:' + candidates)
 
     selected = {}
     for index, slot in enumerate(DEFENSE_SLOTS):

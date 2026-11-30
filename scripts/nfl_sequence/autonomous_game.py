@@ -413,8 +413,12 @@ class AutonomousGameExecution:
     def __init__(self, *, seed, snapshot_path, participation_path, participation_sha256,
                  playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                  coaching_profiles=None, participation_snap_counts=None, participation_entry_current=True,
-                 allow_unverified_snapshot=False, exact_legal_placement=False):
+                 allow_unverified_snapshot=False, exact_legal_placement=False,
+                 research_play_policy=False):
         self.exact_legal_placement = bool(exact_legal_placement)
+        self.research_play_policy = bool(research_play_policy)
+        if self.research_play_policy and not self.exact_legal_placement:
+            raise ValueError('research_play_policy_requires_exact_placement')
         self.seed = int(seed)
         self.snapshot_path = str(snapshot_path)
         self.snapshot = pregame_snapshot.load_frozen_snapshot(self.snapshot_path)
@@ -446,7 +450,7 @@ class AutonomousGameExecution:
             # Exercise the actual server protocol without simulating or consuming a seed.
             self.session.request('example_run_assignments', direction='right')
             self.session.request('example_assignments', concept='slant_flat', coverage='man', direction='right')
-            if self.exact_legal_placement:
+            if self.research_play_policy:
                 for concept in gridiron_bridge.RESEARCH_PASS_CONCEPTS:
                     for coverage in ('cover_1', 'cover_3'):
                         for direction in ('left', 'right'):
@@ -464,6 +468,9 @@ class AutonomousGameExecution:
              f'{snaps.sha256 if snaps else None}:{participation_entry_current}').encode()
         ).hexdigest()
         if self.exact_legal_placement:
+            self.event_manifest_sha256 = hashlib.sha256(
+                (self.event_manifest_sha256 + ':exact-legal-placement-v1').encode()).hexdigest()
+        if self.research_play_policy:
             self.event_manifest_sha256 = hashlib.sha256(
                 (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_PASS_POLICY + ':' +
                  ','.join(gridiron_bridge.RESEARCH_PASS_CONCEPTS)).encode()).hexdigest()
@@ -534,7 +541,9 @@ class AutonomousGameExecution:
                 'playbook_manifest_sha256': gridiron_bridge.PLAYBOOK_MANIFEST_SHA256,
                 'playbook_profiles_sha256': {team: gridiron_bridge._sha(path) for team, path in self.profile_paths.items()},
                 'gridiron_engine_commit': engine_commit, 'validated_call_types': checks,
-                'research_mode': bool(self.allow_unverified_snapshot)}
+                'legal_placement_mode': 'exact' if self.exact_legal_placement else 'legacy_integer',
+                'research_play_policy': self.research_play_policy,
+                'research_mode': bool(self.allow_unverified_snapshot or self.exact_legal_placement)}
 
     def close(self):
         self.session.close()
@@ -601,9 +610,9 @@ class AutonomousGameExecution:
         return self._play_prior_cache[team]
 
     def _select_fourth_down(self, state, side, play_index):
-        """Historical control uses authored EV; exact research uses an explicit uncalibrated policy."""
+        """Select the gameplay policy independently of the precision of legal placement."""
         yl, togo = state['yl'], state['togo']
-        if getattr(self,'exact_legal_placement',False):
+        if getattr(self,'research_play_policy',False):
             # Do not optimize fabricated conversion/make probabilities. A deliberately
             # simple control policy until measured engine capability is available.
             margin=self.current_score_diff
@@ -716,7 +725,7 @@ class AutonomousGameExecution:
                 call_state, side, self.play_index, 'gridiron',
                 forced_family=selected if selected in ('run', 'pass') else None)
             family = call['offense']['call']['family']
-            if family == 'pass' and getattr(self, 'exact_legal_placement', False):
+            if family == 'pass' and getattr(self, 'research_play_policy', False):
                 concept = self._choose_research_pass_concept(self.play_index)
                 selection = {'policy': gridiron_bridge.RESEARCH_PASS_POLICY,
                              'selected_concept': concept,
@@ -782,6 +791,41 @@ class AutonomousGameExecution:
                     or not isinstance(pass_interference.get('spot'), dict)):
                 raise ValueError('gridiron_pass_interference_terminal_facts_invalid')
         event = classification['snap_event']
+        # A legacy executor may report a tackle or sideline exit in the snap
+        # offense's own end zone without adjudicating the safety. Use the
+        # observed whistle and established possession, not rounded yardage.
+        # The raw result remains immutable; only the typed legal ruling changes.
+        if (event in ('run', 'pass_complete', 'sack') and fumble is None
+                and interception is None and pass_interference is None
+                and reason in ('tackle', 'sack', 'out_of_bounds')):
+            whistle = next((item for item in reversed(events) if item.get('type') == 'whistle'), None)
+            measured_x = final_x
+            if whistle is not None:
+                wx = (whistle.get('ball_spot') or {}).get('x')
+                if (whistle.get('reason') != reason or type(wx) not in (int, float)
+                        or not math.isfinite(wx) or abs(wx - final_x) > .003):
+                    raise ValueError('gridiron_whistle_spot_disagrees_with_result')
+                measured_x = wx
+            own_relative = 100 - measured_x if direction == 1 else measured_x
+            if own_relative >= 100:
+                offensive_ids = set(call['offense']['lineup'].values())
+                if (whistle is None or not 100 <= own_relative <= 110
+                        or outcome.get('possession_team') != call['offense']['team']
+                        or outcome.get('carrier_id') not in offensive_ids
+                        or outcome.get('turnover') or outcome.get('is_touchdown')
+                        or any(item.get('type') in GRIDIRON_SCRIMMAGE_POSSESSION_EVENTS
+                               for item in events)):
+                    raise ValueError('gridiron_own_end_zone_dead_ball_needs_established_offense_possession')
+                reason = 'safety'
+                final_x = 0 if direction == 1 else 100
+                classification['legal_dead_ball_ruling'] = {
+                    'reason': reason, 'raw_reason': classification['dead_ball_reason'],
+                    'raw_x_yards': measured_x, 'legal_x_yards': final_x,
+                    'basis': 'established_snap_offense_possession_dead_in_own_end_zone'}
+            elif own_relative <= 0:
+                raise ValueError('gridiron_opponent_goal_line_needs_explicit_touchdown_fact')
+            else:
+                final_x = measured_x
         if getattr(self,'exact_legal_placement',False) and pass_interference is not None:
             foul_index=events.index(pass_interference)
             if any(events.index(item)<=foul_index for item in (caught,interception) if item is not None):
@@ -1889,7 +1933,7 @@ class AutonomousGameExecution:
                       or situation['margin'] == -1 and situation['quarter'] == 4
                       and situation['clock'] <= 120)
         two_is_optimal = urgent_two or expected_two > expected_extra
-        if getattr(self,'exact_legal_placement',False):
+        if getattr(self,'research_play_policy',False):
             # Explicit scoreboard control, not an invented engine success rate.
             # In late/OT situations a one-point deficit can be won with two.
             urgent_two=(situation['margin']==-2 or (situation['margin']==-1 and
@@ -2015,7 +2059,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
                          playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                          coaching_profiles=None, participation_snap_counts=None,
                          participation_entry_current=True, allow_unverified_snapshot=False,
-                         exact_legal_placement=False, **game_kwargs):
+                         exact_legal_placement=False, research_play_policy=False, **game_kwargs):
     """Run one complete SLC game whose snaps are generated by Gridiron agents."""
     source = AutonomousGameExecution(
         seed=seed, snapshot_path=snapshot_path, participation_path=participation_path,
@@ -2023,7 +2067,8 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
         playbook_manifest=playbook_manifest, engine_root=engine_root, ratings_path=ratings_path,
         coaching_profiles=coaching_profiles, participation_snap_counts=participation_snap_counts,
         participation_entry_current=participation_entry_current,
-        allow_unverified_snapshot=allow_unverified_snapshot, exact_legal_placement=exact_legal_placement)
+        allow_unverified_snapshot=allow_unverified_snapshot, exact_legal_placement=exact_legal_placement,
+        research_play_policy=research_play_policy)
     try:
         original_event_source = source.event_source
         def event_source(state, context):

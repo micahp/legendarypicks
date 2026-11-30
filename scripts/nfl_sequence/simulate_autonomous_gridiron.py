@@ -63,6 +63,7 @@ def prepare(args):
         participation_entry_current=entry_current,
         allow_unverified_snapshot=getattr(args, 'allow_unverified_snapshot', False),
         exact_legal_placement=getattr(args,'exact_legal_placement',False),
+        research_play_policy=getattr(args,'research_play_policy',False),
     )
     return snapshot, reference, excluded_kickoffs, execution_args
 
@@ -132,6 +133,8 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'playbook_manifest_sha256': _sha(args.playbook_manifest),
             'playbook_manifest_expected_sha256': gridiron_bridge.PLAYBOOK_MANIFEST_SHA256,
             'ratings_profile_sha256': _sha(execution_args['ratings_path']),
+            'legal_placement_mode': 'exact' if execution_args.get('exact_legal_placement') else 'legacy_integer',
+            'research_play_policy': execution_args.get('research_play_policy', False),
             'gridiron_engine_commit': gridiron_bridge._check_engine(str(args.engine_root),
                 exact_legal_placement=execution_args.get('exact_legal_placement',False)),
             'e2_reference_model_inputs': reference.model_inputs,
@@ -276,10 +279,16 @@ def main(argv=None):
                         help='validate actual model inputs and live engine startup without simulating a game')
     parser.add_argument('--allow-unverified-snapshot', action='store_true',
                         help='explicit research replay, not verified forecast evidence')
-    parser.add_argument('--exact-legal-placement', action='store_true',
-                        help='opt into the separately pinned exact legal-placement research runtime')
+    parser.add_argument('--exact-legal-placement', action=argparse.BooleanOptionalAction, default=True,
+                        help='use the existing exact-placement candidate engine (default); '
+                             '--no-exact-legal-placement selects the frozen integer comparison engine')
+    parser.add_argument('--research-play-policy', action='store_true',
+                        help='opt into experimental pass breadth, fourth-down and try-selection policies; '
+                             'otherwise preserve ordinary coaching decisions with exact legal placement')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.research_play_policy and not args.exact_legal_placement:
+        parser.error('--research-play-policy requires exact legal placement')
     if args.games < 1 or args.seed < 0 or (args.preflight_only and args.games != 1):
         parser.error('positive games, nonnegative seed; --preflight-only is not a batch')
     result = run(args)
