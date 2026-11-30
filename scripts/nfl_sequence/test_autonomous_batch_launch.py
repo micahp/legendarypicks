@@ -10,7 +10,7 @@ import simulate_autonomous_gridiron as runner
 
 
 class BatchAcceptance(unittest.TestCase):
-    def exercise(self, bad=None, fail_preflight=False, count=4):
+    def exercise(self, bad=None, fail_preflight=False, count=4, changed_provenance=None):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             snapshot_path = root / 'snapshot.json'
@@ -26,7 +26,8 @@ class BatchAcceptance(unittest.TestCase):
                            'blocker': 'fixture_failure' if seed == bad else None, 'unsupported_rules': [],
                            'status': 'blocked' if seed == bad else 'complete_regulation'}
                 payload = {'seed': seed, 'game_id': 'g', 'summary': summary,
-                           'accepted': seed != bad, 'runtime_provenance': ready['runtime_provenance'], 'inputs': {'snapshot_file_sha256': ready['snapshot_file_sha256']},
+                           'accepted': seed != bad, 'runtime_provenance': ({'engine_commit': 'b'*40} if seed == changed_provenance
+                                                  else ready['runtime_provenance']), 'inputs': {'snapshot_file_sha256': ready['snapshot_file_sha256']},
                            'record': {'seed': seed, 'game_id': 'g', 'snapshot_hash': 's',
                                       'autonomous_input_preflight': ready['preflight']}}
                 runner.write_output(path, payload)
@@ -54,6 +55,43 @@ class BatchAcceptance(unittest.TestCase):
         self.assertEqual(attempted, [10, 11, 12])
         self.assertEqual(result['status'], 'aborted_invalid_seed')
         self.assertEqual(result['valid_full_games'], 2)
+
+    def test_provenance_change_stops_batch(self):
+        result, attempted = self.exercise(changed_provenance=11)
+        self.assertEqual(attempted, [10, 11])
+        self.assertEqual(result['valid_full_games'], 1)
+        self.assertEqual(result['status'], 'aborted_invalid_seed')
+        self.assertIn('GAME_INPUT_IDENTITY_CHANGED_AFTER_PREFLIGHT', result['failure']['error'])
+
+    def test_manifest_export_engine_identity_survives_provenance(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'engine').mkdir()
+            (root / 'engine' / 'index.js').write_text('// fixture')
+            (root / 'package.json').write_text('{}')
+            expected = runner.gridiron_bridge.ENGINE_COMMIT
+            files = {str(x.relative_to(root)): runner._sha(x)
+                     for x in (root / 'engine' / 'index.js', root / 'package.json')}
+            (root / 'slc-gridiron-manifest.json').write_text(json.dumps(
+                {'schema': 'slc-gridiron-files-1', 'commit': expected, 'files': files}))
+            verified = runner.gridiron_bridge._check_engine(root)
+            self.assertEqual(verified, expected)
+            fixture = root / 'input.json'
+            fixture.write_text('{}')
+            args = SimpleNamespace(snapshot=fixture, participation_sha256='a'*64,
+                                   playbook_manifest=fixture, engine_root=root)
+            execution = {'participation_snap_counts': None, 'ratings_path': fixture}
+            described = {'python_version': '3.12.13', 'python_executable': '/venv/bin/python',
+                         'prefix': '/venv', 'packages': {}}
+            with patch.object(runner.runtime_provenance, 'preflight', return_value=described), \
+                    patch.object(runner.runtime_provenance, 'engine_commit', return_value='b'*40) as git:
+                result = runner.runtime_provenance_block(args, SimpleNamespace(model_inputs={}),
+                                                         execution, verified)
+            self.assertEqual(result['engine_commit'], expected)
+            git.assert_called_once_with(runner.REPO)
+            (root / 'engine' / 'index.js').write_text('// changed')
+            with self.assertRaisesRegex(ValueError, 'gridiron_engine_integrity_mismatch'):
+                runner.gridiron_bridge._check_engine(root)
 
     def test_success_counts_smoke_once(self):
         result, attempted = self.exercise()

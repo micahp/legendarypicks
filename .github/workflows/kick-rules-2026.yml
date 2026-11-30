@@ -12,10 +12,10 @@ jobs:
           python-version-file: '.python-version'
       - run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
       - working-directory: scripts/nfl_sequence
-        run: python -m unittest -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026 test_legal_possession_reducer test_exact_scrimmage_transport test_game_lifecycle test_exact_game_reconciliation test_snap_clock
+        run: python -c 'import sys, unittest; from pathlib import Path; sys.path.insert(0, str(Path.cwd().parents[1])); unittest.main(module=None)' -v test_ceg_contract_v3 test_event_expansion_rules test_kick_rules_2026 test_legal_possession_reducer test_exact_scrimmage_transport test_game_lifecycle test_exact_game_reconciliation test_snap_clock
       - working-directory: scripts/nfl_sequence
-        run: python -m unittest -v test_e1_transitions.Reducer
+        run: python -c 'import sys, unittest; from pathlib import Path; sys.path.insert(0, str(Path.cwd().parents[1])); unittest.main(module=None)' -v test_e1_transitions.Reducer
       - working-directory: scripts/nfl_sequence
-        run: python -m unittest -v test_autonomous_game.ResearchRPOAttributionTests
+        run: python -c 'import sys, unittest; from pathlib import Path; sys.path.insert(0, str(Path.cwd().parents[1])); unittest.main(module=None)' -v test_autonomous_game.ResearchRPOAttributionTests
       - working-directory: scripts/nfl_sequence
-        run: python -m unittest -v test_reconcile_rating_identities
+        run: python -c 'import sys, unittest; from pathlib import Path; sys.path.insert(0, str(Path.cwd().parents[1])); unittest.main(module=None)' -v test_reconcile_rating_identities
