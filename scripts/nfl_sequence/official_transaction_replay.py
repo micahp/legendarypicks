@@ -148,3 +148,10 @@ def compare(official_evidence, espn_evidence):
     return {'matched': len(a & b), 'official_only': sorted(a-b), 'espn_only': sorted(b-a),
             'espn_unresolved': espn_evidence['unresolved'], 'official_unresolved': official_evidence['unresolved'],
             'complete': False}
+
+
+def compare_stored(evidence, *params):
+    try:
+        return compare(evidence, tr.load_events(*params))
+    except (sqlite3.Error, ValueError, KeyError, TypeError) as exc:
+        return {'complete': False, 'available': False, 'reason': str(exc)}

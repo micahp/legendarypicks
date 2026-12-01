@@ -146,6 +146,38 @@ class Reconstruction(unittest.TestCase):
         self.assertTrue(snap['evaluation']['verified'])
         self.assertEqual(snap['evaluation']['unverified_inputs'],[])
 
+    def test_official_capture_reaches_shared_resolver_without_espn(self):
+        import official_team_transactions as official
+        from datetime import datetime, timezone
+
+        class Fetch:
+            def fetch_text(self, url, retry=False):
+                row = ('<tr><td>11/20</td><td>Placed QB Carson Beck on Injured Reserve.</td></tr>'
+                       if 'azcardinals' in url else '')
+                return '<table>' + row + '<tr><td>11/18</td><td>Previous transaction</td></tr></table>'
+
+        clock = lambda: datetime(2026, 11, 22, 10, tzinfo=timezone.utc)
+        self.assertEqual([], official.collect(self.db,
+            {'ARI': 'https://www.azcardinals.com', 'KC': 'https://www.chiefs.com'},
+            2026, Fetch(), clock=clock)[1])
+        snap = snapshot({})
+        snap['schedule']['gameday'] = '2026-11-22'
+        snap['evaluation'] = {'verified': True, 'unverified_inputs': []}
+        rows = []
+        for roster in snap['rosters'].values():
+            for player in roster['membership']['players']:
+                rows.append({'team': roster['team'], 'week': 11, 'gsis_id': player['gsis_id'],
+                             'full_name': player['name'], 'position': player['position'],
+                             'status': player['status'], 'status_description_abbr': None})
+        audit = Path(self.tmp.name) / 'official-audit.json'
+        builder.attach_reconstructed_membership(snap, rows, {'fetched_utc': BASE, 'url': 'fixture', 'sha256': 'a'*64},
+            self.db, CUTOFF, audit, {'source': 'official_team', 'coverage_verified': False})
+        self.assertFalse(snap['evaluation']['verified'])
+        self.assertEqual(rp.resolved_qb1(rp.resolve(snap)['away']), JOHNSON)
+        captured = json.loads(audit.read_text())
+        self.assertEqual(1, len(captured['away']['espn_reconciliation']['official_only']))
+        self.assertEqual('official_team', captured['away']['source'])
+
     def test_baseline_hash_and_prior_week_inactive_expiry(self):
         import pandas as pd
         path = Path(self.tmp.name)/'weekly.parquet'

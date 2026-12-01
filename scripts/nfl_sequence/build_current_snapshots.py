@@ -174,8 +174,8 @@ def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, fe
         params = (db, team, baseline_at, cutoff, schedule['game_id'], schedule['gameday'], previous)
         if feed.get('source') == 'official_team':
             evidence = official_transaction_replay.load_events(*params)
-            evidence['espn_reconciliation'] = official_transaction_replay.compare(
-                evidence, transaction_replay.load_events(*params))
+            # Reconciliation is optional, not a second required data source.
+            evidence['espn_reconciliation'] = official_transaction_replay.compare_stored(evidence, *params)
         else:
             evidence = transaction_replay.load_events(*params)
         roster['membership_replay'] = {**evidence, 'baseline_at': baseline_at,
