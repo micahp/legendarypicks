@@ -46,6 +46,7 @@ from paced_http import Fetcher  # noqa: E402
 import espn_roster  # noqa: E402
 import transaction_replay  # noqa: E402
 import official_transaction_replay  # noqa: E402
+import official_current_roster  # noqa: E402
 from roster_event_sources import attach_observed_elevations  # noqa: E402
 from scripts import nfl_team_codes  # noqa: E402
 
@@ -256,6 +257,11 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
         rows = weekly_roster_rows(path, teams, args.week)
         return rows, {}, {'weekly_roster': {'url': url, 'fetched_utc': acquired,
                                              'path': str(path), 'sha256': digest}}
+    if source == 'official-current':
+        rows, captures = official_current_roster.capture(args.db, teams, args.week, sources, stamp, fetch)
+        return rows, captures, {'official_current_rosters': {
+            team: {k: item[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
+            for team, item in captures.items()}}
     if source != 'espn':
         raise ValueError(f'unknown membership source: {source}')
     gsis_for = espn_roster.gsis_by_espn_id(args.db)
@@ -349,8 +355,8 @@ def main(argv=None):
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed'), default=DEFAULT_MEMBERSHIP_SOURCE,
-                    help='nflverse default; espn reference; reconstructed offline candidate')
+    ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed', 'official-current'), default=DEFAULT_MEMBERSHIP_SOURCE,
+                    help='nflverse default; official-current direct club roster candidate; espn reference; reconstructed offline candidate')
     ap.add_argument('--roster-baseline-manifest', type=Path, help='prior nflverse build manifest for reconstructed membership')
     ap.add_argument('--transaction-source', choices=('reconciled', 'league', 'official', 'espn'), default='reconciled',
                     help='reconstructed membership: reconcile stored official league/team logs; standalone controls remain available')
@@ -478,6 +484,8 @@ def main(argv=None):
                 attach_reconstructed_membership(snap, weekly_roster, membership_sources['weekly_roster'],
                                                 args.db, cutoff, sources / f'{game_id}.roster-replay.json',
                                                 membership_sources['transaction_feed'])
+            elif args.membership_source == 'official-current':
+                official_current_roster.attach(snap, captures, cutoff)
             else:
                 attach_espn_membership(snap, captures, cutoff)
             attach_observed_elevations(snap, args.db, pregame_snapshot.parse_as_of(cutoff))
