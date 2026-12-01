@@ -91,6 +91,34 @@ class StreakContext(unittest.TestCase):
         self.assertEqual(current_streaks_for_snapshot(snapshot, self.TeamCodes, self.StreakSplits, model_inputs),
                          {"NYG": "W3", "JAX": "L2"})
 
+    def test_accepts_source_at_same_second_as_fractional_snapshot_cutoff(self):
+        snapshot = {
+            "as_of": "2026-11-29T12:03:39.527184Z",
+            "schedule": {"game_id": "game-two", "home_team": "NYG", "away_team": "JAC"},
+        }
+        payload = {"as_of_utc": "2026-11-29T12:03:39Z",
+                   "teams": {"NYG": {"streak": "W3"}, "JAX": {"streak": "L2"}}}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "streaks.json"
+            path.write_text(json.dumps(payload))
+            self.freeze(path, snapshot)
+            model_inputs = freeze_current_streak_model_inputs(path, snapshot, self.StreakSplits, self.TeamCodes)
+        self.assertEqual(current_streaks_for_snapshot(snapshot, self.TeamCodes, self.StreakSplits, model_inputs),
+                         {"NYG": "W3", "JAX": "L2"})
+
+    def test_rejects_source_fractionally_after_snapshot_cutoff(self):
+        snapshot = {
+            "as_of": "2026-11-29T12:03:39.527184Z",
+            "schedule": {"game_id": "game-two", "home_team": "NYG", "away_team": "JAC"},
+        }
+        payload = {"as_of_utc": "2026-11-29T12:03:39.600000Z",
+                   "teams": {"NYG": {"streak": "W3"}, "JAX": {"streak": "L2"}}}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "streaks.json"
+            path.write_text(json.dumps(payload))
+            with self.assertRaisesRegex(ValueError, "CURRENT_STREAK_CUTOFF_AFTER_SNAPSHOT"):
+                self.freeze(path, snapshot)
+
     def freeze(self, path, snapshot):
         freeze_current_streak_context(path, snapshot, self.StreakSplits, self.TeamCodes)
 

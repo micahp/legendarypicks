@@ -18,6 +18,14 @@ def _utc(value):
     return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _utc_instant(value):
+    from datetime import datetime, timezone
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("CURRENT_STREAK_CUTOFF_MISSING_TIMEZONE")
+    return parsed.astimezone(timezone.utc)
+
+
 def freeze_current_streak_context(path, snapshot, streak_splits, team_codes):
     """Attach cutoff-pinned current streaks to the game snapshot in engine team codes."""
     raw = Path(path).read_bytes()
@@ -33,7 +41,7 @@ def freeze_current_streak_context(path, snapshot, streak_splits, team_codes):
         raise ValueError("CURRENT_STREAK_CUTOFF_MISSING")
     source_cutoff = _utc(source_cutoff)
     snapshot_cutoff = _utc(snapshot.get("as_of"))
-    if source_cutoff > snapshot_cutoff:
+    if _utc_instant(source_cutoff) > _utc_instant(snapshot_cutoff):
         raise ValueError("CURRENT_STREAK_CUTOFF_AFTER_SNAPSHOT")
     records = payload.get("teams")
     if not isinstance(records, dict):
@@ -98,7 +106,7 @@ def current_streaks_for_snapshot(snapshot, team_codes, streak_splits, model_inpu
     if _utc(context.get("cutoff_utc")) != _utc(snapshot.get("as_of")):
         raise ValueError("RUNTIME_CURRENT_STREAK_CUTOFF_MISMATCH")
     source_cutoff = context.get("source_cutoff_utc")
-    if not source_cutoff or _utc(source_cutoff) > _utc(snapshot.get("as_of")):
+    if not source_cutoff or _utc_instant(source_cutoff) > _utc_instant(snapshot.get("as_of")):
         raise ValueError("RUNTIME_CURRENT_STREAK_SOURCE_CUTOFF_INVALID")
     if not isinstance(model_inputs, dict) or model_inputs.get("schema") != MODEL_INPUT_SCHEMA:
         raise ValueError("RUNTIME_CURRENT_STREAK_MODEL_INPUT_MISSING")
