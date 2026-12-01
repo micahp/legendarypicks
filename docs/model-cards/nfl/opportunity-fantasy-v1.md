@@ -109,3 +109,19 @@ Retain Marcel-lite, raw Spec B V2, Forward Platt (`v2-platt`), and captured ESPN
 For probability comparisons, reuse the existing `grade_nfl_prop_probabilities.py` and `nfl_prop_calibration.py` workflows. Compare raw V2, forward-only V2-Platt, no-vig market and constant 0.5 on the same supported, settled pregame quotes with matching availability semantics; fit on earlier graded weeks only and explicitly label raw fallback when no map exists. Include Marcel-lite point MAE; do not invent a Marcel probability from a point forecast (the existing grader's `--marcel` path emits point forecasts). Historical [October 17 calibration evidence](../../RESULTS-nfl-decisions-2026-10-17.md#3-forward-platt-is-its-own-model-v2-platt) reports Brier 0.2743 raw V2, 0.2486 calibrated V2, 0.2463 market, on 24,558 map-applied items in Weeks 3–5; this is a separate cohort, not a Week 9/11 result. Opportunity V1 and ESPN point outputs alone do not supply prop probabilities. Their Brier entries stay unavailable unless a valid distribution/probability source exists. No new probability model or parameter tuning is needed for the immediate weekly rankings/API delivery.
 
 The prior grader audit remains open: verified participation rather than log presence, pregame decision pools rather than hindsight, explicit missing-stat coverage rather than implicit zeros, and coherent ESPN capture selection. Preserve existing results as exploratory, and publish corrected comparisons separately.
+
+### Preliminary prop probability pilot — 2026-12-01
+
+Added [read-only pilot](../../../backend/grade_nfl_point_prop_pilot.py) and [focused tests](../../../backend/test_grade_nfl_point_prop_pilot.py). Scope: Week 9 receiving yards only, shared centered empirical residual distribution estimated from earlier walk-forward Marcel-lite errors on settled quote player-games, one residual per player-game; Laplace smoothing. This is an intentionally simple common uncertainty adapter to compare point estimators, not a provider-native distribution. Earlier receiving-yards quotes also fit a separate forward-only Platt map for raw V2; this is explicitly distinct from the existing pooled all-market serving map. Minimum support: 30 residual player-games, 200 training quote items and 30 calibration player-games. Same strict timestamped two-sided sportsbook pairs, no integer lines, explicit over settlement agreeing with an observed receiving-yard value. Reject missing forecasts; choose a coherent ESPN run per game not later than Opportunity's cutoff; restrict Opportunity to availability=1. These choices limit coverage and do not establish equal information cutoffs or complete participation evidence. Report all common quote probabilities and coverage, not just Brier. No parameter changes or production writes.
+
+From repository root on the managed slow host, using the canonical runtime:
+
+```sh
+(cd backend && lp-python -m unittest test_grade_nfl_point_prop_pilot)
+lp-python backend/grade_nfl_point_prop_pilot.py \
+  --db /root/legendarypicks/backend/data/picks.dev.db \
+  --runs docs/research/fantasy-projection-baseline-2026-11/week-09/runs \
+  --week 9 --out /tmp/point-prop-pilot-w9.json
+```
+
+Source commits: `0045a15b`, `3e90fb94`. The coordinator has no managed database or canonical Python interpreter; neither tests nor real-data pilot were executed. No new measured Brier values. A successful run still requires review of settlement, training coverage, cutoff and paired uncertainty before expansion. Do not change the point model or make this a gate on API delivery.
