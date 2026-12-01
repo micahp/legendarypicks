@@ -161,6 +161,24 @@ def load_roster_baseline(manifest_path, season, week, teams):
                                          'baseline_manifest_sha256': file_sha256(manifest_path)}}
 
 
+def official_unverified_reasons(feed, audits, meta):
+    """Why an official-source reconstruction is not verified. Empty when both official logs are stored, reconciled and
+    clean, and the baseline effective time was not supplied by an operator."""
+    reasons = []
+    if feed.get('source') != 'official_reconciled':
+        reasons.append(f"{feed.get('source')} uses one official log; league and team logs are both required")
+    for side, audit in audits.items():
+        if not audit.get('coverage_verified'):
+            reasons.append(f'{side}: official coverage not verified (a source is missing or has gaps)')
+        if (audit.get('comparison') or {}).get('complete') is not True:
+            reasons.append(f'{side}: league and team logs are not fully reconciled')
+        if audit.get('unresolved'):
+            reasons.append(f"{side}: {len(audit['unresolved'])} unresolved transaction items")
+    if meta.get('effective_time_operator_supplied'):
+        reasons.append('roster baseline effective time is operator-supplied; not independently verified')
+    return reasons
+
+
 def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, feed):
     acquired_at = meta['fetched_utc']
     baseline_at = meta.get('effective_utc') or acquired_at
@@ -204,10 +222,11 @@ def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, fe
         raise ValueError(f'ROSTER_REPLAY_UNRESOLVED {audit_path}')
     # Verified only when every ticker item fetched back to the baseline day is stored, and the fetch precedes the cutoff.
     if feed.get('source') in ('official_team', 'official_league', 'official_reconciled'):
-        snap['evaluation']['verified'] = False
-        snap['evaluation']['class'] = 'roster_reconstruction_research'
-        snap['evaluation'].setdefault('unverified_inputs', []).append(
-            'official transaction coverage not yet independently established')
+        reasons = official_unverified_reasons(feed, audits, meta)
+        if reasons:
+            snap['evaluation']['verified'] = False
+            snap['evaluation']['class'] = 'roster_reconstruction_research'
+            snap['evaluation'].setdefault('unverified_inputs', []).extend(reasons)
     elif meta.get('effective_time_operator_supplied'):
         snap['evaluation']['verified'] = False
         snap['evaluation']['class'] = 'roster_reconstruction_research'

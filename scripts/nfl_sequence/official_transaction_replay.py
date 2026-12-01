@@ -277,9 +277,12 @@ def load_league_events(db, team, baseline_at, cutoff, game_id, gameday, previous
 def compare_league_team(league_evidence, team_evidence):
     """Compare the same date/team/GSIS/event kind; neither feed is ground truth."""
     result = compare(league_evidence, team_evidence)
-    return {'matched':result['matched'],'league_only':result['official_only'],
-            'team_only':result['espn_only'],'league_unresolved':result['official_unresolved'],
-            'team_unresolved':result['espn_unresolved'],'complete':False}
+    comparison = {'matched':result['matched'],'league_only':result['official_only'],
+                  'team_only':result['espn_only'],'league_unresolved':result['official_unresolved'],
+                  'team_unresolved':result['espn_unresolved']}
+    # Complete only when every item on either side matched: any unmatched or unresolved item is a disagreement.
+    comparison['complete'] = not any(comparison[k] for k in ('league_only', 'team_only', 'league_unresolved', 'team_unresolved'))
+    return comparison
 
 
 def reconcile_official(league_evidence, team_evidence, *, team, baseline_at, cutoff, game_id):
@@ -339,7 +342,7 @@ def reconcile_official(league_evidence, team_evidence, *, team, baseline_at, cut
                                'date': key[1], 'gsis_id': key[2], 'kinds': sorted(kinds)})
     return {'events': sorted(events, key=lambda e: (e['effective_utc'], e['observed_utc'], e['id'])),
             'unresolved': unresolved, 'coverage_gaps': coverage_gaps,
-            'source': 'official_reconciled', 'coverage_verified': False,
+            'source': 'official_reconciled', 'coverage_verified': available == len(sources) and not coverage_gaps,
             'sources': sources, 'comparison': compare_league_team(league_evidence, team_evidence)}
 
 

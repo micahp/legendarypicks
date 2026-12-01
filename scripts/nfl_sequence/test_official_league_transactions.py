@@ -123,7 +123,9 @@ class LeagueComparison(unittest.TestCase):
         self.assertEqual(6, sum(len(e['corroboration']) == 2 for e in l['events'] + k['events']))
         self.assertEqual([], l['unresolved'])
         self.assertTrue(k['unresolved'])  # baseline-day ambiguity remains visible
-        self.assertFalse(l['coverage_verified'])
+        self.assertTrue(l['coverage_verified'])  # both logs stored, no gaps
+        disagreements = ('league_only', 'team_only', 'league_unresolved', 'team_unresolved')
+        self.assertEqual(not any(l['comparison'][k] for k in disagreements), l['comparison']['complete'])
         roster = []
         for name,pid,pos in self.people[:7]:
             roster.append({'name':name,'gsis_id':pid,'pos':pos,'membership':
