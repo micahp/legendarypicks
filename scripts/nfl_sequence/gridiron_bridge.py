@@ -25,6 +25,9 @@ ENGINE_COMMIT = '1cb375c6d95bdb24caea263f5d41801016ef173f'
 # Exact-placement research only: newer shared engine, NOT unified game dispatch.
 # Frozen previous exact reference: 9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1.
 EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '0fb220068564f9397a96ea330df5d5eb43b6624f'
+# Independent contact checkpoint, before QB read/lead experiments.
+# Source checkout only; no portable package or production pin changes.
+EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT = '80f0f54551ff4ad3bd57c27bcdf0af038b868049'
 PLAYBOOK_MANIFEST_SHA256 = '220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac'
 DEFENSE_SLOTS = ('LEDGE', 'LDT', 'RDT', 'REDGE', 'MLB', 'WLB', 'NB', 'LCB', 'RCB', 'SS', 'FS')
 DEFENSE_POSITION_CANDIDATES = {
@@ -280,7 +283,8 @@ def _check_engine(root, *, exact_legal_placement=False):
             raise ValueError('gridiron_engine_integrity_mismatch')
         return expected_commit
     commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
-    if commit != expected_commit:
+    admitted = (expected_commit, EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT) if exact_legal_placement else (expected_commit,)
+    if commit not in admitted:
         raise ValueError('gridiron_engine_commit_mismatch:' + commit)
     if subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain',
                                 '--untracked-files=all', '--', 'engine'], text=True).strip():

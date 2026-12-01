@@ -40,6 +40,8 @@ jobs:
             exact: '0'
           - engine: 0fb220068564f9397a96ea330df5d5eb43b6624f
             exact: '1'
+          - engine: 80f0f54551ff4ad3bd57c27bcdf0af038b868049
+            exact: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

@@ -16,7 +16,8 @@ class ExactTransport(unittest.TestCase):
         from pathlib import Path
         with tempfile.TemporaryDirectory() as root:
             for exact, pin in [(False, bridge.ENGINE_COMMIT),
-                               (True, bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT)]:
+                               (True, bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT),
+                               (True, bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT)]:
                 with patch.object(bridge.subprocess, 'check_output', side_effect=[pin+'\n', '']):
                     self.assertEqual(bridge._check_engine(Path(root), exact_legal_placement=exact), pin)
                 with patch.object(bridge.subprocess, 'check_output', return_value=(
@@ -24,6 +25,24 @@ class ExactTransport(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'gridiron_engine_commit_mismatch'):
                         bridge._check_engine(Path(root), exact_legal_placement=exact)
 
+
+    def test_contact_checkpoint_does_not_admit_passing_experiments_or_modified_checkout(self):
+        from unittest.mock import patch
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT,
+                             '80f0f54551ff4ad3bd57c27bcdf0af038b868049')
+            for exact, pin in [(False, bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT),
+                               (True, 'ae6c8d401b5d7939f093b667bd773a35a8775023'),
+                               (True, '86a4b22086849d72f4b57a814e620b5f3d0b0f3f')]:
+                with patch.object(bridge.subprocess, 'check_output', return_value=pin+'\n'):
+                    with self.assertRaisesRegex(ValueError, 'gridiron_engine_commit_mismatch'):
+                        bridge._check_engine(Path(root), exact_legal_placement=exact)
+            with patch.object(bridge.subprocess, 'check_output', side_effect=[
+                    bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT+'\n', ' M engine/autonomous-run.js']):
+                with self.assertRaisesRegex(ValueError, 'gridiron_engine_modified'):
+                    bridge._check_engine(Path(root), exact_legal_placement=True)
 
     def setUp(self):
         self.provenance = v2.ProvenanceV2(generator='test', version='1', manifest_sha256='a'*64)
