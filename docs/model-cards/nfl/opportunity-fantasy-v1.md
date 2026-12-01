@@ -48,7 +48,7 @@ Ran `opportunity-fantasy-v1` read-only on the dev database against the 12 sealed
 
 ### Week 11 grading, 2026-11-30
 
-Grader: [`backend/grade_nfl_opportunity_fantasy_w11.py`](../../../backend/grade_nfl_opportunity_fantasy_w11.py). Output: [`grades-w11.json`](../../research/fantasy-projection-baseline-2026-11/week-11/grades/grades-w11.json). Spec B V2 and Marcel-lite were recomputed as of Week 11 from the same history (weeks before 11 only). Scoring is PPR minus turnovers, because Marcel-lite does not project INT or lost fumbles. All projections are conditional on playing. Error is projected minus actual.
+Grader: [`backend/grade_nfl_opportunity_fantasy.py`](../../../backend/grade_nfl_opportunity_fantasy.py) (renamed from the week-specific name; the Week 11 output is unchanged). Output: [`grades-w11.json`](../../research/fantasy-projection-baseline-2026-11/week-11/grades/grades-w11.json). Spec B V2 and Marcel-lite were recomputed as of Week 11 from the same history (weeks before 11 only). Scoring is PPR minus turnovers, because Marcel-lite does not project INT or lost fumbles. All projections are conditional on playing. Error is projected minus actual.
 
 **Coverage.** 356 projected player-games. 263 have an actual log row. The other 93 are treated as not played and left out of every error figure. The common evaluation set is 244 player-games across 12 games. Week 11 has 13 games. CIN-WAS has no sealed snapshot and no projections. 25 projected players have no earlier 2026 logs.
 
@@ -73,3 +73,23 @@ Paired fantasy MAE difference (V1 minus baseline), with a 95% interval from a ga
 - No combined cross-kickoff ranking. The adapter requires one shared cutoff, so rankings are per run only.
 - Weekly ranking design, passing and receiving reconciliation, and preserving the history extract are still open.
 - The history comes from the mutable dev database. Results are retrospective and unverified.
+
+### Week 9 ESPN comparison, 2026-11-30
+
+Run: 13 of 15 Week 9 games. JAX-BAL failed closed (no unambiguous BAL QB depth order). LV-SF failed closed (snapshot kickoff 16:05 ET, current schedule 16:25 ET). HOU-LAC ran alone after its group failed. The model was not patched. Output and failures: [week-09 folder](../../research/fantasy-projection-baseline-2026-11/week-09/manifest.json).
+
+ESPN comparison: `espn-weekly` base-scenario projections, captured 2026-11-05 07:51 UTC. Every covered kickoff came after that capture, and the grader checks this. The capture came 16 hours to 4 days before our cutoffs, so ESPN had less injury information than our snapshots. That favors our model, and the comparison does not correct for it. ESPN covers 14 games. LA-WAS has no ESPN row and is excluded.
+
+Common set: 186 player-games across 12 games. Error is projected minus actual, conditional on playing.
+
+| Metric (n = 186) | Opportunity V1 | Spec B V2 | Marcel-lite | ESPN weekly |
+|---|---|---|---|---|
+| Fantasy points MAE / RMSE | 4.27 / 5.95 | 4.33 / 6.07 | 4.37 / 5.80 | 4.28 / 5.56 |
+| Receiving yards bias | -3.3 | -4.0 | +0.3 | 0.0 |
+| Rushing yards bias | -0.6 | -2.1 | +0.8 | +1.2 |
+
+Paired fantasy MAE difference (V1 minus baseline), game-clustered 95% interval: against ESPN, -0.01 [-0.41, +0.31]. Against Spec B V2, -0.06 [-0.22, +0.11]. Against Marcel-lite, -0.10 [-0.49, +0.26]. All intervals include zero. On RMSE, V1 is worse than ESPN (5.95 vs 5.56). V1 is not shown to beat ESPN or the baselines on MAE, and ESPN is better on RMSE.
+
+Lineup regret (one slate): V1 35.9, ESPN 36.6, Spec B V2 40.6, Marcel-lite 41.7 (oracle 173.4). One slate is not enough to rank the models.
+
+Caveats. Only 186 of 292 played projected player-games are in the common set, because ESPN does not project 147 of ours and the baselines lack history for others. The ESPN availability treatment is not documented in LP data, so ESPN values are used as stored. Results are retrospective and unverified.
