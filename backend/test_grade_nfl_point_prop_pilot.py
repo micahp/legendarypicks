@@ -1,0 +1,75 @@
+"""Focused checks for the read-only point-prop pilot."""
+import datetime as dt
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+import grade_nfl_point_prop_pilot as pilot
+
+
+class PilotTests(unittest.TestCase):
+    def test_probability_monotone_and_smoothed(self):
+        residuals = [-10, 0, 10]
+        self.assertEqual(pilot.probability(50, residuals, 39.5), .8)
+        self.assertEqual(pilot.probability(50, residuals, 50.5), .4)
+        self.assertEqual(pilot.probability(50, residuals, 60.5), .2)
+        self.assertGreater(pilot.probability(60, residuals, 50.5),
+                           pilot.probability(50, residuals, 50.5))
+
+    def test_residuals_centered(self):
+        self.assertEqual(pilot.probability(50, [0, 10, 20], 50.5),
+                         pilot.probability(50, [-10, 0, 10], 50.5))
+
+    def test_brier(self):
+        rows = [{"over": 1, "probabilities": {"model": .8, "coin": .5}},
+                {"over": 0, "probabilities": {"model": .2, "coin": .5}}]
+        self.assertAlmostEqual(pilot.score(rows)["model"], .04)
+        self.assertEqual(pilot.score(rows)["coin"], .25)
+
+    def test_run_cutoff_and_duplicate(self):
+        gid = "2026_09_A_B"
+        kickoff = dt.datetime.fromisoformat("2026-11-08T18:00:00+00:00")
+        schedule = {gid: (9, kickoff)}
+        run = {"model_version": "opportunity-fantasy-v1", "season": 2026, "week": 9,
+               "as_of": "2026-11-08T16:30:00Z",
+               "players": [{"game_id": gid, "player_id": 1}]}
+        with tempfile.TemporaryDirectory() as directory:
+            f = Path(directory) / "one.json"
+            f.write_text(json.dumps(run))
+            points, _ = pilot.read_runs(directory, 2026, 9, schedule)
+            self.assertIn((gid, 1), points)
+            other = Path(directory) / "two.json"
+            other.write_text(json.dumps(run))
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                pilot.read_runs(directory, 2026, 9, schedule)
+            other.unlink()
+            run["as_of"] = kickoff.isoformat()
+            f.write_text(json.dumps(run))
+            with self.assertRaisesRegex(ValueError, "cutoff"):
+                pilot.read_runs(directory, 2026, 9, schedule)
+
+    def test_espn_uses_coherent_latest_run_before_cutoff(self):
+        gid = "2026_09_A_B"
+        cut = dt.datetime.fromisoformat("2026-11-08T16:30:00+00:00")
+        kickoff = dt.datetime.fromisoformat("2026-11-08T18:00:00+00:00")
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)
+        con.execute("CREATE TABLE player_projections(game_id,player_id,run_id,as_of,mean,"
+                    "league,season,week,source,model_version,scenario,stat)")
+        for pid, run, time, value in (
+                (1, "old", "2026-11-08T12:00:00Z", 50),
+                (2, "old", "2026-11-08T12:00:00Z", 60),
+                (1, "new", "2026-11-08T15:00:00Z", 55),
+                (1, "late", "2026-11-08T17:00:00Z", 99)):
+            con.execute("INSERT INTO player_projections VALUES(?,?,?,?,?,'nfl',2026,9,"
+                        "'espn','espn-weekly','base','rec_yds')",
+                        (gid, pid, run, time, value))
+        points, evidence = pilot.espn_runs(con, 2026, 9, {gid: cut}, {gid: (9, kickoff)})
+        self.assertEqual(points, {(gid, 1): 55})
+        self.assertEqual(evidence[gid]["run_id"], "new")
+
+
+if __name__ == "__main__":
+    unittest.main()
