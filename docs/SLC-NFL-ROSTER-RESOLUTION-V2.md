@@ -4,6 +4,10 @@ Specification: SLC-NFL-ROSTER-RESOLUTION-V2
 Status: Proposed implementation contract
 Scope: NFL full-game simulation, player participation, depth-chart roles, injuries, transactions, practice-squad elevations, and special teams.
 
+## Implementation note — carry-forward research (2026-11-30)
+
+Normal builds retain nflverse as the default. `build_current_snapshots.py --membership-source reconstructed --roster-baseline-manifest <prior-nflverse-manifest>` uses the archived weekly parquet (same or previous week, verified SHA-256), cutoff-valid locally stored transactions and the same depth/injury resolver. It makes no live roster calls. Previous-week inactive labels expire; elevations are scoped to the next game and not carried to later games. Date-only same-day baseline conflicts, unrecognized transaction descriptions and ambiguous identities are quarantined in per-game `sources/*.roster-replay.json`; unresolved evidence blocks publication. The ticker has text descriptions, not stable player IDs; unique exact name-to-GSIS joins are explicitly labeled and require empirical validation. Initial normalization covers explicit single-player descriptions only. Trade-away events remove a player from the source team; acquiring-team membership needs independently attributable evidence. Unrecognized prose, incomplete feeds, and ambiguous effective dates cannot establish full membership coverage. The candidate is research-only/unverified until transaction completeness and roster accuracy are established. `--membership-source espn` is an explicitly requested reference capture, not a fallback. Compare saved baseline, candidate and ESPN snapshot files using `scripts/nfl_sequence/compare_roster_reconstruction.py --baseline ... --candidate ... --reference ... --out ...`. Compare cutoffs and missing identity coverage before interpreting scores. Official gamebooks remain independent retrospective eligibility evidence, not pregame inputs.
+
 ## 1. Objective
 
 Produce one reproducible, availability-aware roster for each team at a specific pregame cutoff.

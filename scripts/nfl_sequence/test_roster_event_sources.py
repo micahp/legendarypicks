@@ -159,6 +159,26 @@ class HashReconciliation(unittest.TestCase):
         self.assertNotEqual(first, pregame_snapshot.reseal(copy.deepcopy(snap))['snapshot_sha256'])
 
 
+class ReplayAndNewsTogether(unittest.TestCase):
+    def test_an_elevation_seen_by_both_mechanisms_counts_once_at_the_earliest_observation(self):
+        import roster_preflight
+        replay = [{'id': 'replay-elevation', 'kind': 'elevation', 'gsis_id': KICKER,
+                   'observed_utc': '2026-11-22T16:00:04Z', 'effective_utc': '2026-11-22T16:00:04Z'}]
+        news = [{'id': 'rotowire-elevation-10-' + KICKER, 'kind': 'elevation', 'gsis_id': KICKER,
+                 'observed_utc': '2026-11-22T16:00:05Z'}]
+        combined = roster_preflight.combine_events(replay, news)
+        self.assertEqual(['replay-elevation'], [e['id'] for e in combined])
+
+    def test_a_transaction_event_survives_the_news_elevation_step(self):
+        import roster_preflight
+        ir = {'id': 'replay-ir-1', 'kind': 'ir', 'gsis_id': JOHNSON,
+              'observed_utc': '2026-11-22T15:00:00Z', 'effective_utc': '2026-11-22T15:00:00Z'}
+        news = [{'id': 'rotowire-elevation-10-' + KICKER, 'kind': 'elevation', 'gsis_id': KICKER,
+                 'observed_utc': '2026-11-22T16:00:05Z'}]
+        combined = roster_preflight.combine_events([ir], news)
+        self.assertEqual({'replay-ir-1', 'rotowire-elevation-10-' + KICKER}, {e['id'] for e in combined})
+
+
 class BuilderParity(unittest.TestCase):
     def test_oracle_and_the_shared_step_resolve_the_same_roster_from_the_same_evidence(self):
         import pandas as pd
