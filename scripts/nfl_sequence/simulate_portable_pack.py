@@ -357,26 +357,13 @@ def _open_jsonl(stack, destination):
     return stack.enter_context(path.open("x"))
 
 
-_PACK_CACHE = {}
-
-
-def load_pack_once(path, *, expected_sha256, expected_code_commit, engine_dir):
-    """Load the pack once per process. Games run in forked children, so each child has its own copy-on-write
-    view of this loaded state and nothing a game changes reaches the parent or a sibling game."""
-    key = (str(path), expected_sha256, expected_code_commit, str(engine_dir))
-    if key not in _PACK_CACHE:
-        _PACK_CACHE[key] = load_pack(path, expected_sha256=expected_sha256,
-                                     expected_code_commit=expected_code_commit, engine_dir=engine_dir)
-    return _PACK_CACHE[key]
-
-
 def _run(args, engine_dir):
     model = get_model(args.model)
     if not model.get("runtime_supported", False):
         raise ModelPackError("MODEL_PACKAGE_NOT_ENABLED: " + args.model)
     engine_root = Path(engine_dir)
     print(f"MODEL_LOAD_STARTED model={args.model}", file=sys.stderr, flush=True)
-    reference, snapshot, manifest, config = load_pack_once(
+    reference, snapshot, manifest, config = load_pack(
         args.pack, expected_sha256=args.pack_sha256,
         expected_code_commit=model["code_commit"], engine_dir=engine_root)
     print(f"MODEL_LOAD_COMPLETE model={args.model}", file=sys.stderr, flush=True)
@@ -688,7 +675,9 @@ def _run(args, engine_dir):
     return 1 if failed and not research else 0
 
 
-def _parser():
+def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", required=True, help="registered model ID")
     ap.add_argument("--game", required=True, help="game ID for this simulation")
@@ -721,17 +710,6 @@ def _parser():
                     help="stream compact per-seed results and player box scores as JSONL")
     ap.add_argument("--decisions-out", type=Path,
                     help="write per-seed play-call decisions and available probability stages as JSONL")
-    ap.add_argument("--jobs", type=Path, help="JSON list of per-game jobs: one pack load, one fork per game")
-    return ap
-
-
-def main(argv=None):
-    import runtime_provenance
-    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
-    raw_argv = sys.argv[1:] if argv is None else list(argv)
-    if '--jobs' in raw_argv:
-        return run_jobs(raw_argv)
-    ap = _parser()
     args = ap.parse_args(argv)
     if args.games < 1 or args.seed_start < 0 or args.workers < 1:
         ap.error("games and workers must be positive and seed-start nonnegative")
@@ -748,60 +726,6 @@ def main(argv=None):
     _forbid_source_table_reads()
     with tempfile.TemporaryDirectory(prefix="slc-model-runtime-") as temporary:
         return _run(args, temporary)
-
-
-def run_jobs(argv):
-    """Several games for one model in one process: load the pack once, then run each game in a forked child.
-
-    --jobs FILE is a JSON list of {game, snapshot, out, records_out, attempts_out, decisions_out} objects. Each
-    child runs the same per-game code as a single-game call, so outputs match a cold single-game run.
-    """
-    import traceback
-    ap = _parser()
-    for action in ap._actions:
-        if action.dest in ("game", "snapshot", "out"):
-            action.required = False
-    if args.jobs is None:
-        ap.error("--jobs FILE is required")
-    args = ap.parse_args(argv)
-    if args.workers > 1:
-        ap.error("--jobs runs games one after another; use --workers for seed workers inside a game")
-    if sys.platform != "linux":
-        ap.error("--jobs needs Linux fork copy-on-write")
-    jobs = json.loads(args.jobs.read_text())
-    if not isinstance(jobs, list) or not jobs:
-        ap.error("--jobs must be a non-empty JSON list")
-    for job in jobs:
-        outputs = [job["out"]] + [job[k] for k in ("records_out", "attempts_out", "decisions_out") if job.get(k)]
-        if len({os.path.abspath(path) for path in outputs}) != len(outputs) or any(os.path.exists(path) for path in outputs):
-            ap.error(f"output paths must be distinct and must not already exist: {job['game']}")
-    _forbid_source_table_reads()
-    results = []
-    with tempfile.TemporaryDirectory(prefix="slc-model-runtime-") as temporary:
-        load_pack_once(args.pack, expected_sha256=args.pack_sha256,
-                       expected_code_commit=get_model(args.model)["code_commit"], engine_dir=temporary)
-        for job in jobs:
-            job_args = argparse.Namespace(**vars(args))
-            job_args.game = job["game"]
-            job_args.snapshot = Path(job["snapshot"])
-            job_args.out = Path(job["out"])
-            for key in ("records_out", "attempts_out", "decisions_out"):
-                setattr(job_args, key, Path(job[key]) if job.get(key) else None)
-            pid = os.fork()
-            if pid == 0:
-                code = 1
-                try:
-                    code = _run(job_args, temporary) or 0
-                except BaseException:
-                    traceback.print_exc()
-                finally:
-                    sys.stdout.flush()
-                    sys.stderr.flush()
-                    os._exit(code)
-            _, status = os.waitpid(pid, 0)
-            results.append({"game": job["game"], "exit_code": os.waitstatus_to_exitcode(status), "out": job["out"]})
-            print(json.dumps(results[-1]), flush=True)
-    return 0 if all(r["exit_code"] == 0 for r in results) else 1
 
 
 if __name__ == "__main__":
