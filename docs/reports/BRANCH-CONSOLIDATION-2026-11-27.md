@@ -37,15 +37,9 @@ Live compare confirmed zero unique commits against each destination. Keep remote
 
 Two previously integrated LP shared-pool/shared-workers refs returned 404; historical merged evidence below is preserved, but current remote deletion cannot be independently distinguished from access failure. No owner action is needed to track those refs.
 
-### Cross-project extension — not just Legendary Picks
+### Scope and verification update — November 30
 
-The register also covers the related game repositories. This is an initial scope expansion, not a full code audit of every personal repository. Keep each project's integration destination and preserve distinct experimental controls.
-
-| ID | Repository / destination | Active source and disposition |
-|---|---|---|
-| Q9 | [Retro Sports Arcade](https://github.com/micahp/retro-sports-arcade) / main | [Hockey vertical slice](https://github.com/micahp/retro-sports-arcade/commit/641afd67ceb4da7a11be0ea3772778f75e7c9de6) is 47 ahead of main. Motion rebuild (38 unique commits relative to slice), 5v5 milestone (29), renderer (22), Hermes stick rig (23), and motion-reference docs (5) diverge from it. Establish one current playable baseline; compare overlapping code and retain evidence separately. Gate: regulation 5v5, stationary/moving puck recovery, facing-aware poke checks, blade-distance/height pickup, puck continuity, stick alignment, headless controller execution and visual parity. Prior recovery failures remain blockers until rerun. |
-| Q10 | [College Sports RPG](https://github.com/micahp/college-sports-rpg) / dev, then main | [dev](https://github.com/micahp/college-sports-rpg/commit/310424653bb1ec4cf0143a90f46d32b5f9dd6860) is 39 ahead of main. Release/contest motion, jump-shot fidelity and regular-season branches are ancestry-contained in dev. Audit remaining rig/court branches individually; no release claim. |
-| Q11 | LP NHL simulation / research | [NHL rules-validity branch](https://github.com/micahp/legendarypicks/tree/research/nhl-game-rules-validity-2026-10-26) is 22 ahead / 792 behind dev; preserve distinct simulation research. Prior reported 119/120 rules-validity result and quarantined ambiguity cases require exact evidence review. [NHL dataset](https://github.com/micahp/nhl-dataset) is a separate source repository; branch/data release audit outstanding. |
+Scope is strictly Legendary Picks and Gridiron Physics, covering their current football simulation integration work. College Sports RPG, Retro Sports Arcade and other repositories are excluded. The Gridiron queue is Q3/Q4 and the exact game-facing integration in Q2; do not track independent older refs already contained in their destination.
 
 Q1 update: [carry-forward CI 46519054096](https://github.com/micahp/legendarypicks/actions/runs/46519054096) passed on 72c3d5fb, including offline shared-input integration. [Cutoff CI 46562476731](https://github.com/micahp/legendarypicks/actions/runs/46562476731) passed on 08e9fdc2, not the later df860bc0 head. Directly inspected carry-forward builder lines 130–183: baseline is hash-pinned same/prior-week NFLverse membership, transaction replay refuses unresolved events, and reconstructed mode explicitly sets verified=false and class=roster_reconstruction_research because feed coverage is not established. Keep this fail-closed gate when consolidating. It is not a verified replacement for current-week roster membership. No new runtime tests performed.
 
