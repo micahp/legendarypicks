@@ -1,0 +1,14 @@
+{
+  "artifact": "participation-field-v4 (pinned week-12 field)",
+  "field_sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41",
+  "fit_configuration": {"seasons": [2020, 2021, 2022, 2023, 2024, 2025], "decay": 0.75, "leave_power": 1.5, "source_rule": "historical 2020-2025 only; not rebuilt from 2026 play-by-play"},
+  "inputs": {
+    "scrimmage_participation.csv.gz": {"sha256": "324c4e1ad87be60a0f57f7504cbe10962749539d695bf397ddcdb398928cfd23", "bytes": 4902332, "store_path": "sha256/32/324c4e1ad87be60a0f57f7504cbe10962749539d695bf397ddcdb398928cfd23", "recorded_source": "/tmp/claude-0/-root/744b1ddf-da1c-4751-b1ee-106793d5f525/scratchpad/pbt_ship/data/scrimmage_participation.csv.gz"},
+    "players.csv": {"sha256": "c5239e1480b397732d004f81c87dbb07565ff6ea4b2a0e6382cbb7ed35f6481e", "bytes": 7305662, "store_path": "sha256/c5/c5239e1480b397732d004f81c87dbb07565ff6ea4b2a0e6382cbb7ed35f6481e", "recorded_source": "/tmp/claude-0/-root/744b1ddf-da1c-4751-b1ee-106793d5f525/scratchpad/pbt_ship/data/players.csv"}
+  },
+  "view_folder": "/root/lp-artifact-store/inputs/participation-field-2020-2025",
+  "verified": "store copies verified by full SHA-256 before and after copy; reproduction test passes against the view folder",
+  "reproduction_command": "cd backend && LP_PARTICIPATION_INPUTS=/root/lp-artifact-store/inputs/participation-field-2020-2025 python -m pytest -q test_participation_field.py",
+  "code": "backend/oracle.py build_participation_field -> scripts/nfl_sequence/participation_export.py (ported from SLC docs/research/participation-model-2026-11-02/export_field.py)",
+  "code_commit": "a453fc71 (review branch); dev b2f1b5ca includes it"
+}
