@@ -51,6 +51,20 @@ class BatchAcceptance(unittest.TestCase):
             self.assertEqual(json.loads(args.output.read_text()), result)
             return result, attempted
 
+    def test_ordinary_is_default_and_exact_is_explicit(self):
+        required = ['--snapshot','snapshot.json','--participation-field','participation.json',
+                    '--participation-sha256','hash','--playbook-dir','playbooks',
+                    '--playbook-manifest','manifest.json','--engine-root','engine',
+                    '--output','output.json','--preflight-only']
+        seen = []
+        def capture(args):
+            seen.append(args.exact_legal_placement)
+            return {'status': 'ready_for_smoke'}
+        with patch.object(runner, 'run', side_effect=capture):
+            self.assertEqual(runner.main(required), 0)
+            self.assertEqual(runner.main(required + ['--exact-legal-placement']), 0)
+        self.assertEqual(seen, [False, True])
+
     def test_failed_preflight_zero_seeds(self):
         result, attempted = self.exercise(fail_preflight=True, count=1000)
         self.assertEqual(attempted, [])

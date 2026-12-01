@@ -302,9 +302,9 @@ def main(argv=None):
                         help='validate actual model inputs and live engine startup without simulating a game')
     parser.add_argument('--allow-unverified-snapshot', action='store_true',
                         help='explicit research replay, not verified forecast evidence')
-    parser.add_argument('--exact-legal-placement', action=argparse.BooleanOptionalAction, default=True,
-                        help='use the existing exact-placement candidate engine (default); '
-                             '--no-exact-legal-placement selects the frozen integer comparison engine')
+    parser.add_argument('--exact-legal-placement', action=argparse.BooleanOptionalAction, default=False,
+                        help='explicit opt-in to quarantined exact-placement research only; '
+                             'ordinary frozen engine is the default')
     parser.add_argument('--research-play-policy', action='store_true',
                         help='opt into experimental pass breadth, fourth-down and try-selection policies; '
                              'otherwise preserve ordinary coaching decisions with exact legal placement')
