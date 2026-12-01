@@ -44,4 +44,32 @@ Source audit of [weekly ingestion](../../../backend/ingest_nfl_weekly_stats.py) 
 
 ### Week 11 sealed-slate run, 2026-11-30
 
-Ran `opportunity-fantasy-v1` read-only on the dev database against the 12 sealed Week 11 snapshots in `docs/research/model-snapshots-2026/week-11/` (streak files excluded). The adapter requires one shared capture cutoff, and the sealed files use five. The 12 games therefore ran as five separate slates: 7 games at 2026-11-22 16:30 UTC, 2 games at 19:55, and one game each at 19:35, 23:50 and 11-19 23:45 (IND-HOU). Result: 356 players scored, 354 ranked. The two unranked players are doubtful with 0 availability. Position ranks compare only within one run. Evidence, manifest and summaries: [week-11 folder](../../research/fantasy-projection-baseline-2026-11/week-11/summary.json). Status stays `retrospective_or_unverified`. No grading against ESPN or actual results has been done, and no prospective accuracy is claimed.
+Ran `opportunity-fantasy-v1` read-only on the dev database against the 12 sealed Week 11 snapshots in `docs/research/model-snapshots-2026/week-11/` (streak files excluded). The adapter requires one shared capture cutoff, and the sealed files use five. The 12 games therefore ran as five separate slates: 7 games at 2026-11-22 16:30 UTC, 2 games at 19:55, and one game each at 19:35, 23:50 and 11-19 23:45 (IND-HOU). Result: 356 players scored, 354 ranked. The two unranked players are doubtful with 0 availability. Position ranks compare only within one run. Evidence, manifest and summaries: [week-11 folder](../../research/fantasy-projection-baseline-2026-11/week-11/summary.json). Status stays `retrospective_or_unverified`. Grading is in the next section. No ESPN comparison was possible, and no prospective accuracy is claimed.
+
+### Week 11 grading, 2026-11-30
+
+Grader: [`backend/grade_nfl_opportunity_fantasy_w11.py`](../../../backend/grade_nfl_opportunity_fantasy_w11.py). Output: [`grades-w11.json`](../../research/fantasy-projection-baseline-2026-11/week-11/grades/grades-w11.json). Spec B V2 and Marcel-lite were recomputed as of Week 11 from the same history (weeks before 11 only). Scoring is PPR minus turnovers, because Marcel-lite does not project INT or lost fumbles. All projections are conditional on playing. Error is projected minus actual.
+
+**Coverage.** 356 projected player-games. 263 have an actual log row. The other 93 are treated as not played and left out of every error figure. The common evaluation set is 244 player-games across 12 games. Week 11 has 13 games. CIN-WAS has no sealed snapshot and no projections. 25 projected players have no earlier 2026 logs.
+
+| Metric (common set, n = 244) | Opportunity V1 | Spec B V2 | Marcel-lite |
+|---|---|---|---|
+| Fantasy points MAE / RMSE | 3.83 / 5.50 | 3.92 / 5.71 | 4.01 / 5.61 |
+| Targets MAE | 1.48 | 1.46 | 1.50 |
+| Receiving yards MAE | 13.2 | 12.9 | 13.6 |
+| Rushing yards MAE | 6.3 | 6.4 | 7.0 |
+| Passing yards MAE | 3.9 | 4.9 | 3.9 |
+
+Paired fantasy MAE difference (V1 minus baseline), with a 95% interval from a game-clustered bootstrap: against Spec B V2, -0.09 [-0.28, +0.09]. Against Marcel-lite, -0.18 [-0.47, +0.11]. Both intervals include zero. V1 is not shown to beat either baseline.
+
+**Lineup regret** (one slate, the 7-game run only): V1 46.5, Spec B V2 42.4, Marcel-lite 51.6, against an oracle of 191.5 points. One slate is not enough to rank the models.
+
+**Attribution.**
+- Team volume is a main error source. Team target totals miss by a mean of 6.4 per team-game (bias -0.8). Team carries miss by 4.7 (bias +0.3). Team target error is larger than the per-player target error.
+- Jonathan Taylor's projection is 12.63 carries. His 10 earlier 2026 games average 17.7. His Week 11 actual was 11. The projection is below his own average, so it does not show over-allocation to other backs. One player and one week are not enough to judge it.
+
+**Not done.**
+- No ESPN comparison. ESPN projections are captured for 2026 Weeks 6 and 9 only. None is captured for Week 11.
+- No combined cross-kickoff ranking. The adapter requires one shared cutoff, so rankings are per run only.
+- Weekly ranking design, passing and receiving reconciliation, and preserving the history extract are still open.
+- The history comes from the mutable dev database. Results are retrospective and unverified.
