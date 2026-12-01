@@ -189,7 +189,7 @@ class ScheduleAsOf(unittest.TestCase):
             kwargs = {'db': str(db), 'game_id': '2026_06_ARI_LA',
                       'as_of': '2026-10-18T18:40:02Z', 'kickoff_utc': '2026-10-18T23:05:00Z',
                       'kickoff_source_url': 'https://example.test/week-6-schedule'}
-            with self.assertRaisesRegex(ValueError, 'historical schedule versions are unavailable'):
+            with self.assertRaisesRegex(ValueError, 'no schedule version was observed on or before --as-of'):
                 snapshot_module.build(**kwargs)
             exploratory = snapshot_module.build(**kwargs, allow_unverified_current_schedule_exploratory=True)
             schedule = exploratory['schedule']
@@ -285,9 +285,22 @@ if __name__ == '__main__':
 
 class InputProvenance(unittest.TestCase):
     def test_a_captured_schedule_and_captured_depth_chart_are_verified(self):
-        game = {'availability_classification': 'captured_before_cutoff'}
-        rosters = {'home': {'source': 'nflverse_depth_charts_capture'}, 'away': {'source': 'nflverse_depth_charts_capture'}}
-        self.assertEqual([], snapshot_module.input_provenance(game, rosters)['unverified'])
+        cutoff = snapshot_module.parse_as_of('2026-11-19T00:02:00Z')
+        game = {'availability_classification': 'captured_before_cutoff',
+                'capture_provenance': {'captured_at_utc': '2026-11-19T00:00:00Z', 'sha256': 'a' * 64}}
+        capture = {'source_available_utc': '2026-11-19T00:00:00Z', 'sha256': 'b' * 64}
+        rosters = {'home': {'source': 'nflverse_depth_charts_capture', 'depth_chart_capture': capture},
+                   'away': {'source': 'nflverse_depth_charts_capture', 'depth_chart_capture': capture}}
+        self.assertEqual([], snapshot_module.input_provenance(game, rosters, cutoff)['unverified'])
+
+    def test_captured_inputs_after_cutoff_are_unverified(self):
+        cutoff = snapshot_module.parse_as_of('2026-11-19T00:02:00Z')
+        game = {'availability_classification': 'captured_before_cutoff',
+                'capture_provenance': {'captured_at_utc': '2026-11-19T00:03:00Z', 'sha256': 'a' * 64}}
+        capture = {'source_available_utc': '2026-11-19T00:03:00Z', 'sha256': 'b' * 64}
+        rosters = {'home': {'source': 'nflverse_depth_charts_capture', 'depth_chart_capture': capture}}
+        unverified = snapshot_module.input_provenance(game, rosters, cutoff)['unverified']
+        self.assertEqual(2, len(unverified))
 
     def test_the_loader_import_time_and_the_nflverse_artifact_date_are_not_verified(self):
         game = {'availability_classification': 'versioned_as_of'}
@@ -299,4 +312,6 @@ class InputProvenance(unittest.TestCase):
 
     def test_a_missing_availability_class_is_treated_as_the_loader_import_time(self):
         unverified = snapshot_module.input_provenance({}, {'home': {'source': 'nflverse_depth_charts_capture'}})['unverified']
-        self.assertEqual(['schedule: observed_at is a loader import time, not a capture time'], unverified)
+        self.assertEqual(['schedule: observed_at is a loader import time, not a capture time',
+                          "home depth: source 'nflverse_depth_charts_capture' lacks a valid hash-pinned capture time"],
+                         unverified)

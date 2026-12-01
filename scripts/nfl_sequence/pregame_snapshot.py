@@ -230,23 +230,40 @@ CAPTURED_SCHEDULE = 'captured_before_cutoff'
 VERIFIED_CAPTURE_SOURCES = {'nflverse_depth_charts_capture': 'captured raw depth charts'}
 
 
-def input_provenance(game, rosters):
+def input_provenance(game, rosters, cutoff=None):
     """The pregame inputs with no verified availability time. A backtest needs none; an exploratory replay records them."""
+    import re
     unverified = []
     availability = game.get('availability_classification', 'versioned_as_of')
     if availability == CAPTURED_SCHEDULE:
-        pass  # a hash-pinned capture acquired before the cutoff
+        capture = game.get('capture_provenance') or {}
+        try:
+            captured_at = _utc(capture.get('captured_at_utc'), 'schedule capture time')
+            valid_capture = bool(re.fullmatch(r'[0-9a-f]{64}', str(capture.get('sha256', ''))))
+            valid_capture = valid_capture and (cutoff is None or captured_at <= cutoff)
+        except (TypeError, ValueError):
+            valid_capture = False
+        if not valid_capture:
+            unverified.append('schedule: captured source hash/time is missing, invalid, or after the cutoff')
     elif availability != 'versioned_as_of':
         unverified.append('schedule: no versioned row observed by the cutoff; the current row was used')
     else:
         unverified.append('schedule: observed_at is a loader import time, not a capture time')
     for side, roster in rosters.items():
-        if roster['source'] in VERIFIED_CAPTURE_SOURCES:
+        capture = roster.get('depth_chart_capture') or {}
+        try:
+            captured_at = _utc(capture.get('source_available_utc'), f'{side} depth capture time')
+            valid_capture = (roster.get('source') in VERIFIED_CAPTURE_SOURCES and
+                             bool(re.fullmatch(r'[0-9a-f]{64}', str(capture.get('sha256', '')))) and
+                             (cutoff is None or captured_at <= cutoff))
+        except (TypeError, ValueError):
+            valid_capture = False
+        if valid_capture:
             continue
-        if roster['source'] == 'nflverse_depth_charts':
+        if roster.get('source') == 'nflverse_depth_charts':
             unverified.append(f'{side} depth: snapshot_at is the nflverse artifact date, not a capture time')
         else:
-            unverified.append(f"{side} depth: source {roster['source']!r} has no verified capture time")
+            unverified.append(f"{side} depth: source {roster.get('source')!r} lacks a valid hash-pinned capture time")
     return {'unverified': unverified}
 
 
@@ -383,7 +400,7 @@ def build(db: str, game_id: str, as_of: str, kickoff_utc: str | None = None,
         for side in rosters:
             rosters[side]['injury_report'] = injury_report
 
-    provenance = input_provenance(game, rosters)
+    provenance = input_provenance(game, rosters, cutoff)
     if evaluation == 'backtest' and provenance['unverified']:
         raise ValueError(f"{game_id}: backtest refused; unverified pregame inputs: " + '; '.join(provenance['unverified']))
     snapshot = {

@@ -65,6 +65,25 @@ def result(rows, name):
 
 
 class OutQuarterback(unittest.TestCase):
+    def test_elevation_requires_cutoff_visible_event_and_never_overrides_out(self):
+        snap = snapshot({})
+        set_status(snap, 'away', 'ARI-PK', 'DEV')
+        event = {'id': 'elevation-1', 'gsis_id': 'ARI-PK', 'kind': 'elevation',
+                 'observed_utc': '2026-11-22T16:29:59Z'}
+        snap['rosters']['away']['membership_events'] = [event]
+        resolved = rp.resolve(snap)
+        kicker = next(p for p in resolved['away']['players'] if p['gsis_id'] == 'ARI-PK')
+        self.assertTrue(kicker['official_eligible'])
+        self.assertEqual(kicker['membership'], 'ELEVATED')
+        event['observed_utc'] = '2026-11-22T16:30:01Z'
+        kicker = next(p for p in rp.resolve(snap)['away']['players'] if p['gsis_id'] == 'ARI-PK')
+        self.assertFalse(kicker['official_eligible'])
+        event['observed_utc'] = '2026-11-22T16:29:59Z'
+        snap['rosters']['away']['injury_report']['players'].append(
+            {'gsis_id': 'ARI-PK', 'report_status': 'Out'})
+        kicker = next(p for p in rp.resolve(snap)['away']['players'] if p['gsis_id'] == 'ARI-PK')
+        self.assertFalse(kicker['official_eligible'])
+
     def test_oracle_direct_builder_attaches_and_seals_roster(self):
         import pandas as pd
         import pregame_snapshot
@@ -81,12 +100,14 @@ class OutQuarterback(unittest.TestCase):
             with patch.object(oracle, 'connect', return_value=conn), \
                  patch.object(oracle, 'scoreboard_kickoff', return_value=(datetime(2026, 11, 22, 18, tzinfo=timezone.utc), 'source')), \
                  patch.object(pregame_snapshot, 'build', return_value=snap), \
+                 patch('roster_event_sources.attach_observed_elevations') as attach_elevations, \
                  patch('prop_identity.resolve_market_qbs', return_value={'quotes': [
                      {'team': 'ARI', 'gsis_id': JOHNSON}, {'team': 'KC', 'gsis_id': '00-0033873'}]}), \
                  patch.object(pd, 'read_parquet', return_value=pd.DataFrame(weekly)):
                 result_snapshot = oracle.build_snapshot('unused', '2026_11_ARI_KC', CUTOFF, fetch=object(),
                     weekly_roster=roster_path, weekly_roster_available_at=CUTOFF,
                     injury_report={'players': []}, injury_available_at=CUTOFF)
+        attach_elevations.assert_called_once()
         self.assertEqual(result_snapshot['roster_resolution']['content_hash'], rp.resolve(result_snapshot)['content_hash'])
         self.assertTrue(result_snapshot['snapshot_sha256'])
 
