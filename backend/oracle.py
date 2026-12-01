@@ -445,6 +445,21 @@ def build_snap_counts(raw_dir, players_csv, season, through_week):
     return data
 
 
+def build_participation_tables(raw_dir, out_dir, report_path, seasons=(2022, 2023, 2024, 2025), backfill_dir=None):
+    """The scrimmage participation and usage tables the participation field is fitted from. The research pipeline
+    (docs/research/participation-model-2026-11-02) is now here: participation_tables.build."""
+    _nfl_sequence_modules()
+    import participation_tables
+    return participation_tables.build(raw_dir, out_dir, report_path, seasons, backfill_dir)
+
+
+def build_participation_field(tables, raw_dir, out_path, seasons, decay=None, leave_power=None):
+    """The participation field the v2 engine loads (--participation-field), fitted from a scrimmage table and the pinned
+    players.csv in raw_dir. The same inputs and parameters give the same bytes: the week-12 field is reproduced exactly."""
+    _nfl_sequence_modules()
+    import participation_export
+    return participation_export.export(Path(tables), Path(raw_dir), Path(out_path), seasons, decay, leave_power)
+
 def roster_parquet_from_archive(rds_path, out_path):
     """Write one dated archive's weekly roster as parquet, the form the kicker builder reads. Reads the .rds with pyreadr.
     Refuses to overwrite. Returns the parquet's sha256."""
