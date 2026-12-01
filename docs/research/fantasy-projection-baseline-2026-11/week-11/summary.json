@@ -1,0 +1,211 @@
+{
+  "week": 11,
+  "season": 2026,
+  "games_total": 12,
+  "runs": 5,
+  "one_slate_possible": false,
+  "reason": "sealed snapshots share 5 capture cutoffs; adapter requires one shared cutoff",
+  "players_total": 356,
+  "ranked_total": 354,
+  "runs_detail": [
+    {
+      "cutoff_utc": "2026-11-19T23:45:00Z",
+      "run_file": "runs/w11-cutoff-20261119T234500Z.json",
+      "log_file": "logs/20261119T234500Z.log",
+      "run_file_sha256": "2b1e66f06fa004b781c2f4d5f13d46361562bd26e47bd8c07526cc35e86c078d",
+      "games": [
+        "2026_11_IND_HOU"
+      ],
+      "snapshot_sha256": "b533debd69b7c12eaa0c70a08d16efd7a6d878aea1492a2f8c7aa57f448861de",
+      "history_extract_sha256": "da030a1d32c6a44f347f4a27d8a65bd43fd713defc89b0b7866b8545bb5bfea8",
+      "coverage": {
+        "roster_players": 26,
+        "ranked_players": 26,
+        "unscored_players": 0
+      },
+      "rank_scope": "supplied eligible slate only",
+      "team_unallocated": {
+        "IND": {
+          "tgt": 1.358,
+          "car": 1.143
+        },
+        "HOU": {
+          "tgt": 1.325,
+          "car": 1.118
+        }
+      }
+    },
+    {
+      "cutoff_utc": "2026-11-22T16:30:00Z",
+      "run_file": "runs/w11-cutoff-20261122T163000Z.json",
+      "log_file": "logs/20261122T163000Z.log",
+      "run_file_sha256": "65f6117d4566ed7422a9e8da419ec68be31cf86885f899f205199172a3406298",
+      "games": [
+        "2026_11_ARI_KC",
+        "2026_11_BAL_CAR",
+        "2026_11_MIA_BUF",
+        "2026_11_NO_CHI",
+        "2026_11_PIT_PHI",
+        "2026_11_TB_DET",
+        "2026_11_TEN_DAL"
+      ],
+      "snapshot_sha256": "8a99edcab1e068c423150b0ad666bf4bc601354a331ffc7ddbf885b17eb6ae9a",
+      "history_extract_sha256": "da030a1d32c6a44f347f4a27d8a65bd43fd713defc89b0b7866b8545bb5bfea8",
+      "coverage": {
+        "roster_players": 204,
+        "ranked_players": 203,
+        "unscored_players": 0
+      },
+      "rank_scope": "supplied eligible slate only",
+      "team_unallocated": {
+        "ARI": {
+          "tgt": 1.411,
+          "car": 1.093
+        },
+        "KC": {
+          "tgt": 1.282,
+          "car": 1.184
+        },
+        "BAL": {
+          "tgt": 1.319,
+          "car": 1.167
+        },
+        "CAR": {
+          "tgt": 1.339,
+          "car": 1.13
+        },
+        "MIA": {
+          "tgt": 1.331,
+          "car": 1.099
+        },
+        "BUF": {
+          "tgt": 1.217,
+          "car": 1.238
+        },
+        "NO": {
+          "tgt": 1.348,
+          "car": 1.048
+        },
+        "CHI": {
+          "tgt": 1.336,
+          "car": 1.249
+        },
+        "PIT": {
+          "tgt": 1.349,
+          "car": 1.149
+        },
+        "PHI": {
+          "tgt": 1.373,
+          "car": 1.057
+        },
+        "TB": {
+          "tgt": 1.311,
+          "car": 1.159
+        },
+        "DET": {
+          "tgt": 1.365,
+          "car": 1.116
+        },
+        "TEN": {
+          "tgt": 1.309,
+          "car": 1.125
+        },
+        "DAL": {
+          "tgt": 1.419,
+          "car": 1.166
+        }
+      }
+    },
+    {
+      "cutoff_utc": "2026-11-22T19:35:00Z",
+      "run_file": "runs/w11-cutoff-20261122T193500Z.json",
+      "log_file": "logs/20261122T193500Z.log",
+      "run_file_sha256": "50ac30ce0cba769a3aee2da256fbca01bee6ffdd7a2b8e89f48a677d3d811729",
+      "games": [
+        "2026_11_NYJ_LAC"
+      ],
+      "snapshot_sha256": "9e077e8635dfaba22e1bdadf32db30af12f5d670c6dca4a1efba8d2f0dbd3503",
+      "history_extract_sha256": "da030a1d32c6a44f347f4a27d8a65bd43fd713defc89b0b7866b8545bb5bfea8",
+      "coverage": {
+        "roster_players": 31,
+        "ranked_players": 30,
+        "unscored_players": 0
+      },
+      "rank_scope": "supplied eligible slate only",
+      "team_unallocated": {
+        "NYJ": {
+          "tgt": 1.299,
+          "car": 1.138
+        },
+        "LAC": {
+          "tgt": 1.247,
+          "car": 1.211
+        }
+      }
+    },
+    {
+      "cutoff_utc": "2026-11-22T19:55:00Z",
+      "run_file": "runs/w11-cutoff-20261122T195500Z.json",
+      "log_file": "logs/20261122T195500Z.log",
+      "run_file_sha256": "ffe55e77b84ae2a42b19fe3b6bb1450bd052c6178cdf8685e66b60d61828904a",
+      "games": [
+        "2026_11_JAX_NYG",
+        "2026_11_LV_DEN"
+      ],
+      "snapshot_sha256": "ca9ea6993dc525d5746647c098cbae35f5a67d1a0128d24f6a68062c8df0d65b",
+      "history_extract_sha256": "da030a1d32c6a44f347f4a27d8a65bd43fd713defc89b0b7866b8545bb5bfea8",
+      "coverage": {
+        "roster_players": 63,
+        "ranked_players": 63,
+        "unscored_players": 0
+      },
+      "rank_scope": "supplied eligible slate only",
+      "team_unallocated": {
+        "JAX": {
+          "tgt": 1.289,
+          "car": 1.172
+        },
+        "NYG": {
+          "tgt": 1.349,
+          "car": 1.122
+        },
+        "LV": {
+          "tgt": 1.402,
+          "car": 1.12
+        },
+        "DEN": {
+          "tgt": 1.263,
+          "car": 1.158
+        }
+      }
+    },
+    {
+      "cutoff_utc": "2026-11-22T23:50:00Z",
+      "run_file": "runs/w11-cutoff-20261122T235000Z.json",
+      "log_file": "logs/20261122T235000Z.log",
+      "run_file_sha256": "7ecdb44ce8ca268ed83572a334fd7c67b6f0d0b845013c473a0afae7995b65f2",
+      "games": [
+        "2026_11_MIN_SF"
+      ],
+      "snapshot_sha256": "e63c437b9b324a4499046cf19a586de376ac81b70fde8b822a65c6ba3f6f950b",
+      "history_extract_sha256": "da030a1d32c6a44f347f4a27d8a65bd43fd713defc89b0b7866b8545bb5bfea8",
+      "coverage": {
+        "roster_players": 32,
+        "ranked_players": 32,
+        "unscored_players": 0
+      },
+      "rank_scope": "supplied eligible slate only",
+      "team_unallocated": {
+        "MIN": {
+          "tgt": 1.317,
+          "car": 1.108
+        },
+        "SF": {
+          "tgt": 1.256,
+          "car": 1.164
+        }
+      }
+    }
+  ],
+  "grading": "not performed"
+}

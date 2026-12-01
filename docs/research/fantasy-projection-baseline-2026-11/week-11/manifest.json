@@ -1,0 +1,70 @@
+{
+  "scope": "NFL opportunity-fantasy-v1, Week 11 2026 retrospective baseline run",
+  "model_version": "opportunity-fantasy-v1",
+  "code_commit": "18c014ff57847f57a92340d547487b06aa986007",
+  "interpreter": "lp-python (CPython 3.12.13)",
+  "commands": [
+    "lp-python backend/nfl_fantasy_projection_baseline.py --db /root/legendarypicks/backend/data/picks.dev.db --lp-snapshot <week-11 sealed files sharing one as_of> --output <run> --league-size 12 --reception-points 1",
+    "Smoke run: IND-HOU sealed snapshot only (same output as the 2026-11-19T23:45Z run)."
+  ],
+  "database": {
+    "path": "/root/legendarypicks/backend/data/picks.dev.db",
+    "opened": "read-only (sqlite mode=ro)",
+    "size_bytes": 4728418304,
+    "mtime_epoch": 1796083633,
+    "note": "mutable; no checksum recorded. Not as-of certified."
+  },
+  "inputs_sealed_snapshots": [
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_ARI_KC.json",
+      "sha256": "9ad03610067bec951ed50061fcd5014ca48358ae6a69d5d46fb564b4070f1fb6"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_BAL_CAR.json",
+      "sha256": "40ecb8907d59d51cf53fbfa2eb92ce4beabbe1cb4e59ac29498756838457555d"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_IND_HOU.json",
+      "sha256": "839518b0011a79fc189a1b2e598e64ce222a14042500a5d2a666a7383d1517ee"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_JAX_NYG.json",
+      "sha256": "e790d03fe2c723d166e34fae69297e3611808788bcf0b289715f719a2733f4a9"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_LV_DEN.json",
+      "sha256": "4704e1bfb483331bd9d23dec545bbddb29592ee209937e05e75015857199bbdc"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_MIA_BUF.json",
+      "sha256": "22e9a69f7f6277cabfdcaa390faea0abf95356b769b10c20f74296b577d9359f"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_MIN_SF.json",
+      "sha256": "a603cad2355a6b3d80aa55615361e261d617d5f7bef3724bde31037ce547e2c8"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_NO_CHI.json",
+      "sha256": "7742f8e65f19caee20f1b184ef7c31af7f276caba141e66c432fe382226edc0d"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_NYJ_LAC.json",
+      "sha256": "d85d62e29e09df5aa55a27e8efa75cac20849fddb7bae2459959c7b89674eadc"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_PIT_PHI.json",
+      "sha256": "ab48d01b84403b398b6eae9c35d60f859d47835a80f7e3cef9106e00e80fb910"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_TB_DET.json",
+      "sha256": "2816cf0de43ba678e959c7a318d62f6873ebed8453931e10fd43ceea452b95bd"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-11/2026_11_TEN_DAL.json",
+      "sha256": "49b1eeb7fbfb1de6451abb9d28f917e8063a521e0105804173935fd5b1f6bda2"
+    }
+  ],
+  "seeds": "none (deterministic model, no sampling)",
+  "excluded_duplicate": "smoke-w11-ind-hou.json is identical to runs/w11-cutoff-20261119T234500Z.json and is not copied.",
+  "source_status": "retrospective_or_unverified"
+}
