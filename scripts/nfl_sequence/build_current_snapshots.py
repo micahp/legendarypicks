@@ -29,7 +29,9 @@ import hashlib
 import io
 import json
 import sqlite3
+import subprocess
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -39,6 +41,7 @@ sys.path[:0] = [str(ROOT / 'backend'), str(ROOT / 'scripts' / 'nfl_sequence'), s
 import oracle  # noqa: E402
 import pregame_snapshot  # noqa: E402
 import roster_preflight  # noqa: E402
+from roster_event_sources import attach_observed_elevations  # noqa: E402
 from prop_identity import resolve_market_qbs, priced_qbs as qb_sets  # noqa: E402
 from cutoff_to_model_snapshot import write_runner_file, BUILD_RUNTIME_READINESS  # noqa: E402
 from paced_http import Fetcher  # noqa: E402
@@ -54,6 +57,14 @@ def download(url, path):
         data = response.read()
     path.write_bytes(data)
     return hashlib.sha256(data).hexdigest()
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def schedule_rows(path, season, week, fetched_at):
@@ -102,8 +113,24 @@ def main(argv=None):
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
     ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--v1-complete-ratings-tool', type=Path,
+                    help='Gridiron frozen-roster ratings builder')
+    ap.add_argument('--v1-complete-raw', type=Path,
+                    help='cutoff-safe ratings source files')
+    ap.add_argument('--v1-complete-source-manifest', type=Path,
+                    help='JSON with captured_at_utc and sha256 for each ratings source')
+    ap.add_argument('--v1-complete-participation', type=Path)
+    ap.add_argument('--v1-complete-snap-counts', type=Path)
     args = ap.parse_args(argv)
     args.props_db = args.props_db or args.db
+
+    v1_options = (args.v1_complete_ratings_tool, args.v1_complete_raw,
+                  args.v1_complete_source_manifest, args.v1_complete_participation,
+                  args.v1_complete_snap_counts)
+    if any(v1_options) and not all(v1_options):
+        ap.error('V1 Complete requires the ratings tool, raw directory, source manifest, participation and snap counts')
+    if all(v1_options) and not args.v1_complete_ratings_tool.with_name('ratings.py').is_file():
+        ap.error('V1 Complete ratings tool requires its ratings.py dependency')
 
     now = datetime.now(timezone.utc).replace(microsecond=0)
     sources = args.out / 'sources'
@@ -116,11 +143,34 @@ def main(argv=None):
     games_at = datetime.now(timezone.utc)
     roster_path = sources / f'roster_weekly_{args.season}.{now:%Y%m%dT%H%M%SZ}.parquet'
     roster_sha = download(WEEKLY_ROSTER_URL.format(season=args.season), roster_path)
+    # Preserve the actual capture time and advance to the next whole-second
+    # cutoff for older portable runtimes that compare timestamp strings.
     roster_at = datetime.now(timezone.utc)
-    now = roster_at
+    now = roster_at.replace(microsecond=0) + timedelta(seconds=1)
+    time.sleep(max(0.0, (now - datetime.now(timezone.utc)).total_seconds()))
     cutoff = now.isoformat().replace('+00:00', 'Z')
+    if all(v1_options):
+        source_manifest = json.loads(args.v1_complete_source_manifest.read_text())
+        for name in ('players.csv', 'combine.csv', f'stats_player_reg_{args.season - 1}.csv',
+                     f'stats_player_week_{args.season}.csv'):
+            source = source_manifest.get(name, {})
+            captured = pregame_snapshot.parse_as_of(source.get('captured_at_utc'))
+            if captured > now or file_sha256(args.v1_complete_raw / name) != source.get('sha256'):
+                raise ValueError('V1_COMPLETE_RATINGS_SOURCE_INVALID: ' + name)
+        for name, artifact in (('participation', args.v1_complete_participation),
+                               ('snap_counts', args.v1_complete_snap_counts)):
+            source = source_manifest.get(name, {})
+            captured = pregame_snapshot.parse_as_of(source.get('captured_at_utc'))
+            if captured > now or file_sha256(artifact) != source.get('sha256'):
+                raise ValueError('V1_COMPLETE_SOURCE_INVALID: ' + name)
     import pandas as pd
-    weekly_roster = pd.read_parquet(roster_path).to_dict('records')
+    weekly_frame = pd.read_parquet(roster_path)
+    weekly_roster = weekly_frame.to_dict('records')
+    v1_weekly_path = None
+    if all(v1_options):
+        v1_weekly_path = sources / f'roster_weekly_{args.season}_week_{args.week}.csv'
+        weekly_frame[(weekly_frame['season'] == args.season) &
+                     (weekly_frame['week'] == args.week)].to_csv(v1_weekly_path, index=False)
     depth = oracle.archive_depth_by_team(sources / 'no-archives', since=f'{args.season}-08-01T00:00:00Z',
                                          extra_parquet=[(depth_path, depth_at)])
     schedule = schedule_rows(games_path, args.season, args.week, games_at)
@@ -143,12 +193,34 @@ def main(argv=None):
                 raise ValueError(f'GAME_ALREADY_STARTED {game_id}')
             snap = pregame_snapshot.build(args.db, game_id, cutoff, kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}',
                                           kickoff_source_url=url, archive_schedule=schedule, archive_depth=depth,
-                                          injury_report=injury)
+                                          injury_report=injury, evaluation='prospective_forecast')
+            frozen_schedule = snap['schedule']
+            for key in ('gameday', 'gametime', 'away_team', 'home_team'):
+                actual, expected = frozen_schedule.get(key), row.get(key)
+                if key in ('away_team', 'home_team'):
+                    actual, expected = nfl_team_codes.to_db(actual), nfl_team_codes.to_db(expected)
+                if str(actual) != str(expected):
+                    raise ValueError(f'SCHEDULE_CAPTURE_MISMATCH:{game_id}:{key}')
+            frozen_schedule['availability_classification'] = pregame_snapshot.CAPTURED_SCHEDULE
+            frozen_schedule['capture_provenance'] = {
+                'source': GAMES_URL, 'captured_at_utc': games_at.isoformat(), 'sha256': games_sha}
+            for roster in snap['rosters'].values():
+                roster['source'] = 'nflverse_depth_charts_capture'
+                roster['depth_chart_capture'] = {
+                    'source': DEPTH_URL.format(season=args.season),
+                    'source_available_utc': depth_at.isoformat(), 'sha256': depth_sha}
+            provenance = pregame_snapshot.input_provenance(frozen_schedule, snap['rosters'],
+                                                           pregame_snapshot.parse_as_of(cutoff))
+            snap['evaluation'] = {'class': 'prospective_forecast', 'verified': not provenance['unverified'],
+                                  'unverified_inputs': provenance['unverified']}
+            if provenance['unverified']:
+                raise ValueError('SNAPSHOT_INPUT_PROVENANCE_UNVERIFIED: ' + '; '.join(provenance['unverified']))
         except ValueError as exc:
             refused.append(str(exc))
             continue
         try:
             roster_preflight.attach_membership(snap, weekly_roster, f'{WEEKLY_ROSTER_URL.format(season=args.season)} fetched {cutoff}')
+            attach_observed_elevations(snap, args.db, now)
         except ValueError as exc:
             refused.append(str(exc))
             continue
@@ -168,7 +240,7 @@ def main(argv=None):
         raise SystemExit(f'{len(refused)} refusals, {len(built)} of {len(wanted)} games passed; nothing written')
 
     manifest = {'schema': 'lp-nfl-current-snapshot-build-1', 'cutoff_utc': cutoff, 'db': args.db,
-                'db_sha256': hashlib.sha256(Path(args.db).read_bytes()).hexdigest(), 'props_db': args.props_db,
+                'db_sha256': file_sha256(args.db), 'props_db': args.props_db,
                 'sources': {'depth_chart': {'url': DEPTH_URL.format(season=args.season), 'fetched_utc': depth_at.isoformat(),
                                             'path': str(depth_path), 'sha256': depth_sha},
                             'schedule': {'url': GAMES_URL, 'fetched_utc': games_at.isoformat(), 'path': str(games_path), 'sha256': games_sha},
@@ -183,11 +255,36 @@ def main(argv=None):
         path = args.out / f'{game_id}.json'
         streaks, _used = oracle.build_streaks(args.db, now, game_id)
         loaded = write_runner_file(snap, streaks, path)
+        v1_inputs = None
+        if all(v1_options):
+            ratings_path = args.out / f'{game_id}.v1-complete-ratings.json'
+            subprocess.run([sys.executable, str(args.v1_complete_ratings_tool), '--snapshot', str(path),
+                            '--raw-dir', str(args.v1_complete_raw), '--weekly-roster', str(v1_weekly_path),
+                            '--output', str(ratings_path)], check=True)
+            ratings = json.loads(ratings_path.read_text())
+            if (ratings.get('meta') or {}).get('roster_snapshot_sha256') != file_sha256(path):
+                raise ValueError('V1_COMPLETE_RATINGS_SNAPSHOT_MISMATCH: ' + game_id)
+            eligible = {p['gsis_id'] for side in ('home', 'away')
+                        for p in loaded['roster_resolution'][side]['players']
+                        if p.get('official_eligible') is True and p.get('gsis_id')}
+            rated = {p['gsis'] for p in ratings.get('players', {}).values() if p.get('gsis')}
+            if eligible - rated:
+                raise ValueError('V1_COMPLETE_RATINGS_ELIGIBLE_PLAYERS_MISSING: ' + ','.join(sorted(eligible - rated)))
+            v1_inputs = {'ratings': str(ratings_path), 'ratings_sha256': file_sha256(ratings_path),
+                         'participation': str(args.v1_complete_participation),
+                         'participation_sha256': file_sha256(args.v1_complete_participation),
+                         'snap_counts': str(args.v1_complete_snap_counts),
+                         'snap_counts_sha256': file_sha256(args.v1_complete_snap_counts),
+                         'ratings_tool_sha256': file_sha256(args.v1_complete_ratings_tool),
+                         'ratings_engine_sha256': file_sha256(args.v1_complete_ratings_tool.with_name('ratings.py')),
+                         'weekly_roster_sha256': file_sha256(v1_weekly_path),
+                         'ratings_source_manifest_sha256': file_sha256(args.v1_complete_source_manifest)}
         manifest['games'].append({'game_id': game_id, 'path': str(path), 'snapshot_sha256': loaded['snapshot_sha256'],
                                   'kickoff_utc': loaded['schedule']['scheduled_kickoff_utc'],
                                   'depth_chart_at': {s: loaded['rosters'][s]['snapshot_at'] for s in ('away', 'home')},
                                   'roster_resolution_hash': loaded['roster_resolution']['content_hash'],
-                                  'espn_player_statuses_added': espn_statuses_by_game.get(game_id, [])})
+                                  'espn_player_statuses_added': espn_statuses_by_game.get(game_id, []),
+                                  'v1_complete_inputs': v1_inputs})
     (args.out / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     print(f'BUILT {len(built)} snapshots in {args.out}; model readiness NOT_EVALUATED')
     return 0

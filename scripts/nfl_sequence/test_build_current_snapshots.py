@@ -9,6 +9,42 @@ import build_current_snapshots as builder
 from prop_identity import resolve_market_qbs, validated_priced_qbs
 
 
+class CutoffElevations(unittest.TestCase):
+    def test_crosswalk_elevation_requires_observation_by_cutoff_and_no_later_reversion(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'news.sqlite'
+            with sqlite3.connect(str(path)) as con:
+                con.executescript('''
+                    CREATE TABLE players (id INTEGER, nfl_gsis_id TEXT);
+                    CREATE TABLE nfl_player_news_updates (
+                        update_id INTEGER, player_id INTEGER, team TEXT, match TEXT, headline TEXT,
+                        notes TEXT, published_utc TEXT, first_seen_utc TEXT);
+                    INSERT INTO players VALUES (1, '00-0034161');
+                    INSERT INTO nfl_player_news_updates VALUES
+                       (10, 1, 'MIA', 'crosswalk', 'Elevated for Week 12',
+                        'Elevated from the practice squad', '2026-11-28T21:25:22Z',
+                        '2026-11-28T21:30:05.332215Z');
+                ''')
+            snap = {'schedule': {'week': 12}, 'rosters': {
+                'away': {'team': 'NYJ', 'membership': {'players': []}},
+                'home': {'team': 'MIA', 'membership': {'players': [
+                    {'gsis_id': '00-0034161', 'status': 'DEV'}]}}}}
+            early = datetime(2026, 11, 28, 21, 30, 5, tzinfo=timezone.utc)
+            builder.attach_observed_elevations(snap, path, early)
+            self.assertEqual(snap['rosters']['home']['membership_events'], [])
+            cutoff = datetime(2026, 11, 29, 12, 30, 55, tzinfo=timezone.utc)
+            builder.attach_observed_elevations(snap, path, cutoff)
+            event, = snap['rosters']['home']['membership_events']
+            self.assertEqual(event['gsis_id'], '00-0034161')
+            self.assertEqual(event['observed_utc'], '2026-11-28T21:30:06Z')
+            with sqlite3.connect(str(path)) as con:
+                con.execute('INSERT INTO nfl_player_news_updates VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                            (11, 1, 'MIA', 'crosswalk', 'Back to practice squad', 'Reverted',
+                             '2026-11-29T10:00:00Z', '2026-11-29T10:01:00Z'))
+            builder.attach_observed_elevations(snap, path, cutoff)
+            self.assertEqual(snap['rosters']['home']['membership_events'], [])
+
+
 class MarketQuarterbacks(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

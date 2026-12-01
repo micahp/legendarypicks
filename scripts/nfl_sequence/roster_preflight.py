@@ -125,8 +125,11 @@ def resolve(snapshot):
             if gsis in rows:
                 rows[gsis]['extra_flags'] = flags
         inactives = [g for g, m in members.items() if m['status'] == 'INA']
+        events = roster.get('membership_events', [])
+        if not isinstance(events, list):
+            raise ValueError('roster_membership_events_invalid')
         out[side] = roster_resolution.resolve_team(snap['schedule']['game_id'], roster['team'], as_of,
-                                                   list(rows.values()), [], ROLES, inactives=inactives)
+                                                   list(rows.values()), events, ROLES, inactives=inactives)
     out['matchup_blocks'] = roster_resolution.check_matchup([out['away'], out['home']])
     out['content_hash'] = _digest({k: (v['content_hash'] if isinstance(v, dict) else v) for k, v in out.items()})
     return out
