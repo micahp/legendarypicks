@@ -308,8 +308,8 @@ def build_plan(connection: sqlite3.Connection, db_path: str, register_path: str,
         player_id = int(player["id"])
         legacy_key = _normal_id(player["nfl_gsis_id"])
         if not legacy_key:
-            counts["already_null"] += 1
-            continue
+            # A null GSIS is not skipped: a stable publisher ID can still bridge to exactly one register row.
+            counts["null_gsis_rows"] += 1
         candidates, methods, ambiguous = _candidate_rows(
             player, indexes, include_legacy_key=legacy_key not in gsis_ids
         )
@@ -383,12 +383,15 @@ def build_plan(connection: sqlite3.Connection, db_path: str, register_path: str,
             reason = "no unique publisher-ID bridge in the complete register"
 
         methods = sorted(set(methods))
+        if legacy_key is None and new_gsis is None:
+            counts["null_unbridged"] += 1
+            continue
         # The old value can still have a known source type when it is preserved
         # but deliberately not promoted to GSIS (for example, a name mismatch).
         source_target = new_gsis
         if source_target is None and len(candidate_gsis) == 1:
             source_target = next(iter(candidate_gsis))
-        alias_source = _source_for_legacy_key(legacy_key, indexes, source_target)
+        alias_source = _source_for_legacy_key(legacy_key, indexes, source_target) if legacy_key else None
         if new_gsis:
             other_owners = [owner for owner in existing_owners.get(new_gsis, [])
                             if owner != player_id]
@@ -418,7 +421,7 @@ def build_plan(connection: sqlite3.Connection, db_path: str, register_path: str,
 
         # Preserve the old value under its known publisher namespace when the
         # register proves one; otherwise record its exact legacy column origin.
-        existing_crosswalk = connection.execute(
+        existing_crosswalk = None if legacy_key is None else connection.execute(
             "SELECT player_id FROM player_source_ids "
             "WHERE source=? AND league='nfl' AND source_player_key=?",
             (alias_source, legacy_key),
@@ -585,7 +588,7 @@ def apply_plan_to_copy(copy_db: str, plan: Dict[str, Any], register_rows: Sequen
         connection.execute("BEGIN IMMEDIATE")
         for action in plan["actions"]:
             player_id = int(action["player_id"])
-            legacy = str(action["legacy_nfl_gsis_id"])
+            legacy = action["legacy_nfl_gsis_id"]  # None when the row had no GSIS and a stable ID bridge sets one
             new_gsis = action["new_gsis_id"]
             current = connection.execute(
                 "SELECT nfl_gsis_id FROM players WHERE id=? AND league='nfl'", (player_id,)
@@ -603,14 +606,14 @@ def apply_plan_to_copy(copy_db: str, plan: Dict[str, Any], register_rows: Sequen
                     raise RepairError("planned GSIS ID is absent from the publisher register")
 
             source = action["legacy_source"]
-            existed = connection.execute(
+            existed = None if legacy is None else connection.execute(
                 "SELECT player_id FROM player_source_ids "
                 "WHERE source=? AND league='nfl' AND source_player_key=?",
                 (source, legacy),
             ).fetchone()
             if existed and int(existed[0]) != player_id:
                 raise RepairError("legacy source key changed owner after planning")
-            if not existed:
+            if legacy is not None and not existed:
                 connection.execute(
                     "INSERT INTO player_source_ids"
                     "(source,league,source_player_key,player_id,first_seen,last_seen) "
@@ -620,7 +623,7 @@ def apply_plan_to_copy(copy_db: str, plan: Dict[str, Any], register_rows: Sequen
                 inserted_crosswalk += 1
             result = connection.execute(
                 "UPDATE players SET nfl_gsis_id=? "
-                "WHERE id=? AND league='nfl' AND nfl_gsis_id=?",
+                "WHERE id=? AND league='nfl' AND nfl_gsis_id IS ?",
                 (new_gsis, player_id, legacy),
             )
             if result.rowcount != 1:
@@ -628,6 +631,8 @@ def apply_plan_to_copy(copy_db: str, plan: Dict[str, Any], register_rows: Sequen
             updated_players += 1
 
         for action in plan["actions"]:
+            if action["legacy_nfl_gsis_id"] is None:
+                continue
             owner = connection.execute(
                 "SELECT player_id FROM player_source_ids "
                 "WHERE source=? AND league='nfl' AND source_player_key=?",

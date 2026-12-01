@@ -194,5 +194,50 @@ class NFLIdentityRepairTests(unittest.TestCase):
         )
 
 
+    def test_null_gsis_with_a_stable_id_bridge_is_set_not_skipped(self):
+        self.con.execute("INSERT INTO players VALUES(6,'Old Player','nfl','500',NULL,'RB')")
+        self.con.commit()
+        plan = self._plan()
+        action = next(row for row in plan["actions"] if row["player_id"] == 6)
+
+        self.assertIsNone(action["legacy_nfl_gsis_id"])
+        self.assertEqual("00-0000005", action["new_gsis_id"])
+        self.assertEqual("set", action["disposition"])
+        self.assertIsNone(action["legacy_source"])
+        self.assertGreaterEqual(plan["summary"]["null_gsis_rows"], 1)
+
+    def test_null_gsis_without_a_bridge_is_counted_not_written(self):
+        self.con.execute("INSERT INTO players VALUES(7,'Z Player','nfl',NULL,NULL,'WR')")
+        self.con.commit()
+        plan = self._plan()
+
+        self.assertFalse(any(row["player_id"] == 7 for row in plan["actions"]))
+        self.assertGreaterEqual(plan["summary"]["null_unbridged"], 1)
+
+
+    def test_null_gsis_repair_applies_to_a_copy_and_keeps_the_references(self):
+        source = os.path.join(self.temp.name, "null-source.db")
+        con = sqlite3.connect(source)
+        con.row_factory = sqlite3.Row
+        con.executescript(SCHEMA)
+        con.execute("INSERT INTO players VALUES(9,'Old Player','nfl','500',NULL,'RB')")
+        con.execute("INSERT INTO props VALUES(1,9,20.5)")
+        con.commit()
+        plan = repair.build_plan(con, source, self.register_path, REGISTER)
+        con.close()
+        self.assertEqual([], plan["blocked"])
+        copy = os.path.join(self.temp.name, "null-copy.db")
+        shutil.copyfile(source, copy)
+
+        repair.apply_plan_to_copy(copy, plan, REGISTER)
+
+        check = sqlite3.connect(copy)
+        self.assertEqual(
+            ("00-0000005",),
+            check.execute("SELECT nfl_gsis_id FROM players WHERE id=9").fetchone(),
+        )
+        self.assertEqual(1, check.execute("SELECT COUNT(*) FROM props WHERE player_id=9").fetchone()[0])
+        check.close()
+
 if __name__ == "__main__":
     unittest.main()

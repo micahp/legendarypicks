@@ -20,7 +20,13 @@ HEADER = ('player', '#', 'pos', 'ht', 'wt', 'age', 'exp', 'college')
 SECTIONS = {'active': 'ACT', 'practice squad': 'DEV', 'reserve/injured': 'RES',
             'reserve/pup': 'RES', 'reserve/nfi': 'RES', 'reserve/non-football injury': 'RES',
             'reserve/non-football illness': 'RES', 'reserve/suspended': 'RES',
-            'reserve/exempt': 'RES', 'reserve/retired': 'RET', 'exempt': 'EXE'}
+            'reserve/exempt': 'RES', 'reserve/retired': 'RET', 'exempt': 'EXE',
+            # Observed on club pages 2026-12-01. A player on physically-unable-to-perform or designated-to-return
+            # cannot play, so these are reserve, never active.
+            'active/physically unable to perform': 'RES', 'reserve/physically unable to perform': 'RES',
+            'reserve/injured; designated for return': 'RES', 'reserve/designated to return': 'RES',
+            'reserve/suspended by club': 'RES', 'practice squad/injured': 'DEV', 'practice squad/international': 'DEV',
+            'commissioner exempt': 'EXE'}
 
 
 class RosterTables(TableRows):
@@ -85,23 +91,24 @@ def parse_roster(page):
     return result
 
 
-def identities(db):
-    result = {}
-    with closing(sqlite3.connect(Path(db).resolve(strict=True).as_uri()+'?mode=ro', uri=True)) as con:
-        for name, gsis in con.execute("SELECT name,nfl_gsis_id FROM players WHERE league='nfl' AND nfl_gsis_id IS NOT NULL"):
-            if name and gsis:
-                result.setdefault(tr.name_key(name), set()).add(gsis)
-    return result
-
-
-def resolve_identities(rows, crosswalk):
-    out, gaps = [], []
+def resolve_identities(rows, con, club):
+    """Resolve each page name through the stored identity spine, the same resolver props ingest uses: exact, normalized,
+    folded, reviewed name_alias, then the publisher roster. A name the spine cannot place refuses the whole roster."""
+    import _core
+    club_db = nfl_team_codes.to_db(club)
+    out, gaps, evidence_conflicts = [], [], []
     for row in rows:
-        ids = crosswalk.get(tr.name_key(row['name']), set())
-        if len(ids) != 1:
+        pid, confidence = _core._resolve_player_for_ingest(con, row['name'], club_db, 'nfl', source='official_current')
+        stored = con.execute("SELECT nfl_gsis_id, team, league FROM players WHERE id=?", (pid,)).fetchone() if pid else None
+        if stored is None or not stored['nfl_gsis_id']:
             gaps.append(row)
+        elif stored['league'] != 'nfl' or (stored['team'] or '').upper() != club_db:
+            # The official club page is the team evidence. A stored row that names another club or league is a conflict.
+            evidence_conflicts.append(f"{row['name']} page {club_db} stored {stored['team']} {stored['league']}")
         else:
-            out.append(dict(row, gsis_id=next(iter(ids)), identity_basis='unique_exact_name_to_gsis'))
+            out.append(dict(row, gsis_id=stored['nfl_gsis_id'], identity_basis=f'identity_spine:{confidence}'))
+    if evidence_conflicts:
+        raise ValueError('OFFICIAL_ROSTER_TEAM_EVIDENCE_CONFLICT: ' + '; '.join(evidence_conflicts))
     if gaps:
         raise ValueError('OFFICIAL_ROSTER_UNMATCHED: ' + '; '.join(r['name']+' '+r['status'] for r in gaps))
     if len({r['gsis_id'] for r in out}) != len(out):
@@ -111,7 +118,9 @@ def resolve_identities(rows, crosswalk):
 
 def capture(db, teams, week, sources, stamp, fetch, *, clock=None):
     clock = clock or (lambda: datetime.now(timezone.utc))
-    crosswalk = identities(db)
+    # Read-write: a name the spine cannot place is written to the unresolved_players review queue, as props ingest does.
+    con = sqlite3.connect(Path(db).resolve(strict=True).as_uri(), uri=True)
+    con.row_factory = sqlite3.Row
     captures, weekly = {}, []
     for team in teams:
         canonical = nfl_team_codes.to_db(team)
@@ -126,12 +135,13 @@ def capture(db, teams, week, sources, stamp, fetch, *, clock=None):
         with path.open('xb') as f:
             f.write(raw)
         # Save rejected raw evidence too.
-        rows = resolve_identities(parse_roster(page),crosswalk)
+        rows = resolve_identities(parse_roster(page), con, canonical)
         captures[team] = {'url':url,'fetched_utc':acquired,'path':str(path),
                           'sha256':hashlib.sha256(raw).hexdigest(),'players':rows}
         weekly.extend({'team':team,'week':week,'gsis_id':r['gsis_id'],'full_name':r['name'],
                        'position':r['position'],'status':r['status'],
                        'status_description_abbr':r['status_description']} for r in rows)
+    con.close()
     return weekly,captures
 
 
