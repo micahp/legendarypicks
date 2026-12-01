@@ -1,10 +1,9 @@
 import os
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
-from scripts.nfl_sequence import gridiron_bridge as bridge
+import gridiron_bridge as bridge
 
 
 def test_qb_attribute_experiment_is_explicit(tmp_path):
