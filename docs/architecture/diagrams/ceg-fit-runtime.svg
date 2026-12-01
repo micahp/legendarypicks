@@ -9,8 +9,10 @@
     <text x="28" y="36" font-size="23" font-weight="700">CEG: fit once, generate events at runtime</text>
     <text x="28" y="60" font-size="14" fill="#666">Historical play-by-play is training data, not an inference-time row inventory.</text>
     <path d="M28 78H732" stroke="#ddd"/>
-    <text x="28" y="104" font-size="13" font-weight="700" fill="#666">OFFLINE FIT</text>
-    <text x="402" y="104" font-size="13" font-weight="700" fill="#666">RUNTIME · NO HISTORICAL ROW LOOKUP</text>
+    <rect x="28" y="86" width="292" height="319" rx="8" fill="#f5f7fa" stroke="#d8dfe6"/>
+    <rect x="386" y="86" width="346" height="442" rx="8" fill="#f4f7f5" stroke="#d9e2dc"/>
+    <text x="44" y="109" font-size="13" font-weight="700" fill="#666">OFFLINE FIT</text>
+    <text x="402" y="109" font-size="13" font-weight="700" fill="#666">RUNTIME · NO HISTORICAL ROW LOOKUP</text>
     <g text-anchor="middle" font-size="16">
       <text x="174" y="139" font-weight="700">Historical play-by-play</text>
       <text x="174" y="159" font-size="14" fill="#666">Cutoff-valid training data</text>
@@ -41,7 +43,7 @@
       <path d="M526 394V427"/>
       <path d="M526 455V494"/>
       <path d="M274 359H353V209H404"/>
-      <path d="M600 439H713V134H605"/>
+      <path d="M600 439H713V154H605"/>
     </g>
     <text x="537" y="480" font-size="12" fill="#666">Yes</text>
     <text x="708" y="427" text-anchor="end" font-size="12" fill="#666">No · next snap</text>
