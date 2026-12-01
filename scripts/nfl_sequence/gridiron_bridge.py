@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import random
 import subprocess
 import time
@@ -22,6 +23,16 @@ import v1_complete_roster
 from scripts import nfl_team_codes
 
 ENGINE_COMMIT = '2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19'
+QB_ATTRIBUTE_RESEARCH_COMMIT = 'c72387e8bb0f7dd2878c53850f743d8695ac775f'
+QB_ATTRIBUTE_VERSION = 'qb-attributes-v1'
+
+
+def qb_attribute_experiment():
+    mode = os.environ.get('GRIDIRON_QB_ATTRIBUTES')
+    if mode is not None and mode != QB_ATTRIBUTE_VERSION:
+        raise ValueError('gridiron_qb_attribute_experiment_unknown:' + mode)
+    return mode
+
 # Exact-placement research only: newer shared engine, NOT unified game dispatch.
 # Frozen previous exact reference: 9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1.
 EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '0fb220068564f9397a96ea330df5d5eb43b6624f'
@@ -258,9 +269,15 @@ def _sha(path):
 
 
 def _check_engine(root, *, exact_legal_placement=False):
-    expected_commit = EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT
+    qb_experiment = qb_attribute_experiment()
+    if qb_experiment and exact_legal_placement:
+        raise ValueError('gridiron_qb_attributes_require_ordinary_placement')
+    expected_commit = (QB_ATTRIBUTE_RESEARCH_COMMIT if qb_experiment else
+                       EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT)
     root = Path(root)
     manifest_path = root / 'slc-gridiron-manifest.json'
+    if qb_experiment and not (root / '.git').exists():
+        raise ValueError('gridiron_qb_attributes_require_source_checkout')
     if manifest_path.is_file() and not (root / '.git').exists():
         manifest = json.loads(manifest_path.read_text())
         if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') != expected_commit:
@@ -632,6 +649,7 @@ class GridironSession:
         if player_evaluation_mode not in (None, 'legacy_sequential', 'shared_snapshot'):
             raise ValueError('gridiron_player_evaluation_mode_unsupported')
         self.player_evaluation_mode = player_evaluation_mode
+        self.qb_attribute_experiment = qb_attribute_experiment()
         self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement)
         self.proc = subprocess.Popen(['node', str(Path(engine_root) / 'engine/autonomous/slc-server.js')],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
@@ -678,6 +696,12 @@ class GridironSession:
         start = time.monotonic()
         response = self.request('play', call=call)
         result = _validate_result(call, response['value'])
+        if getattr(self, 'qb_attribute_experiment', None) and call['offense']['call']['family'] == 'pass':
+            identity = result.get('diagnostics', {}).get('qb_decision_attributes') or {}
+            if (identity.get('version') != QB_ATTRIBUTE_VERSION
+                    or identity.get('quarterback_id') != call['offense']['lineup']['QB']
+                    or identity.get('profile') not in ('reactive', 'progression', 'coverage_aware', 'anticipatory', 'field_general')):
+                raise ValueError('gridiron_qb_attribute_identity_missing_or_mismatch')
         if mode is not None and result.get('diagnostics', {}).get('player_evaluation_mode') != mode:
             raise ValueError('gridiron_player_evaluation_mode_mismatch')
         return result, {'engine_commit': self.commit,

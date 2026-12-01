@@ -1,5 +1,9 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## QB attribute research branch only — 2026-12-01
+
+Named QB decision attributes are a research-only opt-in via `GRIDIRON_QB_ATTRIBUTES=qb-attributes-v1` with the exact clean engine candidate `c72387e8bb0f7dd2878c53850f743d8695ac775f`. Ordinary `2e8b5a5c` is still default. No exact placement, registry fallback, production repin, score clipping, or promotion. See the dedicated handoff. Preserve all rejected original seeds and isolate return pursuit separately.
+
 ## 2026-12-01 scoring regression quarantine
 
 Only frozen ordinary `2e8b5a5c` is the active V1 Complete engine default. Exact `0fb22006` has previously produced 338–365 point games and rejected main `8e5e02b8` produced reported LV 97–CLE 6. Both are research evidence, never eligible configurations. Contact `80f0f545` remains unverified as a full-game candidate. Explicit exact research opt-in does not certify or promote any engine. Do not repin to moving Gridiron main. Preserve failed games, guard evidence, and original seeds; no replacements, clipping, or forced scoring. This decision supersedes earlier exact-default directives. Matched full-game gate and compatibility tests are mandatory before promotion.
