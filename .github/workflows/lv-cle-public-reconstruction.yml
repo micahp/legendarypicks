@@ -2,17 +2,24 @@ name: LV CLE public reconstruction and seed 300025
 on:
   push:
     branches: ['research/lv-cle-public-reconstruction-2026-12-01']
+    paths: ['scripts/nfl_sequence/run_lv_cle_reconstructed.py','.github/workflows/lv-cle-public-reconstruction.yml']
 permissions:
   contents: read
   actions: read
 jobs:
-  replay:
+  game:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arm: ordinary, ref: '2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19'}
+          - {arm: qb-change, ref: 'ae6c8d401b5d7939f093b667bd773a35a8775023'}
+          - {arm: thp, ref: '028be57e06150fc14b31bbc2a8797853b055a206'}
+          - {arm: thp-qb, ref: '028be57e06150fc14b31bbc2a8797853b055a206'}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/checkout@v4
         with:
           repository: micahp/gridiron-physics
@@ -21,8 +28,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: micahp/gridiron-physics
-          ref: 028be57e06150fc14b31bbc2a8797853b055a206
-          path: .candidate
+          ref: ${{ matrix.ref }}
+          path: .engine
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.0'
@@ -36,57 +43,10 @@ jobs:
           run-id: 46771352389
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/rebuild
-      - name: Validate reconstructed inputs and committed playbook hashes
-        run: |
-          python - "$RUNNER_TEMP/rebuild" <<'PY'
-          import hashlib,json,sys
-          from pathlib import Path
-          p=Path(sys.argv[1])
-          def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
-          m=Path("docs/research/lv-cle-public-playbook-manifest.json").resolve()
-          assert sha(m)=="66ffa09f89e76cf3a544f83020035d04af5ee580e6d4c89bc4a220cf971ff6d9"
-          for row in json.loads(m.read_text())["team_seasons"]:
-              f=Path(".gridiron/data/playbooks")/row["output"]
-              assert sha(f)==row["output_sha256"], (str(f),sha(f),row["output_sha256"])
-          for name in ("snapshot.json","ratings.json","participation.json","snap-counts.json","reference.db"):
-              assert (p/name).is_file(),name
-          assert sha(p/"reference.db")=="7d16e625089597eaf45c0ef3038426b52c0207b2bc2188fb5a89e73415964924"
-          assert sha(p/"participation.json")=="23786a4a762953b0b666e480ded5603a0af24899c0c3ee2f06004cba0ba3842e"
-          x={"playbook_manifest":str(m),"playbook_manifest_sha256":sha(m),"original_host_input_parity":False,"source_run":46771352389}
-          for name in ("snapshot.json","ratings.json","participation.json","snap-counts.json","reference.db"):
-              x[name]=sha(p/name)
-          (p/"built-inputs.json").write_text(json.dumps(x,indent=2)+"\n")
-          print("RECONSTRUCTED_INPUTS_VERIFIED",json.dumps(x),flush=True)
-          PY
-      - name: Run unchanged seed and THP candidate without score clipping
-        shell: bash
-        run: |
-          set -euo pipefail
-          p="$RUNNER_TEMP/rebuild"
-          manifest=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["playbook_manifest"])' "$p/built-inputs.json")
-          common=(--snapshot "$p/snapshot.json" --game-id 2026_12_LV_CLE --db "$p/reference.db" --participation-field "$p/participation.json" --participation-sha256 "$(sha256sum "$p/participation.json"|cut -d' ' -f1)" --participation-snap-counts "$p/snap-counts.json" --participation-snap-counts-sha256 "$(sha256sum "$p/snap-counts.json"|cut -d' ' -f1)" --playbook-dir "$PWD/.gridiron/data/playbooks" --playbook-manifest "$manifest" --rating-profile "$p/ratings.json" --seed 300025 --games 1 --no-exact-legal-placement --allow-unverified-snapshot)
-          set +e
-          python scripts/nfl_sequence/simulate_autonomous_gridiron.py "${common[@]}" --engine-root "$PWD/.gridiron" --output "$p/ordinary.json"
-          echo "ORDINARY_EXIT=$?"
-          GRIDIRON_THROW_POWER=thp-v1 python scripts/nfl_sequence/simulate_autonomous_gridiron.py "${common[@]}" --engine-root "$PWD/.candidate" --output "$p/thp.json"
-          echo "THP_EXIT=$?"
-          GRIDIRON_THROW_POWER=thp-v1 GRIDIRON_QB_ATTRIBUTES=qb-attributes-v1 python scripts/nfl_sequence/simulate_autonomous_gridiron.py "${common[@]}" --engine-root "$PWD/.candidate" --output "$p/thp-qb.json"
-          echo "COMBINED_EXIT=$?"
-          python - "$p" <<'PY'
-          import json,sys
-          from pathlib import Path
-          p=Path(sys.argv[1])
-          for name in ('ordinary','thp','thp-qb'):
-              f=p/(name+'.json')
-              if f.exists():
-                  x=json.loads(f.read_text())
-                  print('GAME_RESULT',name,json.dumps({'summary':x['summary'],'score_quality':x.get('score_quality'),'accepted':x.get('accepted')}))
-              else: print('MISSING_GAME_RESULT',name)
-          PY
+      - name: Execute reconstructed game with immutable profile sources
+        run: python scripts/nfl_sequence/run_lv_cle_reconstructed.py "$RUNNER_TEMP/rebuild" "$PWD/.gridiron" "$PWD/.engine" "${{ matrix.arm }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lv-cle-public-reconstruction
-          path: |
-            ${{ runner.temp }}/rebuild/*.json
-            ${{ runner.temp }}/rebuild/reference.db
+          name: lv-cle-reconstructed-${{ matrix.arm }}
+          path: ${{ runner.temp }}/rebuild/*.json
