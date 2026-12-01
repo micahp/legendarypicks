@@ -93,3 +93,19 @@ Paired fantasy MAE difference (V1 minus baseline), game-clustered 95% interval: 
 Lineup regret (one slate): V1 35.9, ESPN 36.6, Spec B V2 40.6, Marcel-lite 41.7 (oracle 173.4). One slate is not enough to rank the models.
 
 Caveats. Only 186 of 292 played projected player-games are in the common set, because ESPN does not project 147 of ours and the baselines lack history for others. The ESPN availability treatment is not documented in LP data, so ESPN values are used as stored. Results are retrospective and unverified.
+
+### Required sanity-check comparators — 2026-12-01
+
+Retain Marcel-lite, raw Spec B V2, Forward Platt (`v2-platt`), and captured ESPN alongside Opportunity V1 in subsequent evaluation. Forward Platt is the existing V2 probability calibration layer, not a distinct point estimator: [serving code at ca33ca98](https://github.com/micahp/legendarypicks/blob/ca33ca98/backend/routers/players/nfl_projections.py#L95-L141). Its point projections and mean-based ranks are identical to raw V2 for identical inputs, so do not count it as a second independent point-model result. The point errors below are the stored retrospective grades, excluding turnovers; the Platt row is an identity implied by the serving implementation, not a separate execution.
+
+| Model | Week 9 fantasy MAE | Week 9 fantasy RMSE | Week 11 fantasy MAE |
+|---|---:|---:|---:|
+| Opportunity V1 | 4.267 | 5.945 | 3.827 |
+| ESPN | 4.279 | 5.563 | unavailable |
+| Spec B V2 | 4.330 | 6.068 | 3.920 |
+| Forward Platt (same V2 point estimates) | 4.330 | 6.068 | 3.920 |
+| Marcel-lite | 4.365 | 5.802 | 4.010 |
+
+For probability comparisons, reuse the existing `grade_nfl_prop_probabilities.py` and `nfl_prop_calibration.py` workflows. Compare raw V2, forward-only V2-Platt, no-vig market and constant 0.5 on the same supported, settled pregame quotes with matching availability semantics; fit on earlier graded weeks only and explicitly label raw fallback when no map exists. Include Marcel-lite point MAE; do not invent a Marcel probability from a point forecast (the existing grader's `--marcel` path emits point forecasts). Historical [October 17 calibration evidence](../../RESULTS-nfl-decisions-2026-10-17.md#3-forward-platt-is-its-own-model-v2-platt) reports Brier 0.2743 raw V2, 0.2486 calibrated V2, 0.2463 market, on 24,558 map-applied items in Weeks 3–5; this is a separate cohort, not a Week 9/11 result. Opportunity V1 and ESPN point outputs alone do not supply prop probabilities. Their Brier entries stay unavailable unless a valid distribution/probability source exists. No new probability model or parameter tuning is needed for the immediate weekly rankings/API delivery.
+
+The prior grader audit remains open: verified participation rather than log presence, pregame decision pools rather than hindsight, explicit missing-stat coverage rather than implicit zeros, and coherent ESPN capture selection. Preserve existing results as exploratory, and publish corrected comparisons separately.
