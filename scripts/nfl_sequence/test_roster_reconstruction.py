@@ -178,6 +178,49 @@ class Reconstruction(unittest.TestCase):
         self.assertEqual(1, len(captured['away']['espn_reconciliation']['official_only']))
         self.assertEqual('official_team', captured['away']['source'])
 
+    def test_reconciled_builder_uses_effective_boundary_not_later_download(self):
+        import official_team_transactions as official
+        from datetime import datetime, timezone
+
+        class Fetch:
+            def fetch_text(self, url, retry=False):
+                row = ('<tr><td>11/20</td><td>Placed QB Carson Beck on Injured Reserve.</td></tr>'
+                       if 'azcardinals' in url else '')
+                return '<table>' + row + '<tr><td>11/18</td><td>Previous transaction</td></tr></table>'
+
+        clock = lambda: datetime(2026, 11, 22, 10, tzinfo=timezone.utc)
+        self.assertEqual([], official.collect(self.db,
+            {'ARI': 'https://www.azcardinals.com', 'KC': 'https://www.chiefs.com'},
+            2026, Fetch(), clock=clock)[1])
+        snap = snapshot({})
+        snap['schedule']['gameday'] = '2026-11-22'
+        snap['evaluation'] = {'verified': True, 'unverified_inputs': []}
+        rows = []
+        for roster in snap['rosters'].values():
+            for player in roster['membership']['players']:
+                rows.append({'team': roster['team'], 'week': 11, 'gsis_id': player['gsis_id'],
+                             'full_name': player['name'], 'position': player['position'],
+                             'status': player['status'], 'status_description_abbr': None})
+        feed = {'source': 'official_reconciled', 'coverage_verified': False}
+        meta = {'fetched_utc': '2026-11-21T12:00:00Z', 'url': 'fixture', 'sha256': 'a'*64}
+        audit = Path(self.tmp.name) / 'reconciled-audit.json'
+        with self.assertRaisesRegex(ValueError, 'ROSTER_BASELINE_EFFECTIVE_TIME_REQUIRED'):
+            builder.attach_reconstructed_membership(deepcopy(snap), rows, meta, self.db, CUTOFF, audit, feed)
+        self.assertFalse(audit.exists())
+        with self.assertRaisesRegex(ValueError, 'ROSTER_BASELINE_AFTER_CUTOFF'):
+            builder.attach_reconstructed_membership(deepcopy(snap), rows, dict(meta, fetched_utc='2026-11-23T00:00:00Z',
+                effective_utc=BASE, effective_basis='fixture'), self.db, CUTOFF, audit, feed)
+        builder.attach_reconstructed_membership(snap, rows, dict(meta, effective_utc=BASE, effective_basis='fixture'),
+            self.db, CUTOFF, audit, feed)
+        self.assertFalse(snap['evaluation']['verified'])
+        self.assertEqual(rp.resolved_qb1(rp.resolve(snap)['away']), JOHNSON)
+        captured = json.loads(audit.read_text())['away']
+        self.assertEqual(BASE,captured['baseline_at'])
+        self.assertEqual(meta['fetched_utc'],captured['baseline_acquired_at'])
+        self.assertEqual(1,len(captured['events']))
+        self.assertTrue(captured['coverage_gaps'])
+        self.assertEqual('official_reconciled',captured['source'])
+
     def test_baseline_hash_and_prior_week_inactive_expiry(self):
         import pandas as pd
         path = Path(self.tmp.name)/'weekly.parquet'
