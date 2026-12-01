@@ -26,13 +26,13 @@ from pathlib import Path
 REQUIRED = ("out_dir", "db", "snapshot_dir", "game_glob", "source_repo", "models", "shared_args",
             "blocker_fixes", "seeds", "concurrency")
 BATCH = "scripts/nfl_sequence/simulate_pregame_batch.py"
-DRIVER = str(Path(__file__).with_name("run_pregame_model_batch.py"))  # runs in the model tree, see its docstring
+DRIVER = str(Path(__file__).resolve().with_name("run_pregame_model_batch.py"))  # runs in the model tree, see its docstring
 GIT_LOCK = threading.Lock()
 MAX_CHUNK = 25  # bound work lost when a frozen engine cannot abort within a chunk
 CONTROLLED = {"--snapshot-file", "--db", "--games", "--seed-start", "--seed-list", "--out", "--resume",
               "--register-dir", "--game-id", "--as-of", "--jobs"}
 
-from batch_launch_gate import run_stage, require_full_seed_census
+from batch_launch_gate import run_stage, require_report
 import pregame_snapshot
 import roster_preflight
 from prop_identity import validated_priced_qbs
@@ -166,77 +166,92 @@ def ensure_runtime(cfg, model):
     return metadata, runtime
 
 
-def require_report(report, game, snapshot_sha, commit, start, count):
-    sim = report.get("simulation") or {}
-    summary = report.get("summary") or {}
-    if (report.get("game_id") != game
-            or (report.get("data_sources") or {}).get("source_snapshot_sha256") != snapshot_sha
-            or (report.get("source") or {}).get("base_commit") != commit
-            or (report.get("source") or {}).get("producer_worktree_dirty") is not False
-            or (report.get("pregame_snapshot", {}).get("evaluation") or {}).get("verified") is not True):
-        raise ValueError("RUN_IDENTITY_OR_PROVENANCE_MISMATCH")
-    if (sim.get("requested_games") != count or sim.get("seed_start") != start
-            or sim.get("seed_end_inclusive") != start + count - 1):
-        raise ValueError("RUN_SEED_PLAN_MISMATCH")
-    require_full_seed_census(summary.get("outcomes"), start, count)
-    # Some frozen aggregators omit completed overtime games. The actual seed census
-    # is authoritative; retain the historical summary count as a separate diagnostic.
-    return count
-
-
 def run_model_batch(cfg, name, chunk_jobs, root):
     """Every chunk of one model on one game in one runtime process. Returns (job, result, error) for each chunk."""
     model = next(m for m in cfg["models"] if m["name"] == name)
     base = Path(cfg["out_dir"]) / root / name
     base.mkdir(parents=True, exist_ok=True)
     entries = []
+    stop_file = Path(cfg["out_dir"]) / root / ".stop"
     for _, game, snapshot, start, count in chunk_jobs:
         out = base / ("%s-seed-%06d-%06d.json" % (game, start, start + count - 1))
         if any(path.exists() for path in (out, out.with_suffix(".seeds.jsonl"), out.with_suffix(".boxscores.jsonl"))):
             raise ValueError(f"EXISTING_OUTPUT_REFUSED: {out}")
         if sha256(snapshot) != cfg["snapshot_pins"][snapshot]["file_sha256"]:
             raise ValueError(f"SNAPSHOT_CHANGED_AFTER_PREFLIGHT: {snapshot}")
-        entries.append({"snapshot": snapshot, "games": count, "seed_start": start, "out": str(out)})
+        entries.append({"snapshot": snapshot, "games": count, "seed_start": start, "out": str(out),
+                        "game_id": game, "model_commit": model["commit"],
+                        "snapshot_sha256": cfg["snapshot_pins"][snapshot]["snapshot_sha256"],
+                        "snapshot_file_sha256": cfg["snapshot_pins"][snapshot]["file_sha256"],
+                        "stop_file": str(stop_file)})
     jobs_file, log = base / f"{chunk_jobs[0][1]}.batch.jobs.json", base / f"{chunk_jobs[0][1]}.batch.log"
     with jobs_file.open("x") as handle:
         handle.write(json.dumps(entries, indent=1) + "\n")
     metadata, runtime = runtime_paths(cfg, model)
+    completion = jobs_file.with_suffix(".completion.jsonl")
+    if completion.exists() or log.exists():
+        raise ValueError(f"EXISTING_OUTPUT_REFUSED: {completion} or {log}")
     with log.open("x") as handle:
-        subprocess.run(build_batch_command(cfg, model, jobs_file), cwd=runtime,
-                       stdout=handle, stderr=subprocess.STDOUT,
-                       env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
-                            "GIT_DIR": str(metadata), "GIT_WORK_TREE": str(runtime)})
-    exit_codes = {}
-    for line in log.read_text().splitlines():
-        if line.startswith('{"out"'):
-            record = json.loads(line)
-            exit_codes[record["out"]] = record["exit_code"]
+        process = subprocess.run(build_batch_command(cfg, model, jobs_file), cwd=runtime,
+                                 stdout=handle, stderr=subprocess.STDOUT,
+                                 env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
+                                      "GIT_DIR": str(metadata), "GIT_WORK_TREE": str(runtime)})
+    # The journal, not free-form runtime logs, is the driver's completion contract.
+    records = []
+    protocol_error = None
+    try:
+        with completion.open() as handle:
+            for line in handle:
+                if not line.endswith("\n"):
+                    raise ValueError("TRUNCATED_CHUNK_COMPLETION")
+                record = json.loads(line)
+                index = len(records)
+                if index >= len(entries) or record.get("out") != entries[index]["out"]:
+                    raise ValueError("UNEXPECTED_CHUNK_COMPLETION")
+                if type(record.get("exit_code")) is not int or type(record.get("accepted")) is not bool:
+                    raise ValueError("INVALID_CHUNK_COMPLETION")
+                if record["accepted"] != (record["exit_code"] == 0):
+                    raise ValueError("INCONSISTENT_CHUNK_COMPLETION")
+                if records and not records[-1]["accepted"]:
+                    raise ValueError("CHUNK_STARTED_AFTER_FAILURE")
+                records.append(record)
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        protocol_error = exc
+    if process.returncode or protocol_error or len(records) != len(entries):
+        stop_file.touch(exist_ok=True)
     outcomes = []
-    for job, entry in zip(chunk_jobs, entries):
+    for index, (job, entry) in enumerate(zip(chunk_jobs, entries)):
         _, game, snapshot, start, count = job
         out = entry["out"]
         try:
-            if out not in exit_codes and any(exit_codes.values()):
-                raise RuntimeError(f"NOT_RUN_AFTER_EARLIER_FAILURE: {out}")
-            if exit_codes.get(out):
-                raise RuntimeError(f"{name} {game} {start} exited {exit_codes[out]}; see {log}")
-            if not Path(out).exists():
-                raise RuntimeError(f"NO_OUTPUT: {out}; see {log}")
+            if protocol_error:
+                raise RuntimeError(f"CHUNK_COMPLETION_PROTOCOL_FAILED: {protocol_error}; see {log}")
+            if index >= len(records):
+                raise RuntimeError(f"NO_COMPLETION_RECORD: {out}; driver exit={process.returncode}; see {log}")
+            record = records[index]
+            if not record["accepted"]:
+                raise RuntimeError(f"CHUNK_REJECTED: {out}: {record.get('error')}; see {log}")
+            if process.returncode and len(records) == len(entries) and all(r["accepted"] for r in records):
+                raise RuntimeError(f"DRIVER_EXIT_NONZERO: {process.returncode}; see {log}")
+            if sha256(out) != record.get("report_sha256"):
+                raise ValueError("CHUNK_REPORT_HASH_MISMATCH")
             report = json.loads(Path(out).read_text())
-            valid = require_report(report, game, cfg["snapshot_pins"][snapshot]["snapshot_sha256"],
-                                   model["commit"], start, count)
+            valid = require_report(report, game, entry["snapshot_sha256"], model["commit"], start, count)
             result = {"model": name, "game_id": game, "seed_start": start, "games": count,
                       "valid_games": valid, "reported_valid_games": report["summary"].get("valid_full_games"),
-                      "status": "completed", "out": out, "log": str(log), "bytes": Path(out).stat().st_size}
+                      "status": "completed", "out": out, "log": str(log), "bytes": Path(out).stat().st_size,
+                      "completion_journal": str(completion), "report_sha256": record["report_sha256"],
+                      "driver_returncode": process.returncode}
             outcomes.append((job, result, None))
         except Exception as exc:
+            stop_file.touch(exist_ok=True)
             outcomes.append((job, None, exc))
     return outcomes
 
 
 def main(argv=None):
     import runtime_provenance
-    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
+    described = runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("config")
     ap.add_argument("--only", nargs="*", help="game ids to run; default all games in the snapshot folder")
@@ -287,6 +302,14 @@ def main(argv=None):
                 "pins": [{"path": p, "sha256": sha256(p)} for p in [cfg["db"]] + [
                     pin["path"] for pin in cfg.get("pinned_files", [])]],
                 "smoke": [], "results": [], "failures": []}
+    driver_pins = {path: sha256(path) for path in (DRIVER, str(Path(__file__).resolve()),
+                    str(Path(__file__).resolve().with_name("batch_launch_gate.py")))}
+    manifest["driver_pins"] = driver_pins
+    manifest["runtime_provenance"] = runtime_provenance.provenance(
+        described, engine_root=Path(__file__).resolve().parents[2],
+        model_commits={m["name"]: m["commit"] for m in cfg["models"]},
+        inputs={**{p["path"]: p["sha256"] for p in manifest["pins"]}, **driver_pins,
+                **{p: pin["file_sha256"] for p, pin in cfg["snapshot_pins"].items()}})
     with manifest_path.open("x") as handle:
         handle.write(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
@@ -325,9 +348,19 @@ def main(argv=None):
 
     def run_models(stage, stage_jobs, root):
         keys = list(dict.fromkeys((job[0], job[1]) for job in stage_jobs))
-        return run_stage(keys, lambda key: run_model_batch(cfg, key[0], [j for j in stage_jobs if (j[0], j[1]) == key],
-                                                           root),
-                         collect(stage), cfg["concurrency"])
+        stop = Path(cfg["out_dir"]) / root / ".stop"
+        stop.parent.mkdir(parents=True, exist_ok=True)
+        if stop.exists():
+            raise ValueError(f"EXISTING_STOP_MARKER_REFUSED: {stop}")
+        def worker(key):
+            try:
+                if any(sha256(p) != h for p, h in driver_pins.items()):
+                    raise ValueError("DRIVER_CHANGED_AFTER_PREFLIGHT")
+                return run_model_batch(cfg, key[0], [j for j in stage_jobs if (j[0], j[1]) == key], root)
+            except BaseException:
+                stop.touch(exist_ok=True)
+                raise
+        return run_stage(keys, worker, collect(stage), cfg["concurrency"])
 
     smoke = list(dict.fromkeys((name, game, snapshot, cfg["seeds"]["start"], 1)
                                for name, game, snapshot, _, _ in jobs))

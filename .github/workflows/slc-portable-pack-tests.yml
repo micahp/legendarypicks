@@ -12,6 +12,11 @@ on:
       - 'scripts/nfl_sequence/simulate_portable_pack.py'
       - 'scripts/nfl_sequence/slc_cli.py'
       - 'scripts/nfl_sequence/run_portable_batch.py'
+      - 'scripts/nfl_sequence/slc_family_runner.py'
+      - 'scripts/nfl_sequence/run_pregame_model_batch.py'
+      - 'scripts/nfl_sequence/batch_launch_gate.py'
+      - 'scripts/nfl_sequence/test_slc_family_runner.py'
+      - 'scripts/nfl_sequence/test_run_pregame_model_batch.py'
       - 'scripts/nfl_sequence/test_shared_portable_workers.py'
       - 'scripts/nfl_sequence/test_portable_runtime.py'
       - 'scripts/nfl_sequence/test_run_portable_batch.py'
@@ -30,6 +35,11 @@ on:
       - 'scripts/nfl_sequence/simulate_portable_pack.py'
       - 'scripts/nfl_sequence/slc_cli.py'
       - 'scripts/nfl_sequence/run_portable_batch.py'
+      - 'scripts/nfl_sequence/slc_family_runner.py'
+      - 'scripts/nfl_sequence/run_pregame_model_batch.py'
+      - 'scripts/nfl_sequence/batch_launch_gate.py'
+      - 'scripts/nfl_sequence/test_slc_family_runner.py'
+      - 'scripts/nfl_sequence/test_run_pregame_model_batch.py'
       - 'scripts/nfl_sequence/test_shared_portable_workers.py'
       - 'scripts/nfl_sequence/test_portable_runtime.py'
       - 'scripts/nfl_sequence/test_run_portable_batch.py'
@@ -55,4 +65,6 @@ jobs:
           python -m unittest discover -s scripts/nfl_sequence -p test_portable_runtime.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_run_portable_batch.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_runtime_provenance.py -v
+          python -m unittest discover -s scripts/nfl_sequence -p test_slc_family_runner.py -v
+          python -m unittest discover -s scripts/nfl_sequence -p test_run_pregame_model_batch.py -v
           python scripts/nfl_sequence/runtime_provenance.py --check > /dev/null
