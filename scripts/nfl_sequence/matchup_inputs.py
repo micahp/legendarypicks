@@ -35,3 +35,18 @@ def assert_snap_counts_match(path, snapshot):
             raise MatchupInputError(
                 f"SNAP_COUNTS_WEEK_MISMATCH: {path}: {team} ends at week {last.get(team)}, "
                 f"this game needs week {week - 1}")
+
+
+SNAP_COUNTS_GLOB = 'participation-snap-counts*.json'
+
+
+def game_inputs(game_dir, snapshot):
+    """The per-team inputs for one game, taken only from that game's own folder, and checked against that game.
+
+    The folder must hold exactly one snap-count file. A file shared from another game's folder is never used."""
+    folder = Path(game_dir)
+    found = sorted(folder.glob(SNAP_COUNTS_GLOB))
+    if len(found) != 1:
+        raise MatchupInputError(f'GAME_INPUTS_SNAP_COUNTS_NOT_EXACTLY_ONE: {folder}: {[p.name for p in found]}')
+    assert_snap_counts_match(found[0], snapshot)
+    return {'participation_snap_counts': str(found[0])}

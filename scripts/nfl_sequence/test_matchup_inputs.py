@@ -61,5 +61,28 @@ class SnapCounts(unittest.TestCase):
             mi.assert_snap_counts_match(path, snapshot(home='LA'))
 
 
+class GameInputs(unittest.TestCase):
+    def test_a_game_takes_the_file_from_its_own_folder(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / '2026_13_LA_KC'
+            folder.mkdir()
+            (folder / 'participation-snap-counts-through-week12.json').write_text(json.dumps(
+                {'season': 2026, 'team_snaps': rows_through('LA', 12) + rows_through('KC', 12)}))
+            picked = mi.game_inputs(folder, snapshot())
+        self.assertTrue(picked['participation_snap_counts'].endswith('through-week12.json'))
+
+    def test_a_folder_with_no_snap_count_file_is_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaisesRegex(mi.MatchupInputError, 'NOT_EXACTLY_ONE'):
+                mi.game_inputs(root, snapshot())
+
+    def test_a_folder_built_for_another_game_is_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / 'participation-snap-counts-2026-preweek12.json').write_text(json.dumps(
+                {'season': 2026, 'team_snaps': rows_through('BUF', 11) + rows_through('KC', 11)}))
+            with self.assertRaisesRegex(mi.MatchupInputError, 'SNAP_COUNTS_WEEK_MISMATCH'):
+                mi.game_inputs(root, snapshot())
+
+
 if __name__ == '__main__':
     unittest.main()
