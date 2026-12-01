@@ -1,0 +1,104 @@
+[
+  {
+    "name": "combine.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/combine.rds",
+    "sha256": "8ed6ed8d8b9500fc605a404ce0bcb9ceafab152a68e6f5036dbd82f75f1c9d21",
+    "published": "2026-11-28T11:09:55Z"
+  },
+  {
+    "name": "depth_charts_2026.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/depth_charts_2026.rds",
+    "sha256": "57fb83b134f969cc1247493d4f23fe8eca2635dd1fffba7200052953f4423407",
+    "published": "2026-11-28T11:10:12Z"
+  },
+  {
+    "name": "games.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/games.rds",
+    "sha256": "172fdc3560b366b7450ea903fb4e424af09b55107a5ad7109098a2b240f928f0",
+    "published": "2026-11-28T11:08:36Z"
+  },
+  {
+    "name": "injuries_2026.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/injuries_2026.rds",
+    "sha256": "0a20a8eae04e8548a20e9a69bf78153255346eb3b81996277c442002c93a06e4",
+    "published": "2026-11-28T11:10:10Z"
+  },
+  {
+    "name": "pbp_participation_2022.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/pbp_participation_2022.rds",
+    "sha256": "768ea5d3747c5462155220e87de7468f695407bd347bcc5da2fb739da25fdfab",
+    "published": "2026-11-28T11:09:21Z"
+  },
+  {
+    "name": "pbp_participation_2023.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/pbp_participation_2023.rds",
+    "sha256": "1eaf5ae1226999329b21790bd4548eae616b8f6fd0f081c340efb2f4d1c0155b",
+    "published": "2026-11-28T11:09:21Z"
+  },
+  {
+    "name": "pbp_participation_2024.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/pbp_participation_2024.rds",
+    "sha256": "daf06e8b847a342284f199b9722522bfc3ffc1edd35f77465318e5aaa4ad287d",
+    "published": "2026-11-28T11:09:21Z"
+  },
+  {
+    "name": "pbp_participation_2025.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/pbp_participation_2025.rds",
+    "sha256": "94cf1bc9f77208d620737f776c48094b16f309774b2abd0035938b4383cbd843",
+    "published": "2026-11-28T11:09:21Z"
+  },
+  {
+    "name": "players.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/players.rds",
+    "sha256": "609cd00a315171329d2e47b588ccd514a62bbef7bc16859827710aac5010cec2",
+    "published": "2026-11-28T11:09:15Z"
+  },
+  {
+    "name": "play_by_play_2022.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/play_by_play_2022.rds",
+    "sha256": "3b5d0dbe7dcf3a51d5bdae5964ecc881caf13515996c36a09a4eb5d43281dc10",
+    "published": "2026-11-28T11:10:43Z"
+  },
+  {
+    "name": "play_by_play_2023.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/play_by_play_2023.rds",
+    "sha256": "93fbad32d7e2fec18542a02ff3cb6ab1156fee2cca7cd6c0cd8c1e5abf733b9d",
+    "published": "2026-11-28T11:10:43Z"
+  },
+  {
+    "name": "play_by_play_2024.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/play_by_play_2024.rds",
+    "sha256": "a1cbe8bf18293e5b1c9819db5f60903a226adfaa5ad093fe30636f214fafbff6",
+    "published": "2026-11-28T11:10:43Z"
+  },
+  {
+    "name": "play_by_play_2025.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/play_by_play_2025.rds",
+    "sha256": "4d2d20692590f5122028a12e511c5800323186c6a2bd43291fff76fd81209b88",
+    "published": "2026-11-28T11:10:44Z"
+  },
+  {
+    "name": "roster_weekly_2026.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/roster_weekly_2026.rds",
+    "sha256": "0d8f93775ef47c7215f7a2cd7854f37bdb3e82913cc108fcd48ededd7b96b62b",
+    "published": "2026-11-28T11:09:12Z"
+  },
+  {
+    "name": "snap_counts_2026.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/snap_counts_2026.rds",
+    "sha256": "410e1ea87b0c5452908a9670bc548e49f2dd48be88b7fabe8a115b412d7a3d11",
+    "published": "2026-11-28T11:09:52Z"
+  },
+  {
+    "name": "stats_player_reg_2025.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/stats_player_reg_2025.rds",
+    "sha256": "4fd4047cef9e225a223257f21482f8ae8955e40d140a21d6c0472ca66c00597d",
+    "published": "2026-11-28T11:08:43Z"
+  },
+  {
+    "name": "stats_player_week_2026.rds",
+    "url": "https://github.com/nflverse/nflverse-data-archives/releases/download/archive-2026-11-28/stats_player_week_2026.rds",
+    "sha256": "95386368a8a2fb464096e5eb10192355c28ce0f8dc5b25d428e2580f30704122",
+    "published": "2026-11-28T11:08:49Z"
+  }
+]

@@ -1,0 +1,71 @@
+name: LV CLE public reconstruction and seed 300025
+on:
+  push:
+    branches: ['research/lv-cle-public-reconstruction-2026-12-01']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: micahp/gridiron-physics
+          ref: 2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19
+          path: .gridiron
+      - uses: actions/checkout@v4
+        with:
+          repository: micahp/gridiron-physics
+          ref: 028be57e06150fc14b31bbc2a8797853b055a206
+          path: .candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.13'
+      - run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.2'
+      - name: Build independent archive inputs
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/dev" 89c05b8d8e3f09ed5d48058191e092a7ff60d3c2
+          mkdir -p "$RUNNER_TEMP/rebuild"
+          python scripts/nfl_sequence/reconstruct_lv_cle_public.py "$RUNNER_TEMP/rebuild" "$PWD/.gridiron" "$RUNNER_TEMP/dev"
+      - name: Run unchanged seed and THP candidate without score clipping
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/rebuild"
+          manifest=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["playbook_manifest"])' "$p/built-inputs.json")
+          common=(--snapshot "$p/snapshot.json" --game-id 2026_12_LV_CLE --db "$p/reference.db" --participation-field "$p/participation.json" --participation-sha256 "$(sha256sum "$p/participation.json"|cut -d' ' -f1)" --participation-snap-counts "$p/snap-counts.json" --participation-snap-counts-sha256 "$(sha256sum "$p/snap-counts.json"|cut -d' ' -f1)" --playbook-dir "$PWD/.gridiron/data/playbooks" --playbook-manifest "$manifest" --rating-profile "$p/ratings.json" --seed 300025 --games 1 --no-exact-legal-placement --allow-unverified-snapshot)
+          set +e
+          python scripts/nfl_sequence/simulate_autonomous_gridiron.py "${common[@]}" --engine-root "$PWD/.gridiron" --output "$p/ordinary.json"
+          echo "ORDINARY_EXIT=$?"
+          GRIDIRON_THROW_POWER=thp-v1 python scripts/nfl_sequence/simulate_autonomous_gridiron.py "${common[@]}" --engine-root "$PWD/.candidate" --output "$p/thp.json"
+          echo "THP_EXIT=$?"
+          GRIDIRON_THROW_POWER=thp-v1 GRIDIRON_QB_ATTRIBUTES=qb-attributes-v1 python scripts/nfl_sequence/simulate_autonomous_gridiron.py "${common[@]}" --engine-root "$PWD/.candidate" --output "$p/thp-qb.json"
+          echo "COMBINED_EXIT=$?"
+          python - "$p" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for name in ('ordinary','thp','thp-qb'):
+              f=p/(name+'.json')
+              if f.exists():
+                  x=json.loads(f.read_text())
+                  print('GAME_RESULT',name,json.dumps({'summary':x['summary'],'score_quality':x.get('score_quality'),'accepted':x.get('accepted')}))
+              else: print('MISSING_GAME_RESULT',name)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lv-cle-public-reconstruction
+          path: |
+            ${{ runner.temp }}/rebuild/*.json
+            ${{ runner.temp }}/rebuild/reference.db
