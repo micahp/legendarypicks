@@ -10,7 +10,7 @@ import simulate_autonomous_gridiron as runner
 
 
 class BatchAcceptance(unittest.TestCase):
-    def exercise(self, bad=None, fail_preflight=False, count=4, changed_provenance=None):
+    def exercise(self, bad=None, fail_preflight=False, count=4, changed_provenance=None, extreme=None):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             snapshot_path = root / 'snapshot.json'
@@ -18,6 +18,8 @@ class BatchAcceptance(unittest.TestCase):
             args = SimpleNamespace(output=root / 'batch.json', snapshot=snapshot_path, seed=10, games=count)
             snapshot = {'schedule': {'game_id': 'g'}, 'snapshot_sha256': 's'}
             ready = {'snapshot_file_sha256': runner._sha(snapshot_path), 'preflight': {'pin': 'p'}, 'runtime_provenance': {'engine_commit': 'a'*40}}
+            context = {'teams': {'A': {'team': 'LV', 'games': [{'points_for': 20, 'points_against': 31}]*8},
+                                 'B': {'team': 'CLE', 'games': [{'points_for': 21, 'points_against': 24}]*8}}}
             attempted = []
             def one(args, snapshot, ref, excluded, execution_args, seed, path):
                 attempted.append(seed)
@@ -29,7 +31,17 @@ class BatchAcceptance(unittest.TestCase):
                            'accepted': seed != bad, 'runtime_provenance': ({'engine_commit': 'b'*40} if seed == changed_provenance
                                                   else ready['runtime_provenance']), 'inputs': {'snapshot_file_sha256': ready['snapshot_file_sha256']},
                            'record': {'seed': seed, 'game_id': 'g', 'snapshot_hash': 's',
-                                      'autonomous_input_preflight': ready['preflight']}}
+                                      'autonomous_input_preflight': ready['preflight'],
+                                      'complete_game': seed != bad,
+                                      'points': {'A': 97 if seed == extreme else 21, 'B': 6 if seed == extreme else 17},
+                                      'team_identity': {'A': {'team': 'LV'}, 'B': {'team': 'CLE'}}},
+                           'score_reference': context}
+                payload['score_quality'] = runner.score_quality.evaluate(payload['record'], context)
+                try:
+                    runner.score_quality.assert_accepted(payload['score_quality'])
+                except AssertionError as exc:
+                    payload['score_quality_error'] = str(exc)
+                payload['accepted'] = runner.accepted_game(payload)
                 runner.write_output(path, payload)
                 return payload
             with patch.object(runner, 'preflight', return_value=ready,
@@ -56,6 +68,14 @@ class BatchAcceptance(unittest.TestCase):
         self.assertEqual(result['status'], 'aborted_invalid_seed')
         self.assertEqual(result['valid_full_games'], 2)
 
+    def test_extreme_score_aborts_batch_without_replacement(self):
+        result, attempted = self.exercise(extreme=11, count=1000)
+        self.assertEqual(attempted, [10, 11])
+        self.assertEqual(result['valid_full_games'], 1)
+        self.assertEqual(result['status'], 'aborted_invalid_seed')
+        self.assertIn('full_game_score_quality_gate', result['failure']['error'])
+        self.assertFalse(result['results'][-1]['accepted'])
+
     def test_provenance_change_stops_batch(self):
         result, attempted = self.exercise(changed_provenance=11)
         self.assertEqual(attempted, [10, 11])
@@ -79,7 +99,7 @@ class BatchAcceptance(unittest.TestCase):
             fixture = root / 'input.json'
             fixture.write_text('{}')
             args = SimpleNamespace(snapshot=fixture, participation_sha256='a'*64,
-                                   playbook_manifest=fixture, engine_root=root)
+                                   playbook_manifest=fixture, engine_root=root, score_reference={'sha256': 'c'*64})
             execution = {'participation_snap_counts': None, 'ratings_path': fixture}
             described = {'python_version': '3.12.13', 'python_executable': '/venv/bin/python',
                          'prefix': '/venv', 'packages': {}}
