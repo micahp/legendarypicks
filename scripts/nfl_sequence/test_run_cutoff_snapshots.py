@@ -56,10 +56,10 @@ class Suppression(unittest.TestCase):
 
 class Runtime(unittest.TestCase):
     def test_the_builder_runs_on_the_canonical_runtime_and_enforcement_is_called(self):
-        self.assertEqual('/root/envs/lp-py312/bin/python', launcher.CANONICAL_PYTHON)
         with patch('runtime_provenance.enforce') as enforce:
             launcher.enforce_runtime()
-        enforce.assert_called_once_with(launcher.CANONICAL_PYTHON)
+        enforce.assert_called_once_with()
+        self.assertIn('cmd = [sys.executable,', Path(launcher.__file__).read_text())
 
     def test_the_legacy_environment_is_not_referenced(self):
         source = Path(launcher.__file__).read_text()

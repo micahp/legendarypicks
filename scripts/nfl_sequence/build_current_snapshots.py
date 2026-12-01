@@ -309,6 +309,8 @@ def main(argv=None):
     ap.add_argument('--v1-complete-participation', type=Path)
     ap.add_argument('--v1-complete-snap-counts', type=Path)
     args = ap.parse_args(argv)
+    import runtime_provenance
+    runtime_provenance.enforce()
     args.props_db = args.props_db or args.db
     if (args.membership_source == 'reconstructed') != bool(args.roster_baseline_manifest):
         ap.error('reconstructed membership requires --roster-baseline-manifest; other modes do not accept it')
@@ -336,15 +338,21 @@ def main(argv=None):
     missing = [g for g in wanted if g not in schedule]
     if missing:
         raise SystemExit(f'NOT_IN_SCHEDULE: {missing}')
-
     teams = sorted({nfl_team_codes.to_nflverse(schedule[game][0][1][side + '_team'])
                     for game in wanted for side in ('away', 'home')})
     fetch = Fetcher(min_interval=3.0,
                     host_budget=len(wanted) + 5 + (len(teams) if args.membership_source == 'espn' else 0),
                     on_exhausted='refuse')
+    kickoff_facts = {}
+    for game_id in wanted:
+        row = schedule[game_id][0][1]
+        db_row = dict(row, home_team=nfl_team_codes.to_db(row['home_team']), away_team=nfl_team_codes.to_db(row['away_team']))
+        kickoff, url = oracle.scoreboard_kickoff(fetch, db_row)
+        kickoff_facts[game_id] = (kickoff, url, datetime.now(timezone.utc))
     weekly_roster, captures, membership_sources = capture_membership_inputs(
         args.membership_source, args, teams, sources, now, fetch)
-    # Advance to the next whole-second cutoff after the captures, for older portable runtimes that compare timestamp strings.
+    # The cutoff follows all acquisitions, including kickoff verification.
+    # Round up, not down, for the whole-second roster resolver.
     now = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(seconds=1)
     time.sleep(max(0.0, (now - datetime.now(timezone.utc)).total_seconds()))
     cutoff = now.isoformat().replace('+00:00', 'Z')
@@ -376,21 +384,16 @@ def main(argv=None):
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
         row = schedule[game_id][0][1]
-        db_row = dict(row, home_team=nfl_team_codes.to_db(row['home_team']), away_team=nfl_team_codes.to_db(row['away_team']))
         try:
-            kickoff, url = oracle.scoreboard_kickoff(fetch, db_row)
+            kickoff, url, kickoff_observed = kickoff_facts[game_id]
             if kickoff.replace(tzinfo=timezone.utc) <= now:
                 raise ValueError(f'GAME_ALREADY_STARTED {game_id}')
             snap = pregame_snapshot.build(args.db, game_id, cutoff, kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}',
                                           kickoff_source_url=url, archive_schedule=schedule, archive_depth=depth,
                                           injury_report=injury, evaluation='prospective_forecast')
             frozen_schedule = snap['schedule']
-            for key in ('gameday', 'gametime', 'away_team', 'home_team'):
-                actual, expected = frozen_schedule.get(key), row.get(key)
-                if key in ('away_team', 'home_team'):
-                    actual, expected = nfl_team_codes.to_db(actual), nfl_team_codes.to_db(expected)
-                if str(actual) != str(expected):
-                    raise ValueError(f'SCHEDULE_CAPTURE_MISMATCH:{game_id}:{key}')
+            oracle.check_captured_schedule(frozen_schedule, row)
+            frozen_schedule['kickoff_observed_utc'] = kickoff_observed.isoformat()
             frozen_schedule['availability_classification'] = pregame_snapshot.CAPTURED_SCHEDULE
             frozen_schedule['capture_provenance'] = {
                 'source': GAMES_URL, 'captured_at_utc': games_at.isoformat(), 'sha256': games_sha}
