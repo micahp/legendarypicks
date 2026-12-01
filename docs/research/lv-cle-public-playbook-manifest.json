@@ -1,0 +1,19 @@
+{
+  "schema": "lp-public-archive-research-playbook-manifest-v1",
+  "source_engine_commit": "2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19",
+  "source_manifest": "data/playbooks/research-2026-10-27-rev7/build_manifest.json",
+  "team_seasons": [
+    {
+      "team": "CLE",
+      "season": 2025,
+      "output": "CLE-2025.json",
+      "output_sha256": "ee9f18a93ba33e9302e885ed190cf272ad068664f4a723280a066ad45bfc0e94"
+    },
+    {
+      "team": "LV",
+      "season": 2025,
+      "output": "LV-2025.json",
+      "output_sha256": "0df6aab50c352cf7cce25524f5e4e90eec44e14e8c0fc3ae39be06ae958f7a65"
+    }
+  ]
+}

@@ -48,7 +48,10 @@ EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '0fb220068564f9397a96ea330df5d5eb43b662
 # Independent contact checkpoint, before QB read/lead experiments.
 # Source checkout only; no portable package or production pin changes.
 EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT = '80f0f54551ff4ad3bd57c27bcdf0af038b868049'
-PLAYBOOK_MANIFEST_SHA256 = '220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac'
+ORIGINAL_HOST_PLAYBOOK_MANIFEST_SHA256 = '220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac'
+# Independent retrospective branch only. Preserve validation against the two
+# published prior-season profile hashes in the committed GP rev7 manifest.
+PLAYBOOK_MANIFEST_SHA256 = '66ffa09f89e76cf3a544f83020035d04af5ee580e6d4c89bc4a220cf971ff6d9'
 DEFENSE_SLOTS = ('LEDGE', 'LDT', 'RDT', 'REDGE', 'MLB', 'WLB', 'NB', 'LCB', 'RCB', 'SS', 'FS')
 DEFENSE_POSITION_CANDIDATES = {
     'LEDGE': ('LDE', 'RDE', 'DE', 'EDGE', 'LOLB', 'ROLB', 'OLB'),
