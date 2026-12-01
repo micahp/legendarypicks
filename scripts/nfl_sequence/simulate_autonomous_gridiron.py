@@ -20,6 +20,7 @@ import e2_reference  # noqa: E402
 import game_state  # noqa: E402
 import gridiron_bridge  # noqa: E402
 import pregame_snapshot  # noqa: E402
+import score_quality  # noqa: E402
 
 
 def _sha(path):
@@ -65,6 +66,7 @@ def prepare(args):
         exact_legal_placement=getattr(args,'exact_legal_placement',False),
         research_play_policy=getattr(args,'research_play_policy',False),
     )
+    args.score_reference = score_quality.load_context(args.db, snapshot)
     return snapshot, reference, excluded_kickoffs, execution_args
 
 
@@ -75,6 +77,7 @@ def preflight(args, snapshot, reference, execution_args):
                 'game_id': snapshot['schedule']['game_id'], 'snapshot_file_sha256': _sha(args.snapshot),
                 'e2_reference_model_inputs': reference.model_inputs,
                 'preflight': source.preflight_report,
+                'score_reference': args.score_reference,
                 'runtime_provenance': runtime_provenance_block(args, reference, execution_args,
                     source.preflight_report['gridiron_engine_commit'])}
     finally:
@@ -84,6 +87,8 @@ def preflight(args, snapshot, reference, execution_args):
 def accepted_game(payload, *, allow_unverified_snapshot=False):
     summary = payload['summary']
     return (not payload.get('validation_error')
+            and (payload.get('score_quality') or {}).get('status') == 'passed'
+            and not payload.get('score_quality_error')
             and summary.get('valid_full_game') is True
             and summary.get('legal_game_complete') is True
             and summary.get('autonomous_player_execution_complete') is True
@@ -99,7 +104,9 @@ def runtime_provenance_block(args, reference, execution_args, verified_engine_co
               'participation_snap_counts_sha256': (execution_args['participation_snap_counts'] or (None, None))[1],
               'playbook_manifest_sha256': _sha(args.playbook_manifest),
               'ratings_profile_sha256': _sha(execution_args['ratings_path']),
-              'e2_reference_model_inputs': reference.model_inputs}
+              'e2_reference_model_inputs': reference.model_inputs,
+              'score_quality_reference_sha256': args.score_reference['sha256'],
+              'score_quality_version': score_quality.VERSION}
     return runtime_provenance.provenance(runtime_provenance.preflight(),
                                          verified_engine_commit=verified_engine_commit,
                                          model_commits={'v1-complete': runtime_provenance.engine_commit(lp_root)},
@@ -118,6 +125,12 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         # Keep the exact rejected record. Do not certify it or continue.
         validation = []
         validation_error = f'{type(exc).__name__}: {exc}'
+    quality = score_quality.evaluate(record, args.score_reference)
+    quality_error = None
+    try:
+        score_quality.assert_accepted(quality)
+    except AssertionError as exc:
+        quality_error = str(exc)
     payload = {
         'schema': 'lp-autonomous-gridiron-game-1',
         'game_id': snapshot['schedule']['game_id'],
@@ -142,8 +155,13 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         'excluded_kickoffs': excluded_kickoffs,
         'validation_checks': validation,
         'validation_error': validation_error,
+        'score_quality': quality,
+        'score_quality_error': quality_error,
+        'score_reference': args.score_reference,
         'summary': {
             'status': record['status'],
+            'score_quality_status': quality['status'],
+            'score_quality_violations': quality['violations'],
             'blocker': record['blocker'],
             'valid_full_game': record['valid_full_game'],
             'snapshot_verified': record['snapshot_verified'],
@@ -225,6 +243,8 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
                 raise ValueError('GAME_INPUT_IDENTITY_CHANGED_AFTER_PREFLIGHT')
             manifest['results'].append({'seed': seed, 'path': str(path), 'sha256': _sha(path),
                                         'accepted': payload['accepted'], 'summary': payload['summary']})
+            if payload.get('score_quality_error'):
+                raise ValueError(payload['score_quality_error'])
             if not accepted_game(payload, allow_unverified_snapshot=execution_args['allow_unverified_snapshot']):
                 raise ValueError(f"INVALID_FULL_GAME: {payload['summary']['status']} "
                                  f"{payload['summary']['blocker']} {payload.get('validation_error')}")
