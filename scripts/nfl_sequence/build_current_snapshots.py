@@ -41,7 +41,7 @@ sys.path[:0] = [str(ROOT / 'backend'), str(ROOT / 'scripts' / 'nfl_sequence'), s
 import oracle  # noqa: E402
 import pregame_snapshot  # noqa: E402
 import roster_preflight  # noqa: E402
-from roster_event_sources import attach_observed_elevations  # noqa: E402
+from roster_event_sources import attach_observed_elevations, attach_roster_evidence  # noqa: E402
 from prop_identity import resolve_market_qbs, priced_qbs as qb_sets  # noqa: E402
 from cutoff_to_model_snapshot import write_runner_file, BUILD_RUNTIME_READINESS  # noqa: E402
 from paced_http import Fetcher  # noqa: E402
@@ -219,8 +219,8 @@ def main(argv=None):
             refused.append(str(exc))
             continue
         try:
-            roster_preflight.attach_membership(snap, weekly_roster, f'{WEEKLY_ROSTER_URL.format(season=args.season)} fetched {cutoff}')
-            attach_observed_elevations(snap, args.db, now)
+            attach_roster_evidence(snap, args.db, now, weekly_roster,
+                                   f'{WEEKLY_ROSTER_URL.format(season=args.season)} fetched {cutoff}')
         except ValueError as exc:
             refused.append(str(exc))
             continue

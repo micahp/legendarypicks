@@ -285,7 +285,6 @@ def build_snapshot(db_path, game_id, as_of, fetch=None, *, weekly_roster=None,
     import paced_http
     _nfl_sequence_modules()
     import pregame_snapshot
-    import roster_preflight
     if not weekly_roster or not weekly_roster_available_at or injury_report is None or not injury_available_at:
         raise ValueError('SNAPSHOT_ROSTER_INPUTS_REQUIRED: weekly roster and injury report with availability timestamps')
     if not isinstance(injury_report, dict):
@@ -325,7 +324,8 @@ def build_snapshot(db_path, game_id, as_of, fetch=None, *, weekly_roster=None,
     path = Path(weekly_roster)
     source = '{} sha256 {} available {}'.format(path.name, hashlib.sha256(path.read_bytes()).hexdigest(),
                                                 weekly_roster_available_at)
-    roster_preflight.attach_membership(snapshot, pd.read_parquet(path).to_dict('records'), source)
+    from roster_event_sources import attach_roster_evidence
+    attach_roster_evidence(snapshot, str(db_path), cutoff, pd.read_parquet(path).to_dict('records'), source)
     for side in ('away', 'home'):
         snapshot['rosters'][side]['injury_report']['source_available_utc'] = injury_available_at
     from prop_identity import resolve_market_qbs, priced_qbs

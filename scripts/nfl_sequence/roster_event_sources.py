@@ -3,6 +3,7 @@ import sqlite3
 from datetime import timedelta
 
 import pregame_snapshot
+import roster_preflight
 
 
 def attach_observed_elevations(snapshot, db, cutoff):
@@ -62,6 +63,21 @@ def attach_observed_elevations(snapshot, db, cutoff):
                                'source_update_id': row['update_id'],
                                'published_utc': row['published_utc'],
                                'first_seen_utc': row['first_seen_utc']})
-            roster['membership_events'] = list({e['id']: e for e in events}.values())
+            # One elevation per player. Repeated reports of the same elevation keep the earliest observation;
+            # two elevations for one player would read as a contradiction and block the roster.
+            earliest = {}
+            for event in events:
+                current = earliest.get(event['gsis_id'])
+                if current is None or (event['observed_utc'], event['id']) < (current['observed_utc'], current['id']):
+                    earliest[event['gsis_id']] = event
+            roster['membership_events'] = sorted(earliest.values(), key=lambda e: (e['observed_utc'], e['id']))
+
+
+def attach_roster_evidence(snapshot, db, cutoff, weekly_rows, source):
+    """The one roster-evidence step both snapshot builders run: weekly membership, then cutoff-visible elevations.
+    Roster resolution and sealing come after this in each builder."""
+    roster_preflight.attach_membership(snapshot, weekly_rows, source)
+    attach_observed_elevations(snapshot, db, cutoff)
+    return snapshot
 
 

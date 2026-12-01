@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DB = Path('/root/legendarypicks/backend/data/picks.dev.db')
 OUTPUT = Path('/root/runs')
 API = 'http://127.0.0.1:8096/api/nfl/games?date='
-PYTHON = '/root/legendarypicks/backend/venv/bin/python'
+# The locked runtime (lp-python). Provenance is enforced before any capture; see main().
+CANONICAL_PYTHON = '/root/envs/lp-py312/bin/python'
 
 
 def utc(value):
@@ -24,10 +25,32 @@ def utc(value):
     return result.astimezone(timezone.utc)
 
 
+def marker_for(game_id, path, snapshot, target_cutoff):
+    """(kind, record). READY only when the snapshot existed by the T-90 cutoff. A later capture is kept as LATE, so it
+    never reads as a valid pregame snapshot and never stops a later valid capture from being built."""
+    as_of = utc(snapshot['as_of'])
+    kind = 'READY' if as_of <= target_cutoff else 'LATE'
+    return kind, {'game_id': game_id, 'snapshot': str(path), 'as_of': snapshot['as_of'],
+                  'target_cutoff_utc': target_cutoff.isoformat(), 'available_by_target_cutoff': kind == 'READY',
+                  'runtime_readiness': 'not_evaluated'}
+
+
+def has_ready(folder, game_id):
+    return any(folder.glob(f'*/READY-{game_id}.json'))
+
+
+def enforce_runtime():
+    """Refuse to capture under any interpreter or package set other than the locked canonical runtime."""
+    sys.path.insert(0, str(ROOT / 'scripts' / 'nfl_sequence'))
+    import runtime_provenance
+    runtime_provenance.enforce(CANONICAL_PYTHON)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--slate', action='store_true', help='capture upcoming games for the next seven days')
     args = parser.parse_args()
+    enforce_runtime()
     now = datetime.now(timezone.utc)
     games = {}
     days = range(8) if args.slate else range(2)
@@ -71,7 +94,7 @@ def main():
                 raise ValueError('SCOREBOARD_TEAM_MISMATCH:' + game_id)
             group = 'slate-' + now.strftime('%Y%m%d') if args.slate else kickoff.strftime('%Y%m%dT%H%M%SZ')
             folder = OUTPUT / f'week-{week:02d}' / 'snapshots' / 'automatic' / group
-            if any(folder.glob(f'*/READY-{game_id}.json')):
+            if has_ready(folder, game_id):
                 continue
             groups.setdefault((season, week, folder), []).append((game_id, kickoff, url, source, age, event))
     for (season, week, folder), entries in groups.items():
@@ -84,7 +107,7 @@ def main():
                      'observed_utc': now.isoformat(), 'event': event}
                     for game_id, _, url, source, age, event in entries]
         (attempt / 'scoreboard-evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
-        cmd = [PYTHON, str(ROOT / 'scripts/nfl_sequence/build_current_snapshots.py'), '--db', str(DB),
+        cmd = [CANONICAL_PYTHON, str(ROOT / 'scripts/nfl_sequence/build_current_snapshots.py'), '--db', str(DB),
                '--season', str(season), '--week', str(week), '--out', str(attempt), '--games']
         cmd.extend(row[0] for row in entries)
         env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
@@ -93,13 +116,9 @@ def main():
             path = attempt / (game_id + '.json')
             wrapper = json.loads(path.read_text())
             snap = wrapper.get('pregame_snapshot', wrapper)
-            cutoff = kickoff - timedelta(minutes=90)
-            (attempt / ('READY-' + game_id + '.json')).write_text(json.dumps({
-                'game_id': game_id, 'snapshot': str(path), 'as_of': snap['as_of'],
-                'target_cutoff_utc': cutoff.isoformat(),
-                'available_by_target_cutoff': utc(snap['as_of']) <= cutoff,
-                'runtime_readiness': 'not_evaluated'}, indent=2) + '\n')
-            print('SNAPSHOT_READY', game_id, path, flush=True)
+            kind, record = marker_for(game_id, path, snap, kickoff - timedelta(minutes=90))
+            (attempt / (kind + '-' + game_id + '.json')).write_text(json.dumps(record, indent=2) + '\n')
+            print('SNAPSHOT_' + kind, game_id, path, flush=True)
     return 0
 
 
