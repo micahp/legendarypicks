@@ -428,6 +428,11 @@ def _nfl_sequence_modules():
             sys.path.insert(0, str(path))
 
 
+# Participation inputs (decided 2026-12-01): the participation field stays the 2020-2025 fit (sha 9aaf7e57). 2026
+# enters through the snap-count artifact built here, through the week before the game, applied at runtime
+# (snap_update.apply). Week 12 runs used snap counts through week 11; Week 13 runs use through_week=12.
+# Kicker table: every official-current snapshot build writes kicker-table.json from depth charts and official
+# rosters (scripts/nfl_sequence/kicker_week.py). Week 12 used a table through week 11.
 def build_snap_counts(raw_dir, players_csv, season, through_week):
     """The participation snap counts the SLC engine reads (--participation-snap-counts), for one season through one week.
 
