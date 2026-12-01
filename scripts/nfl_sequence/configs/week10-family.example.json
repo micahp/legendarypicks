@@ -1,5 +1,5 @@
 {
-  "_comment": "Week 10 WAS-NYG-era family, as on research/week10-family-2026-11-15. Paths are fast-host paths.",
+  "_comment": "Week 10 WAS-NYG-era family, as on research/week10-family-2026-11-15. Paths are fast-host paths. The streak file is per game: each game uses <game>.streak.json beside its snapshot.",
   "out_dir": "/root/ot-sim-out/week10-family-2026-11-15",
   "db": "/root/legendarypicks/backend/data/picks.dev.db",
   "snapshot_dir": "/root/cutoff-captures/snapshots/week-10",
@@ -48,8 +48,6 @@
     "v1_full_stack",
     "--playcall-artifact",
     "docs/research/SLC-PLAYCALL-ARTIFACT-v1.json",
-    "--playcall-streak-file",
-    "/root/slc-was-nyg-tnf-2026-11-12-final-0013Z/run-inputs/wl-streaks-through-week9.json",
     "--progress-every",
     "250",
     "--export-boxscores"

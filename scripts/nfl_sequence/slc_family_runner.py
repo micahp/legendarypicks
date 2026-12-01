@@ -30,11 +30,12 @@ DRIVER = str(Path(__file__).resolve().with_name("run_pregame_model_batch.py"))  
 GIT_LOCK = threading.Lock()
 MAX_CHUNK = 25  # bound work lost when a frozen engine cannot abort within a chunk
 CONTROLLED = {"--snapshot-file", "--db", "--games", "--seed-start", "--seed-list", "--out", "--resume",
-              "--register-dir", "--game-id", "--as-of", "--jobs"}
+              "--register-dir", "--game-id", "--as-of", "--jobs", "--playcall-streak-file"}
 
 from batch_launch_gate import run_stage, require_report
 import pregame_snapshot
 import roster_preflight
+from scripts import nfl_team_codes
 from prop_identity import validated_priced_qbs
 
 
@@ -120,13 +121,42 @@ def build_command(cfg, model, snapshot, start, count, out):
     return cmd + list(model.get("extra_args", []))
 
 
-def build_batch_command(cfg, model, jobs_file):
+def streak_file_for(snapshot_path, game):
+    """The builder writes <game>.streak.json beside the game's snapshot. Every game uses its own file."""
+    return Path(snapshot_path).parent / f"{game}.streak.json"
+
+
+def check_streak_file(path, snap, game):
+    """Refuse a streak file the runtime would reject, before any reference is built."""
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(f"STREAK_FILE_MISSING: {path}")
+    context = (snap.get("model_reference") or {}).get("current_streak_context") or {}
+    if snap["schedule"]["game_id"] != game or context.get("game_id") != game:
+        raise ValueError(f"STREAK_FILE_GAME_MISMATCH: {path}")
+    if sha256(path) != context.get("source_sha256"):
+        raise ValueError(f"STREAK_FILE_NOT_PINNED_BY_SNAPSHOT: {path}")
+    payload = json.loads(path.read_text())
+    if payload.get("game_id") not in (None, game):
+        raise ValueError(f"STREAK_FILE_GAME_MISMATCH: {path}")
+    source_cutoff = payload.get("cutoff_utc") or payload.get("as_of_utc")
+    if not source_cutoff or (pregame_snapshot.parse_as_of(source_cutoff)
+                              > pregame_snapshot.parse_as_of(snap["as_of"])):
+        raise ValueError(f"STREAK_FILE_CUTOFF_AFTER_SNAPSHOT: {path}")
+    teams = {nfl_team_codes.to_pbp_team_code(team) for team in (payload.get("teams") or {})}
+    needed = {nfl_team_codes.to_pbp_team_code(snap["schedule"][key]) for key in ("home_team", "away_team")}
+    if not needed <= teams:
+        raise ValueError(f"STREAK_FILE_TEAMS_MISSING: {path}: {sorted(needed - teams)}")
+
+
+def build_batch_command(cfg, model, jobs_file, streak_file):
     """One command for every chunk of one model, run from its runtime tree: the reference loads once, then each chunk
-    runs in a forked child."""
+    runs in a forked child. The game's own streak file is the only streak input."""
     for flag in cfg["shared_args"] + list(model.get("extra_args", [])):
         if flag.split("=", 1)[0] in CONTROLLED:
             raise ValueError("RUNNER_CONTROLLED_ARGUMENT: " + flag)
     cmd = [sys.executable, DRIVER, "--jobs", str(jobs_file), "--db", cfg["db"]] + cfg["shared_args"]
+    cmd += ["--playcall-streak-file", str(streak_file)]
     for blocker in cfg["blocker_fixes"]:
         cmd += ["--slc-blocker-fix", blocker]
     return cmd + list(model.get("extra_args", []))
@@ -179,6 +209,9 @@ def run_model_batch(cfg, name, chunk_jobs, root):
             raise ValueError(f"EXISTING_OUTPUT_REFUSED: {out}")
         if sha256(snapshot) != cfg["snapshot_pins"][snapshot]["file_sha256"]:
             raise ValueError(f"SNAPSHOT_CHANGED_AFTER_PREFLIGHT: {snapshot}")
+        pin = cfg["snapshot_pins"][snapshot]
+        if sha256(pin["streak_file"]) != pin["streak_file_sha256"]:
+            raise ValueError(f"STREAK_FILE_CHANGED_AFTER_PREFLIGHT: {pin['streak_file']}")
         entries.append({"snapshot": snapshot, "games": count, "seed_start": start, "out": str(out),
                         "game_id": game, "model_commit": model["commit"],
                         "snapshot_sha256": cfg["snapshot_pins"][snapshot]["snapshot_sha256"],
@@ -192,7 +225,7 @@ def run_model_batch(cfg, name, chunk_jobs, root):
     if completion.exists() or log.exists():
         raise ValueError(f"EXISTING_OUTPUT_REFUSED: {completion} or {log}")
     with log.open("x") as handle:
-        process = subprocess.run(build_batch_command(cfg, model, jobs_file), cwd=runtime,
+        process = subprocess.run(build_batch_command(cfg, model, jobs_file, cfg["snapshot_pins"][chunk_jobs[0][2]]["streak_file"]), cwd=runtime,
                                  stdout=handle, stderr=subprocess.STDOUT,
                                  env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
                                       "GIT_DIR": str(metadata), "GIT_WORK_TREE": str(runtime)})
@@ -266,7 +299,8 @@ def main(argv=None):
         raise ValueError("NO_JOBS_OR_MISSING_SELECTED_GAME")
     if a.dry_run:
         print("games %d, models %d, jobs %d" % (len(games), len(cfg["models"]), len(jobs)))
-        print(" ".join(build_batch_command(cfg, cfg["models"][0], Path(cfg["out_dir"]) / "example.jobs.json"))
+        print(" ".join(build_batch_command(cfg, cfg["models"][0], Path(cfg["out_dir"]) / "example.jobs.json",
+                                           Path(cfg["out_dir"]) / "example.streak.json"))
               if jobs else "no jobs")
         return
     base = Path(cfg["out_dir"])
@@ -295,7 +329,10 @@ def main(argv=None):
             raise ValueError(f"SNAPSHOT_ROSTER_PREFLIGHT_FAILED: {path}: {failed}")
         if sha256(path) != file_hash:
             raise ValueError(f"SNAPSHOT_CHANGED_DURING_PREFLIGHT: {path}")
-        cfg["snapshot_pins"][path] = {"file_sha256": file_hash, "snapshot_sha256": snap["snapshot_sha256"]}
+        streak = streak_file_for(path, game)
+        check_streak_file(streak, snap, game)
+        cfg["snapshot_pins"][path] = {"file_sha256": file_hash, "snapshot_sha256": snap["snapshot_sha256"],
+                                      "streak_file": str(streak), "streak_file_sha256": sha256(streak)}
     manifest = {"status": "preflight", "started_at_utc": now(), "config": a.config,
                 "models": [{"name": m["name"], "commit": m["commit"]} for m in cfg["models"]],
                 "job_count": len(jobs), "max_chunk": MAX_CHUNK, "snapshot_pins": cfg["snapshot_pins"],
