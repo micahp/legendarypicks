@@ -460,6 +460,22 @@ def build_participation_field(tables, raw_dir, out_path, seasons, decay=None, le
     import participation_export
     return participation_export.export(Path(tables), Path(raw_dir), Path(out_path), seasons, decay, leave_power)
 
+def write_snap_counts(raw_dir, players_csv, season, through_week, out_path):
+    """Write one season's published snap counts through one week as the --participation-snap-counts artifact.
+
+    Returns {'out', 'sha256', 'through_week', 'coverage'}. The file is written once; a second write to the same path
+    is refused, so an artifact cannot change after it is pinned."""
+    import json
+    out = Path(out_path)
+    if out.exists():
+        raise FileExistsError(f'{out} exists; a snap-count artifact is written once')
+    data = build_snap_counts(raw_dir, players_csv, season, through_week)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, separators=(',', ':'), sort_keys=True) + '\n', encoding='utf-8')
+    digest = hashlib.sha256(out.read_bytes()).hexdigest()
+    return {'out': str(out), 'sha256': digest, 'through_week': through_week,
+            'coverage': data.get('coverage'), 'team_snaps_rows': len(data['team_snaps'])}
+
 def roster_parquet_from_archive(rds_path, out_path):
     """Write one dated archive's weekly roster as parquet, the form the kicker builder reads. Reads the .rds with pyreadr.
     Refuses to overwrite. Returns the parquet's sha256."""

@@ -84,5 +84,30 @@ class GameInputs(unittest.TestCase):
                 mi.game_inputs(root, snapshot())
 
 
+class CompletedGames(unittest.TestCase):
+    ROWS = [
+        {'season': '2026', 'week': '11', 'game_type': 'REG', 'home_team': 'KC', 'away_team': 'CAR', 'home_score': '24', 'away_score': '17'},
+        {'season': '2026', 'week': '12', 'game_type': 'REG', 'home_team': 'LA', 'away_team': 'KC', 'home_score': '', 'away_score': ''},
+        {'season': '2026', 'week': '12', 'game_type': 'REG', 'home_team': 'TB', 'away_team': 'CAR', 'home_score': '20', 'away_score': '38'},
+    ]
+
+    def test_completed_weeks_skip_unscored_games_and_byes(self):
+        done = mi.completed_team_weeks(self.ROWS, 2026, 13)
+        self.assertEqual([11], done['KC'])   # KC-LA is unscored, so week 12 does not count
+        self.assertEqual([12], done['TB'])
+
+    def test_a_team_one_week_behind_its_last_completed_game_is_refused(self):
+        folder, path = counts(2026, rows_through('TB', 11) + rows_through('KC', 11))
+        with folder:
+            completed = mi.completed_team_weeks(self.ROWS, 2026, 13)
+            with self.assertRaisesRegex(mi.MatchupInputError, 'SNAP_COUNTS_INCOMPLETE'):
+                mi.assert_snap_counts_complete(path, completed, ['TB'])
+
+    def test_a_team_with_a_bye_is_not_required_to_have_a_week(self):
+        folder, path = counts(2026, rows_through('DEN', 9))
+        with folder:
+            mi.assert_snap_counts_complete(path, {'DEN': [9]}, ['DEN'])  # no week-10 to 12 games: nothing demanded
+
+
 if __name__ == '__main__':
     unittest.main()
