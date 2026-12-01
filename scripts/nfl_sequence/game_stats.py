@@ -68,7 +68,7 @@ def team_stats(drives, points, kickoff_events=()):
             for fact in part.get('stat_facts', ()):
                 if fact['category'] == 'defense':
                     actor_side = part.get(f"{fact['role']}_side")
-                    if actor_side in points:
+                    if actor_side is not None:
                         team(actor_side)[fact['key']] += fact['value']
             if ev in SCRIMMAGE_EVENTS:
                 t['plays'] += 1
@@ -189,6 +189,13 @@ def team_stats(drives, points, kickoff_events=()):
         try_result = scoring.get('try')
         if isinstance(try_result, dict):
             scoring_team = team(scoring.get('team', d['offense_team']))
+            stat_participants = try_result.get('stat_participants') or {}
+            for fact in stat_participants.get('stat_facts', ()):
+                if fact.get('category') != 'defense':
+                    continue
+                actor_side = stat_participants.get(f"{fact['role']}_side")
+                if actor_side in points:
+                    team(actor_side)[fact['key']] += fact['value']
             if try_result.get('kind') == 'extra_point':
                 scoring_team['extra_point_att'] += 1
                 scoring_team['extra_point_made'] += int(bool(try_result.get('made')))
@@ -262,6 +269,11 @@ def _player_yards(play, field, fallback):
     if value is None:
         value = play.get('participants', {}).get(field)
     return fallback if value is None else int(value)
+
+
+def _round_stat_yards(value):
+    """Canonical nearest-yard stat conversion (ties toward positive infinity)."""
+    return math.floor(float(value) + 0.5)
 
 
 def player_lines(drives, kickoff_events=()):
@@ -376,7 +388,7 @@ def player_lines(drives, kickoff_events=()):
                     c['td'] += int(td and not out.get('return_touchdown'))
                     c['long'] = max(c.get('long', float('-inf')), _credited(play, _player_yards(play, 'receiving_yards', yards)))
                     if part.get('catch_depth_yards') is not None:
-                        air = int(round(part['catch_depth_yards']))
+                        air = _round_stat_yards(part['catch_depth_yards'])
                         c['completed_air_yds'] += air
                         c['yac'] += _credited(play, _player_yards(play, 'receiving_yards', yards)) - air
                         c['air_yac_observed_completions'] += 1
@@ -489,15 +501,17 @@ def statistical_availability(drives, kickoff_events, attribution):
     scrimmage = [p for p in plays if p['event_type'] in SCRIMMAGE_EVENTS]
     completions = [p for p in scrimmage if p['event_type'] == 'pass_complete']
     def coverage(observed, eligible):
-        return {'status': ('observed' if eligible and observed == eligible else
+        return {'status': ('not_applicable' if eligible == 0 else
+                           'observed' if observed == eligible else
                            'partial' if observed else 'unavailable'),
                 'observed_plays': observed, 'eligible_plays': eligible}
-    facts = sum('stat_facts' in p['participants'] for p in scrimmage)
-    depth = sum(p['participants'].get('catch_depth_yards') is not None for p in completions)
-    rushes = [p for p in scrimmage if p['event_type'] == 'run' or (p['event_type'] == 'fumble_lost' and p['participants'].get('rusher_id'))]
-    contact = sum(p['participants'].get('first_contact_depth_yards') is not None for p in rushes)
+    rushes = [p for p in scrimmage if p['event_type'] == 'run' or
+              (p['event_type'] == 'fumble_lost' and p['participants'].get('rusher_id'))]
+    attempts = [p for p in scrimmage if p['event_type'] in ('pass_complete', 'pass_incomplete', 'interception')]
     sacks = [p for p in scrimmage if p['event_type'] == 'sack']
     interceptions = [p for p in scrimmage if p['event_type'] == 'interception']
+    depth = sum(p['participants'].get('catch_depth_yards') is not None for p in completions)
+    contact = sum(p['participants'].get('contact_evidence_complete') is True for p in rushes)
     special = [p['participants'] for p in plays
                if p['outcome'].get('punt') or p['outcome'].get('punt_attempt')
                or p['outcome'].get('field_goal_attempt')]
@@ -506,42 +520,220 @@ def statistical_availability(drives, kickoff_events, attribution):
     tries.extend(e.get('try') for e in kickoff_events)
     special.extend(t.get('stat_participants') or {} for t in tries
                    if isinstance(t, dict) and t.get('kind') == 'extra_point')
-    def lineup_observed(part, key):
-        return len({f['player_id'] for f in part.get('stat_facts', ())
-                    if f['category'] == 'participation' and f['key'] == key}) == 22
-    special_count = sum(lineup_observed(p, 'special_teams_snaps') for p in special)
+    def fact_players(part, category, key):
+        return {f['player_id'] for f in part.get('stat_facts', ())
+                if f.get('category') == category and f.get('key') == key}
+
+    def participation(key, expected_players):
+        complete_plays = sum(
+            p['participants'].get('stat_facts_complete') is True
+            and len(fact_players(p['participants'], 'participation', key)) == expected_players
+            for p in scrimmage)
+        return coverage(complete_plays, len(scrimmage))
+
+    def role_coverage(rows, key):
+        return coverage(sum(bool(p['participants'].get(key)) for p in rows), len(rows))
+
+    special_count = sum(len(fact_players(part, 'participation', 'special_teams_snaps')) == 22
+                        for part in special)
+    contact_complete = sum(p['participants'].get('first_contact_depth_yards') is not None
+                           or p['participants'].get('contact_evidence_complete') is True for p in rushes)
+    scrimmage_fact_complete = bool(scrimmage) and all(
+        p['participants'].get('stat_facts_complete') is True for p in scrimmage)
+    kick_plays = [p for p in plays if p['outcome'].get('punt') or p['outcome'].get('punt_attempt')
+                  or p['outcome'].get('field_goal_attempt')]
+    kick_tries = [t for t in tries if isinstance(t, dict) and t.get('kind') == 'extra_point']
+    kick_evidence = []
+    for p in kick_plays:
+        result = (((p.get('autonomous_execution') or {}).get('result') or {}).get('result'))
+        facts = fact_players(p['participants'], 'defense', 'kick_blocks')
+        expected_block = p['outcome'].get('blocked_kick') is not None
+        result_known = isinstance(result, dict) and result.get('result') in (
+            'made', 'missed', 'blocked', 'return', 'fair_catch', 'downed', 'out_of_bounds',
+            'touchback', 'muff')
+        facts_match = len(facts) == (1 if expected_block else 0)
+        kick_evidence.append(p['participants'].get('stat_facts_complete') is True
+                             and result_known and facts_match)
+    for t in kick_tries:
+        participants = t.get('stat_participants') or {}
+        result = (((t.get('execution') or {}).get('result') or {}).get('result'))
+        facts = fact_players(participants, 'defense', 'kick_blocks')
+        expected_block = isinstance(result, dict) and result.get('result') == 'blocked'
+        result_known = isinstance(result, dict) and result.get('result') in ('made', 'missed', 'blocked')
+        facts_match = len(facts) == (1 if expected_block else 0)
+        kick_evidence.append(participants.get('stat_facts_complete') is True
+                             and result_known and facts_match)
+    kick_attempts_observed = sum(kick_evidence)
+
+    player = {
+        'participation.offensive_snaps': participation('offensive_snaps', 11),
+        'participation.defensive_snaps': participation('defensive_snaps', 11),
+        'participation.special_teams_snaps': coverage(special_count, len(special)),
+        'passing.att': role_coverage(attempts, 'passer_id'),
+        'passing.comp': role_coverage(completions, 'passer_id'),
+        'passing.yds': role_coverage(completions, 'passer_id'),
+        'passing.td': role_coverage(completions, 'passer_id'),
+        'passing.long': role_coverage(completions, 'passer_id'),
+        'passing.int': role_coverage(interceptions, 'passer_id'),
+        'passing.sacked': role_coverage(sacks, 'passer_id'),
+        'passing.sack_yds': role_coverage(sacks, 'passer_id'),
+        'rushing.att': role_coverage(rushes, 'rusher_id'),
+        'rushing.yds': role_coverage(rushes, 'rusher_id'),
+        'rushing.td': role_coverage(rushes, 'rusher_id'),
+        'rushing.long': role_coverage(rushes, 'rusher_id'),
+        'rushing.yards_after_contact': coverage(contact_complete, len(rushes)),
+        'receiving.tgt': role_coverage(attempts, 'receiver_id'),
+        'receiving.rec': role_coverage(completions, 'receiver_id'),
+        'receiving.yds': role_coverage(completions, 'receiver_id'),
+        'receiving.td': role_coverage(completions, 'receiver_id'),
+        'receiving.long': role_coverage(completions, 'receiver_id'),
+        'receiving.completed_air_yds': coverage(depth, len(completions)),
+        'receiving.yac': coverage(depth, len(completions)),
+        'defense.sacks': role_coverage(sacks, 'sacker_ids'),
+        'defense.sack_yds': role_coverage(sacks, 'sacker_ids'),
+        'defense.interceptions': role_coverage(interceptions, 'interceptor_id'),
+        'defense.tackles': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                             'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                             'eligible_plays': len(scrimmage)}),
+        'defense.solo_tackles': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                                  'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                                  'eligible_plays': len(scrimmage)}),
+        'defense.assisted_tackles': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                                      'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                                      'eligible_plays': len(scrimmage)}),
+        'defense.forced_fumbles': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                                    'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                                    'eligible_plays': len(scrimmage)}),
+        'defense.pass_deflections': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                                      'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                                      'eligible_plays': len(scrimmage)}),
+        'defense.kick_blocks': coverage(kick_attempts_observed, len(kick_evidence)),
+        'defense.pressures': {'status': 'unavailable', 'observed_plays': 0, 'eligible_plays': len(sacks)},
+        'defense.qb_hits': {'status': 'unavailable', 'observed_plays': 0, 'eligible_plays': len(attempts)},
+        'defense.tackles_for_loss': {'status': 'unavailable', 'observed_plays': 0, 'eligible_plays': len(rushes)},
+        'diagnostics.broken_tackles': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                                        'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                                        'eligible_plays': len(scrimmage)}),
+        'diagnostics.block_engagements': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                                           'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                                           'eligible_plays': len(scrimmage)}),
+        'diagnostics.block_sheds': ({'status': 'observed' if scrimmage_fact_complete else 'unavailable',
+                                     'observed_plays': len(scrimmage) if scrimmage_fact_complete else 0,
+                                     'eligible_plays': len(scrimmage)}),
+    }
+    # These kicking values require actual actor identities, not a team-level result.
+    player['kicking.punt_att'] = coverage(
+        sum(bool(p['participants'].get('punter_id')) for p in plays if p['event_type'] == 'punt'),
+        sum(p['event_type'] == 'punt' for p in plays))
+    player['kicking.fg_att'] = coverage(
+        sum(bool(p['participants'].get('kicker_id')) for p in plays if p['event_type'] == 'field_goal_attempt'),
+        sum(p['event_type'] == 'field_goal_attempt' for p in plays))
+    player['kicking.extra_point_att'] = coverage(
+        sum(bool(((d.get('points_scored_on_drive') or {}).get('try') or {}).get('kicker_id'))
+            for d in drives if isinstance((d.get('points_scored_on_drive') or {}).get('try'), dict)
+            and (d['points_scored_on_drive']['try'].get('kind') == 'extra_point')),
+        sum(1 for d in drives if isinstance((d.get('points_scored_on_drive') or {}).get('try'), dict)
+            and d['points_scored_on_drive']['try'].get('kind') == 'extra_point'))
+    player['kicking.extra_point_made'] = player['kicking.extra_point_att']
+    player['rushing.contact_evidence_plays'] = coverage(contact_complete, len(rushes))
+
+    return_records = []
+    for p in plays:
+        out, part = p['outcome'], p['participants']
+        if out.get('punt_return'):
+            return_records.append(('punt_returns', part.get('returner_id')))
+        blocked = out.get('blocked_kick')
+        if blocked and blocked.get('return_yards') is not None:
+            return_records.append(('blocked_kick_returns', blocked.get('returner_id')))
+        if out.get('fumble_return_yards') is not None:
+            return_records.append(('fumble_returns', part.get('post_recovery_returner_id') or part.get('returner_id')))
+    kickoff_returns = [e for e in kickoff_events if e.get('result') == 'return' and not e.get('fair_catch')]
+    return_records.extend(('kickoff_returns', e.get('returner_id')) for e in kickoff_returns)
+    for metric in ('punt_returns', 'blocked_kick_returns', 'fumble_returns', 'kickoff_returns'):
+        eligible = sum(name == metric for name, _ in return_records)
+        observed = sum(name == metric and bool(pid) for name, pid in return_records)
+        player[f'returning.{metric}'] = coverage(observed, eligible)
+        yards_metric = {'punt_returns': 'punt_return_yds', 'blocked_kick_returns': 'blocked_kick_return_yds',
+                        'fumble_returns': 'fumble_return_yds', 'kickoff_returns': 'kickoff_return_yds'}[metric]
+        player[f'returning.{yards_metric}'] = player[f'returning.{metric}']
+    return_td_observations = [p['outcome'].get('return_touchdown') for p in plays
+                              if p['outcome'].get('punt_return')
+                              or (p['outcome'].get('blocked_kick')
+                                  and p['outcome']['blocked_kick'].get('return_yards') is not None)
+                              or p['outcome'].get('fumble_return_yards') is not None]
+    return_td_observations.extend(
+        e.get('terminal') for e in kickoff_returns if e.get('result') == 'return')
+    player['returning.td'] = coverage(
+        sum(value is not None for value in return_td_observations), len(return_td_observations))
+
+    fumble_events = [p for p in plays if p['outcome'].get('fumble') or p['event_type'] == 'fumble_lost']
+    lost_fumbles = [p for p in plays if p['event_type'] == 'fumble_lost'
+                    or (p['outcome'].get('fumble') and _lost_fumble_team(p) is not None)]
+    fumble_return_events = [p for p in fumble_events
+                            if p['event_type'] == 'fumble_lost'
+                            or (p['outcome'].get('fumble')
+                                and (p['outcome'].get('turnover')
+                                     or _lost_fumble_team(p) is not None))]
+    player['miscellaneous.fumbles'] = coverage(
+        sum(bool(p['participants'].get('fumbler_id') or p['participants'].get('rusher_id')
+                 or p['participants'].get('receiver_id') or p['participants'].get('passer_id'))
+            for p in fumble_events), len(fumble_events))
+    player['miscellaneous.fumbles_lost'] = coverage(
+        sum(bool(p['participants'].get('fumbler_id') or p['participants'].get('rusher_id')
+                 or p['participants'].get('passer_id')) for p in lost_fumbles), len(lost_fumbles))
+    player['miscellaneous.fumble_recoveries'] = coverage(
+        sum(bool(p['participants'].get('recoverer_id') or p['outcome'].get('recoverer_id'))
+            for p in fumble_events), len(fumble_events))
+    player['miscellaneous.fumble_return_yards'] = coverage(
+        sum(p['outcome'].get('fumble_return_yards') is not None for p in fumble_return_events),
+        len(fumble_return_events))
+    try_records = [t for t in tries if isinstance(t, dict)]
+    for field in ('extra_point_att', 'extra_point_made', 'two_point_att', 'two_point_made'):
+        kind = 'extra_point' if field.startswith('extra_point') else 'two_point'
+        eligible = [t for t in try_records if t.get('kind') == kind]
+        observed = sum(bool(t.get('kicker_id')) if kind == 'extra_point'
+                       else bool(t.get('try_actor_ids') or (t.get('stat_participants') or {}).get('stat_facts'))
+                       for t in eligible)
+        player[f"{'kicking' if kind == 'extra_point' else 'miscellaneous'}.{field}"] = coverage(observed, len(eligible))
+    player['kicking.fg_made'] = player['kicking.fg_att']
+    player['kicking.punt_yds'] = player['kicking.punt_att']
+    player['kicking.kickoffs'] = coverage(
+        sum(bool((e.get('participants') or {}).get('kicker_id')) for e in kickoff_events), len(kickoff_events))
+
+    for field in ('punt_yds', 'kickoffs', 'fg_made', 'extra_point_made'):
+        category = 'kicking'
+        if f'{category}.{field}' not in player:
+            eligible = 0
+            observed = 0
+            if field == 'punt_yds':
+                punt_plays = [p for p in plays if p['event_type'] == 'punt']
+                eligible = len(punt_plays)
+                observed = sum(bool(p['participants'].get('punter_id')) for p in punt_plays)
+            elif field == 'kickoffs':
+                eligible = len(kickoff_events)
+                observed = sum(bool((e.get('participants') or {}).get('kicker_id')) for e in kickoff_events)
+            elif field == 'fg_made':
+                eligible = sum(p['event_type'] == 'field_goal_attempt' for p in plays)
+                observed = sum(bool(p['participants'].get('kicker_id')) for p in plays
+                               if p['event_type'] == 'field_goal_attempt')
+            player[f'{category}.{field}'] = coverage(observed, eligible)
+    for field in ('penalties', 'penalty_yards'):
+        accepted = [p for p in plays if (p['outcome'].get('penalty_enforcement') or {}).get('accepted')]
+        player[f'miscellaneous.{field}'] = coverage(
+            sum(bool((p['outcome'].get('penalty_enforcement') or {}).get('offender_id')) for p in accepted),
+            len(accepted))
+
     return {
-        'schema_version': 1,
+        'schema_version': 2,
         'player_attribution': attribution,
-        'player': {
-            'participation.offensive_snaps': coverage(facts, len(scrimmage)),
-            'participation.defensive_snaps': coverage(facts, len(scrimmage)),
-            'receiving.completed_air_yds': coverage(depth, len(completions)),
-            'receiving.yac': coverage(depth, len(completions)),
-            'rushing.yards_after_contact': coverage(contact, len(rushes)),
-            'rushing.long': coverage(sum(bool(p['participants'].get('rusher_id')) for p in rushes), len(rushes)),
-            'receiving.long': coverage(sum(bool(p['participants'].get('receiver_id')) for p in completions), len(completions)),
-            'passing.long': coverage(sum(bool(p['participants'].get('passer_id')) for p in completions), len(completions)),
-            'diagnostics.broken_tackles': coverage(facts, len(scrimmage)),
-            'diagnostics.block_engagements': coverage(facts, len(scrimmage)),
-            'diagnostics.block_sheds': coverage(facts, len(scrimmage)),
-            'defense.forced_fumbles': coverage(facts, len(scrimmage)),
-            'defense.pass_deflections': coverage(facts, len(scrimmage)),
-            'defense.pressures': {'status': 'unavailable'},
-            'defense.qb_hits': {'status': 'unavailable'},
-            'defense.tackles_for_loss': {'status': 'unavailable'},
-            'participation.special_teams_snaps': coverage(special_count, len(special)),
-            'defense.kick_blocks': {'status': 'unverified'},
-            'defense.tackles': {'status': 'unverified'},
-            'defense.solo_tackles': {'status': 'unverified'},
-            'defense.assisted_tackles': {'status': 'unverified'},
-            'defense.sacks': coverage(sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
-            'defense.sack_yds': coverage(sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
-            'defense.interceptions': coverage(sum(bool(p['participants'].get('interceptor_id')) for p in interceptions), len(interceptions)),
-        },
+        'player': player,
         'team': {
-            'sacks': {'status': 'observed'},
-            'defensive_interceptions': {'status': 'observed'},
+            'defensive_sacks': coverage(sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
+            'defensive_sack_yards': coverage(
+                sum(bool(p['participants'].get('sacker_ids')) for p in sacks), len(sacks)),
+            'defensive_interceptions': coverage(
+                sum(bool(p['participants'].get('interceptor_id')) for p in interceptions), len(interceptions)),
+            'kick_blocks': coverage(kick_attempts_observed, len(kick_evidence)),
         },
     }
 

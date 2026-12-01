@@ -303,6 +303,45 @@ class RunReport(unittest.TestCase):
             with (output / 'quarter-scores.csv').open(encoding='utf-8', newline='') as handle:
                 self.assertEqual(next(csv.reader(handle)), ['team', 'period', 'mean', 'median', 'sample_n'])
 
+    def test_extended_player_stats_and_availability_survive_report_export(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run_dir = Path(temp) / 'run'
+            run_dir.mkdir()
+            make_run(run_dir)
+            sidecar = run_dir / 'worker-01.boxscores.jsonl'
+            rows = [json.loads(line) for line in sidecar.read_text(encoding='utf-8').splitlines()]
+            observed = rows[1]
+            player = observed['players'][0]
+            player.setdefault('rushing', {})['yards_after_contact'] = 5
+            player.setdefault('receiving', {}).update({'completed_air_yds': 7, 'yac': 3})
+            observed['statistical_availability'] = {'player': {
+                'rushing.yards_after_contact': {'status': 'observed', 'observed_plays': 1, 'eligible_plays': 1},
+                'receiving.completed_air_yds': {'status': 'observed', 'observed_plays': 1, 'eligible_plays': 1},
+                'receiving.yac': {'status': 'observed', 'observed_plays': 1, 'eligible_plays': 1}}, 'team': {}}
+            unavailable = rows[2]
+            unavailable['players'][0].setdefault('rushing', {})['yards_after_contact'] = None
+            unavailable['statistical_availability'] = {'player': {
+                'rushing.yards_after_contact': {'status': 'unavailable', 'observed_plays': 0, 'eligible_plays': 1}},
+                'team': {}}
+            sidecar.write_text(''.join(json.dumps(row) + '\n' for row in rows), encoding='utf-8')
+
+            result = report.analyze_run(run_dir)
+
+            self.assertEqual(result['statistical_availability']['player']['rushing.yards_after_contact'],
+                             {'observed': 1, 'unavailable': 1})
+            exported = next(row for row in result['player_stats']
+                            if row['metric'] == 'rushing_yards_after_contact')
+            self.assertEqual((exported['mean'], exported['sample_n']), (5, 1))
+            output = Path(temp) / 'report'
+            report.write_report(result, output)
+            summary = json.loads((output / 'summary.json').read_text(encoding='utf-8'))
+            self.assertEqual(summary['statistical_availability']['player']['rushing.yards_after_contact'],
+                             {'observed': 1, 'unavailable': 1})
+            with (output / 'player-stats.csv').open(encoding='utf-8', newline='') as handle:
+                player_rows = list(csv.DictReader(handle))
+            contact_row = next(row for row in player_rows if row['metric'] == 'rushing_yards_after_contact')
+            self.assertEqual((contact_row['mean'], contact_row['sample_n']), ('5.0', '1'))
+
     def test_reads_a_preexisting_week8_worker_archive(self):
         archive = (REPO / 'docs/research/slc-week8-player-workload-10k-2026-10-30'
                    / 'IND_JAX/outputs/worker-01.tar.gz')

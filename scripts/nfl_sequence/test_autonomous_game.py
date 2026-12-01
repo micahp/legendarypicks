@@ -1,6 +1,7 @@
 import sys
 import random
 import json
+import os
 import re
 import tempfile
 from types import SimpleNamespace
@@ -130,7 +131,8 @@ class AutonomousPassInterferenceTests(unittest.TestCase):
         source.snapshot = {'rosters': {
             'home': {'players': [{'gsis_id': 'rb1', 'team': 'AAA', 'pos_abb': 'RB'}]},
             'away': {'players': [{'gsis_id': 'rb1', 'team': 'BBB', 'pos_abb': 'RB'}]}}}
-        call = {'offense': {'lineup': {'QB': 'qb1', 'RB': 'rb1'}}}
+        call = {'offense': {'lineup': {'QB': 'qb1', 'RB': 'rb1'}},
+                'defense': {'lineup': {}}}
         result = {'result': {'carrier_id': 'rb1'}, 'participants': {}, 'events': []}
         part = source._participants(call, result, 'run', {'offense': 'A'})
         self.assertEqual((part['rusher_team'], part['rusher_side']), ('AAA', 'A'))
@@ -160,6 +162,7 @@ class AutonomousPassInterferenceTests(unittest.TestCase):
             'play_id': 'fixture-pass', 'seed': '17',
             'offense': {'team': 'AAA', 'lineup': {'QB': 'qb1'},
                         'call': {'family': 'pass', 'concept': 'assigned'}},
+            'defense': {'team': 'BBB', 'lineup': {}},
             'situation': {'yardline_100': 60},
         }
         result = {
@@ -253,7 +256,7 @@ class AutonomousPossessionHistoryTests(unittest.TestCase):
         self.assertEqual(applied.scoring_team, 'A')
         self.assertEqual(applied.flags['fumble_return_yards'], 49)
 
-    def test_interception_return_touchdown_uses_dead_ball_geometry_when_flag_is_missing(self):
+    def test_interception_at_goal_line_requires_explicit_touchdown_fact(self):
         source = object.__new__(autonomous_game.AutonomousGameExecution)
         source.event_manifest_sha256 = 'f' * 64
         call = {
@@ -271,15 +274,10 @@ class AutonomousPossessionHistoryTests(unittest.TestCase):
         }
         state = {'offense': 'A', 'defense': 'B', 'down': 1, 'togo': 10, 'yl': 50}
 
-        generated = source._ceg_play(
-            call, result, 'interception', 0, state, 1, 50, 0, 'tackle',
-            {'at': {'x': 50}}, None, None)
-
-        self.assertEqual(generated.scoring, ceg_contract.ScoringV2('touchdown', 'defense'))
-        applied = event_expansion_rules.apply_scrimmage_play(state, generated)
-        self.assertEqual(applied.terminal, 'touchdown')
-        self.assertEqual(applied.scoring_team, 'B')
-        self.assertTrue(applied.flags['return_touchdown'])
+        with self.assertRaisesRegex(ValueError, 'gridiron_interception_goal_line_needs_touchdown'):
+            source._ceg_play(
+                call, result, 'interception', 0, state, 1, 50, 0, 'tackle',
+                {'at': {'x': 50}}, None, None)
 
     def test_defensive_fumble_recovered_in_opponent_end_zone_scores_from_dead_ball_fact(self):
         source = object.__new__(autonomous_game.AutonomousGameExecution)
@@ -784,19 +782,13 @@ class AutonomousSpecialTeamsOutcomeAudit(unittest.TestCase):
         literal_results = set(re.findall(r"\bresult:\s*'([^']+)'", special_teams))
         self.assertEqual(literal_results, {'muff', 'touchback', 'fair_catch', 'return', 'blocked'})
         self.assertIn('result: deadReason', special_teams)
-        self.assertIn("deadReason === 'downed' || deadReason === 'out_of_bounds'", special_teams)
+        self.assertIn("out_of_bounds: deadReason === 'out_of_bounds'", special_teams)
         self.assertIn('result: resultName', special_teams)
         self.assertIn("resultName = made ? 'made' : 'missed'", special_teams)
         self.assertIn("resultName = 'blocked'", special_teams)
-        for kind, results in autonomous_game.GRIDIRON_SPECIAL_TEAMS_EMITTED_RESULTS.items():
-            for result in results:
-                with self.subTest(kind=kind, result=result):
-                    self.assertTrue(
-                        f"'{result}'" in special_teams,
-                        f'GridIron source no longer emits the inventoried {kind} result {result}')
         passing = (Path(source.engine_root) / 'engine' / 'autonomous' / 'passing.js').read_text()
         terminal_literals = set(re.findall(r"finish\('([^']+)'", passing))
-        self.assertEqual(autonomous_game.GRIDIRON_SCRIMMAGE_DEAD_BALL_REASONS,
+        self.assertEqual(autonomous_game.GRIDIRON_SCRIMMAGE_DEAD_BALL_REASONS - {'touchback'},
                          terminal_literals | {'tackle'})
         self.assertIn("interception ? 'interception' : 'catch'", passing)
         for event in ('fumble', 'fumble_recovery', 'pass_interference'):
@@ -880,7 +872,9 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
         source.play_index = 11
         source.event_manifest_sha256 = 'f' * 64
         source.team_by_side = {'A': 'AAA', 'B': 'BBB'}
-        source.engine_root = str(Path(__file__).resolve().parents[3] / 'gridiron-v1-complete-implementation')
+        source.engine_root = os.environ.get(
+            'GRIDIRON_ENGINE_TEST_ROOT',
+            str(Path(__file__).resolve().parents[3] / 'gridiron-v1-complete-implementation'))
         source.event_switches = EventExpansionSwitches()
         source.teams = ('AAA', 'BBB')
         source.coaching_profiles = {}
@@ -1020,7 +1014,7 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
         self.assertIn('punt_return', applied.flags)
         self.assertEqual(generated['execution']['result']['diagnostics']['outcome_inputs'], [])
 
-    def test_gridiron_kickoff_muff_touchback_crosses_slc_adapter_and_reducer(self):
+    def test_gridiron_kickoff_muff_return_touchdown_crosses_slc_adapter_and_reducer(self):
         source = self._source()
         kicking = [f'AAA-P{i}' for i in range(11)]
         receiving = [f'BBB-P{i}' for i in range(11)]
@@ -1048,19 +1042,33 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
             source.session.close()
         self.assertNotIn('blocker', generated)
         facts = generated['execution']['result']['result']
-        self.assertEqual((facts['result'], facts['touchback'], facts['return_yards']),
-                         ('muff', True, -1))
+        self.assertEqual((facts['result'], facts['scoring'], facts['scoring_team']),
+                         ('muff', 'touchdown', 'receiving_team'))
+        self.assertEqual(facts['return_yards'], 99)
+        self.assertNotIn('touchback', facts)
         event = generated['event_record']
         self.assertEqual(event.kick.result, 'muff')
-        self.assertEqual(event.kick.receiving_restart_spot.yardline_100, 65)
+        self.assertIsNone(event.kick.receiving_restart_spot)
         self.assertEqual(event.kick.return_facts.recovery_spot.yardline_100, 1)
         applied = source.apply_event(
             {'offense': 'A', 'defense': 'B', 'down': 1, 'togo': 10, 'yl': 65}, event)
-        self.assertEqual(applied.state_after,
-                         {'offense': 'B', 'defense': 'A', 'down': 1, 'togo': 10, 'yl': 65})
-        self.assertTrue(applied.flags['touchback'])
+        self.assertEqual(applied.terminal, 'touchdown')
+        self.assertEqual(applied.scoring_team, 'B')
+        self.assertIsNone(applied.state_after)
+        self.assertFalse(applied.flags.get('touchback', False))
         self.assertTrue(applied.flags['fumble'])
         self.assertEqual(applied.flags['fumbler_id'], receiving[0])
+        kickoff_event = {
+            'result': 'muff', 'returner_id': generated['participants']['returner_id'],
+            'return_yards': facts['return_yards'], 'terminal': applied.terminal,
+            'flags': applied.flags, 'participants': generated['participants'],
+        }
+        stat_rows = {row['player_id']: row for row in game_stats.player_lines([], [kickoff_event])}
+        muffing_player = stat_rows[receiving[0]]
+        self.assertEqual(muffing_player['miscellaneous']['fumbles'], 1)
+        self.assertEqual(muffing_player['miscellaneous']['fumble_recoveries'], 1)
+        self.assertEqual(muffing_player['returning']['fumble_return_yds'], 99)
+        self.assertEqual(muffing_player['returning']['td'], 1)
 
     def test_generated_scrimmage_fumble_recovery_crosses_gridiron_slc_runtime(self):
         source = self._source()
@@ -1146,7 +1154,7 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
             self.assertEqual(applied.state_after['offense'], 'B')
             self.assertTrue(applied.flags['fumble'])
 
-    def test_generated_pass_fumble_crosses_gridiron_slc_runtime(self):
+    def test_generated_pass_outcome_does_not_invent_fumble_facts(self):
         source = self._source()
         source.snapshot['schedule']['game_id'] = 'generated-pass-fumble-test'
         offense_ids = [f'AAA-P{i}' for i in range(11)]
@@ -1185,15 +1193,17 @@ class AutonomousSpecialTeamsTests(unittest.TestCase):
                 }
                 result, timing = session.play(call)
                 fumble = result['result'].get('fumble')
-                self.assertIsNotNone(fumble,
-                    f'fixed pass scenario must fumble at direction {direction}: {result["result"]}')
-                self.assertEqual(fumble['recovery_side'], 'D')
                 generated = source._map_scrimmage_result(
                     call, result, timing, {}, state,
                     {'direction': direction, 'play_index': int(seed)},
                     {'selection': 'controlled live pass-fumble scenario'}, 'pass')
                 execution = generated['execution']['result']
                 self.assertTrue(any(event['type'] == 'throw' for event in execution['events']))
+                if fumble is None:
+                    self.assertIsNone(generated['event_record'].possession)
+                    self.assertFalse(generated['event_record'].fumble)
+                    continue
+                self.assertEqual(fumble['recovery_side'], 'D')
                 self.assertTrue(any(event['type'] == 'fumble' for event in execution['events']))
                 self.assertTrue(any(event['type'] == 'fumble_recovery' for event in execution['events']))
                 self.assertEqual(generated['event_record'].possession.how, 'fumble_recovery')

@@ -6,7 +6,7 @@ import math
 import football_assertions
 
 
-BOX_SCHEMA = 'lp-nfl-slc-boxscore-3'
+BOX_SCHEMA = 'lp-nfl-slc-boxscore-4'
 PERIODS = ('Q1', 'Q2', 'Q3', 'Q4', 'OT')
 TEAM_FIELDS = {
     'points': 'points', 'touchdowns': 'touchdowns', 'offensive_touchdowns': 'offensive_touchdowns',
@@ -15,19 +15,67 @@ TEAM_FIELDS = {
     'rush_attempts': 'rush_att', 'rushing_yards': 'rush_yds', 'pass_attempts': 'pass_att',
     'completions': 'pass_comp', 'passing_yards': 'pass_yds', 'interceptions': 'interceptions',
     'targets': 'pass_tgt', 'sacks_taken': 'sacks_taken', 'sack_yards': 'sack_yds', 'punts': 'punts',
+    'defensive_sacks': 'sacks', 'defensive_sack_yards': 'defensive_sack_yds',
+    'defensive_interceptions': 'defensive_interceptions', 'kick_blocks': 'kick_blocks',
     'field_goal_attempts': 'fg_att', 'field_goals_made': 'fg_made', 'turnovers': 'turnovers',
     'fumbles_lost': 'fumbles_lost', 'turnovers_on_downs': 'turnovers_on_downs',
 }
 PLAYER_FIELDS = {
-    'passing': ('att', 'comp', 'yds', 'td', 'int', 'sacked', 'sack_yds'),
-    'rushing': ('att', 'yds', 'td'),
-    'receiving': ('tgt', 'rec', 'yds', 'td'),
-    'miscellaneous': ('fumbles_lost',),
+    'passing': ('att', 'comp', 'yds', 'td', 'int', 'sacked', 'sack_yds', 'long'),
+    'rushing': ('att', 'yds', 'td', 'long', 'yards_after_contact', 'contact_evidence_plays'),
+    'receiving': ('tgt', 'rec', 'yds', 'td', 'long', 'completed_air_yds', 'yac',
+                  'air_yac_observed_completions'),
+    'kicking': ('punt_att', 'punt_yds', 'fg_att', 'fg_made', 'kickoffs', 'extra_point_att', 'extra_point_made'),
+    'returning': ('kickoff_returns', 'kickoff_return_yds', 'punt_returns', 'punt_return_yds',
+                  'blocked_kick_returns', 'blocked_kick_return_yds', 'fumble_returns', 'fumble_return_yds', 'td'),
+    'miscellaneous': ('fumbles', 'fumbles_lost', 'fumble_recoveries', 'fumble_return_yards',
+                      'penalties', 'penalty_yards', 'two_point_att', 'two_point_made'),
+    'defense': ('tackles', 'solo_tackles', 'assisted_tackles', 'sacks', 'sack_yds',
+                'interceptions', 'forced_fumbles', 'pass_deflections', 'kick_blocks'),
+    'participation': ('offensive_snaps', 'defensive_snaps', 'special_teams_snaps'),
+    'diagnostics': ('broken_tackles', 'block_engagements', 'block_sheds'),
 }
+
+EXTENDED_PLAYER_FIELDS = {
+    'passing': {'long'},
+    'rushing': {'long', 'yards_after_contact', 'contact_evidence_plays'},
+    'receiving': {'long', 'completed_air_yds', 'yac', 'air_yac_observed_completions'},
+    'kicking': set(PLAYER_FIELDS['kicking']),
+    'returning': set(PLAYER_FIELDS['returning']),
+    'miscellaneous': set(PLAYER_FIELDS['miscellaneous']) - {'fumbles_lost'},
+    'defense': set(PLAYER_FIELDS['defense']),
+    'participation': set(PLAYER_FIELDS['participation']),
+    'diagnostics': set(PLAYER_FIELDS['diagnostics']),
+}
+EXTENDED_TEAM_FIELDS = {'defensive_sacks', 'defensive_sack_yards',
+                        'defensive_interceptions', 'kick_blocks'}
 
 
 def _int_or_zero(value):
     return 0 if value is None else int(value)
+
+
+def _stat_or_zero(value):
+    if value is None:
+        return 0
+    number = float(value)
+    return int(number) if number.is_integer() else number
+
+
+def _availability_status(availability, category, field):
+    item = (availability.get('player') or {}).get(f'{category}.{field}') or {}
+    return item.get('status', 'unverified')
+
+
+def _unverified_availability():
+    return {
+        'schema_version': 2,
+        'player': {f'{category}.{field}': {
+            'status': 'unverified', 'observed_plays': 0, 'eligible_plays': 0}
+            for category, fields in PLAYER_FIELDS.items() for field in fields},
+        'team': {field: {'status': 'unverified', 'observed_plays': 0, 'eligible_plays': 0}
+                 for field in TEAM_FIELDS},
+    }
 
 
 def _depth_chart_qb1(roster):
@@ -59,11 +107,17 @@ def _roster_index(snapshot):
     by_id = {}
     for side in ('home', 'away'):
         roster = snapshot['rosters'][side]
+        resolved = (snapshot.get('roster_resolution') or {}).get(side) or {}
+        resolved_by_id = {
+            str(player['gsis_id']): player for player in resolved.get('players', [])
+            if player.get('gsis_id')
+        }
         qb1_id = _depth_chart_qb1(roster)
         for player in roster.get('players', []):
             stable_id = player.get('gsis_id')
             if not stable_id:
                 continue
+            resolution = resolved_by_id.get(str(stable_id))
             if player.get('pos_abb') == 'QB':
                 starter = (str(stable_id) == str(qb1_id)) if qb1_id is not None else None
                 starter_basis = 'depth_chart_rank_and_availability' if qb1_id is not None else 'unknown'
@@ -78,7 +132,8 @@ def _roster_index(snapshot):
                 'name': player.get('player_name'),
                 'team': roster['team'],
                 'position': player.get('pos_abb'),
-                'roster_eligible': bool(player.get('roster_eligible', True)),
+                'roster_eligible': (bool(resolution.get('official_eligible')) if resolution is not None
+                                    else bool(player.get('roster_eligible', True))),
                 'starter': starter,
                 'starter_basis': starter_basis,
             }
@@ -86,6 +141,28 @@ def _roster_index(snapshot):
             if previous is not None and (previous['team'] != entry['team'] or previous['name'] != entry['name']):
                 raise ValueError(f"snapshot has conflicting roster identity for GSIS {stable_id}")
             by_id[str(stable_id)] = entry
+        # A resolved eligible player can be absent from the depth chart. Keep
+        # that player in the authoritative box-score roster with no invented
+        # depth rank or starter designation.
+        for stable_id, player in resolved_by_id.items():
+            existing = by_id.get(stable_id)
+            if existing is not None:
+                if existing['team'] != roster['team']:
+                    raise ValueError(f"snapshot has conflicting roster identity for GSIS {stable_id}")
+                continue
+            if not player.get('official_eligible'):
+                continue
+            by_id[stable_id] = {
+                'stable_player_id': stable_id,
+                'identity_namespace': 'nfl_gsis_id',
+                'lp_player_id': None,
+                'name': player.get('name'),
+                'team': roster['team'],
+                'position': player.get('pos'),
+                'roster_eligible': True,
+                'starter': None,
+                'starter_basis': 'resolved_roster_membership_only',
+            }
     return by_id
 
 
@@ -208,6 +285,7 @@ def _quarter_by_quarter(record, snapshot):
         'turnovers': 0,
     } for period in PERIODS} for team in team_by_side.values()}
     player_stats = {period: {} for period in PERIODS}
+    period_fragments = {period: [] for period in PERIODS}
     drive_summaries = []
     complete = scoring_complete
     play_stats_complete_by_period = {period: True for period in PERIODS}
@@ -316,6 +394,7 @@ def _quarter_by_quarter(record, snapshot):
                 'terminal': drive.get('terminal') if last_is_drive_end else 'period_segment',
                 'field_goal_made': None,
             }
+            period_fragments[label].append(fragment)
             calculated = game_stats.team_stats([fragment], {})
             calculated_side = calculated.get(side, {})
             line = team_stats[offense_team][label]
@@ -344,14 +423,31 @@ def _quarter_by_quarter(record, snapshot):
                     'position': player.get('player_position', meta.get('position')),
                     'side': player.get('player_side'),
                     'attribution': player.get('attribution'),
-                    'passing': {field: 0 for field in PLAYER_FIELDS['passing']},
-                    'rushing': {field: 0 for field in PLAYER_FIELDS['rushing']},
-                    'receiving': {field: 0 for field in PLAYER_FIELDS['receiving']},
-                    'miscellaneous': {field: 0 for field in PLAYER_FIELDS['miscellaneous']},
+                    **{category: {field: 0 for field in fields}
+                       for category, fields in PLAYER_FIELDS.items()},
                 })
                 for category, fields in PLAYER_FIELDS.items():
                     for field in fields:
-                        entry[category][field] += int((player.get(category) or {}).get(field, 0) or 0)
+                        entry[category][field] += _stat_or_zero((player.get(category) or {}).get(field, 0))
+
+    period_availability_all = {
+        period: game_stats.statistical_availability(period_fragments[period], [], 'period_fragment')
+        for period in PERIODS
+    }
+    period_availability = {period: period_availability_all[period]['player'] for period in PERIODS}
+    team_period_availability = {period: period_availability_all[period]['team'] for period in PERIODS}
+    for period, entries in player_stats.items():
+        if not play_stats_complete_by_period[period]:
+            for metric in period_availability[period].values():
+                metric['status'] = 'unavailable'
+            for metric in team_period_availability[period].values():
+                metric['status'] = 'unavailable'
+            continue
+        for entry in entries.values():
+            for category, fields in EXTENDED_PLAYER_FIELDS.items():
+                for field in fields:
+                    if _availability_status({'player': period_availability[period]}, category, field) in ('unavailable', 'unverified'):
+                        entry[category][field] = None
 
     for team in team_by_side.values():
         for period in PERIODS:
@@ -361,6 +457,9 @@ def _quarter_by_quarter(record, snapshot):
             line['drives'] = drive_summary[team][period]['drives_started']
             line.setdefault('plays', 0)
             line.setdefault('possession_seconds', 0)
+            for field in EXTENDED_TEAM_FIELDS:
+                if team_period_availability[period].get(field, {}).get('status') in ('unavailable', 'unverified'):
+                    line[field] = None
             # Period scoring belongs to the team that scored; drive offense and scoring team can differ on returns/safeties.
             line['points'] = points_by_team[team][period]
 
@@ -369,6 +468,8 @@ def _quarter_by_quarter(record, snapshot):
         'periods': list(PERIODS), 'complete': complete, 'scoring_complete': scoring_complete,
         'play_stats_complete_by_period': play_stats_complete_by_period,
         'play_stats_incomplete_reasons': play_stats_incomplete_reasons,
+        'statistical_availability_by_period': period_availability,
+        'team_statistical_availability_by_period': team_period_availability,
         'drive_summary_count_semantics': {
             'plays': 'recorded_play_events_including_punts_and_field_goal_attempts',
             'team_stats.plays': 'scrimmage_snaps_excluding_special_teams',
@@ -391,13 +492,21 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
     # against the same stable identities and zero-filled roster population.
     strict_roster = True
     stats = (record or {}).get('stats') or {}
+    availability = _unverified_availability()
+    supplied_availability = stats.get('statistical_availability') or {}
+    availability['player'].update(supplied_availability.get('player') or {})
+    availability['team'].update(supplied_availability.get('team') or {})
     team_stats = stats.get('team') or {}
     side_metadata = {'A': ('home', schedule['home_team']), 'B': ('away', schedule['away_team'])}
     teams = []
     red_zone = _red_zone_diagnostics(record or {})
     for side, (home_away, team_code) in side_metadata.items():
         source = team_stats.get(side, {})
-        values = {field: _int_or_zero(source.get(key)) for field, key in TEAM_FIELDS.items()}
+        values = {}
+        for field, key in TEAM_FIELDS.items():
+            status = (availability.get('team') or {}).get(field, {}).get('status', 'unverified')
+            values[field] = (None if field in EXTENDED_TEAM_FIELDS and status in ('unavailable', 'unverified')
+                             else _stat_or_zero(source.get(key)))
         values['points'] = (record or {}).get('points', {}).get(side)
         values['red_zone'] = red_zone.get(side, {'red_zone_trips': 0, 'red_zone_plays': 0,
                                                   'red_zone_touchdowns': 0, 'red_zone_field_goals': 0,
@@ -416,6 +525,17 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
         meta = roster.get(key)
         if strict_roster and meta is None:
             raise ValueError(f'seed {seed}: SLC participant {key} is not present on the frozen roster')
+        participant_team = player.get('player_team', player.get('team'))
+        if meta is not None and participant_team is not None and participant_team != meta['team']:
+            raise ValueError(f'seed {seed}: SLC participant {key} team {participant_team} '
+                             f'does not match frozen roster team {meta["team"]}')
+        expected_side = ('A' if meta['team'] == schedule['home_team'] else
+                         'B' if meta['team'] == schedule['away_team'] else None) if meta else None
+        participant_side = player.get('player_side')
+        if (expected_side is not None and participant_side is not None
+                and participant_side != expected_side):
+            raise ValueError(f'seed {seed}: SLC participant {key} side {participant_side} '
+                             f'does not match frozen roster side {expected_side}')
         has_opportunity = any(
             int((player.get(category) or {}).get(field, 0) or 0) > 0
             for category, fields in PLAYER_FIELDS.items() for field in fields
@@ -447,7 +567,13 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
         }
         for category, fields in PLAYER_FIELDS.items():
             source_cat = player.get(category) or {}
-            line[category] = {field: _int_or_zero(source_cat.get(field)) for field in fields}
+            line[category] = {}
+            for field in fields:
+                status = _availability_status(availability, category, field)
+                if field in EXTENDED_PLAYER_FIELDS.get(category, set()) and status in ('unavailable', 'unverified'):
+                    line[category][field] = None
+                else:
+                    line[category][field] = _stat_or_zero(source_cat.get(field))
         actual[key] = line
 
     if strict_roster:
@@ -457,7 +583,11 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
             line = {**meta, 'side': 'A' if meta['team'] == schedule['home_team'] else 'B',
                     'attribution': attribution or 'pre_event_selection'}
             for category, fields in PLAYER_FIELDS.items():
-                line[category] = {field: 0 for field in fields}
+                line[category] = {
+                    field: (None if field in EXTENDED_PLAYER_FIELDS.get(category, set())
+                            and _availability_status(availability, category, field) in ('unavailable', 'unverified')
+                            else 0)
+                    for field in fields}
             actual[player_id] = line
 
     quarterly = _quarter_by_quarter(record or {}, snapshot)
@@ -475,6 +605,7 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
         'status': _box_status(outcome),
         'exact_layer_configuration': profile_manifest['enabled_layers'],
         'player_attribution_mode': attribution or 'unavailable',
+        'statistical_availability': availability,
         'reconciliation': None,
         'points_by_period': quarterly['points_by_team'],
         'quarter_scoring_complete': quarterly['scoring_complete'],
@@ -530,15 +661,30 @@ def reconcile_boxscore(boxscore, *, strict):
             'targets': sum(p['receiving']['tgt'] for p in players),
             'receptions': sum(p['receiving']['rec'] for p in players),
             'fumbles_lost': sum(p['miscellaneous']['fumbles_lost'] for p in players),
+            'defensive_sacks': sum(_stat_or_zero(p['defense'].get('sacks')) for p in players),
+            'defensive_sack_yards': sum(_stat_or_zero(p['defense'].get('sack_yds')) for p in players),
+            'defensive_interceptions': sum(_stat_or_zero(p['defense'].get('interceptions')) for p in players),
+            'kick_blocks': sum(_stat_or_zero(p['defense'].get('kick_blocks')) for p in players),
         }
         sums['turnovers'] = sums['interceptions'] + sums['fumbles_lost']
         checks = {'rush_attempts': 'rush_attempts', 'rushing_yards': 'rushing_yards',
                   'pass_attempts': 'pass_attempts', 'completions': 'completions',
                   'passing_yards': 'passing_yards', 'interceptions': 'interceptions',
                   'sacks_taken': 'sacks_taken', 'sack_yards': 'sack_yards', 'targets': 'targets',
-                  'fumbles_lost': 'fumbles_lost', 'turnovers': 'turnovers'}
+                  'fumbles_lost': 'fumbles_lost', 'turnovers': 'turnovers',
+                  'defensive_sacks': 'defensive_sacks', 'defensive_sack_yards': 'defensive_sack_yards',
+                  'defensive_interceptions': 'defensive_interceptions', 'kick_blocks': 'kick_blocks'}
+        availability = boxscore.get('statistical_availability') or {}
         mismatches = {key: {'players': sums[key], 'team': team_stats[stat]}
-                      for key, stat in checks.items() if sums[key] != team_stats[stat]}
+                      for key, stat in checks.items()
+                      if (key not in ('defensive_sacks', 'defensive_sack_yards',
+                                      'defensive_interceptions', 'kick_blocks')
+                          or (_availability_status(availability, 'defense', {
+                                  'defensive_sacks': 'sacks', 'defensive_sack_yards': 'sack_yds',
+                                  'defensive_interceptions': 'interceptions', 'kick_blocks': 'kick_blocks'
+                              }[key]) == 'observed'
+                              and (availability.get('team') or {}).get(key, {}).get('status') == 'observed'))
+                      and sums[key] != team_stats[stat]}
         if team_stats['completions'] > team_stats['pass_attempts']:
             mismatches['completions_exceed_attempts'] = {
                 'completions': team_stats['completions'], 'attempts': team_stats['pass_attempts']}
@@ -630,19 +776,43 @@ def aggregate_boxscores(boxscores, requested_games=None):
             player_metadata.setdefault(key, {field: player.get(field) for field in
                                              ('stable_player_id', 'name', 'team', 'position',
                                               'roster_eligible', 'starter')})
-    player_values = {key: {'metadata': metadata, 'values': {}} for key, metadata in player_metadata.items()}
+    player_values = {key: {'metadata': metadata, 'values': {}, 'availability': {}}
+                     for key, metadata in player_metadata.items()}
+    availability_counts = {}
     for box in valid:
         lines = {(player['team'], player['stable_player_id']): player for player in box['players']}
+        availability = box.get('statistical_availability') or {}
+        metric_status = {}
+        for category, fields in PLAYER_FIELDS.items():
+            for field in fields:
+                metric = f'{category}.{field}'
+                status = _availability_status(availability, category, field)
+                metric_status[metric] = status
+                counts = availability_counts.setdefault(metric, {
+                    'valid_complete_games': 0, 'observed_games': 0, 'partial_games': 0,
+                    'unavailable_games': 0, 'unverified_games': 0, 'not_applicable_games': 0})
+                counts['valid_complete_games'] += 1
+                counts[f'{status}_games' if status in ('observed', 'partial', 'unavailable', 'unverified',
+                                                       'not_applicable') else 'unverified_games'] += 1
         for key, entry in player_values.items():
             player = lines.get(key)
             for category, fields in PLAYER_FIELDS.items():
                 for field in fields:
-                    value = player[category][field] if player else 0
-                    entry['values'].setdefault(f'{category}.{field}', []).append(value)
+                    metric = f'{category}.{field}'
+                    status = metric_status[metric]
+                    entry['availability'][metric] = availability_counts[metric]
+                    # A partial measurement is useful in its originating game, but
+                    # cannot be treated as a complete per-game sample in a distribution.
+                    if status in ('observed', 'not_applicable'):
+                        value = (player.get(category) or {}).get(field, 0) if player else 0
+                        if value is not None:
+                            entry['values'].setdefault(metric, []).append(value)
     players = []
     for (_team, _player_id), entry in sorted(player_values.items()):
+        metrics = {f'{category}.{field}' for category, fields in PLAYER_FIELDS.items() for field in fields}
         players.append({**entry['metadata'], 'statistics': {
-            key: _distribution(values) for key, values in sorted(entry['values'].items())}})
+            metric: _distribution(entry['values'].get(metric, [])) for metric in sorted(metrics)},
+            'statistical_availability': dict(sorted(entry['availability'].items()))})
 
     game_values = {
         'home_points': [box['teams'][0]['stats']['points'] for box in valid],
@@ -671,4 +841,5 @@ def aggregate_boxscores(boxscores, requested_games=None):
         'winner_probability': {key: count / n_valid if n_valid else None for key, count in winners.items()},
         'scoring_frequency': {key: count / n_valid if n_valid else None for key, count in scoring.items()},
         'teams': team_stats, 'players': players,
+        'statistical_availability': dict(sorted(availability_counts.items())),
     }

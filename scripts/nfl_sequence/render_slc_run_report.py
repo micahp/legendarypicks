@@ -17,11 +17,40 @@ PERIODS = ('Q1', 'Q2', 'Q3', 'Q4', 'OT')
 PLAYER_METRICS = {
     'passing': {'att': 'pass_attempts', 'comp': 'completions', 'yds': 'passing_yards',
                 'td': 'passing_touchdowns', 'int': 'interceptions', 'sacked': 'sacks',
-                'sack_yds': 'sack_yards'},
-    'rushing': {'att': 'rush_attempts', 'yds': 'rushing_yards', 'td': 'rushing_touchdowns'},
+                'sack_yds': 'sack_yards', 'long': 'passing_long'},
+    'rushing': {'att': 'rush_attempts', 'yds': 'rushing_yards', 'td': 'rushing_touchdowns',
+                'long': 'rushing_long', 'yards_after_contact': 'rushing_yards_after_contact',
+                'contact_evidence_plays': 'rushing_contact_evidence_plays'},
     'receiving': {'tgt': 'targets', 'rec': 'receptions', 'yds': 'receiving_yards',
-                  'td': 'receiving_touchdowns'},
-    'miscellaneous': {'fumbles_lost': 'fumbles_lost'},
+                  'td': 'receiving_touchdowns', 'long': 'receiving_long',
+                  'completed_air_yds': 'completed_air_yards', 'yac': 'yards_after_catch',
+                  'air_yac_observed_completions': 'air_yac_observed_completions'},
+    'kicking': {'punt_att': 'punt_attempts', 'punt_yds': 'punt_yards', 'fg_att': 'field_goal_attempts',
+                'fg_made': 'field_goals_made', 'kickoffs': 'kickoffs', 'extra_point_att': 'extra_point_attempts',
+                'extra_point_made': 'extra_points_made'},
+    'returning': {'kickoff_returns': 'kickoff_returns', 'kickoff_return_yds': 'kickoff_return_yards',
+                  'punt_returns': 'punt_returns', 'punt_return_yds': 'punt_return_yards',
+                  'blocked_kick_returns': 'blocked_kick_returns',
+                  'blocked_kick_return_yds': 'blocked_kick_return_yards',
+                  'fumble_returns': 'fumble_returns', 'fumble_return_yds': 'fumble_return_yards', 'td': 'return_touchdowns'},
+    'miscellaneous': {'fumbles': 'fumbles', 'fumbles_lost': 'fumbles_lost',
+                      'fumble_recoveries': 'fumble_recoveries', 'fumble_return_yards': 'fumble_return_yards',
+                      'penalties': 'penalties', 'penalty_yards': 'penalty_yards',
+                      'two_point_att': 'two_point_attempts', 'two_point_made': 'two_point_made'},
+    'defense': {'tackles': 'tackles', 'solo_tackles': 'solo_tackles',
+                'assisted_tackles': 'assisted_tackles', 'sacks': 'defensive_sacks',
+                'sack_yds': 'defensive_sack_yards', 'interceptions': 'defensive_interceptions',
+                'forced_fumbles': 'forced_fumbles', 'pass_deflections': 'pass_deflections',
+                'kick_blocks': 'kick_blocks'},
+    'participation': {'offensive_snaps': 'offensive_snaps', 'defensive_snaps': 'defensive_snaps',
+                      'special_teams_snaps': 'special_teams_snaps'},
+    'diagnostics': {'broken_tackles': 'broken_tackles', 'block_engagements': 'block_engagements',
+                    'block_sheds': 'block_sheds'},
+}
+PERIOD_ZERO_SAFE_METRICS = {
+    'pass_attempts', 'completions', 'passing_yards', 'passing_touchdowns', 'interceptions',
+    'sacks', 'sack_yards', 'rush_attempts', 'rushing_yards', 'rushing_touchdowns',
+    'targets', 'receptions', 'receiving_yards', 'receiving_touchdowns',
 }
 OUTPUT_FILES = ('summary.json', 'report.md', 'team-stats.csv', 'player-stats.csv',
                 'quarter-scores.csv', 'quarter-team-stats.csv', 'quarter-player-stats.csv',
@@ -164,7 +193,7 @@ def _compact_player(player):
 
 def _compact_boxscore(boxscore):
     keep = ('schema', 'seed', 'game_id', 'status', 'home_team', 'away_team',
-            'points_by_period', 'quarter_scoring_complete')
+            'points_by_period', 'quarter_scoring_complete', 'statistical_availability')
     compact = {key: boxscore[key] for key in keep if key in boxscore}
     compact['teams'] = [
         {key: team[key] for key in ('team', 'team_code', 'home_away', 'stats') if key in team}
@@ -175,6 +204,8 @@ def _compact_boxscore(boxscore):
     if isinstance(quarterly, dict):
         qkeep = ('schema', 'periods', 'complete', 'scoring_complete', 'player_stats_scope',
                  'play_stats_complete_by_period', 'play_stats_incomplete_reasons',
+                 'statistical_availability_by_period',
+                 'team_statistical_availability_by_period',
                  'drive_summary_count_semantics',
                  'points_by_team', 'team_stats', 'drive_summaries', 'drive_summary_by_team_and_period')
         qcompact = {key: quarterly[key] for key in qkeep if key in quarterly}
@@ -437,7 +468,7 @@ def _player_metric_values(player):
     for category, fields in PLAYER_METRICS.items():
         stats = player.get(category) or {}
         for field, metric in fields.items():
-            values[metric] = stats.get(field, 0) or 0
+            values[metric] = stats.get(field)
     return values
 
 
@@ -483,8 +514,15 @@ def _analyze(path: Path):
     quarter_data_games = 0
     quarter_complete_games = 0
     period_play_stats_complete_games = Counter()
+    availability_counts = defaultdict(Counter)
 
     for seed, box in successful:
+        for category, metrics in (box.get('statistical_availability') or {}).items():
+            if not isinstance(metrics, dict):
+                continue
+            for metric, detail in metrics.items():
+                if isinstance(detail, dict):
+                    availability_counts[category][metric, detail.get('status', 'unverified')] += 1
         teams = box.get('teams') or []
         for team_line in teams:
             team = str(team_line.get('team') or team_line.get('team_code') or 'unknown')
@@ -511,7 +549,8 @@ def _analyze(path: Path):
             })
             values = _player_metric_values(player)
             for metric, value in values.items():
-                player_values[(key, metric)].append(value)
+                if value is not None:
+                    player_values[(key, metric)].append(value)
 
         quarterly = box.get('quarter_by_quarter')
         point_periods = (quarterly or {}).get('points_by_team') if isinstance(quarterly, dict) else None
@@ -554,6 +593,7 @@ def _analyze(path: Path):
             roster_players = list(box.get('players') or [])
             for period in PERIODS:
                 if complete_periods[period]:
+                    period_availability = ((quarterly.get('statistical_availability_by_period') or {}).get(period) or {})
                     active = {str(player.get('stable_player_id') or player.get('player_id') or 'unknown'): player
                               for player in quarter_players.get(period, []) or []}
                     for player in roster_players:
@@ -566,10 +606,15 @@ def _analyze(path: Path):
                             'player_id': player_id, 'name': player.get('name') or source.get('name') or '',
                             'team': team, 'position': player.get('position') or source.get('position') or '',
                         })
-                        metric_values = _player_metric_values(active_line) if active_line else {
-                            metric: 0 for category in PLAYER_METRICS.values() for metric in category.values()}
+                        metric_values = (_player_metric_values(active_line) if active_line else {
+                            metric: (0 if period_availability.get(metric, {}).get('status')
+                                     in ('observed', 'not_applicable')
+                                     or (metric not in period_availability
+                                         and metric in PERIOD_ZERO_SAFE_METRICS) else None)
+                            for category in PLAYER_METRICS.values() for metric in category.values()})
                         for metric, value in metric_values.items():
-                            quarter_player_values[(key, period, metric)].append(value)
+                            if value is not None:
+                                quarter_player_values[(key, period, metric)].append(value)
                     for player_id, player in active.items():
                         if any(str(p.get('stable_player_id') or p.get('player_id') or 'unknown') == player_id
                                for p in roster_players):
@@ -581,7 +626,8 @@ def _analyze(path: Path):
                             'position': player.get('position') or '',
                         })
                         for metric, value in _player_metric_values(player).items():
-                            quarter_player_values[(key, period, metric)].append(value)
+                            if value is not None:
+                                quarter_player_values[(key, period, metric)].append(value)
             for drive in quarterly.get('drive_summaries') or []:
                 row = {'seed': seed, 'game_id': box.get('game_id'), **drive}
                 if not row.get('play_sequence_status') and row.get('start_period') == 'OT':
@@ -657,6 +703,12 @@ def _analyze(path: Path):
             period: period_play_stats_complete_games[period] for period in PERIODS
         },
         'quarter_team_stats': quarter_team_rows, 'quarter_player_stats': quarter_player_rows,
+        'statistical_availability': {
+            category: {metric: dict(sorted(Counter({status: count for (name, status), count in counts.items()
+                                                       if name == metric}).items()))
+                       for metric in sorted({name for name, _status in counts})}
+            for category, counts in sorted(availability_counts.items())
+        },
         'drive_summaries': drive_rows, 'drive_aggregate_summary': drive_aggregate_rows,
         'quarter_drive_summary': drive_period_rows,
     }

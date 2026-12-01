@@ -37,9 +37,16 @@ def game_record(home_points=24, away_points=17):
         'valid_full_game': True, 'complete_game': True, 'status': 'complete', 'points': {'A': home_points, 'B': away_points},
         'drives': [
             {'offense_team': 'A', 'terminal': 'touchdown', 'field_goal_made': None,
-             'plays': [{'state_before': {'yardline_100': 12}}]},
+             'plays': [{'event_type': 'pass_complete',
+                        'state_before': {'offense_team': 'A', 'defense_team': 'B', 'yardline_100': 12},
+                        'outcome': {'yards_gained': 10, 'touchdown': True, 'turnover': False},
+                        'participants': {'passer_id': 'GA1', 'receiver_id': 'GA2'}}]},
             {'offense_team': 'B', 'terminal': 'punt', 'field_goal_made': None,
-             'plays': [{'state_before': {'yardline_100': 40}}]},
+             'plays': [{'event_type': 'punt',
+                        'state_before': {'offense_team': 'B', 'defense_team': 'A', 'yardline_100': 40},
+                        'outcome': {'yards_gained': 0, 'touchdown': False, 'turnover': False,
+                                    'punt': True},
+                        'participants': {'punter_id': 'GB1'}}]},
         ],
         'stats': {
             'player_attribution': 'pre_event_selection',
@@ -67,6 +74,9 @@ def game_record(home_points=24, away_points=17):
                  'player_side': 'A', 'attribution': 'pre_event_selection',
                  'receiving': {'tgt': 1, 'rec': 1, 'yds': 10, 'td': 1}},
             ],
+            'statistical_availability': {'schema_version': 2,
+                'player': {'passing.att': {'status': 'observed', 'observed_plays': 1,
+                                            'eligible_plays': 1}}, 'team': {}},
         },
     }
 
@@ -112,6 +122,33 @@ class BoxscoreSerialization(unittest.TestCase):
         self.assertIs(indexed['GA1']['starter'], False)
         self.assertIs(indexed['GA4']['starter'], True)
 
+    def test_resolved_eligible_membership_extends_depth_chart_roster(self):
+        snapshot = copy.deepcopy(SNAPSHOT)
+        snapshot['roster_resolution'] = {
+            'home': {'players': [
+                {'gsis_id': 'GA1', 'name': 'Home QB', 'pos': 'QB', 'official_eligible': False},
+                {'gsis_id': 'GA6', 'name': 'Membership Only RB', 'pos': 'RB', 'official_eligible': True},
+                {'gsis_id': 'GA7', 'name': 'Reserve Only', 'pos': 'RB', 'official_eligible': False},
+            ]},
+            'away': {'players': []},
+        }
+        indexed = outputs._roster_index(snapshot)
+        self.assertFalse(indexed['GA1']['roster_eligible'])
+        self.assertTrue(indexed['GA6']['roster_eligible'])
+        self.assertEqual(indexed['GA6']['position'], 'RB')
+        self.assertEqual(indexed['GA6']['starter_basis'], 'resolved_roster_membership_only')
+        self.assertNotIn('GA7', indexed)
+
+    def test_boxscore_rejects_participant_assigned_to_opposing_team(self):
+        record = game_record()
+        record['stats']['player'][0]['player_team'] = 'BBB'
+        with self.assertRaisesRegex(ValueError, 'does not match frozen roster team AAA'):
+            outputs.build_boxscore(1, {'valid_full_game': True}, record, SNAPSHOT, PROFILE)
+        record = game_record()
+        record['stats']['player'][0]['player_side'] = 'B'
+        with self.assertRaisesRegex(ValueError, 'does not match frozen roster side A'):
+            outputs.build_boxscore(1, {'valid_full_game': True}, record, SNAPSHOT, PROFILE)
+
     def test_full_stack_record_is_versioned_reconciled_and_includes_rostered_zeros(self):
         outcome = {'seed': 1, 'status': 'complete', 'valid_full_game': True,
                    'complete_game': True, 'tied_at_regulation_end': False}
@@ -123,7 +160,15 @@ class BoxscoreSerialization(unittest.TestCase):
         self.assertEqual(box['evaluation_class'], 'retrospective_archive_reconstruction')
         self.assertFalse(box['prospective'])
         zero = next(player for player in box['players'] if player['stable_player_id'] == 'GA3')
-        self.assertEqual(zero['rushing'], {'att': 0, 'yds': 0, 'td': 0})
+        self.assertEqual({key: zero['rushing'][key] for key in ('att', 'yds', 'td')},
+                         {'att': 0, 'yds': 0, 'td': 0})
+        self.assertIsNone(zero['rushing']['yards_after_contact'])
+        self.assertEqual(box['statistical_availability']['schema_version'], 2)
+        self.assertEqual(box['statistical_availability']['player']['rushing.yards_after_contact']['status'],
+                         'unverified')
+        team = next(row for row in box['teams'] if row['side'] == 'A')['stats']
+        self.assertIsNone(team['defensive_sacks'])
+        self.assertIsNone(team['kick_blocks'])
         self.assertEqual(zero['receiving']['tgt'], 0)
         self.assertEqual(len(box['players']), 5)
         self.assertIn('quarter_by_quarter', box)
@@ -329,7 +374,10 @@ class DistributionAggregation(unittest.TestCase):
         self.assertEqual(qb['statistics']['passing.att']['sample_count'], 2)
         self.assertEqual(qb['statistics']['passing.att']['mean'], 1.0)
         rb = next(row for row in summary['players'] if row['stable_player_id'] == 'GA3')
-        self.assertEqual(rb['statistics']['rushing.att']['probability_zero'], 1.0)
+        self.assertEqual(rb['statistics']['rushing.att']['sample_count'], 0)
+        self.assertIsNone(rb['statistics']['rushing.att']['probability_zero'])
+        self.assertEqual(rb['statistics']['rushing.yards_after_contact']['sample_count'], 0)
+        self.assertEqual(summary['statistical_availability']['rushing.yards_after_contact']['unverified_games'], 2)
 
     def test_final_overtime_tie_is_aggregated_but_regulation_tie_is_not(self):
         regulation_tie = outputs.build_boxscore(

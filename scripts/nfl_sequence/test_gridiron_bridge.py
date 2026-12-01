@@ -22,8 +22,11 @@ def test_bundled_engine_integrity_without_git(tmp_path):
     source = engine / 'play.js'
     source.write_text('export const play = 1;\n')
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    package = tmp_path / 'package.json'
+    package.write_text('{"type":"module"}\n')
+    package_digest = hashlib.sha256(package.read_bytes()).hexdigest()
     manifest = {'schema': 'slc-gridiron-files-1', 'commit': bridge.ENGINE_COMMIT,
-                'files': {'engine/play.js': digest}}
+                'files': {'engine/play.js': digest, 'package.json': package_digest}}
     (tmp_path / 'slc-gridiron-manifest.json').write_text(json.dumps(manifest))
     assert bridge._check_engine(tmp_path) == bridge.ENGINE_COMMIT
     source.write_text('modified')

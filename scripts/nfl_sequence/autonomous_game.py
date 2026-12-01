@@ -19,6 +19,7 @@ import reducer
 import event_expansion_rules
 from event_expansion import EventExpansionSwitches
 import game_state
+import field_coordinates
 from execution_evidence import compact_live_execution
 import gridiron_bridge
 import participation_field
@@ -1260,7 +1261,7 @@ class AutonomousGameExecution:
             catch = caught.get('at') if caught else None
             if not isinstance(catch, dict) or not isinstance(catch.get('x'), (int, float)):
                 raise ValueError('gridiron_completion_location_missing')
-            air_yards = int(round((catch['x'] - los_x) * direction))
+            air_yards = math.floor((catch['x'] - los_x) * direction + 0.5)
             yac = yards - air_yards
         contract_yards = (0 if event == 'interception' and possession is not None
                           and possession.touchback else yards)
@@ -1364,8 +1365,10 @@ class AutonomousGameExecution:
         for index, pid in enumerate(participants['sacker_ids']):
             actor(f'sacker_{index}', pid, defense)
         # Preserve observed snap participants and interaction facts, not inferred outcomes.
-        roles = {pid: side for pid in call['offense']['lineup'].values()}
-        roles.update({pid: defense for pid in call['defense']['lineup'].values()})
+        offense_lineup = (call.get('offense') or {}).get('lineup') or {}
+        defense_lineup = (call.get('defense') or {}).get('lineup') or {}
+        roles = {pid: side for pid in offense_lineup.values()}
+        roles.update({pid: defense for pid in defense_lineup.values()})
         facts = []
         def stat(pid, category, key, value=1):
             if pid not in roles:
@@ -1397,20 +1400,46 @@ class AutonomousGameExecution:
         # Catch depth and post-catch gain use the same credited endpoint.
         if event == 'pass_complete' and receiver_event and not fumble:
             catch_spot = receiver_event.get('at') or {}
-            direction = call['offense'].get('direction')
-            los = call['situation'].get('yardline_100')
+            direction = (call.get('situation') or {}).get('offense_direction')
+            los = (call.get('situation') or {}).get('yardline_100')
             if direction in (-1, 1) and isinstance(los, (int, float)) and isinstance(catch_spot.get('x'), (int, float)):
-                participants['catch_depth_yards'] = (catch_spot['x'] - los) * direction
-        if event == 'run' and rusher and not fumble:
-            contacts = [e for e in events if e['type'] in ('tackle_attempt', 'broken_tackle')
+                participants['catch_depth_yards'] = field_coordinates.offense_relative_depth_from_x(
+                    catch_spot['x'], los, direction)
+        if event in ('run', 'fumble_lost') and rusher:
+            contacts = [e for e in events if e['type'] in ('tackle_contact', 'tackle_attempt', 'broken_tackle')
                         and e.get('carrier_id') == rusher]
-            direction = call['offense'].get('direction')
-            los = call['situation'].get('yardline_100')
+            direction = (call.get('situation') or {}).get('offense_direction')
+            los = (call.get('situation') or {}).get('yardline_100')
             if contacts and direction in (-1, 1) and isinstance(los, (int, float)):
                 spot = contacts[0].get('carrier_spot') or {}
                 if isinstance(spot.get('x'), (int, float)):
-                    participants['first_contact_depth_yards'] = (spot['x'] - los) * direction
+                    participants['first_contact_depth_yards'] = field_coordinates.offense_relative_depth_from_x(
+                        spot['x'], los, direction)
+            # A pinned contact-coordinate engine reports every physical contact
+            # candidate, including an empty set. Keep absence of contact distinct
+            # from an engine that did not record contact geometry.
+            contact_pins = {
+                gridiron_bridge.ENGINE_COMMIT,
+                gridiron_bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
+                gridiron_bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT,
+            }
+            contact_events = ([e for e in events if e.get('type') in
+                               ('tackle_contact', 'tackle_attempt', 'broken_tackle')]
+                              if isinstance(events, list) else [])
+            participants['contact_evidence_complete'] = (
+                getattr(getattr(self, 'session', None), 'commit', None) in contact_pins
+                and isinstance(events, list)
+                and all(isinstance(e.get('carrier_spot'), dict)
+                        and isinstance(e['carrier_spot'].get('x'), (int, float))
+                        and isinstance(e['carrier_spot'].get('y'), (int, float))
+                        for e in contact_events))
         participants['stat_facts'] = facts
+        participants['stat_facts_complete'] = (
+            getattr(getattr(self, 'session', None), 'commit', None) in {
+                gridiron_bridge.ENGINE_COMMIT,
+                gridiron_bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
+                gridiron_bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT,
+            } and isinstance(events, list) and len(roles) == 22)
         if fumble:
             fumbler_side = defense if event == 'interception' else side
             recovery_side = {'O': side, 'D': defense}.get(fumble.get('recovery_side'))
@@ -1859,6 +1888,12 @@ class AutonomousGameExecution:
             if kick_event['type'] == 'kick_blocked' and kick_event.get('blocker_id'):
                 special_stat(kick_event['blocker_id'], 'defense', 'kick_blocks')
         participants['stat_facts'] = stat_facts
+        participants['stat_facts_complete'] = (
+            getattr(getattr(self, 'session', None), 'commit', None) in {
+                gridiron_bridge.ENGINE_COMMIT,
+                gridiron_bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
+                gridiron_bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT,
+            } and isinstance(result.get('events'), list))
         execution = {'schema_version': result['schema_version'], 'call': call, 'result': result,
                      'timing': timing, 'rating_provenance': rating_provenance,
                      'ceg_event': asdict(event_record), 'viewer': 'gridiron_result.trajectory.frames'}
