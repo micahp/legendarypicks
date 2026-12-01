@@ -40,7 +40,7 @@ def test_observation_cutoff_aliases_and_title_only(tmp_path, monkeypatch):
     report = ing.list_observed(db, 'LA', '2026-11-20T12:00:00Z')
     assert report['team'] == 'LAR'
     assert report['player_status_verified'] is False and report['complete'] is False
-    assert len(report['articles']) == 2
+    assert len(report['articles']) == 3
     assert all(row['sitemap_url'] == URL and len(row['sitemap_sha256']) == 64 for row in report['articles'])
     assert 'Injury Report & Week 10' in [row['title'] for row in report['articles']]
     changed = PAGE.replace('Week 10', 'Corrected title')
@@ -80,14 +80,14 @@ def test_oracle_cli_reads_catalog_without_ingesting(tmp_path, monkeypatch, capsy
     result = json.loads(capsys.readouterr().out)
     assert result['team'] == 'LAR'
     assert result['player_status_verified'] is False
-    assert len(result['articles']) == 2
+    assert len(result['articles']) == 3
 
 
 def test_month_and_discovery_classification():
     page = PAGE + '<tr><td>2026-10-31</td><td><a href="/news/injury-report-old">Old injury report</a></td></tr>'
     rows, parsed, _, _ = ing.fetch_month(FakeFetch(page), BASE, '2026-11')
     assert parsed == 5 and len(rows) == 4
-    assert ing.classify(BASE + '/news/practice-squad-signing', 'Practice squad signing') == 'practice'
-    assert ing.classify(BASE + '/news/ir-move', 'Player on injured reserve') is None
+    assert ing.classify(BASE + '/news/practice-squad-signing', 'Practice squad signing') == 'transaction'
+    assert ing.classify(BASE + '/news/ir-move', 'Player on injured reserve') == 'transaction'
     with pytest.raises(ValueError):
         ing.fetch_month(FakeFetch(page), BASE, '2026-13')

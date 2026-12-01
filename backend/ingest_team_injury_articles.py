@@ -73,6 +73,9 @@ def classify(url, title):
 
     'injured reserve' on its own is not an injury report, so it is removed before the injury test."""
     text = (url.rsplit('/', 1)[-1] + ' ' + title).lower()
+    # Transaction titles are discovery evidence only, not roster events.
+    if re.search(r'\b(?:sign(?:s|ed|ing)?|waiv(?:e|es|ed)|releas(?:e|es|ed)|elevat(?:e|es|ed|ion)|activat(?:e|es|ed|ion)|roster moves|transactions|injured reserve|reserve/injured|reserve list)\b', title, re.I):
+        return 'transaction'
     if 'inactive' in text:
         return 'inactives'
     if 'injur' in text.replace('injured reserve', ''):
@@ -170,10 +173,19 @@ def list_observed(db, team, as_of):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--db', required=True, help='existing database; explicit collection writes only the discovery catalog')
-    ap.add_argument('--months', nargs='+', required=True, metavar='YYYY-MM')
+    ap.add_argument('--months', nargs='+', metavar='YYYY-MM')
+    ap.add_argument('--transaction-season', type=int, help='also capture official team transaction logs')
+    ap.add_argument('--teams', nargs='+', help='limit transaction-log collection to these teams')
     a = ap.parse_args(argv)
     fetch = paced_http.Fetcher(min_interval=1.0, host_budget=20, on_exhausted='refuse')
-    lines, failures = ingest(a.db, a.months, fetch)
+    if not a.months and not a.transaction_season:
+        ap.error('provide --months or --transaction-season')
+    lines, failures = ingest(a.db, a.months, fetch) if a.months else ([], [])
+    if a.transaction_season:
+        import official_team_transactions as transactions
+        added, errors = transactions.collect(a.db, TEAM_SITES, a.transaction_season, fetch, teams=a.teams)
+        lines.extend(added)
+        failures.extend(errors)
     print('\n'.join(lines))
     for failure in failures:
         print('FAILURE', failure, file=sys.stderr)
