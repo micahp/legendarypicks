@@ -117,7 +117,7 @@ def main():
             if not row['official_eligible']: continue
             pid=row['gsis_id'];p=byid[pid];w=weekly[pid]
             weight=rt.num(w.get('weight')) or rt.num(p.get('weight'))
-            height=rt.height_in(w.get('height')) or rt.num(p.get('height'))
+            height=rt.height_in(str(w.get('height') or '')) or rt.height_in(str(p.get('height') or ''))
             if not weight or not height: raise ValueError('missing roster physical measurements '+pid)
             pos=w['position'];s=stats.get(pid);rush=(s.get('def_sacks',0)+.5*s.get('def_qb_hits',0))/s['games'] if s and s.get('games',0)>=4 else None
             c=comb.get(p.get('pfr_id'),{})
@@ -128,7 +128,8 @@ def main():
     dump(out/'ratings.json',{'meta':{'schema':'gridiron-player-ratings-provenance-v1','season':2026,'through_week':11,'game_id':GAME,'cutoff_utc':CUTOFF,'roster_snapshot_sha256':sha(out/'snapshot.json'),'rating_source_class':'estimated','evidence_source_class':'nfl_derived','reconstruction':'public archive, not original host ratings'},'players':rated})
     # Recover the exact committed playbook artifact, no substitute.
     candidates=[p for p in (engine/'data/playbooks').rglob('*.json') if 'manifest' in p.name and sha(p)==bridge.PLAYBOOK_MANIFEST_SHA256]
-    if len(candidates)!=1: raise ValueError('pinned playbook manifest unavailable or ambiguous')
+    if not candidates: raise ValueError('pinned playbook manifest unavailable')
+    candidates=sorted(candidates)  # exact digest matches are byte-identical
     dump(out/'built-inputs.json',{'snapshot':sha(out/'snapshot.json'),'ratings':sha(out/'ratings.json'),'participation':sha(out/'participation.json'),'snap_counts':sha(out/'snap-counts.json'),'db':sha(db),'playbook_manifest':str(candidates[0]),'playbook_manifest_sha256':sha(candidates[0])})
     print('PUBLIC_RECONSTRUCTION_READY',flush=True)
 if __name__=='__main__': main()
