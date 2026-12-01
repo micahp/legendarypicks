@@ -32,6 +32,23 @@ class Command(unittest.TestCase):
         self.assertEqual(["--slc-v2", "--rng-protocol", "v2"], v2[-3:])   # model extras come last
 
 
+class BatchCommand(unittest.TestCase):
+    def test_one_command_per_model_carries_jobs_file_not_per_chunk_flags(self):
+        jobs = Path("/tmp/jobs.json")
+        v2 = fr.build_batch_command(CFG, CFG["models"][1], jobs)
+        self.assertEqual(["--jobs", str(jobs)], v2[v2.index("--jobs"):v2.index("--jobs") + 2])
+        self.assertNotIn("--snapshot-file", v2)
+        self.assertNotIn("--games", v2)
+        self.assertNotIn("--out", v2)
+        self.assertIn("--slc-v2", v2)
+        self.assertEqual(2, v2.count("--slc-blocker-fix"))
+
+    def test_chunk_controlled_flags_are_refused_in_the_batch_command_too(self):
+        bad = dict(CFG, shared_args=CFG["shared_args"] + ["--jobs=elsewhere.json"])
+        with self.assertRaises(ValueError):
+            fr.build_batch_command(bad, bad["models"][0], Path("/tmp/jobs.json"))
+
+
 class Plan(unittest.TestCase):
     def test_one_job_per_game_model_and_chunk_and_seeds_add_up(self):
         games = [((("2026-11-19", "20:15")), "g1", Path("a")), (("2026-11-22", "13:00"), "g2", Path("b")),
