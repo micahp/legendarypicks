@@ -1,5 +1,9 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## Throw-power research branch only
+
+Explicit `GRIDIRON_THROW_POWER=thp-v1` admits only clean Gridiron `028be57e06150fc14b31bbc2a8797853b055a206` with ordinary placement, preserves cutoff THP from the frozen rating file, records release evidence and runtime identity. `GRIDIRON_QB_ATTRIBUTES=qb-attributes-v1` is a separate optional experimental factor. No active engine repin or production configuration. Do not infer missing THP or override outcome gates.
+
 ## QB attribute research branch only — 2026-12-01
 
 Named QB decision attributes are a research-only opt-in via `GRIDIRON_QB_ATTRIBUTES=qb-attributes-v1` with the exact clean engine candidate `c72387e8bb0f7dd2878c53850f743d8695ac775f`. Ordinary `2e8b5a5c` is still default. No exact placement, registry fallback, production repin, score clipping, or promotion. See the dedicated handoff. Preserve all rejected original seeds and isolate return pursuit separately.

@@ -419,6 +419,7 @@ class AutonomousGameExecution:
         self.exact_legal_placement = bool(exact_legal_placement)
         self.research_play_policy = bool(research_play_policy)
         self.qb_attribute_experiment = gridiron_bridge.qb_attribute_experiment()
+        self.throw_power_experiment = gridiron_bridge.throw_power_experiment()
         if self.research_play_policy and not self.exact_legal_placement:
             raise ValueError('research_play_policy_requires_exact_placement')
         self.seed = int(seed)
@@ -479,6 +480,9 @@ class AutonomousGameExecution:
         if self.qb_attribute_experiment:
             self.event_manifest_sha256 = hashlib.sha256(
                 (self.event_manifest_sha256 + ':' + self.qb_attribute_experiment).encode()).hexdigest()
+        if self.throw_power_experiment:
+            self.event_manifest_sha256 = hashlib.sha256(
+                (self.event_manifest_sha256 + ':' + self.throw_power_experiment).encode()).hexdigest()
         self.play_index = 0
         self.last_generated_play = None
         self.last_failed_transition = None
@@ -538,6 +542,9 @@ class AutonomousGameExecution:
         return {**({'qb_attribute_experiment': self.qb_attribute_experiment,
                     'qb_attribute_registry_sha256': gridiron_bridge._sha(Path(self.engine_root) / 'engine/autonomous/qb-decision-attributes.js')}
                    if getattr(self, 'qb_attribute_experiment', None) else {}),
+                **({'throw_power_experiment': self.throw_power_experiment,
+                    'throw_power_solver_sha256': gridiron_bridge._sha(Path(self.engine_root) / 'engine/autonomous/qb-throw-power.js')}
+                   if getattr(self, 'throw_power_experiment', None) else {}),
                 'snapshot_sha256': self.snapshot['snapshot_sha256'],
                 'snapshot_verified': (self.snapshot.get('evaluation') or {}).get('verified') is True,
                 'roster_resolution_hash': self._actor_resolved_rosters['content_hash'],
@@ -551,7 +558,7 @@ class AutonomousGameExecution:
                 'gridiron_engine_commit': engine_commit, 'validated_call_types': checks,
                 'legal_placement_mode': 'exact' if self.exact_legal_placement else 'legacy_integer',
                 'research_play_policy': self.research_play_policy,
-                'research_mode': bool(self.allow_unverified_snapshot or self.exact_legal_placement or getattr(self, 'qb_attribute_experiment', None))}
+                'research_mode': bool(self.allow_unverified_snapshot or self.exact_legal_placement or getattr(self, 'qb_attribute_experiment', None) or getattr(self, 'throw_power_experiment', None))}
 
     def close(self):
         self.session.close()

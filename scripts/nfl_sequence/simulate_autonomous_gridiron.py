@@ -113,6 +113,9 @@ def runtime_provenance_block(args, reference, execution_args, verified_engine_co
     if gridiron_bridge.qb_attribute_experiment():
         inputs['qb_attribute_experiment'] = gridiron_bridge.QB_ATTRIBUTE_VERSION
         inputs['qb_attribute_registry_sha256'] = _sha(Path(args.engine_root) / 'engine/autonomous/qb-decision-attributes.js')
+    if gridiron_bridge.throw_power_experiment():
+        inputs['throw_power_experiment'] = gridiron_bridge.THROW_POWER_VERSION
+        inputs['throw_power_solver_sha256'] = _sha(Path(args.engine_root) / 'engine/autonomous/qb-throw-power.js')
     return runtime_provenance.provenance(runtime_provenance.preflight(),
                                          verified_engine_commit=verified_engine_commit,
                                          model_commits={'v1-complete': runtime_provenance.engine_commit(lp_root)},
@@ -142,7 +145,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         'game_id': snapshot['schedule']['game_id'],
         'as_of_utc': snapshot['as_of'],
         'seed': seed,
-        'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False) or gridiron_bridge.qb_attribute_experiment()) else 'verified_snapshot_game',
+        'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False) or gridiron_bridge.qb_attribute_experiment() or gridiron_bridge.throw_power_experiment()) else 'verified_snapshot_game',
         'inputs': {
             'snapshot_sha256': snapshot['snapshot_sha256'],
             'snapshot_file_sha256': _sha(args.snapshot),
@@ -205,7 +208,7 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
     manifest = {'schema': 'lp-autonomous-gridiron-batch-1',
                 'game_id': snapshot['schedule']['game_id'], 'snapshot_sha256': snapshot['snapshot_sha256'],
                 'snapshot_file_sha256': _sha(args.snapshot),
-                'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False) or gridiron_bridge.qb_attribute_experiment()) else 'verified_snapshot_batch',
+                'run_class': 'research' if (execution_args['allow_unverified_snapshot'] or execution_args.get('exact_legal_placement',False) or gridiron_bridge.qb_attribute_experiment() or gridiron_bridge.throw_power_experiment()) else 'verified_snapshot_batch',
                 'requested_games': args.games, 'seed_start': args.seed,
                 'seed_end_inclusive': args.seed + args.games - 1,
                 'attempted_games': 0, 'valid_full_games': 0, 'status': 'preflight',

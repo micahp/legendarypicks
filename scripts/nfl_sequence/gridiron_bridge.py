@@ -25,6 +25,15 @@ from scripts import nfl_team_codes
 ENGINE_COMMIT = '2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19'
 QB_ATTRIBUTE_RESEARCH_COMMIT = 'c72387e8bb0f7dd2878c53850f743d8695ac775f'
 QB_ATTRIBUTE_VERSION = 'qb-attributes-v1'
+THROW_POWER_RESEARCH_COMMIT = '028be57e06150fc14b31bbc2a8797853b055a206'
+THROW_POWER_VERSION = 'thp-v1'
+
+
+def throw_power_experiment():
+    mode = os.environ.get('GRIDIRON_THROW_POWER')
+    if mode is not None and mode != THROW_POWER_VERSION:
+        raise ValueError('gridiron_throw_power_experiment_unknown:' + mode)
+    return mode
 
 
 def qb_attribute_experiment():
@@ -112,6 +121,11 @@ CEG_CONTRACT_V3_SHA256 = '8654bd8322a1fab04642001e1030f3ec5a8f63582b2729b9f36552
 def _scrimmage_ratings(ratings, *, family, player_id, quarterback_id):
     """Pass only ratings accepted by the pinned scrimmage schema and concept."""
     supported = {name: value for name, value in ratings.items() if name in SCRIMMAGE_RATING_KEYS}
+    if family == 'pass' and player_id == quarterback_id and throw_power_experiment():
+        power = ratings.get('THP')
+        if type(power) is not int or not 1 <= power <= 99:
+            raise ValueError(f'gridiron_bridge_player_rating_missing:{player_id}:THP')
+        supported['THP'] = power
     if family == 'run' or player_id != quarterback_id:
         supported.pop('THA', None)
     if family == 'pass':
@@ -138,6 +152,8 @@ def _validate_player_ratings(player_id, role, ratings, family):
         required = [*COMMON_LIVE_RATINGS, 'PRC', 'PUR', 'TAK']
     else:
         raise ValueError(f'gridiron_bridge_player_role_missing:{player_id}:{role}')
+    if role == 'QB' and family == 'pass' and throw_power_experiment():
+        required.append('THP')
     for name in required:
         if type(ratings.get(name)) is not int or not 1 <= ratings[name] <= 99:
             raise ValueError(f'gridiron_bridge_player_rating_missing:{player_id}:{name}')
@@ -270,13 +286,15 @@ def _sha(path):
 
 def _check_engine(root, *, exact_legal_placement=False):
     qb_experiment = qb_attribute_experiment()
-    if qb_experiment and exact_legal_placement:
+    arm_experiment = throw_power_experiment()
+    if (qb_experiment or arm_experiment) and exact_legal_placement:
         raise ValueError('gridiron_qb_attributes_require_ordinary_placement')
-    expected_commit = (QB_ATTRIBUTE_RESEARCH_COMMIT if qb_experiment else
+    expected_commit = (THROW_POWER_RESEARCH_COMMIT if arm_experiment else
+                       QB_ATTRIBUTE_RESEARCH_COMMIT if qb_experiment else
                        EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT)
     root = Path(root)
     manifest_path = root / 'slc-gridiron-manifest.json'
-    if qb_experiment and not (root / '.git').exists():
+    if (qb_experiment or arm_experiment) and not (root / '.git').exists():
         raise ValueError('gridiron_qb_attributes_require_source_checkout')
     if manifest_path.is_file() and not (root / '.git').exists():
         manifest = json.loads(manifest_path.read_text())
@@ -650,6 +668,7 @@ class GridironSession:
             raise ValueError('gridiron_player_evaluation_mode_unsupported')
         self.player_evaluation_mode = player_evaluation_mode
         self.qb_attribute_experiment = qb_attribute_experiment()
+        self.throw_power_experiment = throw_power_experiment()
         self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement)
         self.proc = subprocess.Popen(['node', str(Path(engine_root) / 'engine/autonomous/slc-server.js')],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
@@ -702,6 +721,18 @@ class GridironSession:
                     or identity.get('quarterback_id') != call['offense']['lineup']['QB']
                     or identity.get('profile') not in ('reactive', 'progression', 'coverage_aware', 'anticipatory', 'field_general')):
                 raise ValueError('gridiron_qb_attribute_identity_missing_or_mismatch')
+        if getattr(self, 'throw_power_experiment', None) and call['offense']['call']['family'] == 'pass':
+            rating = call['player_profiles'][call['offense']['lineup']['QB']]['ratings']['THP']
+            limit = 18 + 9 * (rating - 1) / 98
+            for event in result.get('events', []):
+                if event.get('type') not in ('throw', 'throw_away'):
+                    continue
+                speed = event.get('release_speed_mps')
+                cap = event.get('release_speed_limit_mps')
+                if (event.get('throw_power_rating') != rating or type(speed) not in (int, float)
+                        or not math.isfinite(speed) or not 0 <= speed <= limit + 1e-8
+                        or type(cap) not in (int, float) or not math.isclose(cap, limit, abs_tol=1e-8)):
+                    raise ValueError('gridiron_throw_power_release_evidence_invalid')
         if mode is not None and result.get('diagnostics', {}).get('player_evaluation_mode') != mode:
             raise ValueError('gridiron_player_evaluation_mode_mismatch')
         return result, {'engine_commit': self.commit,
