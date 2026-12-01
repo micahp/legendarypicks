@@ -1,6 +1,8 @@
 """Reconstructed public archive replay; isolated research admission only."""
 import hashlib, json, os, subprocess, sys
 from pathlib import Path
+ROOT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(ROOT/'scripts/nfl_sequence'),str(ROOT),str(ROOT/'backend')]
 import gridiron_bridge as bridge
 import simulate_autonomous_gridiron as launcher
 
