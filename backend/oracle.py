@@ -433,6 +433,13 @@ def _nfl_sequence_modules():
 # (snap_update.apply). Week 12 runs used snap counts through week 11; Week 13 runs use through_week=12.
 # Kicker table: every official-current snapshot build writes kicker-table.json from depth charts and official
 # rosters (scripts/nfl_sequence/kicker_week.py). Week 12 used a table through week 11.
+# CEG player-opportunity model (schema ceg-opportunity-m3-v1), the input the players CEG model loads.
+# Builder: fit() in scripts/nfl_sequence/ceg_player_policy.py on research/slc-ceg-thanksgiving-2026-11-26
+# (uses ceg_opportunity.py). Usage: --pbp-dir <dir with play_by_play_<year>.parquet for 2022..season> --db <positions
+# database> --season S --week W --out FILE. It uses only plays before season S week W.
+# Week 13 model: nflverse play_by_play 2022-2026 (2026 through 2026-11-30), positions from picks.frozen.db, output
+# sha256 9bb7f474d4572718582ddb543025c90cd26e26f7268015d61ace56689f1d6bf0. The Week 12 file's input hashes do not
+# match current nflverse files, so the Week 12 model cannot be reproduced exactly from current publisher files.
 def build_snap_counts(raw_dir, players_csv, season, through_week):
     """The participation snap counts the SLC engine reads (--participation-snap-counts), for one season through one week.
 
