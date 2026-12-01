@@ -14,8 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 DB = Path('/root/legendarypicks/backend/data/picks.dev.db')
 OUTPUT = Path('/root/runs')
 API = 'http://127.0.0.1:8096/api/nfl/games?date='
-# The locked runtime (lp-python). Provenance is enforced before any capture; see main().
-CANONICAL_PYTHON = '/root/envs/lp-py312/bin/python'
 
 
 def utc(value):
@@ -43,7 +41,7 @@ def enforce_runtime():
     """Refuse to capture under any interpreter or package set other than the locked canonical runtime."""
     sys.path.insert(0, str(ROOT / 'scripts' / 'nfl_sequence'))
     import runtime_provenance
-    runtime_provenance.enforce(CANONICAL_PYTHON)
+    runtime_provenance.enforce()
 
 
 def main():
@@ -60,8 +58,9 @@ def main():
             body = response.read()
             age = response.headers.get('X-LP-Data-Age')
             source = response.headers.get('X-LP-Data-Source')
+        observed = datetime.now(timezone.utc)
         rows = json.loads(body)
-        if not isinstance(rows, list) or source == 'unavailable':
+        if not isinstance(rows, list) or not source or source == 'unavailable':
             raise ValueError('SCOREBOARD_UNAVAILABLE')
         for game in rows:
             if game.get('state') != 'pre' or game.get('completed') or game.get('date_precision') == 'day':
@@ -73,9 +72,9 @@ def main():
             minutes = (kickoff - now).total_seconds() / 60
             if not (90 <= minutes <= 7 * 24 * 60 if args.slate else 85 <= minutes <= 92):
                 continue
-            if age is not None and float(age) > 900:
+            if age is None or not 0 <= float(age) <= 900:
                 raise ValueError('SCOREBOARD_STALE:' + str(age))
-            games[str(game['game_id'])] = (game, kickoff, url, source, age)
+            games[str(game['game_id'])] = (game, kickoff, url, source, age, observed)
     if not games:
         print('NO_SNAPSHOT_CUTOFF_DUE', flush=True)
         return 0
@@ -83,7 +82,7 @@ def main():
     import nfl_team_codes
     groups = {}
     with sqlite3.connect(DB.resolve().as_uri() + '?mode=ro', uri=True) as conn:
-        for event_id, (event, kickoff, url, source, age) in games.items():
+        for event_id, (event, kickoff, url, source, age, observed) in games.items():
             rows = conn.execute('SELECT game_id, season, week, away_team, home_team FROM nfl_schedule '
                                 'WHERE CAST(espn AS TEXT)=? OR game_id=?', (event_id, event_id)).fetchall()
             if len(rows) != 1:
@@ -96,7 +95,7 @@ def main():
             folder = OUTPUT / f'week-{week:02d}' / 'snapshots' / 'automatic' / group
             if has_ready(folder, game_id):
                 continue
-            groups.setdefault((season, week, folder), []).append((game_id, kickoff, url, source, age, event))
+            groups.setdefault((season, week, folder), []).append((game_id, kickoff, url, source, age, event, observed))
     for (season, week, folder), entries in groups.items():
         folder.mkdir(parents=True, exist_ok=True)
         if len(list(folder.glob('attempt-*'))) >= 3:
@@ -104,10 +103,10 @@ def main():
         attempt = folder / now.strftime('attempt-%Y%m%dT%H%M%S%fZ')
         attempt.mkdir()
         evidence = [{'game_id': game_id, 'url': url, 'source': source, 'age_seconds': age,
-                     'observed_utc': now.isoformat(), 'event': event}
-                    for game_id, _, url, source, age, event in entries]
+                     'observed_utc': observed.isoformat(), 'event': event}
+                    for game_id, _, url, source, age, event, observed in entries]
         (attempt / 'scoreboard-evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
-        cmd = [CANONICAL_PYTHON, str(ROOT / 'scripts/nfl_sequence/build_current_snapshots.py'), '--db', str(DB),
+        cmd = [sys.executable, str(ROOT / 'scripts/nfl_sequence/build_current_snapshots.py'), '--db', str(DB),
                '--season', str(season), '--week', str(week), '--out', str(attempt), '--games']
         cmd.extend(row[0] for row in entries)
         env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
