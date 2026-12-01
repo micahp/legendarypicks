@@ -36,6 +36,10 @@ The [handbook](README.md) is the maintained entry point. The following responsib
 4. Keep transient notes out of the repository root. Before relocating or archiving material, verify links, active instructions, machine consumers and reproducibility dependencies; preserve required evidence and report anything not verified.
 5. Check that a reader starting from the handbook or AGENTS.md can find the new or revised documentation and its sources. For documentation-only changes, verify links, changed paths and factual claims; do not imply runtime tests or deployment.
 
+## Diagram visual style — owner decision (2026-11-30)
+
+Text-based SVGs and architecture diagrams must use a flat, light presentation: a single white or neutral canvas, dark text, muted secondary text, generous whitespace, simple neutral arrows, and thin dividers only where necessary. Do not wrap every heading, stage, task or list in a colored rectangle, nested card, gradient or decorative panel. Use typography and alignment for hierarchy. A thin unfilled outline is acceptable only when it communicates a real boundary or comparison; semantic status colors and football field/trajectory geometry are allowed where they carry information. No dark dashboard styling for text-based documentation SVGs. Preserve all labels, caveats, accessible title/description and links when restyling. Render and inspect before claiming visual verification. The [projection error attribution diagram](architecture/diagrams/projection-error-attribution.svg) is the reference style.
+
 ## Guardrail
 
 Do not reorganize the repository just to achieve a visually tidy taxonomy. The objective is reliable discovery and preservation of knowledge with minimal duplication. Apply Diátaxis incrementally to actual reader needs. Change this policy only with an explicit, recorded decision explaining why; retain the original reference and historical rationale.
