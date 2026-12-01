@@ -36,6 +36,7 @@ from batch_launch_gate import run_stage, require_report
 import pregame_snapshot
 import roster_preflight
 from scripts import nfl_team_codes
+import matchup_inputs
 from prop_identity import validated_priced_qbs
 
 
@@ -331,6 +332,11 @@ def main(argv=None):
             raise ValueError(f"SNAPSHOT_CHANGED_DURING_PREFLIGHT: {path}")
         streak = streak_file_for(path, game)
         check_streak_file(streak, snap, game)
+        for model in cfg["models"]:
+            extra = model.get("extra_args", [])
+            for flag, value in zip(extra, extra[1:]):
+                if flag == "--participation-snap-counts":
+                    matchup_inputs.assert_snap_counts_match(value, snap)
         cfg["snapshot_pins"][path] = {"file_sha256": file_hash, "snapshot_sha256": snap["snapshot_sha256"],
                                       "streak_file": str(streak), "streak_file_sha256": sha256(streak)}
     manifest = {"status": "preflight", "started_at_utc": now(), "config": a.config,
