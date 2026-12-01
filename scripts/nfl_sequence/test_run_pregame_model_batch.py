@@ -61,6 +61,7 @@ def main(argv):
     ap.add_argument("--games", type=int, default=1)
     ap.add_argument("--seed-start", type=int, default=1)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--playcall-streak-file")
     run_batch(ap.parse_args(argv))
 '''
 
@@ -75,11 +76,15 @@ class ForkDriver(unittest.TestCase):
         self.db.write_text("valid")
         self.snap = self.root / "snap.json"
         self.snap.write_text("{}")
+        self.streak = self.root / "fixture.streak.json"
+        self.streak.write_text("{}")
         self.cfg = {"out_dir": str(self.root / "output"), "db": str(self.db),
                     "models": [{"name": "fixture", "commit": "commit"}],
                     "shared_args": [], "blocker_fixes": [],
                     "snapshot_pins": {str(self.snap): {"snapshot_sha256": "snap",
-                                                      "file_sha256": fr.sha256(self.snap)}}}
+                                                      "file_sha256": fr.sha256(self.snap),
+                                                      "streak_file": str(self.streak),
+                                                      "streak_file_sha256": fr.sha256(self.streak)}}}
         _, runtime = fr.runtime_paths(self.cfg, self.cfg["models"][0])
         scripts = runtime / "scripts" / "nfl_sequence"
         scripts.mkdir(parents=True)
