@@ -15,6 +15,10 @@ Standalone SVGs have explicit viewBox dimensions, box widths and label positions
 
 Use Mermaid for control flow and state transitions; preserve meaningful wording, wrap long labels with explicit line breaks, and split overly wide diagrams. Prefer SVG if the geometry or node width must be exact. Use an opaque neutral background, readable labels, accessible title/description and relative image links. Review desktop and narrow rendered widths; no claim of renderer verification without inspecting the rendered output. Keep schematic geometry distinct from actual traces and measured units.
 
+## Diagram visual style — owner decision (2026-11-30)
+
+Text-based SVGs and architecture diagrams must use a flat, light presentation: a single white or neutral canvas, dark text, muted secondary text, generous whitespace, simple neutral arrows, and thin dividers only where necessary. Do not wrap every heading, stage, task or list in a colored rectangle, nested card, gradient or decorative panel. Use typography and alignment for hierarchy. A thin unfilled outline is acceptable only when it communicates a real boundary or comparison; semantic status colors and football field/trajectory geometry are allowed where they carry information. No dark dashboard styling for text-based documentation SVGs. Preserve all labels, caveats, accessible title/description and links when restyling. Render and inspect before claiming visual verification. The [projection error attribution diagram](projection-error-attribution.svg) is the reference style.
+
 ## Fantasy projection research
 
 - [Projection pipeline](fantasy-projection-pipeline.svg) — provider methodology and opportunity-first forecasting.
