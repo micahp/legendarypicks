@@ -38,3 +38,19 @@ Per-seed points (home / away): frozen 3 / 27 and 31 / 37; simplified 19 / 13 and
 - v2 support-aware and soft-conditioning: not run. Requested to run with the streak file on. The engine rejected streak-on runs for simplified (current_streak_context layer conflict). The same conflict is expected for these two.
 - v2 flavors are not yet on a shared streak setting. Frozen is on, simplified is off.
 - Week 12 opportunity model cannot be reproduced exactly from current nflverse files.
+
+## Streak file on versus off (v2 flavors)
+
+Test setup: the same snapshot and inputs. For streak on, the current-streak layer is enabled and the per-game streak file is passed. For streak off, the layer is disabled and no streak file is passed. Two seeds each. A direct test of whether the streak file helps or hurts needs far more seeds.
+
+| Flavor | Streak | Home mean | Away mean | Margin mean | Status |
+|---|---|---|---|---|---|
+| frozen | on | 17.0 | 32.0 | -15.0 | complete |
+| simplified | off | 19.5 | 23.5 | -4.0 | complete |
+| simplified | on | 23.0 | 34.5 | -11.5 | complete |
+| support-aware | on | 24.5 | 30.5 | -6.0 | complete |
+| support-aware | off | | | | not run |
+| soft-conditioning | on | 8.0 | 31.5 | -23.5 | complete |
+| soft-conditioning | off | | | | not run |
+
+Simplified with the streak on gives a larger away margin than with the streak off. Two seeds cannot show that the streak file makes results worse.
