@@ -1,0 +1,23 @@
+name: Autonomous scoring quality
+on:
+  push:
+    branches: [v1-complete]
+    paths:
+      - 'scripts/nfl_sequence/score_quality.py'
+      - 'scripts/nfl_sequence/test_score_quality*.py'
+      - 'scripts/nfl_sequence/inspect_score_regression.py'
+      - 'scripts/nfl_sequence/simulate_autonomous_gridiron.py'
+      - '.github/workflows/autonomous-scoring-quality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  score-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.13'
+      - run: python -m unittest discover -s scripts/nfl_sequence -p 'test_score_quality.py' -v
+      - run: python -m unittest discover -s scripts/nfl_sequence -p 'test_score_quality_integration.py' -v

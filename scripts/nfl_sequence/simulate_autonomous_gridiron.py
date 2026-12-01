@@ -86,7 +86,10 @@ def preflight(args, snapshot, reference, execution_args):
 
 def accepted_game(payload, *, allow_unverified_snapshot=False):
     summary = payload['summary']
-    return (not payload.get('validation_error')
+    # A saved status alone cannot certify a score; recompute from the record.
+    quality = score_quality.evaluate(payload.get('record') or {}, payload.get('score_reference'))
+    return (quality == payload.get('score_quality')
+            and not payload.get('validation_error')
             and (payload.get('score_quality') or {}).get('status') == 'passed'
             and not payload.get('score_quality_error')
             and summary.get('valid_full_game') is True
