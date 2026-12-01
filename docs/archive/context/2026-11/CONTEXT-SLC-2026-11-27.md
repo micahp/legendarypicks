@@ -2,6 +2,8 @@
 
 [Week index](../SLC-CONTEXT-2026-11-25-TO-2026-12-01.md)
 
+![Development context for November 27](../diagrams/nov27-context.svg)
+
 ## Context and decisions
 
 Recovered branch histories, roster diagnostics, shared-input CI and portable memory work were consolidated. V1.6 load memory remained large; reuse of loaded references and removal of rebuildable caches were pursued. Smoke-first batch acceptance and model-specific preflight became binding; preserve every failed seed rather than replace it. The DEN–PIT family report and per-seed player-box evidence were published. The V1 Complete adapter corrected interception-return touchdown geometry, field direction and retained-fumble transitions; CEG player-aware research was consolidated separately.

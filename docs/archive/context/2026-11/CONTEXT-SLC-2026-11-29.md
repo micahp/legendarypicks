@@ -2,6 +2,8 @@
 
 [Week index](../SLC-CONTEXT-2026-11-25-TO-2026-12-01.md)
 
+![Development context for November 29](../diagrams/nov29-context.svg)
+
 ## Context and decisions
 
 Owner direction: use NFL and older Madden distributions as references, not enforced targets. Distinguish game-winner predictions, player-prop predictions, and believable gameplay. V1 Complete advanced an isolated exact-placement research reference and reconciled rating identities against cutoff evidence. Week 12 family runs began; later reports recorded 973 valid attempts and 27 blocked on the ten-matchup V1 Complete slate. Do not backdate those November 30 results as completed November 29 evidence.

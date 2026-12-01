@@ -2,6 +2,8 @@
 
 [Week index](../SLC-CONTEXT-2026-11-25-TO-2026-12-01.md)
 
+![Development context for November 26](../diagrams/nov26-context.svg)
+
 ## Context and decisions
 
 Canonical model cards and the modeling handbook clarified that V1.6 is an alternative, V2 adds participation/substitution and CEG generates football events, whereas V1 Complete uses autonomous physics. Week 12 snapshots and portable execution work progressed. CEG's player-aware branch connected eligible participation and opportunity attribution, then checked feasibility and stable lineup order. Thanksgiving replay work addressed fumble statistics, free-kick scoring, valid-game versus snapshot verification, resolved eligible rosters, blocked kicks and live engine pins. Thread evidence showed excessively sparse V2 conditioning support and extreme V1 Complete passing defects; these were not forecast-ready.

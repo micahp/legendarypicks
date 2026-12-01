@@ -2,6 +2,8 @@
 
 [Week index](../SLC-CONTEXT-2026-11-25-TO-2026-12-01.md)
 
+![Development context for November 30](../diagrams/nov30-context.svg)
+
 ## Context and decisions
 
 V1 Complete grading reports f35af486/ecbb3f3a/1cdd7f39 recorded the five- then ten-matchup results, 973 valid games, 27 blocked, and comparative player props. Participation provenance remained unresolved. The Python 3.12 runtime, one-load family runner, portable checks and per-game streak/snap-count input assertions were consolidated; avoid interpreting an environment migration as improved predictions. Snapshot membership carry-forward and Oracle cutoff work reduced dependence on live roster calls. Legal replay repairs cleared 10/10 targeted exact games and 27 archived plays, but TEN–JAX exact games scored 338–365 points for one team. Extended box-score recomputation and availability metadata were added. Independent opportunity-based fantasy projections were introduced on their own research branch, with Week 11 actual grading. CEG player-aware/frozen smoke evidence was partial.

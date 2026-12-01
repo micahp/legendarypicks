@@ -2,6 +2,8 @@
 
 [Week index](../SLC-CONTEXT-2026-11-25-TO-2026-12-01.md)
 
+![Development context for November 25](../diagrams/nov25-context.svg)
+
 ## Context and decisions
 
 The SLC statistical family continued to distinguish V1.5 current-season weighting, the V1.6 alternative, and V2 conditional/opportunity modeling. Portable V2 profiles and filter-order identity were added. Pre-transition support/concentration measurements were introduced instead of treating a tiny historical cell as reliable. The autonomous V1 Complete route connected typed live special-team and penalty outcomes to LP's lifecycle and corrected clock, fumble and return geometry.
