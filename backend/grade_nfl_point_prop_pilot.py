@@ -5,14 +5,16 @@ forecasts, one residual per player-game. Compare on identical strictly pregame
 two-sided sportsbook quotes with explicit settled over outcomes. Restrict
 Opportunity forecasts to p_available=1 (do not equate availability with
 participation). ESPN is selected as a coherent game-level run at or before the
-Opportunity cutoff. This is a shared uncertainty sanity check, not a fitted
-provider-specific distribution or a prospective forecast.
+Opportunity cutoff. The market price is the latest two-sided quote at or before
+the same Opportunity cutoff. This is a shared uncertainty sanity check, not a
+fitted provider-specific distribution or a prospective forecast.
 """
 import argparse
 from collections import Counter, defaultdict
 import json
 import math
 from pathlib import Path
+import random
 import sqlite3
 
 import grade_nfl_prop_probabilities as prop
@@ -86,6 +88,45 @@ def score(rows):
             for name in rows[0]["probabilities"]}
 
 
+def paired_intervals(rows, base, draws=5000, seed=20261201):
+    """Mean Brier difference (model minus base) with two cluster bootstraps.
+
+    Game clusters and player-game clusters are both reported. Neither replaces the other:
+    player-game clusters are the honest unit when one player-game has several book quotes.
+    Each bootstrap resamples clusters with replacement and takes the ratio of summed
+    differences to summed quotes, so the point estimate matches the mean over quotes.
+    """
+    rng = random.Random(seed)
+    clusterings = {"game": lambda r: r["game_id"],
+                   "player_game": lambda r: (r["game_id"], r["player_id"])}
+    out = {}
+    for name in rows[0]["probabilities"]:
+        if name == base:
+            continue
+        diffs = [((r["probabilities"][name] - r["over"]) ** 2 - (r["probabilities"][base] - r["over"]) ** 2, r)
+                 for r in rows]
+        entry = {"mean_brier_difference": sum(d for d, _ in diffs) / len(diffs), "draws": draws}
+        for label, key_fn in clusterings.items():
+            groups = defaultdict(lambda: [0.0, 0])
+            for d, r in diffs:
+                g = groups[key_fn(r)]
+                g[0] += d
+                g[1] += 1
+            keys = sorted(groups)
+            stats = []
+            for _ in range(draws):
+                total, count = 0.0, 0
+                for k in (rng.choice(keys) for _ in keys):
+                    total += groups[k][0]
+                    count += groups[k][1]
+                stats.append(total / count)
+            stats.sort()
+            entry["ci95_%s_clustered" % label] = [stats[int(0.025 * draws)], stats[int(0.975 * draws) - 1]]
+            entry["clusters_%s" % label] = len(keys)
+        out[name] = entry
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--db", required=True)
@@ -125,7 +166,7 @@ def main():
                 if (gid, pid) in actuals:
                     raise ValueError("duplicate receiving actual")
                 actuals[gid, pid] = value
-        items, quote_skips = prop.collect(con, a.season, pregame_only=True)
+        items, quote_skips = prop.collect(con, a.season, pregame_only=True, cutoffs=cuts)
         projector = prop.Projector(hist)
         excluded = Counter()
         train_errors, train_platt, train_pgs = {}, [], set()
@@ -198,7 +239,8 @@ def main():
                   "quote_skips_all_markets": quote_skips, "excluded": dict(excluded),
                   "espn_runs": espn_evidence, "forecast_cutoffs": {g: t.isoformat() for g, t in cuts.items()},
                   "quotes": len(rows), "player_games": len({(r["game_id"], r["player_id"]) for r in rows}),
-                  "games": len({r["game_id"] for r in rows}), "brier": score(rows), "rows": rows}
+                  "games": len({r["game_id"] for r in rows}), "brier": score(rows),
+                  "paired_vs_market": paired_intervals(rows, "market"), "rows": rows}
         with open(a.out, "x") as f:
             json.dump(result, f, indent=2, sort_keys=True, allow_nan=False)
         print(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=2))

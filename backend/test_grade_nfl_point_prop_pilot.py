@@ -28,6 +28,31 @@ class PilotTests(unittest.TestCase):
         self.assertAlmostEqual(pilot.score(rows)["model"], .04)
         self.assertEqual(pilot.score(rows)["coin"], .25)
 
+    def test_paired_intervals_report_both_clusterings(self):
+        rows = [
+            {"game_id": "g1", "player_id": 1, "over": 1, "probabilities": {"market": .5, "model": .9}},
+            {"game_id": "g1", "player_id": 1, "over": 1, "probabilities": {"market": .5, "model": .9}},
+            {"game_id": "g1", "player_id": 2, "over": 0, "probabilities": {"market": .5, "model": .5}},
+            {"game_id": "g2", "player_id": 3, "over": 0, "probabilities": {"market": .5, "model": .2}},
+        ]
+        m = pilot.paired_intervals(rows, "market", draws=400)["model"]
+        # per quote: (.9-1)^2-(.5-1)^2, twice; (.5-0)^2-(.5-0)^2; (.2-0)^2-(.5-0)^2
+        self.assertAlmostEqual(m["mean_brier_difference"], (-.24 - .24 + 0 - .21) / 4)
+        self.assertEqual((m["clusters_game"], m["clusters_player_game"]), (2, 3))
+        for key in ("ci95_game_clustered", "ci95_player_game_clustered"):
+            lo, hi = m[key]
+            self.assertLessEqual(lo, hi)
+            self.assertGreaterEqual(lo, -.24 - 1e-9)
+            self.assertLessEqual(hi, 0 + 1e-9)
+
+    def test_paired_intervals_identical_model_is_zero(self):
+        rows = [{"game_id": "g1", "player_id": 1, "over": 1, "probabilities": {"market": .3, "model": .3}},
+                {"game_id": "g2", "player_id": 2, "over": 0, "probabilities": {"market": .6, "model": .6}}]
+        m = pilot.paired_intervals(rows, "market", draws=100)["model"]
+        self.assertEqual(m["mean_brier_difference"], 0)
+        self.assertEqual(m["ci95_game_clustered"], [0, 0])
+        self.assertEqual(m["ci95_player_game_clustered"], [0, 0])
+
     def test_run_cutoff_and_duplicate(self):
         gid = "2026_09_A_B"
         kickoff = dt.datetime.fromisoformat("2026-11-08T18:00:00+00:00")
