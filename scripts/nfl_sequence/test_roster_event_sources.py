@@ -4,6 +4,9 @@ Both snapshot builders call roster_event_sources.attach_roster_evidence. The par
 builder on the same news database and the same cutoff, and checks the roster it resolves matches the shared step.
 """
 import copy
+import csv
+import hashlib
+import json
 import sqlite3
 import sys
 import tempfile
@@ -197,6 +200,101 @@ class BuilderParity(unittest.TestCase):
         self.assertEqual(view(shared), view(built))
         self.assertEqual('ELEVATED', kicker(rp.resolve(built))['membership'])
         self.assertEqual(built['roster_resolution']['content_hash'], rp.resolve(built)['content_hash'])
+
+
+class DirectCapturedSnapshot(unittest.TestCase):
+    def setUp(self):
+        import pandas as pd
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.db = root / 'fixture.sqlite'
+        self.schedule_csv = root / 'games.csv'
+        self.scoreboard = root / 'scoreboard-evidence.json'
+        self.depth = root / 'depth.parquet'
+        self.weekly = root / 'weekly.parquet'
+        self.row = {'game_id': '2026_11_ARI_KC', 'season': 2026, 'week': 11, 'game_type': 'REG',
+                    'gameday': '2026-11-22', 'gametime': '13:00', 'away_team': 'ARI', 'home_team': 'KC', 'espn': '123'}
+        with self.schedule_csv.open('w', newline='') as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(self.row))
+            writer.writeheader()
+            writer.writerow(self.row)
+        self.record = {'game_id': self.row['game_id'], 'url': 'https://example.test/scoreboard',
+                       'source': 'fixture', 'age_seconds': 10, 'observed_utc': CUTOFF,
+                       'event': {'game_id': '123', 'state': 'pre', 'completed': False, 'status': 'scheduled',
+                                 'date': '2026-11-22T18:00:00Z', 'away': {'abbrev': 'ARI'},
+                                 'home': {'abbrev': 'KC'}}}
+        self.scoreboard.write_text(json.dumps([self.record]))
+        base = dev_kicker_snapshot({BECK: 'Out'})
+        players = [p for roster in base['rosters'].values() for p in roster['players']]
+        pd.DataFrame([dict(p, dt=p['snapshot_at']) for p in players]).to_parquet(self.depth, index=False)
+        pd.DataFrame([{'team': p['team'], 'week': 11, 'gsis_id': p['gsis_id'],
+                       'full_name': p['player_name'], 'position': p['pos_abb'],
+                       'status': 'DEV' if p['gsis_id'] == KICKER else 'ACT',
+                       'status_description_abbr': None} for p in players]).to_parquet(self.weekly, index=False)
+        with sqlite3.connect(self.db) as con:
+            con.executescript('''
+                CREATE TABLE nfl_schedule (game_id TEXT, season INTEGER, week INTEGER, game_type TEXT,
+                    gameday TEXT, gametime TEXT, away_team TEXT, home_team TEXT, espn TEXT);
+                CREATE TABLE players (id INTEGER, nfl_gsis_id TEXT, team TEXT);
+                CREATE TABLE nfl_player_news_updates (update_id INTEGER, player_id INTEGER, team TEXT,
+                    match TEXT, headline TEXT, notes TEXT, published_utc TEXT, first_seen_utc TEXT);
+                CREATE TABLE prop_games (id INTEGER, league TEXT, away TEXT, home TEXT, espn_event_id TEXT, date TEXT);
+                CREATE TABLE props (game_id INTEGER, player_id INTEGER, market TEXT, captured_at TEXT);
+            ''')
+            con.execute('INSERT INTO nfl_schedule VALUES (?,?,?,?,?,?,?,?,?)', tuple(self.row.values()))
+            con.executemany('INSERT INTO players VALUES (?,?,?)',
+                            [(i, p['gsis_id'], p['team']) for i, p in enumerate(players, 1)])
+            con.execute("INSERT INTO nfl_player_news_updates SELECT 10,id,'ARI','crosswalk','Elevated for Week 11',"
+                        "'Elevated from the practice squad','2026-11-22T16:00:00Z','2026-11-22T16:00:05Z' "
+                        "FROM players WHERE nfl_gsis_id=?", (KICKER,))
+            con.execute("INSERT INTO prop_games VALUES (1,'nfl','ARI','KC','123','2026-11-22')")
+            con.execute("INSERT INTO props SELECT 1,id,'passing_yards',? FROM players WHERE nfl_gsis_id IN (?,?)",
+                        (CUTOFF, JOHNSON, '00-0033873'))
+        self.injury = base['rosters']['away']['injury_report']
+        self.args = dict(weekly_roster=self.weekly, weekly_roster_available_at=CUTOFF,
+                         injury_report=self.injury, injury_available_at=CUTOFF, depth_parquet=self.depth,
+                         depth_available_at=CUTOFF, schedule_csv=self.schedule_csv, schedule_available_at=CUTOFF,
+                         scoreboard_evidence=self.scoreboard)
+
+    def test_direct_build_loads_and_satisfies_family_snapshot_input_checks(self):
+        from prop_identity import validated_priced_qbs
+        with patch.object(oracle, 'scoreboard_kickoff', side_effect=AssertionError('live scoreboard used')):
+            snap = oracle.build_snapshot(self.db, self.row['game_id'], CUTOFF, **self.args)
+        self.assertIs(snap['evaluation']['verified'], True)
+        self.assertEqual(hashlib.sha256(self.schedule_csv.read_bytes()).hexdigest(),
+                         snap['schedule']['capture_provenance']['sha256'])
+        self.assertEqual(hashlib.sha256(self.scoreboard.read_bytes()).hexdigest(),
+                         snap['schedule']['scoreboard_capture']['sha256'])
+        path = self.db.parent / 'snapshot.json'
+        path.write_text(json.dumps(snap))
+        loaded = pregame_snapshot.load_frozen_snapshot(path)
+        checks, resolved = rp.check(loaded, validated_priced_qbs(loaded))
+        self.assertEqual([], rp.failed(checks + [rp.exclusions_applied(loaded, resolved)]))
+        self.assertEqual(loaded['roster_resolution']['content_hash'], resolved['content_hash'])
+        self.assertEqual('ELEVATED', kicker(resolved)['membership'])
+
+    def test_late_scoreboard_capture_is_refused(self):
+        self.record['observed_utc'] = '2026-11-22T16:30:01Z'
+        self.scoreboard.write_text(json.dumps([self.record]))
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_SOURCE_AFTER_CUTOFF: scoreboard'):
+            oracle.build_snapshot(self.db, self.row['game_id'], CUTOFF, **self.args)
+
+    def test_late_schedule_capture_is_refused(self):
+        self.args['schedule_available_at'] = '2026-11-22T16:30:01Z'
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_SOURCE_AFTER_CUTOFF: schedule'):
+            oracle.build_snapshot(self.db, self.row['game_id'], CUTOFF, **self.args)
+
+    def test_mismatched_scoreboard_kickoff_is_refused(self):
+        self.record['event']['date'] = '2026-11-22T18:05:00Z'
+        self.scoreboard.write_text(json.dumps([self.record]))
+        with self.assertRaisesRegex(ValueError, 'SCOREBOARD_CAPTURE_KICKOFF_MISMATCH'):
+            oracle.build_snapshot(self.db, self.row['game_id'], CUTOFF, **self.args)
+
+    def test_missing_capture_is_refused(self):
+        del self.args['scoreboard_evidence']
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_VERIFIED_CAPTURE_INPUTS_REQUIRED'):
+            oracle.build_snapshot(self.db, self.row['game_id'], CUTOFF, **self.args)
 
 
 if __name__ == '__main__':
