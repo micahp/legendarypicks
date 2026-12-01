@@ -279,7 +279,9 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
         if seed_diagnostics:
             row["execution_diagnostics"] = seed_diagnostics
         if args.with_player_lines:
-            detail = {"seed": seed, "players": (record.get("stats") or {}).get("player", [])}
+            stats = record.get("stats") or {}
+            detail = {"seed": seed, "players": stats.get("player", []),
+                      "statistical_availability": stats.get("statistical_availability") or {}}
     except Exception as exc:
         # Table-access attempts are packaging defects, not per-seed model failures.
         if "PORTABLE_RUNTIME_SOURCE_" in str(exc):

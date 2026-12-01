@@ -74,7 +74,10 @@ class PortableRuntime(unittest.TestCase):
                 "    if seed == 53: raise ValueError('injected seed failure')\n"
                 "    return {'status': 'complete', 'blocker': None, 'valid_full_game': True,\n"
                 "            'complete_game': True, 'regulation_end_reached': True,\n"
-                "            'points': {'A': 10, 'B': 7}, 'stats': {'player': []},\n"
+                "            'points': {'A': 10, 'B': 7}, 'stats': {'player': [],\n"
+                "                      'statistical_availability': {'schema': 'lp-slc-statistical-availability-1',\n"
+                "                                                  'player': {'defense.tackles': {'status': 'unavailable'}},\n"
+                "                                                  'team': {}}},\n"
                 "            'drives': [], 'kickoffs': [], 'boundaries': [], 'ledger': [],\n"
                 "            'overtime': {'regulation_points': {'A': 7, 'B': 7}}, 'tied': False}\n"
                 "def validate_game(record):\n    return None\n"
@@ -168,6 +171,9 @@ class PortableRuntime(unittest.TestCase):
             self.assertEqual(report["simulation"]["valid_full_games"], 2)
             self.assertEqual([row["seed"] for row in rows], [51, 52])
             self.assertEqual(rows[0]["record"]["points"], {"A": 10, "B": 7})
+            self.assertEqual(report["player_boxscores_by_seed"][0]["statistical_availability"],
+                             {"schema": "lp-slc-statistical-availability-1",
+                              "player": {"defense.tackles": {"status": "unavailable"}}, "team": {}})
             from run_portable_batch import validate_attempts
             self.assertEqual(validate_attempts(root / "attempts.jsonl", report)[1], "PASS")
             verified = {**runtime_snapshot, "evaluation": {"verified": True}}
