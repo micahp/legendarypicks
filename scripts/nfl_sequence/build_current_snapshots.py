@@ -366,23 +366,30 @@ def attach_espn_membership(snapshot, captures, cutoff):
     return snapshot
 
 
-def write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury):
+KICKER_BASE_SHA256 = '0c0e1fc4ea73b125acadfae1262cbf6181f1348e567c5f01ad4e73771a22c852'
+KICKER_BASE_DEFAULT = Path(__file__).resolve().parent / 'data' / 'kicker-table-through-week12.json'
+
+
+def write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury, cutoff):
     """Extend the base kicker table with the rows for the games built, from the depth chart, the games file, the
     official club rosters captured in this run, and the injury report. Refuses when any team has no row."""
     import kicker_week
     if args.membership_source != 'official-current':
         raise SystemExit('KICKER_TABLE_REQUIRES_OFFICIAL_CURRENT_ROSTERS')
-    base_path = Path(args.kicker_base_table)
+    base_path = Path(args.kicker_base_table or KICKER_BASE_DEFAULT)
+    if file_sha256(base_path) != KICKER_BASE_SHA256:
+        raise SystemExit(f'KICKER_BASE_TABLE_CHANGED: {base_path}')
     base = json.loads(base_path.read_text())
     kickoffs = kicker_week.load_games(games_path, args.season, wanted)
     eligible = {}
     for club, capture in captures.items():
         eligible[nfl_team_codes.to_nflverse(club)] = {
             p['gsis_id']: p['status'] for p in capture['players']
-            if p['position'] == 'K' and p['status'] in kicker_week.ELIGIBLE}
+            if p['position'] == 'K' and p['status'] in kicker_week.ELIGIBLE_STATUSES}
     out = {p['gsis_id'] for p in injury['players'] if p['report_status'] == 'Out'}
-    rows = kicker_week.assign(kickoffs, kicker_week.load_depth_kickers(depth_path), eligible, out)
+    rows = kicker_week.assign(cutoff, kickoffs, kicker_week.load_depth_kickers(depth_path), eligible, out)
     table, new = kicker_week.extend_table(base, args.season, args.week, rows)
+    table['rows_detail'] = rows
     table['built_for_snapshot'] = {
         'game_ids': list(wanted), 'season': args.season, 'week': args.week, 'rows': len(new),
         'base_table': str(base_path), 'base_table_sha256': file_sha256(base_path),
@@ -407,7 +414,7 @@ def main(argv=None):
     ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed', 'official-current'), default=DEFAULT_MEMBERSHIP_SOURCE,
                     help='nflverse default; official-current direct club roster candidate; espn reference; reconstructed offline candidate')
     ap.add_argument('--kicker-base-table', type=Path,
-                    help='kicker table to extend with this week\'s rows for the games built (official-current only)')
+                    help='kicker table to extend (default: the versioned copy in data/); official-current only')
     ap.add_argument('--roster-baseline-manifest', type=Path, help='prior nflverse build manifest for reconstructed membership')
     ap.add_argument('--transaction-source', choices=('reconciled', 'league', 'official', 'espn'), default='reconciled',
                     help='reconstructed membership: reconcile stored official league/team logs; standalone controls remain available')
@@ -496,8 +503,9 @@ def main(argv=None):
     injury, unmatched = oracle.rotowire_injury_report(args.db, now)
     newest_news = max(p['published_utc'] for p in injury['players'])
     memory_marker('injury_report', started)
-    if args.kicker_base_table:
-        write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury)
+    if args.membership_source == 'official-current':
+        # Every official-current build writes its kicker rows. The table is never left behind the games it builds.
+        write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury, now)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
         row = schedule[game_id][0][1]

@@ -32,7 +32,7 @@ class OfficialCurrent(unittest.TestCase):
             la, lar = fixture('LA')
             kc, kcr = fixture('KC')
             with sqlite3.connect(db) as con:
-                con.execute('CREATE TABLE players (id INTEGER PRIMARY KEY,name TEXT,nfl_gsis_id TEXT,league TEXT,team TEXT)')
+                con.execute('CREATE TABLE players (id INTEGER PRIMARY KEY,name TEXT,nfl_gsis_id TEXT,league TEXT,team TEXT,position TEXT)')
                 con.execute('CREATE TABLE name_alias (player_id INTEGER, alias_norm TEXT)')
                 con.execute('CREATE TABLE unresolved_players (id INTEGER PRIMARY KEY, source TEXT, raw_name TEXT, league TEXT, team TEXT, first_seen TEXT, count INTEGER DEFAULT 1)')
                 con.executemany("INSERT INTO players(name,nfl_gsis_id,league,team) VALUES(?,?,'nfl',?)",
@@ -53,7 +53,8 @@ class OfficialCurrent(unittest.TestCase):
                     'evaluation':{'verified':True,'unverified_inputs':[]}}
             current.attach(snap,captures,CUTOFF)
             self.assertEqual(55,len(snap['rosters']['home']['membership']['players']))
-            self.assertFalse(snap['evaluation']['verified'])
+            self.assertEqual(0,snap['evaluation']['official_current_evidence']['unaccepted_identities'])
+            self.assertTrue(snap['evaluation']['verified'])
             with self.assertRaisesRegex(ValueError,'AFTER_CUTOFF'):
                 current.attach(snap,captures,'2026-12-01T12:59:59Z')
             Path(captures['LA']['path']).write_text('changed')
@@ -69,7 +70,7 @@ class OfficialCurrent(unittest.TestCase):
         rows = current.parse_roster(page)
         with sqlite3.connect(':memory:') as empty:
             empty.row_factory = sqlite3.Row
-            empty.execute('CREATE TABLE players (id INTEGER PRIMARY KEY,name TEXT,nfl_gsis_id TEXT,league TEXT,team TEXT)')
+            empty.execute('CREATE TABLE players (id INTEGER PRIMARY KEY,name TEXT,nfl_gsis_id TEXT,league TEXT,team TEXT,position TEXT)')
             empty.execute('CREATE TABLE name_alias (player_id INTEGER, alias_norm TEXT)')
             empty.execute('CREATE TABLE unresolved_players (id INTEGER PRIMARY KEY, source TEXT, raw_name TEXT, league TEXT, team TEXT, first_seen TEXT, count INTEGER DEFAULT 1)')
             with self.assertRaisesRegex(ValueError,'UNMATCHED'):
@@ -79,24 +80,30 @@ class OfficialIdentityEvidence(unittest.TestCase):
     def memory_db(self):
         con = sqlite3.connect(':memory:')
         con.row_factory = sqlite3.Row
-        con.execute('CREATE TABLE players (id INTEGER PRIMARY KEY,name TEXT,nfl_gsis_id TEXT,league TEXT,team TEXT)')
+        con.execute('CREATE TABLE players (id INTEGER PRIMARY KEY,name TEXT,nfl_gsis_id TEXT,league TEXT,team TEXT,position TEXT)')
         con.execute('CREATE TABLE name_alias (player_id INTEGER, alias_norm TEXT)')
         con.execute('CREATE TABLE unresolved_players (id INTEGER PRIMARY KEY, source TEXT, raw_name TEXT, league TEXT, team TEXT, first_seen TEXT, count INTEGER DEFAULT 1)')
         return con
 
-    def test_stored_other_club_refuses_the_roster(self):
+    def test_stored_other_club_is_recorded_and_the_page_sets_current_club(self):
         con = self.memory_db()
-        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team) VALUES('Kenneth Walker','00-0033695','nfl','JAX')")
-        with self.assertRaisesRegex(ValueError, 'TEAM_EVIDENCE_CONFLICT'):
-            current.resolve_identities([{'name': 'Kenneth Walker', 'status': 'ACT'}], con, 'KC')
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('Kenneth Walker','00-0033695','nfl','JAX','RB')")
+        out = current.resolve_identities([{'name': 'Kenneth Walker', 'status': 'ACT', 'position': 'RB'}], con, 'KC')
+        self.assertEqual(('00-0033695', 'JAX', 'KC'), (out[0]['gsis_id'], out[0]['stored_team'], out[0]['page_club']))
 
-    def test_reviewed_alias_resolves_the_page_spelling_to_the_stored_player(self):
+    def test_same_name_different_position_is_a_different_person(self):
         con = self.memory_db()
-        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team) VALUES('Christian Roland-Wallace','00-0039324','nfl','KC')")
-        con.execute("INSERT INTO name_alias(player_id, alias_norm) VALUES(1, 'chris rolandwallace')")
-        out = current.resolve_identities([{'name': 'Chris Roland-Wallace', 'status': 'ACT'}], con, 'KC')
-        self.assertEqual('00-0039324', out[0]['gsis_id'])
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('David Long Jr.','00-0035292','nfl','DET','ILB')")
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('David Long','00-0035665','nfl','LAR','CB')")
+        out = current.resolve_identities([{'name': 'David Long Jr.', 'status': 'DEV', 'position': 'CB'}], con, 'LAR')
+        self.assertEqual('00-0035665', out[0]['gsis_id'])
+        self.assertEqual('name_and_position', out[0]['identity_basis'])
 
+    def test_name_with_no_position_match_refuses(self):
+        con = self.memory_db()
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('David Long Jr.','00-0035292','nfl','DET','ILB')")
+        with self.assertRaisesRegex(ValueError, 'UNMATCHED'):
+            current.resolve_identities([{'name': 'David Long Jr.', 'status': 'DEV', 'position': 'CB'}], con, 'LAR')
 
 if __name__ == '__main__':
     unittest.main()

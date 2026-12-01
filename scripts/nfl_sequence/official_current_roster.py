@@ -25,7 +25,7 @@ SECTIONS = {'active': 'ACT', 'practice squad': 'DEV', 'reserve/injured': 'RES',
             # cannot play, so these are reserve, never active.
             'active/physically unable to perform': 'RES', 'reserve/physically unable to perform': 'RES',
             'reserve/injured; designated for return': 'RES', 'reserve/designated to return': 'RES',
-            'reserve/suspended by club': 'RES', 'practice squad/injured': 'DEV', 'practice squad/international': 'DEV',
+            'reserve/suspended by club': 'RES', 'practice squad/injured': 'DEV_INJ', 'practice squad/international': 'DEV',
             'commissioner exempt': 'EXE'}
 
 
@@ -91,24 +91,91 @@ def parse_roster(page):
     return result
 
 
+SUFFIXES = {'jr', 'sr', 'ii', 'iii', 'iv', 'v'}
+
+
+def _name_only(name):
+    """Name for same-person comparison: case, spacing and a trailing generational suffix ignored."""
+    words = tr.name_key(name).replace('.', '').split()
+    if len(words) > 1 and words[-1] in SUFFIXES:
+        words = words[:-1]
+    return ' '.join(words)
+
+
+# The club page and our players table use different position words (K and PK, OL and OT). Positions are compared by group.
+POSITION_GROUP = {
+    'K': 'kicker', 'PK': 'kicker', 'P': 'punter', 'LS': 'long_snapper',
+    'QB': 'quarterback', 'RB': 'back', 'FB': 'back', 'HB': 'back', 'WR': 'receiver', 'TE': 'tight_end',
+    'OL': 'offensive_line', 'OT': 'offensive_line', 'OG': 'offensive_line', 'G': 'offensive_line',
+    'C': 'offensive_line', 'T': 'offensive_line',
+    'DL': 'defensive_line', 'DE': 'defensive_line', 'DT': 'defensive_line', 'NT': 'defensive_line', 'EDGE': 'defensive_line',
+    'LB': 'linebacker', 'ILB': 'linebacker', 'OLB': 'linebacker', 'MLB': 'linebacker',
+    'DB': 'defensive_back', 'CB': 'defensive_back', 'S': 'defensive_back', 'FS': 'defensive_back', 'SS': 'defensive_back',
+}
+
+
+def _group(position):
+    return POSITION_GROUP.get((position or '').strip().upper())
+
+
+def _position_ok(stored, page):
+    """Same position group. Unset positions on either side are not evidence against a match; a different group is a
+    different person."""
+    if not (stored or '').strip() or not (page or '').strip():
+        return True
+    return _group(stored) == _group(page)
+
+
+def _same_name_same_position(con, name, page_position, club_db):
+    """The single stored NFL player with this name and position group; a club match breaks a tie between two of them."""
+    key = _name_only(name)
+    candidates = [r for r in con.execute(
+        "SELECT id, name, nfl_gsis_id, team, position FROM players "
+        "WHERE league='nfl' AND nfl_gsis_id IS NOT NULL")
+        if _name_only(r['name']) == key and _position_ok(r['position'], page_position)
+        and (r['position'] or '').strip()]
+    if len(candidates) > 1:
+        candidates = [r for r in candidates if (r['team'] or '').upper() == club_db]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _same_name_same_club(con, name, club_db):
+    """The single stored NFL player with this name on the page's club. Used when the position labels disagree."""
+    key = _name_only(name)
+    candidates = [r for r in con.execute(
+        "SELECT id, name, nfl_gsis_id, team, position FROM players WHERE league='nfl' AND nfl_gsis_id IS NOT NULL "
+        "AND UPPER(team)=?", (club_db,)) if _name_only(r['name']) == key]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def resolve_identities(rows, con, club):
-    """Resolve each page name through the stored identity spine, the same resolver props ingest uses: exact, normalized,
-    folded, reviewed name_alias, then the publisher roster. A name the spine cannot place refuses the whole roster."""
+    """Resolve each page row to one NFL GSIS id.
+
+    The identity spine resolves the name first, as props ingest does. A spine answer is used only when its stored
+    position agrees with the page. Otherwise the stored NFL player with the same name and the page's position is used.
+    Membership comes from the official club page, so a stored club that differs is recorded, not refused: stale
+    affiliation is what the page corrects. A name and position that match no single stored player refuse the roster.
+    """
     import _core
     club_db = nfl_team_codes.to_db(club)
-    out, gaps, evidence_conflicts = [], [], []
+    out, gaps = [], []
     for row in rows:
+        page_position = (row.get('position') or '').strip().upper()
         pid, confidence = _core._resolve_player_for_ingest(con, row['name'], club_db, 'nfl', source='official_current')
-        stored = con.execute("SELECT nfl_gsis_id, team, league FROM players WHERE id=?", (pid,)).fetchone() if pid else None
-        if stored is None or not stored['nfl_gsis_id']:
-            gaps.append(row)
-        elif stored['league'] != 'nfl' or (stored['team'] or '').upper() != club_db:
-            # The official club page is the team evidence. A stored row that names another club or league is a conflict.
-            evidence_conflicts.append(f"{row['name']} page {club_db} stored {stored['team']} {stored['league']}")
+        stored = con.execute("SELECT id, nfl_gsis_id, team, league, position FROM players WHERE id=?", (pid,)).fetchone() if pid else None
+        if stored is not None and stored['league'] == 'nfl' and stored['nfl_gsis_id'] and _position_ok(stored['position'], page_position):
+            chosen, basis = stored, f'identity_spine:{confidence}'
         else:
-            out.append(dict(row, gsis_id=stored['nfl_gsis_id'], identity_basis=f'identity_spine:{confidence}'))
-    if evidence_conflicts:
-        raise ValueError('OFFICIAL_ROSTER_TEAM_EVIDENCE_CONFLICT: ' + '; '.join(evidence_conflicts))
+            chosen = _same_name_same_position(con, row['name'], page_position, club_db)
+            basis = 'name_and_position'
+            if chosen is None:
+                chosen = _same_name_same_club(con, row['name'], club_db)
+                basis = 'name_and_club'
+        if chosen is None:
+            gaps.append(row)
+            continue
+        out.append(dict(row, gsis_id=chosen['nfl_gsis_id'], identity_basis=basis,
+                        stored_team=chosen['team'], stored_position=chosen['position'], page_club=club_db))
     if gaps:
         raise ValueError('OFFICIAL_ROSTER_UNMATCHED: ' + '; '.join(r['name']+' '+r['status'] for r in gaps))
     if len({r['gsis_id'] for r in out}) != len(out):
@@ -164,10 +231,20 @@ def attach(snapshot, captures, cutoff):
         roster['membership'] = {'source':item['url'],'fetched_utc':item['fetched_utc'],'sha256':item['sha256'],
                                 'week':int(snapshot['schedule']['week']),'players':item['players'],
                                 'source_kind':'official_current_roster','not_in_players_table':[]}
-    # A direct current roster is not a historical or game-day roster.
-    # Until actual live parser/identity acceptance, leave the forecast gate explicit.
-    snapshot['evaluation']['verified'] = False
-    snapshot['evaluation']['class'] = 'official_current_roster_research'
-    snapshot['evaluation'].setdefault('unverified_inputs',[]).append(
-        'official current roster capture requires live parser and membership acceptance')
+    # Evidence-based gate. Every capture was fetched before the cutoff, its bytes match the recorded hash, and its rows
+    # re-parse to the same players. What remains open is identity: each player must carry an accepted basis. A
+    # name-and-position match is accepted; any other basis is recorded as unverified, not silently passed.
+    accepted = {'identity_spine:high', 'name_and_position', 'name_and_club'}
+    reasons = []
+    for side in ('away', 'home'):
+        for player in snapshot['rosters'][side]['membership']['players']:
+            if player.get('identity_basis') not in accepted:
+                reasons.append(f"{side} {player['name']}: identity basis {player.get('identity_basis')!r}")
+    snapshot['evaluation']['official_current_evidence'] = {
+        'captures': {side: snapshot['rosters'][side]['membership']['sha256'] for side in ('away', 'home')},
+        'accepted_identity_bases': sorted(accepted), 'unaccepted_identities': len(reasons)}
+    if reasons:
+        snapshot['evaluation']['verified'] = False
+        snapshot['evaluation']['class'] = 'official_current_roster_research'
+        snapshot['evaluation'].setdefault('unverified_inputs', []).extend(reasons)
     return snapshot

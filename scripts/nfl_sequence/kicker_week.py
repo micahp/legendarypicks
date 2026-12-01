@@ -1,11 +1,17 @@
 """Kicker rows for the teams of one game, built at snapshot time so the kicker table cannot lag the games it serves.
 
-The rule, per team and kickoff. An active kicker always comes before a practice-squad kicker.
-  1. The latest place-kicker depth chart published before kickoff. It must be no more than 7 days old.
+Every decision is made as of the snapshot cutoff, never kickoff. A depth chart published after the cutoff is not used.
+
+The rule, per team:
+  1. The latest place-kicker depth chart published at or before the cutoff. It must be no more than 7 days old at the
+     cutoff, and the game must not have started yet.
   2. The first kicker in depth order who is ACT on the club's official roster and not listed Out.
   3. Otherwise the single ACT kicker on that roster and not listed Out.
-  4. Otherwise the single DEV (practice-squad, elevated for the game) kicker not listed Out.
+  4. Otherwise the single DEV (practice-squad) kicker not listed Out. This is a PROJECTED elevation: nothing in the
+     snapshot confirms that he will be elevated, so the row says so.
   5. Otherwise refuse. A team with no row is never guessed.
+
+Injured practice-squad players carry status DEV_INJ on the roster. They are never a kicker candidate.
 
 Team codes here are nflverse codes (LA, WAS). The caller converts club roster keys with scripts.nfl_team_codes.
 """
@@ -14,7 +20,10 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 DEPTH_MAX_AGE = timedelta(days=7)
-ELIGIBLE = ('ACT', 'DEV')  # roster statuses that can be a kicker at all; ACT always comes first
+ELIGIBLE_STATUSES = ('ACT', 'DEV')  # DEV_INJ is excluded on purpose
+BASIS_DEPTH = 'depth_chart'
+BASIS_SINGLE_ACT = 'single_act_kicker'
+BASIS_PROJECTED_ELEVATION = 'projected_practice_squad_elevation'
 
 
 class KickerRowError(ValueError):
@@ -58,52 +67,67 @@ def load_depth_kickers(path):
             for i in range(len(table['dt'])) if table['pos_abb'][i] == 'PK' and table['gsis_id'][i]]
 
 
-def assign(kickoffs, depth, eligible, out):
-    """Rows [season-less (team, gsis_id, basis)] for the teams in `kickoffs`.
+def assign(cutoff, kickoffs, depth, eligible, out):
+    """One row per team in `kickoffs`: {team, gsis_id, basis, evidence}. Refuses, listing every team it cannot place.
 
-    kickoffs: {team: kickoff UTC}. depth: rows from load_depth_kickers. eligible: {team: {gsis_id: roster status}} with
-    only ACT and DEV kickers. out: set of gsis_ids listed Out on the injury report.
+    cutoff: the snapshot's as-of time (UTC). kickoffs: {team: kickoff UTC}. depth: rows from load_depth_kickers.
+    eligible: {team: {gsis_id: roster status}} from the official club roster captured for this snapshot.
+    out: set of gsis_ids listed Out on the injury report as of the cutoff.
     """
+    cutoff = cutoff.astimezone(timezone.utc)
     rows, refused = [], []
     for team, kickoff in sorted(kickoffs.items()):
-        before = [d for d in depth if d[1] == team and d[0] <= kickoff]
-        roster = eligible.get(team, {})
-        if not before:
-            refused.append(f'{team}: no place-kicker depth chart published before kickoff')
+        if kickoff <= cutoff:
+            refused.append(f'{team}: kickoff {kickoff.isoformat()} is not after the cutoff')
             continue
-        latest = max(d[0] for d in before)
-        if kickoff - latest > DEPTH_MAX_AGE:
-            refused.append(f'{team}: depth chart {latest.isoformat()} is more than 7 days before kickoff')
+        known = [d for d in depth if d[1] == team and d[0] <= cutoff]
+        roster = eligible.get(team, {})
+        if not known:
+            refused.append(f'{team}: no place-kicker depth chart published at or before the cutoff')
+            continue
+        latest = max(d[0] for d in known)
+        if cutoff - latest > DEPTH_MAX_AGE:
+            refused.append(f'{team}: latest depth chart {latest.isoformat()} is more than 7 days before the cutoff')
             continue
         ranked = sorted((rank, gsis) for published, t, rank, gsis in depth if t == team and published == latest)
-        pick = next((gsis for _rank, gsis in ranked if roster.get(gsis) == 'ACT' and gsis not in out), None)
-        basis = 'depth_chart'
+        pick = next((gsis for _rank, gsis in ranked
+                     if roster.get(gsis) == 'ACT' and gsis not in out), None)
+        basis = BASIS_DEPTH
         if pick is None:
-            active = [gsis for gsis, status in roster.items() if status == 'ACT' and gsis not in out]
-            practice = [gsis for gsis, status in roster.items() if status == 'DEV' and gsis not in out]
+            active = [g for g, status in roster.items() if status == 'ACT' and g not in out]
+            practice = [g for g, status in roster.items() if status == 'DEV' and g not in out]
             if len(active) == 1:
-                pick, basis = active[0], 'single_act_kicker'
+                pick, basis = active[0], BASIS_SINGLE_ACT
             elif not active and len(practice) == 1:
-                pick, basis = practice[0], 'elevated_practice_squad_kicker'
+                pick, basis = practice[0], BASIS_PROJECTED_ELEVATION
             else:
                 refused.append(f'{team}: {len(active)} ACT and {len(practice)} practice-squad kickers, none resolvable')
                 continue
-        rows.append((team, pick, basis))
+        depth_rank = next((rank for rank, gsis in ranked if gsis == pick), None)
+        rows.append({
+            'team': team, 'gsis_id': pick, 'basis': basis,
+            'evidence': {
+                'cutoff_utc': cutoff.isoformat(), 'kickoff_utc': kickoff.isoformat(),
+                'depth_published_utc': latest.isoformat(), 'depth_rank': depth_rank,
+                'roster_status': roster.get(pick), 'listed_out': pick in out,
+                'elevation_confirmed': False if basis == BASIS_PROJECTED_ELEVATION else None,
+            },
+        })
     if refused:
         raise KickerRowError('KICKER_ROWS_REFUSED: ' + '; '.join(refused))
     return rows
 
 
 def extend_table(base, season, week, rows):
-    """A copy of the kicker table with this week's team rows added. Refuses if any row already exists."""
+    """A copy of the kicker table with this week's team rows added. Refuses if a row for the team and week exists."""
     existing = {(r[1], r[2]) for r in base['assignments'] if r[0] == season}
     new = []
-    for team, gsis, _basis in rows:
-        if (week, team) in existing:
-            raise KickerRowError(f'KICKER_ROW_ALREADY_PINNED: {season} week {week} {team}')
-        new.append([season, week, team, gsis])
+    for row in rows:
+        if (week, row['team']) in existing:
+            raise KickerRowError(f"KICKER_ROW_ALREADY_PINNED: {season} week {week} {row['team']}")
+        new.append([season, week, row['team'], row['gsis_id']])
     table = dict(base)
     table['assignments'] = sorted(base['assignments'] + new)
-    table['assigned_without_history'] = sorted(set(base['assigned_without_history'])
-                                               | {gsis for _t, gsis, _b in rows if gsis not in base['kickers']})
+    table['assigned_without_history'] = sorted(
+        set(base['assigned_without_history']) | {r['gsis_id'] for r in rows if r['gsis_id'] not in base['kickers']})
     return table, new
