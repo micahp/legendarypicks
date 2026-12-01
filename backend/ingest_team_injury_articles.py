@@ -192,8 +192,9 @@ def main(argv=None):
         failures.extend(errors)
     if a.league_transactions_since:
         import official_league_transactions as league
+        league_fetch = paced_http.Fetcher(min_interval=1.0, host_budget=80, on_exhausted='refuse', headers=league.REQUEST_HEADERS)
         try:
-            lines.append(str(league.collect(a.db, a.league_transactions_since, a.league_transactions_through, fetch)))
+            lines.append(str(league.collect(a.db, a.league_transactions_since, a.league_transactions_through, league_fetch)))
         except Exception as exc:
             failures.append(f'league transactions: {exc}')
     print('\n'.join(lines))

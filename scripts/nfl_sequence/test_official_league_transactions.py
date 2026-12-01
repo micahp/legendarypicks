@@ -169,6 +169,14 @@ class LeagueComparison(unittest.TestCase):
         with sqlite3.connect(self.db) as con:
             self.assertEqual(0,con.execute('SELECT count(*) FROM official_league_transaction_batches').fetchone()[0])
 
+    def test_next_cursor_is_percent_encoded(self):
+        url = league.BASE + 'signings/2026/11'
+        href = '/transactions/league/signings/2026/11?after=AAAH6gAAAAsAAAAZAAAAAAAOqdg='
+        self.assertEqual(league.next_target(url, href),
+                         'https://www.nfl.com/transactions/league/signings/2026/11?after=AAAH6gAAAAsAAAAZAAAAAAAOqdg%3D')
+        with self.assertRaises(ValueError):
+            league.next_target(url, '/transactions/league/signings/2026/11')
+
     def test_trade_and_unknown_label(self):
         row = {'from':'KC','to':'LAR','transaction':'Traded'}
         self.assertEqual(['trade_away'],replay.league_actions(row,'KC'))

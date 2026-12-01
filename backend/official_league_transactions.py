@@ -12,12 +12,15 @@ import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timezone
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit, parse_qs
+from urllib.parse import urljoin, urlsplit, parse_qs, parse_qsl, urlencode
 
 from official_team_transactions import SCHEMA, TableRows
 
 CATEGORIES = ('trades', 'signings', 'reserve-list', 'waivers', 'terminations', 'other')
 BASE = 'https://www.nfl.com/transactions/league/'
+# Without an Accept header nfl.com ignores the page cursor and returns page one again (checked 2026-12-01).
+REQUEST_HEADERS = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+                   'Accept': 'text/html,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9'}
 HEADER = ['from', 'to', 'date', 'name', 'position', 'transaction']
 NICKNAMES = dict(zip(
     'Cardinals Falcons Ravens Bills Panthers Bears Bengals Browns Cowboys Broncos Lions Packers Texans Colts Jaguars Chiefs Rams Chargers Raiders Dolphins Vikings Patriots Saints Giants Jets Eagles Steelers Seahawks 49ers Buccaneers Titans Commanders'.split(),
@@ -68,6 +71,16 @@ def team_code(value):
     raise ValueError(f'unknown NFL transaction team: {value!r}')
 
 
+def next_target(url, href):
+    """The next-page URL with its cursor percent-encoded. A raw '=' in the cursor makes the site return page one again."""
+    target = urljoin(url, href)
+    p, current = urlsplit(target), urlsplit(url)
+    query = urlencode(parse_qsl(p.query, keep_blank_values=True))
+    if (p.scheme, p.netloc, p.path) != (current.scheme, current.netloc, current.path) or not parse_qs(query).get('after'):
+        raise ValueError('invalid NFL transaction next-page link')
+    return p._replace(query=query).geturl()
+
+
 def parse_page(page, category, month, url):
     parser = LeaguePage()
     parser.feed(page)
@@ -97,11 +110,7 @@ def parse_page(page, category, month, url):
     for href, label in parser.links:
         if label.casefold() != 'next page':
             continue
-        target = urljoin(url, href)
-        p, current = urlsplit(target), urlsplit(url)
-        if (p.scheme, p.netloc, p.path) != (current.scheme, current.netloc, current.path) or not parse_qs(p.query).get('after'):
-            raise ValueError('invalid NFL transaction next-page link')
-        candidates.add(target)
+        candidates.add(next_target(url, href))
     if len(candidates) > 1 or (empty and (result or candidates)):
         raise ValueError('ambiguous NFL transaction page')
     return result, next(iter(candidates), None)
