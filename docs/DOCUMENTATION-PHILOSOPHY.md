@@ -38,7 +38,7 @@ The [handbook](README.md) is the maintained entry point. The following responsib
 
 ## Diagram visual style — owner decision (2026-11-30)
 
-Text-based SVGs and architecture diagrams must use a flat, light presentation: a single white or neutral canvas, dark text, muted secondary text, generous whitespace, simple neutral arrows, and thin dividers only where necessary. Do not wrap every heading, stage, task or list in a colored rectangle, nested card, gradient or decorative panel. Use typography and alignment for hierarchy. A thin unfilled outline is acceptable only when it communicates a real boundary or comparison; semantic status colors and football field/trajectory geometry are allowed where they carry information. No dark dashboard styling for text-based documentation SVGs. Preserve all labels, caveats, accessible title/description and links when restyling. Render and inspect before claiming visual verification. The [projection error attribution diagram](architecture/diagrams/projection-error-attribution.svg) is the reference style.
+Use visual judgment for each diagram. Prefer the simplest composition that communicates the information: typography and whitespace for simple text sequences; backgrounds, outlines and color when they clarify actual groups, boundaries, states, comparisons or reading order. Avoid gratuitous repeated or nested cards. Do not mechanically remove meaningful visual structure or apply one style to every diagram. Preserve geometry, labels, evidence caveats and links. Inspect the rendered result before changing existing visual assets or claiming visual verification.
 
 ## Guardrail
 

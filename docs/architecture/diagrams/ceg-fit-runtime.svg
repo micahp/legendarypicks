@@ -1,23 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 685" width="760" height="685" role="img" aria-labelledby="title desc"><title id="title">CEG: fit once, generate events at runtime</title><desc id="desc">Offline fitting converts cutoff-valid historical play-by-play to a parameter artifact. Runtime consumes the artifact and current state, generates typed play facts, updates rules and statistics, and loops until the game is complete.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#666666"/></marker></defs><rect width="760" height="685" rx="12" fill="#ffffff" stroke="#d8d8d8"/><g font-family="Arial,Helvetica,sans-serif" fill="#202020" font-size="17"><text x="26" y="39" font-size="24" font-weight="700">CEG: fit once, generate events at runtime</text>
-<text x="26" y="64" font-size="15" fill="#666666">Historical play-by-play is training data, not an inference-time row inventory.</text>
-
-<text x="46" y="111" font-size="18" font-weight="700">Offline fit</text>
-<text x="147.5" y="166" text-anchor="middle" font-size="17">Cutoff-valid</text><text x="147.5" y="188" text-anchor="middle" font-size="17">historical PBP</text>
-<text x="379.5" y="166" text-anchor="middle" font-size="17">Timing-separated</text><text x="379.5" y="188" text-anchor="middle" font-size="17">features and labels</text>
-<text x="611.5" y="166" text-anchor="middle" font-size="17">Fit and shrink</text><text x="611.5" y="188" text-anchor="middle" font-size="17">distributions</text>
-<path d="M248 171H277" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M480 171H509" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M611 210V233H380V242" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="380" y="271" text-anchor="middle" font-size="17">Versioned parameter artifact</text>
-
-<path d="M26 321 H734" stroke="#d8d8d8"/><text x="46" y="356" font-size="18" font-weight="700">Inference — no historical row lookup</text>
-<path d="M380 286V378" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="147.5" y="411" text-anchor="middle" font-size="17">Frozen matchup</text><text x="147.5" y="433" text-anchor="middle" font-size="17">and game state</text>
-<text x="379.5" y="411" text-anchor="middle" font-size="17">Conditional intent</text><text x="379.5" y="433" text-anchor="middle" font-size="17">and outcome draws</text>
-<text x="611.5" y="411" text-anchor="middle" font-size="17">Typed</text><text x="611.5" y="433" text-anchor="middle" font-size="17">GeneratedPlay</text>
-<path d="M248 416H277" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M480 416H509" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M611 452V476H380V491" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="380" y="528" text-anchor="middle" font-size="17">Rules, clock and statistics</text>
-<path d="M380 551V573" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="380" y="607.5" text-anchor="middle" font-size="17">Game complete? Forecasts</text>
-<path d="M222 601H92V454" stroke="#666666" stroke-width="1.6" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="104" y="588" font-size="15" fill="#666666">Next snap</text>
-<text x="26" y="673" font-size="15" fill="#666666">Conceptual runtime boundary at the reviewed CEG pin; player-aware candidate is separate.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="590" viewBox="0 0 760 590" role="img" aria-labelledby="title desc">
+  <title id="title">CEG: fit once, generate events at runtime</title>
+  <desc id="desc">Offline fitting converts cutoff-valid historical play-by-play to a versioned parameter artifact. Runtime uses the artifact and current game state to generate typed play facts, update rules and statistics, and repeat until the game is complete.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="#777" stroke-width="1.4" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="759" height="589" rx="10" fill="#fff" stroke="#ddd"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#222">
+    <text x="28" y="36" font-size="23" font-weight="700">CEG: fit once, generate events at runtime</text>
+    <text x="28" y="60" font-size="14" fill="#666">Historical play-by-play is training data, not an inference-time row inventory.</text>
+    <path d="M28 78H732" stroke="#ddd"/>
+    <rect x="28" y="86" width="292" height="319" rx="8" fill="#f5f7fa" stroke="#d8dfe6"/>
+    <rect x="386" y="86" width="346" height="442" rx="8" fill="#f4f7f5" stroke="#d9e2dc"/>
+    <text x="44" y="109" font-size="13" font-weight="700" fill="#666">OFFLINE FIT</text>
+    <text x="402" y="109" font-size="13" font-weight="700" fill="#666">RUNTIME · NO HISTORICAL ROW LOOKUP</text>
+    <g text-anchor="middle" font-size="16">
+      <text x="174" y="139" font-weight="700">Historical play-by-play</text>
+      <text x="174" y="159" font-size="14" fill="#666">Cutoff-valid training data</text>
+      <text x="174" y="214" font-weight="700">Features and labels</text>
+      <text x="174" y="234" font-size="14" fill="#666">Separated by information timing</text>
+      <text x="174" y="289" font-weight="700">Fit distributions</text>
+      <text x="174" y="309" font-size="14" fill="#666">Estimate and shrink parameters</text>
+      <text x="174" y="364" font-weight="700">Parameter artifact</text>
+      <text x="174" y="384" font-size="14" fill="#666">Versioned, fitted once</text>
+      <text x="526" y="139" font-weight="700">Frozen matchup</text>
+      <text x="526" y="159" font-size="14" fill="#666">Current game state</text>
+      <text x="526" y="214" font-weight="700">Conditional generation</text>
+      <text x="526" y="234" font-size="14" fill="#666">Draw intent and outcomes</text>
+      <text x="526" y="289" font-weight="700">GeneratedPlay</text>
+      <text x="526" y="309" font-size="14" fill="#666">Typed play facts</text>
+      <text x="526" y="364" font-weight="700">Apply football rules</text>
+      <text x="526" y="384" font-size="14" fill="#666">Update clock and statistics</text>
+      <text x="526" y="444" font-weight="700">Game complete?</text>
+      <text x="526" y="512" font-weight="700">Forecast outputs</text>
+    </g>
+    <g fill="none" stroke="#777" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)">
+      <path d="M174 169V196"/>
+      <path d="M174 244V271"/>
+      <path d="M174 319V346"/>
+      <path d="M526 169V196"/>
+      <path d="M526 244V271"/>
+      <path d="M526 319V346"/>
+      <path d="M526 394V427"/>
+      <path d="M526 455V494"/>
+      <path d="M274 359H353V209H404"/>
+      <path d="M600 439H713V154H605"/>
+    </g>
+    <text x="537" y="480" font-size="12" fill="#666">Yes</text>
+    <text x="708" y="427" text-anchor="end" font-size="12" fill="#666">No · next snap</text>
+    <path d="M28 541H732" stroke="#ddd"/>
+    <text x="28" y="561" font-size="12" fill="#666">Conceptual runtime boundary at the reviewed CEG pin.</text>
+    <text x="28" y="577" font-size="12" fill="#666">The player-aware candidate is separate.</text>
+  </g>
+</svg>
