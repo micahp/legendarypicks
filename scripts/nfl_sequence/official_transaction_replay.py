@@ -280,3 +280,74 @@ def compare_league_team(league_evidence, team_evidence):
     return {'matched':result['matched'],'league_only':result['official_only'],
             'team_only':result['espn_only'],'league_unresolved':result['official_unresolved'],
             'team_unresolved':result['espn_unresolved'],'complete':False}
+
+
+def reconcile_official(league_evidence, team_evidence, *, team, baseline_at, cutoff, game_id):
+    """Union explicit, cutoff-visible official events; never infer coverage from silence.
+
+    Same-date duplicates are collapsed by identity, kind and club. Conflicting
+    membership moves on the same day are quarantined, not resolved by source
+    priority. Retain both original evidence sets for reproduction.
+    """
+    team = nfl_team_codes.to_db(team)
+    start, end = tr.utc(baseline_at), tr.utc(cutoff)
+    sources = {'league': league_evidence, 'team': team_evidence}
+    missing_reasons = {
+        'league_transaction_catalog_missing', 'league_transaction_capture_missing_at_cutoff',
+        'official_transaction_catalog_missing', 'official_transaction_capture_missing_at_cutoff',
+    }
+    coverage_gaps, unresolved, groups = [], [], {}
+    available = 0
+    for source, evidence in sources.items():
+        missing = [g for g in evidence['unresolved'] if g['reason'] in missing_reasons]
+        if missing:
+            coverage_gaps.extend(dict(g, source=source) for g in missing)
+            if evidence['events']:
+                raise ValueError('missing capture cannot supply events')
+        else:
+            available += 1
+        for gap in evidence['unresolved']:
+            if gap['reason'] not in missing_reasons:
+                unresolved.append(dict(gap, source=source))
+        for e in evidence['events']:
+            day = date.fromisoformat(e['source_date'])
+            observed, effective = tr.utc(e['observed_utc']), tr.utc(e['effective_utc'])
+            if (nfl_team_codes.to_db(e['team']) != team or not start < observed <= end
+                    or not start < effective <= end or effective > observed
+                    or not start.date() < day <= observed.date()
+                    or (e['kind'] == 'elevation' and e.get('game_id') != game_id)):
+                unresolved.append({'reason': 'reconciled_event_outside_window', 'source': source, 'event': e})
+                continue
+            key = (team, e['source_date'], e['gsis_id'], e['kind'], e.get('game_id'))
+            groups.setdefault(key, []).append((source, e))
+    if not available:
+        unresolved.append({'reason': 'no_official_transaction_capture'})
+    events, by_day = [], {}
+    for key, copies in sorted(groups.items()):
+        # Keep the earliest actual observation; date-based effective times
+        # are upper bounds, not precise transaction times.
+        copies.sort(key=lambda item: (tr.utc(item[1]['observed_utc']), item[0], item[1]['id']))
+        event = dict(copies[0][1])
+        event['id'] = 'official-reconciled:' + tr.digest(key)
+        event['corroboration'] = [{'source': source, 'event': e} for source, e in copies]
+        events.append(event)
+        if event['kind'] != 'return_to_practice':
+            by_day.setdefault(key[:3], set()).add(event['kind'])
+    for key, kinds in sorted(by_day.items()):
+        if len(kinds) > 1:
+            unresolved.append({'reason': 'cross_source_same_day_conflict', 'team': key[0],
+                               'date': key[1], 'gsis_id': key[2], 'kinds': sorted(kinds)})
+    return {'events': sorted(events, key=lambda e: (e['effective_utc'], e['observed_utc'], e['id'])),
+            'unresolved': unresolved, 'coverage_gaps': coverage_gaps,
+            'source': 'official_reconciled', 'coverage_verified': False,
+            'sources': sources, 'comparison': compare_league_team(league_evidence, team_evidence)}
+
+
+def load_reconciled_events(db, team, baseline_at, cutoff, game_id, gameday, previous_gameday):
+    params = (db, team, baseline_at, cutoff, game_id, gameday, previous_gameday)
+    result = reconcile_official(load_league_events(*params), load_events(*params),
+                                team=team, baseline_at=baseline_at, cutoff=cutoff, game_id=game_id)
+    # A stored ESPN-only transaction is a discrepancy, not silently accepted
+    # as a new membership fact or a proof that the official sources are wrong.
+    result['espn_reconciliation'] = compare_stored(result, *params)
+    return result

@@ -112,6 +112,44 @@ class LeagueComparison(unittest.TestCase):
         self.assertEqual('ACTIVE_ROSTER',by_id['s']['membership'])
         self.assertEqual('RESERVE',by_id['d']['membership'])
 
+    def test_reconcile_reproduces_nine_events_without_duplicate_membership(self):
+        self.capture()
+        la, tl = self.evidence('LA')
+        kc, tk = self.evidence('KC')
+        params = dict(baseline_at=START, cutoff=END, game_id='2026_12_KC_LA')
+        l = replay.reconcile_official(la, tl, team='LA', **params)
+        k = replay.reconcile_official(kc, tk, team='KC', **params)
+        self.assertEqual(9, len(l['events']) + len(k['events']))
+        self.assertEqual(6, sum(len(e['corroboration']) == 2 for e in l['events'] + k['events']))
+        self.assertEqual([], l['unresolved'])
+        self.assertTrue(k['unresolved'])  # baseline-day ambiguity remains visible
+        self.assertFalse(l['coverage_verified'])
+        roster = []
+        for name,pid,pos in self.people[:7]:
+            roster.append({'name':name,'gsis_id':pid,'pos':pos,'membership':
+                           'RESERVE' if pid in ('d','t') else ('PRACTICE_SQUAD' if pid=='p' else 'ACTIVE_ROSTER'),
+                           'observed_utc':START,'depth_rank':1})
+        resolved = roster_resolution.resolve_team('2026_12_KC_LA','LAR',END,roster,l['events'],[])
+        players = {p['gsis_id']:p for p in resolved['players']}
+        self.assertEqual('ACTIVE_ROSTER', players['d']['membership'])
+        self.assertEqual('ACTIVE_ROSTER', players['t']['membership'])
+        self.assertEqual('ACTIVE_ROSTER', players['p']['membership'])
+        self.assertEqual([],resolved['blocks'])
+
+    def test_reconcile_conflict_and_source_absence(self):
+        self.capture()
+        la, tl = self.evidence('LA')
+        params = dict(team='LA',baseline_at=START,cutoff=END,game_id='2026_12_KC_LA')
+        first = la['events'][0]
+        opposite = dict(first,kind='release',id='conflict')
+        result = replay.reconcile_official(la,dict(tl,events=tl['events']+[opposite]),**params)
+        self.assertTrue(any(g['reason']=='cross_source_same_day_conflict' for g in result['unresolved']))
+        missing = {'events':[],'unresolved':[{'reason':'league_transaction_catalog_missing'}]}
+        result = replay.reconcile_official(missing,tl,**params)
+        self.assertEqual(len(tl['events']),len(result['events']))
+        self.assertTrue(result['coverage_gaps'])
+        self.assertFalse(result['coverage_verified'])
+
     def test_cutoff_and_tampered_page(self):
         self.capture()
         self.assertTrue(self.evidence('LA','2026-11-30T17:00:00Z')[0]['unresolved'])
