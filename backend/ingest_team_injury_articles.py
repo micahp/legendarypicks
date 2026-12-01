@@ -176,16 +176,26 @@ def main(argv=None):
     ap.add_argument('--months', nargs='+', metavar='YYYY-MM')
     ap.add_argument('--transaction-season', type=int, help='also capture official team transaction logs')
     ap.add_argument('--teams', nargs='+', help='limit transaction-log collection to these teams')
+    ap.add_argument('--league-transactions-since', help='first date of league transaction collection (YYYY-MM-DD)')
+    ap.add_argument('--league-transactions-through', help='last date of league transaction collection (YYYY-MM-DD)')
     a = ap.parse_args(argv)
-    fetch = paced_http.Fetcher(min_interval=1.0, host_budget=20, on_exhausted='refuse')
-    if not a.months and not a.transaction_season:
-        ap.error('provide --months or --transaction-season')
+    fetch = paced_http.Fetcher(min_interval=1.0, host_budget=80, on_exhausted='refuse')
+    if bool(a.league_transactions_since) != bool(a.league_transactions_through):
+        ap.error('league transaction collection requires both interval dates')
+    if not a.months and not a.transaction_season and not a.league_transactions_since:
+        ap.error('provide --months, --transaction-season or league transaction interval')
     lines, failures = ingest(a.db, a.months, fetch) if a.months else ([], [])
     if a.transaction_season:
         import official_team_transactions as transactions
         added, errors = transactions.collect(a.db, TEAM_SITES, a.transaction_season, fetch, teams=a.teams)
         lines.extend(added)
         failures.extend(errors)
+    if a.league_transactions_since:
+        import official_league_transactions as league
+        try:
+            lines.append(str(league.collect(a.db, a.league_transactions_since, a.league_transactions_through, fetch)))
+        except Exception as exc:
+            failures.append(f'league transactions: {exc}')
     print('\n'.join(lines))
     for failure in failures:
         print('FAILURE', failure, file=sys.stderr)

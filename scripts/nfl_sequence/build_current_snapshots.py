@@ -172,7 +172,12 @@ def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, fe
         schedule = snap['schedule']
         previous = transaction_replay.previous_game_day(db, team, schedule['gameday'])
         params = (db, team, baseline_at, cutoff, schedule['game_id'], schedule['gameday'], previous)
-        if feed.get('source') == 'official_team':
+        if feed.get('source') == 'official_league':
+            evidence = official_transaction_replay.load_league_events(*params)
+            evidence['team_reconciliation'] = official_transaction_replay.compare_league_team(
+                evidence, official_transaction_replay.load_events(*params))
+            evidence['espn_reconciliation'] = official_transaction_replay.compare_stored(evidence, *params)
+        elif feed.get('source') == 'official_team':
             evidence = official_transaction_replay.load_events(*params)
             # Reconciliation is optional, not a second required data source.
             evidence['espn_reconciliation'] = official_transaction_replay.compare_stored(evidence, *params)
@@ -186,11 +191,11 @@ def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, fe
     if any(audit['unresolved'] for audit in audits.values()):
         raise ValueError(f'ROSTER_REPLAY_UNRESOLVED {audit_path}')
     # Verified only when every ticker item fetched back to the baseline day is stored, and the fetch precedes the cutoff.
-    if feed.get('source') == 'official_team':
+    if feed.get('source') in ('official_team', 'official_league'):
         snap['evaluation']['verified'] = False
         snap['evaluation']['class'] = 'roster_reconstruction_research'
         snap['evaluation'].setdefault('unverified_inputs', []).append(
-            'official team transaction coverage not yet independently established')
+            'official transaction coverage not yet independently established')
     elif feed['stored_missing'] or pregame_snapshot.parse_as_of(feed['fetched_utc']) > pregame_snapshot.parse_as_of(cutoff):
         snap['evaluation']['verified'] = False
         snap['evaluation']['class'] = 'roster_reconstruction_research'
@@ -203,6 +208,9 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
     """Only the explicitly selected source is acquired. No automatic ESPN fallback."""
     if source == 'reconstructed':
         rows, captures, meta = load_roster_baseline(args.roster_baseline_manifest, args.season, args.week, teams)
+        if getattr(args, 'transaction_source', 'espn') == 'league':
+            meta['transaction_feed'] = {'source': 'official_league', 'coverage_verified': False}
+            return rows, captures, meta
         if getattr(args, 'transaction_source', 'espn') == 'official':
             meta['transaction_feed'] = {'source': 'official_team', 'coverage_verified': False}
             return rows, captures, meta
@@ -316,8 +324,8 @@ def main(argv=None):
     ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed'), default=DEFAULT_MEMBERSHIP_SOURCE,
                     help='nflverse default; espn reference; reconstructed offline candidate')
     ap.add_argument('--roster-baseline-manifest', type=Path, help='prior nflverse build manifest for reconstructed membership')
-    ap.add_argument('--transaction-source', choices=('official', 'espn'), default='official',
-                    help='reconstructed membership: stored official team logs (research) or explicit ESPN ticker reconciliation')
+    ap.add_argument('--transaction-source', choices=('league', 'official', 'espn'), default='official',
+                    help='reconstructed membership: stored league or team logs (research) or explicit ESPN ticker reconciliation')
     ap.add_argument('--v1-complete-ratings-tool', type=Path, help='Gridiron frozen-roster ratings builder')
     ap.add_argument('--v1-complete-raw', type=Path, help='cutoff-safe ratings source files')
     ap.add_argument('--v1-complete-source-manifest', type=Path,

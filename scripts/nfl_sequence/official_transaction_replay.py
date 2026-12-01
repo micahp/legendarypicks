@@ -155,3 +155,128 @@ def compare_stored(evidence, *params):
         return compare(evidence, tr.load_events(*params))
     except (sqlite3.Error, ValueError, KeyError, TypeError) as exc:
         return {'complete': False, 'available': False, 'reason': str(exc)}
+
+
+def league_actions(row, team):
+    """Map explicit structured labels; do not infer reserve activation from a signing."""
+    label = row['transaction'].casefold()
+    a, b = row['from'], row['to']
+    if label in ('traded', 'assigned via waivers') and a and b and a != b:
+        return [('trade_away' if label == 'traded' else 'release') if team == a else 'signing_active']
+    if label in ('practice squad', 'practice squad veteran', 'international practice squad') and b == team:
+        return ['signing_practice']
+    if label in ('free agent signing', 'active roster contract') and b == team:
+        return ['signing_active']
+    if label in ('reserve/injured', 'reserve/pup', 'reserve/nfi', 'reserve/non-football injury') and team in (a,b) and a == b:
+        return ['ir']
+    if label.startswith('reserve/suspended') and a == b == team:
+        return ['suspension']
+    if label in ('waived, no recall', 'terminated via waivers, all contracts',
+                 'terminated, vested veteran, all contracts', 'practice squad contract terminated',
+                 'practice squad contracts terminated') and a == team and b in (None,team):
+        return ['release']
+    if label in ('activated from reserve/injured', 'activated from reserve/pup', 'activated from reserve/nfi') and a == b == team:
+        return ['activation']
+    if label in ('standard elevation', 'practice squad elevation') and a == b == team:
+        return ['elevation']
+    return None
+
+
+def load_league_events(db, team, baseline_at, cutoff, game_id, gameday, previous_gameday):
+    """Read the newest whole cutoff-visible league capture; no network access."""
+    import json
+    import official_league_transactions as league
+    team = nfl_team_codes.to_db(team)
+    start, end = tr.utc(baseline_at), tr.utc(cutoff)
+    if start > end:
+        raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+    gaps, events = [], []
+    with closing(sqlite3.connect(Path(db).resolve(strict=True).as_uri() + '?mode=ro', uri=True)) as con:
+        con.row_factory = sqlite3.Row
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='official_league_transaction_batches'").fetchone():
+            return {'events': [], 'unresolved': [{'reason': 'league_transaction_catalog_missing'}], 'source': 'official_league'}
+        records = con.execute("SELECT * FROM official_league_transaction_batches WHERE since_date<=? AND through_date>=?",
+                              (start.date().isoformat(), end.date().isoformat())).fetchall()
+        valid = [r for r in records if start < tr.utc(r['observed_utc']) <= end and tr.utc(tr.z(tr.utc(r['observed_utc']))) <= end]
+        if not valid:
+            return {'events': [], 'unresolved': [{'reason': 'league_transaction_capture_missing_at_cutoff'}], 'source': 'official_league'}
+        capture = max(valid, key=lambda r: tr.utc(r['observed_utc']))
+        manifest = json.loads(capture['manifest_json'])
+        if hashlib.sha256(league.canonical(manifest).encode()).hexdigest() != capture['sha256']:
+            raise ValueError('LEAGUE_TRANSACTION_MANIFEST_HASH_MISMATCH')
+        if (manifest['since'],manifest['through']) != (capture['since_date'],capture['through_date']):
+            raise ValueError('LEAGUE_TRANSACTION_INTERVAL_MISMATCH')
+        groups = {(p['month'],p['category']) for p in manifest['pages']}
+        if groups != {(m,c) for m in league.months_between(manifest['since'],manifest['through']) for c in league.CATEGORIES}:
+            raise ValueError('LEAGUE_TRANSACTION_CATEGORIES_MISSING')
+        identities = {}
+        for row in con.execute("SELECT name,nfl_gsis_id,position FROM players WHERE league='nfl' AND nfl_gsis_id IS NOT NULL"):
+            identities.setdefault(tr.name_key(row['name']), []).append(dict(row))
+        seen = set()
+        for page in manifest['pages']:
+            observed = tr.utc(page['observed_utc'])
+            if tr.utc(tr.z(observed)) > end:
+                raise ValueError('LEAGUE_TRANSACTION_PAGE_AFTER_CUTOFF')
+            record = con.execute("SELECT html_gzip FROM official_team_transaction_content WHERE sha256=?", (page['sha256'],)).fetchone()
+            if record is None:
+                raise ValueError('LEAGUE_TRANSACTION_PAGE_MISSING')
+            raw = gzip.decompress(record[0])
+            if hashlib.sha256(raw).hexdigest() != page['sha256']:
+                raise ValueError('LEAGUE_TRANSACTION_PAGE_HASH_MISMATCH')
+            rows, _ = league.parse_page(raw.decode(),page['category'],page['month'],page['url'])
+            if len(rows) != page['rows']:
+                raise ValueError('LEAGUE_TRANSACTION_ROW_COUNT_MISMATCH')
+            for row in rows:
+                day = row['date']
+                if team not in (row['from'],row['to']) or day < start.date().isoformat() or day > end.date().isoformat():
+                    continue
+                if day == start.date().isoformat() or day > observed.date().isoformat() or observed <= start:
+                    gaps.append({'reason': 'ambiguous_baseline_or_future_effective_day', 'row': row})
+                    continue
+                actions = league_actions(row,team)
+                if actions is None:
+                    gaps.append({'reason':'unsupported_league_transaction','row':row})
+                    continue
+                matches = identities.get(tr.name_key(row['name']),[])
+                if len(matches) != 1 or not matches[0]['position']:
+                    gaps.append({'reason':'unresolved_or_ambiguous_identity','row':row})
+                    continue
+                person = matches[0]
+                effective = min(observed,datetime.combine(date.fromisoformat(day)+timedelta(days=1),time(12),timezone.utc))
+                for kind in actions:
+                    if kind == 'elevation':
+                        if previous_gameday is None:
+                            gaps.append({'reason':'elevation_game_scope_unknown','row':row})
+                            continue
+                        if day <= previous_gameday or day > gameday:
+                            continue
+                    key = (day,person['nfl_gsis_id'],kind)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    event = {'id':'league-txn:'+tr.digest([team,*key]),'kind':kind,
+                             'gsis_id':person['nfl_gsis_id'],'name':person['name'],'pos':person['position'],
+                             'team':team,'observed_utc':tr.z(observed),'effective_utc':tr.z(effective),
+                             'source_url':page['url'],'source_sha256':page['sha256'],'source_date':day,
+                             'source_row':row,'identity_basis':'unique_exact_name_to_gsis'}
+                    if kind == 'elevation':
+                        event['game_id'] = game_id
+                    events.append(event)
+    from collections import defaultdict
+    kinds = defaultdict(set)
+    for event in events:
+        kinds[(event['source_date'],event['gsis_id'])].add(event['kind'])
+    for key, values in kinds.items():
+        if len(values) > 1:
+            gaps.append({'reason':'ambiguous_same_day_transitions','date':key[0],'gsis_id':key[1],'kinds':sorted(values)})
+    return {'events':events,'unresolved':gaps,'source':'official_league',
+            'capture':{'sha256':capture['sha256'],'observed_utc':capture['observed_utc'],
+                       'since':manifest['since'],'through':manifest['through'],'pages':manifest['pages']}}
+
+
+def compare_league_team(league_evidence, team_evidence):
+    """Compare the same date/team/GSIS/event kind; neither feed is ground truth."""
+    result = compare(league_evidence, team_evidence)
+    return {'matched':result['matched'],'league_only':result['official_only'],
+            'team_only':result['espn_only'],'league_unresolved':result['official_unresolved'],
+            'team_unresolved':result['espn_unresolved'],'complete':False}
