@@ -17,6 +17,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Link href="/news" className="hover:text-emerald-400 whitespace-nowrap">News</Link>
               <Link href="/esports" className="hover:text-emerald-400 whitespace-nowrap">Esports</Link>
               <Link href="/predict" className="hover:text-emerald-400 whitespace-nowrap">Predict</Link>
+              <Link href="/brackets" className="hover:text-emerald-400 whitespace-nowrap">Brackets</Link>
             </nav>
             <GlobalSearch />
           </div>
