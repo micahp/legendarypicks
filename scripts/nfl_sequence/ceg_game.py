@@ -341,9 +341,27 @@ class Game:
             if ev == 'penalty':
                 st['penalty_plays'] += 1
         if self.play_records is not None:
+            # The E1 reducer does not own scoring. No points change inside a
+            # drive until the game loop resolves its terminal play.
+            for p in plays:
+                for state in ('state_before', 'state_after'):
+                    p[state].update(home_score=self.score['A'], away_score=self.score['B'])
             self.play_records.extend(plays)
         sa = plays[-1]['state_after']
         return plays, terminal, sa
+
+    def _export_terminal_score(self, play, event_index):
+        if self.play_records is None:
+            return
+        # Consume the actual game-loop scoring event, not the reducer's
+        # sampled flags. Called before the next kickoff. A try is separate
+        # from the terminal play and must not be credited to it.
+        event = self.events[event_index]
+        side, points = event[2], event[4]
+        before = play['state_before']
+        play['state_after'].update(
+            home_score=before['home_score'] + (points if side == 'A' else 0),
+            away_score=before['away_score'] + (points if side == 'B' else 0))
 
     def play(self):
         toss = self.rng.choice('AB')
@@ -389,7 +407,9 @@ class Game:
             if ot:
                 possessions_ot[offense] += 1
             if terminal == 'touchdown':
+                event_index = len(self.events)
                 self.touchdown(offense, quarter, clock, 'offense')
+                self._export_terminal_score(plays[-1], event_index)
                 offense, yl, clock = self.kickoff(offense, quarter, clock)
             elif terminal == 'field_goal_attempt':
                 dist = int(plays[-1]['state_before']['yardline_100']) + 18
@@ -398,6 +418,7 @@ class Game:
                     self.score[offense] += 3
                     self.stats[offense]['field_goals'] += 1
                     self.events.append((quarter, clock, offense, 'field_goal', 3))
+                    self._export_terminal_score(plays[-1], len(self.events) - 1)
                     offense, yl, clock = self.kickoff(offense, quarter, clock)
                 else:
                     spot = int(plays[-1]['state_before']['yardline_100']) + 7
@@ -405,14 +426,19 @@ class Game:
             elif terminal == 'safety':
                 self.score[defense] += 2
                 self.events.append((quarter, clock, defense, 'safety', 2))
+                self._export_terminal_score(plays[-1], len(self.events) - 1)
                 offense, yl, clock = self.kickoff(offense, quarter, clock, free_kick=True)
             elif terminal in ('turnover', 'turnover_on_downs', 'punt'):
                 if gp is not None and gp.touchdown_team == 'defense':
                     self.stats[defense]['defensive_touchdowns'] += 1
+                    event_index = len(self.events)
                     self.touchdown(defense, quarter, clock, 'defense')
+                    self._export_terminal_score(plays[-1], event_index)
                     offense, yl, clock = self.kickoff(defense, quarter, clock)
                 elif terminal == 'punt' and getattr(self.punts, 'last_rtd', False):
+                    event_index = len(self.events)
                     self.touchdown(defense, quarter, clock, 'punt_return')
+                    self._export_terminal_score(plays[-1], event_index)
                     offense, yl, clock = self.kickoff(defense, quarter, clock)
                 else:
                     offense, yl = sa['offense_team'], int(sa['yardline_100'])
@@ -457,7 +483,9 @@ class Game:
                 'penalties': dict(self.prov.counts), 'provider': dict(self.prov.inner.counts)}
         if self.play_records is not None:
             out['plays'] = self.play_records
-            out['play_export_scope'] = 'accepted_e1_drive_records; game-loop kicks and tries not fully represented'
+            out['play_export_scope'] = ('accepted_e1_drive_records; scores from game loop; '
+                                        'kickoffs and tries not separate play records')
+            out['team_codes'] = dict(self.codes)
         return out
 
 
