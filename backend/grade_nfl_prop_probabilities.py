@@ -162,7 +162,7 @@ def pregame_lead_qb(hist, season, team, week):
     return max(sorted(attempts), key=lambda pid: attempts[pid]) if attempts else None
 
 
-def collect(con, season, pregame_only=False, max_pair_skew_seconds=1800, cutoffs=None):
+def collect(con, season, pregame_only=False, max_pair_skew_seconds=1800, cutoffs=None, markets=None):
     """Quotes per (game, player, market, book, line); optionally require timestamped pregame pairs.
 
     Legacy mode preserves published retrospective studies. Prospective candidate mode
@@ -174,7 +174,7 @@ def collect(con, season, pregame_only=False, max_pair_skew_seconds=1800, cutoffs
     """
     if cutoffs is not None and not pregame_only:
         raise ValueError("cutoffs require pregame_only")
-    markets = tuple(RECEIVING) + tuple(PASSING)
+    markets = tuple(markets) if markets is not None else tuple(RECEIVING) + tuple(PASSING)
     rows = con.execute(
         "SELECT p.game_id, p.player_id, p.market, p.source, p.line, p.side, p.odds, p.captured_at, r.hit "
         "FROM props p JOIN prop_games g ON g.id = p.game_id LEFT JOIN prop_results r ON r.prop_id = p.id "

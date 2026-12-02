@@ -92,8 +92,31 @@ class PilotTests(unittest.TestCase):
                         "'espn','espn-weekly','base','rec_yds')",
                         (gid, pid, run, time, value))
         points, evidence = pilot.espn_runs(con, 2026, 9, {gid: cut}, {gid: (9, kickoff)})
-        self.assertEqual(points, {(gid, 1): 55})
+        self.assertEqual(points, {(gid, 1, "rec_yds"): 55})
         self.assertEqual(evidence[gid]["run_id"], "new")
+
+    def test_participation_requires_snaps_not_a_stat_key(self):
+        spec = pilot.MARKETS["receiving_yards"]
+        self.assertEqual(pilot.verified_actual({"off_snaps": 40, "rec_yds": 55}, spec), (55.0, None))
+        self.assertEqual(pilot.verified_actual({"off_snaps": 0, "rec_yds": 0}, spec), (None, "not_played"))
+        self.assertEqual(pilot.verified_actual({"off_snaps": 12}, spec), (None, "missing_active_stat"))
+        self.assertEqual(pilot.verified_actual({"rec_yds": 4}, spec), (None, "no_participation_field"))
+        self.assertEqual(pilot.verified_actual(None, spec), (None, "no_log_row"))
+
+    def test_rushing_has_no_raw_v2_distribution(self):
+        self.assertIsNone(pilot.MARKETS["rushing_yards"]["v2"])
+        self.assertIsNotNone(pilot.MARKETS["receptions"]["v2"])
+
+    def test_equal_weight_player_game_brier(self):
+        rows = [
+            {"game_id": "g1", "player_id": 1, "over": 1, "probabilities": {"model": .5}},
+            {"game_id": "g1", "player_id": 1, "over": 1, "probabilities": {"model": .5}},
+            {"game_id": "g1", "player_id": 1, "over": 1, "probabilities": {"model": .5}},
+            {"game_id": "g2", "player_id": 2, "over": 0, "probabilities": {"model": .0}},
+        ]
+        # quote-weighted: (3 * .25 + 0) / 4; player-game equal: (.25 + 0) / 2
+        self.assertAlmostEqual(pilot.score(rows)["model"], .1875)
+        self.assertAlmostEqual(pilot.score_player_games(rows)["model"], .125)
 
 
 if __name__ == "__main__":
