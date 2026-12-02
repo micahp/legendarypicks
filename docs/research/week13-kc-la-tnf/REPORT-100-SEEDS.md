@@ -157,3 +157,35 @@ Limits:
 - 20 seeds per run. A rough Poisson check on the 20+ pass difference (support on versus Simplified on) gives a z of about -3.5. This is an approximation, not a paired test.
 - Yards are total play yards. Air yards and YAC are not separated in this export, so "explosive" here means total yards gained, not air distance.
 - Streak on and off are close within each flavor, as in the 100-seed runs.
+
+## Fixed-context harness and V1 Complete (20 seeds, streak on)
+
+Full detail and the scripts are in `HARNESS-AND-V1-20-SEEDS.md` and `harness-20-seeds/`. Seeds 300001 to 300020.
+
+Conditioning harness. Each call's candidate pool is measured as the share of pool rows with 20+ yards gained. These are pool-level rates per call, not game outcomes.
+
+| Method | Calls | Full-pool rate | Method's rate | Change vs full pool |
+|---|---|---|---|---|
+| Support-aware, kept rows | 2,939 | 5.63% | kept rows | -1.74 points |
+| Support-aware, all requested conditions together | 577 | | | -0.52 points |
+| Soft weights | 2,999 | 5.37% | 5.03% (weighted) | -0.34 points |
+
+Reading:
+- Support-aware keeps fewer explosive rows than the full pool. Soft weighting moves the same way, about a fifth as far.
+- Decision label D gives the largest single-condition effect in the support-aware table (+3.16 points, 1,559 calls).
+- This analysis does not show which step causes the drop.
+
+V1 Complete, autonomous route. Game 2026_13_KC_LA.
+
+| Measure | Value |
+|---|---|
+| Games accepted | 20 of 20 |
+| Valid full games | 20 of 20 |
+| Total points (mean) | 31.75 (home 18.90, away 12.85) |
+| Drives (mean) | 82.75 |
+| Scrimmage plays (mean) | 306.6 |
+
+Not yet in this report:
+- V1 Complete play-level explosive rates. The extraction has not run.
+- Frozen 20-seed play extraction. The run finished; the extraction has not run.
+- CEG. Its cohort script does not export plays, so it is held.
