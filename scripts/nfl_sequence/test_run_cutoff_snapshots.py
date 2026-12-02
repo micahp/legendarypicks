@@ -16,7 +16,7 @@ TARGET = KICKOFF - timedelta(minutes=90)
 
 
 def snapshot(as_of):
-    return {'as_of': as_of, 'snapshot_sha256': 'x'}
+    return {'as_of': as_of, 'snapshot_sha256': 'x', 'evaluation': {'verified': True}}
 
 
 class Markers(unittest.TestCase):
@@ -24,6 +24,8 @@ class Markers(unittest.TestCase):
         kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:44:00Z'), TARGET)
         self.assertEqual('READY', kind)
         self.assertTrue(record['available_by_target_cutoff'])
+        self.assertEqual('early', record['capture_timing'])
+        self.assertFalse(record['exact_cutoff_verified'])
 
     def test_a_capture_after_the_target_cutoff_is_late_not_ready(self):
         kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:46:00Z'), TARGET)
@@ -31,8 +33,16 @@ class Markers(unittest.TestCase):
         self.assertFalse(record['available_by_target_cutoff'])
 
     def test_a_capture_at_the_exact_target_cutoff_is_ready(self):
-        kind, _ = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:45:00Z'), TARGET)
+        kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:45:00Z'), TARGET)
         self.assertEqual('READY', kind)
+        self.assertTrue(record['exact_cutoff_verified'])
+
+    def test_unverified_snapshot_never_ready(self):
+        snap = snapshot('2026-12-03T18:45:00Z')
+        snap['evaluation']['verified'] = False
+        kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snap, TARGET)
+        self.assertEqual('UNVERIFIED', kind)
+        self.assertFalse(record['exact_cutoff_verified'])
 
 
 class Suppression(unittest.TestCase):
