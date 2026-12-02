@@ -129,3 +129,31 @@ Not available from these outputs:
 - Passing gain distributions, explosive plays (20+ and 40+ yards), air yards, and YAC. These need play-level export, which means a new run.
 - Candidate counts and effective sample sizes.
 - Paired per-seed confidence intervals. The seed-level outputs do not show matched random draws, so paired comparison is not valid from these files.
+
+## Play-level extraction (20 seeds per run, play export on)
+
+Run: all six v2 configurations, streak on and off, 20 seeds each (seeds 300001 to 300020), with --export-plays. Plays come from the realism export in each game's box score record. Both teams are counted together, so per-game values are for the whole game.
+
+| Metric (per game, both teams) | Support on | Simplified on | Soft on | Support off | Simplified off | Soft off |
+|---|---|---|---|---|---|---|
+| Pass plays | 84.9 | 82.9 | 86.0 | 85.4 | 87.1 | 85.7 |
+| Completions | 56.2 | 54.2 | 55.6 | 57.5 | 57.5 | 56.0 |
+| Pass yards | 543 | 616 | 572 | 551 | 602 | 576 |
+| Yards per completion | 9.67 | 11.36 | 10.29 | 9.58 | 10.48 | 10.29 |
+| Pass plays of 20+ yards | 5.25 | 8.10 | 6.30 | 5.65 | 7.85 | 6.95 |
+| Pass plays of 40+ yards | 0.60 | 1.40 | 0.65 | 0.70 | 0.65 | 0.85 |
+| Run plays | 52.1 | 52.8 | 53.4 | 51.4 | 51.3 | 51.9 |
+| Yards per carry | 4.63 | 4.45 | 4.50 | 4.25 | 4.31 | 4.30 |
+| Run plays of 10+ yards | 5.80 | 6.50 | 5.20 | 4.65 | 5.50 | 5.25 |
+| Run plays of 20+ yards | 1.00 | 0.75 | 0.95 | 0.65 | 0.70 | 0.90 |
+
+Reading:
+- Support-aware has fewer big pass plays. With the streak on it has about 2.9 fewer pass plays of 20+ yards per game than Simplified. The same gap appears with the streak off.
+- Support-aware's pass plays are not more numerous. Pass play counts are close across flavors. The difference is in how far the completions go.
+- Running is similar across flavors. Support-aware is not short on rushing gains.
+- The explosive-pass gap is consistent with the team-level finding: fewer touchdowns and lower yards per attempt.
+
+Limits:
+- 20 seeds per run. A rough Poisson check on the 20+ pass difference (support on versus Simplified on) gives a z of about -3.5. This is an approximation, not a paired test.
+- Yards are total play yards. Air yards and YAC are not separated in this export, so "explosive" here means total yards gained, not air distance.
+- Streak on and off are close within each flavor, as in the 100-seed runs.
