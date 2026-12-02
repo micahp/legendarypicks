@@ -46,6 +46,7 @@ class CEGPlayExportTest(unittest.TestCase):
         compact, detailed = results
         plays = detailed.pop('plays')
         self.assertIn('accepted_e1_drive_records', detailed.pop('play_export_scope'))
+        self.assertEqual(detailed.pop('team_codes'), {'A': None, 'B': None})
         self.assertEqual(compact, detailed)
         self.assertNotIn('plays', compact)
         self.assertEqual(len(plays), sum(s['plays'] for s in compact['stats'].values()))
@@ -56,6 +57,27 @@ class CEGPlayExportTest(unittest.TestCase):
         self.assertEqual(sum(p['outcome']['yards_gained'] for p in plays),
                          sum(s['yards'] for s in compact['stats'].values()))
         self.assertEqual(json.loads(json.dumps(plays)), plays)
+        for p in plays:
+            for state in ('state_before', 'state_after'):
+                self.assertEqual((p[state]['home_score'], p[state]['away_score']), (0, 0))
+
+    def test_terminal_score_uses_real_scoring_event_not_try(self):
+        g = self.game(True)
+        for side, points, kind in [('A', 6, 'offense'), ('B', 6, 'defense'),
+                                   ('B', 6, 'punt_return'), ('A', 3, 'field_goal'),
+                                   ('B', 2, 'safety')]:
+            with self.subTest(kind=kind):
+                p = {'state_before': {'home_score': 10, 'away_score': 7},
+                     'state_after': {'home_score': 10, 'away_score': 7}}
+                index = len(g.events)
+                g.events.append((2, 30, side, kind, points))
+                if points == 6:
+                    g.events.append((2, 30, side, 'try_one', 1))
+                g._export_terminal_score(p, index)
+                self.assertEqual(p['state_after'],
+                                 {'home_score': 10 + (points if side == 'A' else 0),
+                                  'away_score': 7 + (points if side == 'B' else 0)})
+                self.assertEqual(p['state_before'], {'home_score': 10, 'away_score': 7})
 
     def test_failed_drive_is_not_exported(self):
         g = self.game(True)
