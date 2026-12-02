@@ -6,6 +6,7 @@ Use specifications to determine intended behavior and acceptance tests. Current 
 
 | Specification | Source |
 |---|---|
+| Bracket Challenge | [CFP competition and scouting contract](BRACKET-CHALLENGE.md) |
 | Contextual NFL full-game simulation | [October 25 specification](../SPEC-NFL-CONTEXTUAL-FULL-GAME-SIMULATION-2026-10-25.md) |
 | Sequence generator historical design | [Original specification](../SPEC-nfl-pregame-play-sequence-generator-v1.md) |
 | CEG | [Owner plan](https://github.com/micahp/legendarypicks/blob/8d86d430/docs/research/SLC-CONDITIONAL-EVENT-GENERATION-PLAN.md) |
