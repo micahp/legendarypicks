@@ -231,7 +231,7 @@ def project_team(hist, season, week, team, opp, roster):
                 ("fum_lost", "opps", stats["att"] + stats["car"] + stats["tgt"], 160.0)):
             rate = turnover_rate(hist, season, pid, pos, stat, opp_col, strength)
             stats[stat] = 0.0 if volume == 0 else (None if rate is None else volume * rate)
-        players.append({"player_id": pid, "team": team, "position": pos,
+        players.append({"player_id": pid, "name": p.get("name"), "team": team, "position": pos,
                         "availability": p["availability"], "p_available": P_PLAY[p["availability"]],
                         "prior_games": sum(r.week < week for r in hist.by_player.get((season, pid), [])),
                         "stats": stats})
@@ -252,12 +252,12 @@ def rank(players, league_size, reception_points):
         p["flex_rank"] = i
 
 
-def forecast(con, slate, league_size=12, reception_points=1.0):
+def forecast(con, slate, league_size=12, reception_points=1.0, *, loaded_history=None):
     validate_slate(slate)
     if type(league_size) is not int or league_size < 1 or reception_points not in (0, 0.5, 1):
         raise ValueError("unsupported fantasy format")
     season, week = slate["season"], slate["week"]
-    hist, history_hash = load_history(con, season, week)
+    hist, history_hash = loaded_history if loaded_history is not None else load_history(con, season, week)
     players, budgets = [], []
     for g in sorted(slate["games"], key=lambda g: g["game_id"]):
         found = con.execute("SELECT away_team,home_team,season,week,gameday,gametime FROM nfl_schedule WHERE game_id=? "
@@ -278,7 +278,8 @@ def forecast(con, slate, league_size=12, reception_points=1.0):
             budgets.append(budget)
     rank(players, league_size, reception_points)
     return {"model_version": VERSION, "season": season, "week": week, "as_of": slate["as_of"],
-            "source_status": "retrospective_or_unverified", "snapshot_sha256": digest(slate),
+            "source_status": slate.get("source_status", "retrospective_or_unverified"),
+            "snapshot_sha256": digest(slate), "input_sources": slate.get("sources", {}),
             "history_extract_sha256": history_hash, "conditional_on_playing": False,
             "league_size": league_size, "reception_points": reception_points,
             "limitations": ["explicit roster coverage not certified", "independent injury availability; available is not guaranteed to play",

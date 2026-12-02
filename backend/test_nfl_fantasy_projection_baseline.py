@@ -69,6 +69,13 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(sorted(p["position_rank"] for p in rb),[1,2,3,4])
         self.assertTrue(all(p["position_tier"] == "RB1" for p in rb))
 
+    def test_reused_history_matches_independent_format_forecasts(self):
+        loaded = baseline.load_history(self.con, 2026, 2)
+        reused = baseline.forecast(self.con, self.slate, reception_points=0.5, loaded_history=loaded)
+        independent = baseline.forecast(self.con, self.slate, reception_points=0.5)
+        self.assertEqual(independent, reused)
+        self.assertEqual(baseline.VERSION, reused["model_version"])
+
     def test_sparse_phase_blocks(self):
         stats = {"targets": 0, "carries": 18, "rush_yds": 80, "rush_td": 1,
                  "fum_lost": 0}
