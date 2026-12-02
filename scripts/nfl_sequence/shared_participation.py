@@ -17,10 +17,15 @@ def configure(field, snapshot, snaps=None, entry_current=False):
     if not field.seasons or max(field.seasons) >= season:
         raise ValueError('shared_participation_fit_cutoff')
     checks, resolved = roster_preflight.check(snapshot)
-    if (snapshot.get('roster_resolution') or {}).get('content_hash') != resolved['content_hash']:
-        raise ValueError('shared_participation_frozen_roster_resolution_mismatch')
-    if roster_preflight.failed(checks) or roster_preflight.exclusions_applied(snapshot, resolved)[1] != 'PASS':
-        raise ValueError('shared_participation_roster_preflight_failed')
+    expected = (snapshot.get('roster_resolution') or {}).get('content_hash')
+    if expected != resolved['content_hash']:
+        raise ValueError('shared_participation_frozen_roster_resolution_mismatch: '
+                         f"expected={expected} actual={resolved['content_hash']}")
+    exclusion_check = roster_preflight.exclusions_applied(snapshot, resolved)
+    failures = [f'{name}: {detail}' for name, status, detail in [*checks, exclusion_check]
+                if status != 'PASS']
+    if failures:
+        raise ValueError('shared_participation_roster_preflight_failed: ' + '; '.join(failures))
     rosters, qbs = {}, {}
     for side in ('home', 'away'):
         team = snapshot['rosters'][side]['team']
