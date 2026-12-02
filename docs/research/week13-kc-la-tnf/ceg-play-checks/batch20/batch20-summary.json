@@ -1,0 +1,307 @@
+{
+ "frozen": {
+  "folder": "batch20-frozen-2026-12-02",
+  "seeds": 20,
+  "summary": {
+   "mean_total": 38.75,
+   "mean_margin": 3.55,
+   "home_win": 0.55
+  },
+  "per_seed": [
+   {
+    "seed": 300001,
+    "plays": 140,
+    "drives": 24,
+    "home_score": 9,
+    "away_score": 33
+   },
+   {
+    "seed": 300002,
+    "plays": 143,
+    "drives": 19,
+    "home_score": 14,
+    "away_score": 15
+   },
+   {
+    "seed": 300003,
+    "plays": 119,
+    "drives": 17,
+    "home_score": 21,
+    "away_score": 20
+   },
+   {
+    "seed": 300004,
+    "plays": 134,
+    "drives": 22,
+    "home_score": 20,
+    "away_score": 7
+   },
+   {
+    "seed": 300005,
+    "plays": 124,
+    "drives": 17,
+    "home_score": 27,
+    "away_score": 22
+   },
+   {
+    "seed": 300006,
+    "plays": 142,
+    "drives": 25,
+    "home_score": 34,
+    "away_score": 19
+   },
+   {
+    "seed": 300007,
+    "plays": 115,
+    "drives": 17,
+    "home_score": 12,
+    "away_score": 17
+   },
+   {
+    "seed": 300008,
+    "plays": 128,
+    "drives": 15,
+    "home_score": 20,
+    "away_score": 29
+   },
+   {
+    "seed": 300009,
+    "plays": 146,
+    "drives": 26,
+    "home_score": 23,
+    "away_score": 7
+   },
+   {
+    "seed": 300010,
+    "plays": 119,
+    "drives": 15,
+    "home_score": 6,
+    "away_score": 9
+   },
+   {
+    "seed": 300011,
+    "plays": 135,
+    "drives": 24,
+    "home_score": 48,
+    "away_score": 20
+   },
+   {
+    "seed": 300012,
+    "plays": 146,
+    "drives": 25,
+    "home_score": 10,
+    "away_score": 12
+   },
+   {
+    "seed": 300013,
+    "plays": 132,
+    "drives": 21,
+    "home_score": 20,
+    "away_score": 11
+   },
+   {
+    "seed": 300014,
+    "plays": 145,
+    "drives": 20,
+    "home_score": 17,
+    "away_score": 29
+   },
+   {
+    "seed": 300015,
+    "plays": 125,
+    "drives": 20,
+    "home_score": 10,
+    "away_score": 16
+   },
+   {
+    "seed": 300016,
+    "plays": 136,
+    "drives": 25,
+    "home_score": 23,
+    "away_score": 22
+   },
+   {
+    "seed": 300017,
+    "plays": 138,
+    "drives": 24,
+    "home_score": 31,
+    "away_score": 16
+   },
+   {
+    "seed": 300018,
+    "plays": 146,
+    "drives": 21,
+    "home_score": 7,
+    "away_score": 19
+   },
+   {
+    "seed": 300019,
+    "plays": 133,
+    "drives": 22,
+    "home_score": 46,
+    "away_score": 9
+   },
+   {
+    "seed": 300020,
+    "plays": 137,
+    "drives": 16,
+    "home_score": 25,
+    "away_score": 20
+   }
+  ]
+ },
+ "player_aware": {
+  "folder": "batch20-player-2026-12-02",
+  "seeds": 20,
+  "summary": {
+   "home_points_mean": 22.95,
+   "away_points_mean": 19.7,
+   "total_points_mean": 42.65,
+   "home_win_share": 0.55,
+   "drives_per_game": 20.45,
+   "status": "complete"
+  },
+  "per_seed": [
+   {
+    "seed": 300001,
+    "plays": 125,
+    "drives": 19,
+    "home_score": 21,
+    "away_score": 23
+   },
+   {
+    "seed": 300002,
+    "plays": 134,
+    "drives": 23,
+    "home_score": 11,
+    "away_score": 28
+   },
+   {
+    "seed": 300003,
+    "plays": 113,
+    "drives": 17,
+    "home_score": 10,
+    "away_score": 13
+   },
+   {
+    "seed": 300004,
+    "plays": 134,
+    "drives": 22,
+    "home_score": 20,
+    "away_score": 7
+   },
+   {
+    "seed": 300005,
+    "plays": 131,
+    "drives": 19,
+    "home_score": 30,
+    "away_score": 24
+   },
+   {
+    "seed": 300006,
+    "plays": 148,
+    "drives": 26,
+    "home_score": 38,
+    "away_score": 21
+   },
+   {
+    "seed": 300007,
+    "plays": 122,
+    "drives": 18,
+    "home_score": 27,
+    "away_score": 31
+   },
+   {
+    "seed": 300008,
+    "plays": 132,
+    "drives": 15,
+    "home_score": 20,
+    "away_score": 29
+   },
+   {
+    "seed": 300009,
+    "plays": 144,
+    "drives": 24,
+    "home_score": 20,
+    "away_score": 7
+   },
+   {
+    "seed": 300010,
+    "plays": 121,
+    "drives": 15,
+    "home_score": 6,
+    "away_score": 9
+   },
+   {
+    "seed": 300011,
+    "plays": 135,
+    "drives": 24,
+    "home_score": 48,
+    "away_score": 20
+   },
+   {
+    "seed": 300012,
+    "plays": 142,
+    "drives": 20,
+    "home_score": 20,
+    "away_score": 27
+   },
+   {
+    "seed": 300013,
+    "plays": 128,
+    "drives": 18,
+    "home_score": 34,
+    "away_score": 17
+   },
+   {
+    "seed": 300014,
+    "plays": 126,
+    "drives": 18,
+    "home_score": 20,
+    "away_score": 10
+   },
+   {
+    "seed": 300015,
+    "plays": 117,
+    "drives": 18,
+    "home_score": 21,
+    "away_score": 14
+   },
+   {
+    "seed": 300016,
+    "plays": 142,
+    "drives": 24,
+    "home_score": 23,
+    "away_score": 22
+   },
+   {
+    "seed": 300017,
+    "plays": 136,
+    "drives": 24,
+    "home_score": 31,
+    "away_score": 16
+   },
+   {
+    "seed": 300018,
+    "plays": 144,
+    "drives": 21,
+    "home_score": 7,
+    "away_score": 32
+   },
+   {
+    "seed": 300019,
+    "plays": 133,
+    "drives": 23,
+    "home_score": 39,
+    "away_score": 17
+   },
+   {
+    "seed": 300020,
+    "plays": 138,
+    "drives": 21,
+    "home_score": 13,
+    "away_score": 27
+   }
+  ]
+ }
+}

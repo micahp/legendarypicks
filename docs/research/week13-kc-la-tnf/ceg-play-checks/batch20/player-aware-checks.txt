@@ -1,0 +1,3 @@
+seeds: 20 range: 300001 to 300020
+plays total: 2645 | per seed: 113 to 148
+null-score plays: 0 | seeds where score went down: 0 | seeds with repeated ids: 0 | plays without state_after: 0 | seeds where ledger != last score: 0
