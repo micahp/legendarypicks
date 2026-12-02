@@ -95,3 +95,37 @@ Reading, with streak on, support-aware versus simplified:
 - Rushing, turnovers, and plays per game are close. They do not explain the gap.
 
 Not yet extracted: sacks and red-zone conversion. These keys were not present in the team stats under the names this script used.
+
+## Read-only extraction, second pass (team-game means, 200 per run)
+
+Source: existing box score files only. No new simulation.
+
+| Metric | Support-aware on | Simplified on | Support-aware off | Simplified off | Soft on | Soft off |
+|---|---|---|---|---|---|---|
+| Points | 21.53 | 25.84 | 22.90 | 24.28 | 25.44 | 24.46 |
+| Touchdowns | 2.35 | 2.97 | 2.51 | 2.70 | 2.81 | 2.73 |
+| Scoring drive rate | 0.423 | 0.457 | 0.433 | 0.448 | 0.472 | 0.449 |
+| Red zone trips | 3.82 | 4.19 | 3.90 | 4.22 | 4.14 | 4.15 |
+| Red zone touchdowns | 2.23 | 2.63 | 2.28 | 2.45 | 2.53 | 2.49 |
+| Red zone touchdowns per trip | 0.58 | 0.63 | 0.59 | 0.58 | 0.61 | 0.60 |
+| Third down conversion rate | 0.467 | 0.471 | 0.455 | 0.453 | 0.471 | 0.464 |
+| Sacks taken | 0.57 | 0.62 | 0.54 | 0.60 | 0.45 | 0.62 |
+| Three and outs | 1.63 | 1.62 | 1.63 | 1.62 | 1.59 | 1.57 |
+| Turnovers | 0.68 | 0.73 | 0.70 | 0.68 | 0.64 | 0.69 |
+| Targets | 41.5 | 41.6 | 41.9 | 42.2 | 43.8 | 42.5 |
+| Passing yards | 261.0 | 305.1 | 267.4 | 301.0 | 302.0 | 292.1 |
+
+Reading:
+- Touchdowns explain most of the support-aware gap. It has about 0.6 fewer touchdowns per team-game than Simplified with the streak on. That is worth roughly 4 points, which matches most of the 4.3-point gap.
+- Red zone trips are slightly lower, and red zone touchdowns per trip are lower (0.58 versus 0.63). Most of the touchdown gap comes from fewer red zone touchdowns.
+- Third down conversion, three and outs, and turnovers are close across support-aware and Simplified. They do not explain the gap.
+- Soft-conditioning is close to Simplified on points and touchdowns, with more targets and fewer sacks.
+
+Data defects found in this pass (not used above):
+- `sack_rate` is 1.0 in every run. That is a metric bug. Sacks taken (per team-game) is usable.
+- `yards_per_attempt` is null in every run. Passing yards per attempt in the table above uses passing yards divided by pass attempts, not the publisher field.
+
+Not available from these outputs:
+- Passing gain distributions, explosive plays (20+ and 40+ yards), air yards, and YAC. These need play-level export, which means a new run.
+- Candidate counts and effective sample sizes.
+- Paired per-seed confidence intervals. The seed-level outputs do not show matched random draws, so paired comparison is not valid from these files.
