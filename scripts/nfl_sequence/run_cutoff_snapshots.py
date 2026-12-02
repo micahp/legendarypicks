@@ -27,9 +27,13 @@ def marker_for(game_id, path, snapshot, target_cutoff):
     """(kind, record). READY only when the snapshot existed by the T-90 cutoff. A later capture is kept as LATE, so it
     never reads as a valid pregame snapshot and never stops a later valid capture from being built."""
     as_of = utc(snapshot['as_of'])
-    kind = 'READY' if as_of <= target_cutoff else 'LATE'
+    verified = (snapshot.get('evaluation') or {}).get('verified') is True
+    timing = 'early' if as_of < target_cutoff else 'exact' if as_of == target_cutoff else 'late'
+    kind = 'LATE' if timing == 'late' else 'READY' if verified else 'UNVERIFIED'
     return kind, {'game_id': game_id, 'snapshot': str(path), 'as_of': snapshot['as_of'],
-                  'target_cutoff_utc': target_cutoff.isoformat(), 'available_by_target_cutoff': kind == 'READY',
+                  'target_cutoff_utc': target_cutoff.isoformat(), 'available_by_target_cutoff': as_of <= target_cutoff,
+                  'capture_timing': timing, 'snapshot_verified': verified,
+                  'exact_cutoff_verified': verified and timing == 'exact',
                   'runtime_readiness': 'not_evaluated'}
 
 
@@ -47,6 +51,8 @@ def enforce_runtime():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--slate', action='store_true', help='capture upcoming games for the next seven days')
+    parser.add_argument('--roster-baseline-manifest', type=Path,
+                        help='Use reconstructed membership from this frozen prior-week manifest')
     args = parser.parse_args()
     enforce_runtime()
     now = datetime.now(timezone.utc)
@@ -110,7 +116,11 @@ def main():
                     for game_id, _, url, source, age, event, observed in entries]
         (attempt / 'scoreboard-evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
         cmd = [sys.executable, str(ROOT / 'scripts/nfl_sequence/build_current_snapshots.py'), '--db', str(DB),
-               '--season', str(season), '--week', str(week), '--out', str(attempt), '--games']
+               '--season', str(season), '--week', str(week), '--out', str(attempt)]
+        if args.roster_baseline_manifest:
+            cmd.extend(['--membership-source', 'reconstructed', '--roster-baseline-manifest',
+                        str(args.roster_baseline_manifest.resolve())])
+        cmd.append('--games')
         cmd.extend(row[0] for row in entries)
         env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
         subprocess.run(cmd, check=True, cwd=ROOT, env=env, timeout=600)
