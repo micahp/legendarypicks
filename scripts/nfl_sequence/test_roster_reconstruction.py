@@ -68,6 +68,16 @@ class Reconstruction(unittest.TestCase):
         self.assertEqual(rp.resolve(snap)['content_hash'],resolved['content_hash'])
         self.assertEqual(rp.exclusions_applied(snap,resolved)[1],'PASS')
 
+    def test_new_transaction_verbs_are_recognized_but_not_bound_by_name(self):
+        self.insert('Reinstated WR New Receiver from IR.')
+        self.insert('Claimed QB Josh Johnson off waivers.')
+        evidence = self.load()
+        self.assertEqual(evidence['events'], [])
+        self.assertEqual({g['candidate_kind'] for g in evidence['unresolved']},
+                         {'reinstatement_pending', 'waiver_claim_pending'})
+        self.assertTrue(all(g['reason'] == 'transaction_requires_verified_identity_and_membership'
+                            for g in evidence['unresolved']))
+
     def test_activation_of_reserve_absent_from_depth(self):
         self.insert('Activated New Receiver from injured reserve')
         snap = snapshot({})
