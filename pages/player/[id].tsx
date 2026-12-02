@@ -68,6 +68,7 @@ export default function PlayerPage() {
   useEffect(() => {
     if (!id || p?.league !== 'nfl') { setFantasyProjection(null); return }
     let alive = true
+    setFantasyProjection(null)
     const query = new URLSearchParams({ format: fantasyFormat })
     fetch(`/api/nfl/fantasy-projections/player/${id}?${query}`, { cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
@@ -303,6 +304,8 @@ export default function PlayerPage() {
                       {fantasyProjection.position} rank #{fantasyProjection.position_rank ?? '—'}
                       {fantasyProjection.fantasy_tier ? ` · ${fantasyProjection.fantasy_tier}` : ''}
                       {fantasyProjection.availability !== 'available' ? ` · ${fantasyProjection.availability}` : ''}
+                      {fantasyProjection.locked ? ' · Locked pregame forecast' : ''}
+                      {fantasyProjection.stale ? ' · Stale forecast' : ''}
                     </div>
                     <div className="mt-2 text-xs text-zinc-400">
                       {Object.entries(fantasyProjection.projected_stats || {}).map(([key, value]) => `${key.replace(/_/g, ' ')} ${typeof value === 'number' ? value.toFixed(1) : '—'}`).join(' · ')}

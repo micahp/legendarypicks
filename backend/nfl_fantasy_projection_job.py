@@ -12,6 +12,7 @@ from pathlib import Path
 
 import migrate_player_projection_tables as migration
 import nfl_fantasy_projection_baseline as model
+import nfl_fantasy_lifecycle as lifecycle
 
 FORMATS = {"ppr": 1.0, "half_ppr": 0.5, "standard": 0.0}
 
@@ -24,6 +25,18 @@ def digest_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def verify_sources(db_path, slate, now):
+    """Rebuild from the raw captures; a caller-supplied status string is not evidence."""
+    import build_nfl_opportunity_slate as builder
+    sources = slate.get("sources", {})
+    directory = sources.get("source_directory")
+    if not directory:
+        raise ValueError("raw source directory required; rebuild old frozen input")
+    rebuilt = builder.build(db_path, directory, slate["season"], slate["week"], now=now)
+    if rebuilt != slate:
+        raise ValueError("frozen slate does not match current raw captures and canonical identities")
+
+
 def run(db_path: str, input_path: str, *, dry_run: bool = False) -> dict:
     input_file = Path(input_path)
     raw = input_file.read_bytes()
@@ -33,14 +46,15 @@ def run(db_path: str, input_path: str, *, dry_run: bool = False) -> dict:
     if source_status != "prospective_verified":
         raise ValueError(f"input is not a verified prospective slate: {source_status}")
     input_hash = hashlib.sha256(raw).hexdigest()
-    generated_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    run_id = "opfv1-{}-w{:02d}-{}-{}".format(
-        slate["season"], slate["week"], generated_at.replace(":", "").replace("-", ""), uuid.uuid4().hex[:8])
-
-    con = sqlite3.connect(db_path)
+    now = lifecycle.utcnow()
+    verify_sources(db_path, slate, now)
+    con = sqlite3.connect(Path(db_path).resolve().as_uri() + ("?mode=ro" if dry_run else "?mode=rw"),
+                          uri=True, timeout=30)
     try:
         if not dry_run:
             migration.migrate(con)
+        con.execute("BEGIN" if dry_run else "BEGIN IMMEDIATE")
+        lifecycle.assert_publishable(con, slate, lifecycle.utcnow())
         projections = []
         loaded_history = model.load_history(con, slate["season"], slate["week"])
         history_hash = loaded_history[1]
@@ -52,6 +66,11 @@ def run(db_path: str, input_path: str, *, dry_run: bool = False) -> dict:
                 projections.append((p, scoring_format, forecast))
         if not projections:
             raise ValueError("verified slate produced no player projections")
+        generated = lifecycle.utcnow()
+        lifecycle.assert_publishable(con, slate, generated)
+        generated_at = generated.isoformat()
+        run_id = "opfv1-{}-w{:02d}-{}-{}".format(
+            slate["season"], slate["week"], generated_at.replace(":", "").replace("-", ""), uuid.uuid4().hex[:8])
         if dry_run:
             return {"run_id": run_id, "model_version": model.VERSION, "season": slate["season"],
                     "week": slate["week"], "as_of": slate["as_of"], "input_sha256": input_hash,
@@ -59,7 +78,6 @@ def run(db_path: str, input_path: str, *, dry_run: bool = False) -> dict:
                     "rows": len(projections), "source_status": source_status}
 
         source_manifest = json.dumps(slate.get("sources", {}), sort_keys=True, separators=(",", ":"))
-        con.execute("BEGIN IMMEDIATE")
         con.execute("""INSERT INTO nfl_fantasy_projection_runs
             (run_id,league,season,week,model_version,as_of,generated_at,source_status,input_sha256,
              history_sha256,source_manifest_json,projection_count)
@@ -81,6 +99,8 @@ def run(db_path: str, input_path: str, *, dry_run: bool = False) -> dict:
             (run_id,league,season,week,game_id,player_id,player_name,team,opponent,position,scoring_format,
              fantasy_points,position_rank,flex_rank,fantasy_tier,availability,p_available,prior_games,
              stats_json,input_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", rows)
+        # Refuse a run that crossed a kickoff while computing or inserting rows.
+        lifecycle.assert_publishable(con, slate, lifecycle.utcnow())
         con.commit()
         return {"run_id": run_id, "model_version": model.VERSION, "season": slate["season"],
                 "week": slate["week"], "as_of": slate["as_of"], "input_sha256": input_hash,

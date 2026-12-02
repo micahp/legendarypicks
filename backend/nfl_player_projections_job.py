@@ -423,6 +423,11 @@ def main(argv=None):
             with target.open("xb") as f:
                 f.write(payload)
         opportunity_slate = str(target)
+    if opportunity_slate:
+        with open(opportunity_slate, encoding="utf-8") as handle:
+            frozen_identity = json.load(handle)
+        if (frozen_identity["season"], frozen_identity["week"]) != (a.season, week):
+            raise ValueError("Opportunity slate does not match the V2 projection run week")
     if a.dry_run:
         for e in entries[:5]:
             print(e["game_id"], e["player_id"], e["pos"], {k: round(v[0], 2) for k, v in e["scenarios"]["base"].items()})

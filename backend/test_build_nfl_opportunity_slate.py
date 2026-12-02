@@ -14,6 +14,12 @@ class OpportunitySlateInputTest(unittest.TestCase):
         self.assertEqual(("out", "suspended"), availability("suspended", {"id": "3", "injuries": []}, captured))
         self.assertEqual(("available", None), availability("offense", {"id": "4", "injuries": []}, captured))
 
+    def test_reserve_group_overrides_questionable_designation(self):
+        captured = dt.datetime(2026, 12, 2, tzinfo=dt.timezone.utc)
+        self.assertEqual(("out", "questionable"), availability(
+            "injuredReserveOrOut", {"id": "7", "injuries": [
+                {"date": "2026-12-01T12:00Z", "status": "Questionable"}]}, captured))
+
     def test_rejects_injury_fact_after_roster_capture(self):
         captured = dt.datetime(2026, 12, 2, tzinfo=dt.timezone.utc)
         with self.assertRaisesRegex(ValueError, "after ESPN capture"):

@@ -21,6 +21,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import nfl_fantasy_projection_baseline as model
+import nfl_fantasy_lifecycle as lifecycle
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -80,18 +81,20 @@ def availability(group: str, athlete: dict, source_time_utc: dt.datetime) -> tup
                 raise ValueError(f"injury fact is after ESPN capture: {athlete.get('id')} {stamp}")
         injuries.append((stamp or "", str(entry.get("status") or "").strip().lower()))
     latest = max(injuries, default=("", ""))[1]
+    # Current roster ineligibility overrides a possibly older injury designation.
+    if group in {"suspended", "injuredReserveOrOut"}:
+        return "out", latest or group
     if latest in {"questionable", "doubtful", "out", "inactive", "injured reserve"}:
         return ({"questionable": "questionable", "doubtful": "doubtful",
                  "out": "out", "inactive": "out", "injured reserve": "out"}[latest], latest)
     if latest and latest not in {"available", "active", "probable", "day-to-day"}:
         raise ValueError(f"unrecognized ESPN injury status {latest!r} for {athlete.get('id')}")
-    if group == "suspended" or group == "injuredReserveOrOut":
-        return "out", latest or group
     return "available", latest or None
 
 
-def build(db_path: str, sources_dir: str, season: int, week: int) -> dict:
-    source_root = Path(sources_dir)
+def build(db_path: str, sources_dir: str, season: int, week: int, *, now=None) -> dict:
+    now = now or lifecycle.utcnow()
+    source_root = Path(sources_dir).resolve()
     def latest(paths):
         found = list(paths)
         if not found:
@@ -113,14 +116,20 @@ def build(db_path: str, sources_dir: str, season: int, week: int) -> dict:
                 schedule_rows[row["game_id"]] = row
     if not schedule_rows:
         raise ValueError(f"no regular-season schedule rows for {season} week {week}")
-    codes = {nfl_team_codes.to_nflverse(r[k]) for r in schedule_rows.values()
-             for k in ("away_team", "home_team")}
-    roster_paths = {team: path for team, path in roster_paths.items() if team in codes}
-    missing_sources = sorted(c for c in codes if c not in roster_paths)
-    if missing_sources:
-        raise ValueError(f"missing ESPN roster captures: {missing_sources}")
-
     with sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True) as con:
+        db_games = lifecycle.week_games(con, season, week)
+        if set(schedule_rows) != set(db_games):
+            raise ValueError("captured schedule does not cover the same full week as LP")
+        pending = lifecycle.open_games(db_games, now)
+        if not pending:
+            raise ValueError("no unstarted regular-season games")
+        schedule_rows = {gid: row for gid, row in schedule_rows.items() if gid in pending}
+        codes = {nfl_team_codes.to_nflverse(r[k]) for r in schedule_rows.values()
+                 for k in ("away_team", "home_team")}
+        roster_paths = {team: path for team, path in roster_paths.items() if team in codes}
+        missing_sources = sorted(c for c in codes if c not in roster_paths)
+        if missing_sources:
+            raise ValueError(f"missing ESPN roster captures: {missing_sources}")
         schedule = {}
         for gid, row in schedule_rows.items():
             dbrow = con.execute("SELECT away_team,home_team,season,week,gameday,gametime,home_score,away_score "
@@ -134,6 +143,8 @@ def build(db_path: str, sources_dir: str, season: int, week: int) -> dict:
                 raise ValueError(f"game already final: {gid}")
             kickoff = dt.datetime.strptime(f"{dbrow[4]} {dbrow[5]}", "%Y-%m-%d %H:%M").replace(
                 tzinfo=ZoneInfo("America/New_York")).astimezone(dt.timezone.utc)
+            if kickoff != lifecycle.kickoff(row.get("gameday"), row.get("gametime")):
+                raise ValueError(f"published schedule kickoff mismatch: {gid}")
             schedule[gid] = (dbrow[0], dbrow[1], kickoff)
 
         ids: dict[str, list[tuple]] = {}
@@ -169,6 +180,7 @@ def build(db_path: str, sources_dir: str, season: int, week: int) -> dict:
             if captured.tzinfo is None or captured < source_time(path):
                 raise ValueError(f"invalid ESPN roster capture time: {team}")
             roster_caps[team] = {"captured_at": captured.isoformat(), "sha256": sha256(path),
+                                 "path": str(path),
                                  "url": f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/{payload['team']['id']}/roster"}
             rows = []
             seen_ids = set()
@@ -222,8 +234,9 @@ def build(db_path: str, sources_dir: str, season: int, week: int) -> dict:
         if any((as_of - dt.datetime.fromisoformat(stamp)).total_seconds() > 24 * 3600
                for stamp in chart_times.values()):
             raise ValueError("one or more selected depth charts are older than 24 hours")
-        if (dt.datetime.now(dt.timezone.utc) - as_of).total_seconds() > 24 * 3600:
-            raise ValueError("verified fantasy slate source capture is older than 24 hours")
+        for captured in [schedule_capture, depth_capture, *roster_times]:
+            if not dt.timedelta(0) <= now - captured <= lifecycle.MAX_INPUT_AGE:
+                raise ValueError("fantasy source capture is future-dated or older than 24 hours")
         games = []
         for gid, (away, home, kickoff) in sorted(schedule.items()):
             if as_of >= kickoff:
@@ -235,7 +248,8 @@ def build(db_path: str, sources_dir: str, season: int, week: int) -> dict:
                           "rosters": game_rosters})
         slate = {"season": season, "week": week, "as_of": as_of.isoformat().replace("+00:00", "Z"),
                  "source_status": "prospective_verified", "identity_contract": "lp-player-id-via-exact-espn-id",
-                 "sources": {"schedule": {"path": str(schedule_path), "sha256": sha256(schedule_path),
+                 "sources": {"source_directory": str(source_root),
+                              "schedule": {"path": str(schedule_path), "sha256": sha256(schedule_path),
                                              "captured_at": schedule_capture.isoformat(),
                                              "url": snapshot_builder.GAMES_URL},
                              "depth_chart": {"path": str(depth_path), "sha256": sha256(depth_path),
@@ -245,6 +259,8 @@ def build(db_path: str, sources_dir: str, season: int, week: int) -> dict:
                              "espn_rosters": roster_caps},
                  "games": games}
     model.validate_slate(slate)
+    with sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True) as con:
+        lifecycle.assert_publishable(con, slate, now)
     return slate
 
 

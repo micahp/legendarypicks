@@ -199,3 +199,21 @@ Aggregate on matched quotes, all markets, quote-weighted: week 6 market 0.2464 (
 - Week 9 and 11 Opportunity coverage is partial (two games missing in week 9, one missing in week 11). Matched cohorts are smaller than total quotes.
 - The receiving-only Platt uses only receiving-yards items, so it is not a separate prop model. The pooled map is the serving definition.
 - Results are retrospective and unverified. No prospective accuracy is claimed.
+
+
+### Weekly publication lifecycle correction — 2026-12-01
+
+The statistical model is unchanged. The frozen builder now selects **all unstarted games** from the independently reconciled regular-season schedule, excluding completed and elapsed kickoffs. The writer reconstructs the submitted slate from raw source captures, compares the full input, rejects future/stale sources and confirms the actual generation/commit time precedes every included kickoff. A previous file without its raw sources must be regenerated, not backdated. This verifies current input capture and identity, not historical source completeness. Reserve/out group overrides older injury designations. The saved Week 13 evidence above is historical, not a rerun of this correction.
+
+The rankings API selects the upcoming schedule week even when no forecast exists, selects the latest valid original run per game (not per player), locks elapsed games at their pregame forecast and recomputes position/FLEX ranks over the composed slate. Per-game original run IDs, timestamps, hashes, missing games and stale flags are returned; the composed view is not a new forecast run. The player endpoint uses the same view. A game with no eligible run is explicitly missing, never reconstructed from later data. Staleness is 24 hours for unstarted games; locked games retain their original forecasts. No schema migration beyond the existing integration is required.
+
+Timer handoff: capture fresh schedule, depth and ESPN roster sources into the existing capture directory, then run from the repo root with the canonical runtime (resolve season/week from the NFL schedule):
+
+```sh
+lp-python backend/build_nfl_opportunity_slate.py --db /path/to/picks.dev.db \\
+  --sources /path/to/current-captures --season 2026 --week 13 --output /path/to/new-immutable-slate.json
+lp-python backend/nfl_fantasy_projection_job.py --db /path/to/picks.dev.db \\
+  --input /path/to/new-immutable-slate.json
+```
+
+Use a unique output path per refresh; do not overwrite frozen inputs or enable a timer until tests and real-data regeneration pass. The existing combined projection job also supports its capture-directory flags. No timer installation, deployment, or merge performed by this change. Regression fixtures cover schedule rollover, partial/stale coverage, midweek rank recomposition, post-kickoff rejection, and roster group precedence. Managed-runtime tests and full TypeScript build must be executed on the host before merge; raw captures and the complete historical extract remain unavailable to the coordinator.

@@ -3,6 +3,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 
 import nfl_fantasy_projection_job as job
 
@@ -61,9 +62,25 @@ class FantasyProjectionJobTest(unittest.TestCase):
         with open(self.inputfile.name, "w") as handle:
             json.dump(self.slate, handle)
 
+    def test_status_label_alone_is_not_source_evidence(self):
+        with self.assertRaisesRegex(ValueError, "raw source directory required"):
+            job.verify_sources(self.dbfile.name, self.slate, job.lifecycle.instant("2026-09-20T15:30Z"))
+
+    def test_refuses_late_or_stale_persistence(self):
+        for now in ("2026-09-20T17:00:00Z", "2026-09-19T15:00:00Z", "2026-09-22T16:00:00Z"):
+            with mock.patch.object(job.lifecycle, "utcnow", return_value=job.lifecycle.instant(now)), \
+                    mock.patch.object(job, "verify_sources"):
+                with self.assertRaises(ValueError):
+                    job.run(self.dbfile.name, self.inputfile.name)
+        con = sqlite3.connect(self.dbfile.name)
+        self.assertEqual(0, con.execute("SELECT COUNT(*) FROM nfl_fantasy_projection_runs").fetchone()[0])
+        con.close()
+
     def test_append_only_run_persists_all_formats_and_manifest_hashes(self):
-        first = job.run(self.dbfile.name, self.inputfile.name)
-        second = job.run(self.dbfile.name, self.inputfile.name)
+        with mock.patch.object(job.lifecycle, "utcnow", return_value=job.lifecycle.instant("2026-09-20T15:30:00Z")), \
+                mock.patch.object(job, "verify_sources"):
+            first = job.run(self.dbfile.name, self.inputfile.name)
+            second = job.run(self.dbfile.name, self.inputfile.name)
         self.assertEqual(24, first["rows"])
         self.assertNotEqual(first["run_id"], second["run_id"])
         con = sqlite3.connect(self.dbfile.name)

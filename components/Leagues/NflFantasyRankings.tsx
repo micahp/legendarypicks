@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 
 type FantasyRow = {
+  game_id: string
+  locked: boolean
+  stale: boolean
+  as_of: string
   player_id: number
   name: string
   team: string
@@ -26,6 +30,10 @@ type Slate = {
   reason?: string | null
   source_status?: string
   as_of?: string
+  games_expected?: number
+  games_covered?: number
+  missing_games?: string[]
+  stale_games?: string[]
   players?: FantasyRow[]
 }
 
@@ -111,6 +119,12 @@ export default function NflFantasyRankings() {
       ) : null}
       {!loading && !error && data?.ready && data.players?.length ? (
         <>
+          {(data.missing_games?.length || data.stale_games?.length) ? (
+            <p role="status" className="text-sm text-amber-400">
+              {data.games_covered ?? 0}/{data.games_expected ?? 0} games covered.
+              {data.stale_games?.length ? ` ${data.stale_games.length} game forecasts need refreshing.` : ''}
+            </p>
+          ) : null}
           <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
             <div className="hidden grid-cols-[4rem_minmax(12rem,1.3fr)_minmax(13rem,1.5fr)_6rem_7rem] gap-3 border-b border-zinc-800 px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500 sm:grid">
               <span>{position === 'FLEX' ? 'FLEX rank' : 'Position rank'}</span><span>Player</span><span>Projected stats</span><span>Tier</span><span className="text-right">Fantasy pts</span>
@@ -122,6 +136,8 @@ export default function NflFantasyRankings() {
                   <span className="min-w-0">
                     <Link href={`/player/${row.player_id}?league=nfl`} className="font-semibold text-zinc-100 hover:text-emerald-300">{row.name}</Link>
                     <span className="ml-2 text-xs text-zinc-500">{row.position} · {row.team} vs {row.opponent}</span>
+                    {row.locked && <span className="ml-2 text-[10px] uppercase text-zinc-500">Locked</span>}
+                    {row.stale && <span className="ml-2 text-[10px] uppercase text-amber-400">Stale</span>}
                     {row.availability !== 'available' && <span className="ml-2 text-[10px] uppercase text-amber-400">{row.availability}</span>}
                   </span>
                   <span className="text-xs text-zinc-400">{statLine(row)}</span>
@@ -135,7 +151,7 @@ export default function NflFantasyRankings() {
           </div>
           <p className="text-xs text-zinc-500">
             {data.source_status === 'prospective_verified' ? 'Pregame inputs verified' : 'Research input classification'}
-            {data.as_of ? ` · captured ${new Date(data.as_of).toLocaleString()}` : ''} · forecasts are preserved by run for evaluation.
+            {data.as_of ? ` · latest capture ${new Date(data.as_of).toLocaleString()}` : ''} · forecasts are preserved by run for evaluation.
           </p>
         </>
       ) : null}
