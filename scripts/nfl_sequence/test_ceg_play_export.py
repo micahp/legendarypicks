@@ -46,6 +46,7 @@ class CEGPlayExportTest(unittest.TestCase):
         compact, detailed = results
         plays = detailed.pop('plays')
         self.assertIn('accepted_e1_drive_records', detailed.pop('play_export_scope'))
+        self.assertEqual(detailed.pop('team_codes'), {'A': None, 'B': None})
         self.assertEqual(compact, detailed)
         self.assertNotIn('plays', compact)
         self.assertEqual(len(plays), sum(s['plays'] for s in compact['stats'].values()))
@@ -56,6 +57,27 @@ class CEGPlayExportTest(unittest.TestCase):
         self.assertEqual(sum(p['outcome']['yards_gained'] for p in plays),
                          sum(s['yards'] for s in compact['stats'].values()))
         self.assertEqual(json.loads(json.dumps(plays)), plays)
+        for p in plays:
+            for state in ('state_before', 'state_after'):
+                self.assertEqual((p[state]['home_score'], p[state]['away_score']), (0, 0))
+
+    def test_terminal_score_uses_real_scoring_event_not_try(self):
+        g = self.game(True)
+        for side, points, kind in [('A', 6, 'offense'), ('B', 6, 'defense'),
+                                   ('B', 6, 'punt_return'), ('A', 3, 'field_goal'),
+                                   ('B', 2, 'safety')]:
+            with self.subTest(kind=kind):
+                p = {'state_before': {'home_score': 10, 'away_score': 7},
+                     'state_after': {'home_score': 10, 'away_score': 7}}
+                index = len(g.events)
+                g.events.append((2, 30, side, kind, points))
+                if points == 6:
+                    g.events.append((2, 30, side, 'try_one', 1))
+                g._export_terminal_score(p, index)
+                self.assertEqual(p['state_after'],
+                                 {'home_score': 10 + (points if side == 'A' else 0),
+                                  'away_score': 7 + (points if side == 'B' else 0)})
+                self.assertEqual(p['state_before'], {'home_score': 10, 'away_score': 7})
 
     def test_failed_drive_is_not_exported(self):
         g = self.game(True)
@@ -64,6 +86,17 @@ class CEGPlayExportTest(unittest.TestCase):
             self.assertIsNone(g.drive('A', 75, 1, 800))
         self.assertEqual(g.result()['plays'], [])
         self.assertIn('test_halt', g.result()['blocked'])
+
+    def test_player_matchup_identity_is_snapshot_authoritative(self):
+        snapshot = {'schedule': {'game_id': '2026_13_KC_LA',
+                                 'home_team': 'LAR', 'away_team': 'KC'}}
+        match = {'game_id': '2026_13_KC_LA', 'home': 'LA', 'away': 'KC'}
+        self.assertEqual(ceg_game.validate_player_matchup(None, snapshot), {'A': 'LAR', 'B': 'KC'})
+        self.assertEqual(ceg_game.validate_player_matchup([match], snapshot), {'A': 'LAR', 'B': 'KC'})
+        for bad in ([], [match, match], [dict(match, away='BUF')], [dict(match, game_id='other')],
+                    [dict(match, home='KC', away='LA')]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                ceg_game.validate_player_matchup(bad, snapshot)
 
     def test_multi_matchup_writer_keeps_seed_records_only_when_requested(self):
         def fake_game(art, seed, home, away, export_plays=False):
