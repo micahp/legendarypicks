@@ -568,6 +568,8 @@ def run(args):
     matchups = json.loads(args.matchups.read_text()) if args.matchups else None
     player_inputs = None
     if getattr(args, 'player_snapshot', None):
+        # The shared roster resolver imports the canonical scripts package.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         from ceg_player_policy import load_inputs, GamePlayers
         player_inputs = load_inputs(args, art)
         teams = validate_player_matchup(matchups, player_inputs[0])
