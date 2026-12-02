@@ -1,6 +1,6 @@
 # Week 13 KC at LA: streak file on versus off, 100 seeds
 
-Status: partial. Five of six runs are complete. One run (soft-conditioning, streak off) is still running and is marked PENDING below.
+Status: partial. Five of six runs are complete. One run (soft-conditioning, streak off) has 75 of 100 seeds; its last chunk is still running.
 
 ## Setup
 
@@ -23,7 +23,7 @@ Status: partial. Five of six runs are complete. One run (soft-conditioning, stre
 | support-aware | on | 21.27 | 21.78 | -0.51 | complete |
 | support-aware | off | 22.10 | 23.69 | -1.59 | complete |
 | soft-conditioning | on | 24.63 | 26.24 | -1.61 | complete |
-| soft-conditioning | off | PENDING | PENDING | PENDING | running (restarted alone) |
+| soft-conditioning | off | 23.04 | 25.67 | -2.63 | partial: 75 of 100 seeds (last chunk running) |
 
 ## Reading the results
 
