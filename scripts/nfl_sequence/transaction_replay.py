@@ -23,6 +23,8 @@ PATTERNS = (
     ('signing_practice', r'Signed (.+?) to (?:the |their )?practice squad'),
     ('elevation', r'Elevated (.+?) from (?:the |their )?practice squad'),
     ('ir', r'Placed (.+?) on (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
+    ('activation', r'Reinstated (.+?) from (?:the )?(?:IR|injured reserve|reserve/injured)(?: list)?'),
+    ('signing_active', r'Claimed (.+?) off waivers'),
     ('activation', r'Activated (.+?) from (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
     ('return_to_practice', r'Designated (.+?) to return to practice'),
     ('suspension', r'Placed (.+?) on (?:the )?reserve/suspended(?: list)?'),
