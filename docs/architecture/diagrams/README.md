@@ -15,6 +15,10 @@ Standalone SVGs have explicit viewBox dimensions, box widths and label positions
 
 Use Mermaid for control flow and state transitions; preserve meaningful wording, wrap long labels with explicit line breaks, and split overly wide diagrams. Prefer SVG if the geometry or node width must be exact. Use an opaque neutral background, readable labels, accessible title/description and relative image links. Review desktop and narrow rendered widths; no claim of renderer verification without inspecting the rendered output. Keep schematic geometry distinct from actual traces and measured units.
 
+## Diagram visual style — owner decision (2026-11-30)
+
+Use visual judgment for each diagram. Prefer the simplest composition that communicates the information: typography and whitespace for simple text sequences; backgrounds, outlines and color when they clarify actual groups, boundaries, states, comparisons or reading order. Avoid gratuitous repeated or nested cards. Do not mechanically remove meaningful visual structure or apply one style to every diagram. Preserve geometry, labels, evidence caveats and links. Inspect the rendered result before changing existing visual assets or claiming visual verification.
+
 ## Fantasy projection research
 
 - [Projection pipeline](fantasy-projection-pipeline.svg) — provider methodology and opportunity-first forecasting.

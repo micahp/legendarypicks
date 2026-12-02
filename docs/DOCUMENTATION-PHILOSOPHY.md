@@ -36,6 +36,10 @@ The [handbook](README.md) is the maintained entry point. The following responsib
 4. Keep transient notes out of the repository root. Before relocating or archiving material, verify links, active instructions, machine consumers and reproducibility dependencies; preserve required evidence and report anything not verified.
 5. Check that a reader starting from the handbook or AGENTS.md can find the new or revised documentation and its sources. For documentation-only changes, verify links, changed paths and factual claims; do not imply runtime tests or deployment.
 
+## Diagram visual style — owner decision (2026-11-30)
+
+Use visual judgment for each diagram. Prefer the simplest composition that communicates the information: typography and whitespace for simple text sequences; backgrounds, outlines and color when they clarify actual groups, boundaries, states, comparisons or reading order. Avoid gratuitous repeated or nested cards. Do not mechanically remove meaningful visual structure or apply one style to every diagram. Preserve geometry, labels, evidence caveats and links. Inspect the rendered result before changing existing visual assets or claiming visual verification.
+
 ## Guardrail
 
 Do not reorganize the repository just to achieve a visually tidy taxonomy. The objective is reliable discovery and preservation of knowledge with minimal duplication. Apply Diátaxis incrementally to actual reader needs. Change this policy only with an explicit, recorded decision explaining why; retain the original reference and historical rationale.

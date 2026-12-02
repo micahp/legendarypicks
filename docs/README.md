@@ -8,6 +8,7 @@ Start here. This is the maintained navigation layer for current definitions, mod
 |---|---|
 | Python runtime, dependencies and migration | [Runtime policy](PYTHON-RUNTIME.md) |
 | How to query LP data and select a snapshot game | [API agent guide](API-AGENT-GUIDE.md) |
+| How NFL roster reconstruction works | [Roster resolution and carry-forward research](SLC-NFL-ROSTER-RESOLUTION-V2.md) |
 | How the models and engines fit together | [Architecture](architecture/README.md) |
 | What an acronym means | [Glossary](architecture/GLOSSARY.md) |
 | What CEG is | [Conditional Event Generation](architecture/CEG.md) |
@@ -16,6 +17,7 @@ Start here. This is the maintained navigation layer for current definitions, mod
 | What models exist, exact identities and status | [Model registry](model-cards/README.md) |
 | NFL versions and variants | [NFL card](model-cards/nfl.md), [SLC model registry](model-cards/nfl/README.md) |
 | How performance is measured | [Evaluation](evaluation/README.md), [Model comparison](evaluation/MODEL-COMPARISON.md), [Benchmark ladder](evaluation/BENCHMARKS.md), [Methodology](evaluation/METHODOLOGY.md) |
+| Independent ESPN-style baseline (implementation and tests) | [Opportunity fantasy V1](https://github.com/micahp/legendarypicks/blob/research/fantasy-projection-baseline-2026-11-30/docs/model-cards/nfl/opportunity-fantasy-v1.md) |
 | How ESPN, PFF and other fantasy providers project players | [Projection methodology and visual diagnostic ladder](PROJECTIONS-METHODOLOGY.md) |
 | Current football progress and agent assignments | [Gridiron roadmap and capability map](https://github.com/micahp/gridiron-physics/blob/research/football-headless-regression-2026-11-29/ROADMAP.md), [LP simulation learnings](SIMULATION-LEARNINGS.md), [V1 Complete design and benchmark](https://github.com/micahp/legendarypicks/blob/v1-complete/docs/research/V1-COMPLETE-DESIGN.md) |
 | How Gridiron and the LP reducer integrate | [Gridiron architecture](architecture/GRIDIRON.md), [authoritative reducer contract](https://github.com/micahp/legendarypicks/blob/v1-complete/docs/rules/AUTHORITATIVE-FOOTBALL-REDUCER-2026-11-28.md) |

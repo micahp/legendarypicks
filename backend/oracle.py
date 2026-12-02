@@ -277,15 +277,76 @@ def finalize_model_snapshot(snapshot, market_qbs=None):
     return pregame_snapshot.reseal(snapshot)
 
 
+def captured_schedule_inputs(game_id, row, cutoff, schedule_csv, schedule_available_at, scoreboard_evidence):
+    """Use stored schedule and scoreboard bytes; never backdate a live scoreboard response."""
+    import csv
+    import io
+    import pregame_snapshot
+    from scripts import nfl_team_codes
+
+    at = pregame_snapshot.parse_as_of(schedule_available_at)
+    if at > cutoff:
+        raise ValueError('SNAPSHOT_SOURCE_AFTER_CUTOFF: schedule')
+    raw = Path(schedule_csv).read_bytes()
+    matches = [r for r in csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))) if r['game_id'] == game_id]
+    if len(matches) != 1:
+        raise ValueError('SCHEDULE_CAPTURE_NOT_UNIQUE: ' + game_id)
+    captured = {k: v or None for k, v in matches[0].items()}
+    captured['season'], captured['week'] = int(captured['season']), int(captured['week'])
+    check_captured_schedule(row, captured)
+    score_raw = Path(scoreboard_evidence).read_bytes()
+    selected = [r for r in json.loads(score_raw) if r['game_id'] == game_id]
+    if len(selected) != 1:
+        raise ValueError('SCOREBOARD_CAPTURE_NOT_UNIQUE: ' + game_id)
+    record = selected[0]
+    observed = pregame_snapshot.parse_as_of(record['observed_utc'])
+    if observed > cutoff:
+        raise ValueError('SNAPSHOT_SOURCE_AFTER_CUTOFF: scoreboard')
+    if not record.get('source') or record['source'] == 'unavailable' or not record.get('url'):
+        raise ValueError('SCOREBOARD_CAPTURE_SOURCE_INVALID')
+    if record.get('age_seconds') is None or not 0 <= float(record['age_seconds']) <= 900:
+        raise ValueError('SCOREBOARD_CAPTURE_STALE')
+    event = record['event']
+    if (str(event['game_id']) not in (game_id, str(row.get('espn'))) or
+            event.get('state') != 'pre' or event.get('completed') or event.get('date_precision') == 'day'):
+        raise ValueError('SCOREBOARD_CAPTURE_IDENTITY_OR_STATE_INVALID')
+    status = str(event.get('status') or '').lower()
+    if not status or any(word in status for word in ('delay', 'postpon', 'cancel', 'suspend', 'tbd')):
+        raise ValueError('SCOREBOARD_CAPTURE_STATUS_INVALID')
+    for side in ('away', 'home'):
+        if nfl_team_codes.to_db(event[side]['abbrev']) != nfl_team_codes.to_db(captured[side + '_team']):
+            raise ValueError('SCOREBOARD_CAPTURE_TEAM_MISMATCH')
+    kickoff = pregame_snapshot.parse_as_of(event['date'])
+    if kickoff != _et_to_utc(captured['gameday'], captured['gametime']).replace(tzinfo=timezone.utc):
+        raise ValueError('SCOREBOARD_CAPTURE_KICKOFF_MISMATCH')
+    if cutoff >= kickoff:
+        raise ValueError('SNAPSHOT_CUTOFF_NOT_PREGAME')
+    schedule_pin = {'source': Path(schedule_csv).name, 'captured_at_utc': at.isoformat(),
+                    'sha256': hashlib.sha256(raw).hexdigest()}
+    scoreboard_pin = {'source': record['url'], 'captured_at_utc': observed.isoformat(),
+                      'sha256': hashlib.sha256(score_raw).hexdigest()}
+    return captured, at, kickoff, schedule_pin, scoreboard_pin
+
+
+def check_captured_schedule(actual, captured):
+    from scripts import nfl_team_codes
+    for key in ('game_id', 'season', 'week', 'game_type', 'gameday', 'gametime', 'away_team', 'home_team'):
+        a, b = actual[key], captured[key]
+        if key.endswith('_team'):
+            a, b = nfl_team_codes.to_db(a), nfl_team_codes.to_db(b)
+        if str(a) != str(b):
+            raise ValueError('SCHEDULE_CAPTURE_MISMATCH: ' + key)
+
+
 def build_snapshot(db_path, game_id, as_of, fetch=None, *, weekly_roster=None,
                    weekly_roster_available_at=None, injury_report=None, injury_available_at=None,
-                   depth_parquet=None, depth_available_at=None, props_db=None):
+                   depth_parquet=None, depth_available_at=None, props_db=None,
+                   schedule_csv=None, schedule_available_at=None, scoreboard_evidence=None):
     """A frozen pregame snapshot for one game, in the form the SLC batch reads. Built by the SLC code; the kickoff comes
     from the scoreboard and is checked against the schedule first."""
     import paced_http
     _nfl_sequence_modules()
     import pregame_snapshot
-    import roster_preflight
     if not weekly_roster or not weekly_roster_available_at or injury_report is None or not injury_available_at:
         raise ValueError('SNAPSHOT_ROSTER_INPUTS_REQUIRED: weekly roster and injury report with availability timestamps')
     if not isinstance(injury_report, dict):
@@ -308,24 +369,50 @@ def build_snapshot(db_path, game_id, as_of, fetch=None, *, weekly_roster=None,
         conn.close()
     if row is None:
         raise ValueError(f'unknown game_id: {game_id}')
-    fetch = fetch or paced_http.Fetcher(min_interval=3.0, host_budget=20, on_exhausted='refuse')
-    kickoff, url = scoreboard_kickoff(fetch, dict(row))
+    row = dict(row)
+    capture_options = (schedule_csv, schedule_available_at, scoreboard_evidence)
+    if any(capture_options) and (not all(capture_options) or not depth_parquet):
+        raise ValueError('SNAPSHOT_VERIFIED_CAPTURE_INPUTS_REQUIRED: schedule CSV, availability, scoreboard evidence and depth capture')
+    archive_schedule = None
+    if all(capture_options):
+        captured, at, kickoff, schedule_pin, scoreboard_pin = captured_schedule_inputs(
+            game_id, row, cutoff, schedule_csv, schedule_available_at, scoreboard_evidence)
+        archive_schedule = {game_id: [(at, captured)]}
+        url = scoreboard_pin['source']
+    else:
+        fetch = fetch or paced_http.Fetcher(min_interval=3.0, host_budget=20, on_exhausted='refuse')
+        kickoff, url = scoreboard_kickoff(fetch, row)
     archive_depth = (archive_depth_by_team(Path(depth_parquet).parent / '__no_archives__',
                      extra_parquet=[(depth_parquet, pregame_snapshot.parse_as_of(depth_available_at))])
                      if depth_parquet else None)
     snapshot = pregame_snapshot.build(str(db_path), game_id, as_of, kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}',
-                                      kickoff_source_url=url, injury_report=injury_report, archive_depth=archive_depth)
+                                      kickoff_source_url=url, injury_report=injury_report, archive_depth=archive_depth,
+                                      archive_schedule=archive_schedule,
+                                      evaluation='prospective_forecast' if archive_schedule else None)
     if depth_parquet:
         depth_path = Path(depth_parquet)
         capture = {'source': depth_path.name, 'sha256': hashlib.sha256(depth_path.read_bytes()).hexdigest(),
                    'source_available_utc': depth_available_at}
         for side in ('away', 'home'):
             snapshot['rosters'][side]['depth_chart_capture'] = dict(capture)
+    if archive_schedule:
+        schedule = snapshot['schedule']
+        check_captured_schedule(schedule, captured)
+        schedule['availability_classification'] = pregame_snapshot.CAPTURED_SCHEDULE
+        schedule['capture_provenance'] = schedule_pin
+        schedule['scoreboard_capture'] = scoreboard_pin
+        for roster in snapshot['rosters'].values():
+            roster['source'] = 'nflverse_depth_charts_capture'
+        provenance = pregame_snapshot.input_provenance(schedule, snapshot['rosters'], cutoff)
+        if provenance['unverified']:
+            raise ValueError('SNAPSHOT_INPUT_PROVENANCE_UNVERIFIED: ' + '; '.join(provenance['unverified']))
+        snapshot['evaluation'] = {'class': 'prospective_forecast', 'verified': True, 'unverified_inputs': []}
     import pandas as pd
     path = Path(weekly_roster)
     source = '{} sha256 {} available {}'.format(path.name, hashlib.sha256(path.read_bytes()).hexdigest(),
                                                 weekly_roster_available_at)
-    roster_preflight.attach_membership(snapshot, pd.read_parquet(path).to_dict('records'), source)
+    from roster_event_sources import attach_roster_evidence
+    attach_roster_evidence(snapshot, str(db_path), cutoff, pd.read_parquet(path).to_dict('records'), source)
     for side in ('away', 'home'):
         snapshot['rosters'][side]['injury_report']['source_available_utc'] = injury_available_at
     from prop_identity import resolve_market_qbs, priced_qbs
@@ -357,6 +444,21 @@ def build_snap_counts(raw_dir, players_csv, season, through_week):
         raise ValueError(f'no published snap counts for {season} through week {through_week}')
     return data
 
+
+def build_participation_tables(raw_dir, out_dir, report_path, seasons=(2022, 2023, 2024, 2025), backfill_dir=None):
+    """The scrimmage participation and usage tables the participation field is fitted from. The research pipeline
+    (docs/research/participation-model-2026-11-02) is now here: participation_tables.build."""
+    _nfl_sequence_modules()
+    import participation_tables
+    return participation_tables.build(raw_dir, out_dir, report_path, seasons, backfill_dir)
+
+
+def build_participation_field(tables, raw_dir, out_path, seasons, decay=None, leave_power=None):
+    """The participation field the v2 engine loads (--participation-field), fitted from a scrimmage table and the pinned
+    players.csv in raw_dir. The same inputs and parameters give the same bytes: the week-12 field is reproduced exactly."""
+    _nfl_sequence_modules()
+    import participation_export
+    return participation_export.export(Path(tables), Path(raw_dir), Path(out_path), seasons, decay, leave_power)
 
 def roster_parquet_from_archive(rds_path, out_path):
     """Write one dated archive's weekly roster as parquet, the form the kicker builder reads. Reads the .rds with pyreadr.
@@ -1134,6 +1236,9 @@ def main(argv=None):
     parser.add_argument('--injury-available-at', help='UTC availability time of the injury report')
     parser.add_argument('--depth-parquet', type=Path, help='optional cutoff-available nflverse depth chart capture')
     parser.add_argument('--depth-available-at', help='UTC availability time of the depth chart capture')
+    parser.add_argument('--schedule-csv', type=Path, help='cutoff-observed nflverse games CSV')
+    parser.add_argument('--schedule-available-at', help='actual acquisition time of the games CSV')
+    parser.add_argument('--scoreboard-evidence', type=Path, help='cutoff-observed LP scoreboard-evidence.json')
     parser.add_argument('--out', help='with --snapshot or --snap-counts: write the file here instead of stdout')
     parser.add_argument('--snap-counts', action='store_true',
                         help='participation snap counts for --season through --through-week, as a file (needs --out)')
@@ -1231,7 +1336,9 @@ def main(argv=None):
                                   injury_report=json.loads(args.injury_report.read_text()),
                                   injury_available_at=args.injury_available_at,
                                   depth_parquet=args.depth_parquet, depth_available_at=args.depth_available_at,
-                                  props_db=args.props_db)
+                                  props_db=args.props_db, schedule_csv=args.schedule_csv,
+                                  schedule_available_at=args.schedule_available_at,
+                                  scoreboard_evidence=args.scoreboard_evidence)
         text = json.dumps(snapshot, indent=2, sort_keys=True, default=str) + '\n'
         if args.out:
             Path(args.out).write_text(text)

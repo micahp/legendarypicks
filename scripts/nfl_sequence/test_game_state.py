@@ -212,6 +212,47 @@ class PregamePlayerUsage(unittest.TestCase):
         self.assertEqual(stats['team']['A']['pass_comp'], 1)
         self.assertEqual(stats['team']['A']['pass_tgt'], 1)
 
+    def test_shared_boxscore_availability_preserves_facts_and_marks_missing_ceg_evidence(self):
+        drive = {'offense_team': 'A', 'quarter_start': 1, 'clock_start': 900,
+                 'end_quarter': 1, 'end_clock': 850, 'terminal': 'turnover', 'field_goal_made': None,
+                 'plays': [{
+                     'event_type': 'run', 'outcome': {'yards_gained': -2, 'touchdown': False,
+                                                       'turnover': False, 'punt': False},
+                     'state_before': {'yardline_100': 40},
+                     'participants': {
+                         'attribution': 'autonomous_execution', 'rusher_id': 'rb',
+                         'rusher_name': 'Runner', 'rusher_team': 'A', 'rusher_side': 'A',
+                         'contact_evidence_complete': True, 'first_contact_depth_yards': -1,
+                         'stat_facts_complete': True,
+                         'stat_facts': [
+                             {'player_id': 'lb', 'role': 'tackler', 'category': 'defense',
+                              'key': 'tackles', 'value': 1},
+                             {'player_id': 'rb', 'role': 'runner', 'category': 'participation',
+                              'key': 'offensive_snaps', 'value': 1},
+                         ],
+                     },
+                 }]}
+        stats = game_stats.compute([drive], {'A': 0, 'B': 0})
+        by_id = {player['player_id']: player for player in stats['player']}
+        self.assertEqual(by_id['lb']['defense']['tackles'], 1)
+        self.assertEqual(by_id['rb']['participation']['offensive_snaps'], 1)
+        self.assertEqual(stats['statistical_availability']['player']['defense.tackles']['status'], 'observed')
+        self.assertEqual(stats['statistical_availability']['player']['rushing.yards_after_contact']['status'],
+                         'observed')
+
+        # CEG and historical rows without actor facts must not publish unsupported stats as zero.
+        missing = dict(drive, plays=[{
+            'event_type': 'run', 'outcome': {'yards_gained': 0, 'touchdown': False,
+                                              'turnover': False, 'punt': False},
+            'state_before': {'yardline_100': 40}, 'participants': {},
+        }])
+        ceg_stats = game_stats.compute([missing], {'A': 0, 'B': 0})
+        coverage = ceg_stats['statistical_availability']['player']
+        self.assertEqual(coverage['rushing.att']['status'], 'unavailable')
+        self.assertEqual(coverage['defense.tackles']['status'], 'unavailable')
+        self.assertEqual(coverage['rushing.yards_after_contact']['status'], 'unavailable')
+        self.assertEqual(coverage['receiving.completed_air_yds']['status'], 'not_applicable')
+
 
 class GameStatsReconciliation(unittest.TestCase):
     def test_a_team_whose_only_touchdown_was_a_blocked_kick_return_reconciles_to_zero_offensive_touchdowns(self):
