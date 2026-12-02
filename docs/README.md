@@ -1,6 +1,6 @@
 # Legendary Picks research and modeling handbook
 
-Start here. This is the maintained navigation layer for current definitions, model identities and evidence, **not** a new research log. Navigation updated 2026-11-30; research pins below are snapshots, not deployments.
+Start here. This is the maintained navigation layer for current definitions, model identities and evidence, **not** a new research log. Navigation updated 2026-12-01; research pins below are snapshots, not deployments.
 
 **Documentation framework:** [Diátaxis (Diataxis) and the Legendary Picks documentation philosophy](DOCUMENTATION-PHILOSOPHY.md). Read before creating or reorganizing documentation.
 
@@ -13,6 +13,8 @@ Start here. This is the maintained navigation layer for current definitions, mod
 | What an acronym means | [Glossary](architecture/GLOSSARY.md) |
 | What CEG is | [Conditional Event Generation](architecture/CEG.md) |
 | What SLC is | [SLC](architecture/SLC.md) |
+| What V1 Complete is and how it runs | [V1 Complete model card and engine handoff](model-cards/nfl/slc-v1-complete.md#engine-handoff) |
+| How simulated injuries should work | [Injury-system design and Madden/NFL evidence](research/NFL-INJURY-SIMULATION.md), [implementation gates](specifications/NFL-INJURY-SIMULATION.md) |
 | How physics and player decisions work | [Gridiron](architecture/GRIDIRON.md), [Liquid AI](architecture/LIQUID-AI.md) |
 | What models exist, exact identities and status | [Model registry](model-cards/README.md) |
 | NFL versions and variants | [NFL card](model-cards/nfl.md), [SLC model registry](model-cards/nfl/README.md) |
