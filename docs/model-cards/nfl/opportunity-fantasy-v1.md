@@ -160,7 +160,7 @@ Targets: zero matched quotes in every week. Targets props come only from PrizePi
 | 9 | 2,643 (119) | 0.2478 [0.2486] | 0.2333 [0.2326], diff −0.0145 [−0.0411, +0.0142] | 0.2357 [0.2336], diff −0.0121 [−0.0165, −0.0073] | 0.2319 [0.2290], diff −0.0159 [−0.0237, −0.0085] | 0.2459 [0.2498], diff −0.0019 |
 | 11 | 2,613 (125) | 0.2484 [0.2493] | 0.2333 [0.2367], diff −0.0150 [−0.0342, +0.0042] | 0.2333 [0.2326], diff −0.0151 [−0.0199, −0.0100] | 0.2296 [0.2288], diff −0.0188 [−0.0265, −0.0110] | 0.2349 [0.2384], diff −0.0134 |
 
-Week 11 row is for the market matched cohort. Week 6 has no Opportunity forecast. Week 9 receiving-yards ESPN cohort (2,335 quotes): ESPN 0.2400, Marcel 0.2632, market 0.2474, Opportunity 0.2338, pooled Platt 0.2370, receiving-only Platt 0.2344, raw V2 0.2453. These match the original file within 0.0002 except the Platt and Marcel cells, which move by the 3-player-game training change.
+Week 11 row is for the market matched cohort. Week 6 has no Opportunity forecast. Week 9 receiving-yards ESPN cohort (2,335 quotes): ESPN 0.2400, Marcel 0.2632, market 0.2474, Opportunity 0.2338, pooled Platt 0.2370, receiving-only Platt 0.2344, raw V2 0.2453. Every cell matches the original file within 0.00016. The small gaps follow from the 3 training player-games removed by the participation rule.
 
 **Other markets, quote-weighted Brier, market vs best supported family.**
 
@@ -182,7 +182,7 @@ Aggregate on matched quotes, all markets, quote-weighted: week 6 market 0.2464 (
 - The one result that holds in all three weeks is the pooled forward Platt on receiving yards, and it is a calibration result, not a projection result. The Platt maps are fitted only on earlier weeks of the same season, so this is a forward comparison. It is still one season, three weeks, and quotes that share player-games.
 - Opportunity V1 is directionally better than market on receiving yards in weeks 9 and 11, but neither interval excludes zero. The original claim in this card, that V1 is not shown to beat baselines, still holds for probabilities.
 - Passing touchdowns and rushing yards show large mismatches. The rushing shared residual is wide (Marcel 0.31 in week 11). Treat those rows as diagnostic, not as calibrated probabilities.
-- Equal player-game weighting moves the numbers by less than 0.005 in every cell above, so no cell changes its ranking.
+- Equal player-game weighting moves most cells above by less than 0.005. The largest move is rushing Marcel in week 11 (0.313 quote-weighted, 0.285 player-game). That gap comes from a few heavy player-games, so rankings within that market should not be read.
 
 **Not done or not supported.**
 - No raw V2 distribution for rushing yards. Its Brier entries are shared-residual only.
