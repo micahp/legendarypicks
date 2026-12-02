@@ -125,3 +125,69 @@ lp-python backend/grade_nfl_point_prop_pilot.py \
 ```
 
 Source commits: `0045a15b`, `3e90fb94`. The coordinator has no managed database or canonical Python interpreter; neither tests nor real-data pilot were executed. No new measured Brier values. A successful run still requires review of settlement, training coverage, cutoff and paired uncertainty before expansion. Do not change the point model or make this a gate on API delivery.
+
+### Multi-market prop pilot, corrected, 2026-12-01
+
+Grader: [`backend/grade_nfl_point_prop_pilot.py`](../../../backend/grade_nfl_point_prop_pilot.py), tests in [`test_grade_nfl_point_prop_pilot.py`](../../../backend/test_grade_nfl_point_prop_pilot.py). Source commit `afd55986`. Row-level results: [week 6](../../research/fantasy-projection-baseline-2026-11/pilot/corrected/point-prop-pilot-w6.json), [week 9](../../research/fantasy-projection-baseline-2026-11/pilot/corrected/point-prop-pilot-w9.json), [week 11](../../research/fantasy-projection-baseline-2026-11/pilot/corrected/point-prop-pilot-w11.json). The first week 9 receiving-yards output is kept unchanged as [original](../../research/fantasy-projection-baseline-2026-11/pilot/original/point-prop-pilot-w9.json) (commit `ce535e8d`). Week 11 failed closed in that version because ESPN has no Week 11 rows ([error text](../../research/fantasy-projection-baseline-2026-11/pilot/original/grade-w11-error.txt)).
+
+**Status: retrospective, unverified. Models are frozen. No parameter was tuned.** The history comes from the mutable dev database.
+
+**What changed from the original pilot.**
+- Eight markets: receiving yards, receptions, targets, rushing yards, passing yards, pass attempts, pass completions, passing touchdowns. A market enters only where a projection exists. Raw V2 exists for the first seven. Rushing yards has no raw V2 distribution, so it has shared residual and market only.
+- Participation comes from `off_snaps > 0` in the player-game log. A played player must carry the stat. A stat key alone no longer counts. On receiving yards this removed 3 training player-games (745 to 742). Matched quotes did not change (2,335 in week 9).
+- Two Platt rows, reported separately: the existing pooled forward map (`v2-platt`, fitted on every earlier graded item) and a receiving-yards-only map.
+- Equally weighted player-game Brier is reported beside quote-weighted Brier.
+- ESPN is one coherent capture per game. Week 6 uses kickoff as cutoff because no Opportunity run exists for that week.
+- Cohorts: "matched" means every probability family the market supports is present. ESPN cohorts also need a captured ESPN value.
+
+**Checks.** Pooled V2 raw check: 37,899 week 9 items and 18,722 week 6 items compared, 0 mismatches. Unit tests: 11 of 11 pass on the canonical interpreter.
+
+**Coverage.**
+
+| Week | Quotes | Matched | Opportunity run | ESPN |
+|---|---:|---:|---|---|
+| 6 | 7,640 | 7,640 | absent (probability families only) | receiving and targets, 14 games |
+| 9 | 7,423 | 5,952 | 13 of 15 games (JAX-BAL and LV-SF failed closed) | 14 games |
+| 11 | 7,167 | 5,612 | 12 of 13 games (CIN-WAS has no snapshot) | absent |
+
+Targets: zero matched quotes in every week. Targets props come only from PrizePicks and Underdog, which are pick'em sources. The grader uses sportsbooks only, so this is by design and not a data bug.
+
+**Receiving yards, the main comparison.** Brier, quote-weighted, with the equal-weight player-game value in brackets. Paired difference against market (model minus market, negative favours the model). Interval is game-clustered 95%.
+
+| Week | n quotes (player-games) | Market | Opportunity | Pooled V2-Platt | RB/WR/TE-only Platt | Raw V2 |
+|---|---|---|---|---|---|---|
+| 6 | 3,524 (139) | 0.2480 [0.2482] | not run | 0.2422 [0.2412], diff −0.0058 [−0.0094, −0.0024] | 0.2402 [0.2387], diff −0.0078 [−0.0152, −0.0002] | 0.2587 [0.2554], diff +0.0107 |
+| 9 | 2,643 (119) | 0.2478 [0.2486] | 0.2333 [0.2326], diff −0.0145 [−0.0411, +0.0142] | 0.2357 [0.2336], diff −0.0121 [−0.0165, −0.0073] | 0.2319 [0.2290], diff −0.0159 [−0.0237, −0.0085] | 0.2459 [0.2498], diff −0.0019 |
+| 11 | 2,613 (125) | 0.2484 [0.2493] | 0.2333 [0.2367], diff −0.0150 [−0.0342, +0.0042] | 0.2333 [0.2326], diff −0.0151 [−0.0199, −0.0100] | 0.2296 [0.2288], diff −0.0188 [−0.0265, −0.0110] | 0.2349 [0.2384], diff −0.0134 |
+
+Week 11 row is for the market matched cohort. Week 6 has no Opportunity forecast. Week 9 receiving-yards ESPN cohort (2,335 quotes): ESPN 0.2400, Marcel 0.2632, market 0.2474, Opportunity 0.2338, pooled Platt 0.2370, receiving-only Platt 0.2344, raw V2 0.2453. These match the original file within 0.0002 except the Platt and Marcel cells, which move by the 3-player-game training change.
+
+**Other markets, quote-weighted Brier, market vs best supported family.**
+
+| Market | Week | Market | Best model family | Note |
+|---|---|---|---|---|
+| Passing yards | 9 | 0.2423 | pooled V2-Platt 0.2561 | Opportunity 0.2734, raw V2 0.2833 |
+| Passing yards | 11 | 0.2376 | pooled V2-Platt 0.2479 | Opportunity 0.2702 |
+| Passing yards | 6 | 0.2438 | pooled V2-Platt 0.2393 | only week where Platt beats market |
+| Passing touchdowns | 9 | 0.2104 | raw V2 0.2101 | 107 quotes; wide interval |
+| Passing touchdowns | 11 | 0.2160 | pooled V2-Platt 0.2550 | raw V2 0.3043 |
+| Receptions | 9 | 0.2516 | raw V2 0.2509 | no clear difference |
+| Receptions | 11 | 0.2422 | pooled V2-Platt 0.2398 | |
+| Rushing yards | 9 | 0.2446 | Opportunity 0.2202 | shared residual only; no V2 row |
+| Rushing yards | 11 | 0.2431 | Opportunity 0.2539 | shared residual only |
+
+Aggregate on matched quotes, all markets, quote-weighted: week 6 market 0.2464 (7,640 quotes); week 9 market 0.2458, Opportunity 0.2384 (5,952); week 11 market 0.2446, Opportunity 0.2468 (5,612). Opportunity is not shown to beat market in aggregate. Week 9 Opportunity vs market paired difference: −0.0073 [−0.0258, +0.0101]. Week 11: +0.0022 [−0.0178, +0.0233].
+
+**Reading the results.**
+- The one result that holds in all three weeks is the pooled forward Platt on receiving yards, and it is a calibration result, not a projection result. The Platt maps are fitted only on earlier weeks of the same season, so this is a forward comparison. It is still one season, three weeks, and quotes that share player-games.
+- Opportunity V1 is directionally better than market on receiving yards in weeks 9 and 11, but neither interval excludes zero. The original claim in this card, that V1 is not shown to beat baselines, still holds for probabilities.
+- Passing touchdowns and rushing yards show large mismatches. The rushing shared residual is wide (Marcel 0.31 in week 11). Treat those rows as diagnostic, not as calibrated probabilities.
+- Equal player-game weighting moves the numbers by less than 0.005 in every cell above, so no cell changes its ranking.
+
+**Not done or not supported.**
+- No raw V2 distribution for rushing yards. Its Brier entries are shared-residual only.
+- No ESPN probability for week 11 (none captured) or for passing or rushing markets (ESPN publishes only receiving and target stats in week 6).
+- Week 6 has no Opportunity forecast, so no matched Opportunity cohort exists for it. Its rows are probability-family comparisons only.
+- Week 9 and 11 Opportunity coverage is partial (two games missing in week 9, one missing in week 11). Matched cohorts are smaller than total quotes.
+- The receiving-only Platt uses only receiving-yards items, so it is not a separate prop model. The pooled map is the serving definition.
+- Results are retrospective and unverified. No prospective accuracy is claimed.
