@@ -16,7 +16,7 @@ Status: partial. Five of six runs are complete. One run (soft-conditioning, stre
 
 ## Results (mean points per game, 100 seeds)
 
-| Flavor | Streak | Home | Away | Margin (home minus away) | Status |
+| Flavor | Streak | Home (LAR) | Away (KC) | Margin (home minus away) | Status |
 |---|---|---|---|---|---|
 | simplified | on | 24.89 | 26.79 | -1.90 | complete |
 | simplified | off | 23.08 | 25.47 | -2.39 | complete |
@@ -35,3 +35,28 @@ Status: partial. Five of six runs are complete. One run (soft-conditioning, stre
 ## Operational note
 
 Six runs were started at the same time. One run (soft-conditioning, streak off) was killed during its smoke step, most likely by memory pressure. It was restarted alone. The other five completed without failures.
+
+
+## Variance and tests (from the existing 100-seed histograms)
+
+Points per game have a standard deviation of about 12. Standard error of a 100-seed mean is about 1.2.
+
+| Comparison | Difference | Standard error | z |
+|---|---|---|---|
+| Simplified, streak on minus off: combined points | +3.13 | about 1.7 | about 1.8 |
+| Simplified, streak on minus off: KC margin | +0.49 | 1.83 | 0.27 |
+| Support-aware, streak on minus off: combined points | -2.74 | about 1.7 | about -1.6 |
+| Support-aware, streak on minus off: KC margin | +1.08 | 1.70 | 0.63 |
+| Support-aware minus Simplified, both streak on: combined points | -8.63 | about 1.8 | about -4.8 |
+
+Reading:
+- The largest difference is between flavors, not between streak settings. Support-aware scores about 8.6 fewer combined points per game than Simplified, with streak on.
+- The streak on-off margin differences are not significant.
+- Streak on-off combined-points differences are borderline, at about 1.6 to 1.8 standard errors.
+
+## Limits
+
+- One game only: KC at LA, Week 13.
+- Frozen V2 is not in this table. It has two seeds, streak on only.
+- CEG is not in this table. CEG has two seeds per model.
+- Play counts, turnovers, sacks, and efficiency are not extracted yet. The question of why Support-aware scores less needs them.
