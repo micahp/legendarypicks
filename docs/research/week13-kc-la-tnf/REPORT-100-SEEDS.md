@@ -1,6 +1,6 @@
 # Week 13 KC at LA: streak file on versus off, 100 seeds
 
-Status: partial. Five of six runs are complete. One run (soft-conditioning, streak off) has 75 of 100 seeds; its last chunk is still running.
+Status: complete for all six 100-seed runs. Frozen V2 and CEG are not in this table.
 
 ## Setup
 
@@ -23,7 +23,7 @@ Status: partial. Five of six runs are complete. One run (soft-conditioning, stre
 | support-aware | on | 21.27 | 21.78 | -0.51 | complete |
 | support-aware | off | 22.10 | 23.69 | -1.59 | complete |
 | soft-conditioning | on | 24.63 | 26.24 | -1.61 | complete |
-| soft-conditioning | off | 23.04 | 25.67 | -2.63 | partial: 75 of 100 seeds (last chunk running) |
+| soft-conditioning | off | 23.63 | 25.28 | -1.65 | complete |
 
 ## Reading the results
 
@@ -33,6 +33,10 @@ Status: partial. Five of six runs are complete. One run (soft-conditioning, stre
 - A 100-seed run is not enough to decide whether the streak file helps or hurts. A variance check is needed before any claim.
 
 ## Operational note
+
+Soft-conditioning streak-off was killed once during a six-way parallel start and rerun alone. The rerun completed 100 seeds.
+
+## Old operational note (superseded)
 
 Six runs were started at the same time. One run (soft-conditioning, streak off) was killed during its smoke step, most likely by memory pressure. It was restarted alone. The other five completed without failures.
 
