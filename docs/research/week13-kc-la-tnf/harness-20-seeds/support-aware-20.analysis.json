@@ -1,0 +1,86 @@
+{
+ "calls": 2939,
+ "base_explosive_rate_mean": 0.0563,
+ "support_aware_kept_minus_base": {
+  "n": 2939,
+  "mean": -0.0174
+ },
+ "all_conditions_intersection_minus_base": {
+  "n": 577,
+  "mean": -0.0052
+ },
+ "single_condition_minus_base": {
+  "formation": {
+   "n": 2723,
+   "mean": -0.001
+  },
+  "decision_label:K": {
+   "n": 2670,
+   "mean": 0.0001
+  },
+  "decision_label:H": {
+   "n": 2668,
+   "mean": 0.0005
+  },
+  "decision_label:M": {
+   "n": 2663,
+   "mean": 0.0023
+  },
+  "decision_label:L": {
+   "n": 2658,
+   "mean": 0.0018
+  },
+  "decision_label:J": {
+   "n": 2633,
+   "mean": 0.0051
+  },
+  "decision_label:F": {
+   "n": 2599,
+   "mean": 0.0061
+  },
+  "decision_label:I": {
+   "n": 1700,
+   "mean": 0.0002
+  },
+  "decision_label:N": {
+   "n": 1699,
+   "mean": 0.0006
+  },
+  "coverage": {
+   "n": 1682,
+   "mean": 0.001
+  },
+  "decision_label:E": {
+   "n": 1674,
+   "mean": 0.0001
+  },
+  "decision_label:A": {
+   "n": 1672,
+   "mean": 0.0016
+  },
+  "decision_label:G": {
+   "n": 1672,
+   "mean": 0.0023
+  },
+  "qb_target_role": {
+   "n": 1669,
+   "mean": 0.0008
+  },
+  "decision_label:D": {
+   "n": 1559,
+   "mean": 0.0316
+  },
+  "decision_label:B": {
+   "n": 969,
+   "mean": -0.0
+  },
+  "decision_label:C": {
+   "n": 969,
+   "mean": 0.0017
+  },
+  "exact_yardline": {
+   "n": 558,
+   "mean": 0.0001
+  }
+ }
+}

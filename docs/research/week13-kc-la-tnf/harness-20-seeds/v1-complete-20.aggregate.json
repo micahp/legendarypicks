@@ -1,0 +1,220 @@
+{
+ "games": 20,
+ "accepted": 20,
+ "valid_full_games": 20,
+ "statuses": [
+  "complete_overtime",
+  "complete_regulation"
+ ],
+ "seed_range": [
+  300001,
+  300020
+ ],
+ "home_points_mean": 18.9,
+ "away_points_mean": 12.85,
+ "total_points_mean": 31.75,
+ "drives_mean": 82.75,
+ "scrimmage_plays_mean": 306.6,
+ "rows": [
+  {
+   "seed": 300001,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 21,
+   "away": 9,
+   "drives": 83,
+   "plays": 311
+  },
+  {
+   "seed": 300002,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 12,
+   "away": 16,
+   "drives": 88,
+   "plays": 312
+  },
+  {
+   "seed": 300003,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 13,
+   "away": 6,
+   "drives": 81,
+   "plays": 306
+  },
+  {
+   "seed": 300004,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 28,
+   "away": 20,
+   "drives": 81,
+   "plays": 305
+  },
+  {
+   "seed": 300005,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 24,
+   "away": 6,
+   "drives": 87,
+   "plays": 318
+  },
+  {
+   "seed": 300006,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 8,
+   "away": 16,
+   "drives": 87,
+   "plays": 325
+  },
+  {
+   "seed": 300007,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 19,
+   "away": 9,
+   "drives": 83,
+   "plays": 311
+  },
+  {
+   "seed": 300008,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_overtime",
+   "home": 6,
+   "away": 9,
+   "drives": 76,
+   "plays": 284
+  },
+  {
+   "seed": 300009,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 43,
+   "away": 6,
+   "drives": 77,
+   "plays": 279
+  },
+  {
+   "seed": 300010,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 16,
+   "away": 0,
+   "drives": 83,
+   "plays": 321
+  },
+  {
+   "seed": 300011,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 31,
+   "away": 19,
+   "drives": 79,
+   "plays": 294
+  },
+  {
+   "seed": 300012,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 24,
+   "away": 9,
+   "drives": 84,
+   "plays": 302
+  },
+  {
+   "seed": 300013,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 12,
+   "away": 0,
+   "drives": 75,
+   "plays": 281
+  },
+  {
+   "seed": 300014,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 6,
+   "away": 35,
+   "drives": 76,
+   "plays": 287
+  },
+  {
+   "seed": 300015,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 16,
+   "away": 26,
+   "drives": 88,
+   "plays": 332
+  },
+  {
+   "seed": 300016,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 26,
+   "away": 6,
+   "drives": 81,
+   "plays": 294
+  },
+  {
+   "seed": 300017,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 6,
+   "away": 31,
+   "drives": 84,
+   "plays": 309
+  },
+  {
+   "seed": 300018,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 13,
+   "away": 6,
+   "drives": 84,
+   "plays": 315
+  },
+  {
+   "seed": 300019,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 24,
+   "away": 18,
+   "drives": 92,
+   "plays": 328
+  },
+  {
+   "seed": 300020,
+   "accepted": true,
+   "valid": true,
+   "status": "complete_regulation",
+   "home": 30,
+   "away": 10,
+   "drives": 86,
+   "plays": 318
+  }
+ ]
+}
