@@ -271,7 +271,7 @@ class Game:
             from ceg_player_policy import GamePlayers
             self.players = GamePlayers(player_inputs)
             import nfl_team_codes
-            self.codes = {side: nfl_team_codes.to_nflverse_team_code(team)
+            self.codes = {side: nfl_team_codes.to_nflverse(team)
                           for side, team in self.players.teams.items()}
         self.prov = PenaltyProvider(hz.Provider(art['gen'], punts, c['oob'], self.players), self.sp)
         self.punts = punts
@@ -357,9 +357,27 @@ class Game:
             if ev == 'penalty':
                 st['penalty_plays'] += 1
         if self.play_records is not None:
+            # The E1 reducer does not own scoring. No points change inside a
+            # drive until the game loop resolves its terminal play.
+            for p in plays:
+                for state in ('state_before', 'state_after'):
+                    p[state].update(home_score=self.score['A'], away_score=self.score['B'])
             self.play_records.extend(plays)
         sa = plays[-1]['state_after']
         return plays, terminal, sa
+
+    def _export_terminal_score(self, play, event_index):
+        if self.play_records is None:
+            return
+        # Consume the actual game-loop scoring event, not the reducer's
+        # sampled flags. Called before the next kickoff. A try is separate
+        # from the terminal play and must not be credited to it.
+        event = self.events[event_index]
+        side, points = event[2], event[4]
+        before = play['state_before']
+        play['state_after'].update(
+            home_score=before['home_score'] + (points if side == 'A' else 0),
+            away_score=before['away_score'] + (points if side == 'B' else 0))
 
     def play(self):
         toss = self.rng.choice('AB')
@@ -405,7 +423,9 @@ class Game:
             if ot:
                 possessions_ot[offense] += 1
             if terminal == 'touchdown':
+                event_index = len(self.events)
                 self.touchdown(offense, quarter, clock, 'offense')
+                self._export_terminal_score(plays[-1], event_index)
                 offense, yl, clock = self.kickoff(offense, quarter, clock)
             elif terminal == 'field_goal_attempt':
                 dist = int(plays[-1]['state_before']['yardline_100']) + 18
@@ -414,6 +434,7 @@ class Game:
                     self.score[offense] += 3
                     self.stats[offense]['field_goals'] += 1
                     self.events.append((quarter, clock, offense, 'field_goal', 3))
+                    self._export_terminal_score(plays[-1], len(self.events) - 1)
                     offense, yl, clock = self.kickoff(offense, quarter, clock)
                 else:
                     spot = int(plays[-1]['state_before']['yardline_100']) + 7
@@ -421,14 +442,19 @@ class Game:
             elif terminal == 'safety':
                 self.score[defense] += 2
                 self.events.append((quarter, clock, defense, 'safety', 2))
+                self._export_terminal_score(plays[-1], len(self.events) - 1)
                 offense, yl, clock = self.kickoff(offense, quarter, clock, free_kick=True)
             elif terminal in ('turnover', 'turnover_on_downs', 'punt'):
                 if gp is not None and gp.touchdown_team == 'defense':
                     self.stats[defense]['defensive_touchdowns'] += 1
+                    event_index = len(self.events)
                     self.touchdown(defense, quarter, clock, 'defense')
+                    self._export_terminal_score(plays[-1], event_index)
                     offense, yl, clock = self.kickoff(defense, quarter, clock)
                 elif terminal == 'punt' and getattr(self.punts, 'last_rtd', False):
+                    event_index = len(self.events)
                     self.touchdown(defense, quarter, clock, 'punt_return')
+                    self._export_terminal_score(plays[-1], event_index)
                     offense, yl, clock = self.kickoff(defense, quarter, clock)
                 else:
                     offense, yl = sa['offense_team'], int(sa['yardline_100'])
@@ -476,7 +502,9 @@ class Game:
             out['player_provenance'] = self.players.provenance
         if self.play_records is not None:
             out['plays'] = self.play_records
-            out['play_export_scope'] = 'accepted_e1_drive_records; game-loop kicks and tries not fully represented'
+            out['play_export_scope'] = ('accepted_e1_drive_records; scores from game loop; '
+                                        'kickoffs and tries not separate play records')
+            out['team_codes'] = dict(self.codes)
         return out
 
 
@@ -513,6 +541,24 @@ def load_artifact(path, expected_sha256=None):
     return art, actual
 
 
+def validate_player_matchup(matchups, snapshot):
+    """The sealed snapshot is authoritative; an optional matchup must agree."""
+    import nfl_team_codes
+    schedule = snapshot['schedule']
+    home, away = (nfl_team_codes.to_db(schedule[k]) for k in ('home_team', 'away_team'))
+    if home == away:
+        raise ValueError('CEG snapshot has identical teams')
+    if matchups is not None:
+        if not isinstance(matchups, list) or len(matchups) != 1 or not isinstance(matchups[0], dict):
+            raise ValueError('player-aware CEG requires exactly one matchup when supplied')
+        m = matchups[0]
+        if (m.get('game_id') != schedule['game_id'] or
+                nfl_team_codes.to_db(m.get('home')) != home or
+                nfl_team_codes.to_db(m.get('away')) != away):
+            raise ValueError('CEG matchup does not match frozen snapshot game and teams')
+    return {'A': home, 'B': away}
+
+
 def run(args):
     if args.out.exists():
         raise FileExistsError(f'immutable CEG output exists: {args.out}')
@@ -522,17 +568,17 @@ def run(args):
     matchups = json.loads(args.matchups.read_text()) if args.matchups else None
     player_inputs = None
     if getattr(args, 'player_snapshot', None):
-        if matchups:
-            raise ValueError('player-aware CEG uses one frozen matchup per run')
         from ceg_player_policy import load_inputs, GamePlayers
         player_inputs = load_inputs(args, art)
+        teams = validate_player_matchup(matchups, player_inputs[0])
+        matchups = None  # always use the player-aware single-game execution path
         # Construct the actual player policy once before any game seed. Do not
         # allow the first 1,000 constructors to discover the same missing input.
         ready = GamePlayers(player_inputs).provenance
         if getattr(args, 'preflight_only', False):
             with args.out.open('x') as handle:
                 json.dump({'status': 'ready_for_research_smoke', 'artifact_sha256': artifact_hash,
-                           'player_provenance': ready, 'forecast_certified': False}, handle, indent=1)
+                           'player_provenance': ready, 'team_codes': teams, 'forecast_certified': False}, handle, indent=1)
             return 0
     block_data_reads()
     if matchups:
