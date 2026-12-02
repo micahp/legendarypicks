@@ -60,3 +60,34 @@ Reading:
 - Frozen V2 is not in this table. It has two seeds, streak on only.
 - CEG is not in this table. CEG has two seeds per model.
 - Play counts, turnovers, sacks, and efficiency are not extracted yet. The question of why Support-aware scores less needs them.
+
+## Support-aware diagnostics (team-game means, 100 seeds, from the existing box score files)
+
+Each value is the average over all team-games (200 per run). Source: the box score files of the completed 100-seed runs.
+
+| Stat per team-game | Support-aware on | Simplified on | Support-aware off | Simplified off |
+|---|---|---|---|---|
+| Points | 21.52 | 25.84 | 22.89 | 24.27 |
+| Drives | 9.79 | 10.35 | 10.13 | 10.15 |
+| Points per drive | 2.24 | 2.52 | 2.29 | 2.41 |
+| Plays | 68.1 | 68.9 | 68.5 | 69.1 |
+| Plays per drive | 7.06 | 6.74 | 6.88 | 6.88 |
+| Pass attempts | 41.5 | 41.6 | 41.9 | 42.2 |
+| Completions | 27.8 | 27.5 | 27.8 | 28.1 |
+| Passing yards | 261.0 | 305.1 | 267.4 | 301.0 |
+| Passing yards per attempt | 6.29 | 7.33 | 6.38 | 7.13 |
+| Rushing yards | 115.8 | 117.4 | 112.7 | 114.9 |
+| Interceptions | 0.53 | 0.58 | 0.59 | 0.58 |
+| Fumbles lost | 0.14 | 0.15 | 0.11 | 0.10 |
+| Punts | 3.04 | 2.90 | 3.08 | 2.85 |
+| First downs | 20.0 | 20.5 | 19.8 | 20.8 |
+| Offensive success rate | 0.53 | 0.54 | 0.52 | 0.53 |
+
+Reading, with streak on, support-aware versus simplified:
+- The points gap is 4.3 per team-game.
+- About one third of it comes from fewer drives (9.79 versus 10.35).
+- About two thirds comes from fewer points per drive (2.24 versus 2.52).
+- The passing game drives it. Passing yards per attempt are about 1.0 lower. Completions are the same, so the gap is in yards per completion or in the depth of passes, not in completion rate.
+- Rushing, turnovers, and plays per game are close. They do not explain the gap.
+
+Not yet extracted: sacks and red-zone conversion. These keys were not present in the team stats under the names this script used.
