@@ -23,6 +23,8 @@ PATTERNS = (
     ('signing_practice', r'Signed (.+?) to (?:the |their )?practice squad'),
     ('elevation', r'Elevated (.+?) from (?:the |their )?practice squad'),
     ('ir', r'Placed (.+?) on (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
+    ('reinstatement_pending', r'Reinstated (.+?) from (?:the )?(?:IR|injured reserve|reserve/injured)(?: list)?'),
+    ('waiver_claim_pending', r'Claimed (.+?) off waivers'),
     ('activation', r'Activated (.+?) from (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
     ('return_to_practice', r'Designated (.+?) to return to practice'),
     ('suspension', r'Placed (.+?) on (?:the )?reserve/suspended(?: list)?'),
@@ -112,6 +114,12 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
                 gaps.append({'reason': 'unsupported_description', 'row': raw})
                 continue
             kind, name = parsed
+            # Text-only rows cannot establish a new membership transition or a
+            # cross-club acquisition without independently reviewed ID evidence.
+            if kind in ('reinstatement_pending', 'waiver_claim_pending'):
+                gaps.append({'reason': 'transaction_requires_verified_identity_and_membership',
+                             'row': raw, 'name': name, 'candidate_kind': kind})
+                continue
             matches = identities.get(name_key(name), [])
             if len(matches) != 1 or not matches[0]['position']:
                 gaps.append({'reason': 'unresolved_or_ambiguous_identity', 'row': raw, 'name': name})
