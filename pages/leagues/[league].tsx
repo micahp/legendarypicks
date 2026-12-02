@@ -177,6 +177,9 @@ export default function LeagueHubPage() {
           <SportIcon league={route.league} className="h-6 w-6 shrink-0 text-zinc-100" />
           <h1 className="text-3xl font-extrabold tracking-tight">{leagueName}</h1>
         </div>
+        {route.league === 'ncaaf' && (
+          <a href="/brackets" className="inline-block text-sm font-semibold text-emerald-400">College Football Playoff Bracket Challenge →</a>
+        )}
         {!route.offerable && !route.coverageLoading ? (
           <LeagueUnavailable league={route.league} />
         ) : (
