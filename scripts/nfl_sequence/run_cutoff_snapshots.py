@@ -58,6 +58,9 @@ def main():
             body = response.read()
             age = response.headers.get('X-LP-Data-Age')
             source = response.headers.get('X-LP-Data-Source')
+            if age is None and source == 'espn':
+                # The API asked ESPN during this request, so the games are current as of now.
+                age = '0'
         observed = datetime.now(timezone.utc)
         rows = json.loads(body)
         if not isinstance(rows, list) or not source or source == 'unavailable':
