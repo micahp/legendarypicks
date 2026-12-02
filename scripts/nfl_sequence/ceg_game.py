@@ -253,7 +253,7 @@ class PenaltyProvider:
 
 
 class Game:
-    def __init__(self, art, seed, home=None, away=None):
+    def __init__(self, art, seed, home=None, away=None, export_plays=False):
         import ceg_harness as hz
         self.art, self.rng, self.seed = art, random.Random(seed), seed
         self.codes = {'A': home, 'B': away}
@@ -265,6 +265,7 @@ class Game:
         self.score = {'A': 0, 'B': 0}
         self.stats = {t: collections.Counter() for t in 'AB'}
         self.events, self.drives, self.blocked = [], 0, None
+        self.play_records = [] if export_plays else None
         self.timeouts = {'A': 3, 'B': 3}
         self.season = art['season']
 
@@ -339,6 +340,8 @@ class Game:
             st[ev] += 1
             if ev == 'penalty':
                 st['penalty_plays'] += 1
+        if self.play_records is not None:
+            self.play_records.extend(plays)
         sa = plays[-1]['state_after']
         return plays, terminal, sa
 
@@ -448,10 +451,14 @@ class Game:
         return poss['A'] >= 1 and poss['B'] >= 1 and a != b
 
     def result(self):
-        return {'seed': self.seed, 'blocked': self.blocked, 'home': self.score['A'], 'away': self.score['B'],
+        out = {'seed': self.seed, 'blocked': self.blocked, 'home': self.score['A'], 'away': self.score['B'],
                 'drives': self.drives, 'stats': {t: dict(v) for t, v in self.stats.items()},
                 'scoring': self.events, 'overtime': any(e[0] == 5 for e in self.events),
                 'penalties': dict(self.prov.counts), 'provider': dict(self.prov.inner.counts)}
+        if self.play_records is not None:
+            out['plays'] = self.play_records
+            out['play_export_scope'] = 'accepted_e1_drive_records; game-loop kicks and tries not fully represented'
+        return out
 
 
 class PuntModel:
@@ -481,7 +488,7 @@ def run(args):
         return run_matchups(args, art, matchups)
     out = []
     for i in range(args.games):
-        g = Game(art, args.seed + i)
+        g = Game(art, args.seed + i, export_plays=getattr(args, 'export_plays', False))
         try:
             out.append(g.play())
         except AssertionError as exc:
@@ -512,11 +519,12 @@ def run_matchups(args, art, matchups):
     for j, m in enumerate(matchups):
         games = []
         for i in range(args.games):
-            g = Game(art, args.seed + 1000 * j + i, m['home'], m['away'])
+            g = Game(art, args.seed + 1000 * j + i, m['home'], m['away'],
+                     export_plays=getattr(args, 'export_plays', False))
             try:
                 games.append(g.play())
             except AssertionError as exc:
-                games.append({'blocked': f'check failed: {exc}'})
+                games.append({'seed': g.seed, 'blocked': f'check failed: {exc}'})
         ok = [x for x in games if not x.get('blocked')]
         mg = np.array([x['home'] - x['away'] for x in ok], dtype=float)
         tot = np.array([x['home'] + x['away'] for x in ok], dtype=float)
@@ -526,9 +534,11 @@ def run_matchups(args, art, matchups):
         if m.get('spread_line') is not None:
             r['home_cover'] = round(float(np.mean(mg > m['spread_line'])), 4)
             r['over'] = round(float(np.mean(tot > m['total_line'])), 4)
+        if getattr(args, 'export_plays', False):
+            r['seed_records'] = games
         res.append(r)
-        print(json.dumps(r), flush=True)
-    args.out.write_text(json.dumps({'artifact': str(args.artifact), 'seeds_per_game': args.games, 'games': res}, indent=1) + '\n')
+        print(json.dumps({k: v for k, v in r.items() if k != 'seed_records'}), flush=True)
+    args.out.write_text(json.dumps({'artifact': str(args.artifact), 'seeds_per_game': args.games, 'games': res}, indent=1, default=str) + '\n')
 
 
 def main(argv=None):
@@ -542,6 +552,8 @@ def main(argv=None):
     b.add_argument('--teams', action='store_true', help='add the Phase 6 arm E team tables')
     r = sub.add_parser('run')
     r.add_argument('--artifact', required=True, type=Path)
+    r.add_argument('--export-plays', action='store_true',
+                   help='retain accepted E1 drive play records for each seed (research; excludes game-loop-only events)')
     r.add_argument('--games', type=int, default=100)
     r.add_argument('--seed', type=int, default=1)
     r.add_argument('--out', required=True, type=Path)
