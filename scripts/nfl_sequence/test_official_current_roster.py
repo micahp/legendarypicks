@@ -54,7 +54,7 @@ class OfficialCurrent(unittest.TestCase):
             current.attach(snap,captures,CUTOFF)
             self.assertEqual(55,len(snap['rosters']['home']['membership']['players']))
             self.assertEqual(0,snap['evaluation']['official_current_evidence']['unaccepted_identities'])  # spine matches are verified
-            self.assertFalse(snap['evaluation']['verified'])
+            self.assertTrue(snap['evaluation']['verified'])  # spine-only identities are verified
             with self.assertRaisesRegex(ValueError,'AFTER_CUTOFF'):
                 current.attach(snap,captures,'2026-12-01T12:59:59Z')
             Path(captures['LA']['path']).write_text('changed')
