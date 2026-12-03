@@ -139,15 +139,6 @@ def _same_name_same_position(con, name, page_position, club_db):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def _same_name_same_club(con, name, club_db):
-    """The single stored NFL player with this name on the page's club. Used when the position labels disagree."""
-    key = _name_only(name)
-    candidates = [r for r in con.execute(
-        "SELECT id, name, nfl_gsis_id, team, position FROM players WHERE league='nfl' AND nfl_gsis_id IS NOT NULL "
-        "AND UPPER(team)=?", (club_db,)) if _name_only(r['name']) == key]
-    return candidates[0] if len(candidates) == 1 else None
-
-
 def resolve_identities(rows, con, club):
     """Resolve each page row to one NFL GSIS id.
 
@@ -166,11 +157,10 @@ def resolve_identities(rows, con, club):
         if stored is not None and stored['league'] == 'nfl' and stored['nfl_gsis_id'] and _position_ok(stored['position'], page_position):
             chosen, basis = stored, f'identity_spine:{confidence}'
         else:
+            # The club page carries no player ID, so the only non-spine basis is name and position together.
+            # A name with no matching position is a gap, never a club-only match.
             chosen = _same_name_same_position(con, row['name'], page_position, club_db)
             basis = 'name_and_position'
-            if chosen is None:
-                chosen = _same_name_same_club(con, row['name'], club_db)
-                basis = 'name_and_club'
         if chosen is None:
             gaps.append(row)
             continue
@@ -234,7 +224,7 @@ def attach(snapshot, captures, cutoff):
     # Evidence-based gate. Every capture was fetched before the cutoff, its bytes match the recorded hash, and its rows
     # re-parse to the same players. What remains open is identity: each player must carry an accepted basis. A
     # name-and-position match is accepted; any other basis is recorded as unverified, not silently passed.
-    accepted = {'identity_spine:high', 'name_and_position', 'name_and_club'}
+    accepted = {'identity_spine:high', 'name_and_position'}
     reasons = []
     for side in ('away', 'home'):
         for player in snapshot['rosters'][side]['membership']['players']:
