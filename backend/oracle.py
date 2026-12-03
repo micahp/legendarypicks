@@ -1209,9 +1209,91 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
             'games_checked': checked['games_checked']}
 
 
+def _sha256_path(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _snapshot_roster_gsis(snapshot):
+    snap = snapshot.get('pregame_snapshot', snapshot)
+    out = []
+    for side in ('away', 'home'):
+        for player in snap['rosters'][side]['membership']['players']:
+            if player.get('gsis_id'):
+                out.append(player['gsis_id'])
+    return sorted(set(out))
+
+
+def prepare_slc_family_inputs(snapshot_dir, prior_inputs_dir, output_dir, *, season, week):
+    """Prepare the SLC family inputs for one week's matchups, starting from the previous week's artifacts.
+
+    Snapshots are read from snapshot_dir (one JSON per game). Previous-week artifacts in prior_inputs_dir are reused,
+    never rebuilt: player ratings are merged per roster, the participation field, snap counts and playbook manifest
+    are referenced by path and hash. Every gap is recorded as a blocker. Returns the manifest; writes it to
+    output_dir/manifest.json. The manifest status is 'ready' only when there are no blockers.
+    """
+    snapshot_dir, prior_inputs_dir, output_dir = Path(snapshot_dir), Path(prior_inputs_dir), Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    prior_ratings = {}
+    prior_ratings_sources = []
+    for path in sorted(prior_inputs_dir.glob('ratings-*.json')):
+        data = json.loads(path.read_text())
+        prior_ratings_sources.append({'path': str(path), 'sha256': _sha256_path(path)})
+        for entry in (data.get('players') or {}).values():
+            if isinstance(entry, dict) and entry.get('gsis'):
+                prior_ratings.setdefault(entry['gsis'], entry)
+    shared = {}
+    for name, pattern in (('participation_field', 'participation-field*.json'),
+                          ('snap_counts', 'participation-snap-counts*.json'),
+                          ('playbook_manifest', 'playbook-manifest*.json')):
+        found = sorted(prior_inputs_dir.glob(pattern))
+        if found:
+            shared[name] = {'path': str(found[0]), 'sha256': _sha256_path(found[0]), 'source': 'reused_prior_week'}
+    blockers = []
+    for name in ('participation_field', 'snap_counts', 'playbook_manifest'):
+        if name not in shared:
+            blockers.append({'game_id': None, 'artifact': name, 'reason': 'no prior-week artifact found'})
+    games = []
+    for path in sorted(snapshot_dir.glob('*.json')):
+        if path.name.endswith('.provenance.json'):
+            continue
+        snapshot = json.loads(path.read_text())
+        snap = snapshot.get('pregame_snapshot', snapshot)
+        if 'rosters' not in snap:
+            continue  # a manifest or other JSON in the folder, not a matchup snapshot
+        game_id = snap.get('schedule', {}).get('game_id') or path.stem
+        verified = (snap.get('evaluation') or {}).get('verified') is True
+        needed = _snapshot_roster_gsis(snapshot)
+        found = {g: prior_ratings[g] for g in needed if g in prior_ratings}
+        missing = [g for g in needed if g not in prior_ratings]
+        ratings_path = output_dir / f'ratings-{game_id}.json'
+        ratings_path.write_text(json.dumps({'meta': {'game_id': game_id, 'season': season, 'week': week,
+                                                    'merged_from': prior_ratings_sources, 'missing_gsis': missing},
+                                           'players': {str(e['id']): e for e in found.values()}},
+                                          indent=1, sort_keys=True) + '\n')
+        if missing:
+            blockers.append({'game_id': game_id, 'artifact': 'player_ratings', 'reason': 'not covered by prior week',
+                             'missing_gsis': missing})
+        if not verified:
+            blockers.append({'game_id': game_id, 'artifact': 'roster_snapshot',
+                             'reason': 'snapshot is not verified'})
+        games.append({'game_id': game_id, 'snapshot': {'path': str(path), 'sha256': _sha256_path(path),
+                                                       'verified': verified},
+                      'player_ratings': {'path': str(ratings_path), 'covered': len(found), 'missing': len(missing)}})
+    manifest = {'schema': 'lp-slc-family-inputs-1', 'season': season, 'week': week,
+                'shared': shared, 'games': games, 'blockers': blockers,
+                'status': 'ready' if not blockers else 'blocked'}
+    (output_dir / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True, default=str) + '\n')
+    return manifest
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--db', default=str(DEFAULT_DB), help='picks database (opened read-only)')
+    parser.add_argument('--prepare-slc-family', action='store_true',
+                        help='prepare SLC family inputs for --season and --week from the previous week')
+    parser.add_argument('--snapshot-dir', type=Path, help='with --prepare-slc-family: this week snapshots')
+    parser.add_argument('--prior-inputs-dir', type=Path, help='with --prepare-slc-family: previous week inputs')
+    parser.add_argument('--inputs-out', type=Path, help='with --prepare-slc-family: output folder')
     parser.add_argument('--index-store', default=None, help='sim-run registry store (default: the SLC default)')
     parser.add_argument('--today', default=datetime.now(timezone.utc).date().isoformat(),
                         help='YYYY-MM-DD; the first unplayed game on or after this day is the next game')
@@ -1259,6 +1341,14 @@ def main(argv=None):
     parser.add_argument('--batch', action='append', default=[], metavar='MODEL=FOLDER',
                         help='with --grade-week: a model and its batch folder; repeat for each model')
     args = parser.parse_args(argv)
+    if args.prepare_slc_family:
+        if not (args.snapshot_dir and args.prior_inputs_dir and args.inputs_out and args.season and args.week):
+            parser.error('--prepare-slc-family needs --season, --week, --snapshot-dir, --prior-inputs-dir, --inputs-out')
+        manifest = prepare_slc_family_inputs(args.snapshot_dir, args.prior_inputs_dir, args.inputs_out,
+                                             season=args.season, week=args.week)
+        print(json.dumps({'status': manifest['status'], 'games': len(manifest['games']),
+                          'blockers': len(manifest['blockers'])}))
+        return 0 if manifest['status'] == 'ready' else 1
     if args.update_score_source:
         if not all((args.model_source, args.score_manifest, args.out)):
             parser.error('--update-score-source needs --model-source, --score-manifest and --out')
