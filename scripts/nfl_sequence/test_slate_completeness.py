@@ -423,3 +423,34 @@ class IdentityAcceptance(unittest.TestCase):
         snap = self._run('name_and_position')
         self.assertFalse(snap['evaluation']['verified'])
         self.assertEqual(snap['evaluation']['official_current_evidence']['unaccepted_identities'], 2)
+
+
+class SpineConfirmedByRegister(unittest.TestCase):
+    def _run(self, register):
+        import pandas as pd
+        con = sqlite3.connect(':memory:')
+        con.row_factory = sqlite3.Row
+        con.execute("CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT, league TEXT, team TEXT, position TEXT, nfl_gsis_id TEXT)")
+        con.execute("INSERT INTO players VALUES (5245,'Michael Danna','nfl','BUF','DE','00-0036378')")
+        row = {'name': 'Mike Danna', 'position': 'DE', 'status': 'ACT', 'jersey': '1', 'status_description': 'active'}
+        stub = lambda *a, **k: (5245, 'high')
+        import _core
+        with mock.patch.object(_core, '_resolve_player_for_ingest', stub):
+            return ocr.resolve_identities([row], con, 'BUF', register=register)[0]
+
+    def test_a_register_gsis_for_the_same_club_and_name_confirms_the_spine_match(self):
+        import pandas as pd
+        reg = pd.DataFrame([{'gsis_id': '00-0036378', 'display_name': 'Michael Danna', 'first_name': 'Michael',
+                             'last_name': 'Danna', 'common_first_name': 'Michael', 'football_name': 'Michael',
+                             'position': 'LB', 'latest_team': 'BUF'}])
+        self.assertEqual(self._run(reg)['identity_basis'], 'spine_confirmed_by_register')
+
+    def test_without_a_register_the_spine_match_stays_spine(self):
+        self.assertEqual(self._run(None)['identity_basis'], 'identity_spine:high')
+
+    def test_a_register_for_another_club_does_not_confirm(self):
+        import pandas as pd
+        reg = pd.DataFrame([{'gsis_id': '00-0036378', 'display_name': 'Michael Danna', 'first_name': 'Michael',
+                             'last_name': 'Danna', 'common_first_name': 'Michael', 'football_name': 'Michael',
+                             'position': 'LB', 'latest_team': 'KC'}])
+        self.assertEqual(self._run(reg)['identity_basis'], 'identity_spine:high')

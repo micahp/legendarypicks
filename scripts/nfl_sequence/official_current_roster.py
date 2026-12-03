@@ -235,6 +235,30 @@ def load_overrides(path=OVERRIDES_PATH):
     return {(o['club'], o['page_name']): o['gsis_id'] for o in data['overrides']}
 
 
+def register_confirms(register, gsis, club_db, name):
+    """True when the register lists this GSIS for this club with a matching last name and a matching first name."""
+    if register is None or not gsis:
+        return False
+    parts = [p for p in name.replace('.', '').split() if p]
+    if len(parts) > 2 and parts[-1].casefold() in ('jr', 'sr', 'ii', 'iii', 'iv'):
+        parts = parts[:-1]
+    if len(parts) < 2:
+        return False
+    last_names = {_plain_name(parts[-1]), _plain_name(' '.join(parts[1:]))}
+    for group in load_last_name_groups():
+        if last_names & group:
+            last_names |= group
+    register_club = nfl_team_codes.to_nflverse(club_db)
+    for row in register[register['gsis_id'] == gsis].itertuples():
+        if row.latest_team != register_club or _plain_name(row.last_name) not in last_names:
+            continue
+        firsts = [_plain_name(v) for v in (row.first_name, getattr(row, 'common_first_name', None),
+                                          getattr(row, 'football_name', None)) if isinstance(v, str)]
+        if any(same_first_name(parts[0], f) for f in firsts):
+            return True
+    return False
+
+
 def resolve_identities(rows, con, club, register=None, overrides=None):
     """Resolve each page row to one NFL GSIS id.
 
@@ -252,6 +276,8 @@ def resolve_identities(rows, con, club, register=None, overrides=None):
         stored = con.execute("SELECT id, nfl_gsis_id, team, league, position FROM players WHERE id=?", (pid,)).fetchone() if pid else None
         if stored is not None and stored['league'] == 'nfl' and stored['nfl_gsis_id'] and _position_ok(stored['position'], page_position):
             chosen, basis = stored, f'identity_spine:{confidence}'
+            if register_confirms(register, stored['nfl_gsis_id'], club_db, row['name']):
+                basis = 'spine_confirmed_by_register'
         else:
             # The club page carries no player ID. First try the nflverse register: a unique register player whose GSIS
             # is already a stored NFL row. Then name and position together. A miss is a gap, never a club-only match.
@@ -339,7 +365,7 @@ def attach(snapshot, captures, cutoff):
     # Raw club HTML proves membership, not the GSIS mapping. Two bindings are independently verified: an
     # owner-confirmed override, and a unique nflverse-register GSIS (a published id, one candidate, same club).
     # Spine and name-and-position matches are name-only and stay unverified.
-    accepted = {'owner_confirmed_override', 'nflverse_register'}
+    accepted = {'owner_confirmed_override', 'nflverse_register', 'spine_confirmed_by_register'}
     reasons = []
     for side in ('away', 'home'):
         for player in snapshot['rosters'][side]['membership']['players']:
