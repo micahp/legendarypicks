@@ -119,11 +119,8 @@ def _group(position):
 
 
 def _position_ok(stored, page):
-    """Same position group. Unset positions on either side are not evidence against a match; a different group is a
-    different person."""
-    if not (stored or '').strip() or not (page or '').strip():
-        return True
-    return _group(stored) == _group(page)
+    """Both positions must have a known, matching group."""
+    return _group(stored) is not None and _group(stored) == _group(page)
 
 
 def _same_name_same_position(con, name, page_position, club_db):
@@ -231,10 +228,10 @@ def attach(snapshot, captures, cutoff):
         roster['membership'] = {'source':item['url'],'fetched_utc':item['fetched_utc'],'sha256':item['sha256'],
                                 'week':int(snapshot['schedule']['week']),'players':item['players'],
                                 'source_kind':'official_current_roster','not_in_players_table':[]}
-    # Evidence-based gate. Every capture was fetched before the cutoff, its bytes match the recorded hash, and its rows
-    # re-parse to the same players. What remains open is identity: each player must carry an accepted basis. A
-    # name-and-position match is accepted; any other basis is recorded as unverified, not silently passed.
-    accepted = {'identity_spine:high', 'name_and_position'}
+    # Raw club HTML proves membership, not the GSIS mapping. The existing resolver's high confidence can
+    # also be a name match. Neither path supplies independent stable-ID evidence, so these are research
+    # candidates, not verified forecasts. Do not promote until a reviewed or native-ID binding is wired in.
+    accepted = set()
     reasons = []
     for side in ('away', 'home'):
         for player in snapshot['rosters'][side]['membership']['players']:
