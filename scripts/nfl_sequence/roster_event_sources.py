@@ -79,3 +79,5 @@ def attach_roster_evidence(snapshot, db, cutoff, weekly_rows, source):
     roster_preflight.attach_membership(snapshot, weekly_rows, source)
     attach_observed_elevations(snapshot, db, cutoff)
     return snapshot
+
+

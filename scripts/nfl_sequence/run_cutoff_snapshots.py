@@ -27,14 +27,22 @@ def marker_for(game_id, path, snapshot, target_cutoff):
     """(kind, record). READY only when the snapshot existed by the T-90 cutoff. A later capture is kept as LATE, so it
     never reads as a valid pregame snapshot and never stops a later valid capture from being built."""
     as_of = utc(snapshot['as_of'])
-    kind = 'READY' if as_of <= target_cutoff else 'LATE'
+    verified = (snapshot.get('evaluation') or {}).get('verified') is True
+    timing = 'early' if as_of < target_cutoff else 'exact' if as_of == target_cutoff else 'late'
+    kind = 'LATE' if timing == 'late' else 'READY' if verified else 'UNVERIFIED'
     return kind, {'game_id': game_id, 'snapshot': str(path), 'as_of': snapshot['as_of'],
-                  'target_cutoff_utc': target_cutoff.isoformat(), 'available_by_target_cutoff': kind == 'READY',
+                  'target_cutoff_utc': target_cutoff.isoformat(), 'available_by_target_cutoff': as_of <= target_cutoff,
+                  'capture_timing': timing, 'snapshot_verified': verified,
+                  'exact_cutoff_verified': verified and timing == 'exact',
                   'runtime_readiness': 'not_evaluated'}
 
 
 def has_ready(folder, game_id):
-    return any(folder.glob(f'*/READY-{game_id}.json'))
+    for path in folder.glob(f'*/READY-{game_id}.json'):
+        record = json.loads(path.read_text())
+        if record.get('snapshot_verified') is True and record.get('membership_source') == 'official-current':
+            return True
+    return False
 
 
 def enforce_runtime():
@@ -99,6 +107,7 @@ def main():
             if has_ready(folder, game_id):
                 continue
             groups.setdefault((season, week, folder), []).append((game_id, kickoff, url, source, age, event, observed))
+    incomplete = False
     for (season, week, folder), entries in groups.items():
         folder.mkdir(parents=True, exist_ok=True)
         if len(list(folder.glob('attempt-*'))) >= 3:
@@ -110,18 +119,35 @@ def main():
                     for game_id, _, url, source, age, event, observed in entries]
         (attempt / 'scoreboard-evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
         cmd = [sys.executable, str(ROOT / 'scripts/nfl_sequence/build_current_snapshots.py'), '--db', str(DB),
-               '--season', str(season), '--week', str(week), '--out', str(attempt), '--games']
+               '--season', str(season), '--week', str(week), '--out', str(attempt), '--membership-source', 'official-current', '--games']
         cmd.extend(row[0] for row in entries)
         env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
-        subprocess.run(cmd, check=True, cwd=ROOT, env=env, timeout=600)
+        result = subprocess.run(cmd, check=False, cwd=ROOT, env=env, timeout=600)
+        manifest_path = attempt / 'manifest.json'
+        slate_path = attempt / 'slate_manifest.json'
+        if not manifest_path.is_file() or not slate_path.is_file():
+            raise RuntimeError(f'SNAPSHOT_BUILD_NO_MANIFEST: exit={result.returncode}')
+        manifest = json.loads(manifest_path.read_text())
+        slate = json.loads(slate_path.read_text())
+        if manifest.get('membership_source') != 'official-current':
+            raise ValueError('SNAPSHOT_MEMBERSHIP_SOURCE_MISMATCH')
+        completed = {g['game_id'] for g in manifest['games']}
+        accepted = {g['game_id'] for g in slate['games'] if g['status'] == 'BUILT'}
+        if completed != accepted:
+            raise ValueError('SNAPSHOT_MANIFEST_MISMATCH')
+        incomplete |= result.returncode != 0 or not slate['complete']
         for game_id, kickoff, *_ in entries:
+            if game_id not in completed:
+                continue
             path = attempt / (game_id + '.json')
             wrapper = json.loads(path.read_text())
             snap = wrapper.get('pregame_snapshot', wrapper)
             kind, record = marker_for(game_id, path, snap, kickoff - timedelta(minutes=90))
+            record['membership_source'] = 'official-current'
+            incomplete |= kind != 'READY'
             (attempt / (kind + '-' + game_id + '.json')).write_text(json.dumps(record, indent=2) + '\n')
             print('SNAPSHOT_' + kind, game_id, path, flush=True)
-    return 0
+    return 1 if incomplete else 0
 
 
 if __name__ == '__main__':

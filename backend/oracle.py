@@ -691,7 +691,7 @@ def injury_report_from_db(db_path, season, week):
 
 ROTOWIRE_TO_ENGINE = {'OUT': 'Out', 'DOUBTFUL': 'Doubtful', 'QUESTIONABLE': 'Questionable', 'IR': 'Out', 'IR-R': 'Out',
                       'PUP-R': 'Out', 'RESERVE-DNR': 'Out', 'RESERVE-EX': 'Out', 'RESERVE-SUS': 'Out',
-                      'INACTIVE': 'Out'}
+                      'NFI-R': 'Out', 'INACTIVE': 'Out'}
 
 
 def espn_roster_unavailability(db_path, cutoff, gsis_ids):
@@ -767,7 +767,8 @@ def rotowire_injury_report(db_path, cutoff, window_days=10):
         rows = conn.execute(
             "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc "
             "FROM nfl_player_news_updates n WHERE n.injury_status <> '' AND n.published_utc >= ? AND n.published_utc <= ? "
-            "ORDER BY n.published_utc", (start.strftime(fmt), cutoff.strftime(fmt))).fetchall()
+            "AND n.first_seen_utc IS NOT NULL AND julianday(n.first_seen_utc) <= julianday(?) "
+            "ORDER BY n.published_utc", (start.strftime(fmt), cutoff.strftime(fmt), cutoff.isoformat())).fetchall()
         if not rows:
             raise ValueError(f'no RotoWire injury status published between {start:%Y-%m-%d} and {cutoff.isoformat()}')
         latest, unmatched = {}, []

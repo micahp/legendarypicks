@@ -45,6 +45,8 @@ from cutoff_to_model_snapshot import write_runner_file, BUILD_RUNTIME_READINESS 
 from paced_http import Fetcher  # noqa: E402
 import espn_roster  # noqa: E402
 import transaction_replay  # noqa: E402
+import official_transaction_replay  # noqa: E402
+import official_current_roster  # noqa: E402
 from roster_event_sources import attach_observed_elevations  # noqa: E402
 from scripts import nfl_team_codes  # noqa: E402
 
@@ -159,10 +161,34 @@ def load_roster_baseline(manifest_path, season, week, teams):
                                          'baseline_manifest_sha256': file_sha256(manifest_path)}}
 
 
+def official_unverified_reasons(feed, audits, meta):
+    """Why an official-source reconstruction is not verified. Empty when both official logs are stored, reconciled and
+    clean, and the baseline effective time was not supplied by an operator."""
+    reasons = []
+    if feed.get('source') != 'official_reconciled':
+        reasons.append(f"{feed.get('source')} uses one official log; league and team logs are both required")
+    for side, audit in audits.items():
+        if not audit.get('coverage_verified'):
+            reasons.append(f'{side}: official coverage not verified (a source is missing or has gaps)')
+        if (audit.get('comparison') or {}).get('complete') is not True:
+            reasons.append(f'{side}: league and team logs are not fully reconciled')
+        if audit.get('unresolved'):
+            reasons.append(f"{side}: {len(audit['unresolved'])} unresolved transaction items")
+    if meta.get('effective_time_operator_supplied'):
+        reasons.append('roster baseline effective time is operator-supplied; not independently verified')
+    return reasons
+
+
 def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, feed):
-    baseline_at = meta['fetched_utc']
-    if pregame_snapshot.parse_as_of(baseline_at) > pregame_snapshot.parse_as_of(cutoff):
-        raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+    acquired_at = meta['fetched_utc']
+    baseline_at = meta.get('effective_utc') or acquired_at
+    if not (pregame_snapshot.parse_as_of(baseline_at) <= pregame_snapshot.parse_as_of(acquired_at)
+            <= pregame_snapshot.parse_as_of(cutoff)):
+        raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF_OR_EFFECTIVE_AFTER_ACQUISITION')
+    if meta.get('effective_utc') and not meta.get('effective_basis'):
+        raise ValueError('ROSTER_BASELINE_EFFECTIVE_BASIS_MISSING')
+    if feed.get('source') == 'official_reconciled' and not meta.get('effective_utc'):
+        raise ValueError('ROSTER_BASELINE_EFFECTIVE_TIME_REQUIRED: prior roster acquisition is not membership effective time')
     roster_preflight.attach_membership(snap, rows, f"{meta['url']} baseline {baseline_at}")
     audits = {}
     for side in ('away', 'home'):
@@ -170,17 +196,43 @@ def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, fe
         team = nfl_team_codes.to_db(roster['team'])
         schedule = snap['schedule']
         previous = transaction_replay.previous_game_day(db, team, schedule['gameday'])
-        evidence = transaction_replay.load_events(db, team, baseline_at, cutoff,
-                                                   schedule['game_id'], schedule['gameday'], previous)
+        params = (db, team, baseline_at, cutoff, schedule['game_id'], schedule['gameday'], previous)
+        if feed.get('source') == 'official_reconciled':
+            evidence = official_transaction_replay.load_reconciled_events(*params)
+        elif feed.get('source') == 'official_league':
+            evidence = official_transaction_replay.load_league_events(*params)
+            evidence['team_reconciliation'] = official_transaction_replay.compare_league_team(
+                evidence, official_transaction_replay.load_events(*params))
+            evidence['espn_reconciliation'] = official_transaction_replay.compare_stored(evidence, *params)
+        elif feed.get('source') == 'official_team':
+            evidence = official_transaction_replay.load_events(*params)
+            # Reconciliation is optional, not a second required data source.
+            evidence['espn_reconciliation'] = official_transaction_replay.compare_stored(evidence, *params)
+        else:
+            evidence = transaction_replay.load_events(*params)
         roster['membership_replay'] = {**evidence, 'baseline_at': baseline_at,
                                        'baseline_sha256': meta['sha256']}
+        if meta.get('effective_utc'):
+            roster['membership_replay']['baseline_acquired_at'] = acquired_at
+            roster['membership_replay']['baseline_effective_basis'] = meta['effective_basis']
         audits[side] = roster['membership_replay']
     with audit_path.open('x') as handle:
         json.dump(audits, handle, indent=2, sort_keys=True)
     if any(audit['unresolved'] for audit in audits.values()):
         raise ValueError(f'ROSTER_REPLAY_UNRESOLVED {audit_path}')
     # Verified only when every ticker item fetched back to the baseline day is stored, and the fetch precedes the cutoff.
-    if feed['stored_missing'] or pregame_snapshot.parse_as_of(feed['fetched_utc']) > pregame_snapshot.parse_as_of(cutoff):
+    if feed.get('source') in ('official_team', 'official_league', 'official_reconciled'):
+        reasons = official_unverified_reasons(feed, audits, meta)
+        if reasons:
+            snap['evaluation']['verified'] = False
+            snap['evaluation']['class'] = 'roster_reconstruction_research'
+            snap['evaluation'].setdefault('unverified_inputs', []).extend(reasons)
+    elif meta.get('effective_time_operator_supplied'):
+        snap['evaluation']['verified'] = False
+        snap['evaluation']['class'] = 'roster_reconstruction_research'
+        snap['evaluation'].setdefault('unverified_inputs', []).append(
+            'operator-supplied roster effective time is not independently verified')
+    elif feed['stored_missing'] or pregame_snapshot.parse_as_of(feed['fetched_utc']) > pregame_snapshot.parse_as_of(cutoff):
         snap['evaluation']['verified'] = False
         snap['evaluation']['class'] = 'roster_reconstruction_research'
         snap['evaluation'].setdefault('unverified_inputs', []).append(
@@ -192,7 +244,25 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
     """Only the explicitly selected source is acquired. No automatic ESPN fallback."""
     if source == 'reconstructed':
         rows, captures, meta = load_roster_baseline(args.roster_baseline_manifest, args.season, args.week, teams)
-        baseline_day = meta['weekly_roster']['fetched_utc'][:10]
+        if getattr(args, 'roster_baseline_effective_at', None):
+            if not getattr(args, 'roster_baseline_effective_basis', None):
+                raise ValueError('ROSTER_BASELINE_EFFECTIVE_BASIS_MISSING')
+            weekly = meta['weekly_roster']
+            if weekly.get('effective_utc') and weekly['effective_utc'] != args.roster_baseline_effective_at:
+                raise ValueError('ROSTER_BASELINE_EFFECTIVE_TIME_CONFLICT')
+            weekly['effective_utc'] = args.roster_baseline_effective_at
+            weekly['effective_basis'] = args.roster_baseline_effective_basis
+            weekly['effective_time_operator_supplied'] = True
+        if getattr(args, 'transaction_source', 'espn') == 'reconciled':
+            meta['transaction_feed'] = {'source': 'official_reconciled', 'coverage_verified': False}
+            return rows, captures, meta
+        if getattr(args, 'transaction_source', 'espn') == 'league':
+            meta['transaction_feed'] = {'source': 'official_league', 'coverage_verified': False}
+            return rows, captures, meta
+        if getattr(args, 'transaction_source', 'espn') == 'official':
+            meta['transaction_feed'] = {'source': 'official_team', 'coverage_verified': False}
+            return rows, captures, meta
+        baseline_day = (meta['weekly_roster'].get('effective_utc') or meta['weekly_roster']['fetched_utc'])[:10]
         items, pages = transaction_replay.feed_items_through(fetch, baseline_day)
         meta['transaction_feed'] = {
             'url': transaction_replay.SOURCE_URL, 'fetched_utc': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
@@ -206,9 +276,26 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
         rows = weekly_roster_rows(path, teams, args.week)
         return rows, {}, {'weekly_roster': {'url': url, 'fetched_utc': acquired,
                                              'path': str(path), 'sha256': digest}}
+    if source == 'official-current':
+        import pandas as pd
+        # Without a register, club-page players match by name and position only. The production run passes one.
+        player_register = getattr(args, 'player_register', None)
+        register = pd.read_parquet(player_register) if player_register else None
+        rows, captures = official_current_roster.capture(args.db, teams, args.week, sources, stamp, fetch,
+                                                         register=register)
+        meta = {'official_current_rosters': {
+            team: {k: item[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
+            for team, item in captures.items() if 'error' not in item}}
+        if player_register:
+            meta['nflverse_player_register'] = {'path': str(player_register),
+                                                'sha256': file_sha256(player_register), 'rows': len(register)}
+        return rows, captures, meta
     if source != 'espn':
         raise ValueError(f'unknown membership source: {source}')
-    gsis_for = espn_roster.gsis_by_espn_id(args.db)
+    import pandas as pd
+    player_register = getattr(args, 'player_register', None)
+    register = pd.read_parquet(player_register) if player_register else None
+    gsis_for = espn_roster.gsis_by_espn_id(args.db, register=register)
     captures = {}
     for team in teams:
         url = espn_roster.roster_url(team)
@@ -291,6 +378,79 @@ def attach_espn_membership(snapshot, captures, cutoff):
     return snapshot
 
 
+def slate_manifest(requested, built, refusals):
+    """One row per requested matchup. `complete` is true only when every requested matchup was built.
+
+    `refusals` maps game id to refusal reasons. A matchup with no snapshot and no reason is refused, never silently
+    dropped, so an incomplete slate cannot read as complete.
+    """
+    built = set(built)
+    games = []
+    for game_id in requested:
+        if game_id in built:
+            games.append({'game_id': game_id, 'status': 'BUILT', 'reason': None})
+        else:
+            reasons = refusals.get(game_id) or ['no snapshot was produced']
+            games.append({'game_id': game_id, 'status': 'REFUSED', 'reason': '; '.join(reasons)})
+    n_built = sum(1 for g in games if g['status'] == 'BUILT')
+    return {'schema': 'lp-nfl-slate-manifest-1', 'requested': len(games), 'built': n_built,
+            'refused': len(games) - n_built, 'complete': bool(games) and n_built == len(games), 'games': games}
+
+
+def refusals_by_game(lines):
+    """Refusal text grouped by the game id it starts with ("GAME_ID: reason")."""
+    out = {}
+    for line in lines:
+        game_id, sep, reason = line.partition(': ')
+        if sep:
+            out.setdefault(game_id, []).append(reason)
+    return out
+
+
+def retry_games(slate):
+    """The matchups a previous slate refused. Only these are rebuilt on retry."""
+    return [g['game_id'] for g in slate['games'] if g['status'] == 'REFUSED']
+
+
+KICKER_BASE_SHA256 = '0c0e1fc4ea73b125acadfae1262cbf6181f1348e567c5f01ad4e73771a22c852'
+KICKER_BASE_DEFAULT = Path(__file__).resolve().parent / 'data' / 'kicker-table-through-week12.json'
+
+
+def write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury, cutoff, *, filename='kicker-table.json'):
+    """Extend the base kicker table with the rows for the games built, from the depth chart, the games file, the
+    official club rosters captured in this run, and the injury report. Refuses when any team has no row."""
+    import kicker_week
+    if args.membership_source != 'official-current':
+        raise SystemExit('KICKER_TABLE_REQUIRES_OFFICIAL_CURRENT_ROSTERS')
+    base_path = Path(args.kicker_base_table or KICKER_BASE_DEFAULT)
+    if file_sha256(base_path) != KICKER_BASE_SHA256:
+        raise SystemExit(f'KICKER_BASE_TABLE_CHANGED: {base_path}')
+    base = json.loads(base_path.read_text())
+    kickoffs = kicker_week.load_games(games_path, args.season, wanted)
+    eligible = {}
+    for club, capture in captures.items():
+        if 'error' in capture:
+            continue
+        eligible[nfl_team_codes.to_nflverse(club)] = {
+            p['gsis_id']: p['status'] for p in capture['players']
+            if p['position'] == 'K' and p['status'] in kicker_week.ELIGIBLE_STATUSES}
+    out = {p['gsis_id'] for p in injury['players'] if p['report_status'] == 'Out'}
+    rows = kicker_week.assign(cutoff, kickoffs, kicker_week.load_depth_kickers(depth_path), eligible, out)
+    table, new = kicker_week.extend_table(base, args.season, args.week, rows)
+    table['rows_detail'] = rows
+    table['built_for_snapshot'] = {
+        'game_ids': list(wanted), 'season': args.season, 'week': args.week, 'rows': len(new),
+        'base_table': str(base_path), 'base_table_sha256': file_sha256(base_path),
+        'depth_charts_sha256': depth_sha, 'games_sha256': games_sha,
+        'rule': 'depth chart first, then the single ACT kicker; refuse otherwise (scripts/nfl_sequence/kicker_week.py)',
+    }
+    out_path = args.out / filename
+    with out_path.open('x') as handle:
+        handle.write(json.dumps(table, indent=1, sort_keys=True) + '\n')
+    print(f'KICKER_TABLE rows={len(new)} path={out_path} sha256={file_sha256(out_path)}')
+    return out_path
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--db', required=True, help='database with players and RotoWire news (nfl_player_news_updates)')
@@ -298,10 +458,20 @@ def main(argv=None):
     ap.add_argument('--season', type=int, default=2026)
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
+    ap.add_argument('--player-register', type=str,
+                    help='nflverse players register (parquet); official-current uses it to match club-page players to GSIS ids')
+    ap.add_argument('--retry-slate-manifest', type=Path,
+                    help='rebuild only the matchups this earlier slate_manifest.json refused')
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed'), default=DEFAULT_MEMBERSHIP_SOURCE,
-                    help='nflverse default; espn reference; reconstructed offline candidate')
+    ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed', 'official-current'), default=DEFAULT_MEMBERSHIP_SOURCE,
+                    help='nflverse default; official-current direct club roster candidate; espn reference; reconstructed offline candidate')
+    ap.add_argument('--kicker-base-table', type=Path,
+                    help='kicker table to extend (default: the versioned copy in data/); official-current only')
     ap.add_argument('--roster-baseline-manifest', type=Path, help='prior nflverse build manifest for reconstructed membership')
+    ap.add_argument('--transaction-source', choices=('reconciled', 'league', 'official', 'espn'), default='reconciled',
+                    help='reconstructed membership: reconcile stored official league/team logs; standalone controls remain available')
+    ap.add_argument('--roster-baseline-effective-at', help='explicit membership effective UTC; never infer from download time')
+    ap.add_argument('--roster-baseline-effective-basis', help='documentary basis for effective time (research assumption if unproven)')
     ap.add_argument('--v1-complete-ratings-tool', type=Path, help='Gridiron frozen-roster ratings builder')
     ap.add_argument('--v1-complete-raw', type=Path, help='cutoff-safe ratings source files')
     ap.add_argument('--v1-complete-source-manifest', type=Path,
@@ -309,11 +479,19 @@ def main(argv=None):
     ap.add_argument('--v1-complete-participation', type=Path)
     ap.add_argument('--v1-complete-snap-counts', type=Path)
     args = ap.parse_args(argv)
+    if args.retry_slate_manifest:
+        args.games = retry_games(json.loads(args.retry_slate_manifest.read_text()))
+        if not args.games:
+            raise SystemExit('RETRY_NOTHING_TO_DO: the earlier slate has no refused matchups')
     import runtime_provenance
     runtime_provenance.enforce()
     args.props_db = args.props_db or args.db
     if (args.membership_source == 'reconstructed') != bool(args.roster_baseline_manifest):
         ap.error('reconstructed membership requires --roster-baseline-manifest; other modes do not accept it')
+    if bool(args.roster_baseline_effective_at) != bool(args.roster_baseline_effective_basis):
+        ap.error('provide both roster baseline effective time and basis')
+    if args.roster_baseline_effective_at and args.membership_source != 'reconstructed':
+        ap.error('effective-time override applies only to reconstructed membership')
     v1_options = (args.v1_complete_ratings_tool, args.v1_complete_raw,
                   args.v1_complete_source_manifest, args.v1_complete_participation,
                   args.v1_complete_snap_counts)
@@ -343,12 +521,17 @@ def main(argv=None):
     fetch = Fetcher(min_interval=3.0,
                     host_budget=len(wanted) + 5 + (len(teams) if args.membership_source == 'espn' else 0),
                     on_exhausted='refuse')
-    kickoff_facts = {}
+    kickoff_facts, kickoff_errors = {}, {}
     for game_id in wanted:
         row = schedule[game_id][0][1]
         db_row = dict(row, home_team=nfl_team_codes.to_db(row['home_team']), away_team=nfl_team_codes.to_db(row['away_team']))
-        kickoff, url = oracle.scoreboard_kickoff(fetch, db_row)
-        kickoff_facts[game_id] = (kickoff, url, datetime.now(timezone.utc))
+        try:
+            kickoff, url = oracle.scoreboard_kickoff(fetch, db_row)
+            kickoff_facts[game_id] = (kickoff, url, datetime.now(timezone.utc))
+        except Exception as exc:
+            if args.membership_source != 'official-current':
+                raise
+            kickoff_errors[game_id] = f'{type(exc).__name__}: {exc}'
     weekly_roster, captures, membership_sources = capture_membership_inputs(
         args.membership_source, args, teams, sources, now, fetch)
     # The cutoff follows all acquisitions, including kickoff verification.
@@ -383,67 +566,83 @@ def main(argv=None):
     memory_marker('injury_report', started)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
-        row = schedule[game_id][0][1]
         try:
-            kickoff, url, kickoff_observed = kickoff_facts[game_id]
-            if kickoff.replace(tzinfo=timezone.utc) <= now:
-                raise ValueError(f'GAME_ALREADY_STARTED {game_id}')
-            snap = pregame_snapshot.build(args.db, game_id, cutoff, kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}',
-                                          kickoff_source_url=url, archive_schedule=schedule, archive_depth=depth,
-                                          injury_report=injury, evaluation='prospective_forecast')
-            frozen_schedule = snap['schedule']
-            oracle.check_captured_schedule(frozen_schedule, row)
-            frozen_schedule['kickoff_observed_utc'] = kickoff_observed.isoformat()
-            frozen_schedule['availability_classification'] = pregame_snapshot.CAPTURED_SCHEDULE
-            frozen_schedule['capture_provenance'] = {
-                'source': GAMES_URL, 'captured_at_utc': games_at.isoformat(), 'sha256': games_sha}
-            for roster in snap['rosters'].values():
-                roster['source'] = 'nflverse_depth_charts_capture'
-                roster['depth_chart_capture'] = {
-                    'source': DEPTH_URL.format(season=args.season),
-                    'source_available_utc': depth_at.isoformat(), 'sha256': depth_sha}
-            provenance = pregame_snapshot.input_provenance(frozen_schedule, snap['rosters'],
-                                                           pregame_snapshot.parse_as_of(cutoff))
-            snap['evaluation'] = {'class': 'prospective_forecast', 'verified': not provenance['unverified'],
-                                  'unverified_inputs': provenance['unverified']}
-            if provenance['unverified']:
-                raise ValueError('SNAPSHOT_INPUT_PROVENANCE_UNVERIFIED: ' + '; '.join(provenance['unverified']))
-        except ValueError as exc:
-            refused.append(str(exc))
-            continue
-        try:
-            if args.membership_source == 'nflverse':
-                meta = membership_sources['weekly_roster']
-                roster_preflight.attach_membership(
-                    snap, weekly_roster, f"{meta['url']} fetched {meta['fetched_utc']}")
-            elif args.membership_source == 'reconstructed':
-                attach_reconstructed_membership(snap, weekly_roster, membership_sources['weekly_roster'],
-                                                args.db, cutoff, sources / f'{game_id}.roster-replay.json',
-                                                membership_sources['transaction_feed'])
-            else:
-                attach_espn_membership(snap, captures, cutoff)
-            attach_observed_elevations(snap, args.db, pregame_snapshot.parse_as_of(cutoff))
-        except ValueError as exc:
-            refused.append(str(exc))
-            continue
-        espn_statuses_by_game[game_id] = attach_espn_roster_statuses(snap, args.db, now)
-        evidence = resolve_market_qbs(args.props_db, game_id, row['gameday'], row.get('espn'), cutoff)
-        snap['market_qb_evidence'] = evidence
-        priced_qbs = qb_sets(evidence)
-        try:
-            rows, resolved = roster_preflight.check(snap, priced_qbs)
-        except ValueError as exc:
-            refused.append(f'{game_id}: {exc}')
-            continue
-        print(roster_preflight.render(f'PREFLIGHT {game_id}', rows))
-        bad = roster_preflight.failed(rows)
-        if bad:
-            refused.extend(f'{game_id}: {name}: {detail}' for name, _, detail in bad)
-            continue
-        built.append((game_id, oracle.finalize_model_snapshot(snap, priced_qbs)))
-    if refused:
+            row = schedule[game_id][0][1]
+            try:
+                if game_id in kickoff_errors:
+                    raise ValueError('KICKOFF_REFUSED: ' + kickoff_errors[game_id])
+                kickoff, url, kickoff_observed = kickoff_facts[game_id]
+                if kickoff.replace(tzinfo=timezone.utc) <= now:
+                    raise ValueError(f'GAME_ALREADY_STARTED {game_id}')
+                snap = pregame_snapshot.build(args.db, game_id, cutoff, kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}',
+                                              kickoff_source_url=url, archive_schedule=schedule, archive_depth=depth,
+                                              injury_report=injury, evaluation='prospective_forecast')
+                frozen_schedule = snap['schedule']
+                oracle.check_captured_schedule(frozen_schedule, row)
+                frozen_schedule['kickoff_observed_utc'] = kickoff_observed.isoformat()
+                frozen_schedule['availability_classification'] = pregame_snapshot.CAPTURED_SCHEDULE
+                frozen_schedule['capture_provenance'] = {
+                    'source': GAMES_URL, 'captured_at_utc': games_at.isoformat(), 'sha256': games_sha}
+                for roster in snap['rosters'].values():
+                    roster['source'] = 'nflverse_depth_charts_capture'
+                    roster['depth_chart_capture'] = {
+                        'source': DEPTH_URL.format(season=args.season),
+                        'source_available_utc': depth_at.isoformat(), 'sha256': depth_sha}
+                provenance = pregame_snapshot.input_provenance(frozen_schedule, snap['rosters'],
+                                                               pregame_snapshot.parse_as_of(cutoff))
+                snap['evaluation'] = {'class': 'prospective_forecast', 'verified': not provenance['unverified'],
+                                      'unverified_inputs': provenance['unverified']}
+                if provenance['unverified']:
+                    raise ValueError('SNAPSHOT_INPUT_PROVENANCE_UNVERIFIED: ' + '; '.join(provenance['unverified']))
+            except ValueError as exc:
+                refused.append(f'{game_id}: {exc}')
+                continue
+            try:
+                if args.membership_source == 'nflverse':
+                    meta = membership_sources['weekly_roster']
+                    roster_preflight.attach_membership(
+                        snap, weekly_roster, f"{meta['url']} fetched {meta['fetched_utc']}")
+                elif args.membership_source == 'reconstructed':
+                    attach_reconstructed_membership(snap, weekly_roster, membership_sources['weekly_roster'],
+                                                    args.db, cutoff, sources / f'{game_id}.roster-replay.json',
+                                                    membership_sources['transaction_feed'])
+                elif args.membership_source == 'official-current':
+                    official_current_roster.attach(snap, captures, cutoff)
+                else:
+                    attach_espn_membership(snap, captures, cutoff)
+                attach_observed_elevations(snap, args.db, pregame_snapshot.parse_as_of(cutoff))
+            except ValueError as exc:
+                refused.append(f'{game_id}: {exc}')
+                continue
+            if args.membership_source != 'official-current':
+                espn_statuses_by_game[game_id] = attach_espn_roster_statuses(snap, args.db, now)
+            evidence = resolve_market_qbs(args.props_db, game_id, row['gameday'], row.get('espn'), cutoff)
+            snap['market_qb_evidence'] = evidence
+            priced_qbs = qb_sets(evidence)
+            try:
+                rows, resolved = roster_preflight.check(snap, priced_qbs)
+            except ValueError as exc:
+                refused.append(f'{game_id}: {exc}')
+                continue
+            print(roster_preflight.render(f'PREFLIGHT {game_id}', rows))
+            bad = roster_preflight.failed(rows)
+            if bad:
+                refused.extend(f'{game_id}: {name}: {detail}' for name, _, detail in bad)
+                continue
+            if args.membership_source == 'official-current':
+                write_kicker_table(args, [game_id], captures, depth_path, games_path, depth_sha, games_sha,
+                                   injury, now, filename=f'{game_id}.kicker-table.json')
+            built.append((game_id, oracle.finalize_model_snapshot(snap, priced_qbs)))
+        except Exception as exc:
+            if args.membership_source != 'official-current':
+                raise
+            refused.append(f'{game_id}: {type(exc).__name__}: {exc}')
+    if refused and args.membership_source != 'official-current':
         print('\n'.join(f'REFUSED {line}' for line in refused))
         raise SystemExit(f'{len(refused)} refusals, {len(built)} of {len(wanted)} games passed; nothing written')
+    if refused:
+        # Official-current slates keep every validated matchup and report the rest by name.
+        print('\n'.join(f'REFUSED {line}' for line in refused))
 
     memory_marker('snapshots_validated', started)
     db_hash = file_sha256(args.db)
@@ -460,42 +659,57 @@ def main(argv=None):
                 'max_depth_chart_age_hours': pregame_snapshot.MAX_DEPTH_CHART_AGE.total_seconds() / 3600,
                 'runtime_readiness': BUILD_RUNTIME_READINESS, 'games': []}
     for game_id, snap in built:
-        path = args.out / f'{game_id}.json'
-        streaks, _used = oracle.build_streaks(args.db, now, game_id)
-        loaded = write_runner_file(snap, streaks, path)
-        v1_inputs = None
-        if all(v1_options):
-            ratings_path = args.out / f'{game_id}.v1-complete-ratings.json'
-            subprocess.run([sys.executable, str(args.v1_complete_ratings_tool), '--snapshot', str(path),
-                            '--raw-dir', str(args.v1_complete_raw), '--weekly-roster', str(v1_weekly_path),
-                            '--output', str(ratings_path)], check=True)
-            ratings = json.loads(ratings_path.read_text())
-            if (ratings.get('meta') or {}).get('roster_snapshot_sha256') != file_sha256(path):
-                raise ValueError('V1_COMPLETE_RATINGS_SNAPSHOT_MISMATCH: ' + game_id)
-            eligible = {p['gsis_id'] for side in ('home', 'away')
-                        for p in loaded['roster_resolution'][side]['players']
-                        if p.get('official_eligible') is True and p.get('gsis_id')}
-            rated = {p['gsis'] for p in ratings.get('players', {}).values() if p.get('gsis')}
-            if eligible - rated:
-                raise ValueError('V1_COMPLETE_RATINGS_ELIGIBLE_PLAYERS_MISSING: ' + ','.join(sorted(eligible - rated)))
-            v1_inputs = {'ratings': str(ratings_path), 'ratings_sha256': file_sha256(ratings_path),
-                         'participation': str(args.v1_complete_participation),
-                         'participation_sha256': file_sha256(args.v1_complete_participation),
-                         'snap_counts': str(args.v1_complete_snap_counts),
-                         'snap_counts_sha256': file_sha256(args.v1_complete_snap_counts),
-                         'ratings_tool_sha256': file_sha256(args.v1_complete_ratings_tool),
-                         'ratings_engine_sha256': file_sha256(args.v1_complete_ratings_tool.with_name('ratings.py')),
-                         'weekly_roster_sha256': file_sha256(v1_weekly_path),
-                         'ratings_source_manifest_sha256': file_sha256(args.v1_complete_source_manifest)}
-        manifest['games'].append({'game_id': game_id, 'path': str(path), 'snapshot_sha256': loaded['snapshot_sha256'],
-                                  'kickoff_utc': loaded['schedule']['scheduled_kickoff_utc'],
-                                  'depth_chart_at': {s: loaded['rosters'][s]['snapshot_at'] for s in ('away', 'home')},
-                                  'roster_resolution_hash': loaded['roster_resolution']['content_hash'],
-                                  'espn_player_statuses_added': espn_statuses_by_game.get(game_id, []),
-                                  'v1_complete_inputs': v1_inputs})
+        try:
+            path = args.out / f'{game_id}.json'
+            streaks, _used = oracle.build_streaks(args.db, now, game_id)
+            loaded = write_runner_file(snap, streaks, path)
+            v1_inputs = None
+            if all(v1_options):
+                ratings_path = args.out / f'{game_id}.v1-complete-ratings.json'
+                subprocess.run([sys.executable, str(args.v1_complete_ratings_tool), '--snapshot', str(path),
+                                '--raw-dir', str(args.v1_complete_raw), '--weekly-roster', str(v1_weekly_path),
+                                '--output', str(ratings_path)], check=True)
+                ratings = json.loads(ratings_path.read_text())
+                if (ratings.get('meta') or {}).get('roster_snapshot_sha256') != file_sha256(path):
+                    raise ValueError('V1_COMPLETE_RATINGS_SNAPSHOT_MISMATCH: ' + game_id)
+                eligible = {p['gsis_id'] for side in ('home', 'away')
+                            for p in loaded['roster_resolution'][side]['players']
+                            if p.get('official_eligible') is True and p.get('gsis_id')}
+                rated = {p['gsis'] for p in ratings.get('players', {}).values() if p.get('gsis')}
+                if eligible - rated:
+                    raise ValueError('V1_COMPLETE_RATINGS_ELIGIBLE_PLAYERS_MISSING: ' + ','.join(sorted(eligible - rated)))
+                v1_inputs = {'ratings': str(ratings_path), 'ratings_sha256': file_sha256(ratings_path),
+                             'participation': str(args.v1_complete_participation),
+                             'participation_sha256': file_sha256(args.v1_complete_participation),
+                             'snap_counts': str(args.v1_complete_snap_counts),
+                             'snap_counts_sha256': file_sha256(args.v1_complete_snap_counts),
+                             'ratings_tool_sha256': file_sha256(args.v1_complete_ratings_tool),
+                             'ratings_engine_sha256': file_sha256(args.v1_complete_ratings_tool.with_name('ratings.py')),
+                             'weekly_roster_sha256': file_sha256(v1_weekly_path),
+                             'ratings_source_manifest_sha256': file_sha256(args.v1_complete_source_manifest)}
+            manifest['games'].append({'game_id': game_id, 'path': str(path), 'snapshot_sha256': loaded['snapshot_sha256'],
+                                      'kickoff_utc': loaded['schedule']['scheduled_kickoff_utc'],
+                                      'depth_chart_at': {s: loaded['rosters'][s]['snapshot_at'] for s in ('away', 'home')},
+                                      'roster_resolution_hash': loaded['roster_resolution']['content_hash'],
+                                      'espn_player_statuses_added': espn_statuses_by_game.get(game_id, []),
+                                      'v1_complete_inputs': v1_inputs})
+        except Exception as exc:
+            if args.membership_source != 'official-current':
+                raise
+            refused.append(f'{game_id}: OUTPUT_REFUSED {type(exc).__name__}: {exc}')
+    if args.membership_source == 'official-current' and manifest['games']:
+        # Keep the established aggregate artifact, but only include completed matchups.
+        write_kicker_table(args, [g['game_id'] for g in manifest['games']], captures, depth_path, games_path,
+                           depth_sha, games_sha, injury, now)
     (args.out / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     memory_marker('outputs_written', started)
-    print(f'BUILT {len(built)} snapshots in {args.out}; model readiness NOT_EVALUATED')
+    if args.membership_source == 'official-current':
+        slate = slate_manifest(wanted, [g['game_id'] for g in manifest['games']], refusals_by_game(refused))
+        (args.out / 'slate_manifest.json').write_text(json.dumps(slate, indent=2, sort_keys=True) + '\n')
+        print(f"SLATE {slate['built']} of {slate['requested']} matchups built; complete={slate['complete']}")
+        if not slate['complete']:
+            raise SystemExit(f"SLATE_INCOMPLETE: {slate['refused']} matchup(s) refused; see slate_manifest.json")
+    print(f"BUILT {len(manifest['games'])} snapshots in {args.out}; model readiness NOT_EVALUATED")
     return 0
 
 

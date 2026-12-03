@@ -19,11 +19,33 @@ def roster_url(team_code):
     return f'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/{ESPN_TEAM_IDS[team_code]}/roster'
 
 
-def gsis_by_espn_id(db_path):
+def nfl_scope_espn_ids(register):
+    """{espn_id: gsis_id} for NFL-side ESPN ids, as the nflverse register lists them. Empty when no register is given."""
+    if register is None:
+        return {}
+    out = {}
+    for row in register[['gsis_id', 'espn_id']].dropna().itertuples():
+        out[str(int(float(row.espn_id)))] = row.gsis_id
+    return out
+
+
+def gsis_by_espn_id(db_path, register=None):
+    """ESPN id -> GSIS for NFL players. An id counts only when the nflverse register lists that same id under that same
+    GSIS, so a college id is never read as an NFL id. A player's own espn_id is checked first; an extra id recorded as
+    a source-key alias (player_source_ids, source 'espn') never overrides a mapping."""
     con = sqlite3.connect(f'file:{db_path}?mode=ro', uri=True)
     try:
-        return {str(e): g for e, g in con.execute(
-            "select espn_id, nfl_gsis_id from players where league='nfl' and espn_id is not null and nfl_gsis_id is not null")}
+        scope = nfl_scope_espn_ids(register)
+        out = {str(e): g for e, g in con.execute(
+            "select espn_id, nfl_gsis_id from players where league='nfl' and espn_id is not null and nfl_gsis_id is not null")
+            if scope.get(str(e)) == g}
+        for key, gsis in con.execute(
+                "select s.source_player_key, p.nfl_gsis_id from player_source_ids s "
+                "join players p on p.id = s.player_id "
+                "where s.source='espn' and s.league='nfl' and p.nfl_gsis_id is not null"):
+            if scope.get(str(key)) == gsis:
+                out.setdefault(str(key), gsis)
+        return out
     finally:
         con.close()
 
