@@ -98,5 +98,82 @@ class OneFailedClub(unittest.TestCase):
             ocr.attach(snapshot, {}, '2026-12-03T18:00:00Z')
 
 
+
+class BuilderFailureIsolation(unittest.TestCase):
+    def test_main_keeps_success_after_kicker_and_output_failures(self):
+        from contextlib import ExitStack
+        from datetime import datetime, timedelta, timezone
+
+        kickoff = datetime.now(timezone.utc) + timedelta(days=1)
+        schedule = {
+            game: [(None, {'away_team': game.split('_')[2], 'home_team': game.split('_')[3],
+                           'gameday': kickoff.date().isoformat(), 'espn': 'fixture'})]
+            for game in GAMES
+        }
+
+        def download(url, path):
+            path.write_bytes(b'fixture')
+            return 'fixture-sha'
+
+        def build(db, game, cutoff, **kwargs):
+            return {'schedule': {'game_id': game, 'scheduled_kickoff_utc': kickoff.isoformat()},
+                    'rosters': {side: {'snapshot_at': cutoff} for side in ('away', 'home')},
+                    'roster_resolution': {'content_hash': 'fixture-resolution'},
+                    'snapshot_sha256': 'fixture-snapshot'}
+
+        def kickers(args, games, *other, **kwargs):
+            if GAMES[0] in games:
+                raise ValueError('KICKER_ROWS_REFUSED: ARI')
+            (args.out / kwargs.get('filename', 'kicker-table.json')).write_text('{}')
+
+        def write(snap, streaks, path):
+            if snap['schedule']['game_id'] == GAMES[2]:
+                raise OSError('fixture serialization failure')
+            path.write_text(json.dumps(snap))
+            return snap
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            db = Path(tmp) / 'db.sqlite'
+            sqlite3.connect(db).close()
+            out = Path(tmp) / 'out'
+            stack.enter_context(mock.patch('runtime_provenance.enforce'))
+            for target, kwargs in (
+                ('download', {'side_effect': download}),
+                ('schedule_rows', {'return_value': schedule}),
+                ('capture_membership_inputs', {'return_value': ([], {}, {})}),
+                ('current_depth_by_team', {'return_value': {}}),
+                ('attach_observed_elevations', {}),
+                ('attach_espn_roster_statuses', {'side_effect': AssertionError('ESPN membership overlay')}),
+                ('resolve_market_qbs', {'return_value': {}}),
+                ('qb_sets', {'return_value': {}}),
+                ('write_kicker_table', {'side_effect': kickers}),
+                ('write_runner_file', {'side_effect': write}),
+            ):
+                stack.enter_context(mock.patch.object(b, target, **kwargs))
+            stack.enter_context(mock.patch.object(b.oracle, 'scoreboard_kickoff', return_value=(kickoff, 'fixture')))
+            stack.enter_context(mock.patch.object(b.oracle, 'rotowire_injury_report', return_value=(
+                {'players': [{'published_utc': kickoff.isoformat()}], 'listed': 1, 'obsolete': []}, [])))
+            stack.enter_context(mock.patch.object(b.oracle, 'check_captured_schedule'))
+            stack.enter_context(mock.patch.object(b.oracle, 'finalize_model_snapshot', side_effect=lambda snap, qbs: snap))
+            stack.enter_context(mock.patch.object(b.oracle, 'build_streaks', return_value=({}, [])))
+            stack.enter_context(mock.patch.object(b.pregame_snapshot, 'build', side_effect=build))
+            stack.enter_context(mock.patch.object(b.pregame_snapshot, 'input_provenance', return_value={'unverified': []}))
+            stack.enter_context(mock.patch.object(ocr, 'attach'))
+            stack.enter_context(mock.patch.object(b.roster_preflight, 'check', return_value=([], {})))
+            stack.enter_context(mock.patch.object(b.roster_preflight, 'render', return_value='fixture'))
+            stack.enter_context(mock.patch.object(b.roster_preflight, 'failed', return_value=[]))
+            with self.assertRaisesRegex(SystemExit, 'SLATE_INCOMPLETE'):
+                b.main(['--db', str(db), '--week', '13', '--out', str(out),
+                        '--membership-source', 'official-current', '--games', *GAMES])
+            manifest = json.loads((out / 'manifest.json').read_text())
+            slate = json.loads((out / 'slate_manifest.json').read_text())
+            self.assertEqual([g['game_id'] for g in manifest['games']], [GAMES[1]])
+            self.assertTrue((out / (GAMES[1] + '.json')).is_file())
+            self.assertEqual((slate['built'], slate['refused']), (1, 2))
+            self.assertIn('KICKER_ROWS_REFUSED', slate['games'][0]['reason'])
+            self.assertIn('OUTPUT_REFUSED', slate['games'][2]['reason'])
+            self.assertFalse(slate['complete'])
+
+
 if __name__ == '__main__':
     unittest.main()
