@@ -160,10 +160,11 @@ class OutQuarterback(unittest.TestCase):
         beck = next(p for p in resolved['away']['players'] if p['gsis_id'] == BECK)
         self.assertEqual((beck['depth_rank'], beck['exclusion_reason']), (1, 'injury_out'))  # original rank kept
 
-    def test_a_prop_line_on_the_out_qb_does_not_validate_the_game(self):
-        # only Beck is priced: the resolved starter (Johnson) has no line, so the market check fails
+    def test_a_missing_prop_line_is_a_warning_and_does_not_block(self):
+        # only Beck is priced: the resolved starter has no current line. That is a warning, not a block.
         rows, _ = rp.check(snapshot({BECK: 'Out'}), {'ARI': {BECK}, 'KC': {'00-0033873'}})
-        self.assertEqual(result(rows, 'ARI resolved QB1 has a passing-yards prop')[1], 'FAIL')
+        self.assertEqual(result(rows, 'ARI resolved QB1 has a passing-yards prop')[1], 'WARN')
+        self.assertFalse([r for r in rp.failed(rows) if 'passing-yards prop' in r[0]])
 
     def test_no_eligible_qb_blocks(self):
         snap = snapshot({BECK: 'Out', JOHNSON: 'Out', AGUILAR: 'Out', MINSHEW: 'Out'})

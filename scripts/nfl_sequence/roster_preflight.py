@@ -265,7 +265,8 @@ def check(snapshot, market_qbs=None):
         rows.append((f'{team} resolved eligible QB1', 'PASS' if qb and role['status'] == 'ASSIGNED' else 'FAIL', detail))
         if market_qbs is not None:
             priced = market_qbs.get(team, set())
-            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'FAIL',
+            # No current line is evidence of uncertainty, not of ineligibility: a warning, not a block.
+            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'WARN',
                          f"priced: {sorted(names.get(g, g) for g in priced) or 'none'}"))
         rows.append((f'{team} unresolved required roles', 'PASS' if not res['blocks'] else 'FAIL',
                      ', '.join(res['blocks']) or '0'))
@@ -326,4 +327,4 @@ def render(title, rows):
 
 
 def failed(rows):
-    return [r for r in rows if r[1] != 'PASS']
+    return [r for r in rows if r[1] == 'FAIL']
