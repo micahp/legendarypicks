@@ -346,3 +346,23 @@ class MultiWordLastName(unittest.TestCase):
                              'last_name': 'De Jesus', 'common_first_name': 'Jacob', 'football_name': 'Jacob',
                              'position': 'WR', 'latest_team': 'SEA'}])
         self.assertEqual(ocr.register_gsis(reg, 'SEA', 'Jacob De Jesus', 'RB'), '00-0040967')
+
+
+class EspnAliasLookup(unittest.TestCase):
+    def test_an_alias_maps_an_extra_espn_id_to_the_owner_gsis(self):
+        import espn_roster
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / 'picks.db'
+            con = sqlite3.connect(db)
+            con.execute("CREATE TABLE players (id INTEGER PRIMARY KEY, league TEXT, espn_id TEXT, nfl_gsis_id TEXT)")
+            con.execute("CREATE TABLE player_source_ids (source TEXT, league TEXT, source_player_key TEXT, player_id INTEGER)")
+            con.execute("INSERT INTO players VALUES (1,'nfl','4038967','00-0036897')")
+            con.execute("INSERT INTO players VALUES (2,'nfl','4568981','00-0036897')")
+            con.execute("INSERT INTO player_source_ids VALUES ('espn','nfl','4568981',1)")
+            con.execute("INSERT INTO players VALUES (3,'nfl',NULL,NULL)")
+            con.execute("INSERT INTO player_source_ids VALUES ('espn','nfl','9999999',3)")
+            con.commit(); con.close()
+            mapping = espn_roster.gsis_by_espn_id(db)
+        self.assertEqual(mapping['4038967'], '00-0036897')
+        self.assertEqual(mapping['4568981'], '00-0036897')
+        self.assertNotIn('9999999', mapping)

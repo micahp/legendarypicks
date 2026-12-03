@@ -20,10 +20,18 @@ def roster_url(team_code):
 
 
 def gsis_by_espn_id(db_path):
+    """ESPN id -> GSIS for NFL players. A player's own espn_id counts first; a verified extra ESPN id recorded as a
+    source-key alias (player_source_ids, source 'espn') maps to that player's GSIS. An alias never overrides a mapping."""
     con = sqlite3.connect(f'file:{db_path}?mode=ro', uri=True)
     try:
-        return {str(e): g for e, g in con.execute(
+        out = {str(e): g for e, g in con.execute(
             "select espn_id, nfl_gsis_id from players where league='nfl' and espn_id is not null and nfl_gsis_id is not null")}
+        for key, gsis in con.execute(
+                "select s.source_player_key, p.nfl_gsis_id from player_source_ids s "
+                "join players p on p.id = s.player_id "
+                "where s.source='espn' and s.league='nfl' and p.nfl_gsis_id is not null"):
+            out.setdefault(str(key), gsis)
+        return out
     finally:
         con.close()
 
