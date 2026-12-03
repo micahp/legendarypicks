@@ -277,10 +277,19 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
         return rows, {}, {'weekly_roster': {'url': url, 'fetched_utc': acquired,
                                              'path': str(path), 'sha256': digest}}
     if source == 'official-current':
-        rows, captures = official_current_roster.capture(args.db, teams, args.week, sources, stamp, fetch)
-        return rows, captures, {'official_current_rosters': {
+        import pandas as pd
+        # Without a register, club-page players match by name and position only. The production run passes one.
+        player_register = getattr(args, 'player_register', None)
+        register = pd.read_parquet(player_register) if player_register else None
+        rows, captures = official_current_roster.capture(args.db, teams, args.week, sources, stamp, fetch,
+                                                         register=register)
+        meta = {'official_current_rosters': {
             team: {k: item[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
             for team, item in captures.items() if 'error' not in item}}
+        if player_register:
+            meta['nflverse_player_register'] = {'path': str(player_register),
+                                                'sha256': file_sha256(player_register), 'rows': len(register)}
+        return rows, captures, meta
     if source != 'espn':
         raise ValueError(f'unknown membership source: {source}')
     gsis_for = espn_roster.gsis_by_espn_id(args.db)
@@ -446,6 +455,8 @@ def main(argv=None):
     ap.add_argument('--season', type=int, default=2026)
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
+    ap.add_argument('--player-register', type=str,
+                    help='nflverse players register (parquet); official-current uses it to match club-page players to GSIS ids')
     ap.add_argument('--retry-slate-manifest', type=Path,
                     help='rebuild only the matchups this earlier slate_manifest.json refused')
     ap.add_argument('--out', type=Path, required=True)

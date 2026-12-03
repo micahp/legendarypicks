@@ -75,7 +75,7 @@ class OneFailedClub(unittest.TestCase):
             stamp = datetime(2026, 12, 2, 20, 0, tzinfo=timezone.utc)
             with mock.patch.object(ocr, 'TEAM_SITES', sites), \
                  mock.patch.object(ocr, 'parse_roster', lambda page: []), \
-                 mock.patch.object(ocr, 'resolve_identities', lambda rows, con, club: []), \
+                 mock.patch.object(ocr, 'resolve_identities', lambda rows, con, club, register=None: []), \
                  mock.patch.object(ocr.nfl_team_codes, 'to_db', lambda t: codes.get(t, t)):
                 rows, captures = ocr.capture(db, ['ARI', 'DAL'], 13, sources, stamp, Fetch(),
                                              clock=lambda: stamp)
@@ -203,3 +203,41 @@ class ParserFixes(unittest.TestCase):
                 f'<h2>Practice Squad</h2><table>{head}{dev}</table>')
         rows = ocr.parse_roster(page)
         self.assertEqual(sum(1 for r in rows if r['status'] == 'DEV'), 18)
+
+
+class RegisterMatch(unittest.TestCase):
+    def _register(self):
+        import pandas as pd
+        return pd.DataFrame([
+            {'gsis_id': '00-0039324', 'display_name': 'Christian Roland-Wallace', 'first_name': 'Christian',
+             'last_name': 'Roland-Wallace', 'common_first_name': 'Christian', 'football_name': 'Christian',
+             'position': 'CB', 'latest_team': 'KC'},
+            {'gsis_id': '00-0041256', 'display_name': 'Jack Pyburn', 'first_name': 'Jack', 'last_name': 'Pyburn',
+             'common_first_name': 'Jack', 'football_name': 'Jack', 'position': 'DE', 'latest_team': 'KC'},
+            {'gsis_id': '00-0036159', 'display_name': 'Joshua Uche', 'first_name': 'Joshua', 'last_name': 'Uche',
+             'common_first_name': 'Joshua', 'football_name': 'Joshua', 'position': 'LB', 'latest_team': 'MIA'},
+            {'gsis_id': '00-0036378', 'display_name': 'Michael Danna', 'first_name': 'Michael', 'last_name': 'Danna',
+             'common_first_name': 'Michael', 'football_name': 'Michael', 'position': 'LB', 'latest_team': 'BUF'},
+            {'gsis_id': '00-0041000', 'display_name': 'Sam Smith', 'first_name': 'Sam', 'last_name': 'Smith',
+             'common_first_name': 'Sam', 'football_name': 'Sam', 'position': 'WR', 'latest_team': 'KC'},
+            {'gsis_id': '00-0041001', 'display_name': 'Sam Smith', 'first_name': 'Sam', 'last_name': 'Smith',
+             'common_first_name': 'Sam', 'football_name': 'Sam', 'position': 'WR', 'latest_team': 'KC'},
+        ])
+
+    def test_a_name_prefix_matches_the_one_register_player(self):
+        self.assertEqual(ocr.register_gsis(self._register(), 'KC', 'Chris Roland-Wallace', 'CB'), '00-0039324')
+
+    def test_a_nickname_that_is_not_a_prefix_stays_unmatched(self):
+        self.assertIsNone(ocr.register_gsis(self._register(), 'BUF', 'Mike Danna', 'OLB'))
+
+    def test_an_edge_page_position_matches_a_linebacker_in_the_register(self):
+        self.assertEqual(ocr.register_gsis(self._register(), 'MIA', 'Josh Uche', 'EDGE'), '00-0036159')
+
+    def test_two_register_players_with_the_same_name_are_ambiguous(self):
+        self.assertIsNone(ocr.register_gsis(self._register(), 'KC', 'Sam Smith', 'WR'))
+
+    def test_no_register_means_no_match(self):
+        self.assertIsNone(ocr.register_gsis(None, 'KC', 'Chris Roland-Wallace', 'CB'))
+
+    def test_a_different_club_never_matches(self):
+        self.assertIsNone(ocr.register_gsis(self._register(), 'DEN', 'Chris Roland-Wallace', 'CB'))

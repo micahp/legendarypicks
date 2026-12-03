@@ -114,6 +114,7 @@ POSITION_GROUP = {
     'DL': 'defensive_line', 'DE': 'defensive_line', 'DT': 'defensive_line', 'NT': 'defensive_line', 'EDGE': 'defensive_line',
     'LB': 'linebacker', 'ILB': 'linebacker', 'OLB': 'linebacker', 'MLB': 'linebacker',
     'DB': 'defensive_back', 'CB': 'defensive_back', 'S': 'defensive_back', 'FS': 'defensive_back', 'SS': 'defensive_back',
+    'SAF': 'defensive_back',
 }
 
 
@@ -146,7 +147,39 @@ def _same_name_same_position(con, name, page_position, club_db):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def resolve_identities(rows, con, club):
+def register_gsis(register, club_db, name, page_position):
+    """The one nflverse register GSIS id this club page player can be, or None.
+
+    The register lists each player's legal and common first names and football name. A page name matches when its
+    first name equals one of them or is a prefix of one (Chris/Christian, Josh/Joshua), the last name is equal, the
+    register team is this club and the position groups overlap. Exactly one candidate is required. A nickname that
+    is not a prefix (Mike/Michael) is not matched here, so it stays unresolved.
+    """
+    if register is None:
+        return None
+    parts = [p for p in name.replace('.', '').split() if p]
+    if len(parts) > 2 and parts[-1].casefold() in ('jr', 'sr', 'ii', 'iii', 'iv'):
+        parts = parts[:-1]
+    if len(parts) < 2:
+        return None
+    first, last = parts[0].casefold(), parts[-1].casefold()
+    page = _groups(page_position) | ({'linebacker'} if 'EDGE' in (page_position or '').upper() else set())
+    hits = set()
+    for row in register[register['latest_team'] == club_db].itertuples():
+        if str(row.last_name).replace('.', '').casefold() != last:
+            continue
+        firsts = [str(v).casefold() for v in (row.first_name, getattr(row, 'common_first_name', None),
+                                             getattr(row, 'football_name', None)) if isinstance(v, str)]
+        if not any(f == first or (min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f)))
+                   for f in firsts):
+            continue
+        if page and _groups(row.position) and not (page & _groups(row.position)):
+            continue
+        hits.add(row.gsis_id)
+    return hits.pop() if len(hits) == 1 else None
+
+
+def resolve_identities(rows, con, club, register=None):
     """Resolve each page row to one NFL GSIS id.
 
     The identity spine resolves the name first, as props ingest does. A spine answer is used only when its stored
@@ -164,10 +197,16 @@ def resolve_identities(rows, con, club):
         if stored is not None and stored['league'] == 'nfl' and stored['nfl_gsis_id'] and _position_ok(stored['position'], page_position):
             chosen, basis = stored, f'identity_spine:{confidence}'
         else:
-            # The club page carries no player ID, so the only non-spine basis is name and position together.
-            # A name with no matching position is a gap, never a club-only match.
-            chosen = _same_name_same_position(con, row['name'], page_position, club_db)
-            basis = 'name_and_position'
+            # The club page carries no player ID. First try the nflverse register: a unique register player whose GSIS
+            # is already a stored NFL row. Then name and position together. A miss is a gap, never a club-only match.
+            gsis = register_gsis(register, club_db, row['name'], page_position)
+            by_gsis = con.execute("SELECT id, nfl_gsis_id, team, league, position FROM players "
+                                  "WHERE league='nfl' AND nfl_gsis_id=?", (gsis,)).fetchone() if gsis else None
+            if by_gsis is not None:
+                chosen, basis = by_gsis, 'nflverse_register'
+            else:
+                chosen = _same_name_same_position(con, row['name'], page_position, club_db)
+                basis = 'name_and_position'
         if chosen is None:
             gaps.append(row)
             continue
@@ -180,7 +219,7 @@ def resolve_identities(rows, con, club):
     return sorted(out,key=lambda r:r['gsis_id'])
 
 
-def capture(db, teams, week, sources, stamp, fetch, *, clock=None):
+def capture(db, teams, week, sources, stamp, fetch, *, clock=None, register=None):
     clock = clock or (lambda: datetime.now(timezone.utc))
     # Read-write: a name the spine cannot place is written to the unresolved_players review queue, as props ingest does.
     con = sqlite3.connect(Path(db).resolve(strict=True).as_uri(), uri=True)
@@ -200,7 +239,7 @@ def capture(db, teams, week, sources, stamp, fetch, *, clock=None):
             with path.open('xb') as f:
                 f.write(raw)
             # Save rejected raw evidence too.
-            rows = resolve_identities(parse_roster(page), con, canonical)
+            rows = resolve_identities(parse_roster(page), con, canonical, register=register)
         except Exception as exc:
             # One club's failure is that club's problem. Every matchup that needs this club is refused by name;
             # matchups that do not need it still build. Shared inputs (database, depth, schedule) are not here.
