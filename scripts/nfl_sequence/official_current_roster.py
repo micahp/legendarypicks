@@ -372,10 +372,10 @@ def attach(snapshot, captures, cutoff):
         roster['membership'] = {'source':item['url'],'fetched_utc':item['fetched_utc'],'sha256':item['sha256'],
                                 'week':int(snapshot['schedule']['week']),'players':item['players'],
                                 'source_kind':'official_current_roster','not_in_players_table':[]}
-    # Raw club HTML proves membership, not the GSIS mapping. Two bindings are independently verified: an
-    # owner-confirmed override, and a unique nflverse-register GSIS (a published id, one candidate, same club).
-    # Spine and name-and-position matches are name-only and stay unverified.
-    accepted = {'owner_confirmed_override', 'nflverse_register', 'spine_confirmed_by_register'}
+    # Raw club HTML proves membership, not the GSIS mapping. Two bindings count as verified: an owner-confirmed
+    # override, and a unique nflverse-register GSIS. A spine match that the register confirms is still a name
+    # match on the club page, so it stays unverified. So do name-and-position matches.
+    accepted = {'owner_confirmed_override', 'nflverse_register'}
     reasons = []
     for side in ('away', 'home'):
         for player in snapshot['rosters'][side]['membership']['players']:
