@@ -33,7 +33,7 @@ ROLES = [
 INJURY = {'Out': 'OUT', 'Doubtful': 'DOUBTFUL', 'Questionable': 'QUESTIONABLE'}
 MEMBERSHIP = {'ACT': 'ACTIVE_ROSTER', 'INA': 'ACTIVE_ROSTER', 'DEV': 'PRACTICE_SQUAD', 'RES': 'RESERVE',
               'EXE': 'RESERVE', 'CUT': 'DEPARTED', 'RET': 'DEPARTED', 'TRD': 'DEPARTED', 'TRC': 'DEPARTED',
-              'TRT': 'DEPARTED'}
+              'TRT': 'DEPARTED', 'DEV_INJ': 'PRACTICE_SQUAD'}
 ROSTER_POS = {'K': 'PK'}  # the weekly roster says K where the depth chart says PK
 
 

@@ -26,6 +26,8 @@ SECTIONS = {'active': 'ACT', 'practice squad': 'DEV', 'reserve/injured': 'RES',
             'active/physically unable to perform': 'RES', 'reserve/physically unable to perform': 'RES',
             'reserve/injured; designated for return': 'RES', 'reserve/designated to return': 'RES',
             'reserve/suspended by club': 'RES', 'practice squad/injured': 'DEV_INJ', 'practice squad/international': 'DEV',
+            # Waived with no recall: off the club, so not on the roster for any game.
+            'waivers/no recall': 'CUT',
             'commissioner exempt': 'EXE'}
 
 
@@ -83,7 +85,8 @@ def parse_roster(page):
     counts = Counter(r['status'] for r in result)
     # In-season conservative guard: no silent partial active table.
     # A legitimate short roster needs explicit investigation, not a guessed fill.
-    if 'active' not in sections or 'practice squad' not in sections or not 45 <= counts['ACT'] <= 55 or not 1 <= counts['DEV'] <= 17:
+    if 'active' not in sections or 'practice squad' not in sections or not 45 <= counts['ACT'] <= 55 or not 1 <= counts['DEV'] <= 18:
+        # 16 practice squad plus up to 2 international players; injured practice squad players are DEV_INJ.
         raise ValueError(f'OFFICIAL_ROSTER_SECTION_OR_COUNT_INVALID {dict(counts)}')
     keys = [tr.name_key(r['name']) for r in result]
     if len(keys) != len(set(keys)):
@@ -118,9 +121,16 @@ def _group(position):
     return POSITION_GROUP.get((position or '').strip().upper())
 
 
+def _groups(position):
+    """Every position group a club page lists. The page writes combined positions such as 'C/G' and 'T/G'."""
+    parts = [p.strip().upper() for p in (position or '').split('/') if p.strip()]
+    return {g for g in (POSITION_GROUP.get(p) for p in parts) if g}
+
+
 def _position_ok(stored, page):
-    """Both positions must have a known, matching group."""
-    return _group(stored) is not None and _group(stored) == _group(page)
+    """The stored position must have a known group, and the page must list that group."""
+    stored_group = _group(stored)
+    return stored_group is not None and stored_group in _groups(page)
 
 
 def _same_name_same_position(con, name, page_position, club_db):

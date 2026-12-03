@@ -177,3 +177,29 @@ class BuilderFailureIsolation(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ParserFixes(unittest.TestCase):
+    def test_combined_club_positions_match_a_stored_group_they_list(self):
+        self.assertTrue(ocr._position_ok('OT', 'T/G'))
+        self.assertTrue(ocr._position_ok('C', 'G/C'))
+        self.assertTrue(ocr._position_ok('G', 'C/G'))
+        self.assertFalse(ocr._position_ok('DE', 'C/G'))
+
+    def test_a_position_that_names_no_known_group_never_matches(self):
+        self.assertFalse(ocr._position_ok('OT', 'XX'))
+        self.assertFalse(ocr._position_ok('', 'OT'))
+
+    def test_waived_no_recall_section_is_known_and_off_the_roster(self):
+        self.assertEqual(ocr.SECTIONS['waivers/no recall'], 'CUT')
+
+    def test_eighteen_practice_squad_players_are_accepted(self):
+        def row(section, i):
+            return f'<tr><td>P{i}</td><td>{i}</td><td>OT</td><td></td><td></td><td></td><td></td><td></td></tr>'
+        head = '<tr><th>Player</th><th>#</th><th>Pos</th><th>Ht</th><th>Wt</th><th>Age</th><th>Exp</th><th>College</th></tr>'
+        active = ''.join(row('active', i) for i in range(53))
+        dev = ''.join(row('dev', i) for i in range(100, 118))
+        page = (f'<h2>Active</h2><table>{head}{active}</table>'
+                f'<h2>Practice Squad</h2><table>{head}{dev}</table>')
+        rows = ocr.parse_roster(page)
+        self.assertEqual(sum(1 for r in rows if r['status'] == 'DEV'), 18)
