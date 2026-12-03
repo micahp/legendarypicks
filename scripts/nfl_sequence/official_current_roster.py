@@ -182,17 +182,23 @@ def capture(db, teams, week, sources, stamp, fetch, *, clock=None):
     for team in teams:
         canonical = nfl_team_codes.to_db(team)
         url = TEAM_SITES[canonical] + '/team/players-roster/'
-        page = fetch.fetch_text(url, retry=False)
-        observed = clock()
-        if observed.tzinfo is None:
-            raise ValueError('OFFICIAL_ROSTER_OBSERVATION_REQUIRES_TIMEZONE')
-        acquired = observed.astimezone(timezone.utc).isoformat()
-        raw = page.encode('utf-8')
-        path = Path(sources) / f'official_roster_{canonical}.{stamp:%Y%m%dT%H%M%SZ}.html'
-        with path.open('xb') as f:
-            f.write(raw)
-        # Save rejected raw evidence too.
-        rows = resolve_identities(parse_roster(page), con, canonical)
+        try:
+            page = fetch.fetch_text(url, retry=False)
+            observed = clock()
+            if observed.tzinfo is None:
+                raise ValueError('OFFICIAL_ROSTER_OBSERVATION_REQUIRES_TIMEZONE')
+            acquired = observed.astimezone(timezone.utc).isoformat()
+            raw = page.encode('utf-8')
+            path = Path(sources) / f'official_roster_{canonical}.{stamp:%Y%m%dT%H%M%SZ}.html'
+            with path.open('xb') as f:
+                f.write(raw)
+            # Save rejected raw evidence too.
+            rows = resolve_identities(parse_roster(page), con, canonical)
+        except Exception as exc:
+            # One club's failure is that club's problem. Every matchup that needs this club is refused by name;
+            # matchups that do not need it still build. Shared inputs (database, depth, schedule) are not here.
+            captures[team] = {'url': url, 'error': f'{type(exc).__name__}: {exc}'}
+            continue
         captures[team] = {'url':url,'fetched_utc':acquired,'path':str(path),
                           'sha256':hashlib.sha256(raw).hexdigest(),'players':rows}
         weekly.extend({'team':team,'week':week,'gsis_id':r['gsis_id'],'full_name':r['name'],
@@ -208,7 +214,11 @@ def attach(snapshot, captures, cutoff):
     for side in ('away','home'):
         roster = snapshot['rosters'][side]
         team = nfl_team_codes.to_nflverse(roster['team'])
-        item = captures[team]
+        item = captures.get(team)
+        if item is None:
+            raise ValueError(f'TEAM_ROSTER_NOT_CAPTURED {team}')
+        if 'error' in item:
+            raise ValueError(f"TEAM_ROSTER_REFUSED {team}: {item['error']}")
         if tr.utc(item['fetched_utc']) > end:
             raise ValueError('OFFICIAL_ROSTER_AFTER_CUTOFF '+team)
         raw = Path(item['path']).read_bytes()

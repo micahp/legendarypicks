@@ -280,7 +280,7 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
         rows, captures = official_current_roster.capture(args.db, teams, args.week, sources, stamp, fetch)
         return rows, captures, {'official_current_rosters': {
             team: {k: item[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
-            for team, item in captures.items()}}
+            for team, item in captures.items() if 'error' not in item}}
     if source != 'espn':
         raise ValueError(f'unknown membership source: {source}')
     gsis_for = espn_roster.gsis_by_espn_id(args.db)
@@ -366,6 +366,40 @@ def attach_espn_membership(snapshot, captures, cutoff):
     return snapshot
 
 
+def slate_manifest(requested, built, refusals):
+    """One row per requested matchup. `complete` is true only when every requested matchup was built.
+
+    `refusals` maps game id to refusal reasons. A matchup with no snapshot and no reason is refused, never silently
+    dropped, so an incomplete slate cannot read as complete.
+    """
+    built = set(built)
+    games = []
+    for game_id in requested:
+        if game_id in built:
+            games.append({'game_id': game_id, 'status': 'BUILT', 'reason': None})
+        else:
+            reasons = refusals.get(game_id) or ['no snapshot was produced']
+            games.append({'game_id': game_id, 'status': 'REFUSED', 'reason': '; '.join(reasons)})
+    n_built = sum(1 for g in games if g['status'] == 'BUILT')
+    return {'schema': 'lp-nfl-slate-manifest-1', 'requested': len(games), 'built': n_built,
+            'refused': len(games) - n_built, 'complete': bool(games) and n_built == len(games), 'games': games}
+
+
+def refusals_by_game(lines):
+    """Refusal text grouped by the game id it starts with ("GAME_ID: reason")."""
+    out = {}
+    for line in lines:
+        game_id, sep, reason = line.partition(': ')
+        if sep:
+            out.setdefault(game_id, []).append(reason)
+    return out
+
+
+def retry_games(slate):
+    """The matchups a previous slate refused. Only these are rebuilt on retry."""
+    return [g['game_id'] for g in slate['games'] if g['status'] == 'REFUSED']
+
+
 KICKER_BASE_SHA256 = '0c0e1fc4ea73b125acadfae1262cbf6181f1348e567c5f01ad4e73771a22c852'
 KICKER_BASE_DEFAULT = Path(__file__).resolve().parent / 'data' / 'kicker-table-through-week12.json'
 
@@ -383,6 +417,8 @@ def write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha
     kickoffs = kicker_week.load_games(games_path, args.season, wanted)
     eligible = {}
     for club, capture in captures.items():
+        if 'error' in capture:
+            continue
         eligible[nfl_team_codes.to_nflverse(club)] = {
             p['gsis_id']: p['status'] for p in capture['players']
             if p['position'] == 'K' and p['status'] in kicker_week.ELIGIBLE_STATUSES}
@@ -410,6 +446,8 @@ def main(argv=None):
     ap.add_argument('--season', type=int, default=2026)
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
+    ap.add_argument('--retry-slate-manifest', type=Path,
+                    help='rebuild only the matchups this earlier slate_manifest.json refused')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed', 'official-current'), default=DEFAULT_MEMBERSHIP_SOURCE,
                     help='nflverse default; official-current direct club roster candidate; espn reference; reconstructed offline candidate')
@@ -427,6 +465,10 @@ def main(argv=None):
     ap.add_argument('--v1-complete-participation', type=Path)
     ap.add_argument('--v1-complete-snap-counts', type=Path)
     args = ap.parse_args(argv)
+    if args.retry_slate_manifest:
+        args.games = retry_games(json.loads(args.retry_slate_manifest.read_text()))
+        if not args.games:
+            raise SystemExit('RETRY_NOTHING_TO_DO: the earlier slate has no refused matchups')
     import runtime_provenance
     runtime_provenance.enforce()
     args.props_db = args.props_db or args.db
@@ -505,7 +547,11 @@ def main(argv=None):
     memory_marker('injury_report', started)
     if args.membership_source == 'official-current':
         # Every official-current build writes its kicker rows. The table is never left behind the games it builds.
-        write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury, now)
+        ok_clubs = {club for club, capture in captures.items() if 'error' not in capture}
+        kicker_games = [g for g in wanted if {nfl_team_codes.to_nflverse(schedule[g][0][1]['home_team']),
+                                              nfl_team_codes.to_nflverse(schedule[g][0][1]['away_team'])} <= ok_clubs]
+        if kicker_games:
+            write_kicker_table(args, kicker_games, captures, depth_path, games_path, depth_sha, games_sha, injury, now)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
         row = schedule[game_id][0][1]
@@ -534,7 +580,7 @@ def main(argv=None):
             if provenance['unverified']:
                 raise ValueError('SNAPSHOT_INPUT_PROVENANCE_UNVERIFIED: ' + '; '.join(provenance['unverified']))
         except ValueError as exc:
-            refused.append(str(exc))
+            refused.append(f'{game_id}: {exc}')
             continue
         try:
             if args.membership_source == 'nflverse':
@@ -551,7 +597,7 @@ def main(argv=None):
                 attach_espn_membership(snap, captures, cutoff)
             attach_observed_elevations(snap, args.db, pregame_snapshot.parse_as_of(cutoff))
         except ValueError as exc:
-            refused.append(str(exc))
+            refused.append(f'{game_id}: {exc}')
             continue
         espn_statuses_by_game[game_id] = attach_espn_roster_statuses(snap, args.db, now)
         evidence = resolve_market_qbs(args.props_db, game_id, row['gameday'], row.get('espn'), cutoff)
@@ -568,9 +614,12 @@ def main(argv=None):
             refused.extend(f'{game_id}: {name}: {detail}' for name, _, detail in bad)
             continue
         built.append((game_id, oracle.finalize_model_snapshot(snap, priced_qbs)))
-    if refused:
+    if refused and args.membership_source != 'official-current':
         print('\n'.join(f'REFUSED {line}' for line in refused))
         raise SystemExit(f'{len(refused)} refusals, {len(built)} of {len(wanted)} games passed; nothing written')
+    if refused:
+        # Official-current slates keep every validated matchup and report the rest by name.
+        print('\n'.join(f'REFUSED {line}' for line in refused))
 
     memory_marker('snapshots_validated', started)
     db_hash = file_sha256(args.db)
@@ -622,6 +671,12 @@ def main(argv=None):
                                   'v1_complete_inputs': v1_inputs})
     (args.out / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     memory_marker('outputs_written', started)
+    if args.membership_source == 'official-current':
+        slate = slate_manifest(wanted, [g for g, _ in built], refusals_by_game(refused))
+        (args.out / 'slate_manifest.json').write_text(json.dumps(slate, indent=2, sort_keys=True) + '\n')
+        print(f"SLATE {slate['built']} of {slate['requested']} matchups built; complete={slate['complete']}")
+        if not slate['complete']:
+            raise SystemExit(f"SLATE_INCOMPLETE: {slate['refused']} matchup(s) refused; see slate_manifest.json")
     print(f'BUILT {len(built)} snapshots in {args.out}; model readiness NOT_EVALUATED')
     return 0
 
