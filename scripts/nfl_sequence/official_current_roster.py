@@ -163,7 +163,7 @@ def register_gsis(register, club_db, name, page_position):
     if len(parts) < 2:
         return None
     def _plain(text):
-        return str(text).replace('.', '').replace("'", '').casefold()
+        return _plain_name(text)
     first = _plain(parts[0])
     last_names = {_plain(parts[-1]), _plain(' '.join(parts[1:]))}  # "Jesus" and "De Jesus" both name the last name
     for group in load_last_name_groups():
@@ -174,7 +174,7 @@ def register_gsis(register, club_db, name, page_position):
     hits = set()
     register_club = nfl_team_codes.to_nflverse(club_db)
     for row in register[register['latest_team'] == register_club].itertuples():
-        if _plain(row.last_name) not in last_names:
+        if not (_last_name_parts(row.last_name) & last_names):
             continue
         firsts = [_plain(v) for v in (row.first_name, getattr(row, 'common_first_name', None),
                                       getattr(row, 'football_name', None)) if isinstance(v, str)]
@@ -197,7 +197,15 @@ def load_last_name_groups(path=CROSSWALK_PATH):
 
 
 def _plain_name(text):
-    return str(text).replace('.', '').replace("'", '').casefold()
+    import unicodedata
+    folded = unicodedata.normalize('NFKD', str(text)).encode('ascii', 'ignore').decode()
+    return folded.replace('.', '').replace("'", '').casefold()
+
+
+def _last_name_parts(text):
+    """A last name and each of its hyphen or space parts: 'Beard-Aigret' gives Beard-Aigret, Beard and Aigret."""
+    plain = _plain_name(text)
+    return {plain} | {part for part in plain.replace('-', ' ').split() if part}
 
 
 def load_first_name_groups(path=CROSSWALK_PATH):
@@ -250,7 +258,7 @@ def register_confirms(register, gsis, club_db, name):
             last_names |= group
     register_club = nfl_team_codes.to_nflverse(club_db)
     for row in register[register['gsis_id'] == gsis].itertuples():
-        if row.latest_team != register_club or _plain_name(row.last_name) not in last_names:
+        if not (_last_name_parts(row.last_name) & last_names):
             continue
         firsts = [_plain_name(v) for v in (row.first_name, getattr(row, 'common_first_name', None),
                                           getattr(row, 'football_name', None)) if isinstance(v, str)]
@@ -276,7 +284,9 @@ def resolve_identities(rows, con, club, register=None, overrides=None):
         stored = con.execute("SELECT id, nfl_gsis_id, team, league, position FROM players WHERE id=?", (pid,)).fetchone() if pid else None
         if stored is not None and stored['league'] == 'nfl' and stored['nfl_gsis_id'] and _position_ok(stored['position'], page_position):
             chosen, basis = stored, f'identity_spine:{confidence}'
-            if register_confirms(register, stored['nfl_gsis_id'], club_db, row['name']):
+            if (overrides or {}).get((club_db, row['name'])) == stored['nfl_gsis_id']:
+                basis = 'owner_confirmed_override'  # the owner confirmed this exact name-to-GSIS pair
+            elif register_confirms(register, stored['nfl_gsis_id'], club_db, row['name']):
                 basis = 'spine_confirmed_by_register'
         else:
             # The club page carries no player ID. First try the nflverse register: a unique register player whose GSIS

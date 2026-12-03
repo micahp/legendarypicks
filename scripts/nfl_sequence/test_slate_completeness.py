@@ -448,9 +448,57 @@ class SpineConfirmedByRegister(unittest.TestCase):
     def test_without_a_register_the_spine_match_stays_spine(self):
         self.assertEqual(self._run(None)['identity_basis'], 'identity_spine:high')
 
-    def test_a_register_for_another_club_does_not_confirm(self):
+    def test_a_register_for_another_club_also_confirms_the_same_gsis_and_name(self):
         import pandas as pd
         reg = pd.DataFrame([{'gsis_id': '00-0036378', 'display_name': 'Michael Danna', 'first_name': 'Michael',
                              'last_name': 'Danna', 'common_first_name': 'Michael', 'football_name': 'Michael',
                              'position': 'LB', 'latest_team': 'KC'}])
-        self.assertEqual(self._run(reg)['identity_basis'], 'identity_spine:high')
+        self.assertEqual(self._run(reg)['identity_basis'], 'spine_confirmed_by_register')
+
+
+class PasteNameVariants(unittest.TestCase):
+    def _reg(self, display, first, last, pos, team, gsis='00-0000001'):
+        import pandas as pd
+        return pd.DataFrame([{'gsis_id': gsis, 'display_name': display, 'first_name': first, 'last_name': last,
+                              'common_first_name': first, 'football_name': first, 'position': pos, 'latest_team': team}])
+
+    def test_fred_matches_frederick(self):
+        self.assertTrue(ocr.same_first_name('Fred', 'Frederick'))
+
+    def test_dru_matches_andru(self):
+        self.assertTrue(ocr.same_first_name('Dru', 'Andru'))
+
+    def test_brandon_and_brendon_stay_apart(self):
+        self.assertFalse(ocr.same_first_name('Brandon', 'Brendon'))
+
+    def test_accents_fold_on_both_sides(self):
+        reg = self._reg('Rakeem Nunez-Roches', 'Rakeem', 'Nunez-Roches', 'DT', 'TB')
+        self.assertEqual(ocr.register_gsis(reg, 'TB', 'Rakeem Nuñez-Roches', 'DL'), '00-0000001')
+
+    def test_a_hyphenated_register_last_name_matches_one_part(self):
+        reg = self._reg('Maceo Beard-Aigret', 'Maceo', 'Beard-Aigret', 'SAF', 'MIN')
+        self.assertEqual(ocr.register_gsis(reg, 'MIN', 'Maceo Beard', 'S'), '00-0000001')
+
+    def test_a_confirmation_ignores_the_register_club(self):
+        import _core
+        reg = self._reg('Michael Danna', 'Michael', 'Danna', 'LB', 'KC', gsis='00-0036378')
+        con = sqlite3.connect(':memory:'); con.row_factory = sqlite3.Row
+        con.execute("CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT, league TEXT, team TEXT, position TEXT, nfl_gsis_id TEXT)")
+        con.execute("INSERT INTO players VALUES (5245,'Michael Danna','nfl','BUF','DE','00-0036378')")
+        row = {'name': 'Mike Danna', 'position': 'DE', 'status': 'ACT', 'jersey': '1', 'status_description': 'active'}
+        with mock.patch.object(_core, '_resolve_player_for_ingest', lambda *a, **k: (5245, 'high')):
+            out = ocr.resolve_identities([row], con, 'BUF', register=reg)[0]
+        self.assertEqual(out['identity_basis'], 'spine_confirmed_by_register')
+
+
+class OverrideBeatsSpine(unittest.TestCase):
+    def test_a_confirmed_override_on_the_spine_gsis_is_verified(self):
+        import _core
+        con = sqlite3.connect(':memory:'); con.row_factory = sqlite3.Row
+        con.execute("CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT, league TEXT, team TEXT, position TEXT, nfl_gsis_id TEXT)")
+        con.execute("INSERT INTO players VALUES (67006,'Maceo Beard-Aigret','nfl','MIN','DB','00-0040835')")
+        row = {'name': 'Maceo Beard', 'position': 'S', 'status': 'DEV', 'jersey': '1', 'status_description': 'practice squad'}
+        with mock.patch.object(_core, '_resolve_player_for_ingest', lambda *a, **k: (67006, 'high')):
+            out = ocr.resolve_identities([row], con, 'MIN', register=None,
+                                         overrides={('MIN', 'Maceo Beard'): '00-0040835'})[0]
+        self.assertEqual(out['identity_basis'], 'owner_confirmed_override')
