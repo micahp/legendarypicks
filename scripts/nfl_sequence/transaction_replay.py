@@ -23,13 +23,17 @@ PATTERNS = (
     ('signing_practice', r'Signed (.+?) to (?:the |their )?practice squad'),
     ('elevation', r'Elevated (.+?) from (?:the |their )?practice squad'),
     ('ir', r'Placed (.+?) on (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
+    ('activation', r'Reinstated (.+?) from (?:the )?(?:IR|injured reserve|reserve/injured)(?: list)?'),
+    ('waiver_claim_pending', r'Claimed (.+?) off waivers(?: from .+)?'),
     ('activation', r'Activated (.+?) from (?:the )?(?:injured reserve|reserve/injured|reserve/PUP|reserve/NFI)(?: list)?'),
     ('return_to_practice', r'Designated (.+?) to return to practice'),
     ('suspension', r'Placed (.+?) on (?:the )?reserve/suspended(?: list)?'),
     ('release', r'(?:Released|Waived) (.+)'),
     ('trade_away', r'Traded (.+?) to (?:the )?.+'),
 )
-POSITION = re.compile(r'^(?:QB|RB|FB|WR|TE|OT|OG|OL|C|T|G|DE|DT|DL|NT|LB|ILB|OLB|CB|DB|S|FS|SS|K|PK|P|LS|EDGE)\s+', re.I)
+POS_CODES = ('QB', 'RB', 'FB', 'WR', 'TE', 'OT', 'OG', 'OL', 'C', 'T', 'G', 'DE', 'DT', 'DL', 'NT', 'LB', 'ILB', 'OLB',
+             'CB', 'DB', 'S', 'FS', 'SS', 'K', 'PK', 'P', 'LS', 'EDGE')
+POSITION = re.compile(r'^(?:' + '|'.join(POS_CODES) + r')\s+', re.I)
 
 
 def utc(value):
@@ -59,6 +63,41 @@ def parse(description):
     return None
 
 
+def parse_moves(description):
+    """Every move in one ticker row as (kind, name tokens), or None if any sentence is unsupported.
+
+    A row can hold several sentences ("Released X from the practice squad. Signed Y to the practice squad.") and one
+    signing can name two players ("Signed DB A B and QB C D to the practice squad"). Each sentence and each name is
+    its own move. Name tokens keep the words after the position code; resolve_person decides how many are the name.
+    """
+    moves = []
+    # Split only before a capitalised word: "Ronnie Harrison Jr. and WR Malik" stays one sentence.
+    for sentence in re.split(r'\.\s+(?=[A-Z])', description.strip().rstrip('.')):
+        text = sentence.strip()
+        for kind, pattern in PATTERNS:
+            match = re.fullmatch(pattern, text, re.I)
+            if match:
+                break
+        else:
+            return None
+        parts = re.split(r'\s+and\s+(?=(?:' + '|'.join(POS_CODES) + r')\s)', match.group(1), flags=re.I)
+        for part in parts:
+            tokens = [token.strip(',;:') for token in POSITION.sub('', part.strip(), count=1).split()]
+            tokens = [token for token in tokens if token]
+            if tokens:
+                moves.append((kind, tokens))
+    return moves or None
+
+
+def stable_identity(raw, tokens):
+    """The player a ticker row names by a stable ID, or None.
+
+    The ESPN ticker carries text only, with no player ID. Matching the name text to the players table would be a
+    name-only binding, which is not allowed. Until a source that carries IDs is wired in, every move stays a gap.
+    """
+    return None
+
+
 def digest(row):
     return hashlib.sha256(json.dumps(row, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
@@ -80,9 +119,6 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
         con.row_factory = sqlite3.Row
         if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nfl_transactions'").fetchone():
             return {'events': [], 'unresolved': [{'reason': 'transaction_table_missing'}], 'source': SOURCE_URL}
-        identities = {}
-        for row in con.execute("SELECT name,nfl_gsis_id,position FROM players WHERE league='nfl' AND nfl_gsis_id IS NOT NULL"):
-            identities.setdefault(name_key(row['name']), []).append(dict(row))
         query = ("SELECT id,txn_date,team_abbr,description,ingested_at FROM nfl_transactions "
                  "WHERE substr(txn_date,1,10)>=? AND substr(txn_date,1,10)<=? "
                  "ORDER BY txn_date,ingested_at,id")
@@ -107,31 +143,38 @@ def load_events(db_path, team, baseline_at, cutoff, game_id, gameday, previous_g
             if source_day <= baseline.date() or source_day > observed.date():
                 gaps.append({'reason': 'ambiguous_baseline_or_future_effective_day', 'row': raw})
                 continue
-            parsed = parse(raw['description'])
-            if parsed is None:
+            moves = parse_moves(raw['description'])
+            if moves is None:
                 gaps.append({'reason': 'unsupported_description', 'row': raw})
                 continue
-            kind, name = parsed
-            matches = identities.get(name_key(name), [])
-            if len(matches) != 1 or not matches[0]['position']:
-                gaps.append({'reason': 'unresolved_or_ambiguous_identity', 'row': raw, 'name': name})
-                continue
-            person = matches[0]
-            event = {'id': 'nfl-txn:' + str(raw['id']), 'kind': kind, 'gsis_id': person['nfl_gsis_id'],
-                     'name': person['name'], 'pos': person['position'], 'team': team,
-                     'observed_utc': z(observed), 'effective_utc': z(observed),
-                     'source_url': SOURCE_URL, 'source_sha256': digest(raw), 'source_row': raw,
-                     'source_date': source_day.isoformat(), 'identity_basis': 'unique_exact_name_to_gsis'}
-            if kind == 'elevation':
-                if previous_gameday is None:
-                    gaps.append({'reason': 'elevation_game_scope_unknown', 'row': raw})
+            for index, (kind, tokens) in enumerate(moves):
+                if kind == 'waiver_claim_pending':
+                    # A cross-club claim needs the previous club's membership reconciled before it can be replayed.
+                    gaps.append({'reason': 'transaction_requires_verified_identity_and_membership', 'row': raw,
+                                 'name': ' '.join(tokens), 'candidate_kind': kind})
                     continue
-                if source_day.isoformat() <= previous_gameday:
+                person = stable_identity(raw, tokens)
+                if person is None:
+                    # The ticker text has no player ID, and a name match is never a binding.
+                    gaps.append({'reason': 'no_stable_identifier_in_row', 'row': raw, 'name': ' '.join(tokens),
+                                 'candidate_kind': kind})
                     continue
-                if source_day.isoformat() > gameday:
-                    continue
-                event['game_id'] = game_id
-            events.append(event)
+                suffix = '' if len(moves) == 1 else f'.{index}'
+                event = {'id': 'nfl-txn:' + str(raw['id']) + suffix, 'kind': kind, 'gsis_id': person['nfl_gsis_id'],
+                         'name': person['name'], 'pos': person['position'], 'team': team,
+                         'observed_utc': z(observed), 'effective_utc': z(observed),
+                         'source_url': SOURCE_URL, 'source_sha256': digest(raw), 'source_row': raw,
+                         'source_date': source_day.isoformat(), 'identity_basis': 'unique_exact_name_to_gsis'}
+                if kind == 'elevation':
+                    if previous_gameday is None:
+                        gaps.append({'reason': 'elevation_game_scope_unknown', 'row': raw})
+                        continue
+                    if source_day.isoformat() <= previous_gameday:
+                        continue
+                    if source_day.isoformat() > gameday:
+                        continue
+                    event['game_id'] = game_id
+                events.append(event)
     return {'events': events, 'unresolved': gaps, 'source': SOURCE_URL}
 
 

@@ -691,7 +691,7 @@ def injury_report_from_db(db_path, season, week):
 
 ROTOWIRE_TO_ENGINE = {'OUT': 'Out', 'DOUBTFUL': 'Doubtful', 'QUESTIONABLE': 'Questionable', 'IR': 'Out', 'IR-R': 'Out',
                       'PUP-R': 'Out', 'RESERVE-DNR': 'Out', 'RESERVE-EX': 'Out', 'RESERVE-SUS': 'Out',
-                      'INACTIVE': 'Out'}
+                      'NFI-R': 'Out', 'INACTIVE': 'Out'}
 
 
 def espn_roster_unavailability(db_path, cutoff, gsis_ids):
@@ -743,7 +743,7 @@ def espn_roster_unavailability(db_path, cutoff, gsis_ids):
 def rotowire_injury_report(db_path, cutoff, window_days=10):
     """The injury states known at a UTC cutoff, from RotoWire player news (nfl_player_news_updates), in the engine's shape.
 
-    Each player's state is the newest status published in the window before the cutoff. Publish times are exact. A player
+    Each player's state is the newest status published in the window and observed by the cutoff. Publish times are exact. A player
     is matched to a GSIS id only through the stored links: the news row's own player_id, or the player_source_ids row for
     the RotoWire id. A status with no link is returned in `unmatched`, never matched by name. A status that RotoWire names
     maps to the engine's words (IR, PUP, reserve and INACTIVE read as Out). Refuses when no status is in the window.
@@ -767,7 +767,8 @@ def rotowire_injury_report(db_path, cutoff, window_days=10):
         rows = conn.execute(
             "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc "
             "FROM nfl_player_news_updates n WHERE n.injury_status <> '' AND n.published_utc >= ? AND n.published_utc <= ? "
-            "ORDER BY n.published_utc", (start.strftime(fmt), cutoff.strftime(fmt))).fetchall()
+            "AND n.first_seen_utc IS NOT NULL AND julianday(n.first_seen_utc) <= julianday(?) "
+            "ORDER BY n.published_utc", (start.strftime(fmt), cutoff.strftime(fmt), cutoff.isoformat())).fetchall()
         if not rows:
             raise ValueError(f'no RotoWire injury status published between {start:%Y-%m-%d} and {cutoff.isoformat()}')
         latest, unmatched = {}, []
