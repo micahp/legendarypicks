@@ -3,14 +3,16 @@
 Per game: generate ratings only for eligible players that the Week 12 profiles do not cover (tool on the Week 12 raw
 data), merge with the Week 12 profiles, then run the direct V1 Complete smoke. Week 12 profiles are never regenerated.
 """
-import glob, json, subprocess, sys, time
+import argparse, json, subprocess, time
+from datetime import datetime
 from pathlib import Path
 
 W13 = Path('/root/runs/week-13')
 SNAPS = W13 / 'official-current-20261202-r22'
 PRIOR = Path('/root/lp-data/prior-week12-inputs')
 RAW = '/root/runs/week-12/automated-slc-2026-11-29/final-batch-r3/v1-complete-inputs/raw'
-RATINGS_TOOL = '/root/runs/week-12/automated-slc-2026-11-29/final-batch-r3/v1-complete-inputs/ratings-tool/ratings_from_frozen_roster.py'
+RATINGS_TOOL = Path(__file__).resolve().with_name('ratings_from_frozen_roster.py')
+RATINGS_ENGINE = Path('/root/runs/week-12/automated-slc-2026-11-29/final-batch-r3/v1-complete-inputs/ratings-tool/ratings.py')
 PY = '/root/envs/lp-py312/bin/python'
 BRANCH = Path('/root/lp-v1-complete-runtime')
 I = Path('/root/runs/week-12/v1-complete/inputs')
@@ -32,66 +34,113 @@ def eligible(snap):
             if p.get('official_eligible') is True and p.get('gsis_id')]
 
 
-def run_game(game):
-    snap_path = SNAPS / f'{game}.json'
+def run_game(game, *, output_dir, snapshots=SNAPS, ratings_engine=RATINGS_ENGINE, preflight_only=False):
+    snap_path = snapshots / f'{game}.json'
     snap = json.loads(snap_path.read_text())
-    gen_path = W13 / 'ratings-gen' / f'{game}.json'
+    s = snap.get('pregame_snapshot', snap)
+    cutoff = datetime.fromisoformat(s['as_of'].replace('Z', '+00:00'))
+    week = int(s['schedule']['week'])
+    season = int(s['schedule']['season'])
+    gen_path = output_dir / 'ratings-gen' / f'{game}.json'
     gen_path.parent.mkdir(parents=True, exist_ok=True)
-    prior = {}
+    prior, prior_evidence = {}, {}
     for f in sorted(PRIOR.glob('ratings-*.json')):
-        for v in json.loads(f.read_text())['players'].values():
-            if v.get('gsis'):
-                prior.setdefault(v['gsis'], v)
+        payload = json.loads(f.read_text())
+        meta = payload.get('meta') or {}
+        if (meta.get('season') not in (None, season)
+                or (meta.get('through_week') is not None and int(meta['through_week']) >= week)
+                or (meta.get('cutoff_utc') and datetime.fromisoformat(meta['cutoff_utc'].replace('Z', '+00:00')) > cutoff)):
+            raise ValueError('prior_rating_source_after_cutoff_or_wrong_season:' + str(f))
+        source = {'path': str(f), 'sha256': sha(f), 'through_week': meta.get('through_week'),
+                  'cutoff_utc': meta.get('cutoff_utc'), 'game_id': meta.get('game_id')}
+        for v in payload['players'].values():
+            if v.get('gsis') and v['gsis'] not in prior:
+                prior[v['gsis']] = v
+                prior_evidence[v['gsis']] = source
     need = [g for g in dict.fromkeys(eligible(snap)) if g not in prior]
-    if need and not gen_path.exists():
-        cmd = [PY, RATINGS_TOOL, '--snapshot', str(snap_path), '--raw-dir', RAW, '--output', str(gen_path)]
-        gen_log = W13 / 'ratings-gen' / f'{game}.tool.log'
-        with gen_log.open('w') as fh:
+    if need:
+        cmd = [PY, str(RATINGS_TOOL), '--snapshot', str(snap_path), '--raw-dir', RAW,
+               '--ratings-engine', str(ratings_engine), '--output', str(gen_path)]
+        for gsis in need:
+            cmd.extend(['--only-gsis', gsis])
+        gen_log = gen_path.with_suffix('.tool.log')
+        with gen_log.open('x') as fh:
             rc = subprocess.run(cmd, timeout=1200, stdout=fh, stderr=subprocess.STDOUT).returncode
         if rc != 0:
             return {'game': game, 'status': 'blocked_ratings_tool', 'log': str(gen_log)}
-    gen = json.loads(gen_path.read_text()) if gen_path.exists() else {'meta': {}, 'players': {}}
+    gen = json.loads(gen_path.read_text()) if need else {'meta': {}, 'players': {}}
     gen_by = {v['gsis']: v for v in gen['players'].values()}
-    players, missing = {}, []
+    if len(gen_by) != len(gen['players']) or set(gen_by) != set(need):
+        raise ValueError('generated_rating_coverage_mismatch:' + game)
+    players, missing, profile_sources = {}, [], {}
     for g in dict.fromkeys(eligible(snap)):
         if g in prior:
-            players[str(prior[g]['id'])] = prior[g]
+            players[g] = prior[g]
+            profile_sources[g] = {'kind': 'reused_prior_profile', **prior_evidence[g]}
         elif g in gen_by:
-            players[str(gen_by[g]['id'])] = gen_by[g]
+            players[g] = gen_by[g]
+            profile_sources[g] = {'kind': 'new_profile', 'path': str(gen_path),
+                                  'sha256': sha(gen_path), 'source_hashes': gen['meta'].get('source_hashes')}
         else:
             missing.append(g)
-    meta = dict(gen['meta'])
-    meta['built_from'] = 'week12 profiles for covered eligible players; generated from week12 raw data for the rest'
-    rating_path = W13 / 'ratings' / f'{game}.json'
-    rating_path.parent.mkdir(parents=True, exist_ok=True)
-    rating_path.write_text(json.dumps({'meta': meta, 'players': players}, indent=1, sort_keys=True) + '\n')
     if missing:
         return {'game': game, 'status': 'blocked_ratings', 'missing_gsis': missing}
+    meta = dict(gen['meta'])
+    meta.update({'schema': 'gridiron-player-ratings-provenance-v1',
+                 'rating_source_class': 'estimated', 'evidence_source_class': 'nfl_derived',
+                 'game_id': game, 'season': season, 'cutoff_utc': s['as_of'],
+                 'roster_snapshot_sha256': sha(snap_path), 'through_week': week - 1,
+                 'through_week_semantics': 'maximum allowed production week; individual reused profiles retain original cutoff',
+                 'built_from': 'prior profiles unchanged; generate only missing GSIS profiles',
+                 'profile_sources': profile_sources})
+    rating_path = output_dir / 'ratings' / f'{game}.json'
+    rating_path.parent.mkdir(parents=True, exist_ok=True)
+    with rating_path.open('x') as target:
+        target.write(json.dumps({'meta': meta, 'players': players}, indent=1, sort_keys=True) + '\n')
     PF, SC = sha(I / 'participation-field-v4.json'), sha(I / 'participation-snap-counts-2026-preweek12.json')
-    out = OUT / f'{game}.json'
-    log = OUT / f'{game}.log'
-    OUT.mkdir(parents=True, exist_ok=True)
+    out = output_dir / f'{game}.json'
+    log = output_dir / f'{game}.log'
     cmd = [PY, 'scripts/nfl_sequence/simulate_autonomous_gridiron.py', '--snapshot', str(snap_path), '--game-id', game,
            '--participation-field', str(I / 'participation-field-v4.json'), '--participation-sha256', PF,
            '--participation-snap-counts', str(I / 'participation-snap-counts-2026-preweek12.json'),
            '--participation-snap-counts-sha256', SC, '--playbook-dir', str(PB / 'playbooks'),
            '--playbook-manifest', str(PB / 'playbook-manifest.json'), '--engine-root', '/root/gridiron-physics',
            '--rating-profile', str(rating_path), '--seed', '300001', '--games', '1', '--output', str(out)]
-    with log.open('w') as fh:
+    if preflight_only:
+        cmd.append('--preflight-only')
+    with log.open('x') as fh:
         rc = subprocess.run(cmd, cwd=BRANCH, stdout=fh, stderr=subprocess.STDOUT, timeout=1800).returncode
-    return {'game': game, 'status': 'ok' if rc == 0 else f'failed_rc{rc}', 'log': str(log)}
+    result = json.loads(out.read_text()) if out.exists() else {}
+    ok = rc == 0 and (result.get('status') == 'ready_for_smoke' if preflight_only
+                      else result.get('accepted') is True)
+    status = ('ready_for_smoke' if preflight_only else 'ok') if ok else f'failed_rc{rc}'
+    return {'game': game, 'status': status, 'log': str(log), 'output': str(out)}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--game', action='append', choices=GAMES, required=True)
+    parser.add_argument('--output-dir', type=Path, required=True)
+    parser.add_argument('--snapshot-dir', type=Path, default=SNAPS)
+    parser.add_argument('--ratings-engine', type=Path, default=RATINGS_ENGINE)
+    parser.add_argument('--preflight-only', action='store_true')
+    args = parser.parse_args(argv)
+    args.output_dir.mkdir(parents=True, exist_ok=False)
+    results = []
+    for game in dict.fromkeys(args.game):
+        t0 = time.time()
+        try:
+            result = run_game(game, output_dir=args.output_dir, snapshots=args.snapshot_dir,
+                              ratings_engine=args.ratings_engine, preflight_only=args.preflight_only)
+        except Exception as exc:
+            result = {'game': game, 'status': 'blocked', 'error': f'{type(exc).__name__}: {exc}'}
+        result['seconds'] = round(time.time() - t0)
+        results.append(result)
+        print(json.dumps(result), flush=True)
+    with (args.output_dir / 'summary.json').open('x') as target:
+        target.write(json.dumps(results, indent=1) + '\n')
+    return int(any(r['status'] not in ('ok', 'ready_for_smoke') for r in results))
 
 
 if __name__ == '__main__':
-    results = []
-    for game in GAMES:
-        if (OUT / f'{game}.json').exists():
-            print(json.dumps({'game': game, 'status': 'ok_previous'}), flush=True)
-            continue
-        t0 = time.time()
-        r = run_game(game)
-        r['seconds'] = round(time.time() - t0)
-        results.append(r)
-        print(json.dumps(r), flush=True)
-    (OUT / 'summary.json').write_text(json.dumps(results, indent=1) + '\n')
-    print('DONE', flush=True)
+    raise SystemExit(main())
