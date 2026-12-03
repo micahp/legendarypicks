@@ -383,3 +383,12 @@ class EspnAliasLookup(unittest.TestCase):
             con.execute("INSERT INTO player_source_ids VALUES ('espn','nfl','4038967',1)")
             con.commit(); con.close()
             self.assertEqual(espn_roster.gsis_by_espn_id(db), {})
+
+
+class LastNameGroups(unittest.TestCase):
+    def test_a_hyphenated_last_name_matches_its_short_form(self):
+        import pandas as pd
+        reg = pd.DataFrame([{'gsis_id': '00-0099999', 'display_name': 'Maceo Beard-Aigret', 'first_name': 'Maceo',
+                             'last_name': 'Beard-Aigret', 'common_first_name': 'Maceo', 'football_name': 'Maceo',
+                             'position': 'SAF', 'latest_team': 'MIN'}])
+        self.assertEqual(ocr.register_gsis(reg, 'MIN', 'Maceo Beard', 'S'), '00-0099999')

@@ -1,6 +1,6 @@
 {
   "schema": "lp-first-name-crosswalk-1",
-  "note": "Groups of first names that name the same person on club pages and in the nflverse register. Only the first name is compared; the last name, the club and a single GSIS must still agree. Reviewed by hand; add a group only with evidence.",
+  "note": "Groups of first names that name the same person on club pages and in the nflverse register. Only the first name is compared; the last name, the club and a single GSIS must still agree. Reviewed by hand; add a group only with evidence. last_name_groups lists last-name variants (hyphenated or dropped parts) that name one person.",
   "groups": [
     [
       "nate",
@@ -119,6 +119,12 @@
       "dan",
       "daniel",
       "danny"
+    ]
+  ],
+  "last_name_groups": [
+    [
+      "beard",
+      "beard-aigret"
     ]
   ]
 }

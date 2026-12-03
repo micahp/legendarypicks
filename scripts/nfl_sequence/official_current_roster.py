@@ -166,6 +166,9 @@ def register_gsis(register, club_db, name, page_position):
         return str(text).replace('.', '').replace("'", '').casefold()
     first = _plain(parts[0])
     last_names = {_plain(parts[-1]), _plain(' '.join(parts[1:]))}  # "Jesus" and "De Jesus" both name the last name
+    for group in load_last_name_groups():
+        if last_names & group:
+            last_names |= group
     # Positions differ between sources (a player is DE on one page and LB in another), so the register match does
     # not test position. Club, last name, first name and a single GSIS decide it.
     hits = set()
@@ -185,6 +188,16 @@ OVERRIDES_PATH = Path(__file__).resolve().parent / 'data' / 'official_identity_o
 
 
 CROSSWALK_PATH = Path(__file__).resolve().parent / 'data' / 'nickname_crosswalk.json'
+
+
+def load_last_name_groups(path=CROSSWALK_PATH):
+    """Groups of last-name variants (Beard and Beard-Aigret), each a set of plain lowercase names."""
+    import json
+    return [frozenset(_plain_name(n) for n in g) for g in json.loads(Path(path).read_text()).get('last_name_groups', [])]
+
+
+def _plain_name(text):
+    return str(text).replace('.', '').replace("'", '').casefold()
 
 
 def load_first_name_groups(path=CROSSWALK_PATH):
