@@ -362,7 +362,24 @@ class EspnAliasLookup(unittest.TestCase):
             con.execute("INSERT INTO players VALUES (3,'nfl',NULL,NULL)")
             con.execute("INSERT INTO player_source_ids VALUES ('espn','nfl','9999999',3)")
             con.commit(); con.close()
-            mapping = espn_roster.gsis_by_espn_id(db)
+            import pandas as pd
+            register = pd.DataFrame([
+                {'gsis_id': '00-0036897', 'espn_id': '4038967'},
+                {'gsis_id': '00-0036897', 'espn_id': None},
+            ])
+            mapping = espn_roster.gsis_by_espn_id(db, register=register)
         self.assertEqual(mapping['4038967'], '00-0036897')
-        self.assertEqual(mapping['4568981'], '00-0036897')
+        self.assertNotIn('4568981', mapping)
         self.assertNotIn('9999999', mapping)
+
+    def test_an_alias_without_a_register_is_not_used(self):
+        import espn_roster
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / 'picks.db'
+            con = sqlite3.connect(db)
+            con.execute("CREATE TABLE players (id INTEGER PRIMARY KEY, league TEXT, espn_id TEXT, nfl_gsis_id TEXT)")
+            con.execute("CREATE TABLE player_source_ids (source TEXT, league TEXT, source_player_key TEXT, player_id INTEGER)")
+            con.execute("INSERT INTO players VALUES (1,'nfl','4568981','00-0036897')")
+            con.execute("INSERT INTO player_source_ids VALUES ('espn','nfl','4038967',1)")
+            con.commit(); con.close()
+            self.assertEqual(espn_roster.gsis_by_espn_id(db), {})

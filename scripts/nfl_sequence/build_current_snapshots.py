@@ -292,7 +292,10 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
         return rows, captures, meta
     if source != 'espn':
         raise ValueError(f'unknown membership source: {source}')
-    gsis_for = espn_roster.gsis_by_espn_id(args.db)
+    import pandas as pd
+    player_register = getattr(args, 'player_register', None)
+    register = pd.read_parquet(player_register) if player_register else None
+    gsis_for = espn_roster.gsis_by_espn_id(args.db, register=register)
     captures = {}
     for team in teams:
         url = espn_roster.roster_url(team)
