@@ -1,25 +1,7 @@
 {
   "schema": "lp-official-identity-overrides-1",
-  "note": "Owner-confirmed identities for club-page names that the spine, the name rule and the register cannot place. A row must already exist with this GSIS. Position differences are listed only where the owner confirmed them.",
+  "note": "Only initial-based names that the first-name crosswalk cannot cover. Nicknames (Mike, JuJu, Nate, Dorance Jr.) are matched by data/nickname_crosswalk.json through the register.",
   "overrides": [
-    {
-      "club": "KC",
-      "page_name": "Michael Heldman",
-      "gsis_id": "00-0041329",
-      "confirmed": "page DE, stored and register LB"
-    },
-    {
-      "club": "BUF",
-      "page_name": "Mike Danna",
-      "gsis_id": "00-0036378",
-      "confirmed": "alias of Michael Danna; page OLB, register LB, stored DE"
-    },
-    {
-      "club": "MIA",
-      "page_name": "JuJu Brents",
-      "gsis_id": "00-0039156",
-      "confirmed": "alias of Julius Brents"
-    },
     {
       "club": "CIN",
       "page_name": "T.J. Slaton Jr.",
@@ -31,18 +13,6 @@
       "page_name": "C.J. Okoye",
       "gsis_id": "00-0039176",
       "confirmed": "alias of Basil Chijioke Okoye"
-    },
-    {
-      "club": "WSH",
-      "page_name": "Dorance Armstrong Jr.",
-      "gsis_id": "00-0034373",
-      "confirmed": "page OLB, stored and register DE"
-    },
-    {
-      "club": "HOU",
-      "page_name": "Nate Thomas",
-      "gsis_id": "00-0039422",
-      "confirmed": "Nathan Thomas; Houston official profile confirms the name variation"
     }
   ]
 }

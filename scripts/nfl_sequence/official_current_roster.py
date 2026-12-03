@@ -164,24 +164,55 @@ def register_gsis(register, club_db, name, page_position):
         return None
     def _plain(text):
         return str(text).replace('.', '').replace("'", '').casefold()
-    first, last = _plain(parts[0]), _plain(parts[-1])
+    first = _plain(parts[0])
+    last_names = {_plain(parts[-1]), _plain(' '.join(parts[1:]))}  # "Jesus" and "De Jesus" both name the last name
     # Positions differ between sources (a player is DE on one page and LB in another), so the register match does
     # not test position. Club, last name, first name and a single GSIS decide it.
     hits = set()
     register_club = nfl_team_codes.to_nflverse(club_db)
     for row in register[register['latest_team'] == register_club].itertuples():
-        if _plain(row.last_name) != last:
+        if _plain(row.last_name) not in last_names:
             continue
         firsts = [_plain(v) for v in (row.first_name, getattr(row, 'common_first_name', None),
                                       getattr(row, 'football_name', None)) if isinstance(v, str)]
-        if not any(f == first or (min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f)))
-                   for f in firsts):
+        if not any(same_first_name(first, f) for f in firsts):
             continue
         hits.add(row.gsis_id)
     return hits.pop() if len(hits) == 1 else None
 
 
 OVERRIDES_PATH = Path(__file__).resolve().parent / 'data' / 'official_identity_overrides.json'
+
+
+CROSSWALK_PATH = Path(__file__).resolve().parent / 'data' / 'nickname_crosswalk.json'
+
+
+def load_first_name_groups(path=CROSSWALK_PATH):
+    """Nickname groups: every first name in a group names the same person as the others."""
+    import json
+    groups = {}
+    for group in json.loads(Path(path).read_text())['groups']:
+        names = frozenset(name.casefold() for name in group)
+        for name in names:
+            groups.setdefault(name, set()).update(names)
+    return groups
+
+
+_NICKNAMES = None
+
+
+def same_first_name(page_first, reg_first):
+    """True when two first names are equal, a prefix of each other, or in the same nickname group."""
+    global _NICKNAMES
+    if _NICKNAMES is None:
+        _NICKNAMES = load_first_name_groups()
+    a = str(page_first).replace('.', '').replace("'", '').casefold()
+    b = str(reg_first).replace('.', '').replace("'", '').casefold()
+    if not a or not b:
+        return False
+    if a == b or (min(len(a), len(b)) >= 3 and (a.startswith(b) or b.startswith(a))):
+        return True
+    return b in _NICKNAMES.get(a, set())
 
 
 def load_overrides(path=OVERRIDES_PATH):

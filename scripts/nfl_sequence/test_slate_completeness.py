@@ -227,8 +227,8 @@ class RegisterMatch(unittest.TestCase):
     def test_a_name_prefix_matches_the_one_register_player(self):
         self.assertEqual(ocr.register_gsis(self._register(), 'KC', 'Chris Roland-Wallace', 'CB'), '00-0039324')
 
-    def test_a_nickname_that_is_not_a_prefix_stays_unmatched(self):
-        self.assertIsNone(ocr.register_gsis(self._register(), 'BUF', 'Mike Danna', 'OLB'))
+    def test_a_nickname_in_the_crosswalk_matches_the_register(self):
+        self.assertEqual(ocr.register_gsis(self._register(), 'BUF', 'Mike Danna', 'OLB'), '00-0036378')
 
     def test_an_edge_page_position_matches_a_linebacker_in_the_register(self):
         self.assertEqual(ocr.register_gsis(self._register(), 'MIA', 'Josh Uche', 'EDGE'), '00-0036159')
@@ -270,7 +270,9 @@ class OwnerOverrides(unittest.TestCase):
 
     def test_the_shipped_override_file_loads(self):
         overrides = ocr.load_overrides()
-        self.assertEqual(overrides[('BUF', 'Mike Danna')], '00-0036378')
+        self.assertEqual(overrides[('CIN', 'T.J. Slaton Jr.')], '00-0036642')
+        self.assertEqual(overrides[('NYG', 'C.J. Okoye')], '00-0039176')
+        self.assertNotIn(('BUF', 'Mike Danna'), overrides)
 
     def test_an_override_resolves_an_alias_when_the_row_exists(self):
         con = self._con()
@@ -309,3 +311,38 @@ class RegisterTeamCodes(unittest.TestCase):
                              'last_name': 'Johnson', 'common_first_name': 'Desjuan', 'football_name': 'Desjuan',
                              'position': 'LB', 'latest_team': 'LA'}])
         self.assertEqual(ocr.register_gsis(reg, 'LAR', 'Desjuan Johnson', 'DT'), '00-0039061')
+
+
+class NicknameCrosswalk(unittest.TestCase):
+    def test_grouped_nicknames_match(self):
+        self.assertTrue(ocr.same_first_name('Nate', 'Nathan'))
+        self.assertTrue(ocr.same_first_name('Mike', 'Michael'))
+        self.assertTrue(ocr.same_first_name('JuJu', 'Julius'))
+        self.assertTrue(ocr.same_first_name('Chris', 'Christian'))
+        self.assertTrue(ocr.same_first_name('Josh', 'Joshua'))
+
+    def test_names_outside_a_group_do_not_match(self):
+        self.assertFalse(ocr.same_first_name('Dan', 'Michael'))
+        self.assertFalse(ocr.same_first_name('Nate', 'Nathaniel-Smith'))
+
+    def test_a_register_nickname_match_needs_one_gsis(self):
+        import pandas as pd
+        reg = pd.DataFrame([
+            {'gsis_id': '00-0036378', 'display_name': 'Michael Danna', 'first_name': 'Michael', 'last_name': 'Danna',
+             'common_first_name': 'Michael', 'football_name': 'Michael', 'position': 'LB', 'latest_team': 'BUF'},
+            {'gsis_id': '00-0039422', 'display_name': 'Nathan Thomas', 'first_name': 'Nathan', 'last_name': 'Thomas',
+             'common_first_name': 'Nathan', 'football_name': 'Nathan', 'position': 'OT', 'latest_team': 'HOU'},
+            {'gsis_id': '00-0000001', 'display_name': 'Nathan Thomas', 'first_name': 'Nathan', 'last_name': 'Thomas',
+             'common_first_name': 'Nathan', 'football_name': 'Nathan', 'position': 'WR', 'latest_team': 'HOU'},
+        ])
+        self.assertEqual(ocr.register_gsis(reg, 'BUF', 'Mike Danna', 'OLB'), '00-0036378')
+        self.assertIsNone(ocr.register_gsis(reg, 'HOU', 'Nate Thomas', 'OT'))
+
+
+class MultiWordLastName(unittest.TestCase):
+    def test_a_two_word_register_last_name_matches_the_page(self):
+        import pandas as pd
+        reg = pd.DataFrame([{'gsis_id': '00-0040967', 'display_name': 'Jacob De Jesus', 'first_name': 'Jacob',
+                             'last_name': 'De Jesus', 'common_first_name': 'Jacob', 'football_name': 'Jacob',
+                             'position': 'WR', 'latest_team': 'SEA'}])
+        self.assertEqual(ocr.register_gsis(reg, 'SEA', 'Jacob De Jesus', 'RB'), '00-0040967')
