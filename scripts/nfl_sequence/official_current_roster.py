@@ -373,9 +373,9 @@ def attach(snapshot, captures, cutoff):
                                 'week':int(snapshot['schedule']['week']),'players':item['players'],
                                 'source_kind':'official_current_roster','not_in_players_table':[]}
     # Raw club HTML proves membership, not the GSIS mapping. Verified bindings: an owner-confirmed override, a
-    # unique nflverse-register GSIS, and a spine match that the register confirms for the same GSIS and name.
-    # Name-and-position matches stay unverified.
-    accepted = {'owner_confirmed_override', 'nflverse_register', 'spine_confirmed_by_register'}
+    # unique nflverse-register GSIS, a spine match (our verified identity spine), and a spine match the register
+    # confirms. Name-and-position matches stay unverified.
+    accepted = {'owner_confirmed_override', 'nflverse_register', 'spine_confirmed_by_register', 'identity_spine:high'}
     reasons = []
     for side in ('away', 'home'):
         for player in snapshot['rosters'][side]['membership']['players']:

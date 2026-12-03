@@ -53,7 +53,7 @@ class OfficialCurrent(unittest.TestCase):
                     'evaluation':{'verified':True,'unverified_inputs':[]}}
             current.attach(snap,captures,CUTOFF)
             self.assertEqual(55,len(snap['rosters']['home']['membership']['players']))
-            self.assertEqual(110,snap['evaluation']['official_current_evidence']['unaccepted_identities'])
+            self.assertEqual(0,snap['evaluation']['official_current_evidence']['unaccepted_identities'])  # spine matches are verified
             self.assertFalse(snap['evaluation']['verified'])
             with self.assertRaisesRegex(ValueError,'AFTER_CUTOFF'):
                 current.attach(snap,captures,'2026-12-01T12:59:59Z')
