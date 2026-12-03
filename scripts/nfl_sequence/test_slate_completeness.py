@@ -392,3 +392,34 @@ class LastNameGroups(unittest.TestCase):
                              'last_name': 'Beard-Aigret', 'common_first_name': 'Maceo', 'football_name': 'Maceo',
                              'position': 'SAF', 'latest_team': 'MIN'}])
         self.assertEqual(ocr.register_gsis(reg, 'MIN', 'Maceo Beard', 'S'), '00-0099999')
+
+
+class IdentityAcceptance(unittest.TestCase):
+    def _run(self, basis):
+        import hashlib
+        raw = b'<html>roster</html>'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'roster.html'
+            path.write_bytes(raw)
+            player = {'name': 'Mike Danna', 'position': 'OLB', 'status': 'ACT', 'jersey': '1',
+                      'gsis_id': '00-0036378', 'identity_basis': basis}
+            item = {'url': 'u', 'fetched_utc': '2026-12-02T20:00:00Z', 'path': str(path),
+                    'sha256': hashlib.sha256(raw).hexdigest(), 'players': [player]}
+            snapshot = {'schedule': {'week': 13}, 'rosters': {
+                'away': {'team': 'BUF'}, 'home': {'team': 'NE'}}, 'evaluation': {}}
+            captures = {'BUF': item, 'NE': dict(item, players=[dict(player)])}
+            with mock.patch.object(ocr, 'parse_roster', lambda page: [{k: v for k, v in player.items() if k not in ('gsis_id', 'identity_basis')}]):
+                return ocr.attach(snapshot, captures, '2026-12-03T18:00:00Z')
+
+    def test_a_register_binding_is_verified(self):
+        snap = self._run('nflverse_register')
+        self.assertTrue(snap['evaluation'].get('verified', True))
+        self.assertEqual(snap['evaluation']['official_current_evidence']['unaccepted_identities'], 0)
+
+    def test_an_override_binding_is_verified(self):
+        self.assertEqual(self._run('owner_confirmed_override')['evaluation']['official_current_evidence']['unaccepted_identities'], 0)
+
+    def test_a_name_and_position_binding_stays_unverified(self):
+        snap = self._run('name_and_position')
+        self.assertFalse(snap['evaluation']['verified'])
+        self.assertEqual(snap['evaluation']['official_current_evidence']['unaccepted_identities'], 2)

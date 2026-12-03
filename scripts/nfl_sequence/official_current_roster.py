@@ -336,10 +336,10 @@ def attach(snapshot, captures, cutoff):
         roster['membership'] = {'source':item['url'],'fetched_utc':item['fetched_utc'],'sha256':item['sha256'],
                                 'week':int(snapshot['schedule']['week']),'players':item['players'],
                                 'source_kind':'official_current_roster','not_in_players_table':[]}
-    # Raw club HTML proves membership, not the GSIS mapping. The existing resolver's high confidence can
-    # also be a name match. Neither path supplies independent stable-ID evidence, so these are research
-    # candidates, not verified forecasts. Do not promote until a reviewed or native-ID binding is wired in.
-    accepted = set()
+    # Raw club HTML proves membership, not the GSIS mapping. Two bindings are independently verified: an
+    # owner-confirmed override, and a unique nflverse-register GSIS (a published id, one candidate, same club).
+    # Spine and name-and-position matches are name-only and stay unverified.
+    accepted = {'owner_confirmed_override', 'nflverse_register'}
     reasons = []
     for side in ('away', 'home'):
         for player in snapshot['rosters'][side]['membership']['players']:
