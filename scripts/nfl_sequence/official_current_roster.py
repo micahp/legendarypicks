@@ -165,17 +165,17 @@ def register_gsis(register, club_db, name, page_position):
     def _plain(text):
         return str(text).replace('.', '').replace("'", '').casefold()
     first, last = _plain(parts[0]), _plain(parts[-1])
-    page = _groups(page_position) | ({'linebacker'} if 'EDGE' in (page_position or '').upper() else set())
+    # Positions differ between sources (a player is DE on one page and LB in another), so the register match does
+    # not test position. Club, last name, first name and a single GSIS decide it.
     hits = set()
-    for row in register[register['latest_team'] == club_db].itertuples():
+    register_club = nfl_team_codes.to_nflverse(club_db)
+    for row in register[register['latest_team'] == register_club].itertuples():
         if _plain(row.last_name) != last:
             continue
         firsts = [_plain(v) for v in (row.first_name, getattr(row, 'common_first_name', None),
                                       getattr(row, 'football_name', None)) if isinstance(v, str)]
         if not any(f == first or (min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f)))
                    for f in firsts):
-            continue
-        if page and _groups(row.position) and not (page & _groups(row.position)):
             continue
         hits.add(row.gsis_id)
     return hits.pop() if len(hits) == 1 else None

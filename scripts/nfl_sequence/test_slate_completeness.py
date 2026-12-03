@@ -293,3 +293,19 @@ class OwnerOverrides(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'OFFICIAL_ROSTER_UNMATCHED'):
             ocr.resolve_identities([row], con, 'MIA', register=None,
                                    overrides={('BUF', 'Mike Danna'): '00-0036378'})
+
+
+class RegisterTeamCodes(unittest.TestCase):
+    def test_the_rams_match_the_register_code_la(self):
+        import pandas as pd
+        reg = pd.DataFrame([{'gsis_id': '00-0033868', 'display_name': 'Myles Garrett', 'first_name': 'Myles',
+                             'last_name': 'Garrett', 'common_first_name': 'Myles', 'football_name': 'Myles',
+                             'position': 'LB', 'latest_team': 'LA'}])
+        self.assertEqual(ocr.register_gsis(reg, 'LAR', 'Myles Garrett', 'DE'), '00-0033868')
+
+    def test_a_position_difference_does_not_block_a_unique_register_match(self):
+        import pandas as pd
+        reg = pd.DataFrame([{'gsis_id': '00-0039061', 'display_name': 'Desjuan Johnson', 'first_name': 'Desjuan',
+                             'last_name': 'Johnson', 'common_first_name': 'Desjuan', 'football_name': 'Desjuan',
+                             'position': 'LB', 'latest_team': 'LA'}])
+        self.assertEqual(ocr.register_gsis(reg, 'LAR', 'Desjuan Johnson', 'DT'), '00-0039061')
