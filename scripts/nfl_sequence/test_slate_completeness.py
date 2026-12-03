@@ -75,7 +75,7 @@ class OneFailedClub(unittest.TestCase):
             stamp = datetime(2026, 12, 2, 20, 0, tzinfo=timezone.utc)
             with mock.patch.object(ocr, 'TEAM_SITES', sites), \
                  mock.patch.object(ocr, 'parse_roster', lambda page: []), \
-                 mock.patch.object(ocr, 'resolve_identities', lambda rows, con, club, register=None: []), \
+                 mock.patch.object(ocr, 'resolve_identities', lambda rows, con, club, register=None, overrides=None: []), \
                  mock.patch.object(ocr.nfl_team_codes, 'to_db', lambda t: codes.get(t, t)):
                 rows, captures = ocr.capture(db, ['ARI', 'DAL'], 13, sources, stamp, Fetch(),
                                              clock=lambda: stamp)
@@ -251,3 +251,45 @@ class RegisterPunctuation(unittest.TestCase):
                              'position': 'LB', 'latest_team': 'PHI'}])
         self.assertEqual(ocr.register_gsis(reg, 'PHI', 'A.J. Epenesa', 'OLB'), '00-0039999')
         self.assertEqual(ocr.register_gsis(reg, 'PHI', 'AJ Epenesa', 'OLB'), '00-0039999')
+
+
+class OwnerOverrides(unittest.TestCase):
+    def setUp(self):
+        import _core
+        patcher = mock.patch.object(_core, '_resolve_player_for_ingest', lambda *a, **k: (None, None))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _con(self):
+        con = sqlite3.connect(':memory:')
+        con.row_factory = sqlite3.Row
+        con.execute("CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT, league TEXT, team TEXT, "
+                    "position TEXT, nfl_gsis_id TEXT)")
+        con.execute("INSERT INTO players VALUES (5245,'Michael Danna','nfl','BUF','DE','00-0036378')")
+        return con
+
+    def test_the_shipped_override_file_loads(self):
+        overrides = ocr.load_overrides()
+        self.assertEqual(overrides[('BUF', 'Mike Danna')], '00-0036378')
+
+    def test_an_override_resolves_an_alias_when_the_row_exists(self):
+        con = self._con()
+        row = {'name': 'Mike Danna', 'position': 'OLB', 'status': 'ACT', 'jersey': '1', 'status_description': 'active'}
+        rows = ocr.resolve_identities([row], con, 'BUF', register=None,
+                                      overrides={('BUF', 'Mike Danna'): '00-0036378'})
+        self.assertEqual(rows[0]['gsis_id'], '00-0036378')
+        self.assertEqual(rows[0]['identity_basis'], 'owner_confirmed_override')
+
+    def test_an_override_without_a_stored_row_is_a_gap(self):
+        con = self._con()
+        row = {'name': 'Mike Danna', 'position': 'OLB', 'status': 'ACT', 'jersey': '1', 'status_description': 'active'}
+        with self.assertRaisesRegex(ValueError, 'OFFICIAL_ROSTER_UNMATCHED'):
+            ocr.resolve_identities([row], con, 'BUF', register=None,
+                                   overrides={('BUF', 'Mike Danna'): '00-9999999'})
+
+    def test_an_override_is_keyed_to_the_club(self):
+        con = self._con()
+        row = {'name': 'Mike Danna', 'position': 'OLB', 'status': 'ACT', 'jersey': '1', 'status_description': 'active'}
+        with self.assertRaisesRegex(ValueError, 'OFFICIAL_ROSTER_UNMATCHED'):
+            ocr.resolve_identities([row], con, 'MIA', register=None,
+                                   overrides={('BUF', 'Mike Danna'): '00-0036378'})

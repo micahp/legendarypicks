@@ -181,7 +181,17 @@ def register_gsis(register, club_db, name, page_position):
     return hits.pop() if len(hits) == 1 else None
 
 
-def resolve_identities(rows, con, club, register=None):
+OVERRIDES_PATH = Path(__file__).resolve().parent / 'data' / 'official_identity_overrides.json'
+
+
+def load_overrides(path=OVERRIDES_PATH):
+    """Owner-confirmed (club, page name) -> GSIS identities. Read once per capture."""
+    import json
+    data = json.loads(Path(path).read_text())
+    return {(o['club'], o['page_name']): o['gsis_id'] for o in data['overrides']}
+
+
+def resolve_identities(rows, con, club, register=None, overrides=None):
     """Resolve each page row to one NFL GSIS id.
 
     The identity spine resolves the name first, as props ingest does. A spine answer is used only when its stored
@@ -201,11 +211,12 @@ def resolve_identities(rows, con, club, register=None):
         else:
             # The club page carries no player ID. First try the nflverse register: a unique register player whose GSIS
             # is already a stored NFL row. Then name and position together. A miss is a gap, never a club-only match.
-            gsis = register_gsis(register, club_db, row['name'], page_position)
+            confirmed = (overrides or {}).get((club_db, row['name']))
+            gsis = confirmed or register_gsis(register, club_db, row['name'], page_position)
             by_gsis = con.execute("SELECT id, nfl_gsis_id, team, league, position FROM players "
                                   "WHERE league='nfl' AND nfl_gsis_id=?", (gsis,)).fetchone() if gsis else None
             if by_gsis is not None:
-                chosen, basis = by_gsis, 'nflverse_register'
+                chosen, basis = by_gsis, ('owner_confirmed_override' if confirmed else 'nflverse_register')
             else:
                 chosen = _same_name_same_position(con, row['name'], page_position, club_db)
                 basis = 'name_and_position'
@@ -221,8 +232,9 @@ def resolve_identities(rows, con, club, register=None):
     return sorted(out,key=lambda r:r['gsis_id'])
 
 
-def capture(db, teams, week, sources, stamp, fetch, *, clock=None, register=None):
+def capture(db, teams, week, sources, stamp, fetch, *, clock=None, register=None, overrides=None):
     clock = clock or (lambda: datetime.now(timezone.utc))
+    overrides = load_overrides() if overrides is None else overrides
     # Read-write: a name the spine cannot place is written to the unresolved_players review queue, as props ingest does.
     con = sqlite3.connect(Path(db).resolve(strict=True).as_uri(), uri=True)
     con.row_factory = sqlite3.Row
@@ -241,7 +253,8 @@ def capture(db, teams, week, sources, stamp, fetch, *, clock=None, register=None
             with path.open('xb') as f:
                 f.write(raw)
             # Save rejected raw evidence too.
-            rows = resolve_identities(parse_roster(page), con, canonical, register=register)
+            rows = resolve_identities(parse_roster(page), con, canonical, register=register,
+                                      overrides=overrides)
         except Exception as exc:
             # One club's failure is that club's problem. Every matchup that needs this club is refused by name;
             # matchups that do not need it still build. Shared inputs (database, depth, schedule) are not here.
