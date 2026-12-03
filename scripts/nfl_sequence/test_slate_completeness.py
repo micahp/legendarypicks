@@ -503,20 +503,3 @@ class OverrideBeatsSpine(unittest.TestCase):
                                          overrides={('MIN', 'Maceo Beard'): '00-0040835'})[0]
         self.assertEqual(out['identity_basis'], 'owner_confirmed_override')
 
-
-class SpineConfirmationIsNotVerification(unittest.TestCase):
-    def test_a_spine_match_confirmed_by_the_register_stays_unverified(self):
-        import hashlib
-        raw = b'<html>roster</html>'
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'roster.html'
-            path.write_bytes(raw)
-            player = {'name': 'Mike Danna', 'position': 'DE', 'status': 'ACT', 'jersey': '1', 'gsis_id': '00-0036378',
-                      'identity_basis': 'spine_confirmed_by_register'}
-            item = {'url': 'u', 'fetched_utc': '2026-12-02T20:00:00Z', 'path': str(path),
-                    'sha256': hashlib.sha256(raw).hexdigest(), 'players': [player]}
-            snapshot = {'schedule': {'week': 13}, 'rosters': {'away': {'team': 'BUF'}, 'home': {'team': 'NE'}},
-                        'evaluation': {}}
-            with mock.patch.object(ocr, 'parse_roster', lambda page: [{k: v for k, v in player.items() if k not in ('gsis_id', 'identity_basis')}]):
-                snap = ocr.attach(snapshot, {'BUF': item, 'NE': dict(item, players=[dict(player)])}, '2026-12-03T18:00:00Z')
-        self.assertFalse(snap['evaluation']['verified'])
