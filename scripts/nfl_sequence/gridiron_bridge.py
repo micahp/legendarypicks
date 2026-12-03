@@ -21,7 +21,7 @@ import roster_preflight
 import v1_complete_roster
 from scripts import nfl_team_codes
 
-ENGINE_COMMIT = '1cb375c6d95bdb24caea263f5d41801016ef173f'
+ENGINE_COMMIT = 'a535995d141dbe6334543b505d402971be24f491'
 # Exact-placement research only: newer shared engine, NOT unified game dispatch.
 # Frozen previous exact reference: 9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1.
 EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '0fb220068564f9397a96ea330df5d5eb43b6624f'
