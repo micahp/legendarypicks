@@ -19,6 +19,30 @@
       "page_name": "Maceo Beard",
       "gsis_id": "00-0040835",
       "confirmed": "weekly roster lists Maceo Beard, MIN, GSIS 00-0040835; our row 67006 is Maceo Beard-Aigret, same club and position group, GSIS linked 2026-12-02"
+    },
+    {
+      "club": "SEA",
+      "page_name": "Josh Jones",
+      "gsis_id": "00-0036363",
+      "confirmed": "owner-supplied external evidence (team roster and ESPN) agrees with the register GSID"
+    },
+    {
+      "club": "PIT",
+      "page_name": "Brandon Johnson",
+      "gsis_id": "00-0037382",
+      "confirmed": "owner-supplied external evidence (team roster and ESPN) agrees with the register GSID"
+    },
+    {
+      "club": "MIA",
+      "page_name": "Tre Watson",
+      "gsis_id": "00-0040094",
+      "confirmed": "owner-supplied external evidence (team roster and ESPN) agrees with the register GSID"
+    },
+    {
+      "club": "WSH",
+      "page_name": "Fred Davis II",
+      "gsis_id": "00-0041177",
+      "confirmed": "register lists 00-0041177 as Fred Davis, CB, WAS, ESPN 4686092; DB row 5376 now holds it, old id DAV321726 kept as alias"
     }
   ]
 }
