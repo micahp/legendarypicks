@@ -241,3 +241,13 @@ class RegisterMatch(unittest.TestCase):
 
     def test_a_different_club_never_matches(self):
         self.assertIsNone(ocr.register_gsis(self._register(), 'DEN', 'Chris Roland-Wallace', 'CB'))
+
+
+class RegisterPunctuation(unittest.TestCase):
+    def test_initials_match_with_or_without_dots(self):
+        import pandas as pd
+        reg = pd.DataFrame([{'gsis_id': '00-0039999', 'display_name': 'A.J. Epenesa', 'first_name': 'A.J.',
+                             'last_name': 'Epenesa', 'common_first_name': 'A.J.', 'football_name': 'A.J.',
+                             'position': 'LB', 'latest_team': 'PHI'}])
+        self.assertEqual(ocr.register_gsis(reg, 'PHI', 'A.J. Epenesa', 'OLB'), '00-0039999')
+        self.assertEqual(ocr.register_gsis(reg, 'PHI', 'AJ Epenesa', 'OLB'), '00-0039999')

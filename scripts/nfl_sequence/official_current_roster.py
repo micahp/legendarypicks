@@ -162,14 +162,16 @@ def register_gsis(register, club_db, name, page_position):
         parts = parts[:-1]
     if len(parts) < 2:
         return None
-    first, last = parts[0].casefold(), parts[-1].casefold()
+    def _plain(text):
+        return str(text).replace('.', '').replace("'", '').casefold()
+    first, last = _plain(parts[0]), _plain(parts[-1])
     page = _groups(page_position) | ({'linebacker'} if 'EDGE' in (page_position or '').upper() else set())
     hits = set()
     for row in register[register['latest_team'] == club_db].itertuples():
-        if str(row.last_name).replace('.', '').casefold() != last:
+        if _plain(row.last_name) != last:
             continue
-        firsts = [str(v).casefold() for v in (row.first_name, getattr(row, 'common_first_name', None),
-                                             getattr(row, 'football_name', None)) if isinstance(v, str)]
+        firsts = [_plain(v) for v in (row.first_name, getattr(row, 'common_first_name', None),
+                                      getattr(row, 'football_name', None)) if isinstance(v, str)]
         if not any(f == first or (min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f)))
                    for f in firsts):
             continue
