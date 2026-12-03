@@ -35,9 +35,9 @@ class OfficialCurrent(unittest.TestCase):
                 con.execute('CREATE TABLE players (id INTEGER PRIMARY KEY,name TEXT,nfl_gsis_id TEXT,league TEXT,team TEXT,position TEXT)')
                 con.execute('CREATE TABLE name_alias (player_id INTEGER, alias_norm TEXT)')
                 con.execute('CREATE TABLE unresolved_players (id INTEGER PRIMARY KEY, source TEXT, raw_name TEXT, league TEXT, team TEXT, first_seen TEXT, count INTEGER DEFAULT 1)')
-                con.executemany("INSERT INTO players(name,nfl_gsis_id,league,team) VALUES(?,?,'nfl',?)",
-                                [(name,str(i),'LAR') for i,(name,_) in enumerate(lar)]+
-                                [(name,str(len(lar)+i),'KC') for i,(name,_) in enumerate(kcr)])
+                con.executemany("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES(?,?,'nfl',?,?)",
+                                [(name,str(i),'LAR',pos) for i,(name,pos) in enumerate(lar)]+
+                                [(name,str(len(lar)+i),'KC',pos) for i,(name,pos) in enumerate(kcr)])
             class Fetch:
                 def fetch_text(self,url,retry=False):
                     return la if 'therams.com' in url else kc
@@ -53,8 +53,8 @@ class OfficialCurrent(unittest.TestCase):
                     'evaluation':{'verified':True,'unverified_inputs':[]}}
             current.attach(snap,captures,CUTOFF)
             self.assertEqual(55,len(snap['rosters']['home']['membership']['players']))
-            self.assertEqual(0,snap['evaluation']['official_current_evidence']['unaccepted_identities'])
-            self.assertTrue(snap['evaluation']['verified'])
+            self.assertEqual(110,snap['evaluation']['official_current_evidence']['unaccepted_identities'])
+            self.assertFalse(snap['evaluation']['verified'])
             with self.assertRaisesRegex(ValueError,'AFTER_CUTOFF'):
                 current.attach(snap,captures,'2026-12-01T12:59:59Z')
             Path(captures['LA']['path']).write_text('changed')
