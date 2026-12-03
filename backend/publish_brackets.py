@@ -32,8 +32,17 @@ def refresh_results(manifest,sports_db):
     manifest['results']=new;return manifest
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--db',required=True);p.add_argument('--init',action='store_true');p.add_argument('--manifest');p.add_argument('--sports-db');p.add_argument('--refresh-results',action='store_true');p.add_argument('--drive-receipt');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--db',required=True);p.add_argument('--init',action='store_true');p.add_argument('--manifest');p.add_argument('--sports-db');p.add_argument('--refresh-results',action='store_true');p.add_argument('--drive-receipt');p.add_argument('--projected',action='store_true');a=p.parse_args()
     if a.init:bc.init_db(a.db)
+    if a.projected:
+        if not a.manifest: p.error('--manifest required')
+        m=json.loads(Path(a.manifest).read_text());bc.validate_projected_manifest(m)
+        if a.sports_db:
+            # Captured-game scouting baseline; the manifest's own facts (reviewed,
+            # source-stamped) overlay on top and win on key conflict.
+            for t in m['teams']:
+                t['facts']={**capture(a.sports_db,t,m.get('factsSeason',m['season']-1),m['publishedAt']),**t.get('facts',{})}
+        bc.publish_projected(a.db,m);return
     if a.manifest:
         m=json.loads(Path(a.manifest).read_text());bc.validate_manifest(m)
         if a.sports_db and not a.refresh_results:

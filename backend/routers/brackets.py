@@ -38,10 +38,21 @@ def tournament(response:Response):
     response.headers['Cache-Control']='no-store'
     with db() as c:
         m=bc.load(c)
-        if not m:return {'state':'awaiting_field','writesEnabled':False}
-        public={**m}
-        if m.get('model'): public['model']={k:v for k,v in m['model'].items() if k!='archiveReceipt'}
-        return {**public,'writesEnabled':os.environ.get('LP_BRACKETS_ANONYMOUS_WRITES')=='1','entriesOpen':bool(bc.open_for_entries(m,bc.utcnow()))}
+        if m:
+            public={**m}
+            if m.get('model'): public['model']={k:v for k,v in m['model'].items() if k!='archiveReceipt'}
+            return {**public,'projectedAvailable':bc.load_projected(c) is not None,'writesEnabled':os.environ.get('LP_BRACKETS_ANONYMOUS_WRITES')=='1','entriesOpen':bool(bc.open_for_entries(m,bc.utcnow()))}
+        p=bc.load_projected(c)
+        if p:return {**p,'writesEnabled':False,'entriesOpen':False}
+        return {'state':'awaiting_field','writesEnabled':False}
+
+@router.get('/projected')
+def projected(response:Response):
+    response.headers['Cache-Control']='no-store'
+    with db() as c:
+        p=bc.load_projected(c)
+        if not p:raise HTTPException(404,'No projected bracket published')
+        return {**p,'writesEnabled':False,'entriesOpen':False}
 
 @router.get('/groups')
 def groups():
@@ -60,7 +71,8 @@ def leaderboard(response:Response,group:str|None=None,entry:str|None=None):
     response.headers['Cache-Control']='no-store'
     with db() as c:
         m=bc.load(c)
-        if not m:raise HTTPException(404,'Field unavailable')
+        if not m:raise HTTPException(404,'Official field unavailable; leaderboards open with competition')
+        if m.get('state')!='official':raise HTTPException(404,'Projected brackets are not competition entries')
         if group:
             g=c.execute('SELECT * FROM groups WHERE id=? AND tournament=?',(group,m['id'])).fetchone()
             if not g:raise HTTPException(404,'Group unavailable')

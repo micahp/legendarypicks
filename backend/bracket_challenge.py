@@ -75,6 +75,40 @@ def paths(d,entries,results,probs=None):
                     o['example']={g:t for g,t in p.items() if g not in results};o['exampleType']=key
     return {'scenarioCount':count,'entries':out,'probabilityBasis':'model' if probs is not None else 'equal outcomes, not a forecast'}
 
+PROJECTED_ID='cfp-2026-projected'
+
+def validate_projected_manifest(m):
+    """Projected (pre-Selection-Sunday) bracket. Not a competition: no lock,
+    results, fixtures or model, and no entries may ever exist for it. Teams,
+    facts and logos may be refreshed with each new ranking release."""
+    if m.get('id')!=PROJECTED_ID or m.get('season')!=2026 or m.get('state')!='projected' or not m.get('source','').startswith('https://'): raise ValueError('projected CFP 2026 source required')
+    for k in ('lockAt','results','fixtures','slotKickoffs','model'):
+        if m.get(k) is not None: raise ValueError('projected bracket may not carry '+k)
+    instant(m['publishedAt'])
+    for t in m['teams']:
+        if not all(isinstance(t.get(k),str) and t[k] for k in ('id','name','code')) or any(c in t['id'] for c in '@|'): raise ValueError('invalid team')
+        if t.get('logo') and not str(t['logo']).startswith('https://'): raise ValueError('team logo must be an HTTPS URL')
+        rank=t.get('committeeRank')
+        if rank is not None and (type(rank) is not int or not 1<=rank<=25): raise ValueError('committee rank out of range')
+        rec=t.get('record')
+        if rec is not None and not (isinstance(rec,str) and rec.count('-')==1 and all(p.isdigit() for p in rec.split('-'))): raise ValueError('record must be W-L')
+    if len({t['code'] for t in m['teams']})!=12: raise ValueError('duplicate team code')
+    d=draw(m['teams'])
+    for t in m['teams']:
+        for f in t.get('facts',{}).values():
+            if not f.get('source') or instant(f['asOf'])>instant(m['publishedAt']): raise ValueError('invalid team evidence cutoff')
+    return d
+
+def publish_projected(path,m,now=None):
+    now=now or utcnow();validate_projected_manifest(m)
+    if instant(m['publishedAt'])>now: raise ValueError('future publication')
+    with closing(connect(path)) as c, c:
+        c.execute('BEGIN IMMEDIATE')
+        c.execute('INSERT INTO tournament VALUES (?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',(m['id'],dump(m)))
+
+def load_projected(c):
+    r=c.execute("SELECT payload FROM tournament WHERE id=?",(PROJECTED_ID,)).fetchone();return json.loads(r[0]) if r else None
+
 def validate_manifest(m):
     if m['id']!='cfp-2026' or m['season']!=2026 or m['state']!='official' or not m.get('source','').startswith('https://'): raise ValueError('official CFP 2026 source required')
     published=instant(m['publishedAt']); lock=instant(m['lockAt'])
@@ -132,7 +166,9 @@ def publish(path,m,now=None):
 def load(c):
     r=c.execute("SELECT payload FROM tournament WHERE id='cfp-2026'").fetchone();return json.loads(r[0]) if r else None
 
-def open_for_entries(m,now): return m and now<instant(m['lockAt']) and not m.get('results')
+def open_for_entries(m,now):
+    if not m or m.get('state')=='projected': return False  # projected brackets are never competition
+    return now<instant(m['lockAt']) and not m.get('results')
 
 def public_entry(r,show_picks):
     return {'id':r['id'],'name':r['name'],'picks':json.loads(r['picks']) if show_picks else None}

@@ -1,4 +1,5 @@
 import datetime as dt,json,sqlite3,unittest,tempfile,os
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from fastapi import FastAPI
@@ -13,6 +14,40 @@ PRE=dt.datetime(2026,12,10,tzinfo=dt.timezone.utc); POST=dt.datetime(2026,12,19,
 
 def field():
     return {'id':'cfp-2026','season':2026,'state':'official','source':'https://example.com/test-fixture','publishedAt':'2026-12-06T12:00:00Z','lockAt':'2026-12-18T23:00:00Z','teams':[{'id':str(i),'name':f'Fixture {i}','code':f'T{i}','seed':i} for i in range(1,13)],'results':{},'fixtures':{'r1-0':'fixture-game'},'slotKickoffs':{g:'2026-12-20T00:00:00Z' for g,_,_ in bc.draw([{'seed':i,'id':str(i)} for i in range(1,13)])}}
+
+def projected():
+    teams=[{'id':f'p{i}','name':f'Proj {i}','code':f'P{i}','seed':i,'committeeRank':i if i<=11 else None,'record':'10-2' if i>1 else '11-1','logo':'https://a.espncdn.com/i/teamlogos/ncaa/500/61.png','facts':{'committeeRank':{'value':i if i<=11 else None,'asOf':'2026-12-01T19:12:00-06:00','source':'fixture'}}} for i in range(1,13)]
+    return {'id':bc.PROJECTED_ID,'season':2026,'factsSeason':2025,'state':'projected','source':'https://example.com/test-projection','publishedAt':'2026-12-01T19:12:00-06:00','teams':teams,'rankingRelease':{'date':'2026-12-01T19:12:00-06:00','source':'https://example.com/test-rankings','note':'fixture'}}
+
+class ProjectedTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.path=str(Path(self.tmp.name)/'brackets.db');bc.init_db(self.path);self.p=projected();self.d=bc.draw(self.p['teams'])
+        self.env=patch.dict(os.environ,{'LP_BRACKETS_DB':self.path,'LP_BRACKETS_ANONYMOUS_WRITES':'1'});self.env.start();self.addCleanup(self.env.stop)
+        self.clock=patch('bracket_challenge.utcnow',return_value=PRE);self.clock.start();self.addCleanup(self.clock.stop)
+        app=FastAPI();app.include_router(router);self.client=TestClient(app);self.url='/api/brackets/cfp-2026'
+    def test_default_to_projected_before_official(self):
+        bc.publish_projected(self.path,self.p,PRE)
+        r=self.client.get(self.url);self.assertEqual(r.json()['state'],'projected');self.assertFalse(r.json()['writesEnabled']);self.assertEqual(len(r.json()['teams']),12)
+        self.assertEqual(self.client.get(self.url+'/projected').status_code,200)
+    def test_projected_rejects_competition_fields_and_future(self):
+        bad=self.p|{'lockAt':'2026-12-18T23:00:00Z'};self.assertRaises(ValueError,bc.validate_projected_manifest,bad)
+        self.assertRaises(ValueError,bc.validate_projected_manifest,self.p|{'results':{}})
+        self.assertRaises(ValueError,bc.validate_projected_manifest,self.p|{'fixtures':{'r1-0':'x'}})
+        self.assertRaises(ValueError,bc.validate_projected_manifest,self.p|{'model':{'id':'m','source':'s','artifact':'a','asOf':'2026-11-01T00:00:00Z','probabilities':{}}})
+        self.assertRaises(ValueError,bc.publish_projected,self.path,self.p|{'publishedAt':'2027-01-01T00:00:00Z'},PRE)
+    def test_projected_teams_and_facts_may_refresh(self):
+        bc.publish_projected(self.path,self.p,PRE);later=dict(self.p);later['teams']=[{**t,'seed':s} for t,s in zip(self.p['teams'],range(12,0,-1))];later['publishedAt']='2026-12-05T17:00:00Z'
+        bc.publish_projected(self.path,later,PRE)
+        with closing(sqlite3.connect(self.path)) as c:self.assertEqual(bc.load_projected(c)['teams'][0]['seed'],12)
+    def test_no_entries_or_leaderboard_for_projected(self):
+        bc.publish_projected(self.path,self.p,PRE)
+        self.assertEqual(self.client.post(self.url+'/entries',json={'name':'Fan','picks':{'r1-0':'p8'},'requestId':'a'*36}).status_code,400)
+        self.assertEqual(self.client.post(self.url+'/groups',json={'name':'Pool'}).status_code,400)
+        self.assertEqual(self.client.get(self.url+'/leaderboard').status_code,404)
+    def test_official_supersedes_projected(self):
+        bc.publish_projected(self.path,self.p,PRE);m=field();bc.publish(self.path,m,PRE)
+        r=self.client.get(self.url).json();self.assertEqual(r['state'],'official');self.assertTrue(r['projectedAvailable']);self.assertTrue(r['entriesOpen'])
+        self.assertEqual(self.client.get(self.url+'/projected').json()['state'],'projected')
 
 class BracketTests(unittest.TestCase):
     def setUp(self):
