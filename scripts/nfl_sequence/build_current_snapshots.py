@@ -45,6 +45,8 @@ from cutoff_to_model_snapshot import write_runner_file, BUILD_RUNTIME_READINESS 
 from paced_http import Fetcher  # noqa: E402
 import espn_roster  # noqa: E402
 import transaction_replay  # noqa: E402
+import official_transaction_replay  # noqa: E402
+import official_current_roster  # noqa: E402
 from roster_event_sources import attach_observed_elevations  # noqa: E402
 from scripts import nfl_team_codes  # noqa: E402
 
@@ -159,10 +161,34 @@ def load_roster_baseline(manifest_path, season, week, teams):
                                          'baseline_manifest_sha256': file_sha256(manifest_path)}}
 
 
+def official_unverified_reasons(feed, audits, meta):
+    """Why an official-source reconstruction is not verified. Empty when both official logs are stored, reconciled and
+    clean, and the baseline effective time was not supplied by an operator."""
+    reasons = []
+    if feed.get('source') != 'official_reconciled':
+        reasons.append(f"{feed.get('source')} uses one official log; league and team logs are both required")
+    for side, audit in audits.items():
+        if not audit.get('coverage_verified'):
+            reasons.append(f'{side}: official coverage not verified (a source is missing or has gaps)')
+        if (audit.get('comparison') or {}).get('complete') is not True:
+            reasons.append(f'{side}: league and team logs are not fully reconciled')
+        if audit.get('unresolved'):
+            reasons.append(f"{side}: {len(audit['unresolved'])} unresolved transaction items")
+    if meta.get('effective_time_operator_supplied'):
+        reasons.append('roster baseline effective time is operator-supplied; not independently verified')
+    return reasons
+
+
 def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, feed):
-    baseline_at = meta['fetched_utc']
-    if pregame_snapshot.parse_as_of(baseline_at) > pregame_snapshot.parse_as_of(cutoff):
-        raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+    acquired_at = meta['fetched_utc']
+    baseline_at = meta.get('effective_utc') or acquired_at
+    if not (pregame_snapshot.parse_as_of(baseline_at) <= pregame_snapshot.parse_as_of(acquired_at)
+            <= pregame_snapshot.parse_as_of(cutoff)):
+        raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF_OR_EFFECTIVE_AFTER_ACQUISITION')
+    if meta.get('effective_utc') and not meta.get('effective_basis'):
+        raise ValueError('ROSTER_BASELINE_EFFECTIVE_BASIS_MISSING')
+    if feed.get('source') == 'official_reconciled' and not meta.get('effective_utc'):
+        raise ValueError('ROSTER_BASELINE_EFFECTIVE_TIME_REQUIRED: prior roster acquisition is not membership effective time')
     roster_preflight.attach_membership(snap, rows, f"{meta['url']} baseline {baseline_at}")
     audits = {}
     for side in ('away', 'home'):
@@ -170,17 +196,43 @@ def attach_reconstructed_membership(snap, rows, meta, db, cutoff, audit_path, fe
         team = nfl_team_codes.to_db(roster['team'])
         schedule = snap['schedule']
         previous = transaction_replay.previous_game_day(db, team, schedule['gameday'])
-        evidence = transaction_replay.load_events(db, team, baseline_at, cutoff,
-                                                   schedule['game_id'], schedule['gameday'], previous)
+        params = (db, team, baseline_at, cutoff, schedule['game_id'], schedule['gameday'], previous)
+        if feed.get('source') == 'official_reconciled':
+            evidence = official_transaction_replay.load_reconciled_events(*params)
+        elif feed.get('source') == 'official_league':
+            evidence = official_transaction_replay.load_league_events(*params)
+            evidence['team_reconciliation'] = official_transaction_replay.compare_league_team(
+                evidence, official_transaction_replay.load_events(*params))
+            evidence['espn_reconciliation'] = official_transaction_replay.compare_stored(evidence, *params)
+        elif feed.get('source') == 'official_team':
+            evidence = official_transaction_replay.load_events(*params)
+            # Reconciliation is optional, not a second required data source.
+            evidence['espn_reconciliation'] = official_transaction_replay.compare_stored(evidence, *params)
+        else:
+            evidence = transaction_replay.load_events(*params)
         roster['membership_replay'] = {**evidence, 'baseline_at': baseline_at,
                                        'baseline_sha256': meta['sha256']}
+        if meta.get('effective_utc'):
+            roster['membership_replay']['baseline_acquired_at'] = acquired_at
+            roster['membership_replay']['baseline_effective_basis'] = meta['effective_basis']
         audits[side] = roster['membership_replay']
     with audit_path.open('x') as handle:
         json.dump(audits, handle, indent=2, sort_keys=True)
     if any(audit['unresolved'] for audit in audits.values()):
         raise ValueError(f'ROSTER_REPLAY_UNRESOLVED {audit_path}')
     # Verified only when every ticker item fetched back to the baseline day is stored, and the fetch precedes the cutoff.
-    if feed['stored_missing'] or pregame_snapshot.parse_as_of(feed['fetched_utc']) > pregame_snapshot.parse_as_of(cutoff):
+    if feed.get('source') in ('official_team', 'official_league', 'official_reconciled'):
+        reasons = official_unverified_reasons(feed, audits, meta)
+        if reasons:
+            snap['evaluation']['verified'] = False
+            snap['evaluation']['class'] = 'roster_reconstruction_research'
+            snap['evaluation'].setdefault('unverified_inputs', []).extend(reasons)
+    elif meta.get('effective_time_operator_supplied'):
+        snap['evaluation']['verified'] = False
+        snap['evaluation']['class'] = 'roster_reconstruction_research'
+        snap['evaluation'].setdefault('unverified_inputs', []).append(
+            'operator-supplied roster effective time is not independently verified')
+    elif feed['stored_missing'] or pregame_snapshot.parse_as_of(feed['fetched_utc']) > pregame_snapshot.parse_as_of(cutoff):
         snap['evaluation']['verified'] = False
         snap['evaluation']['class'] = 'roster_reconstruction_research'
         snap['evaluation'].setdefault('unverified_inputs', []).append(
@@ -192,7 +244,25 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
     """Only the explicitly selected source is acquired. No automatic ESPN fallback."""
     if source == 'reconstructed':
         rows, captures, meta = load_roster_baseline(args.roster_baseline_manifest, args.season, args.week, teams)
-        baseline_day = meta['weekly_roster']['fetched_utc'][:10]
+        if getattr(args, 'roster_baseline_effective_at', None):
+            if not getattr(args, 'roster_baseline_effective_basis', None):
+                raise ValueError('ROSTER_BASELINE_EFFECTIVE_BASIS_MISSING')
+            weekly = meta['weekly_roster']
+            if weekly.get('effective_utc') and weekly['effective_utc'] != args.roster_baseline_effective_at:
+                raise ValueError('ROSTER_BASELINE_EFFECTIVE_TIME_CONFLICT')
+            weekly['effective_utc'] = args.roster_baseline_effective_at
+            weekly['effective_basis'] = args.roster_baseline_effective_basis
+            weekly['effective_time_operator_supplied'] = True
+        if getattr(args, 'transaction_source', 'espn') == 'reconciled':
+            meta['transaction_feed'] = {'source': 'official_reconciled', 'coverage_verified': False}
+            return rows, captures, meta
+        if getattr(args, 'transaction_source', 'espn') == 'league':
+            meta['transaction_feed'] = {'source': 'official_league', 'coverage_verified': False}
+            return rows, captures, meta
+        if getattr(args, 'transaction_source', 'espn') == 'official':
+            meta['transaction_feed'] = {'source': 'official_team', 'coverage_verified': False}
+            return rows, captures, meta
+        baseline_day = (meta['weekly_roster'].get('effective_utc') or meta['weekly_roster']['fetched_utc'])[:10]
         items, pages = transaction_replay.feed_items_through(fetch, baseline_day)
         meta['transaction_feed'] = {
             'url': transaction_replay.SOURCE_URL, 'fetched_utc': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
@@ -206,6 +276,11 @@ def capture_membership_inputs(source, args, teams, sources, stamp, fetch):
         rows = weekly_roster_rows(path, teams, args.week)
         return rows, {}, {'weekly_roster': {'url': url, 'fetched_utc': acquired,
                                              'path': str(path), 'sha256': digest}}
+    if source == 'official-current':
+        rows, captures = official_current_roster.capture(args.db, teams, args.week, sources, stamp, fetch)
+        return rows, captures, {'official_current_rosters': {
+            team: {k: item[k] for k in ('url', 'fetched_utc', 'path', 'sha256')}
+            for team, item in captures.items()}}
     if source != 'espn':
         raise ValueError(f'unknown membership source: {source}')
     gsis_for = espn_roster.gsis_by_espn_id(args.db)
@@ -291,6 +366,43 @@ def attach_espn_membership(snapshot, captures, cutoff):
     return snapshot
 
 
+KICKER_BASE_SHA256 = '0c0e1fc4ea73b125acadfae1262cbf6181f1348e567c5f01ad4e73771a22c852'
+KICKER_BASE_DEFAULT = Path(__file__).resolve().parent / 'data' / 'kicker-table-through-week12.json'
+
+
+def write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury, cutoff):
+    """Extend the base kicker table with the rows for the games built, from the depth chart, the games file, the
+    official club rosters captured in this run, and the injury report. Refuses when any team has no row."""
+    import kicker_week
+    if args.membership_source != 'official-current':
+        raise SystemExit('KICKER_TABLE_REQUIRES_OFFICIAL_CURRENT_ROSTERS')
+    base_path = Path(args.kicker_base_table or KICKER_BASE_DEFAULT)
+    if file_sha256(base_path) != KICKER_BASE_SHA256:
+        raise SystemExit(f'KICKER_BASE_TABLE_CHANGED: {base_path}')
+    base = json.loads(base_path.read_text())
+    kickoffs = kicker_week.load_games(games_path, args.season, wanted)
+    eligible = {}
+    for club, capture in captures.items():
+        eligible[nfl_team_codes.to_nflverse(club)] = {
+            p['gsis_id']: p['status'] for p in capture['players']
+            if p['position'] == 'K' and p['status'] in kicker_week.ELIGIBLE_STATUSES}
+    out = {p['gsis_id'] for p in injury['players'] if p['report_status'] == 'Out'}
+    rows = kicker_week.assign(cutoff, kickoffs, kicker_week.load_depth_kickers(depth_path), eligible, out)
+    table, new = kicker_week.extend_table(base, args.season, args.week, rows)
+    table['rows_detail'] = rows
+    table['built_for_snapshot'] = {
+        'game_ids': list(wanted), 'season': args.season, 'week': args.week, 'rows': len(new),
+        'base_table': str(base_path), 'base_table_sha256': file_sha256(base_path),
+        'depth_charts_sha256': depth_sha, 'games_sha256': games_sha,
+        'rule': 'depth chart first, then the single ACT kicker; refuse otherwise (scripts/nfl_sequence/kicker_week.py)',
+    }
+    out_path = args.out / 'kicker-table.json'
+    with out_path.open('x') as handle:
+        handle.write(json.dumps(table, indent=1, sort_keys=True) + '\n')
+    print(f'KICKER_TABLE rows={len(new)} path={out_path} sha256={file_sha256(out_path)}')
+    return out_path
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--db', required=True, help='database with players and RotoWire news (nfl_player_news_updates)')
@@ -299,9 +411,15 @@ def main(argv=None):
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
     ap.add_argument('--out', type=Path, required=True)
-    ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed'), default=DEFAULT_MEMBERSHIP_SOURCE,
-                    help='nflverse default; espn reference; reconstructed offline candidate')
+    ap.add_argument('--membership-source', choices=('nflverse', 'espn', 'reconstructed', 'official-current'), default=DEFAULT_MEMBERSHIP_SOURCE,
+                    help='nflverse default; official-current direct club roster candidate; espn reference; reconstructed offline candidate')
+    ap.add_argument('--kicker-base-table', type=Path,
+                    help='kicker table to extend (default: the versioned copy in data/); official-current only')
     ap.add_argument('--roster-baseline-manifest', type=Path, help='prior nflverse build manifest for reconstructed membership')
+    ap.add_argument('--transaction-source', choices=('reconciled', 'league', 'official', 'espn'), default='reconciled',
+                    help='reconstructed membership: reconcile stored official league/team logs; standalone controls remain available')
+    ap.add_argument('--roster-baseline-effective-at', help='explicit membership effective UTC; never infer from download time')
+    ap.add_argument('--roster-baseline-effective-basis', help='documentary basis for effective time (research assumption if unproven)')
     ap.add_argument('--v1-complete-ratings-tool', type=Path, help='Gridiron frozen-roster ratings builder')
     ap.add_argument('--v1-complete-raw', type=Path, help='cutoff-safe ratings source files')
     ap.add_argument('--v1-complete-source-manifest', type=Path,
@@ -314,6 +432,10 @@ def main(argv=None):
     args.props_db = args.props_db or args.db
     if (args.membership_source == 'reconstructed') != bool(args.roster_baseline_manifest):
         ap.error('reconstructed membership requires --roster-baseline-manifest; other modes do not accept it')
+    if bool(args.roster_baseline_effective_at) != bool(args.roster_baseline_effective_basis):
+        ap.error('provide both roster baseline effective time and basis')
+    if args.roster_baseline_effective_at and args.membership_source != 'reconstructed':
+        ap.error('effective-time override applies only to reconstructed membership')
     v1_options = (args.v1_complete_ratings_tool, args.v1_complete_raw,
                   args.v1_complete_source_manifest, args.v1_complete_participation,
                   args.v1_complete_snap_counts)
@@ -381,6 +503,9 @@ def main(argv=None):
     injury, unmatched = oracle.rotowire_injury_report(args.db, now)
     newest_news = max(p['published_utc'] for p in injury['players'])
     memory_marker('injury_report', started)
+    if args.membership_source == 'official-current':
+        # Every official-current build writes its kicker rows. The table is never left behind the games it builds.
+        write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha, games_sha, injury, now)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
         row = schedule[game_id][0][1]
@@ -420,6 +545,8 @@ def main(argv=None):
                 attach_reconstructed_membership(snap, weekly_roster, membership_sources['weekly_roster'],
                                                 args.db, cutoff, sources / f'{game_id}.roster-replay.json',
                                                 membership_sources['transaction_feed'])
+            elif args.membership_source == 'official-current':
+                official_current_roster.attach(snap, captures, cutoff)
             else:
                 attach_espn_membership(snap, captures, cutoff)
             attach_observed_elevations(snap, args.db, pregame_snapshot.parse_as_of(cutoff))
