@@ -18,6 +18,8 @@ Opportunity V1 is now graded from the `nfl_fantasy_projections` rows in the deve
 
 ## Provenance and acceptance
 
+The exact roster snapshot and its streak companion used by all five simulations are now included in [snapshot/](snapshot/), with source hashes and per-run manifest mapping in [snapshot/manifest.json](snapshot/manifest.json). The source bytes match each completed run manifest. The separately staged `inputs/pbv1-v2-frozen` snapshot was not selected by the run configs.
+
 The exact model commits, input hashes, runtime lock, chunk hashes and results are in the accompanying manifests; individual scores and seed identifiers are in [scores.json](scores.json). The file [manifest-v2-frozen.json](manifest-v2-frozen.json) records only `v2_frozen`. There is no standalone PBV1 model run in these artifacts; the filename previously implied otherwise and has been corrected. The completed cohort is V1, V1.5, V1.6, V1.7, and V2 Frozen. The raw outputs remain on vmi2215705 under `/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/`.
 
 The Kenneth Walker audit found a pregame roster-resolution exclusion, not an identity mismatch: GSIS `00-0038134` and LP player ID `23131` join consistently, and the official roster membership says active, but `roster_resolution` labels him `injury_out`, `official_eligible=false`, and `projected_participant=false`. Across all five runs he has zero carries and targets in every seed. See [kenneth-walker-attribution-audit.json](kenneth-walker-attribution-audit.json). The saved forecast was not altered; the output exposes a stale or contradictory availability decision that needs a separate roster-input repair.
