@@ -787,11 +787,14 @@ def rotowire_injury_report(db_path, cutoff, window_days=10):
                 continue
             latest[gsis_ids.pop()] = (r['injury_status'], r['published_utc'], r['team'])
         last_kickoff = _last_kickoffs(conn, cutoff)
+        next_kickoff = _next_kickoffs(conn, cutoff)
     finally:
         conn.close()
     players, obsolete = split_obsolete(latest, last_kickoff)
+    players, unscoped = split_unscoped_inactives(players, next_kickoff)
     return {'players': players, 'listed': len(players), 'rows': len(rows), 'window_days': window_days,
-            'source': 'rotowire nfl_player_news_updates', 'obsolete': obsolete}, unmatched
+            'source': 'rotowire nfl_player_news_updates', 'obsolete': obsolete,
+            'unscoped_inactives': unscoped}, unmatched
 
 
 GAME_DESIGNATIONS = ('OUT', 'DOUBTFUL', 'QUESTIONABLE', 'INACTIVE')  # one game's status; reserve lists persist
@@ -816,6 +819,50 @@ def split_obsolete(latest, last_kickoff):
             continue
         players.append(row)
     return players, obsolete
+
+
+def split_unscoped_inactives(players, next_kickoff):
+    """Do not promote a delayed, game-unbound INACTIVE news label to current Out.
+
+    RotoWire provides publication time, not the effective game ID. Only allow
+    an INACTIVE label in the 24-hour pregame window of the next scheduled game.
+    This is a conservative candidate time-scope rule, not proof of an official
+    inactive announcement. Keep the discarded facts for diagnostics. OUT,
+    QUESTIONABLE, DOUBTFUL and persistent reserve statuses are unchanged.
+    """
+    current, unscoped = [], []
+    for row in players:
+        if row.get('rotowire_status') != 'INACTIVE':
+            current.append(row)
+            continue
+        upcoming = next_kickoff.get(_db_team(row.get('team')))
+        published = datetime.fromisoformat(row['published_utc'].replace('Z', '+00:00'))
+        if published.tzinfo is None:
+            raise ValueError('inactive publication timestamp is not offset-aware')
+        if upcoming is not None and upcoming - timedelta(hours=24) <= published < upcoming:
+            current.append(row)
+        else:
+            unscoped.append(dict(row, reason='inactive_not_in_next_game_window',
+                                 next_kickoff_utc=upcoming.isoformat() if upcoming else None))
+    return current, unscoped
+
+
+def _next_kickoffs(conn, cutoff):
+    """Nearest future regular/postseason kickoff by normalized team."""
+    from zoneinfo import ZoneInfo
+    eastern = ZoneInfo('America/New_York')
+    out = {}
+    for row in conn.execute("SELECT gameday,gametime,home_team,away_team FROM nfl_schedule "
+                            "WHERE gameday IS NOT NULL AND gametime IS NOT NULL "
+                            "AND game_type IN ('REG','WC','DIV','CON','SB')"):
+        kick = datetime.strptime(f"{row['gameday']} {row['gametime']}", '%Y-%m-%d %H:%M').replace(
+            tzinfo=eastern).astimezone(timezone.utc)
+        if kick <= cutoff:
+            continue
+        for team in (_db_team(row['home_team']), _db_team(row['away_team'])):
+            if team and (team not in out or kick < out[team]):
+                out[team] = kick
+    return out
 
 
 def _db_team(code):

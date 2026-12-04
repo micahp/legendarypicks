@@ -331,3 +331,99 @@ def test_streak_file_names_each_team_by_both_codes(tmp_path):
     payload, _ = oracle.build_streaks(path, cutoff, 'T')
     assert payload['teams']['WAS'] == payload['teams']['WSH'] == {'streak': 'W1'}
     assert payload['teams']['LA'] == payload['teams']['LAR'] == {'streak': 'W1'}
+
+
+def test_delayed_inactive_does_not_exclude_walker_from_next_game():
+    from datetime import datetime
+    oracle._nfl_sequence_modules()
+    import roster_preflight
+    frozen_path = Path(__file__).resolve().parents[1] / (
+        "docs/research/tnf-2026-12-03/snapshot/prospective-merged.json")
+    frozen = json.loads(frozen_path.read_text())
+    snap = frozen["pregame_snapshot"]
+    walker = "00-0038134"
+    original = next(p for p in snap["roster_resolution"]["away"]["players"]
+                    if p["gsis_id"] == walker)
+    assert original["exclusion_reason"] == "injury_out"
+    kickoff = datetime.fromisoformat(snap["schedule"]["scheduled_kickoff_utc"].replace("Z", "+00:00"))
+    # Limit the regression to KC; unrelated team evidence is not reinterpreted.
+    report = snap["rosters"]["away"]["injury_report"]
+    kc = [r for r in report["players"] if r.get("team") == "KC"]
+    retained, unscoped = oracle.split_unscoped_inactives(kc, {"KC": kickoff})
+    assert any(r["gsis_id"] == walker for r in unscoped)
+    assert any(r["gsis_id"] == "00-0036557" for r in retained)
+    report["players"] = [r for r in report["players"] if r.get("team") != "KC"] + retained
+    report["unscoped_inactives"] = unscoped
+    resolved = roster_preflight.resolve(frozen)
+    player = next(p for p in resolved["away"]["players"] if p["gsis_id"] == walker)
+    assert player["official_eligible"] and player["projected_participant"]
+    assert "injury_report_missing" in player["flags"]
+    assert "unscoped_inactive_no_current_report" in player["flags"]
+
+
+def test_inactive_window_preserves_current_and_reserve_labels():
+    from datetime import datetime, timezone
+    kickoff = datetime(2026, 12, 4, 1, 15, tzinfo=timezone.utc)
+    def row(pid, status, date):
+        return {"gsis_id": pid, "team": "KC", "rotowire_status": status,
+                "report_status": "Out", "published_utc": date}
+    rows = [row("old", "INACTIVE", "2026-11-29T20:10:12+00:00"),
+            row("current", "INACTIVE", "2026-12-03T23:45:00+00:00"),
+            row("reserve", "IR-R", "2026-11-24T00:00:00+00:00"),
+            row("out", "OUT", "2026-12-03T02:45:04+00:00")]
+    keep, unknown = oracle.split_unscoped_inactives(rows, {"KC": kickoff})
+    assert {p["gsis_id"] for p in keep} == {"current", "reserve", "out"}
+    assert [p["gsis_id"] for p in unknown] == ["old"]
+    keep, unknown = oracle.split_unscoped_inactives(rows, {})
+    assert {p["gsis_id"] for p in unknown} == {"old", "current"}
+
+
+def test_saved_fantasy_grade_distinguishes_missing_zero_and_inactive():
+    from grade_nfl_opportunity_fantasy import saved_run_grade
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE nfl_fantasy_projection_runs(run_id TEXT, league TEXT, season INT,
+            week INT, as_of TEXT, model_version TEXT);
+        CREATE TABLE nfl_fantasy_projections(run_id TEXT, game_id TEXT, league TEXT,
+            season INT, week INT, player_id INT, team TEXT, scoring_format TEXT,
+            fantasy_points REAL, p_available REAL);
+        CREATE TABLE player_game_logs(player_id INT, team TEXT, stats TEXT,
+            league TEXT, season INT, game_id TEXT, source TEXT);
+        CREATE TABLE nfl_snap_counts(player_id INT, team TEXT, off_snaps INT,
+            def_snaps INT, st_snaps INT, season INT, week INT);
+    """)
+    gid = "2026_13_KC_LA"
+    con.execute("INSERT INTO nfl_fantasy_projection_runs VALUES (?,?,?,?,?,?)",
+                ("r", "nfl", 2026, 13, "2026-12-02T00:00:00Z", "opportunity-fantasy-v1"))
+    for pid in range(1, 6):
+        for fmt in ("standard", "half_ppr", "ppr"):
+            con.execute("INSERT INTO nfl_fantasy_projections VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        ("r", gid, "nfl", 2026, 13, pid, "KC", fmt, 4.0, 0.5))
+    stats = {"att": 0, "carries": 2, "rush_yds": 30, "rush_td": 0,
+             "targets": 0, "fum_lost": 0}
+    con.execute("INSERT INTO player_game_logs VALUES (?,?,?,?,?,?,?)",
+                (1, "KC", json.dumps(stats), "nfl", 2026, gid, "nflverse_weekly"))
+    con.executemany("INSERT INTO nfl_snap_counts VALUES (?,?,?,?,?,?,?)",
+                    [(1, "KC", 10, 0, 0, 2026, 13),
+                     (2, "KC", 10, 0, 0, 2026, 13),
+                     (5, "KC", 4, 0, 0, 2026, 13)])
+    evidence = {"game_id": gid, "players": [
+        {"player_id": 2, "team": "KC", "played": True,
+         "verified_zero_scoring": True, "source": "fixture verified complete box score"},
+        {"player_id": 3, "team": "KC", "played": False, "source": "fixture gamebook inactive"}]}
+    before = con.total_changes
+    result = saved_run_grade(con, "r", gid, evidence)
+    assert con.total_changes == before
+    assert result["coverage"]["played"] == 3
+    assert result["coverage"]["did_not_play"] == 1
+    assert result["coverage"]["unknown_participation"] == 1
+    assert result["coverage"]["missing_actual_scoring"] == 2
+    standard = result["scoring_formats"]["standard"]
+    assert standard["unconditional"]["n"] == 3
+    assert standard["unconditional"]["mae"] == 3.0
+    assert standard["availability_conditional_played"]["n"] == 2
+    assert standard["availability_conditional_played"]["mae"] == 6.5
+    evidence["players"][0]["played"] = False
+    with pytest.raises(ValueError, match="contradicts actual activity"):
+        saved_run_grade(con, "r", gid, evidence)
+    con.close()
