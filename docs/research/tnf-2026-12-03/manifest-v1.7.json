@@ -1,0 +1,200 @@
+{
+  "completed_at_utc": "2026-12-04T03:54:53Z",
+  "config": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/config.json",
+  "driver_pins": {
+    "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/runner-v17/scripts/nfl_sequence/batch_launch_gate.py": "7449d481885839143625e85799be2ff1bef88fea710bd1e8e8efa71e4120d8ee",
+    "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/runner-v17/scripts/nfl_sequence/run_pregame_model_batch.py": "b32f27d81908fee4ee14a4de46359b129b83f43b779721857daa9e3cd82a4aae",
+    "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/runner-v17/scripts/nfl_sequence/slc_family_runner.py": "a0255337bd210c0962811bf9932d47ea7eb91ba60a70bd791c96e992da68df6c"
+  },
+  "failures": [],
+  "job_count": 4,
+  "max_chunk": 25,
+  "models": [
+    {
+      "commit": "54329ad8641f98393b38aa94e3cb746dba854ecb",
+      "name": "v1.7"
+    }
+  ],
+  "pins": [
+    {
+      "path": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/shared/picks.frozen.db",
+      "sha256": "e997951b0a8ceb8acc82eef01520797e053da9033527b8f3693af0f7ecdf3939"
+    }
+  ],
+  "results": [
+    {
+      "bytes": 6931927,
+      "completion_journal": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.jobs.completion.jsonl",
+      "driver_returncode": 0,
+      "game_id": "2026_13_KC_LA",
+      "games": 25,
+      "log": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.log",
+      "model": "v1.7",
+      "out": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA-seed-300001-300025.json",
+      "report_sha256": "4b5e1a601a7fe50ee52268d39e0d3ac1f7b70e7e7b0910f0caf456e4dd07bca2",
+      "reported_valid_games": 25,
+      "seed_start": 300001,
+      "status": "completed",
+      "valid_games": 25
+    },
+    {
+      "bytes": 6898492,
+      "completion_journal": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.jobs.completion.jsonl",
+      "driver_returncode": 0,
+      "game_id": "2026_13_KC_LA",
+      "games": 25,
+      "log": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.log",
+      "model": "v1.7",
+      "out": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA-seed-300026-300050.json",
+      "report_sha256": "8d7ad30ae4ca41b8828bde379d7c8b7686d0629762843dc0a3425f55675f62b5",
+      "reported_valid_games": 25,
+      "seed_start": 300026,
+      "status": "completed",
+      "valid_games": 25
+    },
+    {
+      "bytes": 6938671,
+      "completion_journal": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.jobs.completion.jsonl",
+      "driver_returncode": 0,
+      "game_id": "2026_13_KC_LA",
+      "games": 25,
+      "log": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.log",
+      "model": "v1.7",
+      "out": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA-seed-300051-300075.json",
+      "report_sha256": "1bce1e0912f18c2a2d665620c0bb7b8806f1e6421e630b63198015bc72c9f9bb",
+      "reported_valid_games": 25,
+      "seed_start": 300051,
+      "status": "completed",
+      "valid_games": 25
+    },
+    {
+      "bytes": 6899750,
+      "completion_journal": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.jobs.completion.jsonl",
+      "driver_returncode": 0,
+      "game_id": "2026_13_KC_LA",
+      "games": 25,
+      "log": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA.batch.log",
+      "model": "v1.7",
+      "out": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/runs/v1.7/2026_13_KC_LA-seed-300076-300100.json",
+      "report_sha256": "62398f21cac75db01a569393c8bd270c67a6248f528fd4c698c503c63a727385",
+      "reported_valid_games": 25,
+      "seed_start": 300076,
+      "status": "completed",
+      "valid_games": 25
+    }
+  ],
+  "runtime_provenance": {
+    "dependency_lock": "backend/requirements-runtime.lock",
+    "dependency_lock_sha256": "81355592cc49afe984368f79e69f4d2a81e1fba20a0c9df85ac6c776d3fb0beb",
+    "dependency_versions": {
+      "annotated-doc": "0.0.7",
+      "annotated-types": "0.8.0",
+      "anyio": "4.16.0",
+      "appdirs": "1.4.4",
+      "attrs": "26.1.0",
+      "beautifulsoup4": "4.14.2",
+      "certifi": "2026.11.20",
+      "cffi": "2.1.1",
+      "charset-normalizer": "3.5.3",
+      "chess": "1.11.2",
+      "click": "8.5.1",
+      "cloudpickle": "3.1.3",
+      "contourpy": "1.4.0",
+      "cramjam": "2.14.0",
+      "cryptography": "50.0.2",
+      "cycler": "0.12.1",
+      "fastapi": "0.165.0",
+      "fastparquet": "2026.11.0",
+      "fonttools": "4.69.1",
+      "fsspec": "2026.9.0",
+      "greenlet": "3.1.1",
+      "h11": "0.16.0",
+      "httpcore": "1.0.9",
+      "httpx": "0.29.0",
+      "idna": "3.20",
+      "iniconfig": "2.3.1",
+      "joblib": "1.6.0",
+      "kiwisolver": "1.5.1",
+      "lxml": "6.2.1",
+      "matplotlib": "3.11.2",
+      "nfl-data-py": "0.3.2",
+      "numpy": "2.4.4",
+      "opentelemetry-api": "1.45.2",
+      "packaging": "26.4",
+      "pandas": "3.1.1",
+      "pillow": "13.0.0",
+      "playwright": "1.48.0",
+      "pluggy": "1.7.0",
+      "psycopg2-binary": "2.9.13",
+      "pyarrow": "26.0.1",
+      "pybaseball": "2.2.7",
+      "pycparser": "3.12",
+      "pydantic": "2.14.4",
+      "pydantic-core": "2.50.5",
+      "pyee": "12.0.0",
+      "pygithub": "2.10.0",
+      "pygments": "2.21.0",
+      "pyjwt": "2.15.1",
+      "pynacl": "1.6.2",
+      "pyparsing": "3.3.3",
+      "pytest": "9.2.0",
+      "python-dateutil": "4.0.0",
+      "python-dotenv": "1.2.4",
+      "pytz": "2026.6",
+      "requests": "2.34.2",
+      "scikit-learn": "1.8.0",
+      "scipy": "1.17.1",
+      "soupsieve": "4.1.3",
+      "sqlalchemy": "2.1.9",
+      "starlette": "1.10.0",
+      "threadpoolctl": "3.8.0",
+      "tqdm": "4.70.1",
+      "typing-extensions": "4.16.0",
+      "typing-inspection": "0.4.5",
+      "tzdata": "2026.6",
+      "urllib3": "2.8.0",
+      "uvicorn": "0.55.0"
+    },
+    "engine_commit": "c214579f6574cfcff0112418157b65aed92b2f86",
+    "input_sha256": {
+      "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/final-snapshots/2026_13_KC_LA/prospective-merged.json": "f1e0a8b8ac9a1b49969a73930debb6169bcf1e2e969101edc28f07993ceb25fa",
+      "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/shared/picks.frozen.db": "e997951b0a8ceb8acc82eef01520797e053da9033527b8f3693af0f7ecdf3939",
+      "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/runner-v17/scripts/nfl_sequence/batch_launch_gate.py": "7449d481885839143625e85799be2ff1bef88fea710bd1e8e8efa71e4120d8ee",
+      "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/runner-v17/scripts/nfl_sequence/run_pregame_model_batch.py": "b32f27d81908fee4ee14a4de46359b129b83f43b779721857daa9e3cd82a4aae",
+      "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/runner-v17/scripts/nfl_sequence/slc_family_runner.py": "a0255337bd210c0962811bf9932d47ea7eb91ba60a70bd791c96e992da68df6c"
+    },
+    "model_commits": {
+      "v1.7": "54329ad8641f98393b38aa94e3cb746dba854ecb"
+    },
+    "python_executable": "/root/envs/lp-py312/bin/python",
+    "python_prefix": "/root/envs/lp-py312",
+    "python_version": "3.12.13"
+  },
+  "smoke": [
+    {
+      "bytes": 1630533,
+      "completion_journal": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/smoke/v1.7/2026_13_KC_LA.batch.jobs.completion.jsonl",
+      "driver_returncode": 0,
+      "game_id": "2026_13_KC_LA",
+      "games": 1,
+      "log": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/smoke/v1.7/2026_13_KC_LA.batch.log",
+      "model": "v1.7",
+      "out": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-run4/v1.7/out/smoke/v1.7/2026_13_KC_LA-seed-300001-300001.json",
+      "report_sha256": "406831de7e51d09bfae63a17f69cb3f76d35db8f78dd6392dbf15b4b27fd9665",
+      "reported_valid_games": 1,
+      "seed_start": 300001,
+      "status": "completed",
+      "valid_games": 1
+    }
+  ],
+  "snapshot_pins": {
+    "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/final-snapshots/2026_13_KC_LA/prospective-merged.json": {
+      "file_sha256": "f1e0a8b8ac9a1b49969a73930debb6169bcf1e2e969101edc28f07993ceb25fa",
+      "snapshot_sha256": "1d99be7a736499ee13c804b9d40bc3324242e95c48cb360fa4ed603e3c5a6267",
+      "streak_file": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/final-snapshots/2026_13_KC_LA/2026_13_KC_LA.streak.json",
+      "streak_file_sha256": "fb6fb4da9c491068a84642f7cd1956114aa8b81aeb8421eb0b498cd87606ca8a"
+    }
+  },
+  "started_at_utc": "2026-12-04T03:26:02Z",
+  "status": "complete"
+}
