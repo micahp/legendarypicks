@@ -63,7 +63,8 @@ def prepare(args):
         participation_snap_counts=(snap_path, snap_hash) if snap_path else None,
         participation_entry_current=entry_current,
         allow_unverified_snapshot=getattr(args, 'allow_unverified_snapshot', False),
-        exact_legal_placement=getattr(args,'exact_legal_placement',False),
+        exact_legal_placement=bool(getattr(args,'exact_legal_placement',False) or getattr(args,'ordinary_exact_placement',False)),
+        ordinary_exact_placement=getattr(args,'ordinary_exact_placement',False),
         research_play_policy=getattr(args,'research_play_policy',False),
     )
     args.score_reference = score_quality.load_context(args.db, snapshot)
@@ -151,8 +152,10 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'ratings_profile_sha256': _sha(execution_args['ratings_path']),
             'legal_placement_mode': 'exact' if execution_args.get('exact_legal_placement') else 'legacy_integer',
             'research_play_policy': execution_args.get('research_play_policy', False),
+            'ordinary_exact_placement': execution_args.get('ordinary_exact_placement', False),
             'gridiron_engine_commit': gridiron_bridge._check_engine(str(args.engine_root),
-                exact_legal_placement=execution_args.get('exact_legal_placement',False)),
+                exact_legal_placement=execution_args.get('exact_legal_placement',False),
+                ordinary_exact_placement=execution_args.get('ordinary_exact_placement',False)),
             'e2_reference_model_inputs': reference.model_inputs,
         },
         'excluded_kickoffs': excluded_kickoffs,
@@ -305,11 +308,15 @@ def main(argv=None):
     parser.add_argument('--exact-legal-placement', action=argparse.BooleanOptionalAction, default=False,
                         help='explicit opt-in to quarantined exact-placement research only; '
                              'ordinary frozen engine is the default')
+    parser.add_argument('--ordinary-exact-placement', action='store_true',
+                        help='isolated ordinary-engine legal-state repair candidate; research only, no new play policy')
     parser.add_argument('--research-play-policy', action='store_true',
                         help='opt into experimental pass breadth, fourth-down and try-selection policies; '
                              'otherwise preserve ordinary coaching decisions with exact legal placement')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.ordinary_exact_placement and (args.exact_legal_placement or args.research_play_policy):
+        parser.error('--ordinary-exact-placement cannot be combined with experimental engine or play policy')
     if args.research_play_policy and not args.exact_legal_placement:
         parser.error('--research-play-policy requires exact legal placement')
     if args.games < 1 or args.seed < 0 or (args.preflight_only and args.games != 1):
