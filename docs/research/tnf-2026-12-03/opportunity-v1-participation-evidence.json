@@ -1,0 +1,314 @@
+{
+  "game_id": "2026_13_KC_LA",
+  "source": "Chiefs.com official game center; player stat lines cross-checked with Siren Sports box score",
+  "source_url": "https://www.chiefs.com/game-day/2026/reg-week13/chiefs-at-rams/",
+  "players": [
+    {
+      "player_id": 14059,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 0,
+        "rec_yds": 0,
+        "rush_yds": 26,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 315,
+        "pass_td": 0,
+        "intc": 2,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 23131,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 3,
+        "rec_yds": 40,
+        "rush_yds": 60,
+        "rec_td": 0,
+        "rush_td": 1,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 11574,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 3,
+        "rec_yds": 32,
+        "rush_yds": -2,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 6088,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 8,
+        "rec_yds": 86,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 24802,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 3,
+        "rec_yds": 55,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 18627,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 4,
+        "rec_yds": 52,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 8451,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 2,
+        "rec_yds": 21,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 438,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 2,
+        "rec_yds": 15,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 12418,
+      "team": "KC",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 3,
+        "rec_yds": 14,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 21030,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 0,
+        "rec_yds": 0,
+        "rush_yds": 12,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 126,
+        "pass_td": 1,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 4775,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 2,
+        "rec_yds": 3,
+        "rush_yds": 107,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 24227,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 1,
+        "rec_yds": 1,
+        "rush_yds": 14,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 20822,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 0,
+        "rec_yds": 0,
+        "rush_yds": 3,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 9964,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 2,
+        "rec_yds": 33,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 16108,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 3,
+        "rec_yds": 33,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 17186,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 4,
+        "rec_yds": 29,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 12725,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 1,
+        "rec_yds": 16,
+        "rush_yds": 0,
+        "rec_td": 1,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    },
+    {
+      "player_id": 881,
+      "team": "LAR",
+      "played": true,
+      "source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "actual_stats": {
+        "rec": 1,
+        "rec_yds": 11,
+        "rush_yds": 0,
+        "rec_td": 0,
+        "rush_td": 0,
+        "pass_yds": 0,
+        "pass_td": 0,
+        "intc": 0,
+        "fum_lost": 0
+      }
+    }
+  ],
+  "scope_note": "Affirmative participation evidence for players with an offensive box-score line. Players without such evidence are intentionally left unknown; no zero/DNP is inferred."
+}

@@ -1,0 +1,857 @@
+{
+  "as_of": "2026-12-02T00:57:47Z",
+  "coverage": {
+    "actual_log_players_not_projected": [
+      725,
+      737,
+      1033,
+      1730,
+      2138,
+      3623,
+      4339,
+      4603,
+      5108,
+      5495,
+      5961,
+      6348,
+      6743,
+      7125,
+      7275,
+      7621,
+      7827,
+      8064,
+      8066,
+      9344,
+      9948,
+      11582,
+      11917,
+      12331,
+      12337,
+      12609,
+      13035,
+      13071,
+      14775,
+      14815,
+      15056,
+      16648,
+      18103,
+      19106,
+      20939,
+      21240,
+      22383,
+      22455,
+      22552,
+      22645,
+      23182,
+      24275,
+      24975
+    ],
+    "did_not_play": 0,
+    "missing_actual_scoring": 22,
+    "played": 19,
+    "projected_players": 44,
+    "unknown_participation": 25,
+    "verified_participants_not_projected": []
+  },
+  "game_id": "2026_13_KC_LA",
+  "grading_provenance": {
+    "database": "/root/legendarypicks/backend/data/picks.dev.db",
+    "database_access": "read-only SQLite URI mode",
+    "implementation_branch": "fix/tnf-participation-grading-2026-12-04",
+    "implementation_commit": "cae99b43",
+    "implementation_file": "backend/grade_nfl_opportunity_fantasy.py",
+    "original_grade_preserved": "opportunity-v1-grade.json",
+    "participation_evidence": "opportunity-v1-participation-evidence.json"
+  },
+  "model_version": "opportunity-fantasy-v1",
+  "players": [
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 187,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 2.5,
+        "ppr": 3.5,
+        "standard": 1.5
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 438,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 2.522054981025025,
+        "ppr": 3.0648846619948773,
+        "standard": 1.979225300055173
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 441,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "evidence_source": null,
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 778,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 1.3429383521619254,
+        "ppr": 1.63029815040909,
+        "standard": 1.0555785539147604
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 1.6,
+        "ppr": 2.1,
+        "standard": 1.1
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 881,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 3.9145647137528354,
+        "ppr": 4.7239207898901805,
+        "standard": 3.105208637615491
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 1718,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "evidence_source": null,
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 2573,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 1.274915698820306,
+        "ppr": 1.5954285583350423,
+        "standard": 0.9544028393055697
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 3481,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 3482,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 4615,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 12.0,
+        "ppr": 13.0,
+        "standard": 11.0
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 4775,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 11.963554551610075,
+        "ppr": 12.846599458480858,
+        "standard": 11.080509644739294
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "evidence_source": null,
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 5214,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 5.208394836131282,
+        "ppr": 6.351233272666337,
+        "standard": 4.065556399596226
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 12.6,
+        "ppr": 16.6,
+        "standard": 8.6
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 6088,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 5.436092498097284,
+        "ppr": 6.746906189880737,
+        "standard": 4.12527880631383
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 7010,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 7058,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 3.1,
+        "ppr": 4.1,
+        "standard": 2.1
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 8451,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 2.715483119253433,
+        "ppr": 3.429717266673548,
+        "standard": 2.001248971833318
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 8804,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 4.3,
+        "ppr": 5.3,
+        "standard": 3.3
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 0.682,
+      "participation": "played",
+      "player_id": 9964,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 4.118570945401807,
+        "ppr": 5.146341449158723,
+        "standard": 3.0908004416448915
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 10235,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 4.5,
+        "ppr": 6.0,
+        "standard": 3.0
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 11574,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 7.267770441792492,
+        "ppr": 8.16510525147201,
+        "standard": 6.370435632112973
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 2.9,
+        "ppr": 4.4,
+        "standard": 1.4
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 12418,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 6.561469322186413,
+        "ppr": 8.114040295095839,
+        "standard": 5.00889834927699
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 8.1,
+        "ppr": 8.6,
+        "standard": 7.6
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 12725,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 4.861444337753148,
+        "ppr": 6.073427380200905,
+        "standard": 3.649461295305391
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 11.2,
+        "ppr": 11.2,
+        "standard": 11.2
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 14059,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 16.1657243830956,
+        "ppr": 16.168040032526637,
+        "standard": 16.16340873366456
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 4.8,
+        "ppr": 6.3,
+        "standard": 3.3
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 16108,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 5.0908419733019095,
+        "ppr": 6.187849895738825,
+        "standard": 3.9938340508649945
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 16247,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 16638,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 16978,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 1.7090982562033006,
+        "ppr": 1.8375436190305299,
+        "standard": 1.5806528933760713
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 4.9,
+        "ppr": 6.9,
+        "standard": 2.9
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 17186,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 5.566944696022229,
+        "ppr": 6.948260427528663,
+        "standard": 4.185628964515794
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "evidence_source": null,
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 17975,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 3.4543860696778697,
+        "ppr": 4.210001195156376,
+        "standard": 2.698770944199364
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 7.2,
+        "ppr": 9.2,
+        "standard": 5.2
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 18627,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 7.269092067018636,
+        "ppr": 8.969057536526591,
+        "standard": 5.56912659751068
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 18805,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 2.1325542756878093,
+        "ppr": 2.1828850773136663,
+        "standard": 2.0822234740619523
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.682,
+      "participation": "unknown_participation",
+      "player_id": 19264,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 1.1925966906434047,
+        "ppr": 1.462798798882775,
+        "standard": 0.9223945824040342
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 20307,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 20523,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 0.3,
+        "ppr": 0.3,
+        "standard": 0.3
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 20822,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 2.4411121130105755,
+        "ppr": 2.9293788482861545,
+        "standard": 1.9528453777349963
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 10.24,
+        "ppr": 10.24,
+        "standard": 10.24
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 21030,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 17.96633415800121,
+        "ppr": 17.96633415800121,
+        "standard": 17.96633415800121
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 1.0,
+      "participation": "unknown_participation",
+      "player_id": 21304,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 1.697574003620133,
+        "ppr": 2.116746265000846,
+        "standard": 1.2784017422394203
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 22241,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 22833,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 17.5,
+        "ppr": 19.0,
+        "standard": 16.0
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 23131,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 12.689197910443584,
+        "ppr": 13.861402056392969,
+        "standard": 11.5169937644942
+      },
+      "team": "KC"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 23895,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": null,
+      "evidence_source": null,
+      "has_stat_log": false,
+      "p_available": 0.0,
+      "participation": "unknown_participation",
+      "player_id": 23950,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 0.0,
+        "ppr": 0.0,
+        "standard": 0.0
+      },
+      "team": "KC"
+    },
+    {
+      "actual": {
+        "half_ppr": 2.0,
+        "ppr": 2.5,
+        "standard": 1.5
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 0.682,
+      "participation": "played",
+      "player_id": 24227,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 9.294602893935942,
+        "ppr": 10.51139986876206,
+        "standard": 8.077805919109823
+      },
+      "team": "LAR"
+    },
+    {
+      "actual": {
+        "half_ppr": 7.0,
+        "ppr": 8.5,
+        "standard": 5.5
+      },
+      "evidence_source": "Chiefs.com final game center and postgame player box score; detailed player lines cross-checked with Siren Sports",
+      "has_stat_log": true,
+      "p_available": 1.0,
+      "participation": "played",
+      "player_id": 24802,
+      "positive_snap_count": null,
+      "projected": {
+        "half_ppr": 4.7757247448510185,
+        "ppr": 5.912719849864494,
+        "standard": 3.638729639837543
+      },
+      "team": "KC"
+    }
+  ],
+  "run_id": "opfv1-2026-w13-20261202T013523+0000-9eacc7ec",
+  "scoring_basis": "Opportunity V1 native scoring; no two-point or return scoring",
+  "scoring_formats": {
+    "half_ppr": {
+      "availability_conditional_played": {
+        "bias": 1.3338532194187553,
+        "mae": 3.213695623417856,
+        "n": 19
+      },
+      "unconditional": {
+        "bias": 1.0046828782465524,
+        "mae": 2.903623077466516,
+        "n": 19
+      }
+    },
+    "ppr": {
+      "availability_conditional_played": {
+        "bias": 1.246181176500493,
+        "mae": 3.5311744085264087,
+        "n": 19
+      },
+      "unconditional": {
+        "bias": 0.8619272994285062,
+        "mae": 3.163095115753503,
+        "n": 19
+      }
+    },
+    "standard": {
+      "availability_conditional_played": {
+        "bias": 1.4215252623370176,
+        "mae": 2.986608159412356,
+        "n": 19
+      },
+      "unconditional": {
+        "bias": 1.147438457064599,
+        "mae": 2.7345423602825805,
+        "n": 19
+      }
+    }
+  }
+}
