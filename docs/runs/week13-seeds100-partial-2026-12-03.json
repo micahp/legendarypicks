@@ -6819,7 +6819,7 @@
       ]
     }
   },
-  "report_updated_utc": "2026-12-04T02:19:23Z",
+  "report_updated_utc": "2026-12-04T02:45:00Z",
   "batch_run": {
     "status": "completed_with_failures",
     "log": "/root/seeds100-w13/run.log",
@@ -7051,8 +7051,41 @@
     "miami_blocker": "v1_complete_roster_unresolved_role:PK",
     "miami_issue_class": "eligibility policy; projected elevation versus confirmed eligibility",
     "proposed_policy": {
-      "provisional_forecast": "allow only explicitly projected PK elevation and retain projection provenance/uncertainty",
-      "final_forecast": "require confirmed game-specific eligibility"
+      "status": "implemented_and_smoke_verified",
+      "provisional_forecast": "allows only explicitly projected sole practice-squad PK elevation and retains projection provenance/uncertainty",
+      "final_forecast": "requires confirmed game-specific eligibility"
+    },
+    "provisional_policy": {
+      "passed": 14,
+      "total": 14,
+      "percentage": 100.0,
+      "scope": "13 previously passing strict-policy matchups plus the separate one-seed Miami provisional-policy reproduction",
+      "miami": {
+        "game": "2026_13_MIA_DEN",
+        "seed": 300001,
+        "accepted": true,
+        "status": "complete_regulation",
+        "valid_full_game": true,
+        "legal_game_complete": true,
+        "output": "/root/runs/week-13/miami-eligibility-policy-r4/provisional-seed300001.json",
+        "preflight": "ready_for_smoke",
+        "preflight_output": "/root/runs/week-13/miami-eligibility-policy-r4/provisional-preflight.log",
+        "eligibility_policy": "PROVISIONAL",
+        "projected_role": {
+          "role": "PK",
+          "gsis_id": "00-0034161",
+          "name": "Daniel Carlson",
+          "basis": "sole_practice_squad_candidate",
+          "uncertainty": "practice_squad_elevation_not_confirmed"
+        },
+        "ratings_profile": "/root/runs/week-13/miami-eligibility-policy-r4/ratings/2026_13_MIA_DEN.json",
+        "existing_profiles_preserved": 103,
+        "only_added_profile": "00-0034161",
+        "current_week_roster_evidence": "not_published_or_unavailable_at_cutoff"
+      },
+      "final_policy": "Miami remains blocked until game-specific elevation is confirmed",
+      "implementation_commit": "a5006df",
+      "run_count": "one-seed reproduction only; no 100-seed Miami batch"
     }
   }
 }
