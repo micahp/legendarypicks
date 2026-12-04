@@ -167,6 +167,21 @@ def resolve(snapshot):
         for gsis, flags in _obsolete_flags(roster, report, as_of, status).items():
             if gsis in rows:
                 rows[gsis]['extra_flags'] = flags
+        # Game-unbound INACTIVE news is an unknown current designation,
+        # not evidence of either injury clearance or a current exclusion.
+        from scripts import nfl_team_codes
+        for fact in report.get('unscoped_inactives', []):
+            if nfl_team_codes.to_db(fact['team']) != nfl_team_codes.to_db(roster['team']):
+                continue
+            if (fact.get('rotowire_status') != 'INACTIVE'
+                    or fact.get('reason') != 'inactive_not_in_next_game_window'
+                    or _utc(fact['published_utc']) > _utc(as_of)):
+                raise ValueError('invalid unscoped inactive evidence')
+            gsis = fact['gsis_id']
+            if gsis in rows and gsis not in status:
+                rows[gsis]['injury'] = 'MISSING'
+                flags = rows[gsis].setdefault('extra_flags', [])
+                flags.append('unscoped_inactive_no_current_report')
         inactives = [g for g, m in members.items() if m['status'] == 'INA']
         news_events = roster.get('membership_events', [])
         if not isinstance(news_events, list):
