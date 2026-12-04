@@ -6819,7 +6819,7 @@
       ]
     }
   },
-  "report_updated_utc": "2026-12-04T02:11:32Z",
+  "report_updated_utc": "2026-12-04T02:19:23Z",
   "batch_run": {
     "status": "completed_with_failures",
     "log": "/root/seeds100-w13/run.log",
@@ -6899,7 +6899,13 @@
     "remaining_output_dir": "/root/runs/week-13/smoke-identity-repair-remaining",
     "result_counts": {
       "ok": 12,
-      "failed_rc1": 1
+      "failed_rc1": 1,
+      "repaired_runner_total": 13,
+      "combined_with_original_kc_la": {
+        "ok": 13,
+        "blocked": 1,
+        "total": 14
+      }
     },
     "results": [
       {
@@ -7010,6 +7016,43 @@
     "known_blocker": {
       "game": "2026_13_MIA_DEN",
       "error": "ValueError: v1_complete_roster_unresolved_role:PK"
+    },
+    "original_kc_la": {
+      "status": "ok",
+      "accepted": true,
+      "seed": 300001,
+      "output": "/root/runs/week-13/v1-complete-official-2026-12-02/out/v1-smoke-seed300001.json",
+      "summary": {
+        "status": "complete_regulation",
+        "valid_full_game": true
+      }
+    }
+  },
+  "week13_targeted_smoke_status": {
+    "final_policy": {
+      "passed": 13,
+      "total": 14,
+      "percentage": 92.9,
+      "blocked": [
+        "2026_13_MIA_DEN"
+      ],
+      "kc_la_original_run": {
+        "accepted": true,
+        "seed": 300001,
+        "output": "/root/runs/week-13/v1-complete-official-2026-12-02/out/v1-smoke-seed300001.json",
+        "evidence": "accepted=true; complete_regulation; valid_full_game=true"
+      }
+    },
+    "repaired_runner_games": {
+      "passed": 12,
+      "blocked": 1,
+      "total": 13
+    },
+    "miami_blocker": "v1_complete_roster_unresolved_role:PK",
+    "miami_issue_class": "eligibility policy; projected elevation versus confirmed eligibility",
+    "proposed_policy": {
+      "provisional_forecast": "allow only explicitly projected PK elevation and retain projection provenance/uncertainty",
+      "final_forecast": "require confirmed game-specific eligibility"
     }
   }
 }
