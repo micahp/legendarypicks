@@ -7,6 +7,7 @@ to weeks before the frozen game's week.
 """
 import argparse
 import csv
+import gzip
 from datetime import date, datetime
 import hashlib
 import importlib.util
@@ -46,6 +47,13 @@ def latest_weekly(rows, season, week):
         elif w == int(old[0]["week"]):
             old.append(row)
     return out
+
+
+def open_csv(path):
+    path = Path(path)
+    if path.suffix == '.gz':
+        return gzip.open(path, mode='rt', newline='')
+    return open(path, newline='')
 
 
 def index_register(rows):
@@ -239,7 +247,7 @@ def build(snapshot_path, raw_dir, output_path, weekly_roster_path=None, *,
         identities = list(reader)
         fieldnames = reader.fieldnames
     by_gsis, duplicates = index_register(identities)
-    with open(inputs["roster_weekly_%d.csv" % season], newline="") as source:
+    with open_csv(inputs["roster_weekly_%d.csv" % season]) as source:
         weekly_by_gsis = latest_weekly(csv.DictReader(source), season, game_week)
     allowed = {}
     for side in ("home", "away"):

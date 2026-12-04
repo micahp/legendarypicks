@@ -14,7 +14,7 @@ RAW = '/root/runs/week-12/automated-slc-2026-11-29/final-batch-r3/v1-complete-in
 RATINGS_TOOL = Path(__file__).resolve().with_name('ratings_from_frozen_roster.py')
 RATINGS_ENGINE = Path('/root/runs/week-12/automated-slc-2026-11-29/final-batch-r3/v1-complete-inputs/ratings-tool/ratings.py')
 PY = '/root/envs/lp-py312/bin/python'
-BRANCH = Path('/root/lp-v1-complete-runtime')
+BRANCH = Path(__file__).resolve().parents[2]
 I = Path('/root/runs/week-12/v1-complete/inputs')
 PB = Path('/root/runs/week-12/v1-complete-targeted-replay-2026-11-30/inputs')
 OUT = W13 / 'v1-complete-smoke-a535995'
@@ -34,7 +34,10 @@ def eligible(snap):
             if p.get('official_eligible') is True and p.get('gsis_id')]
 
 
-def run_game(game, *, output_dir, snapshots=SNAPS, ratings_engine=RATINGS_ENGINE, preflight_only=False):
+def run_game(game, *, output_dir, snapshots=SNAPS, ratings_engine=RATINGS_ENGINE,
+             prior_dir=PRIOR, raw_dir=Path(RAW), runtime_root=BRANCH,
+             week12_inputs=I, playbook_inputs=PB, engine_root=Path('/root/gridiron-physics'),
+             weekly_roster=None, db_path=None, preflight_only=False):
     snap_path = snapshots / f'{game}.json'
     snap = json.loads(snap_path.read_text())
     s = snap.get('pregame_snapshot', snap)
@@ -44,7 +47,7 @@ def run_game(game, *, output_dir, snapshots=SNAPS, ratings_engine=RATINGS_ENGINE
     gen_path = output_dir / 'ratings-gen' / f'{game}.json'
     gen_path.parent.mkdir(parents=True, exist_ok=True)
     prior, prior_evidence = {}, {}
-    for f in sorted(PRIOR.glob('ratings-*.json')):
+    for f in sorted(prior_dir.glob('ratings-*.json')):
         payload = json.loads(f.read_text())
         meta = payload.get('meta') or {}
         if (meta.get('season') not in (None, season)
@@ -59,8 +62,10 @@ def run_game(game, *, output_dir, snapshots=SNAPS, ratings_engine=RATINGS_ENGINE
                 prior_evidence[v['gsis']] = source
     need = [g for g in dict.fromkeys(eligible(snap)) if g not in prior]
     if need:
-        cmd = [PY, str(RATINGS_TOOL), '--snapshot', str(snap_path), '--raw-dir', RAW,
+        cmd = [PY, str(RATINGS_TOOL), '--snapshot', str(snap_path), '--raw-dir', str(raw_dir),
                '--ratings-engine', str(ratings_engine), '--output', str(gen_path)]
+        if weekly_roster is not None:
+            cmd.extend(['--weekly-roster', str(weekly_roster)])
         for gsis in need:
             cmd.extend(['--only-gsis', gsis])
         gen_log = gen_path.with_suffix('.tool.log')
@@ -97,19 +102,23 @@ def run_game(game, *, output_dir, snapshots=SNAPS, ratings_engine=RATINGS_ENGINE
     rating_path.parent.mkdir(parents=True, exist_ok=True)
     with rating_path.open('x') as target:
         target.write(json.dumps({'meta': meta, 'players': players}, indent=1, sort_keys=True) + '\n')
-    PF, SC = sha(I / 'participation-field-v4.json'), sha(I / 'participation-snap-counts-2026-preweek12.json')
+    PF = sha(week12_inputs / 'participation-field-v4.json')
+    SC = sha(week12_inputs / 'participation-snap-counts-2026-preweek12.json')
     out = output_dir / f'{game}.json'
     log = output_dir / f'{game}.log'
     cmd = [PY, 'scripts/nfl_sequence/simulate_autonomous_gridiron.py', '--snapshot', str(snap_path), '--game-id', game,
-           '--participation-field', str(I / 'participation-field-v4.json'), '--participation-sha256', PF,
-           '--participation-snap-counts', str(I / 'participation-snap-counts-2026-preweek12.json'),
-           '--participation-snap-counts-sha256', SC, '--playbook-dir', str(PB / 'playbooks'),
-           '--playbook-manifest', str(PB / 'playbook-manifest.json'), '--engine-root', '/root/gridiron-physics',
+           '--participation-field', str(week12_inputs / 'participation-field-v4.json'), '--participation-sha256', PF,
+           '--participation-snap-counts', str(week12_inputs / 'participation-snap-counts-2026-preweek12.json'),
+           '--participation-snap-counts-sha256', SC, '--playbook-dir', str(playbook_inputs / 'playbooks'),
+           '--playbook-manifest', str(playbook_inputs / 'playbook-manifest.json'),
+           '--engine-root', str(engine_root),
            '--rating-profile', str(rating_path), '--seed', '300001', '--games', '1', '--output', str(out)]
+    if db_path is not None:
+        cmd.extend(['--db', str(db_path)])
     if preflight_only:
         cmd.append('--preflight-only')
     with log.open('x') as fh:
-        rc = subprocess.run(cmd, cwd=BRANCH, stdout=fh, stderr=subprocess.STDOUT, timeout=1800).returncode
+        rc = subprocess.run(cmd, cwd=runtime_root, stdout=fh, stderr=subprocess.STDOUT, timeout=1800).returncode
     result = json.loads(out.read_text()) if out.exists() else {}
     ok = rc == 0 and (result.get('status') == 'ready_for_smoke' if preflight_only
                       else result.get('accepted') is True)
@@ -123,6 +132,14 @@ def main(argv=None):
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--snapshot-dir', type=Path, default=SNAPS)
     parser.add_argument('--ratings-engine', type=Path, default=RATINGS_ENGINE)
+    parser.add_argument('--prior-dir', type=Path, default=PRIOR)
+    parser.add_argument('--raw-dir', type=Path, default=Path(RAW))
+    parser.add_argument('--runtime-root', type=Path, default=BRANCH)
+    parser.add_argument('--week12-inputs-dir', type=Path, default=I)
+    parser.add_argument('--playbook-inputs-dir', type=Path, default=PB)
+    parser.add_argument('--engine-root', type=Path, default=Path('/root/gridiron-physics'))
+    parser.add_argument('--weekly-roster', type=Path)
+    parser.add_argument('--db', type=Path)
     parser.add_argument('--preflight-only', action='store_true')
     args = parser.parse_args(argv)
     args.output_dir.mkdir(parents=True, exist_ok=False)
@@ -131,7 +148,11 @@ def main(argv=None):
         t0 = time.time()
         try:
             result = run_game(game, output_dir=args.output_dir, snapshots=args.snapshot_dir,
-                              ratings_engine=args.ratings_engine, preflight_only=args.preflight_only)
+                              ratings_engine=args.ratings_engine, prior_dir=args.prior_dir,
+                              raw_dir=args.raw_dir, runtime_root=args.runtime_root,
+                              week12_inputs=args.week12_inputs_dir,
+                              playbook_inputs=args.playbook_inputs_dir, engine_root=args.engine_root,
+                              weekly_roster=args.weekly_roster, db_path=args.db, preflight_only=args.preflight_only)
         except Exception as exc:
             result = {'game': game, 'status': 'blocked', 'error': f'{type(exc).__name__}: {exc}'}
         result['seconds'] = round(time.time() - t0)
