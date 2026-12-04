@@ -14,7 +14,7 @@ The final was KC 17, LAR 10. Per-model outcome and player-stat grades are in [kc
 
 These are one-game retrospective grades, not evidence of model accuracy across games. The inputs were frozen before kickoff, but the grading and run completion happened after kickoff.
 
-Opportunity V1 could not be graded from the saved Week 13 artifacts: the available `opportunity-slate` file is the pregame roster/input capture, and its integration evidence records API checks, not the player-level projection output. I did not substitute a different projection or infer missing values. The TNF history also includes existing grades for [IND–HOU (Nov. 19)](../../tnf-batch-ind-hou-2026-11-19/grades.json) and [GB–LAR (Nov. 26)](../../week12-gb-la-grades-2026-11-26/grades.json), including player props; those were not recomputed here.
+Opportunity V1 is now graded from the `nfl_fantasy_projections` rows in the development database, using run `opfv1-2026-w13-20261202T013523+0000-9eacc7ec`, as-of 2026-12-02T00:57:47Z. Among 18 players with postgame offensive stat lines matched by player and team, fantasy-point MAE was 2.661 standard, 2.776 half-PPR, and 2.986 PPR; projection bias (projection minus actual) was +0.985, +0.771, and +0.557 points respectively. Player level results and actual scoring are in [opportunity-v1-grade.json](opportunity-v1-grade.json). Players absent from the box score were not assigned zero. These one-game numbers are descriptive, not a slate-wide accuracy claim. The TNF history also includes existing grades for [IND–HOU (Nov. 19)](../../tnf-batch-ind-hou-2026-11-19/grades.json) and [GB–LAR (Nov. 26)](../../week12-gb-la-grades-2026-11-26/grades.json), including player props; those were not recomputed here.
 
 ## Provenance and acceptance
 
