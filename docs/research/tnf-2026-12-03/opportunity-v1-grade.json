@@ -1326,5 +1326,52 @@
     "Only players with recorded offensive stat lines were scored; no line was synthesized for players absent from the game box score.",
     "This is one-game retrospective grading, not model validation across a slate.",
     "The frozen projection run was generated before kickoff; actual stat matching used published postgame box score data."
-  ]
+  ],
+  "participation_coverage": {
+    "opportunity_run_id": "opfv1-2026-w13-20261202T013523+0000-9eacc7ec",
+    "unique_projected_players_in_game": 44,
+    "pregame_availability_counts": {
+      "available": 27,
+      "questionable": 3,
+      "out": 14
+    },
+    "players_with_offensive_boxscore_stat_lines": 18,
+    "eligible_players_without_offensive_boxscore_line": 12,
+    "eligible_players_without_offensive_boxscore_line_status": "participation unknown: the dev and production databases have no Week 13 snap counts or player-game availability rows; these 12 are not scored as zero or excluded as DNP",
+    "scored_player_names": [
+      "Blake Corum",
+      "Colby Parkinson",
+      "Cyrus Allen",
+      "Emmett Johnson",
+      "Josh Downs",
+      "Kenneth Walker III",
+      "Konata Mumpfield",
+      "Kyren Williams",
+      "Matthew Stafford",
+      "Max Klare",
+      "Noah Gray",
+      "Patrick Mahomes",
+      "Rashee Rice",
+      "Travis Kelce",
+      "Tutu Atwell",
+      "Tyler Higbee",
+      "Xavier Smith",
+      "Xavier Worthy"
+    ],
+    "unresolved_names": [
+      "Andrew Armstrong",
+      "Stetson Bennett IV",
+      "Jake Briningstool",
+      "CJ Daniels",
+      "Justin Fields",
+      "Garrett Nussmeier",
+      "Jaydn Ott",
+      "Brennan Presley",
+      "Ronnie Rivers",
+      "Jalen Royals",
+      "Ty Simpson",
+      "Jack Stoll"
+    ],
+    "grading_rule": "Score actual zero only for a player confirmed to have participated; exclude confirmed DNP; leave participation unknown unscored."
+  }
 }
