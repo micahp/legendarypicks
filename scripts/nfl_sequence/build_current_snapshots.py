@@ -47,6 +47,7 @@ import espn_roster  # noqa: E402
 import transaction_replay  # noqa: E402
 import official_transaction_replay  # noqa: E402
 import official_current_roster  # noqa: E402
+import official_weekly_injury_report  # noqa: E402
 from roster_event_sources import attach_observed_elevations  # noqa: E402
 from scripts import nfl_team_codes  # noqa: E402
 
@@ -563,6 +564,9 @@ def main(argv=None):
     memory_marker('current_depth', started)
     injury, unmatched = oracle.rotowire_injury_report(args.db, now)
     newest_news = max(p['published_utc'] for p in injury['players'])
+    official_injury = official_weekly_injury_report.fetch(
+        args.season, args.week, now, sources / f'nfl-week-{args.week}-injury-report-{args.season}.html')
+    injury['source_available_utc'] = official_injury['available_utc']
     memory_marker('injury_report', started)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
@@ -611,6 +615,7 @@ def main(argv=None):
                 else:
                     attach_espn_membership(snap, captures, cutoff)
                 attach_observed_elevations(snap, args.db, pregame_snapshot.parse_as_of(cutoff))
+                official_weekly_injury_report.apply(snap, official_injury)
             except ValueError as exc:
                 refused.append(f'{game_id}: {exc}')
                 continue
@@ -655,7 +660,8 @@ def main(argv=None):
                             **membership_sources,
                             'injury_news': {'table': 'nfl_player_news_updates', 'newest_published_utc': newest_news,
                                             'players_listed': injury['listed'], 'obsolete_dropped': len(injury['obsolete']),
-                                            'unmatched': len(unmatched)}},
+                                            'unmatched': len(unmatched)},
+                            'official_weekly_injury_report': official_injury},
                 'max_depth_chart_age_hours': pregame_snapshot.MAX_DEPTH_CHART_AGE.total_seconds() / 3600,
                 'runtime_readiness': BUILD_RUNTIME_READINESS, 'games': []}
     for game_id, snap in built:
