@@ -10,8 +10,9 @@ Scoring basis: PPR minus turnovers, because Marcel-lite does not project INT or 
 Error = projected - actual. Projections are conditional on playing: the frozen outputs are
 availability-weighted, so they are divided by p_available. ESPN values are used as stored.
 
-A projected player with no log row in the target week is treated as not played and left out of every
-error figure. Coverage is reported.
+Historical mode is restricted to observed stat-log rows; missing rows have unknown participation.
+Saved-run mode uses canonical IDs, positive snap evidence and explicit verified zero/nonparticipation facts.
+Neither mode treats a missing log as proof of nonparticipation.
 
 Usage:
   python3 grade_nfl_opportunity_fantasy.py --db <picks.db> --runs <dir with run json> --out grades.json \
@@ -122,16 +123,208 @@ def spearman(xs, ys):
     return round(cov / (vx * vy), 3) if vx and vy else None
 
 
+
+# Saved-run grading uses the published, availability-weighted forecasts, not
+# the conditional historical baseline comparison above. Do not impute absence.
+SAVED_FORMATS = {"standard": 0.0, "half_ppr": 0.5, "ppr": 1.0}
+
+
+def saved_run_grade(con, run_id, game_id, evidence=None):
+    """Read-only grade of one immutable saved run, keyed by canonical player ID.
+
+    Evidence is an optional JSON object with game_id and players (list).
+    Each row has player_id, team, played (boolean), source (nonempty string),
+    and optionally actual_stats (all model scoring fields) or
+    verified_zero_scoring (true). The latter requires affirmative source
+    evidence, not merely a missing offensive box-score row.
+    Snap counts establish participation, not by themselves zero production.
+    """
+    from nfl_fantasy_projection_baseline import fantasy
+    run = con.execute(
+        "SELECT season,week,as_of,model_version FROM nfl_fantasy_projection_runs "
+        "WHERE run_id=? AND league='nfl'", (run_id,)).fetchone()
+    if not run or run[3] != "opportunity-fantasy-v1":
+        raise ValueError("unknown Opportunity V1 run")
+    season, week, as_of, version = run
+    if not game_id.startswith(f"{season}_{week:02d}_"):
+        raise ValueError("game outside saved run")
+    rows = con.execute(
+        "SELECT player_id,team,scoring_format,fantasy_points,p_available "
+        "FROM nfl_fantasy_projections WHERE run_id=? AND game_id=? "
+        "AND league='nfl' AND season=? AND week=?",
+        (run_id, game_id, season, week)).fetchall()
+    if not rows:
+        raise ValueError("no saved forecasts for game")
+    forecasts = {}
+    for pid, team, fmt, points, pa in rows:
+        if fmt not in SAVED_FORMATS:
+            raise ValueError("unknown scoring format")
+        if not isinstance(pa, (float, int)) or not 0 <= pa <= 1:
+            raise ValueError(f"invalid availability {pid}")
+        entry = forecasts.setdefault(pid, {"team": team, "p_available": pa, "points": {}})
+        if entry["team"] != team or entry["p_available"] != pa or fmt in entry["points"]:
+            raise ValueError(f"conflicting saved forecast {pid}")
+        if points is not None and not math.isfinite(points):
+            raise ValueError(f"nonfinite forecast {pid}")
+        entry["points"][fmt] = points
+    if any(set(x["points"]) != set(SAVED_FORMATS) for x in forecasts.values()):
+        raise ValueError("incomplete scoring formats")
+    actual = {}
+    for pid, team, raw in con.execute(
+        "SELECT player_id,team,stats FROM player_game_logs WHERE league='nfl' "
+        "AND season=? AND game_id=? AND source='nflverse_weekly'", (season, game_id)):
+        if pid in actual:
+            raise ValueError(f"duplicate actual log {pid}")
+        actual[pid] = (team, json.loads(raw))
+    snaps = {}
+    has_snaps = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                            "AND name='nfl_snap_counts'").fetchone()
+    if has_snaps:
+        for pid, team, off, defense, st in con.execute(
+                "SELECT player_id,team,off_snaps,def_snaps,st_snaps "
+                "FROM nfl_snap_counts WHERE season=? AND week=?", (season, week)):
+            if pid not in forecasts:
+                continue
+            if pid in snaps or team != forecasts[pid]["team"]:
+                raise ValueError(f"conflicting snap identity {pid}")
+            vals = (off, defense, st)
+            if any(x is not None and (not isinstance(x, int) or x < 0) for x in vals):
+                raise ValueError(f"invalid snap count {pid}")
+            snaps[pid] = any(x is not None and x > 0 for x in vals)
+
+    explicit = {}
+    if evidence is not None:
+        if evidence.get("game_id") != game_id or not isinstance(evidence.get("players"), list):
+            raise ValueError("participation evidence game mismatch")
+        for row in evidence["players"]:
+            pid = row["player_id"]
+            if (not isinstance(pid, int) or isinstance(pid, bool) or pid in explicit
+                    or not isinstance(row.get("played"), bool)
+                    or not isinstance(row.get("source"), str) or not row["source"].strip()
+                    or not isinstance(row.get("team"), str)):
+                raise ValueError(f"invalid participation evidence {pid}")
+            explicit[pid] = row
+    fields = ("rec", "rec_yds", "rush_yds", "rec_td", "rush_td",
+              "pass_yds", "pass_td", "intc", "fum_lost")
+
+    def score_stats(stats, *, sparse=False):
+        stats = dict(stats)
+        if sparse:
+            # Only structurally inactive blocks can be filled. An active block
+            # with missing scoring fields is not a measured zero.
+            for opportunity, keys in (
+                ("att", ("pass_yds", "pass_td", "intc")),
+                ("carries", ("rush_yds", "rush_td")),
+                ("targets", ("rec", "rec_yds", "rec_td"))):
+                if opportunity == "att" and opportunity not in stats:
+                    inactive = not any(k in stats for k in keys) and not stats.get("dropbacks")
+                else:
+                    inactive = stats.get(opportunity) == 0 and not any(k in stats for k in keys)
+                if inactive:
+                    stats.update(dict.fromkeys(keys, 0))
+        if any(not isinstance(stats.get(k), (int, float)) or isinstance(stats[k], bool)
+               or not math.isfinite(stats[k]) for k in fields):
+            return None
+        return {fmt: fantasy(stats, weight) for fmt, weight in SAVED_FORMATS.items()}
+
+    output = []
+    for pid, entry in sorted(forecasts.items()):
+        row = explicit.get(pid)
+        log = actual.get(pid)
+        if (row and row["team"] != entry["team"]) or (log and log[0] != entry["team"]):
+            raise ValueError(f"team mismatch {pid}")
+        stats = log[1] if log else None
+        has_activity = bool(stats and any(stats.get(k) for k in
+                            ("att", "carries", "targets", "rec", "rec_yds",
+                             "rush_yds", "pass_yds", "rec_td", "rush_td", "pass_td",
+                             "intc", "fum_lost", "dropbacks")))
+        positive = snaps.get(pid, False) or has_activity
+        if row and not row["played"] and positive:
+            raise ValueError(f"nonparticipation contradicts actual activity {pid}")
+        played = row["played"] if row else (True if positive else None)
+        observed = score_stats(stats, sparse=True) if stats is not None else None
+        if row and "actual_stats" in row:
+            supplied = score_stats(row["actual_stats"])
+            if supplied is None:
+                raise ValueError(f"incomplete explicit scoring evidence {pid}")
+            if observed is not None and any(abs(observed[k]-supplied[k]) > 1e-8 for k in SAVED_FORMATS):
+                raise ValueError(f"actual scoring conflict {pid}")
+            observed = supplied
+        if row and (not played or row.get("verified_zero_scoring") is True):
+            if observed is not None and any(abs(x) > 1e-8 for x in observed.values()):
+                raise ValueError(f"zero evidence contradicts scoring {pid}")
+            observed = dict.fromkeys(SAVED_FORMATS, 0.0)
+        status = ("unknown_participation" if played is None else
+                  "played" if played else "did_not_play")
+        output.append({"player_id": pid, "team": entry["team"], "participation": status,
+                       "has_stat_log": log is not None, "positive_snap_count": snaps.get(pid),
+                       "evidence_source": row["source"] if row else None,
+                       "p_available": entry["p_available"],
+                       "projected": entry["points"], "actual": observed})
+
+    def metrics(values):
+        if not values:
+            return {"n": 0, "mae": None, "bias": None}
+        return {"n": len(values), "mae": sum(abs(v) for v in values)/len(values),
+                "bias": sum(values)/len(values)}
+
+    grades = {}
+    for fmt in SAVED_FORMATS:
+        eligible = [p for p in output if p["participation"] != "unknown_participation"
+                    and p["actual"] is not None and p["projected"][fmt] is not None]
+        conditional = [p for p in eligible if p["participation"] == "played"
+                       and p["p_available"] > 0]
+        grades[fmt] = {
+            "unconditional": metrics([p["projected"][fmt]-p["actual"][fmt] for p in eligible]),
+            # Conditional on availability, not on receiving offensive snaps.
+            "availability_conditional_played": metrics([
+                p["projected"][fmt]/p["p_available"]-p["actual"][fmt] for p in conditional]),
+        }
+    return {"run_id": run_id, "game_id": game_id, "as_of": as_of, "model_version": version,
+            "scoring_basis": "Opportunity V1 native scoring; no two-point or return scoring",
+            "coverage": {"projected_players": len(output),
+                         "played": sum(p["participation"] == "played" for p in output),
+                         "did_not_play": sum(p["participation"] == "did_not_play" for p in output),
+                         "unknown_participation": sum(p["participation"] == "unknown_participation" for p in output),
+                         "missing_actual_scoring": sum(p["actual"] is None for p in output),
+                         "actual_log_players_not_projected": sorted(set(actual)-set(forecasts)),
+                         "verified_participants_not_projected": sorted(
+                             pid for pid, p in explicit.items() if p["played"] and pid not in forecasts)},
+            "scoring_formats": grades, "players": output}
+
+
+def saved_run_main(args):
+    if not args.game_id or args.runs or args.espn_model:
+        raise ValueError("saved run mode requires --game-id and no --runs/--espn-model")
+    evidence = None
+    if args.participation_evidence:
+        with open(args.participation_evidence) as fh:
+            evidence = json.load(fh)
+    with sqlite3.connect("file:%s?mode=ro" % os.path.abspath(args.db), uri=True) as con:
+        result = saved_run_grade(con, args.saved_run_id, args.game_id, evidence)
+    with open(args.out, "x") as fh:
+        json.dump(result, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+    print(json.dumps(result["coverage"], indent=2))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", required=True)
-    ap.add_argument("--runs", required=True)
+    ap.add_argument("--runs")
+    ap.add_argument("--saved-run-id")
+    ap.add_argument("--game-id")
+    ap.add_argument("--participation-evidence")
     ap.add_argument("--out", required=True)
     ap.add_argument("--season", type=int, default=2026)
-    ap.add_argument("--week", type=int, required=True)
+    ap.add_argument("--week", type=int)
     ap.add_argument("--espn-model", default=None, help="player_projections.model_version, e.g. espn-weekly")
     ap.add_argument("--bootstrap", type=int, default=2000)
     args = ap.parse_args()
+    if args.saved_run_id:
+        return saved_run_main(args)
+    if not args.runs or args.week is None or args.game_id or args.participation_evidence:
+        ap.error('historical mode requires --runs and --week')
     season, week = args.season, args.week
 
     con = sqlite3.connect("file:%s?mode=ro" % os.path.abspath(args.db), uri=True)
@@ -271,7 +464,7 @@ def main():
     coverage = {
         "projected_player_games": len(ours),
         "projected_with_actual_log_row": len(played),
-        "projected_without_log_row_not_played": len(ours) - len(played),
+        "projected_without_log_row_participation_unknown": len(ours) - len(played),
         "projected_p_available_zero_no_conditional": len([k for k in ours if k not in ours_proj]),
         "spec_b_v2_no_projection": len([k for k in ours if k not in v2_proj]),
         "marcel_lite_no_projection": len([k for k in ours if k not in marcel_proj]),
