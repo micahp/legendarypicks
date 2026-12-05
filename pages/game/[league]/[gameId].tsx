@@ -23,9 +23,9 @@ import { RADIO_LABELS, radioForMatchup } from '../../../lib/radio'
 import { SHOW_BOOTH } from '../../../lib/featureFlags'
 
 const TAB_DEFS: { key: Tab; label: string }[] = [
+  { key: 'props', label: 'Props' },
   { key: 'boxscore', label: 'Box Score' },
   { key: 'playbyplay', label: 'Play-by-Play' },
-  { key: 'props', label: 'Props' },
   { key: 'info', label: 'Game Info' },
 ]
 
@@ -258,7 +258,11 @@ export default function GameDetailPage() {
   const { league, gameId } = router.query as { league?: string; gameId?: string }
   const [detail, setDetail] = useState<GameDetail | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<Tab>('boxscore')
+  const [tab, setTab] = useState<Tab>('props')
+
+  useEffect(() => {
+    setTab('props')
+  }, [league, gameId])
 
   const lg = (league || '').toLowerCase()
   const showTabs = hasGameTabs(lg)
