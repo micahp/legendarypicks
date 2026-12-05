@@ -209,7 +209,7 @@ def _resolve_ufc_player_for_bovada(con, player_name: str) -> int:
     # reviewed alias matches becomes a new row, and the run says so.
     _MINTED_PLAYERS.append(("ufc", player_name))
     return con.execute(
-        "INSERT INTO players(name, team, league) VALUES(?,?,?)",
+        "INSERT INTO players(name, team, league, active) VALUES(?,?,?,NULL)",
         (player_name, None, "ufc"),
     ).lastrowid
 

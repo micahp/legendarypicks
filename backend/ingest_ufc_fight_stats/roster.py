@@ -285,8 +285,10 @@ def apply_harvest(con, plan: HarvestPlan, now: Optional[str] = None) -> int:
         )
         adopted += cur.rowcount
     rows = [
-        # `team` carries the opponent for UFC rows, matching the existing spine's shape.
-        (f["name"], f["opponent"], LEAGUE, f["espn_id"], 1, now)
+        # A UFC fighter has no team: the promotion is the organization, and the opponent is
+        # a property of a fight (player_game_logs), never of the fighter. Membership lives in
+        # roster_memberships. `active` is left NULL: no reader treats it as membership.
+        (f["name"], None, LEAGUE, f["espn_id"], None, now)
         for f in plan.new
     ]
     if rows:

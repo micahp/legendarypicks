@@ -148,8 +148,9 @@ def _reviewed_player(con, review):
     names = ["name", "league", "espn_id"]
     values = [review["canonical_name"], LEAGUE, espn_id]
     if "active" in columns:
+        # Not a membership flag: membership lives in roster_memberships.
         names.append("active")
-        values.append(1)
+        values.append(None)
     if "updated_at" in columns:
         names.append("updated_at")
         values.append(now)

@@ -92,7 +92,7 @@ def _resolve_identity(
     cursor = con.execute(
         """
         INSERT INTO players(name,team,league,espn_id,active)
-        VALUES(?,NULL,'ufc',?,1)
+        VALUES(?,NULL,'ufc',?,NULL)
         """,
         (action.name, action.athlete_id),
     )
