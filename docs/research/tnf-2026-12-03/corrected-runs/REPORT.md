@@ -10,7 +10,7 @@ Kansas City at Los Angeles Rams, December 3, 2026. Actual score: KC 17, LA 10. C
 | v2_frozen | 100 | 28.00 | 26.66 | 27.66 |
 | v1.7 (corrected) | 100 | 29.24 | 28.40 | 31.14 |
 
-V1.7 failed its smoke gate; zero full seeds were completed. The batch reported a valid game but the family runner rejected it; this discrepancy remains unresolved. PBV1 standalone was not run; v2_frozen is a separate model. All completed chunk file hashes match their manifests. These one-game score grades do not establish model accuracy; player and prop grading for these corrected runs remains outstanding.
+V1.7 failed its smoke gate; zero full seeds were completed. The batch reported a valid game but the family runner rejected it; resolved below (2026-12-05). PBV1 standalone was not run; v2_frozen is a separate model. All completed chunk file hashes match their manifests. These one-game score grades do not establish model accuracy; player and prop grading for these corrected runs remains outstanding.
 
 ## Gate discrepancy resolved (2026-12-05)
 
