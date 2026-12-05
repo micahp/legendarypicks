@@ -38,10 +38,11 @@ def main():
         if not a.manifest: p.error('--manifest required')
         m=json.loads(Path(a.manifest).read_text());bc.validate_projected_manifest(m)
         if a.sports_db:
-            # Captured-game scouting baseline; the manifest's own facts (reviewed,
-            # source-stamped) overlay on top and win on key conflict.
+            # Current season only. Reviewed historical facts remain explicitly
+            # historical and are never used as current-season capsule evidence.
             for t in m['teams']:
-                t['facts']={**capture(a.sports_db,t,m.get('factsSeason',m['season']-1),m['publishedAt']),**t.get('facts',{})}
+                t['facts']={**capture(a.sports_db,t,m['season'],m['publishedAt']),**t.get('facts',{})}
+        m['factsSeason']=m['season'] if a.sports_db else m.get('factsSeason',m['season'])
         bc.publish_projected(a.db,m);return
     if a.manifest:
         m=json.loads(Path(a.manifest).read_text());bc.validate_manifest(m)
