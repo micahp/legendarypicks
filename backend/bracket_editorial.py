@@ -13,7 +13,6 @@ import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from statistics import mean
 
 VERSION = "team-capsule-v1"
 METRICS = {"pass_yds": "passing yards", "pass_td": "passing touchdowns",
@@ -212,7 +211,7 @@ def main():
     sub=p.add_subparsers(dest="command",required=True)
     a=sub.add_parser("prepare");a.add_argument("--manifest",required=True);a.add_argument("--team",required=True);a.add_argument("--sports-db",required=True);a.add_argument("--as-of",required=True);a.add_argument("--extra");a.add_argument("--output",required=True)
     a=sub.add_parser("prepare-field");a.add_argument("--manifest",required=True);a.add_argument("--sports-db",required=True);a.add_argument("--as-of",required=True);a.add_argument("--directory",required=True)
-    a=sub.add_parser("attach-reviewed");a.add_argument("--manifest",required=True);a.add_argument("--pack",required=True);a.add_argument("--reviewer",required=True);a.add_argument("--output",required=True)
+    a=sub.add_parser("attach-reviewed");a.add_argument("--manifest",required=True);a.add_argument("--pack",required=True);a.add_argument("--reviewer",required=True);a.add_argument("--method",choices=["human-authored","model-assisted"],required=True);a.add_argument("--output",required=True)
     a=sub.add_parser("generate");a.add_argument("--bundle",required=True);a.add_argument("--output",required=True)
     a=sub.add_parser("approve");a.add_argument("--bundle",required=True);a.add_argument("--draft",required=True);a.add_argument("--manifest",required=True);a.add_argument("--reviewer",required=True);a.add_argument("--method",choices=["human-authored","model-assisted"],required=True);a.add_argument("--output",required=True)
     a=p.parse_args()
@@ -237,7 +236,7 @@ def main():
             t=matches[0]
             b={"version":VERSION,"teamId":t["id"],"teamName":t["name"],"season":m["season"],
                "asOf":item["asOf"],"facts":item["facts"],"warnings":[]}
-            t["editorial"]=approved(b,item["draft"],a.reviewer,now,"human-authored")
+            t["editorial"]=approved(b,item["draft"],a.reviewer,now,a.method)
             validate_report(t,m["season"],now)
         m["publishedAt"]=now
         write(a.output,m)
