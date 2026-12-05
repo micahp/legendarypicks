@@ -15,8 +15,8 @@ export default function TeamEditorialCapsule({team,season,publishedAt}:{team:Tea
   const valid=report?.version==='team-capsule-v1' && report.review?.status==='approved' &&
     report.bundle?.teamId===team.id && report.bundle?.teamName===team.name && report.bundle?.season===season &&
     Date.parse(report.bundle.asOf)<=Date.parse(report.review.at) && Date.parse(report.review.at)<=Date.parse(publishedAt)
-  const draft=valid?report.draft:null
-  const facts=valid?report.bundle.facts:{}
+  const draft=valid?report!.draft:null
+  const facts:Record<string,Evidence>=valid?report!.bundle.facts:{}
   const cited=draft?[...new Set([draft.headline,...draft.analysis,draft.championshipCase,draft.vulnerability].flatMap(p=>p.evidenceIds))]:[]
   const refs=(p:Passage)=>p.evidenceIds.map(id=>{const i=cited.indexOf(id);return <a key={id} className="text-xs text-emerald-500 underline ml-1" href={'#'+prefix+'-'+i} aria-label={'Evidence '+(i+1)} onClick={()=>{const details=document.getElementById(prefix+'-evidence') as HTMLDetailsElement|null;if(details)details.open=true}}>{i+1}</a>})
   return <article className="space-y-5 max-w-3xl mx-auto py-3" aria-label={'Scouting report for '+team.name}>
