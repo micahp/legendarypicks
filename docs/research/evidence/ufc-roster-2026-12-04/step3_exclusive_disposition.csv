@@ -1,0 +1,153 @@
+side,name,rw_dob,espn_exact,espn_status,espn_near,identity,history,alias,latest_transaction,tier,disposition
+roster_watch_only,Patricio Freire,1987-07-07,,,,no_espn_record,lp_row_by_name,,2025-03-01 added,exception,exception_no_espn_record
+roster_watch_only,Waldo Cortes-Acosta,1991-10-03,,,waldo cortes acosta,near_variant,lp_row_by_name,,2022-10-27 added,exception,exception_near_variant
+roster_watch_only,Kaik Brito,1997-03-26,5056138:Active,Active,,corroborated_dob,lp_row_by_name,,2026-08-25 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Muhammad Said,1996-01-10,5369438:Active,Active,,corroborated_dob,lp_row_by_name,,2026-07-14 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,George Staines,2000-09-20,5401045:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-06 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Cristian Perez Gonzalez,1999-08-17,,,,no_espn_record,none,,,exception,exception_no_espn_record
+roster_watch_only,Tina Black,1996-05-06,4836549:Active,Active,,corroborated_dob,ufcstats_event_seen,60255,2026-09-01 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Alvi Dasuyev,2002-02-03,5369732:Active,Active,,corroborated_dob,lp_row_by_name,,,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Damian Piwowarczyk,1997-09-14,5122908:Active,Active,,corroborated_dob,lp_row_by_name,,,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Ilimbek Akylbek,2003-09-01,,,,no_espn_record,ufcstats_event_seen,,,exception,exception_no_espn_record
+roster_watch_only,Christian Natividad,1996-11-07,5445622:Active,Active,,dob_conflict,lp_row_by_name,,2026-09-14 added,exception,exception_dob_conflict
+roster_watch_only,Isaac Moreno,1997-09-11,5264395:Active,Active,,corroborated_dob,lp_row_by_name,,2026-09-14 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Aieza Bertolso,2001-08-29,5401056:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-06 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Bruno Gustavo da Silva,1990-03-16,,,,no_espn_record,none,,,exception,exception_no_espn_record
+roster_watch_only,Juan Martinetti,1995-08-20,,,,no_espn_record,none,,2025-10-08 added,exception,exception_no_espn_record
+roster_watch_only,Zachary Reese,1994-03-24,,,zach reese,near_variant,lp_row_by_name,,,exception,exception_near_variant
+roster_watch_only,Jose Souza,2002-05-23,5080485:Active,Active,,corroborated_dob,ufcstats_event_seen,71823,,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Sean King III,2003-10-17,5401058:Active,Active,,corroborated_dob,ufcstats_event_seen,,2026-09-08 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Chris Alvidrez,1996-12-27,,,,no_espn_record,none,,,exception,exception_no_espn_record
+roster_watch_only,Sal Everett,1997-06-07,,,,no_espn_record,none,,2026-10-13 added,exception,exception_no_espn_record
+roster_watch_only,Mateus Soares,2004-05-24,5308528:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-13 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Silvestre Sanchez,2001-11-15,5369437:Active,Active,,corroborated_dob,lp_row_by_name,,2026-09-08 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Nikolija Milosevic,1996-08-08,,,,no_espn_record,none,,2026-06-08 added,exception,exception_no_espn_record
+roster_watch_only,Tom Pagliarulo,1997-06-19,5116823:Active,Active,,corroborated_dob,lp_row_by_name,,2026-08-19 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Adama Diop,1994-12-10,5369444:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-06 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Ian Escuza,1996-04-28,5401057:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-06 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Cam Nelson,1998-07-28,5393007:Active,Active,,corroborated_dob,ufcstats_event_seen,59528,,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Jingnan Xiong,1988-01-12,3956295:Active,Active,,corroborated_dob,lp_row_by_name,59529,2026-04-10 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Ronald Humphrey,2000-09-20,5361909:Active,Active,,corroborated_dob,lp_row_by_name,,2026-09-08 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Douglas da Lapa,1999-07-02,5401598:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-20 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Adam Darby,1998-11-13,5369446:Active,Active,,corroborated_dob,lp_row_by_name,,2026-09-08 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Taner Trembley,1994-12-28,5369439:Active,Active,,corroborated_dob,lp_row_by_name,,2026-08-25 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Martin Kozak,2002-06-09,5364366:Active,Active,,dob_conflict,lp_row_by_name,,2026-09-14 added,exception,exception_dob_conflict
+roster_watch_only,Marcus Buchecha,1990-01-08,4711604:Active,Active,,corroborated_dob,ufcstats_event_seen,,2025-07-09 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Guilherme Uriel,1997-02-18,5220468:Active,Active,,corroborated_dob,ufcstats_event_seen,,2026-09-08 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Luis Francischinelli,1996-03-16,5401060:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-20 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Luis Dias de Assis,1995-01-17,,,,no_espn_record,none,,2025-10-08 added,exception,exception_no_espn_record
+roster_watch_only,Adam Livingston,2001-08-15,5307815:Active,Active,,corroborated_dob,ufcstats_event_seen,,2026-09-08 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Jaden Ortega,2002-09-18,5310774:Active,Active,,corroborated_dob,lp_row_by_name,,,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Preston LaGrange,1998-12-16,5350158:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-13 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Alex Apodaca,1994-06-30,5394582:Active,Active,,corroborated_dob,lp_row_by_name,,2026-09-08 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Greg Foster,1992-06-30,5455116:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-20 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Mayton Perea,2000-08-18,5369676:Active,Active,,corroborated_dob,lp_row_by_name,,2026-09-22 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Igor Cavalcanti,1997-10-10,5214599:Active,Active,,corroborated_dob,lp_row_by_name,,2026-09-22 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Callum Connor,1999-12-13,5369733:Active,Active,,corroborated_dob,lp_row_by_name,,2026-10-27 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Chris Ewert,1993-09-06,5282842:Active,Active,,corroborated_dob,none,,2026-11-30 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Ricky Turcios,1993-06-05,3928693:Active,Active,,corroborated_dob,ufcstats_event_seen,,2022-07-07 added,candidate_high,candidate_member_roster_watch_only
+roster_watch_only,Magomedrasul Gasanov,1994-11-23,,,,no_espn_record,none,,2026-06-05 added,exception,exception_no_espn_record
+roster_watch_only,Yong Hu,1996-02-07,,,,no_espn_record,none,,2026-10-06 added,exception,exception_no_espn_record
+ufcalendar_only,Sumudaerji,,4405109:Active,Active,,name_only,ufcstats_event_seen,59543,,exception,exception_identity_name_only
+ufcalendar_only,Bruno Silva,,3895544:Active;4333158:Active,Active,,name_only,ufcstats_event_seen,,2025-05-15 removed,exception,exception_identity_name_only
+ufcalendar_only,Carlos Candelario,,4013049:Inactive,Inactive,,name_only,none,,2024-03-22 removed,exception,exception_identity_name_only
+ufcalendar_only,Daniel Lacerda,,4895772:Active,Active,,name_only,ufcstats_event_seen,,2024-03-12 removed,exception,exception_identity_name_only
+ufcalendar_only,David Dvorak,,4601431:Active,Active,,name_only,none,,2024-06-29 removed,exception,exception_identity_name_only
+ufcalendar_only,Denys Bondar,,4713086:Active,Active,,name_only,none,,2024-03-12 removed,exception,exception_identity_name_only
+ufcalendar_only,Igor Severino,,,,,no_espn_record,ufcstats_event_seen,,2024-03-25 removed,exception,exception_no_espn_record
+ufcalendar_only,Juancamilo Ronderos,,4851339:Active,Active,,name_only,none,,2024-02-06 removed,exception,exception_identity_name_only
+ufcalendar_only,Mateus Mendonca,,5088891:Active,Active,,name_only,none,,2024-03-12 removed,exception,exception_identity_name_only
+ufcalendar_only,SeungGuk Choi,,,,,no_espn_record,none,,2023-02-16 added,exception,exception_no_espn_record
+ufcalendar_only,Shannon Ross,,4812389:Active,Active,,name_only,none,,2023-12-22 removed,exception,exception_identity_name_only
+ufcalendar_only,Adrian Luna Martinetti,,5310570:Active,Active,,name_only,ufcstats_event_seen,,,exception,exception_identity_name_only
+ufcalendar_only,Casey Kenney,,4030197:Inactive,Inactive,,name_only,ufcstats_event_seen,,2024-08-22 removed,exception,exception_identity_name_only
+ufcalendar_only,Fernie Garcia,,4880596:Active,Active,,name_only,ufcstats_event_seen,,2024-03-12 removed,exception,exception_identity_name_only
+ufcalendar_only,Frankie Saenz,,3027601:Inactive,Inactive,,name_only,ufcstats_event_seen,,,exception,exception_identity_name_only
+ufcalendar_only,Heili Alateng,,,,,no_espn_record,lp_row_by_name,,,exception,exception_no_espn_record
+ufcalendar_only,Ilimbek Akylbek Uulu,,5345639:Active,Active,,name_only,lp_row_by_name,,2026-09-01 added,exception,exception_identity_name_only
+ufcalendar_only,Johnny Munoz,,4687003:Active,Active,,name_only,ufcstats_event_seen,,2023-12-13 removed,exception,exception_identity_name_only
+ufcalendar_only,Journey Newson,,4251462:Active,Active,,name_only,none,,2023-06-08 removed,exception,exception_identity_name_only
+ufcalendar_only,JP Buys,,4249185:Active,Active,,name_only,ufcstats_event_seen,,2023-10-18 removed,exception,exception_identity_name_only
+ufcalendar_only,Ronnie Lawrence,,4231391:Active,Active,,name_only,none,,2023-09-20 removed,exception,exception_identity_name_only
+ufcalendar_only,Sergey Morozov,,3960665:Active,Active,,name_only,ufcstats_event_seen,,2024-07-31 removed,exception,exception_identity_name_only
+ufcalendar_only,Terrence Mitchell,,5148677:Active,Active,,name_only,ufcstats_event_seen,,2023-12-13 removed,exception,exception_identity_name_only
+ufcalendar_only,Patricio Pitbull,,2532870:Active,Active,,name_only,ufcstats_event_seen,,,exception,exception_identity_name_only
+ufcalendar_only,Austin Lingo,,,,,no_espn_record,ufcstats_event_seen,,2023-12-13 removed,exception,exception_no_espn_record
+ufcalendar_only,Chan Sung Jung,,2501685:Active,Active,,name_only,ufcstats_event_seen,,2023-08-29 removed,exception,exception_identity_name_only
+ufcalendar_only,Charles Rosa,,,,,no_espn_record,ufcstats_event_seen,,2023-08-10 removed,exception,exception_no_espn_record
+ufcalendar_only,Danny Henry,,4237147:Inactive,Inactive,,name_only,ufcstats_event_seen,,2024-04-17 removed,exception,exception_identity_name_only
+ufcalendar_only,Sean King,,,,,no_espn_record,none,60234,,exception,exception_no_espn_record
+ufcalendar_only,Shane Young,,3983481:Active,Active,,name_only,none,,2023-10-18 removed,exception,exception_identity_name_only
+ufcalendar_only,Tucker Lutz,,4684678:Active,Active,,name_only,none,,2023-10-18 removed,exception,exception_identity_name_only
+ufcalendar_only,Yizha,,4894925:Active,Active,,name_only,none,,2024-09-03 added,exception,exception_identity_name_only
+ufcalendar_only,Al Iaquinta,,2960680:Inactive,Inactive,,name_only,ufcstats_event_seen,,2021-11-02 added,exception,exception_identity_name_only
+ufcalendar_only,Carl Deaton,,3136321:Active,Active,,name_only,none,,2023-10-18 removed,exception,exception_identity_name_only
+ufcalendar_only,Chris Gruetzemacher,,2951241:Inactive,Inactive,,name_only,ufcstats_event_seen,,2024-06-21 removed,exception,exception_identity_name_only
+ufcalendar_only,Cristian Pérez,,5180489:Active,Active,,name_only,ufcstats_event_seen,,2025-07-30 removed,exception,exception_identity_name_only
+ufcalendar_only,Dustin Poirier,,2506549:Active,Active,,name_only,ufcstats_event_seen,,2025-07-29 removed,exception,exception_identity_name_only
+ufcalendar_only,Gregor Gillespie,,4021934:Inactive,Inactive,,name_only,none,,2022-05-15 removed,exception,exception_identity_name_only
+ufcalendar_only,John Makdessi,,2529520:Active,Active,,name_only,ufcstats_event_seen,,2023-10-18 removed,exception,exception_identity_name_only
+ufcalendar_only,Kamuela Kirk,,,,,no_espn_record,ufcstats_event_seen,,2023-10-18 removed,exception,exception_no_espn_record
+ufcalendar_only,Maheshate,,,,,no_espn_record,ufcstats_event_seen,,2026-08-25 added,exception,exception_no_espn_record
+ufcalendar_only,Marc Diakiese,,,,,no_espn_record,ufcstats_event_seen,,2024-06-07 removed,exception,exception_no_espn_record
+ufcalendar_only,Natan Levy,,4702563:Active,Active,,name_only,none,,2025-02-28 removed,exception,exception_identity_name_only
+ufcalendar_only,Rongzhu,,4773371:Active,Active,,name_only,ufcstats_event_seen,,2024-09-03 added,exception,exception_identity_name_only
+ufcalendar_only,Vagner Rocha,,,,,no_espn_record,none,,2023-05-23 added,exception,exception_no_espn_record
+ufcalendar_only,Abubakar Nurmagomedov,,3895515:Active,Active,,name_only,none,,2024-02-14 removed,exception,exception_identity_name_only
+ufcalendar_only,AJ Fletcher,,,,,no_espn_record,none,,2023-10-18 removed,exception,exception_no_espn_record
+ufcalendar_only,Andre Fialho,,,,,no_espn_record,ufcstats_event_seen,,2023-10-18 removed,exception,exception_no_espn_record
+ufcalendar_only,Blood Diamond,,4899729:Active,Active,,name_only,ufcstats_event_seen,,2023-10-31 removed,exception,exception_identity_name_only
+ufcalendar_only,Cameron Nelson,,,,,no_espn_record,none,59528,,exception,exception_no_espn_record
+ufcalendar_only,Christopher Alvidrez,,5310077:Active,Active,,name_only,none,,2025-10-01 added,exception,exception_identity_name_only
+ufcalendar_only,Daniel Frunza,,5153082:Active,Active,,name_only,none,,2025-04-01 added,exception,exception_identity_name_only
+ufcalendar_only,James Krause,,2486970:Inactive,Inactive,,name_only,ufcstats_event_seen,,2023-08-15 removed,exception,exception_identity_name_only
+ufcalendar_only,Jose Henrique,,,,,no_espn_record,none,71823,,exception,exception_no_espn_record
+ufcalendar_only,Kevin Lee,,,,,no_espn_record,ufcstats_event_seen,,2023-08-12 removed,exception,exception_no_espn_record
+ufcalendar_only,Saygid Izagakhmaev,,,,,no_espn_record,ufcstats_event_seen,,2025-11-05 added,exception,exception_no_espn_record
+ufcalendar_only,Sheldon Westcott,,2558397:Inactive,Inactive,,name_only,none,,,exception,exception_identity_name_only
+ufcalendar_only,Themba Gorimbo,,4963269:Active,Active,,name_only,ufcstats_event_seen,,2022-08-17 added,exception,exception_identity_name_only
+ufcalendar_only,Val Woodburn,,,,,no_espn_record,none,,2024-04-17 removed,exception,exception_no_espn_record
+ufcalendar_only,AJ Dobson,,4374436:Active,Active,,name_only,ufcstats_event_seen,,2024-03-26 removed,exception,exception_identity_name_only
+ufcalendar_only,Albert Duraev,,3088682:Active,Active,,name_only,ufcstats_event_seen,,2024-02-05 removed,exception,exception_identity_name_only
+ufcalendar_only,Bryan Barberena,,3111927:Active,Active,,name_only,ufcstats_event_seen,,2024-03-22 removed,exception,exception_identity_name_only
+ufcalendar_only,Christopher Ewert,,,,,no_espn_record,none,,,exception,exception_no_espn_record
+ufcalendar_only,Denis Tiuliulin,,4969973:Active,Active,,name_only,ufcstats_event_seen,,2024-08-13 removed,exception,exception_identity_name_only
+ufcalendar_only,Ian Heinisch,,4202873:Inactive,Inactive,,name_only,ufcstats_event_seen,,2023-08-15 removed,exception,exception_identity_name_only
+ufcalendar_only,Luis Felipe Dias,,4693161:Active,Active,,name_only,ufcstats_event_seen,,,exception,exception_identity_name_only
+ufcalendar_only,Marcio Alexandre Junior,,,,,no_espn_record,ufcstats_event_seen,,,exception,exception_no_espn_record
+ufcalendar_only,Michael Page,,3022067:Active,Active,,name_only,ufcstats_event_seen,,2024-01-04 added,exception,exception_identity_name_only
+ufcalendar_only,Nick Diaz,,2335709:Inactive,Inactive,,name_only,none,,2021-09-23 added,exception,exception_identity_name_only
+ufcalendar_only,Phil Hawes,,3913473:Active,Active,,name_only,ufcstats_event_seen,,2024-02-06 removed,exception,exception_identity_name_only
+ufcalendar_only,Zach Reese,,5143223:Active,Active,,name_only,ufcstats_event_seen,,2023-11-28 added,exception,exception_identity_name_only
+ufcalendar_only,Aleksa Camur,,4426299:Active,Active,,name_only,ufcstats_event_seen,,2023-08-18 removed,exception,exception_identity_name_only
+ufcalendar_only,Anton Turkalj,,4875513:Active,Active,,name_only,ufcstats_event_seen,,2024-04-09 removed,exception,exception_identity_name_only
+ufcalendar_only,Chris Daukaus,,4341598:Active,Active,,name_only,ufcstats_event_seen,,2023-08-20 removed,exception,exception_identity_name_only
+ufcalendar_only,Devin Clark,,3971496:Active,Active,,name_only,ufcstats_event_seen,,2024-02-15 removed,exception,exception_identity_name_only
+ufcalendar_only,Henrique da Silva,,,,,no_espn_record,ufcstats_event_seen,,,exception,exception_no_espn_record
+ufcalendar_only,Muhammad Saidov,,,,muhammad said;muhammad naimov,near_variant,none,,,exception,exception_near_variant
+ufcalendar_only,Philipe Lins,,,,,no_espn_record,ufcstats_event_seen,,2024-03-22 removed,exception,exception_no_espn_record
+ufcalendar_only,Waldo Cortes Acosta,,4903365:Active,Active,,name_only,ufcstats_event_seen,,,exception,exception_identity_name_only
+ufcalendar_only,Jake Collier,,,,,no_espn_record,none,,2023-10-09 removed,exception,exception_no_espn_record
+ufcalendar_only,Jon Jones,,2335639:Active,Active,,name_only,ufcstats_event_seen,,2025-06-24 removed,exception,exception_identity_name_only
+ufcalendar_only,Josh Parisian,,,,,no_espn_record,ufcstats_event_seen,,2024-03-22 removed,exception,exception_no_espn_record
+ufcalendar_only,Marcus Almeida,,,,,no_espn_record,none,,,exception,exception_no_espn_record
+ufcalendar_only,Parker Porter,,2354264:Active,Active,,name_only,none,,2023-12-22 removed,exception,exception_identity_name_only
+ufcalendar_only,Travis Browne,,2504648:Inactive,Inactive,,name_only,none,,,exception,exception_identity_name_only
+ufcalendar_only,Mizuki,,3027998:Active,Active,,name_only,none,,,exception,exception_identity_name_only
+ufcalendar_only,Ashley Yoder,,,,,no_espn_record,ufcstats_event_seen,,2023-10-26 removed,exception,exception_no_espn_record
+ufcalendar_only,Cynthia Calvillo,,4085155:Active,Active,,name_only,ufcstats_event_seen,,2024-04-10 removed,exception,exception_identity_name_only
+ufcalendar_only,Kanako Murata,,4078674:Active,Active,,name_only,ufcstats_event_seen,,2023-11-08 removed,exception,exception_identity_name_only
+ufcalendar_only,Valesca Machado,,,,,no_espn_record,none,60255,,exception,exception_no_espn_record
+ufcalendar_only,Xiong Jing Nan,,,,,no_espn_record,none,59529,,exception,exception_no_espn_record
+ufcalendar_only,Cortney Casey,,3910104:Inactive,Inactive,,name_only,ufcstats_event_seen,,2023-09-18 removed,exception,exception_identity_name_only
+ufcalendar_only,Hannah Goldy,,,,,no_espn_record,none,,2023-10-12 removed,exception,exception_no_espn_record
+ufcalendar_only,Jennifer Maia,,,,,no_espn_record,ufcstats_event_seen,,2023-10-18 removed,exception,exception_no_espn_record
+ufcalendar_only,Joanne Wood,,3028064:Active,Active,,name_only,ufcstats_event_seen,,2024-03-22 removed,exception,exception_identity_name_only
+ufcalendar_only,Lauren Murphy,,3075001:Active,Active,,name_only,ufcstats_event_seen,,2025-07-08 added,exception,exception_identity_name_only
+ufcalendar_only,Lucie Pudilova,,,,,no_espn_record,ufcstats_event_seen,,2024-07-30 removed,exception,exception_no_espn_record
+ufcalendar_only,Mandy Bohm,,4668069:Active,Active,,name_only,none,,2023-08-11 removed,exception,exception_identity_name_only
+ufcalendar_only,Taila Santos,,,,,no_espn_record,ufcstats_event_seen,,2023-11-07 removed,exception,exception_no_espn_record
+ufcalendar_only,Miesha Tate,,2553021:Active,Active,,name_only,ufcstats_event_seen,,,exception,exception_identity_name_only
+ufcalendar_only,Nina Milošević,,5361791:Active,Active,,name_only,ufcstats_event_seen,,,exception,exception_identity_name_only
+ufcalendar_only,Zarah Fairn,,4078218:Active,Active,,name_only,none,,2023-09-13 removed,exception,exception_identity_name_only
+ufcalendar_only,Fight week,,,,,no_espn_record,none,,,exception,exception_no_espn_record

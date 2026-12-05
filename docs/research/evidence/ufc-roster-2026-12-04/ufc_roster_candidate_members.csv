@@ -1,0 +1,684 @@
+display_name,espn_id,identity_status,lp_name_match_pid,lp_player_id,membership_confidence,membership_sources,rw_dob,snapshot_status,ufcalendar_slug,weight_class
+Islam Makhachev,3332412,espn_corroborated_dob,58224,58224,two_lists,roster_watch+ufcalendar,1991-10-27,candidate,islam-makhachev,Welterweight
+Justin Gaethje,3022345,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-11-14,candidate,justin-gaethje,Lightweight
+Petr Yan,4293517,espn_corroborated_dob,71711,71711,two_lists,roster_watch+ufcalendar,1993-02-11,candidate,petr-yan,Bantamweight
+Charles Oliveira,2504169,espn_corroborated_dob,72161,72161,two_lists,roster_watch+ufcalendar,1989-10-17,candidate,charles-oliveira,Lightweight
+Dricus Du Plessis,3166126,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-01-14,candidate,dricus-du-plessis,Middleweight
+Alexander Volkanovski,3949584,espn_corroborated_dob,71713,71713,two_lists,roster_watch+ufcalendar,1988-09-29,candidate,alexander-volkanovski,Featherweight
+Ciryl Gane,4426000,espn_corroborated_dob,71932,71932,two_lists,roster_watch+ufcalendar,1990-04-12,candidate,ciryl-gane,Heavyweight
+Khamzat Chimaev,4684751,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-05-01,candidate,khamzat-chimaev,Middleweight
+Ilia Topuria,4350812,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-01-21,candidate,ilia-topuria,Lightweight
+Arman Tsarukyan,4419372,espn_corroborated_dob,60206,60206,two_lists,roster_watch+ufcalendar,1996-10-11,candidate,arman-tsarukyan,Lightweight
+Sean Strickland,3093653,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-02-27,candidate,sean-strickland,Middleweight
+Carlos Ulberg,4695736,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-11-07,candidate,carlos-ulberg,Light Heavyweight
+Carlos Prates,4294832,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-08-17,candidate,carlos-prates,Welterweight
+Shavkat Rakhmonov,4020699,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-10-23,candidate,shavkat-rakhmonov,Welterweight
+Nassourdine Imavov,4690539,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-03-01,candidate,nassourdine-imavov,Middleweight
+Max Holloway,2614933,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-12-04,candidate,max-holloway,Lightweight
+Alexander Volkov,2993650,espn_corroborated_dob,71709,71709,two_lists,roster_watch+ufcalendar,1988-10-24,candidate,alexander-volkov,Heavyweight
+Joshua Van,5120301,espn_corroborated_dob,60208,60208,two_lists,roster_watch+ufcalendar,2001-10-10,candidate,joshua-van,Flyweight
+Magomed Ankalaev,4273399,espn_corroborated_dob,30052,30052,two_lists,roster_watch+ufcalendar,1992-06-02,candidate,magomed-ankalaev,Light Heavyweight
+Ian Machado Garry,4738092,espn_corroborated_dob,58225,58225,two_lists,roster_watch+ufcalendar,1997-11-17,candidate,ian-machado-garry,Welterweight
+Tom Aspinall,4010976,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-04-11,candidate,tom-aspinall,Heavyweight
+Sean Brady,4295192,espn_corroborated_dob,71842,71842,two_lists,roster_watch+ufcalendar,1992-11-23,candidate,sean-brady,Welterweight
+Michael Morales,4869426,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-06-24,candidate,michael-morales,Welterweight
+Sean O'Malley,4205093,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-10-24,candidate,sean-o-malley,Bantamweight
+Valentina Shevchenko,2554705,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-03-07,candidate,valentina-shevchenko,Women's Flyweight
+Brendan Allen,4025699,espn_corroborated_dob,71494,71494,two_lists,roster_watch+ufcalendar,1995-12-28,candidate,brendan-allen,Middleweight
+Alex Pereira,4705658,espn_corroborated_dob,72159,72159,two_lists,roster_watch+ufcalendar,1987-07-07,candidate,alex-pereira,Heavyweight
+Merab Dvalishvili,3948572,espn_corroborated_dob,71712,71712,two_lists,roster_watch+ufcalendar,1991-01-10,candidate,merab-dvalishvili,Bantamweight
+Mario Bautista,4410868,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-07-01,candidate,mario-bautista,Bantamweight
+Song Yadong,3151289,espn_corroborated_dob,59549,59549,two_lists,roster_watch+ufcalendar,1997-12-02,candidate,song-yadong,Bantamweight
+Kamaru Usman,3088812,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-05-11,candidate,kamaru-usman,Welterweight
+Gabriel Bonfim,4921516,espn_corroborated_dob,71841,71841,two_lists,roster_watch+ufcalendar,1997-08-20,candidate,gabriel-bonfim,Welterweight
+Paddy Pimblett,4008549,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-01-03,candidate,paddy-pimblett,Lightweight
+Movsar Evloev,4029275,espn_corroborated_dob,71714,71714,two_lists,roster_watch+ufcalendar,1994-02-11,candidate,movsar-evloev,Featherweight
+Gregory Rodrigues,4690541,espn_corroborated_dob,59474,59474,two_lists,roster_watch+ufcalendar,1992-02-17,candidate,gregory-rodrigues,Middleweight
+Jack Della Maddalena,4828707,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-09-10,candidate,jack-della-maddalena,Welterweight
+Caio Borralho,4835137,espn_corroborated_dob,71929,71929,two_lists,roster_watch+ufcalendar,1993-01-16,candidate,caio-borralho,Middleweight
+Navajo Stirling,5216713,espn_corroborated_dob,30129,30129,two_lists,roster_watch+ufcalendar,1997-11-07,candidate,navajo-stirling,Light Heavyweight
+Salahdine Parnasse,4312859,espn_corroborated_dob,59582,59582,two_lists,roster_watch+ufcalendar,1997-12-04,candidate,salahdine-parnasse,Lightweight
+Manel Kape,4236504,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-11-14,candidate,manel-kape,Flyweight
+Paulo Costa,4080826,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-04-21,candidate,paulo-costa,Light Heavyweight
+Diego Lopes,4881999,espn_corroborated_dob,72162,72162,two_lists,roster_watch+ufcalendar,1994-12-30,candidate,diego-lopes,Lightweight
+Quillan Salkilld,5157667,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-12-28,candidate,quillan-salkilld,Lightweight
+Yaroslav Amosov,4275020,espn_corroborated_dob,72144,72144,two_lists,roster_watch+ufcalendar,1993-09-09,candidate,yaroslav-amosov,Welterweight
+Joe Pyfer,4684135,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-09-17,candidate,joe-pyfer,Middleweight
+Sergei Pavlovich,4217395,espn_corroborated_dob,72160,72160,two_lists,roster_watch+ufcalendar,1992-05-13,candidate,sergei-pavlovich,Heavyweight
+Abubakar Vagaev,3960340,espn_corroborated_dob,30058,30058,two_lists,roster_watch+ufcalendar,1993-04-14,candidate,abubakar-vagaev,Middleweight
+Umar Nurmagomedov,4569549,espn_corroborated_dob,59548,59548,two_lists,roster_watch+ufcalendar,1996-01-03,candidate,umar-nurmagomedov,Bantamweight
+Lerone Murphy,4576101,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-07-22,candidate,lerone-murphy,Featherweight
+Robert Whittaker,3009717,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-12-20,candidate,robert-whittaker,Light Heavyweight
+Mike Malott,3165120,espn_corroborated_dob,71546,71546,two_lists,roster_watch+ufcalendar,1991-11-07,candidate,mike-malott,Welterweight
+Natalia Silva,4054605,espn_corroborated_dob,71456,71456,two_lists,roster_watch+ufcalendar,1997-02-03,candidate,natalia-silva,Women's Flyweight
+Kayla Harrison,4332765,espn_corroborated_dob,71930,71930,two_lists,roster_watch+ufcalendar,1990-07-02,candidate,kayla-harrison,Women's Bantamweight
+Ikram Aliskerov,4684776,espn_corroborated_dob,72024,72024,two_lists,roster_watch+ufcalendar,1992-12-07,candidate,ikram-aliskerov,Middleweight
+Leon Edwards,3152929,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-08-25,candidate,leon-edwards,Welterweight
+Dominick Reyes,4233039,espn_corroborated_dob,71706,71706,two_lists,roster_watch+ufcalendar,1989-12-26,candidate,dominick-reyes,Light Heavyweight
+Kevin Vallejos,5145681,espn_corroborated_dob,72026,72026,two_lists,roster_watch+ufcalendar,2001-12-08,candidate,kevin-vallejos,Featherweight
+Aaron Pico,4199009,espn_corroborated_dob,71708,71708,two_lists,roster_watch+ufcalendar,1996-09-23,candidate,aaron-pico,Featherweight
+Yair Rodriguez,3155420,espn_corroborated_dob,59605,59605,two_lists,roster_watch+ufcalendar,1992-10-06,candidate,yair-rodriguez,Featherweight
+Tatiana Suarez,4020435,espn_corroborated_dob,71839,71839,two_lists,roster_watch+ufcalendar,1990-12-19,candidate,tatiana-suarez,Women's Strawweight
+Kyoji Horiguchi,2613374,espn_corroborated_dob,72017,72017,two_lists,roster_watch+ufcalendar,1990-10-12,candidate,kyoji-horiguchi,Flyweight
+Belal Muhammad,3172112,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-07-09,candidate,belal-muhammad,Welterweight
+Jean Silva,,espn_ambiguous_or_dob_conflict,59606,,two_lists,roster_watch+ufcalendar,1996-12-27,candidate,jean-silva,
+Tom Nolan,5144007,espn_corroborated_dob,71769,71769,two_lists,roster_watch+ufcalendar,2000-03-08,candidate,tom-nolan,Lightweight
+Benoit Saint Denis,4895362,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-12-18,candidate,benoit-saint-denis,Lightweight
+Zhang Weili,4350762,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-08-13,candidate,zhang-weili,Women's Flyweight
+Grant Dawson,3931156,espn_corroborated_dob,71700,71700,two_lists,roster_watch+ufcalendar,1994-02-20,candidate,grant-dawson,Lightweight
+Pat Sabatini,4085967,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-11-09,candidate,pat-sabatini,Featherweight
+Arnold Allen,3902098,espn_corroborated_dob,71707,71707,two_lists,roster_watch+ufcalendar,1994-01-22,candidate,arnold-allen,Featherweight
+Alexa Grasso,3136287,espn_corroborated_dob,59600,59600,two_lists,roster_watch+ufcalendar,1993-08-09,candidate,alexa-grasso,Women's Flyweight
+Johnny Walker,3146944,espn_corroborated_dob,71442,71442,two_lists,roster_watch+ufcalendar,1992-03-30,candidate,johnny-walker,Heavyweight
+Conor McGregor,3022677,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-07-14,candidate,conor-mcgregor,Welterweight
+Cory Sandhagen,4294504,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-04-20,candidate,cory-sandhagen,Bantamweight
+Christian Leroy Duncan,4848674,espn_corroborated_dob,71495,71495,two_lists,roster_watch+ufcalendar,1995-07-24,candidate,christian-leroy-duncan,Middleweight
+Payton Talbott,5144008,espn_corroborated_dob,71455,71455,two_lists,roster_watch+ufcalendar,1998-09-09,candidate,payton-talbott,Bantamweight
+David Martinez,4503229,espn_corroborated_dob,59595,59595,two_lists,roster_watch+ufcalendar,1998-08-03,candidate,david-martinez,Bantamweight
+Aljamain Sterling,3031559,espn_corroborated_dob,72025,72025,two_lists,roster_watch+ufcalendar,1989-07-31,candidate,aljamain-sterling,Featherweight
+Alexandre Pantoja,2560746,espn_corroborated_dob,60209,60209,two_lists,roster_watch+ufcalendar,1990-04-16,candidate,alexandre-pantoja,Flyweight
+Jiri Prochazka,3156612,espn_corroborated_dob,72027,72027,two_lists,roster_watch+ufcalendar,1992-10-14,candidate,jiri-prochazka,Light Heavyweight
+Jasmine Jasudavicius,4835135,espn_corroborated_dob,71544,71544,two_lists,roster_watch+ufcalendar,1989-03-01,candidate,jasmine-jasudavicius,Women's Flyweight
+Aiemann Zahabi,4079149,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-11-19,candidate,aiemann-zahabi,Bantamweight
+Mauricio Ruffy,5122238,espn_corroborated_dob,60207,60207,two_lists,roster_watch+ufcalendar,1996-06-17,candidate,mauricio-ruffy,Lightweight
+Mackenzie Dern,4021217,espn_corroborated_dob,58228,58228,two_lists,roster_watch+ufcalendar,1993-03-24,candidate,mackenzie-dern,Women's Strawweight
+Curtis Blaydes,3922557,espn_corroborated_dob,59598,59598,two_lists,roster_watch+ufcalendar,1991-02-18,candidate,curtis-blaydes,Heavyweight
+Uros Medic,4685870,espn_corroborated_dob,30130,30130,two_lists,roster_watch+ufcalendar,1993-04-25,candidate,uros-medic,Welterweight
+Anthony Hernandez,4290956,espn_corroborated_dob,59473,59473,two_lists,roster_watch+ufcalendar,1993-10-18,candidate,anthony-hernandez,Middleweight
+Abus Magomedov,3077822,espn_corroborated_dob,71701,71701,two_lists,roster_watch+ufcalendar,1990-09-02,candidate,abus-magomedov,Middleweight
+Mateusz Gamrot,3068125,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-12-11,candidate,mateusz-gamrot,Lightweight
+Reinier de Ridder,4423880,espn_corroborated_dob,59480,59480,two_lists,roster_watch+ufcalendar,1990-09-07,candidate,reinier-de-ridder,Light Heavyweight
+Rizvan Kuniev,4001837,espn_corroborated_dob,30044,30044,two_lists,roster_watch+ufcalendar,1992-03-10,candidate,rizvan-kuniev,Heavyweight
+Raul Rosas Jr.,5088844,espn_corroborated_dob,60258,60258,two_lists,roster_watch+ufcalendar,2004-10-08,candidate,raul-rosas-jr,Bantamweight
+Tatsuro Taira,4917772,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-01-27,candidate,tatsuro-taira,Flyweight
+Rafael Fiziev,4339488,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-03-05,candidate,rafael-fiziev,Lightweight
+Dan Hooker,3109135,espn_corroborated_dob,59581,59581,two_lists,roster_watch+ufcalendar,1990-02-13,candidate,dan-hooker,Lightweight
+Jakub Wiklacz,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1996-09-10,candidate,jakub-wiklacz,
+Tofiq Musayev,4423264,espn_corroborated_dob,30119,30119,two_lists,roster_watch+ufcalendar,1989-12-15,candidate,tofiq-musayev,Lightweight
+Khalil Rountree Jr.,4028627,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-02-26,candidate,khalil-rountree-jr,Light Heavyweight
+Montel Jackson,4339130,espn_corroborated_dob,60250,60250,two_lists,roster_watch+ufcalendar,1992-04-24,candidate,montel-jackson,Bantamweight
+Steve Garcia,3023804,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-05-22,candidate,steve-garcia,Featherweight
+Marlon Vera,3155424,espn_corroborated_dob,60196,60196,two_lists,roster_watch+ufcalendar,1992-12-02,candidate,marlon-vera,Bantamweight
+Esteban Ribovics,5074131,espn_corroborated_dob,58231,58231,two_lists,roster_watch+ufcalendar,1996-04-27,candidate,esteban-ribovics,Lightweight
+Alexander Hernandez,4018757,espn_corroborated_dob,71441,71441,two_lists,roster_watch+ufcalendar,1992-10-01,candidate,alexander-hernandez,Lightweight
+Jalin Turner,4339490,espn_corroborated_dob,58234,58234,two_lists,roster_watch+ufcalendar,1995-05-18,candidate,jalin-turner,Lightweight
+Joaquin Buckley,4024714,espn_corroborated_dob,71545,71545,two_lists,roster_watch+ufcalendar,1994-04-27,candidate,joaquin-buckley,Welterweight
+Vinicius Oliveira,4884877,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-11-30,candidate,vinicius-oliveira,Featherweight
+Youssef Zalal,4351319,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-09-04,candidate,youssef-zalal,Featherweight
+Melquizael Costa,4425763,espn_corroborated_dob,71966,71966,two_lists,roster_watch+ufcalendar,1996-09-14,candidate,melquizael-costa,Lightweight
+Jeremiah Wells,3970873,espn_corroborated_dob,58245,58245,two_lists,roster_watch+ufcalendar,1986-10-30,candidate,jeremiah-wells,Welterweight
+Roberto Soldic,4274796,espn_corroborated_dob,71452,71452,two_lists,roster_watch+ufcalendar,1995-01-25,candidate,roberto-soldic,Welterweight
+Volkan Oezdemir,3110836,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-09-19,candidate,volkan-oezdemir,Light Heavyweight
+Renato Moicano,3028863,espn_corroborated_dob,60202,60202,two_lists,roster_watch+ufcalendar,1989-05-21,candidate,renato-moicano,Lightweight
+Kevin Holland,3943695,espn_corroborated_dob,71928,71928,two_lists,roster_watch+ufcalendar,1992-11-05,candidate,kevin-holland,Welterweight
+Shara Magomedov,4421784,espn_corroborated_dob,72146,72146,two_lists,roster_watch+ufcalendar,1994-05-16,candidate,shara-magomedov,Middleweight
+Amanda Nunes,2516131,espn_corroborated_dob,71931,71931,two_lists,roster_watch+ufcalendar,1988-05-30,candidate,amanda-nunes,Women's Bantamweight
+Joanderson Brito,4422355,espn_corroborated_dob,60191,60191,two_lists,roster_watch+ufcalendar,1995-02-11,candidate,joanderson-brito,Featherweight
+Daniil Donchenko,5289841,espn_corroborated_dob,60180,60180,two_lists,roster_watch+ufcalendar,2001-08-04,candidate,daniil-donchenko,Welterweight
+Josh Hokit,4049391,espn_corroborated_dob,71933,71933,two_lists,roster_watch+ufcalendar,1997-11-12,candidate,josh-hokit,Heavyweight
+Chris Duncan,4867356,espn_corroborated_dob,71924,71924,two_lists,roster_watch+ufcalendar,1993-05-10,candidate,chris-duncan,Lightweight
+Israel Adesanya,4285679,espn_corroborated_dob,72145,72145,two_lists,roster_watch+ufcalendar,1989-07-22,candidate,israel-adesanya,Middleweight
+Bryce Mitchell,3953381,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-10-04,candidate,bryce-mitchell,Bantamweight
+Bo Nickal,5061870,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-01-14,candidate,bo-nickal,Middleweight
+MarQuel Mederos,5157668,espn_corroborated_dob,59477,59477,two_lists,roster_watch+ufcalendar,1996-11-30,candidate,marquel-mederos,Lightweight
+Erin Blanchfield,4350796,espn_corroborated_dob,71543,71543,two_lists,roster_watch+ufcalendar,1999-05-04,candidate,erin-blanchfield,Women's Flyweight
+Bogdan Guskov,5152109,espn_corroborated_dob,30053,30053,two_lists,roster_watch+ufcalendar,1992-09-12,candidate,bogdan-guskov,Light Heavyweight
+Vitor Petrino,5060483,espn_corroborated_dob,59472,59472,two_lists,roster_watch+ufcalendar,1997-08-28,candidate,vitor-petrino,Heavyweight
+Manon Fiorot,4608674,espn_corroborated_dob,59599,59599,two_lists,roster_watch+ufcalendar,1990-02-17,candidate,manon-fiorot,Women's Flyweight
+Denise Gomes,4963343,espn_corroborated_dob,59547,59547,two_lists,roster_watch+ufcalendar,1999-12-30,candidate,denise-gomes,Women's Strawweight
+Roman Kopylov,4300149,espn_corroborated_dob,71450,71450,two_lists,roster_watch+ufcalendar,1992-05-04,candidate,roman-kopylov,Middleweight
+Edmen Shahbazyan,4354318,espn_corroborated_dob,60192,60192,two_lists,roster_watch+ufcalendar,1997-11-20,candidate,edmen-shahbazyan,Middleweight
+Neil Magny,3001914,espn_corroborated_dob,58242,58242,two_lists,roster_watch+ufcalendar,1987-08-03,candidate,neil-magny,Welterweight
+Elijah Smith,5144797,espn_corroborated_dob,71838,71838,two_lists,roster_watch+ufcalendar,2002-09-05,candidate,elijah-smith,Bantamweight
+Aleksandar Rakic,4079314,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-02-06,candidate,aleksandar-rakic,Heavyweight
+Jacobe Smith,5149961,espn_corroborated_dob,71558,71558,two_lists,roster_watch+ufcalendar,1996-01-17,candidate,jacobe-smith,Welterweight
+Akbar Abdullaev,,espn_ambiguous_or_dob_conflict,71424,,two_lists,roster_watch+ufcalendar,1997-09-20,candidate,akbar-abdullaev,
+Rafa Garcia,4690549,espn_corroborated_dob,59583,59583,two_lists,roster_watch+ufcalendar,1994-08-05,candidate,rafa-garcia,Lightweight
+Beneil Dariush,3085551,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-05-06,candidate,beneil-dariush,Lightweight
+Manoel Sousa,5085291,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-06-04,candidate,manoel-sousa,Lightweight
+Jean Matsumoto,5149439,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-09-09,candidate,jean-matsumoto,Bantamweight
+Chris Padilla,3163772,espn_corroborated_dob,59490,59490,two_lists,roster_watch+ufcalendar,1995-09-14,candidate,chris-padilla,Lightweight
+Cezary Oleksiejczuk,5216978,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-01-06,candidate,cezary-oleksiejczuk,Middleweight
+Azamat Murzakanov,4227265,espn_corroborated_dob,71705,71705,two_lists,roster_watch+ufcalendar,1989-04-12,candidate,azamat-murzakanov,Light Heavyweight
+Mario Pinto,5218817,espn_corroborated_dob,59572,59572,two_lists,roster_watch+ufcalendar,1998-03-14,candidate,mario-pinto,Heavyweight
+Brandon Royval,4239928,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-08-16,candidate,brandon-royval,Flyweight
+Axel Sola,5245078,espn_corroborated_dob,30039,30039,two_lists,roster_watch+ufcalendar,1997-09-17,candidate,axel-sola,Lightweight
+Kai Kara-France,4243885,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-03-26,candidate,kai-kara-france,Flyweight
+Sam Patterson,5088916,espn_corroborated_dob,30041,30041,two_lists,roster_watch+ufcalendar,1996-04-30,candidate,sam-patterson,Welterweight
+Nicolas Dalby,3026267,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1984-11-16,candidate,nicolas-dalby,Welterweight
+Daniel Rodriguez,4426312,espn_corroborated_dob,30131,30131,two_lists,roster_watch+ufcalendar,1986-12-31,candidate,daniel-rodriguez,Welterweight
+Luke Riley,5146696,espn_corroborated_dob,72164,72164,two_lists,roster_watch+ufcalendar,1999-06-30,candidate,luke-riley,Featherweight
+Myktybek Orolbai,5050129,espn_corroborated_dob,58246,58246,two_lists,roster_watch+ufcalendar,1998-02-10,candidate,myktybek-orolbai,Welterweight
+Mairon Santos,4914573,espn_corroborated_dob,59567,59567,two_lists,roster_watch+ufcalendar,2000-06-10,candidate,mairon-santos,Featherweight
+Jan Blachowicz,2506250,espn_corroborated_dob,30128,30128,two_lists,roster_watch+ufcalendar,1983-02-24,candidate,jan-blachowicz,Light Heavyweight
+Jamall Emmers,3915502,espn_corroborated_dob,59483,59483,two_lists,roster_watch+ufcalendar,1989-07-24,candidate,jamall-emmers,Featherweight
+Abdul Rakhman Yakhyaev,,no_espn_record,71880,,two_lists,roster_watch+ufcalendar,2001-01-03,candidate,abdul-rakhman-yakhyaev,
+Losene Keita,5192314,espn_corroborated_dob,59574,59574,two_lists,roster_watch+ufcalendar,1997-12-30,candidate,losene-keita,Featherweight
+Asu Almabayev,4294926,espn_corroborated_dob,72016,72016,two_lists,roster_watch+ufcalendar,1994-01-25,candidate,asu-almabayev,Flyweight
+Raoni Barcelos,3075570,espn_corroborated_dob,60259,60259,two_lists,roster_watch+ufcalendar,1987-05-01,candidate,raoni-barcelos,Bantamweight
+Carlos Leal,3146349,espn_corroborated_dob,71765,71765,two_lists,roster_watch+ufcalendar,1994-05-04,candidate,carlos-leal,Welterweight
+Amir Albazi,4684848,espn_corroborated_dob,72014,72014,two_lists,roster_watch+ufcalendar,1993-10-27,candidate,amir-albazi,Flyweight
+Jamahal Hill,4425355,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-05-19,candidate,jamahal-hill,Light Heavyweight
+David Onama,4897850,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-06-07,candidate,david-onama,Featherweight
+Diego Ferreira,3026133,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1985-01-18,candidate,diego-ferreira,Lightweight
+Marcus McGhee,4895760,espn_corroborated_dob,71444,71444,two_lists,roster_watch+ufcalendar,1990-05-07,candidate,marcus-mcghee,Bantamweight
+Murtazali Magomedov,5308768,espn_corroborated_dob,71830,71830,two_lists,roster_watch+ufcalendar,1999-08-26,candidate,murtazali-magomedov,Featherweight
+Ethyn Ewing,4917037,espn_corroborated_dob,72158,72158,two_lists,roster_watch+ufcalendar,1998-02-16,candidate,ethyn-ewing,Bantamweight
+Lone'er Kavanagh,5147737,espn_corroborated_dob,71710,71710,two_lists,roster_watch+ufcalendar,1999-06-09,candidate,lone-er-kavanagh,Flyweight
+Nursulton Ruziboev,4422103,espn_corroborated_dob,59579,59579,two_lists,roster_watch+ufcalendar,1993-11-19,candidate,nursulton-ruziboev,Middleweight
+Tahir Abdullayev,4394753,espn_corroborated_dob,72021,72021,two_lists,roster_watch+ufcalendar,1997-02-02,candidate,tahir-abdullayev,Welterweight
+Felipe Lima,5101694,espn_corroborated_dob,59577,59577,two_lists,roster_watch+ufcalendar,1998-05-07,candidate,felipe-lima,Featherweight
+Rose Namajunas,3032973,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-06-29,candidate,rose-namajunas,Women's Flyweight
+Tagir Ulanbekov,4294924,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-08-07,candidate,tagir-ulanbekov,Flyweight
+Ailin Perez,5075333,espn_corroborated_dob,60241,60241,two_lists,roster_watch+ufcalendar,1994-10-05,candidate,ailin-perez,Women's Bantamweight
+Ignacio Bahamondes,4038116,espn_corroborated_dob,59591,59591,two_lists,roster_watch+ufcalendar,1997-08-27,candidate,ignacio-bahamondes,Welterweight
+Jai Herbert,4078246,espn_corroborated_dob,71596,71596,two_lists,roster_watch+ufcalendar,1988-05-13,candidate,jai-herbert,Lightweight
+Luana Santos,5110469,espn_corroborated_dob,71763,71763,two_lists,roster_watch+ufcalendar,2000-04-16,candidate,luana-santos,Women's Bantamweight
+Michael Chandler,2504988,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1986-04-24,candidate,michael-chandler,Lightweight
+Juan Diaz,5310574,espn_corroborated_dob,71917,71917,two_lists,roster_watch+ufcalendar,1998-06-03,candidate,juan-diaz,Bantamweight
+Nurullo Aliev,5092398,espn_corroborated_dob,30034,30034,two_lists,roster_watch+ufcalendar,2000-12-08,candidate,nurullo-aliev,Lightweight
+Manuel Torres,4896616,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-03-25,candidate,manuel-torres,Lightweight
+Chidi Njokuani,2959422,espn_corroborated_dob,58232,58232,two_lists,roster_watch+ufcalendar,1988-12-31,candidate,chidi-njokuani,Welterweight
+Jared Cannonier,3154860,espn_corroborated_dob,72023,72023,two_lists,roster_watch+ufcalendar,1984-03-16,candidate,jared-cannonier,Middleweight
+Valter Walker,5147389,espn_corroborated_dob,30042,30042,two_lists,roster_watch+ufcalendar,1997-12-14,candidate,valter-walker,Heavyweight
+Brandon Moreno,3027545,espn_corroborated_dob,59603,59603,two_lists,roster_watch+ufcalendar,1993-12-07,candidate,brandon-moreno,Flyweight
+Adrian Yanez,3998248,espn_corroborated_dob,71916,71916,two_lists,roster_watch+ufcalendar,1993-11-29,candidate,adrian-yanez,Bantamweight
+Tim Elliott,2614020,espn_corroborated_dob,59593,59593,two_lists,roster_watch+ufcalendar,1986-12-24,candidate,tim-elliott,Flyweight
+Jean-Paul Lebosnoyani,4629138,espn_corroborated_dob,71756,71756,two_lists,roster_watch+ufcalendar,1999-01-27,candidate,jean-paul-lebosnoyani,Welterweight
+Alonzo Menifield,3948876,espn_corroborated_dob,60200,60200,two_lists,roster_watch+ufcalendar,1987-10-18,candidate,alonzo-menifield,Light Heavyweight
+Terrance McKinney,4425604,espn_corroborated_dob,71922,71922,two_lists,roster_watch+ufcalendar,1994-09-15,candidate,terrance-mckinney,Lightweight
+Charles Jourdain,4421978,espn_corroborated_dob,60197,60197,two_lists,roster_watch+ufcalendar,1995-11-27,candidate,charles-jourdain,Bantamweight
+Joselyne Edwards,4397782,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-09-29,candidate,joselyne-edwards,Women's Bantamweight
+Raquel Pennington,2995167,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-09-05,candidate,raquel-pennington,Women's Bantamweight
+Ludovit Klein,4193694,espn_corroborated_dob,30118,30118,two_lists,roster_watch+ufcalendar,1995-02-22,candidate,ludovit-klein,Lightweight
+Wang Cong,4215200,espn_corroborated_dob,71457,71457,two_lists,roster_watch+ufcalendar,1992-05-15,candidate,wang-cong,Women's Flyweight
+Alexia Thainara,5075992,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-11-20,candidate,alexia-thainara,Women's Strawweight
+Brady Hiestand,4815974,espn_corroborated_dob,60246,60246,two_lists,roster_watch+ufcalendar,1999-04-30,candidate,brady-hiestand,Bantamweight
+Roman Dolidze,4411508,espn_corroborated_dob,59479,59479,two_lists,roster_watch+ufcalendar,1988-07-15,candidate,roman-dolidze,Light Heavyweight
+Deiveson Figueiredo,4189320,espn_corroborated_dob,71454,71454,two_lists,roster_watch+ufcalendar,1987-12-18,candidate,deiveson-figueiredo,Bantamweight
+Ismail Naurdiev,4412813,espn_corroborated_dob,71439,71439,two_lists,roster_watch+ufcalendar,1996-08-18,candidate,ismail-naurdiev,Middleweight
+Gunnar Nelson,2968990,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-07-28,candidate,gunnar-nelson,Welterweight
+Li Jingliang,3095328,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-03-20,candidate,li-jingliang,Welterweight
+Kai Asakura,4336757,espn_corroborated_dob,59545,59545,two_lists,roster_watch+ufcalendar,1993-10-31,candidate,kai-asakura,Bantamweight
+Tyrell Fortune,4065006,espn_corroborated_dob,30045,30045,two_lists,roster_watch+ufcalendar,1990-07-04,candidate,tyrell-fortune,Heavyweight
+Fatima Kline,5028019,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-07-12,candidate,fatima-kline,Women's Strawweight
+Baisangur Susurkaev,5296753,espn_corroborated_dob,71920,71920,two_lists,roster_watch+ufcalendar,2001-01-08,candidate,baisangur-susurkaev,Middleweight
+Maycee Barber,4246307,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1998-05-18,candidate,maycee-barber,Women's Flyweight
+Ramazan Temirov,4895691,espn_corroborated_dob,30051,30051,two_lists,roster_watch+ufcalendar,1997-01-31,candidate,ramazan-temirov,Flyweight
+Dooho Choi,3093026,espn_corroborated_dob,60205,60205,two_lists,roster_watch+ufcalendar,1991-04-10,candidate,dooho-choi,Featherweight
+Brian Ortega,3045737,espn_corroborated_dob,60203,60203,two_lists,roster_watch+ufcalendar,1991-02-21,candidate,brian-ortega,Lightweight
+Kaan Ofli,5204223,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-06-19,candidate,kaan-ofli,Featherweight
+Jonathan Martinez,3928690,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-04-20,candidate,jonathan-martinez,Bantamweight
+Tallison Teixeira,5212856,espn_corroborated_dob,72022,72022,two_lists,roster_watch+ufcalendar,1999-12-07,candidate,tallison-teixeira,Heavyweight
+Joel Alvarez,4411888,espn_corroborated_dob,58233,58233,two_lists,roster_watch+ufcalendar,1993-03-02,candidate,joel-alvarez,Welterweight
+Piera Rodriguez,4816066,espn_corroborated_dob,71761,71761,two_lists,roster_watch+ufcalendar,1992-11-11,candidate,piera-rodriguez,Women's Strawweight
+Tommy McMillen,5212849,espn_corroborated_dob,59601,59601,two_lists,roster_watch+ufcalendar,1997-12-15,candidate,tommy-mcmillen,Featherweight
+King Green,2502364,espn_corroborated_dob,71453,71453,two_lists,roster_watch+ufcalendar,1986-09-09,candidate,king-green,Lightweight
+Gabriel Santos,5109762,espn_corroborated_dob,72165,72165,two_lists,roster_watch+ufcalendar,1996-11-28,candidate,gabriel-santos,Featherweight
+JunYong Park,4275043,espn_corroborated_dob,72137,72137,two_lists,roster_watch+ufcalendar,1991-02-27,candidate,junyong-park,Middleweight
+Joseph Morales,4238229,espn_corroborated_dob,59604,59604,two_lists,roster_watch+ufcalendar,1994-08-22,candidate,joseph-morales,Flyweight
+Chepe Mariscal,4040926,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-10-27,candidate,chepe-mariscal,Featherweight
+Nathaniel Wood,3950354,espn_corroborated_dob,59566,59566,two_lists,roster_watch+ufcalendar,1993-05-08,candidate,nathaniel-wood,Featherweight
+Gillian Robertson,4089026,espn_corroborated_dob,58229,58229,two_lists,roster_watch+ufcalendar,1995-05-17,candidate,gillian-robertson,Women's Strawweight
+Rodrigo Vera,4422430,espn_corroborated_dob,59588,59588,two_lists,roster_watch+ufcalendar,1995-10-18,candidate,rodrigo-vera,Featherweight
+Modestas Bukauskas,4279621,espn_corroborated_dob,59569,59569,two_lists,roster_watch+ufcalendar,1994-02-10,candidate,modestas-bukauskas,Light Heavyweight
+Geoff Neal,3111997,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-08-28,candidate,geoff-neal,Welterweight
+Daniel Santos,4881997,espn_corroborated_dob,71873,71873,two_lists,roster_watch+ufcalendar,1995-03-12,candidate,daniel-santos,Featherweight
+Imanol Rodriguez,5289578,espn_corroborated_dob,71448,71448,two_lists,roster_watch+ufcalendar,1999-11-15,candidate,imanol-rodriguez,Flyweight
+Loopy Godinez,4700617,espn_corroborated_dob,71593,71593,two_lists,roster_watch+ufcalendar,1993-09-06,candidate,loopy-godinez,Women's Strawweight
+Asaf Chopurov,5454811,espn_corroborated_dob,71699,71699,two_lists,roster_watch+ufcalendar,2001-11-17,candidate,asaf-chopurov,Bantamweight
+Julianna Pena,2951361,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-08-19,candidate,julianna-pena,Women's Bantamweight
+Rei Tsuruya,5137012,espn_corroborated_dob,59537,59537,two_lists,roster_watch+ufcalendar,2002-06-22,candidate,rei-tsuruya,Flyweight
+Serghei Spivac,4421246,espn_corroborated_dob,59471,59471,two_lists,roster_watch+ufcalendar,1995-01-24,candidate,serghei-spivac,Heavyweight
+Mason Jones,4419470,espn_corroborated_dob,59478,59478,two_lists,roster_watch+ufcalendar,1995-04-26,candidate,mason-jones,Lightweight
+Steve Erceg,4997217,espn_corroborated_dob,30050,30050,two_lists,roster_watch+ufcalendar,1995-07-27,candidate,steve-erceg,Flyweight
+Drakkar Klose,4079621,espn_corroborated_dob,60236,60236,two_lists,roster_watch+ufcalendar,1988-03-09,candidate,drakkar-klose,Lightweight
+Yousri Belgaroui,5149815,espn_corroborated_dob,59590,59590,two_lists,roster_watch+ufcalendar,1992-06-02,candidate,yousri-belgaroui,Middleweight
+Thomas Gantt,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1993-01-09,candidate,thomas-gantt,
+Levan Chokheli,4867651,espn_corroborated_dob,72143,72143,two_lists,roster_watch+ufcalendar,1996-10-02,candidate,levan-chokheli,Welterweight
+Jack Hermansson,3074102,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-06-10,candidate,jack-hermansson,Welterweight
+Sean Woodson,4566991,espn_corroborated_dob,59536,59536,two_lists,roster_watch+ufcalendar,1992-06-07,candidate,sean-woodson,Featherweight
+Tresean Gore,4815999,espn_corroborated_dob,58241,58241,two_lists,roster_watch+ufcalendar,1994-06-21,candidate,tresean-gore,Middleweight
+Charles Johnson,4375156,espn_corroborated_dob,58247,58247,two_lists,roster_watch+ufcalendar,1991-01-10,candidate,charles-johnson,Flyweight
+Iasmin Lucindo,5080935,espn_corroborated_dob,71869,71869,two_lists,roster_watch+ufcalendar,2002-01-08,candidate,iasmin-lucindo,Women's Strawweight
+Damian Pinas,5292022,espn_corroborated_dob,71446,71446,two_lists,roster_watch+ufcalendar,2002-03-12,candidate,damian-pinas,Middleweight
+Lucas Fernando,5119021,espn_corroborated_dob,58239,58239,two_lists,roster_watch+ufcalendar,1997-01-10,candidate,lucas-fernando,Light Heavyweight
+Mitch Raposo,4815978,espn_corroborated_dob,71977,71977,two_lists,roster_watch+ufcalendar,1998-10-16,candidate,mitch-raposo,Flyweight
+Chris Gutierrez,3961293,espn_corroborated_dob,72181,72181,two_lists,roster_watch+ufcalendar,1991-04-22,candidate,chris-gutierrez,Bantamweight
+Yadier del Valle,5213179,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-07-29,candidate,yadier-del-valle,Featherweight
+Casey O'Neill,4699589,espn_corroborated_dob,60188,60188,two_lists,roster_watch+ufcalendar,1997-10-07,candidate,casey-o-neill,Women's Flyweight
+Anvarbek Daniyalbekov,5212599,espn_corroborated_dob,72180,72180,two_lists,roster_watch+ufcalendar,1995-05-27,candidate,anvarbek-daniyalbekov,Middleweight
+Derrick Lewis,2560713,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1985-02-07,candidate,derrick-lewis,Heavyweight
+Ryan Gandra,5291085,espn_corroborated_dob,60186,60186,two_lists,roster_watch+ufcalendar,1995-05-08,candidate,ryan-gandra,Middleweight
+Kody Steele,5212351,espn_corroborated_dob,71871,71871,two_lists,roster_watch+ufcalendar,1995-04-21,candidate,kody-steele,Lightweight
+Jose Delgado,,no_espn_record,71430,,two_lists,roster_watch+ufcalendar,1998-04-21,candidate,jose-delgado,
+Kelvin Gastelum,3026011,espn_corroborated_dob,59589,59589,two_lists,roster_watch+ufcalendar,1991-10-24,candidate,kelvin-gastelum,Middleweight
+Josh Emmett,4011299,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1985-03-04,candidate,josh-emmett,Featherweight
+Fares Ziam,4083018,espn_corroborated_dob,59580,59580,two_lists,roster_watch+ufcalendar,1997-03-21,candidate,fares-ziam,Lightweight
+Punahele Soriano,4423214,espn_corroborated_dob,60181,60181,two_lists,roster_watch+ufcalendar,1992-11-22,candidate,punahele-soriano,Welterweight
+Da'Mon Blackshear,4409558,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-08-12,candidate,da-mon-blackshear,Bantamweight
+Kaue Fernandes,5172124,espn_corroborated_dob,58235,58235,two_lists,roster_watch+ufcalendar,1995-03-17,candidate,kaue-fernandes,Lightweight
+Trey Ogden,4294378,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-11-14,candidate,trey-ogden,Lightweight
+Jake Matthews,3089915,espn_corroborated_dob,72020,72020,two_lists,roster_watch+ufcalendar,1994-08-19,candidate,jake-matthews,Welterweight
+Marcio Barbosa,5099679,espn_corroborated_dob,59495,59495,two_lists,roster_watch+ufcalendar,1998-05-22,candidate,marcio-barbosa,Featherweight
+Vicente Luque,3045887,espn_corroborated_dob,58240,58240,two_lists,roster_watch+ufcalendar,1991-11-27,candidate,vicente-luque,Middleweight
+Michal Oleksiejczuk,4012999,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-02-22,candidate,michal-oleksiejczuk,Middleweight
+Aliaskhab Khizriev,4045420,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-08-24,candidate,aliaskhab-khizriev,Middleweight
+Gokhan Saricam,4588192,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-02-26,candidate,gokhan-saricam,Heavyweight
+Jonathan Micallef,5236142,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-03-05,candidate,jonathan-micallef,Welterweight
+Jimmy Crute,4354420,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-03-04,candidate,jimmy-crute,Light Heavyweight
+Pavel Andrusca,5445620,espn_corroborated_dob,60227,60227,two_lists,roster_watch+ufcalendar,2002-05-08,candidate,pavel-andrusca,Bantamweight
+Miles Johns,4010864,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-03-30,candidate,miles-johns,Bantamweight
+Cam Rowston,4694832,espn_corroborated_dob,71702,71702,two_lists,roster_watch+ufcalendar,1995-01-19,candidate,cam-rowston,Middleweight
+SuYoung You,5044361,espn_corroborated_dob,71525,71525,two_lists,roster_watch+ufcalendar,1995-12-11,candidate,suyoung-you,Bantamweight
+Chris Curtis,2984770,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-07-15,candidate,chris-curtis,Welterweight
+Nikita Krylov,3026263,espn_corroborated_dob,71703,71703,two_lists,roster_watch+ufcalendar,1992-03-07,candidate,nikita-krylov,Light Heavyweight
+Borislav Nikolic,5131951,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-01-29,candidate,borislav-nikolic,Bantamweight
+Muin Gafurov,3960072,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-05-17,candidate,muin-gafurov,Bantamweight
+Louis Lee Scott,5212852,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-02-26,candidate,louis-lee-scott,Bantamweight
+Mateusz Rebecki,,espn_ambiguous_or_dob_conflict,72168,,two_lists,roster_watch+ufcalendar,1992-10-03,candidate,mateusz-rebecki,
+Jacob Malkoun,4687434,espn_corroborated_dob,71818,71818,two_lists,roster_watch+ufcalendar,1995-08-26,candidate,jacob-malkoun,Middleweight
+Ion Cutelaba,3994033,espn_corroborated_dob,72142,72142,two_lists,roster_watch+ufcalendar,1993-12-14,candidate,ion-cutelaba,Light Heavyweight
+Yan Xiaonan,4275487,espn_corroborated_dob,59546,59546,two_lists,roster_watch+ufcalendar,1989-06-16,candidate,yan-xiaonan,Women's Strawweight
+Victor Henry,3114234,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-05-04,candidate,victor-henry,Bantamweight
+Andre Fili,3074464,espn_corroborated_dob,71591,71591,two_lists,roster_watch+ufcalendar,1990-06-25,candidate,andre-fili,Featherweight
+Cody Haddon,5001014,espn_corroborated_dob,72182,72182,two_lists,roster_watch+ufcalendar,1998-09-08,candidate,cody-haddon,Bantamweight
+Ante Delija,3041315,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-08-07,candidate,ante-delija,Heavyweight
+Rafael Estevam,5076593,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-08-10,candidate,rafael-estevam,Bantamweight
+Davey Grant,3070984,espn_corroborated_dob,71837,71837,two_lists,roster_watch+ufcalendar,1985-12-18,candidate,davey-grant,Bantamweight
+Drew Dober,2951202,espn_corroborated_dob,71923,71923,two_lists,roster_watch+ufcalendar,1988-10-19,candidate,drew-dober,Lightweight
+Dan Ige,4074001,espn_corroborated_dob,59596,59596,two_lists,roster_watch+ufcalendar,1991-08-06,candidate,dan-ige,Bantamweight
+Calvin Kattar,3164030,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-03-26,candidate,calvin-kattar,Featherweight
+Dustin Jacoby,2594871,espn_corroborated_dob,30036,30036,two_lists,roster_watch+ufcalendar,1988-04-04,candidate,dustin-jacoby,Light Heavyweight
+Evan Elder,5037883,espn_corroborated_dob,71978,71978,two_lists,roster_watch+ufcalendar,1997-04-11,candidate,evan-elder,Lightweight
+Sean Clancy Jr.,5364353,espn_corroborated_dob,59522,59522,two_lists,roster_watch+ufcalendar,2002-11-25,candidate,sean-clancy-jr,Welterweight
+Rafael Dos Anjos,2335687,espn_corroborated_dob,71440,71440,two_lists,roster_watch+ufcalendar,1984-10-26,candidate,rafael-dos-anjos,Lightweight
+Jordan Leavitt,4686565,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-06-02,candidate,jordan-leavitt,Featherweight
+Lerryan Douglas,4958170,espn_corroborated_dob,59484,59484,two_lists,roster_watch+ufcalendar,1995-04-27,candidate,lerryan-douglas,Featherweight
+Katlyn Cerminara,4026490,espn_corroborated_dob,71531,71531,two_lists,roster_watch+ufcalendar,1988-12-28,candidate,katlyn-cerminara,Women's Flyweight
+Hecher Sosa,5236383,espn_corroborated_dob,72135,72135,two_lists,roster_watch+ufcalendar,1995-08-25,candidate,hecher-sosa,Bantamweight
+Rob Font,3090451,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-06-25,candidate,rob-font,Bantamweight
+Kyler Phillips,4237015,espn_corroborated_dob,72157,72157,two_lists,roster_watch+ufcalendar,1995-06-12,candidate,kyler-phillips,Bantamweight
+Michael Oliveira,5282411,espn_corroborated_dob,30117,30117,two_lists,roster_watch+ufcalendar,1998-01-21,candidate,michael-oliveira,Welterweight
+Randy Brown,3960071,espn_corroborated_dob,71764,71764,two_lists,roster_watch+ufcalendar,1990-07-08,candidate,randy-brown,Welterweight
+Brunno Ferreira,5077131,espn_corroborated_dob,60193,60193,two_lists,roster_watch+ufcalendar,1992-11-04,candidate,brunno-ferreira,Middleweight
+Ateba Gautier,5218421,espn_corroborated_dob,71449,71449,two_lists,roster_watch+ufcalendar,2002-04-10,candidate,ateba-gautier,Middleweight
+Abdul-Kareem Al-Selwady,4695485,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-04-10,candidate,abdul-kareem-al-selwady,Lightweight
+Michael Johnson,2488476,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1986-06-04,candidate,michael-johnson,Lightweight
+Seokhyeon Ko,4701954,espn_corroborated_dob,71836,71836,two_lists,roster_watch+ufcalendar,1993-09-24,candidate,seokhyeon-ko,Welterweight
+Austin Bashi,5120304,espn_corroborated_dob,71826,71826,two_lists,roster_watch+ufcalendar,2001-09-29,candidate,austin-bashi,Featherweight
+Iwo Baraniewski,5307810,espn_corroborated_dob,60201,60201,two_lists,roster_watch+ufcalendar,1998-11-20,candidate,iwo-baraniewski,Light Heavyweight
+Joaquim Silva,3897005,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-02-05,candidate,joaquim-silva,Lightweight
+Said Nurmagomedov,3903378,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-04-05,candidate,said-nurmagomedov,Bantamweight
+Jose Delano,4969974,espn_corroborated_dob,72106,72106,two_lists,roster_watch+ufcalendar,1996-09-11,candidate,jose-delano,Featherweight
+Christian Rodriguez,4875511,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-12-17,candidate,christian-rodriguez,Featherweight
+Ricky Simon,3922491,espn_corroborated_dob,60251,60251,two_lists,roster_watch+ufcalendar,1992-08-31,candidate,ricky-simon,Bantamweight
+Mandel Nallo,4063786,espn_corroborated_dob,71537,71537,two_lists,roster_watch+ufcalendar,1989-07-26,candidate,mandel-nallo,Lightweight
+Abdul Hussein,4905308,espn_corroborated_dob,30054,30054,two_lists,roster_watch+ufcalendar,1997-08-02,candidate,abdul-hussein,Bantamweight
+Matthieu Duclos,,no_espn_record,72191,,two_lists,roster_watch+ufcalendar,1995-04-04,candidate,matthieu-duclos,
+Cesar Almeida,5144068,espn_corroborated_dob,71967,71967,two_lists,roster_watch+ufcalendar,1988-03-28,candidate,cesar-almeida,Middleweight
+Miranda Maverick,4065598,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-07-01,candidate,miranda-maverick,Women's Flyweight
+Dakota Hope,4898914,espn_corroborated_dob,71956,71956,two_lists,roster_watch+ufcalendar,1997-01-29,candidate,dakota-hope,Featherweight
+Islam Dulatov,5212748,espn_corroborated_dob,30046,30046,two_lists,roster_watch+ufcalendar,1998-08-02,candidate,islam-dulatov,Welterweight
+Brando Pericic,5293988,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-08-03,candidate,brando-pericic,Heavyweight
+Lucia Szabova,5130185,espn_corroborated_dob,71766,71766,two_lists,roster_watch+ufcalendar,1997-12-23,candidate,lucia-szabova,Women's Flyweight
+Benardo Sopaj,,no_espn_record,,,two_lists,roster_watch+ufcalendar,2000-09-25,candidate,benardo-sopaj,
+Jim Miller,2335718,espn_corroborated_dob,71921,71921,two_lists,roster_watch+ufcalendar,1983-08-30,candidate,jim-miller,Lightweight
+Richie Miranda,5092208,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-08-12,candidate,richie-miranda,Lightweight
+Dustin Stoltzfus,4685871,espn_corroborated_dob,58227,58227,two_lists,roster_watch+ufcalendar,1991-11-15,candidate,dustin-stoltzfus,Middleweight
+Diyar Nurgozhay,5213352,espn_corroborated_dob,72132,72132,two_lists,roster_watch+ufcalendar,1997-04-22,candidate,diyar-nurgozhay,Light Heavyweight
+Mike Davis,4339145,espn_corroborated_dob,30035,30035,two_lists,roster_watch+ufcalendar,1992-10-07,candidate,mike-davis,Lightweight
+Claudio Puelles,4070701,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-04-21,candidate,claudio-puelles,Lightweight
+Khaos Williams,4612580,espn_corroborated_dob,71451,71451,two_lists,roster_watch+ufcalendar,1994-03-30,candidate,khaos-williams,Welterweight
+Marc-Andre Barriault,4415883,espn_corroborated_dob,71541,71541,two_lists,roster_watch+ufcalendar,1990-02-18,candidate,marc-andre-barriault,Middleweight
+Mick Parkin,5060505,espn_corroborated_dob,71443,71443,two_lists,roster_watch+ufcalendar,1995-10-02,candidate,mick-parkin,Heavyweight
+Tracy Cortez,4243624,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-12-10,candidate,tracy-cortez,Women's Flyweight
+Michelle Montague,4916259,espn_corroborated_dob,72174,72174,two_lists,roster_watch+ufcalendar,1993-11-25,candidate,michelle-montague,Women's Bantamweight
+Fabia Sintes,5401055,espn_corroborated_dob,60179,60179,two_lists,roster_watch+ufcalendar,1994-07-27,candidate,fabia-sintes,Flyweight
+Alex Perez,3155425,espn_corroborated_dob,59542,59542,two_lists,roster_watch+ufcalendar,1992-03-21,candidate,alex-perez,Flyweight
+Serhiy Sidey,5146229,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-07-04,candidate,serhiy-sidey,Bantamweight
+Nasrat Haqparast,4277795,espn_corroborated_dob,59489,59489,two_lists,roster_watch+ufcalendar,1995-08-22,candidate,nasrat-haqparast,Lightweight
+Ryan Spann,3887606,espn_corroborated_dob,59573,59573,two_lists,roster_watch+ufcalendar,1991-08-24,candidate,ryan-spann,Heavyweight
+Muslim Salikhov,3132513,espn_corroborated_dob,59592,59592,two_lists,roster_watch+ufcalendar,1984-06-09,candidate,muslim-salikhov,Welterweight
+Ramiro Jimenez,5290796,espn_corroborated_dob,59587,59587,two_lists,roster_watch+ufcalendar,1999-01-16,candidate,ramiro-jimenez,Featherweight
+Dom Mar Fan,5157806,espn_corroborated_dob,72134,72134,two_lists,roster_watch+ufcalendar,2000-03-19,candidate,dom-mar-fan,Lightweight
+Karine Silva,3309918,espn_corroborated_dob,71831,71831,two_lists,roster_watch+ufcalendar,1993-12-02,candidate,karine-silva,Women's Flyweight
+Bia Mesquita,5310274,espn_corroborated_dob,71919,71919,two_lists,roster_watch+ufcalendar,1991-04-07,candidate,bia-mesquita,Women's Bantamweight
+Yana Santos,3154898,espn_corroborated_dob,71762,71762,two_lists,roster_watch+ufcalendar,1989-11-11,candidate,yana-santos,Women's Bantamweight
+Colby Thicknesse,5264462,espn_corroborated_dob,71698,71698,two_lists,roster_watch+ufcalendar,1999-06-23,candidate,colby-thicknesse,Bantamweight
+Santiago Ponzinibbio,3043484,espn_corroborated_dob,30040,30040,two_lists,roster_watch+ufcalendar,1986-09-26,candidate,santiago-ponzinibbio,Welterweight
+Magomed Zaynukov,5311034,espn_corroborated_dob,30048,30048,two_lists,roster_watch+ufcalendar,1995-01-02,candidate,magomed-zaynukov,Lightweight
+Andre Lima,5157669,espn_corroborated_dob,59540,59540,two_lists,roster_watch+ufcalendar,1999-02-04,candidate,andre-lima,Flyweight
+Angela Hill,3115931,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1985-01-12,candidate,angela-hill,Women's Strawweight
+Jack Jenkins,5088885,espn_corroborated_dob,59535,59535,two_lists,roster_watch+ufcalendar,1993-11-03,candidate,jack-jenkins,Featherweight
+Charles Radtke,4416297,espn_corroborated_dob,71926,71926,two_lists,roster_watch+ufcalendar,1990-07-09,candidate,charles-radtke,Welterweight
+Elves Brener,5110006,espn_corroborated_dob,60243,60243,two_lists,roster_watch+ufcalendar,1997-09-27,candidate,elves-brener,Lightweight
+Marcin Tybura,3093559,espn_corroborated_dob,30125,30125,two_lists,roster_watch+ufcalendar,1985-11-09,candidate,marcin-tybura,Heavyweight
+Regina Tarin,5338118,espn_corroborated_dob,59586,59586,two_lists,roster_watch+ufcalendar,2004-10-19,candidate,regina-tarin,Women's Flyweight
+Lance Gibson Jr.,4687537,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-02-02,candidate,lance-gibson-jr,Lightweight
+Marcos Degli,5143890,espn_corroborated_dob,71476,71476,two_lists,roster_watch+ufcalendar,2000-05-13,candidate,marcos-degli,Flyweight
+Ty Miller,5290957,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-06-04,candidate,ty-miller,Welterweight
+Gabe Green,4306125,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-05-02,candidate,gabe-green,Lightweight
+Chase Hooper,4354421,espn_corroborated_dob,72183,72183,two_lists,roster_watch+ufcalendar,1999-09-13,candidate,chase-hooper,Lightweight
+Javier Reyes,4687104,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-10-10,candidate,javier-reyes,Featherweight
+Jaqueline Amorim,4901883,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-06-24,candidate,jaqueline-amorim,Women's Strawweight
+Nazim Sadykhov,5074130,espn_corroborated_dob,71914,71914,two_lists,roster_watch+ufcalendar,1994-05-16,candidate,nazim-sadykhov,Lightweight
+Cody Garbrandt,3163637,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-07-07,candidate,cody-garbrandt,Bantamweight
+Danny Silva,4702589,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-01-30,candidate,danny-silva,Featherweight
+Alessandro Costa,5074121,espn_corroborated_dob,72015,72015,two_lists,roster_watch+ufcalendar,1996-01-28,candidate,alessandro-costa,Flyweight
+Robert Ruchala,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1998-05-15,candidate,robert-ruchala,
+Carli Judice,5172179,espn_corroborated_dob,59475,59475,two_lists,roster_watch+ufcalendar,1999-03-02,candidate,carli-judice,Women's Flyweight
+Tanner Boser,4232775,espn_corroborated_dob,71535,71535,two_lists,roster_watch+ufcalendar,1991-08-02,candidate,tanner-boser,Heavyweight
+Jose Ochoa,5213200,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-12-31,candidate,jose-ochoa,Flyweight
+Nyamjargal Tumendemberel,5140897,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1998-03-22,candidate,nyamjargal-tumendemberel,Flyweight
+Zhang Mingyang,4845284,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1998-08-16,candidate,zhang-mingyang,Light Heavyweight
+Jared Gordon,3894823,espn_corroborated_dob,71965,71965,two_lists,roster_watch+ufcalendar,1988-09-06,candidate,jared-gordon,Lightweight
+Santiago Luna,5307799,espn_corroborated_dob,72019,72019,two_lists,roster_watch+ufcalendar,2004-08-06,candidate,santiago-luna,Bantamweight
+Matt Frevola,4081024,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-06-11,candidate,matt-frevola,Lightweight
+Matheus Camilo,5170144,espn_corroborated_dob,71595,71595,two_lists,roster_watch+ufcalendar,2001-01-02,candidate,matheus-camilo,Lightweight
+Mehemmedeli Osmanli,5345640,espn_corroborated_dob,60252,60252,two_lists,roster_watch+ufcalendar,2004-08-05,candidate,mehemmedeli-osmanli,Bantamweight
+Nick Galanti,5296770,espn_corroborated_dob,59518,59518,two_lists,roster_watch+ufcalendar,1998-06-18,candidate,nick-galanti,Middleweight
+Victor Valenzuela,5310564,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-02-09,candidate,victor-valenzuela,Welterweight
+Marvin Vettori,4001851,espn_corroborated_dob,71438,71438,two_lists,roster_watch+ufcalendar,1993-09-20,candidate,marvin-vettori,Middleweight
+Morgan Charriere,4324622,espn_corroborated_dob,59576,59576,two_lists,roster_watch+ufcalendar,1995-10-26,candidate,morgan-charriere,Featherweight
+Edgar Chairez,5076027,espn_corroborated_dob,59594,59594,two_lists,roster_watch+ufcalendar,1996-01-27,candidate,edgar-chairez,Flyweight
+Rodolfo Vieira,4426250,espn_corroborated_dob,60256,60256,two_lists,roster_watch+ufcalendar,1989-09-25,candidate,rodolfo-vieira,Middleweight
+Anthony Wint,3128853,espn_corroborated_dob,59481,59481,two_lists,roster_watch+ufcalendar,1995-09-14,candidate,anthony-wint,Heavyweight
+Francis Marshall,5060394,espn_corroborated_dob,71750,71750,two_lists,roster_watch+ufcalendar,1999-03-03,candidate,francis-marshall,Featherweight
+Taiyilake Nueraji,5138994,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2001-01-12,candidate,taiyilake-nueraji,Welterweight
+Jacqueline Cavalcanti,4916251,espn_corroborated_dob,72173,72173,two_lists,roster_watch+ufcalendar,1997-08-29,candidate,jacqueline-cavalcanti,Women's Bantamweight
+Marwan Rahiki,5302274,espn_corroborated_dob,59602,59602,two_lists,roster_watch+ufcalendar,2002-05-10,candidate,marwan-rahiki,Featherweight
+Joseph Kropschot,,no_espn_record,71987,,two_lists,roster_watch+ufcalendar,1995-06-19,candidate,joseph-kropschot,
+Austin Vanderford,4290344,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-03-21,candidate,austin-vanderford,Welterweight
+Luis Hernandez,5369427,espn_corroborated_dob,71423,71423,two_lists,roster_watch+ufcalendar,1996-08-22,candidate,luis-hernandez,Light Heavyweight
+Rani Yahya,2503659,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1984-09-12,candidate,rani-yahya,Bantamweight
+Thomas Petersen,4869702,espn_corroborated_dob,30043,30043,two_lists,roster_watch+ufcalendar,1995-03-30,candidate,thomas-petersen,Heavyweight
+Carol Foro,5278269,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-03-21,candidate,carol-foro,Women's Strawweight
+Tabatha Ricci,4868095,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-02-21,candidate,tabatha-ricci,Women's Strawweight
+Marco Tulio,,espn_ambiguous_or_dob_conflict,72136,,two_lists,roster_watch+ufcalendar,1994-08-30,candidate,marco-tulio,
+Rodrigo Sezinando,5289853,espn_corroborated_dob,71758,71758,two_lists,roster_watch+ufcalendar,1997-12-11,candidate,rodrigo-sezinando,Welterweight
+Ezra Elliott,5369723,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-05-18,candidate,ezra-elliott,Featherweight
+Sodiq Yusuff,4289274,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-05-19,candidate,sodiq-yusuff,Lightweight
+Ramiz Brahimaj,4297311,espn_corroborated_dob,58243,58243,two_lists,roster_watch+ufcalendar,1992-11-17,candidate,ramiz-brahimaj,Welterweight
+Robert Valentin,4686237,espn_corroborated_dob,30127,30127,two_lists,roster_watch+ufcalendar,1995-03-31,candidate,robert-valentin,Middleweight
+Alibi Idiris,5264470,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-10-22,candidate,alibi-idiris,Flyweight
+Timmy Cuamba,5123311,espn_corroborated_dob,71540,71540,two_lists,roster_watch+ufcalendar,1999-02-08,candidate,timmy-cuamba,Bantamweight
+Jovan Leka,5312090,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2002-03-15,candidate,jovan-leka,Heavyweight
+Rinya Nakamura,5068624,espn_corroborated_dob,60247,60247,two_lists,roster_watch+ufcalendar,1995-03-23,candidate,rinya-nakamura,Bantamweight
+Shamil Gaziev,5145498,espn_corroborated_dob,59486,59486,two_lists,roster_watch+ufcalendar,1990-02-10,candidate,shamil-gaziev,Heavyweight
+Christian Edwards,4799517,espn_corroborated_dob,60249,60249,two_lists,roster_watch+ufcalendar,1998-11-05,candidate,christian-edwards,Light Heavyweight
+Magomed Tuchalov,5360467,espn_corroborated_dob,30056,30056,two_lists,roster_watch+ufcalendar,1999-12-30,candidate,magomed-tuchalov,Light Heavyweight
+Fernando Padilla,4239738,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-12-15,candidate,fernando-padilla,Featherweight
+Bilal Hasan,5264405,espn_corroborated_dob,59502,59502,two_lists,roster_watch+ufcalendar,2001-07-16,candidate,bilal-hasan,Flyweight
+Ketlen Souza,4566308,espn_corroborated_dob,71594,71594,two_lists,roster_watch+ufcalendar,1994-08-18,candidate,ketlen-souza,Women's Strawweight
+Lucas Rocha,5146278,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-08-12,candidate,lucas-rocha,Flyweight
+John Castaneda,4063869,espn_corroborated_dob,60244,60244,two_lists,roster_watch+ufcalendar,1991-12-18,candidate,john-castaneda,Bantamweight
+Uran Satybaldiev,5206516,espn_corroborated_dob,72138,72138,two_lists,roster_watch+ufcalendar,1994-08-10,candidate,uran-satybaldiev,Light Heavyweight
+Dione Barbosa,4801725,espn_corroborated_dob,30060,30060,two_lists,roster_watch+ufcalendar,1992-05-08,candidate,dione-barbosa,Women's Flyweight
+Amanda Lemos,4233196,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-05-22,candidate,amanda-lemos,Women's Strawweight
+Piero Guaylupo,5369736,espn_corroborated_dob,71475,71475,two_lists,roster_watch+ufcalendar,2004-10-29,candidate,piero-guaylupo,Lightweight
+Jefferson Nascimento,,espn_ambiguous_or_dob_conflict,71915,,two_lists,roster_watch+ufcalendar,2001-02-18,candidate,jefferson-nascimento,
+John Mitchell,5080723,espn_corroborated_dob,72155,72155,two_lists,roster_watch+ufcalendar,1995-07-21,candidate,john-mitchell,Lightweight
+Mike Perry,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1991-09-15,candidate,mike-perry,
+Alden Coria,5099732,espn_corroborated_dob,30061,30061,two_lists,roster_watch+ufcalendar,1998-04-24,candidate,alden-coria,Flyweight
+Julia Polastri,4686723,espn_corroborated_dob,59530,59530,two_lists,roster_watch+ufcalendar,1998-03-05,candidate,julia-polastri,Women's Strawweight
+Kyle Nelson,4408436,espn_corroborated_dob,71744,71744,two_lists,roster_watch+ufcalendar,1991-04-20,candidate,kyle-nelson,Lightweight
+Roque Conceicao,5310567,espn_corroborated_dob,71721,71721,two_lists,roster_watch+ufcalendar,1999-10-27,candidate,roque-conceicao,Flyweight
+Cristian Quinonez,4884868,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-04-26,candidate,cristian-quinonez,Bantamweight
+Bassil Hafez,4351085,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-01-31,candidate,bassil-hafez,Welterweight
+Daniel Zellhuber,4863327,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-07-07,candidate,daniel-zellhuber,Lightweight
+Kai Kamaka III,4688447,espn_corroborated_dob,71592,71592,two_lists,roster_watch+ufcalendar,1995-01-05,candidate,kai-kamaka-iii,Featherweight
+Cody Durden,4686725,espn_corroborated_dob,71912,71912,two_lists,roster_watch+ufcalendar,1991-03-29,candidate,cody-durden,Flyweight
+Carlos Vera,4684059,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-11-05,candidate,carlos-vera,Bantamweight
+Talita Alencar,5139556,espn_corroborated_dob,71760,71760,two_lists,roster_watch+ufcalendar,1990-10-17,candidate,talita-alencar,Women's Strawweight
+Stan Dorsainvil,5397038,espn_corroborated_dob,59492,59492,two_lists,roster_watch+ufcalendar,2000-05-12,candidate,stan-dorsainvil,Lightweight
+Bogdan Grad,5144006,espn_corroborated_dob,30115,30115,two_lists,roster_watch+ufcalendar,1995-09-28,candidate,bogdan-grad,Featherweight
+Kyle Daukaus,4329444,espn_corroborated_dob,71542,71542,two_lists,roster_watch+ufcalendar,1993-02-27,candidate,kyle-daukaus,Middleweight
+Steven Asplund,5239615,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1998-07-16,candidate,steven-asplund,Heavyweight
+Billy Elekana,5078114,espn_corroborated_dob,71835,71835,two_lists,roster_watch+ufcalendar,1995-05-28,candidate,billy-elekana,Light Heavyweight
+Song Kenan,4284870,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-03-10,candidate,song-kenan,Welterweight
+Jackson McVey,5291733,espn_corroborated_dob,59493,59493,two_lists,roster_watch+ufcalendar,1999-03-25,candidate,jackson-mcvey,Middleweight
+Melissa Amaya,5169699,espn_corroborated_dob,60254,60254,two_lists,roster_watch+ufcalendar,1994-11-27,candidate,melissa-amaya,Women's Strawweight
+Julius Walker,5264398,espn_corroborated_dob,71589,71589,two_lists,roster_watch+ufcalendar,1999-07-16,candidate,julius-walker,Light Heavyweight
+Chelsea Chandler,4319785,espn_corroborated_dob,71527,71527,two_lists,roster_watch+ufcalendar,1990-11-23,candidate,chelsea-chandler,Women's Bantamweight
+Roman Puga,5116187,espn_corroborated_dob,59507,59507,two_lists,roster_watch+ufcalendar,1996-09-17,candidate,roman-puga,Featherweight
+Charlie Campbell,4786358,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-07-03,candidate,charlie-campbell,Lightweight
+Francesco Nuzzi,5080560,espn_corroborated_dob,59534,59534,two_lists,roster_watch+ufcalendar,1996-08-28,candidate,francesco-nuzzi,Bantamweight
+Eduardo Chapolin,5150021,espn_corroborated_dob,58248,58248,two_lists,roster_watch+ufcalendar,1995-11-23,candidate,eduardo-chapolin,Flyweight
+Oumar Sy,5074120,espn_corroborated_dob,59568,59568,two_lists,roster_watch+ufcalendar,1995-11-21,candidate,oumar-sy,Light Heavyweight
+Stephanie Luciano,5145495,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-12-16,candidate,stephanie-luciano,Women's Strawweight
+DongHun Choi,5207629,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-01-02,candidate,donghun-choi,Flyweight
+Francisco Prado,5123216,espn_corroborated_dob,71521,71521,two_lists,roster_watch+ufcalendar,2002-06-16,candidate,francisco-prado,Lightweight
+Noah Gugnon,5145777,espn_corroborated_dob,30121,30121,two_lists,roster_watch+ufcalendar,2000-10-18,candidate,noah-gugnon,Lightweight
+HyunSung Park,5068545,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-11-04,candidate,hyunsung-park,Flyweight
+Alexander Poppeck,4064714,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-04-06,candidate,alexander-poppeck,Heavyweight
+Smilla Sundell,5402155,espn_corroborated_dob,71728,71728,two_lists,roster_watch+ufcalendar,2004-11-12,candidate,smilla-sundell,Women's Bantamweight
+Aleksandre Topuria,5185662,espn_corroborated_dob,72018,72018,two_lists,roster_watch+ufcalendar,1996-01-28,candidate,aleksandre-topuria,Bantamweight
+Brad Tavares,2504643,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1987-12-21,candidate,brad-tavares,Middleweight
+Donte Johnson,5302831,espn_corroborated_dob,58236,58236,two_lists,roster_watch+ufcalendar,1999-01-25,candidate,donte-johnson,Middleweight
+Cody Brundage,4684474,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-05-16,candidate,cody-brundage,Middleweight
+Joel Faglier,5454260,espn_corroborated_dob,71773,71773,two_lists,roster_watch+ufcalendar,2001-01-18,candidate,joel-faglier,Heavyweight
+Ryan Loder,5204226,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-06-05,candidate,ryan-loder,Middleweight
+Kurtis Campbell,5310075,espn_corroborated_dob,59570,59570,two_lists,roster_watch+ufcalendar,2002-07-29,candidate,kurtis-campbell,Featherweight
+Luis Gurule,5218137,espn_corroborated_dob,71927,71927,two_lists,roster_watch+ufcalendar,1993-11-16,candidate,luis-gurule,Flyweight
+Eric Nolan,5290958,espn_corroborated_dob,71437,71437,two_lists,roster_watch+ufcalendar,1997-09-13,candidate,eric-nolan,Welterweight
+Harry Hardwick,4396363,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-09-29,candidate,harry-hardwick,Featherweight
+Milos Janicic,4708540,espn_corroborated_dob,30120,30120,two_lists,roster_watch+ufcalendar,1997-05-03,candidate,milos-janicic,Lightweight
+Jessica Andrade,3024395,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-09-25,candidate,jessica-andrade,Women's Strawweight
+Mark Choinski,5289736,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-10-22,candidate,mark-choinski,Lightweight
+JooSang Yoo,5282139,espn_corroborated_dob,60185,60185,two_lists,roster_watch+ufcalendar,1994-01-21,candidate,joosang-yoo,Featherweight
+Farman Hasanov,5350562,espn_corroborated_dob,71757,71757,two_lists,roster_watch+ufcalendar,1995-08-01,candidate,farman-hasanov,Welterweight
+Billy Quarantillo,3900088,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1988-12-08,candidate,billy-quarantillo,Lightweight
+Hector Santiago,5401062,espn_corroborated_dob,59532,59532,two_lists,roster_watch+ufcalendar,1993-03-23,candidate,hector-santiago,Bantamweight
+Yazmin Jauregui,5063403,espn_corroborated_dob,60239,60239,two_lists,roster_watch+ufcalendar,1999-02-28,candidate,yazmin-jauregui,Women's Strawweight
+John Yannis,5145575,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-07-07,candidate,john-yannis,Bantamweight
+Carlos Calderon,5125484,espn_corroborated_dob,72103,72103,two_lists,roster_watch+ufcalendar,1996-02-10,candidate,carlos-calderon-3,Featherweight
+Melsik Baghdasaryan,4686734,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-01-28,candidate,melsik-baghdasaryan,Featherweight
+Eduarda Moura,5143888,espn_corroborated_dob,60189,60189,two_lists,roster_watch+ufcalendar,1994-02-28,candidate,eduarda-moura,Women's Flyweight
+Gaston Bolanos,4393818,espn_corroborated_dob,71751,71751,two_lists,roster_watch+ufcalendar,1992-09-14,candidate,gaston-bolanos,Featherweight
+Azamat Bekoev,5123963,espn_corroborated_dob,71754,71754,two_lists,roster_watch+ufcalendar,1995-12-30,candidate,azamat-bekoev,Middleweight
+Andre Petroski,4697476,espn_corroborated_dob,71755,71755,two_lists,roster_watch+ufcalendar,1991-06-12,candidate,andre-petroski,Middleweight
+Zhu Kangjie,,espn_ambiguous_or_dob_conflict,,,two_lists,roster_watch+ufcalendar,1996-01-15,candidate,zhu-kangjie,
+Nora Cornolle,4916974,espn_corroborated_dob,59564,59564,two_lists,roster_watch+ufcalendar,1989-12-06,candidate,nora-cornolle,Women's Bantamweight
+Jafel Filho,3896934,espn_corroborated_dob,72141,72141,two_lists,roster_watch+ufcalendar,1993-05-05,candidate,jafel-filho,Flyweight
+Cody Chovancek,5282412,espn_corroborated_dob,71524,71524,two_lists,roster_watch+ufcalendar,1998-07-24,candidate,cody-chovancek,Bantamweight
+Allen Frye Jr.,5327626,espn_corroborated_dob,71583,71583,two_lists,roster_watch+ufcalendar,1998-04-15,candidate,allen-frye-jr,Heavyweight
+Karol Rosa,4292349,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-12-30,candidate,karol-rosa,Women's Bantamweight
+Sam Hughes,4348673,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-06-28,candidate,sam-hughes,Women's Strawweight
+Samuel Sanches,5293557,espn_corroborated_dob,71979,71979,two_lists,roster_watch+ufcalendar,2003-01-28,candidate,samuel-sanches,Lightweight
+Kevin Borjas,5144066,espn_corroborated_dob,59538,59538,two_lists,roster_watch+ufcalendar,1997-12-06,candidate,kevin-borjas,Flyweight
+Robelis Despaigne,5189560,espn_corroborated_dob,60195,60195,two_lists,roster_watch+ufcalendar,1988-09-09,candidate,robelis-despaigne,Heavyweight
+ChangHo Lee,5137013,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-05-09,candidate,changho-lee,Bantamweight
+Brendson Ribeiro,4379328,espn_corroborated_dob,30057,30057,two_lists,roster_watch+ufcalendar,1996-09-08,candidate,brendson-ribeiro,Light Heavyweight
+Damian Rzepecki,5364334,espn_corroborated_dob,30049,30049,two_lists,roster_watch+ufcalendar,2001-11-23,candidate,damian-rzepecki,Lightweight
+Nikolas Motta,3897242,espn_corroborated_dob,72133,72133,two_lists,roster_watch+ufcalendar,1993-02-08,candidate,nikolas-motta,Lightweight
+Amanda Ribas,4221863,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-08-26,candidate,amanda-ribas,Women's Strawweight
+Rodolfo Bellato,5060489,espn_corroborated_dob,60248,60248,two_lists,roster_watch+ufcalendar,1996-02-05,candidate,rodolfo-bellato,Light Heavyweight
+Nikolay Veretennikov,4700616,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-12-22,candidate,nikolay-veretennikov,Welterweight
+Eric McConico,2478987,espn_corroborated_dob,58237,58237,two_lists,roster_watch+ufcalendar,1990-05-09,candidate,eric-mcconico,Middleweight
+Keiichiro Nakamura,,espn_ambiguous_or_dob_conflict,71828,,two_lists,roster_watch+ufcalendar,1998-12-02,candidate,keiichiro-nakamura,
+Shanelle Dyer,5157674,espn_corroborated_dob,59487,59487,two_lists,roster_watch+ufcalendar,2001-04-23,candidate,shanelle-dyer,Women's Strawweight
+Mansur Abdul-Malik,5211221,espn_corroborated_dob,58226,58226,two_lists,roster_watch+ufcalendar,1997-10-07,candidate,mansur-abdul-malik,Middleweight
+JJ Aldrich,3136289,espn_corroborated_dob,59585,59585,two_lists,roster_watch+ufcalendar,1992-09-29,candidate,jj-aldrich,Women's Flyweight
+Jamey-Lyn Horth,4689227,espn_corroborated_dob,71530,71530,two_lists,roster_watch+ufcalendar,1990-03-30,candidate,jamey-lyn-horth,Women's Flyweight
+Garrett Armfield,4686270,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-10-09,candidate,garrett-armfield,Bantamweight
+Alice Ardelean,3977988,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-04-19,candidate,alice-ardelean,Women's Strawweight
+Alice Pereira,5261515,espn_corroborated_dob,71581,71581,two_lists,roster_watch+ufcalendar,2005-12-20,candidate,alice-pereira,Women's Bantamweight
+Torrez Finney,4050996,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1998-10-24,candidate,torrez-finney,Middleweight
+Jose Montanha,5351808,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-08-25,candidate,jose-montanha,Heavyweight
+Gilbert Urbina,4375574,espn_corroborated_dob,30123,30123,two_lists,roster_watch+ufcalendar,1996-04-05,candidate,gilbert-urbina,Middleweight
+Veronica Hardy,4044708,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-10-30,candidate,veronica-hardy,Women's Flyweight
+Modestino Rodrigues,5364355,espn_corroborated_dob,59557,59557,two_lists,roster_watch+ufcalendar,2003-10-09,candidate,modestino-rodrigues,Middleweight
+Anthony Romero,,espn_ambiguous_or_dob_conflict,71577,,two_lists,roster_watch+ufcalendar,1996-10-22,candidate,anthony-romero-3,
+Tereza Bleda,5056144,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2001-11-30,candidate,tereza-bleda,Women's Flyweight
+Denzel Freeman,4848646,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-11-10,candidate,denzel-freeman,Heavyweight
+Kennedy Nzechukwu,4245094,espn_corroborated_dob,59485,59485,two_lists,roster_watch+ufcalendar,1992-06-13,candidate,kennedy-nzechukwu,Heavyweight
+Jhonata Diniz,5145497,espn_corroborated_dob,71536,71536,two_lists,roster_watch+ufcalendar,1991-06-23,candidate,jhonata-diniz,Heavyweight
+Josiah Harrell,5149546,espn_corroborated_dob,60242,60242,two_lists,roster_watch+ufcalendar,1998-11-13,candidate,josiah-harrell,Lightweight
+JeongYeong Lee,5068724,espn_corroborated_dob,71753,71753,two_lists,roster_watch+ufcalendar,1995-11-13,candidate,jeongyeong-lee,Featherweight
+Oban Elliott,4900808,espn_corroborated_dob,30116,30116,two_lists,roster_watch+ufcalendar,1997-12-19,candidate,oban-elliott,Welterweight
+Namsrai Batbayar,5145018,espn_corroborated_dob,59539,59539,two_lists,roster_watch+ufcalendar,2000-12-29,candidate,namsrai-batbayar,Flyweight
+Tim Means,2500946,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1984-02-20,candidate,tim-means,Welterweight
+Hyder Amil,5027356,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-05-28,candidate,hyder-amil,Featherweight
+Isaac Thomson,5210642,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2002-05-03,candidate,isaac-thomson,Featherweight
+Ozzy Diaz,4944080,espn_corroborated_dob,60187,60187,two_lists,roster_watch+ufcalendar,1990-11-22,candidate,ozzy-diaz,Middleweight
+Michael Aswell Jr.,,no_espn_record,,,two_lists,roster_watch+ufcalendar,2000-09-27,candidate,michael-aswell-jr,
+John Garza,5369414,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2002-10-30,candidate,john-garza,Bantamweight
+Ronaldo Rodriguez,4685888,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1999-05-07,candidate,ronaldo-rodriguez,Flyweight
+Steven Nguyen,4426305,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-05-19,candidate,steven-nguyen,Featherweight
+Bolaji Oki,5145682,espn_corroborated_dob,71872,71872,two_lists,roster_watch+ufcalendar,1995-11-15,candidate,bolaji-oki,Featherweight
+Ottman Azaitar,4424020,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-02-20,candidate,ottman-azaitar,Lightweight
+Robert Bryczek,4341572,espn_corroborated_dob,60257,60257,two_lists,roster_watch+ufcalendar,1990-07-04,candidate,robert-bryczek,Middleweight
+Michael Aljarouj,5142304,espn_corroborated_dob,60178,60178,two_lists,roster_watch+ufcalendar,1997-08-21,candidate,michael-aljarouj,Flyweight
+Gianni Vazquez,4887310,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-07-13,candidate,gianni-vazquez,Featherweight
+Nate Landwehr,3821549,espn_corroborated_dob,71538,71538,two_lists,roster_watch+ufcalendar,1988-06-06,candidate,nate-landwehr,Lightweight
+Delphine Benouaich,5345643,espn_corroborated_dob,59560,59560,two_lists,roster_watch+ufcalendar,1995-03-21,candidate,delphine-benouaich,Women's Strawweight
+Jonny Parsons,4880114,espn_corroborated_dob,71822,71822,two_lists,roster_watch+ufcalendar,1991-09-06,candidate,jonny-parsons,Welterweight
+Gauge Young,5085318,espn_corroborated_dob,59491,59491,two_lists,roster_watch+ufcalendar,2000-07-14,candidate,gauge-young,Lightweight
+Ollie Schmid,5346907,espn_corroborated_dob,71829,71829,two_lists,roster_watch+ufcalendar,2000-12-28,candidate,ollie-schmid,Featherweight
+Djorden Santos,5211247,espn_corroborated_dob,60182,60182,two_lists,roster_watch+ufcalendar,1997-08-01,candidate,djorden-santos,Middleweight
+Shi Ming,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1994-11-14,candidate,shi-ming,
+Luke Fernandez,5310572,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-06-29,candidate,luke-fernandez,Light Heavyweight
+Loma Lookboonmee,4292347,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-01-18,candidate,loma-lookboonmee,Women's Strawweight
+Ivan Gnizditskiy,5292007,espn_corroborated_dob,72139,72139,two_lists,roster_watch+ufcalendar,1996-05-10,candidate,ivan-gnizditskiy,Light Heavyweight
+Jeremy Stephens,2335673,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1986-05-25,candidate,jeremy-stephens,Lightweight
+Lawrence Lui,5220183,espn_corroborated_dob,59531,59531,two_lists,roster_watch+ufcalendar,1996-08-04,candidate,lawrence-lui,Bantamweight
+Alberto Montes,4571450,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-05-31,candidate,alberto-montes,Featherweight
+Otari Tanzilovi,5212853,espn_corroborated_dob,71588,71588,two_lists,roster_watch+ufcalendar,1998-04-09,candidate,otari-tanzilovi,Bantamweight
+Steven Koslow,5119740,espn_corroborated_dob,71529,71529,two_lists,roster_watch+ufcalendar,1997-01-22,candidate,steven-koslow,Bantamweight
+Shoaib Yousaf,4712356,espn_corroborated_dob,72154,72154,two_lists,roster_watch+ufcalendar,1995-08-07,candidate,shoaib-yousaf,Lightweight
+Nilson Rojas,5399264,espn_corroborated_dob,59541,59541,two_lists,roster_watch+ufcalendar,1999-04-21,candidate,nilson-rojas,Flyweight
+Jamie Siraj,4421489,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-06-28,candidate,jamie-siraj,Bantamweight
+Clayton Carpenter,4904998,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-06-09,candidate,clayton-carpenter,Flyweight
+Ryan Kuse,5243186,espn_corroborated_dob,59496,59496,two_lists,roster_watch+ufcalendar,1994-06-24,candidate,ryan-kuse,Featherweight
+Mark Vologdin,5310571,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-04-18,candidate,mark-vologdin,Bantamweight
+Quentin Pasley,5307124,espn_corroborated_dob,59609,59609,two_lists,roster_watch+ufcalendar,2001-10-15,candidate,quentin-pasley,Light Heavyweight
+Tai Tuivasa,3722422,espn_corroborated_dob,60194,60194,two_lists,roster_watch+ufcalendar,1993-03-16,candidate,tai-tuivasa,Heavyweight
+Macy Chiasson,4334306,espn_corroborated_dob,71918,71918,two_lists,roster_watch+ufcalendar,1991-07-27,candidate,macy-chiasson,Women's Bantamweight
+Damir Hadzovic,3077807,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1986-08-08,candidate,damir-hadzovic,Lightweight
+Gabriella Fernandes,4871203,espn_corroborated_dob,71832,71832,two_lists,roster_watch+ufcalendar,1993-08-13,candidate,gabriella-fernandes,Women's Flyweight
+Ramon Taveras,5152409,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-01-09,candidate,ramon-taveras,Featherweight
+Nicolle Caliari,4239113,espn_corroborated_dob,71870,71870,two_lists,roster_watch+ufcalendar,1996-11-04,candidate,nicolle-caliari,Women's Strawweight
+Lucas Brennan,4795284,espn_corroborated_dob,71827,71827,two_lists,roster_watch+ufcalendar,2000-06-03,candidate,lucas-brennan,Lightweight
+Shane Collins,5362337,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-03-08,candidate,shane-collins,Featherweight
+Treston Vines,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1996-06-18,candidate,tre-ston-vines,
+RJ Harris,5369555,espn_corroborated_dob,30062,30062,two_lists,roster_watch+ufcalendar,1998-10-01,candidate,rj-harris,Heavyweight
+Andrey Pulyaev,5211225,espn_corroborated_dob,71447,71447,two_lists,roster_watch+ufcalendar,1997-09-10,candidate,andrey-pulyaev,Middleweight
+Melissa Gatto,4420893,espn_corroborated_dob,71580,71580,two_lists,roster_watch+ufcalendar,1996-05-02,candidate,melissa-gatto,Women's Flyweight
+Kyle Prepolec,3084914,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1989-08-30,candidate,kyle-prepolec,Lightweight
+Felipe Franco,5292014,espn_corroborated_dob,71584,71584,two_lists,roster_watch+ufcalendar,2001-01-22,candidate,felipe-franco,Light Heavyweight
+Melissa Croden,4947922,espn_corroborated_dob,71526,71526,two_lists,roster_watch+ufcalendar,1991-04-12,candidate,melissa-croden,Women's Bantamweight
+Cameron Saaiman,5077399,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-12-20,candidate,cameron-saaiman,Bantamweight
+Ce Liu,,no_espn_record,60173,,two_lists,roster_watch+ufcalendar,1996-09-04,candidate,ce-liu,
+Anshul Jubli,5068811,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-01-13,candidate,anshul-jubli,Lightweight
+Alik Lorenz,5220971,espn_corroborated_dob,59509,59509,two_lists,roster_watch+ufcalendar,1997-01-25,candidate,alik-lorenz,Light Heavyweight
+Yilizhati Maimaitijiang,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1999-09-30,candidate,yilizhati-maimaitijiang,
+Juliana Miller,4912582,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-05-07,candidate,juliana-miller,Women's Flyweight
+Damien Anderson,5369722,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-01-04,candidate,damien-anderson,Featherweight
+Xiao Long,4894864,espn_corroborated_dob,59533,59533,two_lists,roster_watch+ufcalendar,1998-04-13,candidate,xiao-long,Bantamweight
+Wes Schultz,5057023,espn_corroborated_dob,59494,59494,two_lists,roster_watch+ufcalendar,1996-08-09,candidate,wes-schultz,Middleweight
+Vlasto Cepo,5351430,espn_corroborated_dob,30122,30122,two_lists,roster_watch+ufcalendar,1995-01-25,candidate,vlasto-cepo,Middleweight
+Jeisla Chaves,5308769,espn_corroborated_dob,59476,59476,two_lists,roster_watch+ufcalendar,1997-02-02,candidate,jeisla-chaves,Women's Flyweight
+Klaudia Sygula,,no_espn_record,60233,,two_lists,roster_watch+ufcalendar,1998-12-30,candidate,klaudia-sygula,
+Louis Jourdain,4877916,espn_corroborated_dob,71539,71539,two_lists,roster_watch+ufcalendar,1997-03-13,candidate,louis-jourdain,Bantamweight
+Junior Tafa,5122234,espn_corroborated_dob,72156,72156,two_lists,roster_watch+ufcalendar,1996-09-21,candidate,junior-tafa,Light Heavyweight
+Ode Osbourne,4424224,espn_corroborated_dob,71911,71911,two_lists,roster_watch+ufcalendar,1992-01-09,candidate,ode-osbourne,Flyweight
+Trent Miller,5216997,espn_corroborated_dob,59514,59514,two_lists,roster_watch+ufcalendar,1995-10-31,candidate,trent-miller,Middleweight
+Luana Pinheiro,4689229,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-11-18,candidate,luana-pinheiro,Women's Strawweight
+Gabriel Lorenco,5215710,espn_corroborated_dob,59552,59552,two_lists,roster_watch+ufcalendar,1999-09-30,candidate,gabriel-lorenco,Heavyweight
+Mantas Kondratavicius,5264925,espn_corroborated_dob,71834,71834,two_lists,roster_watch+ufcalendar,1999-07-17,candidate,mantas-kondratavicius,Middleweight
+Alex Reyes,4221609,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1986-10-02,candidate,alex-reyes,Lightweight
+Mitch Ramirez,4816283,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-11-03,candidate,mitch-ramirez,Lightweight
+Ibo Aslan,4684240,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-04-23,candidate,ibo-aslan,Light Heavyweight
+Bruce Whitehead,5311402,espn_corroborated_dob,71559,71559,two_lists,roster_watch+ufcalendar,1996-12-14,candidate,bruce-whitehead,Welterweight
+Louie Sutherland,5080572,espn_corroborated_dob,71533,71533,two_lists,roster_watch+ufcalendar,1994-02-08,candidate,louie-sutherland,Heavyweight
+Billy Ray Goff,4706975,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1998-06-18,candidate,billy-ray-goff,Welterweight
+Guilherme Pat,5282610,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-04-20,candidate,guilherme-pat,Heavyweight
+Lucas Armand,5450121,espn_corroborated_dob,71496,71496,two_lists,roster_watch+ufcalendar,1995-10-26,candidate,lucas-armand,Heavyweight
+Alvin Hines,5229339,espn_corroborated_dob,71833,71833,two_lists,roster_watch+ufcalendar,1991-10-20,candidate,alvin-hines,Heavyweight
+Malcolm Wellmaker,5212854,espn_corroborated_dob,71587,71587,two_lists,roster_watch+ufcalendar,1994-06-04,candidate,malcolm-wellmaker,Bantamweight
+Gigi Canuto,5097909,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2002-11-16,candidate,gigi-canuto,Women's Strawweight
+Anna Melisano,5334916,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-05-20,candidate,anna-melisano,Women's Strawweight
+Ding Meng,,espn_ambiguous_or_dob_conflict,59527,,two_lists,roster_watch+ufcalendar,1994-09-26,candidate,ding-meng,
+Toshiomi Kazama,5068617,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-05-15,candidate,toshiomi-kazama,Bantamweight
+Sean Sharaf,5240957,espn_corroborated_dob,60199,60199,two_lists,roster_watch+ufcalendar,1993-07-11,candidate,sean-sharaf,Heavyweight
+Artur Minev,5350560,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2003-09-27,candidate,artur-minev,Lightweight
+Rafael Tobias,5308871,espn_corroborated_dob,58238,58238,two_lists,roster_watch+ufcalendar,2003-03-20,candidate,rafael-tobias,Light Heavyweight
+Dusko Todorovic,4421517,espn_corroborated_dob,30126,30126,two_lists,roster_watch+ufcalendar,1994-05-19,candidate,dusko-todorovic,Middleweight
+Julien Leblanc,4807973,espn_corroborated_dob,71534,71534,two_lists,roster_watch+ufcalendar,1992-01-21,candidate,julien-leblanc,Middleweight
+Ernesta Kareckaite,,espn_ambiguous_or_dob_conflict,71579,,two_lists,roster_watch+ufcalendar,1998-07-05,candidate,ernesta-kareckaite,
+Mackenzie Stiller,5130806,espn_corroborated_dob,71772,71772,two_lists,roster_watch+ufcalendar,1999-07-15,candidate,mackenzie-stiller,Women's Flyweight
+Yuneisy Duben,5211223,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-07-08,candidate,yuneisy-duben,Women's Flyweight
+Chad Anheliger,4816062,espn_corroborated_dob,71528,71528,two_lists,roster_watch+ufcalendar,1986-12-01,candidate,chad-anheliger,Bantamweight
+Darrius Flowers,,no_espn_record,,,two_lists,roster_watch+ufcalendar,1994-08-25,candidate,darrius-flowers,
+Melissa Mullins,5127984,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-07-23,candidate,melissa-mullins,Women's Bantamweight
+Javad Mahjoub,,espn_ambiguous_or_dob_conflict,71532,,two_lists,roster_watch+ufcalendar,1992-05-26,candidate,javad-mahjoub,
+Ben Johnston,5344659,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1990-10-11,candidate,ben-johnston,Middleweight
+Josiane Nunes,4801267,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-12-23,candidate,josiane-nunes,Women's Bantamweight
+Elise Reed,4836482,espn_corroborated_dob,59488,59488,two_lists,roster_watch+ufcalendar,1992-12-05,candidate,elise-reed,Women's Strawweight
+Yi Sak Lee,5341761,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-01-11,candidate,yi-sak-lee,Middleweight
+Karolina Kowalkiewicz,3102702,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1985-10-15,candidate,karolina-kowalkiewicz,Women's Strawweight
+Max Gimenis,5316622,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-04-14,candidate,max-gimenis,Heavyweight
+Trevor Peek,5048900,espn_corroborated_dob,59571,59571,two_lists,roster_watch+ufcalendar,1995-01-09,candidate,trevor-peek,Featherweight
+Jessie Rosas,5387599,espn_corroborated_dob,60235,60235,two_lists,roster_watch+ufcalendar,2002-12-04,candidate,jessie-rosas,Featherweight
+Leon Shahbazyan,4423215,espn_corroborated_dob,71586,71586,two_lists,roster_watch+ufcalendar,1995-11-18,candidate,leon-shahbazyan,Welterweight
+Terrance Chatman,,espn_ambiguous_or_dob_conflict,59482,,two_lists,roster_watch+ufcalendar,1995-09-14,candidate,terrance-chatman,
+Theodor Berggren,5085010,espn_corroborated_dob,71759,71759,two_lists,roster_watch+ufcalendar,2000-04-09,candidate,theodor-berggren,Welterweight
+Levi Rodrigues Jr.,5312089,espn_corroborated_dob,59608,59608,two_lists,roster_watch+ufcalendar,1996-10-15,candidate,levi-rodrigues-jr,Light Heavyweight
+Puja Tomar,4292760,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-12-05,candidate,puja-tomar,Women's Strawweight
+Daria Zhelezniakova,4894780,espn_corroborated_dob,71582,71582,two_lists,roster_watch+ufcalendar,1996-01-23,candidate,daria-zhelezniakova,Women's Bantamweight
+Roberto Romero,5252475,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,2000-01-30,candidate,roberto-romero,Featherweight
+Manolo Zecchini,5157247,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1996-10-22,candidate,manolo-zecchini,Featherweight
+Gable Steveson,5214652,espn_corroborated_dob,60198,60198,two_lists,roster_watch+ufcalendar,2000-05-31,candidate,gable-steveson,Heavyweight
+Angel Pacheco,4893608,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-01-13,candidate,angel-pacheco,Bantamweight
+Kevin Christian,5216849,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-01-21,candidate,kevin-christian,Light Heavyweight
+Josias Musasa,5212850,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1998-10-10,candidate,josias-musasa,Bantamweight
+Shauna Bannon,5102627,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-10-23,candidate,shauna-bannon,Women's Strawweight
+Nick Klein,5134399,espn_corroborated_dob,71768,71768,two_lists,roster_watch+ufcalendar,1995-09-08,candidate,nick-klein,Middleweight
+Marina Spasic,5364788,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1994-07-11,candidate,marina-spasic,Women's Strawweight
+Tainara Lisboa,4418809,espn_corroborated_dob,71767,71767,two_lists,roster_watch+ufcalendar,1991-03-02,candidate,tainara-lisboa,Women's Flyweight
+Sofia Montenegro,5308770,espn_corroborated_dob,59561,59561,two_lists,roster_watch+ufcalendar,1999-06-18,candidate,sofia-montenegro,Women's Strawweight
+Sedriques Dumas,5060467,espn_corroborated_dob,71503,71503,two_lists,roster_watch+ufcalendar,1995-08-06,candidate,sedriques-dumas,Middleweight
+Saimon Oliveira,4875505,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1991-04-21,candidate,saimon-oliveira,Bantamweight
+Marnic Mann,4891678,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-03-05,candidate,marnic-mann,Women's Strawweight
+Mickey Gall,3960470,espn_corroborated_dob,71502,71502,two_lists,roster_watch+ufcalendar,1992-01-22,candidate,mickey-gall,Middleweight
+Polyana Viana,4227055,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1992-06-14,candidate,polyana-viana,Women's Strawweight
+Rayanne dos Santos,4601333,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1995-06-08,candidate,rayanne-dos-santos,Women's Strawweight
+Vanessa Demopoulos,4683395,espn_corroborated_dob,60238,60238,two_lists,roster_watch+ufcalendar,1988-09-22,candidate,vanessa-demopoulos,Women's Strawweight
+Montserrat Conejo Ruiz,4399703,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1993-02-03,candidate,montserrat-conejo-ruiz,Women's Strawweight
+Priscila Cachoeira,4277049,espn_corroborated_dob,71824,71824,two_lists,roster_watch+ufcalendar,1988-08-19,candidate,priscila-cachoeira,Women's Bantamweight
+Elisha Ellison,5293987,espn_corroborated_dob,,,two_lists,roster_watch+ufcalendar,1997-03-05,candidate,elisha-ellison,Heavyweight
+Kaik Brito,5056138,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1997-03-26,candidate,,
+Muhammad Said,5369438,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1996-01-10,candidate,,
+George Staines,5401045,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2000-09-20,candidate,,
+Tina Black,4836549,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1996-05-06,candidate,,
+Alvi Dasuyev,5369732,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2002-02-03,candidate,,
+Damian Piwowarczyk,5122908,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1997-09-14,candidate,,
+Isaac Moreno,5264395,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1997-09-11,candidate,,
+Aieza Bertolso,5401056,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2001-08-29,candidate,,
+Jose Souza,5080485,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2002-05-23,candidate,,
+Sean King III,5401058,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2003-10-17,candidate,,
+Mateus Soares,5308528,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2004-05-24,candidate,,
+Silvestre Sanchez,5369437,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2001-11-15,candidate,,
+Tom Pagliarulo,5116823,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1997-06-19,candidate,,
+Adama Diop,5369444,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1994-12-10,candidate,,
+Ian Escuza,5401057,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1996-04-28,candidate,,
+Cam Nelson,5393007,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1998-07-28,candidate,,
+Jingnan Xiong,3956295,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1988-01-12,candidate,,
+Ronald Humphrey,5361909,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2000-09-20,candidate,,
+Douglas da Lapa,5401598,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1999-07-02,candidate,,
+Adam Darby,5369446,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1998-11-13,candidate,,
+Taner Trembley,5369439,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1994-12-28,candidate,,
+Marcus Buchecha,4711604,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1990-01-08,candidate,,
+Guilherme Uriel,5220468,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1997-02-18,candidate,,
+Luis Francischinelli,5401060,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1996-03-16,candidate,,
+Adam Livingston,5307815,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2001-08-15,candidate,,
+Jaden Ortega,5310774,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2002-09-18,candidate,,
+Preston LaGrange,5350158,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1998-12-16,candidate,,
+Alex Apodaca,5394582,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1994-06-30,candidate,,
+Greg Foster,5455116,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1992-06-30,candidate,,
+Mayton Perea,5369676,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,2000-08-18,candidate,,
+Igor Cavalcanti,5214599,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1997-10-10,candidate,,
+Callum Connor,5369733,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1999-12-13,candidate,,
+Chris Ewert,5282842,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1993-09-06,candidate,,
+Ricky Turcios,3928693,espn_corroborated_dob,,,one_list_corroborated,roster_watch_only,1993-06-05,candidate,,

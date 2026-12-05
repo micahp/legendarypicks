@@ -1,0 +1,594 @@
+player_id,name,espn_id,team_raw,active_raw
+30034,Nurullo Aliev,5092398,Mike Davis,1
+30035,Mike Davis,4339145,Nurullo Aliev,1
+30036,Dustin Jacoby,2594871,Muhammad Said,1
+30037,Muhammad Said,5369438,Dustin Jacoby,1
+30038,Ismael Bonfim,3093513,Axel Sola,1
+30039,Axel Sola,5245078,Ismael Bonfim,1
+30040,Santiago Ponzinibbio,3043484,Sam Patterson,1
+30041,Sam Patterson,5088916,Santiago Ponzinibbio,1
+30042,Valter Walker,5147389,Thomas Petersen,1
+30043,Thomas Petersen,4869702,Valter Walker,1
+30044,Rizvan Kuniev,4001837,Tyrell Fortune,1
+30045,Tyrell Fortune,4065006,Rizvan Kuniev,1
+30046,Islam Dulatov,5212748,Wellington Turman,1
+30047,Wellington Turman,4426282,Islam Dulatov,1
+30048,Magomed Zaynukov,5311034,Damian Rzepecki,1
+30049,Damian Rzepecki,5364334,Magomed Zaynukov,1
+30050,Steve Erceg,4997217,Ramazan Temurov,1
+30051,Ramazan Temirov,4895691,Steve Erceg,1
+30052,Magomed Ankalaev,4273399,Bogdan Guskov,1
+30053,Bogdan Guskov,5152109,Magomed Ankalaev,1
+30054,Abdul Hussein,4905308,Cody Gibson,1
+30055,Cody Gibson,2591306,Abdul Hussein,1
+30056,Magomed Tuchalov,5360467,Brendson Ribeiro,1
+30057,Brendson Ribeiro,4379328,Magomed Tuchalov,1
+30058,Abubakar Vagaev,3960340,Saygid Izagakhmaev,1
+30059,Saygid Izagakhmaev,4276646,Abubakar Vagaev,1
+30060,Dione Barbosa,4801725,,1
+30061,Alden Coria,5099732,,1
+30062,RJ Harris,5369555,,1
+30114,Dennis Buzukja,4686735,Bogdan Grad,1
+30115,Bogdan Grad,5144006,Dennis Buzukja,1
+30116,Oban Elliott,4900808,Michael Oliveira,1
+30117,Michael Oliveira,5282411,Oban Elliott,1
+30118,Ludovit Klein,4193694,Tofiq Musayev,1
+30119,Tofiq Musayev,4423264,Ludovit Klein,1
+30120,Milos Janicic,4708540,Noah Gugnon,1
+30121,Noah Gugnon,5145777,Milos Janicic,1
+30122,Vlasto Cepo,5351430,Gilbert Urbina,1
+30123,Gilbert Urbina,4375574,Vlasto Cepo,1
+30124,Aleksandr Rakic,,Marcin Tybura,1
+30125,Marcin Tybura,3093559,Aleksandr Rakic,1
+30126,Dusko Todorovic,4421517,Robert Valentin,1
+30127,Robert Valentin,4686237,Dusko Todorovic,1
+30128,Jan Blachowicz,2506250,Navajo Stirling,1
+30129,Navajo Stirling,5216713,Jan Blachowicz,1
+30130,Uroš Medić,4685870,Daniel Rodriguez,1
+30131,Daniel Rodriguez,4426312,Uros Medic,1
+58224,Islam Makhachev,3332412,Ian Machado Garry,1
+58225,Ian Machado Garry,4738092,Islam Makhachev,1
+58226,Mansur Abdul-Malik,5211221,Dustin Stoltzfus,1
+58227,Dustin Stoltzfus,4685871,Mansur Abdul-Malik,1
+58228,Mackenzie Dern,4021217,Gillian Robertson,1
+58229,Gillian Robertson,4089026,Mackenzie Dern,1
+58230,Edson Barboza,2526299,Esteban Ribovics,1
+58231,Esteban Ribovics,5074131,Edson Barboza,1
+58232,Chidi Njokuani,2959422,Joel Alvarez,1
+58233,Joel Álvarez,4411888,Chidi Njokuani,1
+58234,Jalin Turner,4339490,Kaua Fernandes,1
+58235,Kauê Fernandes,5172124,Jalin Turner,1
+58236,Donte Johnson,5302831,Eric McConico,1
+58237,Eric McConico,2478987,Donte Johnson,1
+58238,Rafael Tobias,5308871,Lucas Fernando,1
+58239,Lucas Fernando,5119021,Rafael Tobias,1
+58240,Vicente Luque,3045887,Tresean Gore,1
+58241,Tresean Gore,4815999,Vicente Luque,1
+58242,Neil Magny,3001914,Ramiz Brahimaj,1
+58243,Ramiz Brahimaj,4297311,Neil Magny,1
+58245,Jeremiah Wells,3970873,Myktybek Orolbai,1
+58246,Myktybek Orolbai,5050129,Jeremiah Wells,1
+58247,Charles Johnson,4375156,Eduardo Henrique,1
+58248,Eduardo Chapolin,5150021,Charles Johnson,1
+59471,Serghei Spivac,4421246,,1
+59472,Vitor Petrino,5060483,,1
+59473,Anthony Hernandez,4290956,,1
+59474,Gregory Rodrigues,4690541,,1
+59475,Carli Judice,5172179,,1
+59476,Jeisla Chaves,5308769,,1
+59477,MarQuel Mederos,5157668,,1
+59478,Mason Jones,4419470,,1
+59479,Roman Dolidze,4411508,,1
+59480,Reinier de Ridder,4423880,,1
+59481,Anthony Wint,3128853,,1
+59482,Terrance Chatman,5397621,,1
+59483,Jamall Emmers,3915502,,1
+59484,Lerryan Douglas,4958170,,1
+59485,Kennedy Nzechukwu,4245094,,1
+59486,Shamil Gaziev,5145498,,1
+59487,Shanelle Dyer,5157674,,1
+59488,Elise Reed,4836482,,1
+59489,Nasrat Haqparast,4277795,,1
+59490,Chris Padilla,3163772,,1
+59491,Gauge Young,5085318,,1
+59492,Stan Dorsainvil,5397038,,1
+59493,Jackson McVey,5291733,,1
+59494,Wes Schultz,5057023,,1
+59495,Marcio Barbosa,5099679,,1
+59496,Ryan Kuse,5243186,,1
+59498,Jon Kunneman,5282317,Joe Kropschot,1
+59499,Joe Kropschot,4687604,Jon Kunneman,1
+59500,Tom Pagliarulo,5116823,Ananias Mulumba,1
+59501,Ananias Mulumba,5310573,Tom Pagliarulo,1
+59502,Bilal Hasan,5264405,Mridul Saikia,1
+59503,Mridul Saikia,5277466,Bilal Hasan,1
+59504,Fabrizio Escarrega,5364834,Abe Alsaghir,1
+59505,Abe Alsaghir,5364833,Fabrizio Escarrega,1
+59506,Matt Adams,5364347,Anthony Wint,1
+59507,Roman Puga,5116187,Taner Trembley,1
+59508,Taner Trembley,5369439,Roman Puga,1
+59509,Alik Lorenz,5220971,Mahamed Aly,1
+59510,Mahamed Aly,5307811,Alik Lorenz,1
+59511,Logan Paxton,5139609,Cristian Pérez,1
+59512,Cristian Pérez,5180489,Logan Paxton,1
+59513,Douglas Rodrigues,5369435,Trent Miller,1
+59514,Trent Miller,5216997,Douglas Rodrigues,1
+59515,Namo Fazil,5215178,Kaik Brito,1
+59516,Kaik Brito,5056138,Namo Fazil,1
+59517,Carlos Petruzzella,5264647,Nick Galanti,1
+59518,Nick Galanti,5296770,Carlos Petruzzella,1
+59519,Ronald Humphrey,5361909,Alexis Miranda,1
+59520,Alexis Miranda,5364354,Ronald Humphrey,1
+59521,Gary Balletto,4351084,Sean Clancy Jr.,1
+59522,Sean Clancy Jr.,5364353,Gary Balletto,1
+59523,Mario Piazzon,5149190,Guilherme Uriel,1
+59524,Guilherme Uriel,5220468,Mario Piazzon,1
+59525,Bella Mir,5369428,Alex Apodaca,1
+59526,Alex Apodaca,5394582,Bella Mir,1
+59527,Ding Meng,4813565,Cameron Nelson,1
+59528,Cam Nelson,5393007,Ding Meng,1
+59529,Jingnan Xiong,3956295,Julia Polastri,1
+59530,Julia Polastri,4686723,Jingnan Xiong,1
+59531,Lawrence Lui,5220183,Hector Santiago,1
+59532,Hector Santiago,5401062,Lawrence Lui,1
+59533,Xiao Long,4894864,Francesco Nuzzi,1
+59534,Francesco Nuzzi,5080560,Xiao Long,1
+59535,Jack Jenkins,5088885,Sean Woodson,1
+59536,Sean Woodson,4566991,Jack Jenkins,1
+59537,Rei Tsuruya,5137012,Kevin Borjas,1
+59538,Kevin Borjas,5144066,Rei Tsuruya,1
+59539,Namsrai Batbayar,5145018,Andre Lima,1
+59540,Andre Lima,5157669,Namsrai Batbayar,1
+59541,Nilson Rojas,5399264,Bilal Hasan,1
+59542,Alex Perez,3155425,Sumudaerji,1
+59543,Sumudaerji,4405109,Alex Perez,1
+59544,Aoriqileng,4389085,Kai Asakura,1
+59545,Kai Asakura,4336757,Aoriqileng,1
+59546,Yan Xiaonan,4275487,Denise Gomes,1
+59547,Denise Gomes,4963343,Yan Xiaonan,1
+59548,Umar Nurmagomedov,4569549,Song Yadong,1
+59549,Song Yadong,3151289,Umar Nurmagomedov,1
+59550,Hunter Smith,5364357,Adam Livingston,1
+59551,Adam Livingston,5307815,Hunter Smith,1
+59552,Gabriel Lorenço,5215710,Charlie Cleveland,1
+59553,Charlie Cleveland,5369424,Gabriel Lourenço,1
+59554,Liam McCracken,5125221,Silvestre Sanchez,1
+59555,Silvestre Sanchez,5369437,Liam McCracken,1
+59556,Brandon Holmes,5296762,Modestino Rodrigues,1
+59557,Modestino Rodrigues,5364355,Brandon Holmes,1
+59558,Patrick Rivera,4791642,Adam Darby,1
+59559,Adam Darby,5369446,Patrick Rivera,1
+59560,Delphine Benouaich,5345643,Sofia Montenegro,1
+59561,Sofia Montenegro,5308770,Delphine Benouaich,1
+59562,Matthieu Letho Duclos,5013686,Luis Felipe Dias,1
+59563,Luis Felipe Dias,4693161,Matthieu Letho Duclos,1
+59564,Nora Cornolle,4916974,Klaudia Syguła,1
+59565,Klaudia Syguła,5122175,Nora Cornolle,1
+59566,Nathaniel Wood,3950354,Mairon Santos,1
+59567,Mairon Santos,4914573,Nathaniel Wood,1
+59568,Oumar Sy,5074120,Modestas Bukauskas,1
+59569,Modestas Bukauskas,4279621,Oumar Sy,1
+59570,Kurtis Campbell,5310075,Trevor Peek,1
+59571,Trevor Peek,5048900,Kurtis Campbell,1
+59572,Mario Pinto,5218817,Ryan Spann,1
+59573,Ryan Spann,3887606,Mario Pinto,1
+59574,Losene Keita,5192314,Muhammad Naimov,1
+59575,Muhammad Naimov,4690540,Losene Keita,1
+59576,Morgan Charrière,4324622,Felipe Lima,1
+59577,Felipe Lima,5101694,Morgan Charrière,1
+59578,Michael Page,3022067,Nursulton Ruziboev,1
+59579,Nursulton Ruziboev,4422103,Michael Page,1
+59580,Farés Ziam,4083018,Axel Sola,1
+59581,Dan Hooker,3109135,Salahdine Parnasse,1
+59582,Salahdine Parnasse,4312859,Dan Hooker,1
+59583,Rafa Garcia,4690549,Rongzhu,1
+59584,Rongzhu,4773371,Rafa Garcia,1
+59585,JJ Aldrich,3136289,Regina Tarin,1
+59586,Regina Tarin,5338118,JJ Aldrich,1
+59587,Ramiro Jimenez,5290796,Rodrigo Vera,1
+59588,Rodrigo Vera,4422430,Ramiro Jimenez,1
+59589,Kelvin Gastelum,3026011,Yousri Belgaroui,1
+59590,Yousri Belgaroui,5149815,Kelvin Gastelum,1
+59591,Ignacio Bahamondes,4038116,Muslim Salikhov,1
+59592,Muslim Salikhov,3132513,Ignacio Bahamondes,1
+59593,Tim Elliott,2614020,Édgar Cháirez,1
+59594,Édgar Cháirez,5076027,Tim Elliott,1
+59595,David Martinez,4503229,Dan Ige,1
+59596,Dan Ige,4074001,David Martinez,1
+59597,Waldo Cortes Acosta,4903365,Curtis Blaydes,1
+59598,Curtis Blaydes,3922557,Waldo Cortes Acosta,1
+59599,Manon Fiorot,4608674,Alexa Grasso,1
+59600,Alexa Grasso,3136287,Manon Fiorot,1
+59601,Tommy McMillen,5212849,Marwan Rahiki,1
+59602,Marwan Rahiki,5302274,Tommy McMillen,1
+59603,Brandon Moreno,3027545,Joseph Morales,1
+59604,Joseph Morales,4238229,Brandon Moreno,1
+59605,Yair Rodriguez,3155420,Jean Silva,1
+59606,Jean Silva,5145766,Yair Rodriguez,1
+59607,Liu Ce,5292011,Levi Rodrigues Jr.,1
+59608,Levi Rodrigues Jr.,5312089,Liu Ce,1
+59609,Quentin Pasley,5307124,Arlind Berisha,1
+59610,Arlind Berisha,5369721,Quentin Pasley,1
+60172,Levi Rodrigues,,,1
+60173,Ce Liu,,,1
+60175,Long Xiao,,,1
+60176,Meng Ding,,,1
+60178,Michael Aljarouj,5142304,Fabia Sintes,1
+60179,Fabia Sintes,5401055,Michael Aljarouj,1
+60180,Daniil Donchenko,5289841,Punahele Soriano,1
+60181,Punahele Soriano,4423214,Daniil Donchenko,1
+60182,Djorden Santos,5211247,Yousri Belgaroui,1
+60183,Jose Miguel Delgado,5223435,Jean Silva,1
+60184,Michael Aswell,5212738,JooSang Yoo,1
+60185,JooSang Yoo,5282139,Michael Aswell,1
+60186,Ryan Gandra,5291085,Ozzy Diaz,1
+60187,Ozzy Diaz,4944080,Ryan Gandra,1
+60188,Casey O'Neill,4699589,Eduarda Moura,1
+60189,Eduarda Moura,5143888,Casey O'Neill,1
+60190,Giga Chikadze,3957071,Joanderson Brito,1
+60191,Joanderson Brito,4422355,Giga Chikadze,1
+60192,Edmen Shahbazyan,4354318,Brunno Ferreira,1
+60193,Brunno Ferreira,5077131,Edmen Shahbazyan,1
+60194,Tai Tuivasa,3722422,Robelis Despaigne,1
+60195,Robelis Despaigne,5189560,Tai Tuivasa,1
+60196,Marlon Vera,3155424,Charles Jourdain,1
+60197,Charles Jourdain,4421978,Marlon Vera,1
+60198,Gable Steveson,5214652,Sean Sharaf,1
+60199,Sean Sharaf,5240957,Gable Steveson,1
+60200,Alonzo Menifield,3948876,Iwo Baraniewski,1
+60201,Iwo Baraniewski,5307810,Alonzo Menifield,1
+60202,Renato Moicano,3028863,Brian Ortega,1
+60203,Brian Ortega,3045737,Renato Moicano,1
+60204,Patricio Pitbull,2532870,Dooho Choi,1
+60205,Dooho Choi,3093026,Patricio Pitbull,1
+60206,Arman Tsarukyan,4419372,Mauricio Ruffy,1
+60207,Mauricio Ruffy,5122238,Arman Tsarukyan,1
+60208,Joshua Van,5120301,Alexandre Pantoja,1
+60209,Alexandre Pantoja,2560746,Joshua Van,1
+60219,Colton Loud,5362761,Christian Natividad,1
+60220,Christian Natividad,5445622,Colton Loud,1
+60221,Kwon Won Il,4907790,Apollo Gomes,1
+60222,Apollo Gomes,5369425,Kwon Won Il,1
+60223,Martin Kozák,5364366,Christian Echols,1
+60224,Christian Echols,4816065,Martin Kozák,1
+60225,Isaac Moreno,5264395,Reginaldo Junior,1
+60226,Reginaldo Junior,5291155,Isaac Moreno,1
+60227,Pavel Andrusca,5445620,Nathaniel Wood,1
+60228,Fares Ziam,,,1
+60229,Muhammadjon Naimov,,,1
+60230,Nursultan Ruziboev,,,1
+60231,Morgan Charriere,,,1
+60233,Klaudia Sygula,,,1
+60234,Sean King III,5401058,Jessie Rosas,1
+60235,Jessie Rosas,5387599,Sean King,1
+60236,Drakkar Klose,4079621,Tommy Gantt,1
+60237,Tommy Gantt,5307814,Drakkar Klose,1
+60238,Vanessa Demopoulos,4683395,Yazmin Jauregui,1
+60239,Yazmin Jauregui,5063403,Vanessa Demopoulos,1
+60240,Norma Dumont,4418784,Ailin Perez,1
+60241,Ailin Perez,5075333,Norma Dumont,1
+60242,Josiah Harrell,5149546,Elves Brener,1
+60243,Elves Brener,5110006,Josiah Harrell,1
+60244,John Castaneda,4063869,Alatengheili,1
+60245,Alatengheili,3154389,John Castaneda,1
+60246,Brady Hiestand,4815974,Rinya Nakamura,1
+60247,Rinya Nakamura,5068624,Brady Hiestand,1
+60248,Rodolfo Bellato,5060489,Christian Edwards,1
+60249,Christian Edwards,4799517,Rodolfo Bellato,1
+60250,Montel Jackson,4339130,Ricky Simon,1
+60251,Ricky Simon,3922491,Montel Jackson,1
+60252,Mehemmedeli Osmanli,5345640,Ilimbek Akylbek Uulu,1
+60253,Ilimbek Akylbek Uulu,5345639,Mehemmedeli Osmanli,1
+60254,Melissa Amaya,5169699,Valesca Machado,1
+60255,Tina Black,4836549,Melissa Amaya,1
+60256,Rodolfo Vieira,4426250,Robert Bryczek,1
+60257,Robert Bryczek,4341572,Rodolfo Vieira,1
+60258,Raul Rosas Jr.,5088844,Raoni Barcelos,1
+60259,Raoni Barcelos,3075570,Raul Rosas Jr.,1
+71420,Tyshawn Williams,5369685,Antonio Monteiro,1
+71421,Antonio Monteiro,5057385,Tyshawn Williams,1
+71422,Hugo Guillon,5369426,Luis Hernandez,1
+71423,Luis Hernandez,5369427,Hugo Guillon,1
+71424,Akbar Abdullaev,5210077,Ednilson Santos,1
+71425,Ednilson Santos,5113920,Akbar Abdullaev,1
+71426,Igor Cavalcanti,5214599,Oscar Ravello,1
+71427,Oscar Ravello,4872704,Igor Cavalcanti,1
+71428,Zevan Hunt,5369672,Mayton Perea,1
+71429,Mayton Perea,5369676,Zevan Hunt,1
+71430,Jose Delgado,,,1
+71431,Waldo Cortes-Acosta,,,1
+71433,Zhu Rong,,,1
+71434,Edgar Chairez,,,1
+71436,Court McGee,2504639,Eric Nolan,1
+71437,Eric Nolan,5290958,Court McGee,1
+71438,Marvin Vettori,4001851,Ismail Naurdiev,1
+71439,Ismail Naurdiev,4412813,Marvin Vettori,1
+71440,Rafael Dos Anjos,2335687,Alexander Hernandez,1
+71441,Alexander Hernandez,4018757,Rafael Dos Anjos,1
+71442,Johnny Walker,3146944,Mick Parkin,1
+71443,Mick Parkin,5060505,Johnny Walker,1
+71444,Marcus McGhee,4895760,Bernardo Sopaj,1
+71445,Bernardo Sopaj,5080883,Marcus McGhee,1
+71446,Damian Pinas,5292022,Andrey Pulyaev,1
+71447,Andrey Pulyaev,5211225,Damian Pinas,1
+71448,Imanol Rodriguez,5289578,Alden Coria,1
+71449,Ateba Gautier,5218421,Roman Kopylov,1
+71450,Roman Kopylov,4300149,Ateba Gautier,1
+71451,Khaos Williams,4612580,Roberto Soldić,1
+71452,Roberto Soldić,4274796,Khaos Williams,1
+71453,King Green,2502364,Esteban Ribovics,1
+71454,Deiveson Figueiredo,4189320,Payton Talbott,1
+71455,Payton Talbott,5144008,Deiveson Figueiredo,1
+71456,Natalia Silva,4054605,Wang Cong,1
+71457,Wang Cong,4215200,Natalia Silva,1
+71472,Emilio Quissua,5369434,Damian Piwowarczyk,1
+71473,Damian Piwowarczyk,5122908,Emilio Quissua,1
+71474,Callum Connor,5369733,Piero Guaylupo,1
+71475,Piero Guaylupo,5369736,Callum Connor,1
+71476,Marcos Degli,5143890,Paris Moran,1
+71477,Paris Moran,5060520,Marcos Degli,1
+71478,Jaden Ortega,5310774,Alvi Dasuyev,1
+71479,Alvi Dasuyev,5369732,Jaden Ortega,1
+71480,Norbert Növényi Jr.,4588646,Theo Haig,1
+71481,Theo Haig,4977642,Norbert Növényi Jr.,1
+71482,Patricio Freire,,,1
+71483,Doo Ho Choi,,,1
+71484,Joo Sang Yoo,,,1
+71494,Brendan Allen,4025699,Christian Leroy Duncan,1
+71495,Christian Leroy Duncan,4848674,Brendan Allen,1
+71496,Lucas Armand,5450121,Anthony Wint,1
+71502,Mickey Gall,3960470,Sedriques Dumas,1
+71503,Sedriques Dumas,5060467,Mickey Gall,1
+71508,Ilias Bulaid,4886803,Erick Visconde,1
+71509,Erick Visconde,5077314,Ilias Bulaid,1
+71510,Aieza Bertolso,5401056,Camila Reynoso,1
+71511,Camila Reynoso,5345644,Aieza Bertolso,1
+71512,Ian Escuza,5401057,Luca Borando,1
+71513,Luca Borando,5311705,Ian Escuza,1
+71514,Adama Diop,5369444,Zaurbek Sabanov,1
+71515,Zaurbek Sabanov,5369436,Adama Diop,1
+71516,Loai Abushaar,5401059,George Staines,1
+71517,George Staines,5401045,Loai Abushaar,1
+71518,Raul Rosas Jr,,,1
+71519,Ilimbek Akylbek,,,1
+71520,Heili Alateng,,,1
+71521,Francisco Prado,5123216,Ismael Bonfim,1
+71524,Cody Chovancek,5282412,SuYoung You,1
+71525,SuYoung You,5044361,Cody Chovancek,1
+71526,Melissa Croden,4947922,Chelsea Chandler,1
+71527,Chelsea Chandler,4319785,Melissa Croden,1
+71528,Chad Anheliger,4816062,Steven Koslow,1
+71529,Steven Koslow,5119740,Chad Anheliger,1
+71530,Jamey-Lyn Horth,4689227,Katlyn Cerminara,1
+71531,Katlyn Cerminara,4026490,Jamey-Lyn Horth,1
+71532,Javad Mahjoub,5405986,Louie Sutherland,1
+71533,Louie Sutherland,5080572,Javad Mahjoub,1
+71534,Julien LeBlanc,4807973,Gilbert Urbina,1
+71535,Tanner Boser,4232775,Jhonata Diniz,1
+71536,Jhonata Diniz,5145497,Tanner Boser,1
+71537,Mandel Nallo,4063786,Nate Landwehr,1
+71538,Nate Landwehr,3821549,Mandel Nallo,1
+71539,Louis Jourdain,4877916,Timmy Cuamba,1
+71540,Timmy Cuamba,5123311,Louis Jourdain,1
+71541,Marc-Andre Barriault,4415883,Kyle Daukaus,1
+71542,Kyle Daukaus,4329444,Marc-Andre Barriault,1
+71543,Erin Blanchfield,4350796,Jasmine Jasudavicius,1
+71544,Jasmine Jasudavicius,4835135,Erin Blanchfield,1
+71545,Joaquin Buckley,4024714,Mike Malott,1
+71546,Mike Malott,3165120,Joaquin Buckley,1
+71558,Jacobe Smith,5149961,Bruce Whitehead,1
+71559,Bruce Whitehead,5311402,Jacobe Smith,1
+71563,Cong Wang,,,1
+71564,Kalinn Williams,,,1
+71565,Roberto Soldic,,,1
+71576,Michael Parkin,,,1
+71577,Anthony Romero,5454993,Marcus McGhee,1
+71578,Anthony Romero,4684470,Marcus McGhee,1
+71579,Ernesta Kareckaite,5149147,Melissa Gatto,1
+71580,Melissa Gatto,4420893,Ernesta Kareckaite,1
+71581,Alice Pereira,5261515,Daria Zhelezniakova,1
+71582,Daria Zhelezniakova,4894780,Alice Pereira,1
+71583,Allen Frye Jr.,5327626,RJ Harris,1
+71584,Felipe Franco,5292014,Brendson Ribeiro,1
+71585,Niko Price,4077451,Leon Shahbazyan,1
+71586,Leon Shahbazyan,4423215,Niko Price,1
+71587,Malcolm Wellmaker,5212854,Otari Tanzilovi,1
+71588,Otari Tanzilovi,5212853,Malcolm Wellmaker,1
+71589,Julius Walker,5264398,Gerald Meerschaert,1
+71590,Gerald Meerschaert,2553261,Julius Walker,1
+71591,Andre Fili,3074464,Kai Kamaka III,1
+71592,Kai Kamaka III,4688447,Andre Fili,1
+71593,Loopy Godínez,4700617,Ketlen Souza,1
+71594,Ketlen Souza,4566308,Loopy Godínez,1
+71595,Matheus Camilo,5170144,Jai Herbert,1
+71596,Jai Herbert,4078246,Matheus Camilo,1
+71698,Colby Thicknesse,5264462,Asaf Chopurov,1
+71699,Asaf Chopurov,5454811,Colby Thicknesse,1
+71700,Grant Dawson,3931156,Nurullo Aliev,1
+71701,Abus Magomedov,3077822,Cam Rowston,1
+71702,Cam Rowston,4694832,Abus Magomedov,1
+71703,Nikita Krylov,3026263,Abdul-Rakhman Yakhyaev,1
+71704,Abdul-Rakhman Yakhyaev,5291025,Nikita Krylov,1
+71705,Azamat Murzakanov,4227265,Dominick Reyes,1
+71706,Dominick Reyes,4233039,Azamat Murzakanov,1
+71707,Arnold Allen,3902098,Aaron Pico,1
+71708,Aaron Pico,4199009,Arnold Allen,1
+71709,Alexander Volkov,2993650,Rizvan Kuniev,1
+71710,Lone'er Kavanagh,5147737,Ramazan Temirov,1
+71711,Petr Yan,4293517,Merab Dvalishvili,1
+71712,Merab Dvalishvili,3948572,Petr Yan,1
+71713,Alexander Volkanovski,3949584,Movsar Evloev,1
+71714,Movsar Evloev,4029275,Alexander Volkanovski,1
+71717,Preston LaGrange,5350158,Nell Ariano,1
+71718,Nell Ariano,5397620,Preston LaGrange,1
+71719,Ryuho Miyaguchi,5361793,Mateus Soares,1
+71720,Mateus Soares,5308528,Ryuho Miyaguchi,1
+71721,Roque Conceição,5310567,Alexander Chavez,1
+71722,Alexander Chavez,5455115,Roque Conceição,1
+71723,Salhahuddin Everett,5392114,Ozzy Martin,1
+71724,Ozzy Martin,5392117,Salhahuddin Everett,1
+71725,Summer Onley,5397622,Alivia Bierley,1
+71726,Alivia Bierley,5369445,Summer Onley,1
+71727,Aline Pereira,5110864,Smilla Sundell,1
+71728,Smilla Sundell,5402155,Aline Pereira,1
+71734,Jason Asher,5454992,Greg Foster,1
+71735,Greg Foster,5455116,Jason Asher,1
+71736,Douglas da Lapa,5401598,Davi Cabral,1
+71737,Davi Cabral,5367388,Douglas da Lapa,1
+71738,Will Rentz,5310099,Luis Francischinelli,1
+71739,Luis Francischinelli,5401060,Will Rentz,1
+71740,Lupita Godinez,,,1
+71744,Kyle Nelson,4408436,Cristian Pérez,1
+71745,Dariya Zheleznyakova,,,1
+71746,Allen Frye,,,1
+71750,Francis Marshall,5060394,Gaston Bolaños,1
+71751,Gaston Bolaños,4393818,Francis Marshall,1
+71752,Julian Erosa,3955577,JeongYeong Lee,1
+71753,JeongYeong Lee,5068724,Julian Erosa,1
+71754,Azamat Bekoev,5123963,Andre Petroski,1
+71755,Andre Petroski,4697476,Azamat Bekoev,1
+71756,Jean-Paul Lebosnoyani,4629138,Farman Hasanov,1
+71757,Farman Hasanov,5350562,Jean-Paul Lebosnoyani,1
+71758,Rodrigo Sezinando,5289853,Theodor Berggren,1
+71759,Theodor Berggren,5085010,Rodrigo Sezinando,1
+71760,Talita Alencar,5139556,Piera Rodriguez,1
+71761,Piera Rodriguez,4816066,Talita Alencar,1
+71762,Yana Santos,3154898,Luana Santos,1
+71763,Luana Santos,5110469,Yana Santos,1
+71764,Randy Brown,3960071,Carlos Leal,1
+71765,Carlos Leal,3146349,Randy Brown,1
+71766,Lucia Szabová,5130185,Tainara Lisboa,1
+71767,Tainara Lisboa,4418809,Lucia Szabova,1
+71768,Nick Klein,5134399,Joe Kropschot,1
+71769,Tom Nolan,5144007,Renato Moicano,1
+71772,Mackenzie Stiller,5130806,Katlyn Cerminara,1
+71773,Joel Faglier,5454260,Javad Mahjoub,1
+71816,Cristian Perez,,,1
+71817,Timothy Cuamba,,,1
+71818,Jacob Malkoun,4687434,Abubakar Vagaev,1
+71819,Soo Young Yoo,,,1
+71820,Julien Leblanc,,,1
+71822,Jonny Parsons,4880114,Jose Henrique,1
+71823,José Souza,5080485,Jonny Parsons,1
+71824,Priscila Cachoeira,4277049,Nina Milošević,1
+71825,Nina Milošević,5361791,Priscila Cachoeira,1
+71826,Austin Bashi,5120304,Lucas Brennan,1
+71827,Lucas Brennan,4795284,Austin Bashi,1
+71828,Keiichiro Nakamura,5327937,Ollie Schmid,1
+71829,Ollie Schmid,5346907,Keiichiro Nakamura,1
+71830,Murtazali Magomedov,5308768,Jose Delano,1
+71831,Karine Silva,3309918,Gabriella Fernandes,1
+71832,Gabriella Fernandes,4871203,Karine Silva,1
+71833,Alvin Hines,5229339,Gabriel Lorenço,1
+71834,Mantas Kondratavičius,5264925,Wes Schultz,1
+71835,Billy Elekana,5078114,Lucas Fernando,1
+71836,Seokhyeon Ko,4701954,Wellington Turman,1
+71837,Davey Grant,3070984,Elijah Smith,1
+71838,Elijah Smith,5144797,Davey Grant,1
+71839,Tatiana Suarez,4020435,Virna Jandiroba,1
+71840,Virna Jandiroba,4289516,Tatiana Suarez,1
+71841,Gabriel Bonfim,4921516,Sean Brady,1
+71842,Sean Brady,4295192,Gabriel Bonfim,1
+71869,Iasmin Lucindo,5080935,Nicolle Caliari,1
+71870,Nicolle Caliari,4239113,Iasmin Lucindo,1
+71871,Kody Steele,5212351,Noah Gugnon,1
+71872,Bolaji Oki,5145682,Daniel Santos,1
+71873,Daniel Santos,4881997,Bolaji Oki,1
+71880,Abdul Rakhman Yakhyaev,,,1
+71911,Ode' Osbourne,4424224,Cody Durden,1
+71912,Cody Durden,4686725,Ode' Osbourne,1
+71914,Nazim Sadykhov,5074130,Jefferson Nascimento,1
+71915,Jefferson Nascimento,5362725,Nazim Sadykhov,1
+71916,Adrian Yañez,3998248,Juan Diaz,1
+71917,Juan Diaz,5310574,Adrian Yañez,1
+71918,Macy Chiasson,4334306,Bia Mesquita,1
+71919,Bia Mesquita,5310274,Macy Chiasson,1
+71920,Baisangur Susurkaev,5296753,Donte Johnson,1
+71921,Jim Miller,2335718,Terrance McKinney,1
+71922,Terrance McKinney,4425604,Jim Miller,1
+71923,Drew Dober,2951202,Chris Duncan,1
+71924,Chris Duncan,4867356,Drew Dober,1
+71925,Stephen Thompson,2615077,Charles Radtke,1
+71926,Charles Radtke,4416297,Stephen Thompson,1
+71927,Luis Gurule,5218137,Bilal Hasan,1
+71928,Kevin Holland,3943695,Uroš Medić,1
+71929,Caio Borralho,4835137,Yousri Belgaroui,1
+71930,Kayla Harrison,4332765,Amanda Nunes,1
+71931,Amanda Nunes,2516131,Kayla Harrison,1
+71932,Ciryl Gane,4426000,Josh Hokit,1
+71933,Josh Hokit,4049391,Ciryl Gane,1
+71955,Zach Reese,5143223,Mickey Gall,1
+71956,Dakota Hope,4898914,Francis Marshall,1
+71965,Jared Gordon,3894823,Melquizael Costa,1
+71966,Melquizael Costa,4425763,Jared Gordon,1
+71967,Cesar Almeida,5144068,Donte Johnson,1
+71977,Mitch Raposo,4815978,Marcos Degli,1
+71978,Evan Elder,5037883,Samuel Sanches,1
+71979,Samuel Sanches,5293557,Evan Elder,1
+71985,Ode Osbourne,,,1
+71986,Dakota Hope-Lewis,,,1
+71987,Joseph Kropschot,,,1
+71988,Jeong-Yeong Lee,,,1
+71989,Zachary Reese,,,1
+72014,Amir Albazi,4684848,Alessandro Costa,1
+72015,Alessandro Costa,5074121,Amir Albazi,1
+72016,Asu Almabayev,4294926,Kyoji Horiguchi,1
+72017,Kyoji Horiguchi,2613374,Asu Almabayev,1
+72018,Aleksandre Topuria,5185662,Santiago Luna,1
+72019,Santiago Luna,5307799,Aleksandre Topuria,1
+72020,Jake Matthews,3089915,Tahir Abdullayev,1
+72021,Tahir Abdullayev,4394753,Jake Matthews,1
+72022,Tallison Teixeira,5212856,Shamil Gaziev,1
+72023,Jared Cannonier,3154860,Ikram Aliskerov,1
+72024,Ikram Aliskerov,4684776,Jared Cannonier,1
+72025,Aljamain Sterling,3031559,Kevin Vallejos,1
+72026,Kevin Vallejos,5145681,Aljamain Sterling,1
+72027,Jiří Procházka,3156612,Navajo Stirling,1
+72097,Virna Jandirroba,,,1
+72098,Seok Hyeon Ko,,,1
+72103,Carlos Calderon,5125484,Austin Bashi,1
+72105,Mantas Kondratavicius,,,1
+72106,Jose Delano,4969974,,1
+72107,Nina Milosevic,,,1
+72123,Cyril Gane,,,1
+72128,Charlie Radtke,,,1
+72132,Diyar Nurgozhay,5213352,Alik Lorenz,1
+72133,Nikolas Motta,3897242,Dom Mar Fan,1
+72134,Dom Mar Fan,5157806,Nikolas Motta,1
+72135,Hecher Sosa,5236383,Abdul Hussein,1
+72136,Marco Tulio,5138111,JunYong Park,1
+72137,JunYong Park,4275043,Marco Tulio,1
+72138,Uran Satybaldiev,5206516,Ivan Gnizditskiy,1
+72139,Ivan Gnizditskiy,5292007,Uran Satybaldiev,1
+72140,Bruno Silva,3895544,Jafel Filho,1
+72141,Jafel Filho,3896934,Bruno Silva,1
+72142,Ion Cutelaba,3994033,Magomed Tuchalov,1
+72143,Levan Chokheli,4867651,Islam Dulatov,1
+72144,Yaroslav Amosov,4275020,Ian Machado Garry,1
+72145,Israel Adesanya,4285679,Shara Magomedov,1
+72146,Shara Magomedov,4421784,Israel Adesanya,1
+72151,Jiri Prochazka,,,1
+72152,Tahir Abdullaev,,,1
+72153,Alexsandre Topuria,,,1
+72154,Shoaib Yousaf,4712356,John Mitchell,1
+72155,John Mitchell,5080723,Shoaib Yousaf,1
+72156,Junior Tafa,5122234,Quentin Pasley,1
+72157,Kyler Phillips,4237015,Ethyn Ewing,1
+72158,Ethyn Ewing,4917037,Kyler Phillips,1
+72159,Alex Pereira,4705658,Sergei Pavlovich,1
+72160,Sergei Pavlovich,4217395,Alex Pereira,1
+72161,Charles Oliveira,2504169,Diego Lopes,1
+72162,Diego Lopes,4881999,Charles Oliveira,1
+72164,Luke Riley,5146696,Gabriel Santos,1
+72165,Gabriel Santos,5109762,Luke Riley,1
+72168,Mateusz Rębecki,4689965,Elves Brener,1
+72173,Jacqueline Cavalcanti,4916251,Michelle Montague,1
+72174,Michelle Montague,4916259,Jacqueline Cavalcanti,1
+72180,Anvarbek Daniyalbekov,5212599,Robert Bryczek,1
+72181,Chris Gutierrez,3961293,Cody Haddon,1
+72182,Cody Haddon,5001014,Chris Gutierrez,1
+72183,Chase Hooper,4354421,Chris Padilla,1
+72188,Sharabutdin Magomedov,,,1
+72190,Mateusz Rebecki,,,1
+72191,Matthieu Duclos,,,1
+72192,Jun Yong Park,,,1
