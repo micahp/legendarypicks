@@ -36,8 +36,15 @@ def require_full_seed_census(rows, start, count):
             or {row['seed'] for row in rows} != set(range(start, start + count))):
         raise ValueError('SEED_CENSUS_MISMATCH')
     for row in rows:
+        score_scope = row.get('score_scope')
+        # A release-validated final is accepted only when the engine itself asserted
+        # release validation (mechanically valid full game AND approved model
+        # calibration). The plain boolean alone never substitutes for a scope.
+        accepted_scope = (score_scope == 'valid_final'
+                          or (score_scope == 'release_validated_final'
+                              and row.get('forecast_release_validated') is True))
         if (row.get('valid_full_game') is not True or row.get('complete_game') is not True
-                or row.get('score_scope') != 'valid_final'
+                or not accepted_scope
                 or any(type(row.get(k)) is not int or row[k] < 0 for k in ('home_points', 'away_points'))):
             raise ValueError(f"INVALID_SEED seed={row['seed']} status={row.get('status')} "
                              f"blocker={row.get('blocker')} error={row.get('error')}")
