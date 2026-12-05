@@ -105,6 +105,10 @@ def prepare(manifest, team, db, cutoff, extra=None):
         facts.update(player_evidence(db,team,season,cutoff,game_ids))
     except sqlite3.OperationalError:
         warnings.append("Player logs unavailable; do not infer personnel.")
+    # Reuse source-stamped current-season drive facts only for the same captured cohort.
+    for k,v in team.get("facts",{}).items():
+        if k not in facts and k.startswith(("off","def")) and v.get("season")==season and v.get("gameIds") and set(map(str,v["gameIds"]))==game_ids and instant(v["asOf"])<=instant(cutoff):
+            facts[k]=v
     for k,v in (extra or {}).items():
         if k in facts:
             raise ValueError("external evidence cannot replace LP fact: "+k)
@@ -140,6 +144,7 @@ def angles(bundle):
         if all(k in f for k in keys):out.append({"angle":kind,"evidenceIds":keys})
     if isinstance(v("games"),int) and v("games")>=3:
         add("scoring profile and margin",["games","pointsFor","pointsAgainst"])
+        add("specific wins and setbacks",["gameResults"])
         add("ball security",["turnovers","takeaways"])
         add("recent trajectory",["recentRecord","recentMargin","pointsFor","pointsAgainst"])
         add("offensive production versus yards conceded",["rushYards","passYards","oppRushYards","oppPassYards"])
