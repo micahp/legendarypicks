@@ -211,6 +211,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="command",required=True)
     a=sub.add_parser("prepare");a.add_argument("--manifest",required=True);a.add_argument("--team",required=True);a.add_argument("--sports-db",required=True);a.add_argument("--as-of",required=True);a.add_argument("--extra");a.add_argument("--output",required=True)
+    a=sub.add_parser("prepare-field");a.add_argument("--manifest",required=True);a.add_argument("--sports-db",required=True);a.add_argument("--as-of",required=True);a.add_argument("--directory",required=True)
+    a=sub.add_parser("attach-reviewed");a.add_argument("--manifest",required=True);a.add_argument("--pack",required=True);a.add_argument("--reviewer",required=True);a.add_argument("--output",required=True)
     a=sub.add_parser("generate");a.add_argument("--bundle",required=True);a.add_argument("--output",required=True)
     a=sub.add_parser("approve");a.add_argument("--bundle",required=True);a.add_argument("--draft",required=True);a.add_argument("--manifest",required=True);a.add_argument("--reviewer",required=True);a.add_argument("--method",choices=["human-authored","model-assisted"],required=True);a.add_argument("--output",required=True)
     a=p.parse_args()
@@ -219,6 +221,26 @@ def main():
         m=read(a.manifest);t=next(t for t in m["teams"] if t["id"]==a.team)
         if instant(a.as_of)>utcnow():raise ValueError("future evidence cutoff")
         write(a.output,prepare(m,t,a.sports_db,a.as_of,read(a.extra) if a.extra else None))
+    elif a.command=="prepare-field":
+        m=read(a.manifest)
+        if instant(a.as_of)>utcnow():raise ValueError("future evidence cutoff")
+        dest=Path(a.directory);dest.mkdir(parents=True,exist_ok=False)
+        for t in m["teams"]:
+            if not re.fullmatch(r"[A-Za-z0-9_-]+",t["id"]):raise ValueError("invalid filename identity")
+            write(dest/(t["id"]+".json"),prepare(m,t,a.sports_db,a.as_of))
+    elif a.command=="attach-reviewed":
+        m=read(a.manifest);pack=read(a.pack);now=utcnow().isoformat()
+        if pack["season"]!=m["season"]:raise ValueError("pack season mismatch")
+        for item in pack["reports"]:
+            matches=[t for t in m["teams"] if t["id"]==item["teamId"] and t["code"]==item["teamCode"]]
+            if len(matches)!=1:raise ValueError("pack team not in field or identity mismatch")
+            t=matches[0]
+            b={"version":VERSION,"teamId":t["id"],"teamName":t["name"],"season":m["season"],
+               "asOf":item["asOf"],"facts":item["facts"],"warnings":[]}
+            t["editorial"]=approved(b,item["draft"],a.reviewer,now,"human-authored")
+            validate_report(t,m["season"],now)
+        m["publishedAt"]=now
+        write(a.output,m)
     elif a.command=="generate":
         b=read(a.bundle);validate_bundle(b)
         candidates=angles(b)
