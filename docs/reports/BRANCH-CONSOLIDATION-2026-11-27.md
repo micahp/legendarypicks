@@ -1,5 +1,32 @@
 # Branch consolidation sweep — 2026-11-27
 
+## Canonical upstream decision — 2026-12-05
+
+Owner direction: **LP dev is the sole canonical shared upstream.** V2 is a model-development lane, not a competing canonical branch. Consolidate accepted shared mechanisms, tooling, tests, documentation and evidence into dev; reconcile active model branches from dev after preserving their model-specific contracts. Historical frozen source commits, package hashes, configurations and results are immutable. A moving model branch is not a package identity. Do not bulk-merge divergent historical application trees, reset remote refs, or silently enable experimental layers. Use the existing destination lanes and this register, not a new parallel tracking branch. Model-specific behavior belongs in named, tested configurations; one integrated runtime is the target, not a claim that all historical engines are already compatible.
+
+Ancestry inventory at dev `4ccf16af` (ahead/behind are commit counts, not unique feature counts; GitHub compare file lists capped at 300):
+
+| Model lane | Inspected head | Ahead of dev | Behind dev |
+|---|---|---:|---:|
+| slc-v1 | 674e1b1d | 941 | 1387 |
+| slc-v1.5 | da8488c2 | 977 | 1387 |
+| slc-v1.6 | 42cc6e60 | 1055 | 1387 |
+| feature/slc-v1.7-penalty-model-2026-11-12 | 575d97f1 | 1222 | 1387 |
+| slc-v2 | bb449a71 | 1922 | 1387 |
+| v1-complete | 47f682f4 | 1163 | 1387 |
+
+**Closed upstream integrations:** corrected TNF report/manifests (PR #69, merge `fa3f4196`); V1.7 release-scope gate (PR #68, merge `51c374fa`). Five gate unit tests passed independently on byte-identical source/test blobs (`49861fbf`, `c98d4260`) in a local CPython 3.13.5 check; this is not a locked-runtime full-engine test. Prior portable CI passed on the gate source and GitHub reported PR clean before merge. Do not reopen these as separate feature deliveries; model branch adoption remains distinct.
+
+**Remaining consolidation order:**
+
+1. Existing run evaluator branch `feat/slc-run-evaluation-2026-12-05` at `73ccc6d0`: reconcile its duplicate scope predicate with the upstream gate; validate the real archived TNF chunks (500 corrected accepted seeds) and failure accounting; ensure supported runtime closeout and preserve immutable inputs. Fixture CI alone does not establish archive compatibility. Merge accepted extractor/runner changes into dev after acceptance; no new simulation required.
+2. V2 conditioning branch `41a759e3`: two unique commits and 38 behind moving V2 at `bb449a71`. Port the optional conditioning modes to one runtime, preserve explicit legacy control, test each mode and its default. Reconcile with current personnel-first and HE contracts before adoption. No default flavor promotion from the single TNF matchup.
+3. V1.7 penalty inheritance branch `71840ae8`: ten unique commits and 691 behind moving V2. Reuse the current shared penalty core rather than merge obsolete application code. Research-only fit and explicit enabled-runtime legality/cutoff/clock/stat checks remain open. Penalties are required for future formally released models; do not relabel penalty-off runs as penalty-on. Preserve frozen legacy controls.
+4. Model branch reconciliation: compare source trees and common files, port accepted model-specific mechanisms to dev where applicable, then bring dev into each active model lane in an isolated checkout. Resolve conflicts by preserving named profile semantics and current shared contracts. Verify exact pre/post default and fixed-seed parity where semantics should not change, plus bounded smoke for intentional changes. Do not change registry/package pins until separately accepted. Retire redundant experiment branches from the active queue only after ancestry/evidence and worktree references are checked.
+
+**Previously decided defaults:** HE on for the moving V2 participation candidate (owner-directed `259a0595`, reconciled `6d2db7e1`); HS explicit control; V1.5 team offense/defense outcome adjustments retained (118-game removal ablation failed advancement). Preserve V1.6 conditional pass labels, exact-distance yardage and coverage-outcomes-off semantics. Distinguish an engineering default from predictive superiority. No unapproved repin, deploy, host run, force-push or branch deletion. Independent calibration follows configuration consolidation, not vice versa.
+
+
 ## CURRENT delivery queue — 2026-11-30 (supersedes older operational queues below)
 
 This is the single cross-repository consolidation and acceptance register for the recent football threads. Historical sections below remain evidence, not new assignments. Do not create a separate tracking branch, ask the owner to coordinate test handoffs, or hold independent verified fixes behind unrelated research. Agents working on these items must update this register on LP dev with exact source/destination pins, tested commands/results, and the next action; a passing component test is not a completed runtime gate. Prefer integrating into the existing destination in an isolated worktree once its own acceptance gate passes. Preserve local dirty worktrees, immutable model artifacts, archived results, and owner-controlled production/fast-host approval gates. No new large batch or new model family is required to close a branch-integration item.
