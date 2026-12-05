@@ -17,7 +17,7 @@ def outcome(seed, home, away, rush, schema=3):
             "score_scope":"valid_final","status":"complete_regulation",
             "home_points":home,"away_points":away,
             "boxscore":{"schema":f"lp-nfl-slc-boxscore-{schema}","seed":seed,
-                        "game_id":GAME,"home_team":"LA","away_team":"KC",
+                        "game_id":GAME,"home_team":"LA","away_team":"KC","source_cutoff":"2026-12-03T05:43:41Z",
                         "teams":[{"home_away":"home","team":"LA","stats":{"points":home,"drives":10}},
                                  {"home_away":"away","team":"KC","stats":{"points":away,"drives":11}}],
                         "players":[{"stable_player_id":GSIS,"identity_namespace":"nfl_gsis_id",
