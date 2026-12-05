@@ -179,7 +179,19 @@ def load_manifest(path, artifacts):
             raise ValueError("valid seed count mismatch")
         provenance.append({"model":model,"game_id":game,"seed_start":start,"count":count,
                            "report_sha256":e["report_sha256"],"snapshot_sha256":data["source_snapshot_sha256"]})
-    return facts,{"manifest":str(path),"sha256":sha(raw),"status":m["status"],"models":models,
+    plan=m.get("planned_jobs")
+    if plan is not None:
+        planned=set()
+        for model,game,_,start,count in plan:
+            if model not in models or type(start) is not int or type(count) is not int or count<1:
+                raise ValueError("invalid planned job")
+            keys={(model,game,seed) for seed in range(start,start+count)}
+            if planned & keys:
+                raise ValueError("overlapping planned jobs")
+            planned |= keys
+        if len(plan)!=m["job_count"] or not seen<=planned or (m["status"]=="complete" and seen!=planned):
+            raise ValueError("plan/result seed mismatch")
+    return facts,{"planned_jobs":plan,"manifest":str(path),"sha256":sha(raw),"status":m["status"],"models":models,
                   "failures":m.get("failures",[]),"job_count":m.get("job_count"),
                   "completed_chunks":len(provenance),"chunks":provenance,
                   "runtime_provenance":m.get("runtime_provenance"),"driver_pins":m.get("driver_pins")}
@@ -256,6 +268,8 @@ def summarize(facts, actual=None, markets=()):
                 pred=out["players"].get(pid,{}).get("stats",{}).get(k,{})
                 if not number(av) or pred.get("n")!=n:
                     missing.append(pid);continue
+                if to_db(ap["team"])!=out["players"][pid]["team"]:
+                    raise ValueError("actual team mismatch")
                 errors.append({"gsis_id":pid,"actual":av,"predicted":pred["mean"],"error":pred["mean"]-av})
             stat_grades[k]={"metrics":error_metrics([r["error"] for r in errors]),"missing_ids":missing,"players":errors}
         out["player_stat_grades"]=stat_grades
@@ -288,6 +302,26 @@ def summarize(facts, actual=None, markets=()):
     out["props"]=prop
     out["prop_brier"]=stats([p.get("brier") for p in prop])
     return out
+
+def compare_runs(groups):
+    """Descriptive common-seed comparisons, not proof of common RNG streams."""
+    from itertools import combinations
+    output=[]
+    for (left,lf),(right,rf) in combinations(sorted(groups.items()),2):
+        if left[2]!=right[2]:
+            continue
+        a={f["seed"]:f for f in lf if f["valid"]}
+        b={f["seed"]:f for f in rf if f["valid"]}
+        keys=sorted(a.keys() & b.keys())
+        if not keys:
+            continue
+        def total(f): return f["home_points"]+f["away_points"]
+        def margin(f): return f["home_points"]-f["away_points"]
+        output.append({"left":list(left),"right":list(right),"matched_seed_count":len(keys),
+                       "common_rng_stream_verified":False,
+                       "total_delta_left_minus_right":stats([total(a[k])-total(b[k]) for k in keys]),
+                       "margin_delta_left_minus_right":stats([margin(a[k])-margin(b[k]) for k in keys])})
+    return output
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
@@ -323,7 +357,11 @@ def main(argv=None):
                 for f in facts:
                     f["manifest_index"]=i
                     all_facts.append(f)
+    planned_by_group=defaultdict(set)
     for i,provenance in enumerate(manifests):
+        for model,game,_,start,count in provenance.get("planned_jobs") or []:
+            groups[(i,model,game)]
+            planned_by_group[(i,model,game)].update(range(start,start+count))
         for failure in provenance["failures"]:
             job=failure.get("job")
             if isinstance(job,list) and len(job)==5:
@@ -338,13 +376,18 @@ def main(argv=None):
             raise ValueError("actuals require source provenance")
         if any(not q.get("source") or not q.get("captured_at") for q in quotes):
             raise ValueError("market quotes require source and capture timestamp")
+        plan=planned_by_group.get((i,model,game))
+        missing=sorted(plan-{f["seed"] for f in facts}) if plan is not None else None
         reports.append({"manifest_index":i,"model":model,"game_id":game,
+                        "planned_seeds":len(plan) if plan is not None else None,
+                        "missing_planned_seeds":missing,
                         **summarize(facts,a,quotes)})
     out.mkdir(parents=True,exist_ok=False)
     with gzip.open(out/"seed-facts.jsonl.gz","wt",encoding="utf-8") as f:
         for row in all_facts:
             f.write(json.dumps(row,sort_keys=True,allow_nan=False)+"\n")
     result={"schema":"lp-nfl-run-evaluation-1","manifests":manifests,"reports":reports,
+            "common_seed_comparisons":compare_runs(groups),
             "actuals_sha256":sha(Path(args.actuals).read_bytes()) if args.actuals else None,
             "markets_sha256":sha(Path(args.markets).read_bytes()) if args.markets else None,
             "seed_facts_sha256":sha((out/"seed-facts.jsonl.gz").read_bytes())}
