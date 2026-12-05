@@ -248,6 +248,17 @@ def summarize(facts, actual=None, markets=()):
                 errors.append(error);rows.append({"gsis_id":pid,"actual":av,"predicted":pred["mean"],"error":error})
             grades[fmt]={"metrics":error_metrics(errors),"missing_ids":missing,"players":rows}
         out["fantasy_grades"]=grades
+        stat_grades={}
+        for k in sorted({k for fields in PLAYER_FIELDS.values() for k in fields.values()}):
+            errors=[]; missing=[]
+            for pid,ap in sorted(actual_players.items()):
+                av=ap.get("stats",{}).get(k)
+                pred=out["players"].get(pid,{}).get("stats",{}).get(k,{})
+                if not number(av) or pred.get("n")!=n:
+                    missing.append(pid);continue
+                errors.append({"gsis_id":pid,"actual":av,"predicted":pred["mean"],"error":pred["mean"]-av})
+            stat_grades[k]={"metrics":error_metrics([r["error"] for r in errors]),"missing_ids":missing,"players":errors}
+        out["player_stat_grades"]=stat_grades
     prop=[]
     for q in markets:
         cuts={f.get("source_cutoff") for f in valid}
@@ -280,7 +291,9 @@ def summarize(facts, actual=None, markets=()):
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--manifest",action="append",required=True)
+    inputs=p.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--manifest",action="append")
+    inputs.add_argument("--facts-from",help="prior evaluation directory; regrade compact facts without raw reports")
     p.add_argument("--root",action="append",default=[])
     p.add_argument("--archive",action="append",default=[])
     p.add_argument("--actuals");p.add_argument("--markets")
@@ -292,19 +305,31 @@ def main(argv=None):
     if out.exists():
         raise ValueError("output already exists")
     all_facts=[];manifests=[];groups=defaultdict(list)
-    with ExitStack() as stack:
-        artifacts=Artifacts(stack,args.root,args.archive)
-        for i,path in enumerate(args.manifest):
-            facts,provenance=load_manifest(path,artifacts)
-            manifests.append(provenance)
-            for failure in provenance["failures"]:
-                job=failure.get("job")
-                if isinstance(job,list) and len(job)==5:
-                    groups[(i,job[0],job[1])]
-            for f in facts:
-                f["manifest_index"]=i
-                groups[(i,f["model"],f["game_id"])].append(f)
-                all_facts.append(f)
+    if args.facts_from:
+        root=Path(args.facts_from)
+        prior=json.loads((root/"summary.json").read_bytes())
+        source=root/"seed-facts.jsonl.gz"
+        if prior.get("schema")!="lp-nfl-run-evaluation-1" or sha(source.read_bytes())!=prior["seed_facts_sha256"]:
+            raise ValueError("compact facts schema/hash mismatch")
+        manifests=prior["manifests"]
+        with gzip.open(source,"rt",encoding="utf-8") as fh:
+            all_facts=[json.loads(line) for line in fh]
+    else:
+        with ExitStack() as stack:
+            artifacts=Artifacts(stack,args.root,args.archive)
+            for i,path in enumerate(args.manifest):
+                facts,provenance=load_manifest(path,artifacts)
+                manifests.append(provenance)
+                for f in facts:
+                    f["manifest_index"]=i
+                    all_facts.append(f)
+    for i,provenance in enumerate(manifests):
+        for failure in provenance["failures"]:
+            job=failure.get("job")
+            if isinstance(job,list) and len(job)==5:
+                groups[(i,job[0],job[1])]
+    for f in all_facts:
+        groups[(f["manifest_index"],f["model"],f["game_id"])].append(f)
     reports=[]
     for (i,model,game),facts in sorted(groups.items()):
         a=actual.get(game)
