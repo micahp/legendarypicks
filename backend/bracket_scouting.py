@@ -31,9 +31,9 @@ def capture(db,team,season,as_of):
     if not data:return {}
     facts={};ids=[r['game_id'] for r in data]
     def put(k,v,rs=data):
-        facts[k]={'value':v,'asOf':as_of,'source':'LP team_game_results + team_game_stats','gameIds':[r['game_id'] for r in rs],'sample':len(rs)}
+        facts[k]={'value':v,'asOf':as_of,'source':'LP team_game_results + team_game_stats','gameIds':[r['game_id'] for r in rs],'sample':len(rs),'season':season}
     wins=sum(r['score_for']>r['score_against'] for r in data)
-    put('record',f'{wins}-{len(data)-wins}');put('pointsFor',mean(r['score_for'] for r in data));put('pointsAgainst',mean(r['score_against'] for r in data));put('games',len(data))
+    put('gameResults',[{'gameId':r['game_id'],'date':r['game_date'],'opponentCode':r['opponent'],'pointsFor':r['score_for'],'pointsAgainst':r['score_against']} for r in data]);put('record',f'{wins}-{len(data)-wins}');put('pointsFor',mean(r['score_for'] for r in data));put('pointsAgainst',mean(r['score_against'] for r in data));put('games',len(data))
     for side,keys in [('stats',{'rushing_yards':'rushYards','net_passing_yards':'passYards','total_yards':'totalYards','turnovers':'turnovers'}),('opponent_stats',{'rushing_yards':'oppRushYards','net_passing_yards':'oppPassYards','total_yards':'oppTotalYards','turnovers':'takeaways'})]:
         for key,out in keys.items():
             if all(type(r[side].get(key)) in (int,float) and math.isfinite(r[side][key]) for r in data):put(out,mean(r[side][key] for r in data))

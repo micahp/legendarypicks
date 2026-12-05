@@ -38,10 +38,11 @@ def main():
         if not a.manifest: p.error('--manifest required')
         m=json.loads(Path(a.manifest).read_text());bc.validate_projected_manifest(m)
         if a.sports_db:
-            # Captured-game scouting baseline; the manifest's own facts (reviewed,
-            # source-stamped) overlay on top and win on key conflict.
+            # Current season only. Reviewed historical facts remain explicitly
+            # historical and are never used as current-season capsule evidence.
             for t in m['teams']:
-                t['facts']={**capture(a.sports_db,t,m.get('factsSeason',m['season']-1),m['publishedAt']),**t.get('facts',{})}
+                t['facts']={**capture(a.sports_db,t,m['season'],m['publishedAt']),**{k:v for k,v in t.get('facts',{}).items() if v.get('season')==m['season']}}
+        m['factsSeason']=m['season'] if a.sports_db else m.get('factsSeason',m['season'])
         bc.publish_projected(a.db,m);return
     if a.manifest:
         m=json.loads(Path(a.manifest).read_text());bc.validate_manifest(m)
@@ -62,7 +63,7 @@ def main():
                 raw['season']=m['season'];rows=features.team_game_table_c(features.drive_table(raw)).to_dict('records')
                 for t in m['teams']:
                     facts=t.setdefault('facts',{});ids=facts.get('games',{}).get('gameIds',[])
-                    facts.update(drive_evidence(rows,t['id'],ids,capture_at,'LP FBS drive features / '+receipt['sha256']))
+                    facts.update({k:{**v,'season':m['season']} for k,v in drive_evidence(rows,t['id'],ids,capture_at,'LP FBS drive features / '+receipt['sha256']).items()})
         bc.publish(a.db,m)
     if a.refresh_results:
         if not a.sports_db: p.error('--sports-db required')

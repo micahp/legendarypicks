@@ -97,6 +97,8 @@ def validate_projected_manifest(m):
     for t in m['teams']:
         for f in t.get('facts',{}).values():
             if not f.get('source') or instant(f['asOf'])>instant(m['publishedAt']): raise ValueError('invalid team evidence cutoff')
+        from bracket_editorial import validate_report
+        validate_report(t,m['season'],m['publishedAt'])
     return d
 
 def publish_projected(path,m,now=None):
@@ -122,6 +124,8 @@ def validate_manifest(m):
     for t in m['teams']:
         for f in t.get('facts',{}).values():
             if not f.get('source') or instant(f['asOf'])>published: raise ValueError('invalid team evidence cutoff')
+        from bracket_editorial import validate_report
+        validate_report(t,m['season'],m['publishedAt'])
     model=m.get('model')
     if model:
         if not model.get('id') or not model.get('source') or not model.get('artifact') or instant(model['asOf'])>published: raise ValueError('invalid model provenance')
