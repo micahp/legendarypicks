@@ -17,3 +17,16 @@ Files:
 Not included: the raw roster.watch and UFCalendar HTML, the ESPN athlete JSON (1,928 records),
 and the cached UFCStats event pages. The scripts in `scripts/ufc_roster/` read those from a
 local scratch folder, so they are not yet self-contained.
+
+## Name-match review, 2026-12-05
+
+`name-match-review-2026-12-05.csv`: the 18 active roster fighters (no LP link by ESPN id) whose
+name matches an existing UFC row in LP. Result: none are new fighters.
+
+- 13 are the same fighter already in LP (date match, or ESPN id already on the LP row).
+- 4 are the same fighter by public record, but the LP row has no ESPN id.
+- 1 likely match (Anthony Romero, LP row 71577). LP row 71578 is a different fighter.
+- 1 duplicate: LP row 72190 repeats Mateusz Rebecki (row 72168).
+
+No LP data was changed. Proposed actions are in the CSV and need approval. The 44 fighters from
+the far-window dry run are not yet checked against LP names.

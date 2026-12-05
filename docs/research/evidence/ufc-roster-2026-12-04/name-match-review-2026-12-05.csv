@@ -1,0 +1,19 @@
+name,roster_espn_id,roster_last_fight,roster_next_fight,lp_player_ids,lp_espn_ids,lp_last_fight_ufcstats,result,basis,proposed_action,public_source
+Jean Silva,,2026-09-12,,59606,5145766,2026-09-12,same_fighter,LP latest UFCStats fight date equals roster last fight,none,
+Jose Delgado,,2026-09-12,,71430,,2026-09-12,same_fighter,LP latest UFCStats fight date equals roster last fight; LP opponent list includes Jean Silva,none,
+Keiichiro Nakamura,,2026-11-07,,71828,5327937,2026-11-07,same_fighter,LP latest UFCStats fight date equals roster last fight,none,
+Klaudia Sygula,,2026-09-05,,60233,,2026-09-05,same_fighter,LP latest UFCStats fight date equals roster last fight,none,
+Ding Meng,,2026-08-29,,59527,4813565,2026-08-29,same_fighter,LP latest UFCStats fight date equals roster last fight,none,
+Ernesta Kareckaite,,2026-10-10,,71579,5149147,2026-10-10,same_fighter,LP latest UFCStats fight date equals roster last fight,none,
+Javad Mahjoub,,2026-10-17,2027-01-30,71532,5405986,2026-10-17,same_fighter,LP latest UFCStats fight date equals roster last fight,none,
+Terrance Chatman,,2026-08-22,2027-01-30,59482,5397621,2026-08-22,same_fighter,LP latest UFCStats fight date equals roster last fight,none,
+Chris Ewert,5282842,,2026-12-12,72199,5282842,,same_fighter,ESPN id 5282842 already on LP row 72199,none,
+Akbar Abdullaev,,,2026-12-05,71424,5210077,,same_fighter,ESPN id 5210077 on LP row 71424 matches the ESPN fighter page for this name,none,https://www.espn.com/mma/fighter/_/id/5210077/akbar-abdullaev
+Mateusz Rebecki,,2026-08-01,2026-12-05,72168; 72190,4689965; ,,same_fighter_plus_duplicate,ESPN id 4689965 on LP row 72168; LP row 72190 has the same name and no ESPN id,delete LP row 72190 (needs Micah OK),https://www.espn.com/mma/fighter/_/id/4689965/mateusz-rebecki
+Marco Tulio,,2026-05-09,2026-12-05,72136,5138111,,same_fighter,ESPN id 5138111 on LP row 72136 matches the ESPN fighter page for this name,none,https://www.espn.com/mma/fighter/_/id/5138111/marco-tulio
+Jefferson Nascimento,,2026-06-27,,71915,5362725,,same_fighter,ESPN id 5362725 on LP row 71915 matches the ESPN fighter page for this name; roster last fight matches the June 27 2026 bout,none,https://www.ufc.com/athlete/jefferson-nascimento
+Joseph Kropschot,,2026-10-31,,71987,,,same_fighter_public_record,UFC debut Oct 31 2026 matches roster last fight; LP row has no ESPN id,add ESPN id 4687604 to LP row 71987 (needs Micah OK; id from search result, verify first),https://cagesidepress.com/2026/10/31/ufc-vegas-123-dwcs-alum-joseph-kropschot-subs-nick-klein-in-debut/
+Ce Liu,,2026-08-29,,60173,,,same_fighter_public_record,UFC debut Aug 29 2026 (KO over Levi Rodrigues Jr.) matches roster last fight; LP row has no ESPN id,add ESPN id 5292011 to LP row 60173 (needs Micah OK; id from search result, verify first),https://www.lowkickmma.com/liu-ce-levi-rodrigues-jr-knockout-ufc-shanghai/
+Abdul Rakhman Yakhyaev,,2026-10-24,,71880,,,likely_same_fighter,UFC profile fits; exact fight date not confirmed in sources; LP row has no ESPN id,add ESPN id 5291025 to LP row 71880 after date check (needs Micah OK),https://www.ufc.com/athlete/abdulrakhman-yakhyaev
+Matthieu Duclos,,2026-09-05,,72191,,,likely_same_fighter,UFC middleweight with Paris debut; sources conflict on record and next fight; LP row has no ESPN id,add ESPN id 5013686 to LP row 72191 after date check (needs Micah OK),https://www.espn.com/mma/fighter/_/id/5013686/matthieu-duclos
+Anthony Romero,,2026-10-03,,71577; 71578,5454993; 4684470,,likely_same_fighter_one_row,UFC featherweight debut Oct 3 2026 matches roster last fight; LP row 71578 (ESPN 4684470) is a different fighter with the same name,add ESPN id 5454993 to LP row 71577 after check (needs Micah OK),https://www.ufc.com/athlete/anthony-romero
