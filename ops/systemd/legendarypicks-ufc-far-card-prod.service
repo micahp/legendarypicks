@@ -1,0 +1,15 @@
+[Unit]
+Description=Legendary Picks production UFC far-window card harvest (90 days, identity only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/legendarypicks/backend
+Environment=LP_DB_PATH=/root/legendarypicks/backend/data/picks.db
+ExecStart=/usr/local/bin/lp-python /root/legendarypicks/backend/run_ufc_far_card_ingest.py
+TimeoutStartSec=10min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

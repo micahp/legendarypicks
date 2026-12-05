@@ -28,6 +28,18 @@ from migrate_ufcstats_history import inspect as inspect_ufcstats_migration
 
 
 
+# The near job's harvest window. The far job (run_ufc_far_card_ingest) has its own window and
+# shares this lock, so the two never write at the same moment.
+HARVEST_LOOKBACK_DAYS = 14
+HARVEST_LOOKAHEAD_DAYS = 21
+UFC_RUN_LOCK_NAME = ".ufc-run.lock"
+
+
+def lock_path_for(db_path: str) -> str:
+    """The one lock every UFC writer takes: beside the database it writes."""
+    return os.path.join(os.path.dirname(os.path.abspath(db_path)), UFC_RUN_LOCK_NAME)
+
+
 def _connect_readonly(db_path: str):
     """A read-only handle for planning. The plan is built before any write, as with the
     fight-stats plan: nothing is mutated until we know the whole shape of the change."""
@@ -45,8 +57,7 @@ def run(
     # they wrote the same rows at once, the second failed on a UNIQUE constraint and
     # kept its 3.4 GB backup, and the disk reached 100%. One at a time: the second run
     # then finds the history current and makes no backup.
-    lock_path = os.path.join(os.path.dirname(os.path.abspath(db_path)), ".ufc-run.lock")
-    with open(lock_path, "w") as lock:
+    with open(lock_path_for(db_path), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         return _run(db_path, now=now, emit=emit, apply=apply)
 
@@ -68,8 +79,8 @@ def _run(
     harvest = roster.build_harvest_plan(
         _connect_readonly(db_path),
         today=now.date(),
-        lookback_days=14,
-        lookahead_days=21,
+        lookback_days=HARVEST_LOOKBACK_DAYS,
+        lookahead_days=HARVEST_LOOKAHEAD_DAYS,
         emit=emit,
     )
     harvest_backup = None

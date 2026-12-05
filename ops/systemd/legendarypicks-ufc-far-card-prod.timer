@@ -1,0 +1,12 @@
+[Unit]
+Description=Harvest UFC fighters booked up to 90 days out, Monday Wednesday Friday
+
+[Timer]
+# Off the near job's minutes (05, 11, 17, 23 :17). It takes the shared .ufc-run.lock anyway.
+OnCalendar=Mon,Wed,Fri *-*-* 03:41:00
+Persistent=true
+RandomizedDelaySec=5m
+Unit=legendarypicks-ufc-far-card-prod.service
+
+[Install]
+WantedBy=timers.target
