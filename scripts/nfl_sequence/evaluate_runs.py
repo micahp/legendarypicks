@@ -19,6 +19,10 @@ import math
 from pathlib import Path
 import statistics
 import tarfile
+import sys
+from datetime import datetime
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.nfl_team_codes import to_db
 
 SCHEMAS = {"lp-nfl-slc-boxscore-3", "lp-nfl-slc-boxscore-6"}
 PLAYER_FIELDS = {
@@ -118,14 +122,16 @@ def seed_fact(row, game, model):
         pid=p["stable_player_id"]
         if p.get("identity_namespace")!="nfl_gsis_id" or not pid or pid in players:
             raise ValueError("invalid or duplicate player identity")
-        if p["team"] not in {t["team"] for t in teams.values()}:
+        if to_db(p["team"]) not in {to_db(t["team"]) for t in teams.values()}:
             raise ValueError("player team mismatch")
         line={dst:p.get(cat,{}).get(src) for cat,fields in PLAYER_FIELDS.items() for src,dst in fields.items()}
         line.update({k:p.get(k) for k in ("name","team","position","lp_player_id","roster_eligible","attribution")})
+        line["team"]=to_db(line["team"])
         for fmt,w in FANTASY.items():
             line[fmt]=fantasy(line,w)
         players[pid]=line
     fact.update(teams=teams,players=players,box_schema=box["schema"],
+                source_cutoff=box.get("source_cutoff"),
                 configuration_hash=box.get("configuration_hash"),
                 player_attribution_mode=box.get("player_attribution_mode"),
                 reconciliation=box.get("reconciliation"))
@@ -137,6 +143,8 @@ def load_manifest(path, artifacts):
     models={x["name"]:x["commit"] for x in m["models"]}
     snapshots={v["snapshot_sha256"] for v in m["snapshots"].values()} if "snapshots" in m else {
         v["snapshot_sha256"] for v in m.get("snapshot_pins",{}).values()}
+    if m["status"]=="complete" and (m.get("failures") or len(m["results"])!=m["job_count"]):
+        raise ValueError("complete manifest has missing or failed chunks")
     if not snapshots:
         raise ValueError("manifest lacks snapshot pins")
     facts=[];seen=set();provenance=[]
@@ -234,7 +242,7 @@ def summarize(facts, actual=None, markets=()):
                 pred=out["players"].get(pid,{}).get("stats",{}).get(fmt,{})
                 if av is None or pred.get("n")!=n:
                     missing.append(pid);continue
-                if ap.get("team")!=out["players"][pid]["team"]:
+                if to_db(ap["team"])!=out["players"][pid]["team"]:
                     raise ValueError("actual team mismatch")
                 error=pred["mean"]-av
                 errors.append(error);rows.append({"gsis_id":pid,"actual":av,"predicted":pred["mean"],"error":error})
@@ -242,6 +250,16 @@ def summarize(facts, actual=None, markets=()):
         out["fantasy_grades"]=grades
     prop=[]
     for q in markets:
+        cuts={f.get("source_cutoff") for f in valid}
+        if None in cuts or len(cuts)!=1:
+            raise ValueError("prop evaluation requires one verified boxscore cutoff")
+        def stamp(s):
+            value=datetime.fromisoformat(s.replace("Z","+00:00"))
+            if value.tzinfo is None:
+                raise ValueError("naive market timestamp")
+            return value
+        if stamp(q["captured_at"])>stamp(next(iter(cuts))):
+            raise ValueError("market quote after forecast cutoff")
         pid,k,line=q["gsis_id"],q["stat"],q["line"]
         if not number(line):
             raise ValueError("invalid prop line")
@@ -279,6 +297,10 @@ def main(argv=None):
         for i,path in enumerate(args.manifest):
             facts,provenance=load_manifest(path,artifacts)
             manifests.append(provenance)
+            for failure in provenance["failures"]:
+                job=failure.get("job")
+                if isinstance(job,list) and len(job)==5:
+                    groups[(i,job[0],job[1])]
             for f in facts:
                 f["manifest_index"]=i
                 groups[(i,f["model"],f["game_id"])].append(f)
