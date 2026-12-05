@@ -1,0 +1,771 @@
+{
+  "season": 2026,
+  "reports": [
+    {
+      "teamId": "uga",
+      "teamCode": "UGA",
+      "asOf": "2026-12-05T17:52:14Z",
+      "facts": {
+        "reviewed_response": {
+          "value": {
+            "winsSinceAuburn": 5,
+            "pointsFor": 214,
+            "pointsAgainst": 42,
+            "rankedOpponents": 4
+          },
+          "source": "https://georgiadogs.com/news/2026/11/30/football-georgia-to-battle-texas-for-third-straight-sec-title",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_defense": {
+          "value": {
+            "pointsAllowedPerGame": 12.8,
+            "scoringDefenseNationalRank": 2,
+            "rushYardsAllowedPerGame": 94.3,
+            "sacks": 33,
+            "headCoach": "Kirby Smart"
+          },
+          "source": "https://georgiadogs.com/news/2026/11/30/football-georgia-to-battle-texas-for-third-straight-sec-title",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_cole": {
+          "value": {
+            "player": "Chris Cole",
+            "tackles": 74,
+            "tacklesForLoss": 13.5,
+            "sacks": 5.5,
+            "fumbleRecoveries": 3,
+            "touchdowns": 2
+          },
+          "source": "https://georgiadogs.com/news/2026/11/30/football-georgia-to-battle-texas-for-third-straight-sec-title",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_line": {
+          "value": {
+            "joeMooreAwardFinalist": true,
+            "yardsPerRush": 5.67,
+            "yardsBeforeContactPerRush": 2.85,
+            "sacksAllowed": 13
+          },
+          "source": "https://georgiadogs.com/news/2026/12/3/football-offensive-line-named-as-joe-moore-award-finalists",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_stockton": {
+          "value": {
+            "player": "Gunner Stockton",
+            "games": 12,
+            "passingTouchdowns": 26,
+            "interceptions": 4,
+            "passingYards": 2623
+          },
+          "source": "https://georgiadogs.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_auburn": {
+          "value": {
+            "opponent": "Auburn",
+            "date": "2026-10-17",
+            "scoreFor": 24,
+            "scoreAgainst": 27,
+            "turnovers": 3,
+            "stocktonInterceptions": 2,
+            "lateTurnover": true
+          },
+          "source": "https://georgiadogs.com/news/2026/10/17/football-tigers-topple-no-1-bulldogs-27-24",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Georgia’s defensive resurgence is backed by a line built for December",
+          "evidenceIds": [
+            "reviewed_response",
+            "reviewed_line"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "The most telling part of Georgia’s regular season was what happened after its October loss to Auburn. Kirby Smart’s team won its final five games by a combined 214–42, a stretch that included four ranked opponents. The Bulldogs allowed just 12.8 points per game over the regular season. Linebacker Chris Cole illustrates why this defense is more than a unit that prevents scoring: his 13.5 tackles for loss and two touchdowns give Georgia ways to change a game without relying on its quarterback.",
+            "evidenceIds": [
+              "reviewed_response",
+              "reviewed_defense",
+              "reviewed_cole"
+            ]
+          },
+          {
+            "text": "The offense has a foundation that should travel well. Georgia averaged 5.67 yards per rush and 2.85 yards before contact, evidence of the space its offensive line creates. That front also surrendered just 13 sacks. Gunner Stockton threw 26 touchdown passes against four interceptions in the regular season. The balance matters because the Bulldogs do not need to ask him to carry every possession.",
+            "evidenceIds": [
+              "reviewed_line",
+              "reviewed_stockton"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "Georgia can control a low-scoring game through its defense and rushing efficiency, but the protection up front also gives it a plausible answer when the tournament demands more from its passing game.",
+          "evidenceIds": [
+            "reviewed_defense",
+            "reviewed_line",
+            "reviewed_stockton"
+          ]
+        },
+        "vulnerability": {
+          "text": "The Auburn loss is a useful warning. Stockton threw two interceptions and Georgia committed a late turnover that preceded the decisive field goal. Giving away possessions can undo the advantage this defense normally creates.",
+          "evidenceIds": [
+            "reviewed_auburn"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "utah",
+      "teamCode": "UTAH",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "Through 13 games Utah averaged 38.69 points and allowed 20.31, gained 200.8 rushing yards per game, allowed 113.2; Devon Dampier completed 243 of 367 for 3,329 yards, 33 touchdowns and nine interceptions; Utah lost seven fumbles and threw ten interceptions.",
+          "source": "https://utahutes.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Utah beat Texas Tech 34-33 after trailing 33-14 late in third quarter. Dampier threw 401 yards and four TD passes, Braden Pegan caught ten passes for 244 yards and two scores; Utah forced four consecutive three-and-outs in the comeback.",
+          "source": "https://texastech.com/news/2026/12/4/football-no-9-red-raiders-fall-to-no-2-utah-in-big-12-championship",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Dampier gives unbeaten Utah a comeback gear",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Utah enters the projected field with a quarterback capable of changing the shape of a game. Through 13 games, Devon Dampier completed 243 of 367 passes for 3,329 yards and 33 touchdowns, against nine interceptions. The Utes averaged 200.8 rushing yards and 38.69 team points per game, so opponents have more than one way to fall behind.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          },
+          {
+            "text": "The Big 12 championship showed both the upside and the danger. Utah trailed Texas Tech 33–14 late in the third quarter, then won 34–33. Dampier threw for 401 yards and four scores; Braden Pegan supplied ten catches, 244 yards and two touchdowns. Four consecutive defensive three-and-outs gave the offense the chances it needed.",
+            "evidenceIds": [
+              "reviewed_2"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "A team that can run for 200 yards a game and also produce a passing comeback has multiple answers when a playoff opponent takes away its first option. Utah allowed 113.2 rushing yards per game over its 13-game sample.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "The comeback was necessary because the Utes fell behind by 19. Ball security also deserves attention: Utah lost seven fumbles and threw ten interceptions in 13 games. Extra possessions could be harder to recover against another contender.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "tex",
+      "teamCode": "TEX",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "Texas entered SEC championship 10-2, with 24-23 win over Ohio State, 20-17 win at Tennessee, and consecutive 27-24 losses to Oklahoma and Florida. The school notes report seven wins against FBS opponents with winning records.",
+          "source": "https://s3.us-east-2.amazonaws.com/sidearm.nextgen.sites/texassports_com/documents/2026/12/2/SEC_Championship_-_UGA.pdf",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Through the regular season Texas scored 30.3 points and allowed 15.6 points per game, according to its cumulative statistics.",
+          "source": "https://georgiadogs.com/news/2026/11/30/football-georgia-to-battle-texas-for-third-straight-sec-title",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Texas has survived a season of narrow margins",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Texas arrived at the SEC championship 10–2 with a résumé built partly on difficult close games. The Longhorns beat Ohio State 24–23 and won 20–17 at Tennessee. Texas’ game notes counted seven wins against FBS opponents with winning records, giving those results context beyond the win total.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          },
+          {
+            "text": "The defense gives Steve Sarkisian’s team a path through games that do not become shootouts. Texas allowed 15.6 points per game in the regular season while scoring 30.3. Those are team scoring figures; they do not separate points scored by the offense from contributions in the other phases.",
+            "evidenceIds": [
+              "reviewed_1",
+              "reviewed_2"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "Holding opponents near that defensive average gives Texas room to win when possessions are scarce. The Ohio State and Tennessee results show the Longhorns have already found ways to finish against strong opponents in games decided by three points or fewer.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "The other side of a close-game profile is that a single possession can flip the outcome. Texas lost consecutive games 27–24 to Oklahoma and Florida. The Longhorns cannot count on winning every tight finish, especially when a postseason opponent reaches the high twenties.",
+          "evidenceIds": [
+            "reviewed_1"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "nd",
+      "teamCode": "ND",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "In 12 regular-season games CJ Carr passed for 2,966 yards, 27 touchdowns and four interceptions, 67.5 percent completions. Thirteen touchdowns were throws of at least 20 air yards. Notre Dame allowed five sacks in 12 games.",
+          "source": "https://fightingirish.com/news/2026/12/03/carr-wins-johnny-unitas-golden-arm-award",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Notre Dame lost 28-24 at BYU on October 17, the Irish's only regular-season loss.",
+          "source": "https://fightingirish.com/sports/football/schedule/season/2026-27",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_3": {
+          "value": "Carr threw for 319 yards and three touchdowns in Notre Dame's win over Miami.",
+          "source": "https://fightingirish.com/news/2026/11/9/carr-earns-ap-player-of-the-week",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Carr and Notre Dame can strike deep without many giveaways",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2",
+            "reviewed_3"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "CJ Carr’s regular season gave Notre Dame a passing attack with both reach and restraint. He completed 67.5 percent of his throws for 2,966 yards, 27 touchdowns and four interceptions. Thirteen touchdowns came on passes traveling at least 20 yards in the air. Notre Dame’s line allowed five sacks across 12 games.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          },
+          {
+            "text": "That production was not confined to comfortable wins. Carr threw for 319 yards and three scores in a victory over Miami. BYU supplied the counterexample, handing Notre Dame its only regular-season loss, 28–24. The Irish can create explosive plays, but a good opponent has already shown it can keep the final score within reach.",
+            "evidenceIds": [
+              "reviewed_2",
+              "reviewed_3"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "The ability to score from distance without a large interception total gives Notre Dame a credible route through several postseason opponents. The Miami performance shows Carr delivering against another team in the projected field, while the protection record gives the passing game a foundation.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_3"
+          ]
+        },
+        "vulnerability": {
+          "text": "The BYU loss is a reminder that efficient quarterback play does not guarantee enough separation. If an opponent keeps Carr’s deep completions from becoming touchdowns, the Irish may need to win a much closer game; the BYU result shows how little margin that can leave.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "tenn",
+      "teamCode": "TENN",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "In 12 regular-season games Tennessee scored 30.58 and allowed 14 points per game, gained 214.5 rushing yards and allowed 106.5 per game, averaged 165.4 passing yards per game, converted 62 of 174 third downs and lost nine fumbles. George MacIntyre passed for 1,206 yards and Faizon Brandon 732.",
+          "source": "https://utsports.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Tennessee beat Vanderbilt 26-12 for a 10-2 regular-season record.",
+          "source": "https://www.youtube.com/watch?v=BLXKQjJ_hx8",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Tennessee’s defense and rushing game set its terms",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Tennessee’s regular-season profile starts with preventing points and generating yards on the ground. The Volunteers scored 30.58 team points and allowed 14 per game over 12 games, while gaining 214.5 rushing yards per game and allowing 106.5. They closed a 10–2 regular season by beating Vanderbilt 26–12.",
+            "evidenceIds": [
+              "reviewed_1",
+              "reviewed_2"
+            ]
+          },
+          {
+            "text": "Passing production came from more than one quarterback: George MacIntyre accounted for 1,206 yards and Faizon Brandon for 732. Tennessee averaged 165.4 passing yards per game as a team. That division of production documents what happened over the season; it does not establish which quarterback will be available or start a future game.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "A stingy defense paired with consistent rushing production offers Tennessee a way to keep a game within reach without requiring a huge passing total. Holding Vanderbilt to 12 points in the finale was one example of that kind of game.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "The offense converted only 62 of 174 third downs and the team lost nine fumbles during the regular season. Against opponents capable of matching its defense, failed conversions and lost possessions can erase the benefit of the rushing-yardage advantage.",
+          "evidenceIds": [
+            "reviewed_1"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "mia",
+      "teamCode": "MIA",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "In the 12-game regular season quarterback Darian Mensah completed 296 of 394 passes for 3,748 yards, 34 touchdowns and four interceptions; Miami went 11-1. Mensah threw for 431 yards and five touchdowns against Boston College.",
+          "source": "https://miamihurricanes.com/news/2026/12/02/mensah-named-walter-camp-player-of-the-year-finalist",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Miami averaged 509.2 yards and 42.8 points per game during the regular season.",
+          "source": "https://miamihurricanes.com/news/2026/12/03/i-love-being-the-man-in-the-arena-darian-mensah-miami-feature-heismensah",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_3": {
+          "value": "Notre Dame beat Miami and Irish quarterback CJ Carr threw for 319 yards and three touchdowns.",
+          "source": "https://fightingirish.com/news/2026/11/9/carr-earns-ap-player-of-the-week",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Mensah gives Miami the passing firepower to outscore anyone",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2",
+            "reviewed_3"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Darian Mensah’s first Miami regular season produced 3,748 passing yards and 34 touchdowns against four interceptions. He completed 296 of 394 attempts as the Hurricanes went 11–1. His 431 yards and five touchdowns against Boston College illustrated how quickly the passing game can stretch a score.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          },
+          {
+            "text": "Miami averaged 509.2 yards and 42.8 team points per game in the regular season. Yet its lone loss also provides a meaningful warning: Notre Dame quarterback CJ Carr threw for 319 yards and three touchdowns in the Irish win. Miami has the scoring capacity to recover from a difficult defensive game, but another elite passer can put that capacity under pressure.",
+            "evidenceIds": [
+              "reviewed_2",
+              "reviewed_3"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "Mensah’s accuracy and low interception total make the Hurricanes dangerous even when a defense knows the ball is coming. The Boston College game showed the ceiling of the passing attack, and the season totals provide a wider basis than one explosive afternoon.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "Notre Dame’s passing success is a specific test for Miami’s defense, not proof that every opponent will repeat it. In an elimination game, allowing another quarterback to produce at that level could force Mensah to sustain a scoring pace for four quarters.",
+          "evidenceIds": [
+            "reviewed_3"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "wake",
+      "teamCode": "WAKE",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "Through 12 regular-season games Wake Forest scored 43.33 points and allowed 15.5 per game. It averaged 301.75 passing yards and 189.5 rushing yards per game, allowed 99.2 rushing, converted 76 of 145 third downs, threw one interception, allowed 27 sacks and gained 80.2 penalty yards per game. Gio Lopez passed for 2,917 yards.",
+          "source": "https://godeacs.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Miami quarterback Darian Mensah completed his first 24 passes against Wake Forest.",
+          "source": "https://miamihurricanes.com/news/2026/12/02/mensah-named-walter-camp-player-of-the-year-finalist",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Wake Forest pairs passing production with a stingy run defense",
+          "evidenceIds": [
+            "reviewed_1"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Wake Forest’s 12-game regular season combined a 43.33-point team scoring average with 15.5 points allowed. The Demon Deacons gained 301.75 passing yards and 189.5 rushing yards per game; Gio Lopez accounted for 2,917 passing yards. Opponents averaged only 99.2 rushing yards.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          },
+          {
+            "text": "The supporting details are just as revealing. Wake threw one interception and converted 76 of 145 third downs, a combination that can help an offense protect possessions and extend drives. There were costs too: the team allowed 27 sacks and averaged about 80 penalty yards per game.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "The scoring margin, low interception total and third-down production give Wake a plausible case against a stronger field. The run defense offers a second route to control: opponents that cannot move the ball on the ground may have to ask more of their passing game.",
+          "evidenceIds": [
+            "reviewed_1"
+          ]
+        },
+        "vulnerability": {
+          "text": "Miami supplied the sharpest passing-game warning: Darian Mensah completed his first 24 throws against Wake. One game does not establish a season-long coverage weakness, but that start shows what can happen when a precise quarterback gets into rhythm. Sacks and penalties could also interrupt Wake’s own drives.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "byu",
+      "teamCode": "BYU",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "BYU finished the regular season 10-2 with a 42-10 win over Cincinnati. Bear Bachmeier threw for 332 yards and three touchdowns, Legend Glasker had eight catches for 161 yards and two touchdowns, LJ Martin rushed for 116 yards, and Tommy Prassas returned an interception for a touchdown in that game.",
+          "source": "https://byucougars.com/news/2026/11/28/byu-vs-uc-112826",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "BYU averaged 31.7 points and allowed 18.7 in 12 regular-season games, gained 174.8 rushing and 223.3 passing yards per game, allowed 114.8 rushing and 188.3 passing; lost 39-31 to UCF and 28-20 to Utah.",
+          "source": "https://storage.googleapis.com/byucougars-prod/2026/11/29/CLnJkQnFV0GZlH8fPA6UcSvgJbd4EQtJmq1GnfgM.pdf",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "BYU’s balance gives Bachmeier room to attack",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "BYU finished its regular season 10–2 and closed with a 42–10 win over Cincinnati that displayed several ways to score. Bear Bachmeier threw for 332 yards and three touchdowns, Legend Glasker caught eight passes for 161 yards and two scores, and LJ Martin ran for 116 yards. Tommy Prassas added an interception return touchdown.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          },
+          {
+            "text": "The season profile was less dependent on a single performance: BYU averaged 31.7 team points and allowed 18.7 over 12 games, with 174.8 rushing and 223.3 passing yards per game. The Cougars allowed 114.8 rushing and 188.3 passing yards per game in that same sample.",
+            "evidenceIds": [
+              "reviewed_2"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "BYU has demonstrated that it can win with production across phases. The Cincinnati game combined Bachmeier’s passing, Martin’s rushing and a defensive score, while the season’s points allowed suggest the Cougars do not always need a shootout to stay in control.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "The Cougars lost 39–31 to UCF and 28–20 to Utah. Both opponents reached the end zone often enough to leave BYU chasing points. Those results do not identify a single defect, but they show that a productive offense and a favorable season scoring margin do not guarantee a comfortable finish.",
+          "evidenceIds": [
+            "reviewed_2"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "ttu",
+      "teamCode": "TTU",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "Through 13 games Texas Tech averaged 37.77 points, allowed 24.23, gained 197.2 rushing yards per game and allowed 287.3 passing yards per game; opponents threw 16 interceptions and 27 touchdowns.",
+          "source": "https://texastech.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Texas Tech lost 34-33 to Utah after leading 33-14 late in the third quarter; Utah forced four consecutive three-and-outs. Thomas Castellanos threw for 206 yards and three touchdowns and ran for 77 yards. Utah receiver Braden Pegan caught ten passes for 244 yards and two touchdowns.",
+          "source": "https://texastech.com/news/2026/12/4/football-no-9-red-raiders-fall-to-no-2-utah-in-big-12-championship",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Texas Tech can build a lead; holding it is the test",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Texas Tech averaged 37.77 team points and 197.2 rushing yards per game through 13 contests. Quarterback Thomas Castellanos showed the range of the attack against Utah in the Big 12 championship, throwing for 206 yards and three touchdowns while adding 77 rushing yards.",
+            "evidenceIds": [
+              "reviewed_1",
+              "reviewed_2"
+            ]
+          },
+          {
+            "text": "The same championship exposed the other side of the Red Raiders. They led Utah 33–14 late in the third quarter but lost 34–33, with four straight offensive three-and-outs during the comeback. Utah receiver Braden Pegan finished with ten catches for 244 yards and two touchdowns.",
+            "evidenceIds": [
+              "reviewed_2"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "Texas Tech’s ability to put 33 points on Utah and build a 19-point lead shows the offense can threaten a top opponent. Its season rushing production gives it another way to generate yards when a playoff defense contests the passing game.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "The pass defense allowed 287.3 yards per game and 27 passing touchdowns across 13 games, although it also intercepted 16 passes. Pegan’s championship performance makes that exposure concrete. The late offensive stalls against Utah compounded the problem by repeatedly returning the ball to the Utes.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "iowa",
+      "teamCode": "IOWA",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "Through 11 games Iowa allowed 12.2 points and 78.5 rushing yards per game, recorded three shutouts and allowed two rushing touchdowns. Linebacker Cam Buffington had 97 tackles and 9.5 tackles for loss. LJ Phillips Jr. had three straight 100-yard rushing games; Hank Brown passed for 1,642 yards and ten touchdowns in ten games.",
+          "source": "https://hawkeyesports.com/news/2026/11/23/notes-black-friday-senior-day-vs-nebraska",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Iowa beat Nebraska 31-7, forcing three turnovers in the regular-season finale.",
+          "source": "https://hawkeyesports.com/news/2026/11/27/hawkeyes-handle-huskers-in-heroes-game",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_3": {
+          "value": "Iowa finished the regular season 10-2.",
+          "source": "https://hawkeyesports.com/sports/football/schedule/season/2026-27",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Iowa’s defense makes every possession matter",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2",
+            "reviewed_3"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Through 11 games, Iowa allowed 12.2 points and 78.5 rushing yards per game, recorded three shutouts and surrendered only two rushing touchdowns. Linebacker Cam Buffington had 97 tackles and 9.5 tackles for loss in that sample. The Hawkeyes then beat Nebraska 31–7, forcing three turnovers in the finale.",
+            "evidenceIds": [
+              "reviewed_1",
+              "reviewed_2"
+            ]
+          },
+          {
+            "text": "Iowa has found several ways to support that defense. Before the Nebraska game, LJ Phillips Jr. had three consecutive 100-yard rushing performances. Hank Brown had passed for 1,642 yards and ten touchdowns in ten games; against Nebraska he also ran for three scores. Iowa finished the regular season 10–2.",
+            "evidenceIds": [
+              "reviewed_1",
+              "reviewed_2",
+              "reviewed_3"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "The Hawkeyes can make a playoff opponent work for every score while using the run game and defensive takeaways to shape field position. The Nebraska result showed that approach at work: Iowa held the Huskers to seven points and forced three turnovers.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "Iowa’s margin narrows if it falls behind and needs sustained passing production. Brown’s ten touchdown passes through his first ten games are a limited sample, but they illustrate the challenge of expecting the offense to match a high-scoring opponent drive for drive.",
+          "evidenceIds": [
+            "reviewed_1"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "iu",
+      "teamCode": "IU",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "In 12 regular-season games Indiana averaged 32 points and allowed 13.83, gained 419.8 yards and allowed 291.7 per game. Opponents averaged 92.2 rushing yards. Josh Hoover passed for 2,265 yards, 23 touchdowns and two interceptions in 11 games. Indiana allowed 38 sacks and made 18 of 28 field goals.",
+          "source": "https://iuhoosiers.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Indiana finished regular season 10-2 after losses to Ohio State and Washington, and beat Purdue 41-14.",
+          "source": "https://iuhoosiers.com/news/2026/11/30/football-destiny-control-iu-faces-ucla-for-big-ten-title-and-more-PETE",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Indiana’s defense gives Hoover and the offense a platform",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Indiana finished the regular season 10–2, rebounding from losses to Ohio State and Washington with a 41–14 win over Purdue. Across 12 games, the Hoosiers scored 32 points and allowed 13.83 per game. Opponents gained 291.7 total yards and 92.2 rushing yards per game.",
+            "evidenceIds": [
+              "reviewed_1",
+              "reviewed_2"
+            ]
+          },
+          {
+            "text": "Josh Hoover’s passing added an efficient dimension: in 11 games he threw for 2,265 yards and 23 touchdowns against two interceptions. Indiana averaged 419.8 total yards per game. The quarterback figures describe his documented season contribution; they do not establish his availability for a future game.",
+            "evidenceIds": [
+              "reviewed_1"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "Indiana can make a postseason opponent earn points against a defense that limited rushing production, then rely on a passing game that generated touchdowns while avoiding interceptions. The 41–14 Purdue win showed the Hoosiers capable of separating on the scoreboard.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "Protection and kicking are concrete concerns. Indiana allowed 38 sacks and made 18 of 28 field-goal attempts during the regular season. A sack that ends a promising drive or a missed kick in a close game could undermine the advantage created by its defense.",
+          "evidenceIds": [
+            "reviewed_1"
+          ]
+        }
+      }
+    },
+    {
+      "teamId": "bois",
+      "teamCode": "BOIS",
+      "asOf": "2026-12-05T19:28:38.756516+00:00",
+      "facts": {
+        "reviewed_1": {
+          "value": "Through 13 games Boise State averaged 38 points, allowed 25.77, gained 214.1 rushing yards and 256.5 passing yards per game, converted 86 of 163 third downs, and allowed opponents 262.2 passing yards per game and 25 passing touchdowns.",
+          "source": "https://broncosports.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_2": {
+          "value": "Boise State defeated San Diego State 28-17 in the Pac-12 championship to improve to 11-2. Sire Gaines ran for 105 yards and three touchdowns, Jayden Virgin-Morgan had 1.5 sacks and the defense had nine tackles for loss.",
+          "source": "https://broncosports.com/news/2026/12/4/football-broncos-claim-pac-12-crown",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        },
+        "reviewed_3": {
+          "value": "San Diego State defeated Boise State 22-20 in their prior meeting.",
+          "source": "https://broncosports.com/documents/download/2026/11/30/San_Diego_State_Notes_vs._Boise_State__2_.pdf",
+          "asOf": "2026-12-05T19:28:38.756516+00:00",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Boise State’s ground game powers its championship case",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2",
+            "reviewed_3"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "Boise State won the Pac-12 championship 28–17 over San Diego State to reach 11–2. Sire Gaines ran for 105 yards and three touchdowns, while Jayden Virgin-Morgan had 1.5 sacks and the defense recorded nine tackles for loss. The result avenged a 22–20 loss to the Aztecs in their previous meeting.",
+            "evidenceIds": [
+              "reviewed_2",
+              "reviewed_3"
+            ]
+          },
+          {
+            "text": "The title-game rushing performance fits a broader 13-game profile: Boise State averaged 214.1 rushing yards, 256.5 passing yards and 38 team points per game. The Broncos converted 86 of 163 third downs, giving their offense a record of extending possessions rather than relying exclusively on a single big play.",
+            "evidenceIds": [
+              "reviewed_1",
+              "reviewed_2"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "Gaines’ work in the championship game showed how a productive rushing attack can finish possessions, and the nine tackles for loss showed the defense can create setbacks of its own. Boise State’s third-down rate offers another reason it can keep the ball and compete with a higher seed.",
+          "evidenceIds": [
+            "reviewed_1",
+            "reviewed_2"
+          ]
+        },
+        "vulnerability": {
+          "text": "The pass defense is the clearest concern: opponents averaged 262.2 passing yards per game and threw 25 touchdown passes across the 13 games. That is a season total, not a per-game figure. A postseason opponent that attacks successfully through the air could force Boise State away from its preferred scoring rhythm.",
+          "evidenceIds": [
+            "reviewed_1"
+          ]
+        }
+      }
+    }
+  ]
+}

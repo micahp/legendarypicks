@@ -17,7 +17,7 @@ export default function TeamEditorialCapsule({team,season,publishedAt}:{team:Tea
     Date.parse(report.bundle.asOf)<=Date.parse(report.review.at) && Date.parse(report.review.at)<=Date.parse(publishedAt)
   const draft=valid?report!.draft:null
   const facts:Record<string,Evidence>=valid?report!.bundle.facts:{}
-  const cited=draft?[...new Set([draft.headline,...draft.analysis,draft.championshipCase,draft.vulnerability].flatMap(p=>p.evidenceIds))]:[]
+  const cited=draft?Array.from(new Set([draft.headline,...draft.analysis,draft.championshipCase,draft.vulnerability].flatMap(p=>p.evidenceIds))):[]
   const refs=(p:Passage)=>p.evidenceIds.map(id=>{const i=cited.indexOf(id);return <a key={id} className="text-xs text-emerald-500 underline ml-1" href={'#'+prefix+'-'+i} aria-label={'Evidence '+(i+1)} onClick={()=>{const details=document.getElementById(prefix+'-evidence') as HTMLDetailsElement|null;if(details)details.open=true}}>{i+1}</a>})
   return <article className="space-y-5 max-w-3xl mx-auto py-3" aria-label={'Scouting report for '+team.name}>
     <header className="flex items-center gap-3">
@@ -34,7 +34,7 @@ export default function TeamEditorialCapsule({team,season,publishedAt}:{team:Tea
       </div>
       <details id={prefix+'-evidence'} className="border-t border-zinc-300 dark:border-zinc-800 pt-3">
         <summary className="cursor-pointer text-sm text-emerald-500">Evidence and methodology</summary>
-        <ol className="list-decimal pl-5 space-y-3 mt-3 text-sm">{cited.map((id,i)=>{const f=facts[id];return f&&<li id={prefix+'-'+i} key={id} className="break-words"><div className="font-medium">{id.replace(/_/g,' ')}</div><div className="whitespace-pre-wrap">{valueText(f.value)}</div><div className="text-xs text-zinc-500 dark:text-zinc-400">{f.source} · {f.season} · {f.asOf}{f.gameIds?.length?' · '+f.gameIds.length+' captured games':''}</div></li>})}</ol>
+        <ol className="list-decimal pl-5 space-y-3 mt-3 text-sm">{cited.map((id,i)=>{const f=facts[id];return f&&<li id={prefix+'-'+i} key={id} className="break-words"><div className="font-medium">{id.replace(/_/g,' ')}</div><div className="whitespace-pre-wrap">{valueText(f.value)}</div><div className="text-xs text-zinc-500 dark:text-zinc-400">{/^https:\/\//i.test(f.source)?<a href={f.source} rel="noreferrer" className="underline">{f.source}</a>:f.source} · {f.season} · {f.asOf}{f.gameIds?.length?' · '+f.gameIds.length+' captured games':''}</div></li>})}</ol>
         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-3">Evidence links document the source claims. Scouting judgments are editorial interpretations, not simulated probabilities.</p>
       </details>
     </>}
