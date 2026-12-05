@@ -38,6 +38,20 @@ class BatchGateTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 require_full_seed_census(rows, 10, 2)
 
+    def test_release_validated_scope_needs_engine_release_flag(self):
+        released = {**row(10), 'score_scope': 'release_validated_final',
+                    'forecast_release_validated': True}
+        self.assertEqual(require_full_seed_census([released, row(11)], 10, 2), 2)
+        for broken in ({**released, 'forecast_release_validated': False},
+                       {**released, 'forecast_release_validated': None},
+                       # A mechanically valid game with a research penalty model is
+                       # research_mechanically_verified_final, never release-validated.
+                       {**row(10), 'score_scope': 'research_mechanically_verified_final'}):
+            with self.subTest(scope=broken['score_scope'],
+                              flag=broken.get('forecast_release_validated')):
+                with self.assertRaises(ValueError):
+                    require_full_seed_census([broken, row(11)], 10, 2)
+
 
 if __name__ == '__main__':
     unittest.main()
