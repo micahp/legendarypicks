@@ -290,6 +290,8 @@ def main(argv=None):
     ap.add_argument("config")
     ap.add_argument("--only", nargs="*", help="game ids to run; default all games in the snapshot folder")
     ap.add_argument("--dry-run", action="store_true", help="check the pins and print the plan; run nothing")
+    ap.add_argument("--evaluation-actuals", help="optional final gamebook/boxscore evidence JSON")
+    ap.add_argument("--evaluation-markets", help="optional cutoff-pinned market quotes JSON")
     a = ap.parse_args(argv)
     cfg = load_config(a.config)
     check_pins(cfg)
@@ -341,7 +343,8 @@ def main(argv=None):
                                       "streak_file": str(streak), "streak_file_sha256": sha256(streak)}
     manifest = {"status": "preflight", "started_at_utc": now(), "config": a.config,
                 "models": [{"name": m["name"], "commit": m["commit"]} for m in cfg["models"]],
-                "job_count": len(jobs), "max_chunk": MAX_CHUNK, "snapshot_pins": cfg["snapshot_pins"],
+                "job_count": len(jobs), "planned_jobs": [list(j) for j in jobs],
+                "max_chunk": MAX_CHUNK, "snapshot_pins": cfg["snapshot_pins"],
                 "pins": [{"path": p, "sha256": sha256(p)} for p in [cfg["db"]] + [
                     pin["path"] for pin in cfg.get("pinned_files", [])]],
                 "smoke": [], "results": [], "failures": []}
@@ -361,6 +364,26 @@ def main(argv=None):
         tmp.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         os.replace(tmp, manifest_path)
 
+    def finish_evaluation(run_exit):
+        # Preserve the simulation manifest as-is; reporting failure is distinct.
+        import evaluate_runs
+        argv = ["--manifest", str(manifest_path), "--out", str(base / "evaluation")]
+        if a.evaluation_actuals:
+            argv += ["--actuals", a.evaluation_actuals]
+        if a.evaluation_markets:
+            argv += ["--markets", a.evaluation_markets]
+        try:
+            evaluate_runs.main(argv)
+            result = {"status": "complete", "path": str(base / "evaluation")}
+        except Exception as exc:
+            result = {"status": "failed", "error": repr(exc)}
+            print(f"EVALUATION_FAILED: {exc}", file=sys.stderr, flush=True)
+            run_exit = run_exit or 2
+        with (base / "evaluation-status.json").open("x") as handle:
+            json.dump(result, handle, indent=2)
+            handle.write("\n")
+        return run_exit
+
     try:
         for model in cfg["models"]:
             ensure_runtime(cfg, model)
@@ -368,7 +391,7 @@ def main(argv=None):
         manifest["status"] = "blocked_by_runtime_preflight"
         manifest["failures"].append({"error": repr(exc)})
         save()
-        return 1
+        return finish_evaluation(1)
 
     def collect(stage):
         def on_result(key, outcomes, error):
@@ -412,13 +435,13 @@ def main(argv=None):
     if not run_models("smoke", smoke, "smoke"):
         manifest["status"] = "blocked_by_smoke_test"
         save()
-        return 1
+        return finish_evaluation(1)
     manifest["status"] = "running"
     save()
     ok = run_models("results", jobs, "runs")
     manifest.update({"status": "complete" if ok else "aborted_invalid_chunk", "completed_at_utc": now()})
     save()
-    return 0 if ok else 1
+    return finish_evaluation(0 if ok else 1)
 
 
 if __name__ == "__main__":
