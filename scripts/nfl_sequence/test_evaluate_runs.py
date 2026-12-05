@@ -39,7 +39,7 @@ class EvaluationTests(unittest.TestCase):
             chunk=root/"chunk.json"
             chunk.write_text(json.dumps(report))
             m={"models":[{"name":"v1","commit":COMMIT}],"snapshot_pins":{"snapshot":{"snapshot_sha256":SNAP}},
-               "status":"complete","job_count":1,"failures":[],
+               "status":"complete","job_count":1,"planned_jobs":[["v1",GAME,"snapshot",1,2]],"failures":[],
                "results":[{"out":"/no/such/host/chunk.json","report_sha256":hashlib.sha256(chunk.read_bytes()).hexdigest(),
                            "game_id":GAME,"model":"v1","status":"completed","seed_start":1,"games":2,"valid_games":2}]}
             manifest=root/"manifest.json";manifest.write_text(json.dumps(m))
@@ -62,6 +62,17 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual(s["game_grade"]["home_win_half_tie_brier"],0.25)
             self.assertEqual(s["props"][0]["brier"],0.25)
             self.assertTrue((out/"seed-facts.jsonl.gz").exists())
+            self.assertEqual(s["planned_seeds"],2)
+            self.assertEqual(s["missing_planned_seeds"],[])
+            regraded=root/"regraded"
+            archive.unlink()
+            main(["--facts-from",str(out),"--actuals",str(actual),"--markets",str(quotes),"--out",str(regraded)])
+            self.assertEqual(json.loads((regraded/"summary.json").read_text())["reports"][0],s)
+            # Recreate archive for integrity refusal test.
+            chunk.write_text(json.dumps(report))
+            with tarfile.open(archive,"w:gz") as fh:
+                fh.add(chunk,arcname="runs/v1/chunk.json")
+            chunk.unlink()
             # Tampered hash must not produce an evaluation.
             m["results"][0]["report_sha256"]="0"*64
             manifest.write_text(json.dumps(m))
