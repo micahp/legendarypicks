@@ -1,0 +1,23 @@
+{
+  "v1-v1.5-v1.6": {
+    "archive": "/root/runs/archives/tnf-kc-la-injury-repaired-v1-v1.5-v1.6-2026-12-04.tar.gz",
+    "file_count": 45,
+    "archive_bytes": 9605705,
+    "source_bytes": 167399637,
+    "verified": true
+  },
+  "v1.7": {
+    "archive": "/root/runs/archives/tnf-kc-la-injury-repaired-v1.7-2026-12-04.tar.gz",
+    "file_count": 3,
+    "archive_bytes": 114183,
+    "source_bytes": 2018179,
+    "verified": true
+  },
+  "v2-frozen": {
+    "archive": "/root/runs/archives/tnf-kc-la-injury-repaired-v2-frozen-2026-12-04.tar.gz",
+    "file_count": 15,
+    "archive_bytes": 5321106,
+    "source_bytes": 89645662,
+    "verified": true
+  }
+}
