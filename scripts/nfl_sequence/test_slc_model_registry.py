@@ -1,5 +1,6 @@
 import unittest
 import tempfile
+import subprocess
 from unittest.mock import patch
 from pathlib import Path
 
@@ -99,6 +100,31 @@ class Registry(unittest.TestCase):
             for key in ("build_inputs", "build_args", "profile", "profile_model_id", "rules_policy", "enabled_layers"):
                 self.assertEqual(MODELS[name][key], MODELS[old][key])
         self.assertTrue(MODELS["v1.7-reconciled"]["experimental_flags"]["research_only_penalties"])
+
+    def test_materializes_exact_local_source_pin_and_removes_own_worktree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repo = root / "repo"
+            repo.mkdir()
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+            git("init", "-q")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "user.name", "fixture")
+            (repo / "engine.py").write_text("old\\n")
+            git("add", "engine.py")
+            git("commit", "-qm", "old")
+            old = git("rev-parse", "HEAD")
+            (repo / "engine.py").write_text("new\\n")
+            git("commit", "-qam", "new")
+            new = git("rev-parse", "HEAD")
+            with slc_cli._build_source_root({"code_commit": old}, source_repo=repo, scratch=root) as checkout:
+                self.assertEqual((checkout / "engine.py").read_text(), "old\\n")
+                self.assertEqual(subprocess.check_output(
+                    ["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip(), old)
+            self.assertFalse(checkout.exists())
+            self.assertEqual(git("rev-parse", "HEAD"), new)
+            self.assertEqual((repo / "engine.py").read_text(), "new\\n")
 
     def test_build_all_reaches_data_host_preflight_when_all_models_are_enabled(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -54,6 +56,38 @@ def _check_python(model_id, spec, version_info=None):
             .format(model_id, required[0], required[1], current[0], current[1]))
 
 
+@contextmanager
+def _build_source_root(spec, *, source_repo, scratch):
+    """Use a clean explicit source checkout or materialize the immutable pin."""
+    if source_repo is None:
+        yield _env_path(spec["source_root_env"])
+        return
+    repo = Path(source_repo).resolve()
+    git = ["git", "-C", str(repo)]
+    commit = spec["code_commit"]
+    try:
+        subprocess.run(git + ["cat-file", "-e", commit + "^{commit}"], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("MODEL_SOURCE_PIN_UNAVAILABLE: " + commit + "; fetch repository refs first") from exc
+    # Materialize only one source tree at a time. Keep space for the pack and
+    # other users of the target filesystem; the data host still owns its
+    # artifact-size and memory budget.
+    listing = subprocess.check_output(git + ["ls-tree", "-lr", commit], text=True)
+    tracked = sum(int(parts[3]) for line in listing.splitlines()
+                  if len(parts := line.split(None, 4)) >= 4 and parts[3].isdigit())
+    if shutil.disk_usage(scratch).free < tracked + (1 << 30):
+        raise RuntimeError("MODEL_SOURCE_DISK_HEADROOM_INSUFFICIENT")
+    with tempfile.TemporaryDirectory(prefix="slc-source-", dir=scratch) as temp:
+        root = Path(temp) / "checkout"
+        subprocess.run(git + ["worktree", "add", "--detach", "--quiet", str(root), commit], check=True)
+        try:
+            yield root
+        finally:
+            # Remove only the temporary worktree created by this invocation.
+            subprocess.run(git + ["worktree", "remove", "--force", str(root)], check=True)
+
+
 def build(args):
     if args.all:
         unsupported = [model_id for model_id, spec in MODELS.items() if not spec["build_supported"]]
@@ -84,66 +118,83 @@ def build(args):
     entries = {(entry["model_id"], entry["training_season"]): entry for entry in index["packages"]}
     build_season = _snapshot_season(snapshot)
 
+    built = []
+    failures = {}
     for model_id in selected:
-        spec = get_model(model_id)
-        _check_python(model_id, spec)
-        if (model_id, build_season) in entries:
-            raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
-        source_root = _env_path(spec["source_root_env"])
-        with tempfile.TemporaryDirectory(prefix="slc-pack-smoke-") as temp:
-            pack_path = output / (model_id + "--season-" + str(build_season) + ".slcpkg")
-            forwarded = [
-                "--snapshot-file", str(snapshot), "--db", str(database),
-                "--slc-profile", spec["profile"],
-            ]
-            for item in spec.get("build_inputs", []):
-                if item.get("kind") == "value":
-                    value = os.environ.get(item["env"])
-                    if not value:
-                        raise RuntimeError(f"BUILD_CONFIGURATION_MISSING: set {item['env']}")
-                else:
-                    value = _env_path(item["env"])
-                    if not value.is_file():
-                        raise RuntimeError(f"BUILD_INPUT_FILE_NOT_FOUND: {item['env']}={value}")
-                forwarded.extend([item["flag"], str(value)])
-            forwarded.extend(spec.get("build_args", []))
-            forwarded += ["--games", "1", "--seed-start", "300001",
-                          "--out", str(Path(temp) / "build-smoke.json")]
-            subprocess.run([
-                sys.executable, str(HERE / "compile_portable_pack.py"),
-                "--engine-root", str(source_root), "--model-id", model_id,
-                "--out", str(pack_path), "--", *forwarded,
-            ], check=True)
-        manifest = _manifest(pack_path)
-        key = (model_id, build_season)
-        lock = Path(str(pack_path) + ".sha256")
-        digest = lock.read_text().split()[0]
-        entry = {
-            "model_id": model_id,
-            "training_season": build_season,
-            "build_game_id": manifest["game_id"],
-            "package": pack_path.name,
-            "sha256": digest,
-            "code_commit": manifest["model_code_commit"],
-            "reference_sha256": manifest["reference_sha256"],
-            "snapshot_sha256": manifest["snapshot_sha256"],
-            "rules_policy": manifest["rules_policy"],
-            "enabled_layers": manifest["enabled_layers"],
-            "experimental_flags": manifest["experimental_flags"],
-            "training_cutoff": manifest["training_cutoff"],
-            "artifact_hashes": {
-                "package_sha256": digest,
-                "payload_sha256": manifest["payload_sha256"],
-                "engine_files_sha256": manifest["engine_files_sha256"],
-            },
-        }
-        index["packages"].append(entry)
-        entries[key] = entry
-
-    temp_index = index_path.with_name(index_path.name + ".tmp")
-    temp_index.write_text(json.dumps(index, sort_keys=True, indent=2) + "\n")
-    os.replace(temp_index, index_path)
-    print(f"registered {len(selected)} package(s) in {index_path}")
+        try:
+            spec = get_model(model_id)
+            _check_python(model_id, spec)
+            if (model_id, build_season) in entries:
+                raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
+            source_repo = getattr(args, "source_repo", None)
+            if source_repo is None and getattr(args, "current", False) and not os.environ.get(spec["source_root_env"]):
+                source_repo = HERE.parents[1]
+            with tempfile.TemporaryDirectory(prefix="slc-pack-smoke-") as temp:
+                pack_path = output / (model_id + "--season-" + str(build_season) + ".slcpkg")
+                forwarded = [
+                    "--snapshot-file", str(snapshot), "--db", str(database),
+                    "--slc-profile", spec["profile"],
+                ]
+                for item in spec.get("build_inputs", []):
+                    if item.get("kind") == "value":
+                        value = os.environ.get(item["env"])
+                        if not value:
+                            raise RuntimeError(f"BUILD_CONFIGURATION_MISSING: set {item['env']}")
+                    else:
+                        value = _env_path(item["env"])
+                        if not value.is_file():
+                            raise RuntimeError(f"BUILD_INPUT_FILE_NOT_FOUND: {item['env']}={value}")
+                    forwarded.extend([item["flag"], str(value)])
+                forwarded.extend(spec.get("build_args", []))
+                forwarded += ["--games", "1", "--seed-start", "300001",
+                              "--out", str(Path(temp) / "build-smoke.json")]
+                with _build_source_root(spec, source_repo=source_repo, scratch=output) as source_root:
+                    subprocess.run([
+                        sys.executable, str(HERE / "compile_portable_pack.py"),
+                        "--engine-root", str(source_root), "--model-id", model_id,
+                        "--out", str(pack_path), "--", *forwarded,
+                    ], check=True)
+            manifest = _manifest(pack_path)
+            key = (model_id, build_season)
+            lock = Path(str(pack_path) + ".sha256")
+            digest = lock.read_text().split()[0]
+            entry = {
+                "model_id": model_id,
+                "training_season": build_season,
+                "build_game_id": manifest["game_id"],
+                "package": pack_path.name,
+                "sha256": digest,
+                "code_commit": manifest["model_code_commit"],
+                "reference_sha256": manifest["reference_sha256"],
+                "snapshot_sha256": manifest["snapshot_sha256"],
+                "rules_policy": manifest["rules_policy"],
+                "enabled_layers": manifest["enabled_layers"],
+                "experimental_flags": manifest["experimental_flags"],
+                "training_cutoff": manifest["training_cutoff"],
+                "artifact_hashes": {
+                    "package_sha256": digest,
+                    "payload_sha256": manifest["payload_sha256"],
+                    "engine_files_sha256": manifest["engine_files_sha256"],
+                },
+            }
+            index["packages"].append(entry)
+            entries[key] = entry
+            # Commit each successful immutable package to the registry before
+            # attempting another family. A later smoke failure cannot hide it.
+            temp_index = index_path.with_name(index_path.name + ".tmp")
+            temp_index.write_text(json.dumps(index, sort_keys=True, indent=2) + "\n")
+            os.replace(temp_index, index_path)
+            built.append(model_id)
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+            if not getattr(args, "current", False):
+                raise
+            failures[model_id] = str(exc)
+            print(f"BUILD_BLOCKED {model_id}: {exc}", file=sys.stderr, flush=True)
+    print(f"registered {len(built)} package(s) in {index_path}")
+    if failures:
+        print("CURRENT_BUILD_INCOMPLETE: " + json.dumps(failures, sort_keys=True), file=sys.stderr)
+        return 1
+    return 0
 
 
 def simulate(args):
@@ -204,6 +255,8 @@ def main(argv=None):
     selection.add_argument("--current", action="store_true", help="canonical reconciled campaign; each build still requires its smoke gate")
     selection.add_argument("--model", choices=tuple(MODELS), default="v1")
     build_cmd.add_argument("--snapshot", type=Path)
+    build_cmd.add_argument("--source-repo", type=Path,
+                           help="materialize exact registered source commits from one local Git repository")
     build_cmd.add_argument("--out-dir", type=Path, default=Path(os.environ.get("SLC_MODELS_DIR", "models")))
     build_cmd.set_defaults(func=build)
     repack_cmd = pack_ops.add_parser("repack-shared-pool",

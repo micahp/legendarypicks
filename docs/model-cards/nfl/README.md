@@ -26,7 +26,7 @@ The dev registry also provides `v2-frozen-tnf` (source fa8c2ff9) and the three n
 
 ### Reconciled source candidates (December 6)
 
-The [dev registry](../../../scripts/nfl_sequence/slc_model_registry.py) now defines `CURRENT_MODELS` and distinct `-reconciled` identities for the current moving model source revisions. `slc_cli.py pack build --current` selects that campaign, not historical PBV1/old-package controls. Frozen TNF V2 stays unchanged. Source revisions and configuration are explicit; actual real-data pack builds, portable smoke and parity remain unverified. V1.7 penalty-enabled is research-only and remains subject to the strict build gate; a mechanically complete research game is not an accepted forecast.
+The [dev registry](../../../scripts/nfl_sequence/slc_model_registry.py) now defines `CURRENT_MODELS` and distinct `-reconciled` identities for the current moving model source revisions. `slc_cli.py pack build --current` selects that campaign, not historical PBV1/old-package controls. Frozen TNF V2 stays unchanged. Source revisions and configuration are explicit; actual real-data pack builds, portable smoke and parity remain unverified. V1.7 penalty-enabled is research-only: the verified mechanical research scope is separate from forecast acceptance and the maintained launcher requires `--include-research-penalties`. Use `--source-repo` to materialize exact source commits from a single local Git repository, or the explicit source-root environment overrides. Completed exports are registered individually; an incomplete campaign returns nonzero. A mechanically complete research game is not an accepted forecast.
 
 ## Visual architecture reference
 
