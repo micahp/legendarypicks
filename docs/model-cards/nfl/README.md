@@ -24,6 +24,10 @@ Frozen source policy: [Executable registry at e0d3f603](https://github.com/micah
 
 The dev registry also provides `v2-frozen-tnf` (source fa8c2ff9) and the three named [conditioning candidates](slc-v2-simplified.md) (source a0427d65). These preserve the old `v2` identity; use one output registry directory per exact matchup snapshot. Candidate export and runtime acceptance must pass before a full batch. Do not use `--all` as today's campaign selector: it also includes unrelated PBV1 controls.
 
+### Reconciled source candidates (December 6)
+
+The [dev registry](../../../scripts/nfl_sequence/slc_model_registry.py) now defines `CURRENT_MODELS` and distinct `-reconciled` identities for the current moving model source revisions. `slc_cli.py pack build --current` selects that campaign, not historical PBV1/old-package controls. Frozen TNF V2 stays unchanged. Source revisions and configuration are explicit; actual real-data pack builds, portable smoke and parity remain unverified. V1.7 penalty-enabled is research-only and remains subject to the strict build gate; a mechanically complete research game is not an accepted forecast.
+
 ## Visual architecture reference
 
 | Question | Diagram |

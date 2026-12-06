@@ -219,6 +219,36 @@ _frozen["experimental_flags"] = {"slc_v2": True, "participation_entry_current": 
                                   "matchup_bound": True, "research_candidate": True}
 MODELS["v2-frozen-tnf"] = _frozen
 
+# Reconciled December 6 source candidates. Historical package names and pins stay immutable.
+# Distinct IDs prevent accepting an older pack as today's source revision.
+_RECONCILED_PINS = {
+    "v1": "f62b361254b91644587a3fca7fadeedcac83daad",
+    "v1.5": "f4f12df3e83c353a0abbd75e41b58908a61bb662",
+    "v1.6": "42cc6e6017c1ac0fb3072c87d65ec89608f7e597",
+    "v1.7": "a496d5ff9e39566e2dd89c94ec8d9492e6b72442",
+    "v2-simplified": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
+    "v2-support-aware": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
+    "v2-soft-conditioning": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a"
+}
+for _previous, _source in _RECONCILED_PINS.items():
+    _candidate = deepcopy(MODELS[_previous])
+    _candidate["code_commit"] = _source
+    _candidate["source_root_env"] = _candidate["source_root_env"].replace("_SOURCE_ROOT", "_RECONCILED_SOURCE_ROOT")
+    MODELS[_previous + "-reconciled"] = _candidate
+
+# A penalty-enabled V1.7 research model is not release-validated. The current
+# strict build/launch gate must not certify it as an ordinary forecast.
+MODELS["v1.7-reconciled"]["experimental_flags"]["research_only_penalties"] = True
+
+# Canonical campaign selection; PBV1 and older package controls are deliberately
+# excluded. This is a source/config selection, not an assertion of pack readiness.
+CURRENT_MODELS = (
+    "v1-reconciled", "v1.5-reconciled", "v1.6-reconciled", "v1.7-reconciled",
+    "v2-frozen-tnf", "v2-simplified-reconciled",
+    "v2-support-aware-reconciled", "v2-soft-conditioning-reconciled",
+)
+
+
 ALIASES = {name: name for name in MODELS}
 ALIASES.update({"v1.7-penalties-on": "v1.7", "pbv1-label-only": "pbv1"})
 

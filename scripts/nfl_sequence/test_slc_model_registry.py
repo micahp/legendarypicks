@@ -3,7 +3,7 @@ import tempfile
 from unittest.mock import patch
 from pathlib import Path
 
-from slc_model_registry import MODELS, get_model
+from slc_model_registry import MODELS, CURRENT_MODELS, get_model
 import slc_cli
 
 
@@ -22,7 +22,7 @@ class Registry(unittest.TestCase):
                           for model_id, entry in MODELS.items() if model_id in expected}, expected)
 
     def test_model_variants_have_pinned_source_and_policy(self):
-        self.assertEqual(set(MODELS), {"v1", "v1.5", "v1.6", "v1.7", "v2", "pbv1", "pbv1-off", "v2-frozen-tnf", "v2-simplified", "v2-support-aware", "v2-soft-conditioning"})
+        self.assertEqual(set(MODELS), {"v1", "v1.5", "v1.6", "v1.7", "v2", "pbv1", "pbv1-off", "v2-frozen-tnf", "v2-simplified", "v2-support-aware", "v2-soft-conditioning"} | set(CURRENT_MODELS))
         for model_id, entry in MODELS.items():
             with self.subTest(model=model_id):
                 self.assertRegex(entry["code_commit"], r"^[0-9a-f]{40}$")
@@ -76,6 +76,29 @@ class Registry(unittest.TestCase):
             self.assertNotIn("--playcall-streak-file", [i["flag"] for i in spec["build_inputs"]])
             self.assertEqual(spec["code_commit"], get_model("v2-simplified")["code_commit"])
         self.assertNotEqual(get_model("v2")["code_commit"], get_model("v2-frozen-tnf")["code_commit"])
+
+    def test_current_campaign_preserves_controls_and_pins_reconciled_sources(self):
+        self.assertEqual(len(CURRENT_MODELS), 8)
+        self.assertEqual(len(set(CURRENT_MODELS)), 8)
+        self.assertIn("v2-frozen-tnf", CURRENT_MODELS)
+        self.assertNotIn("pbv1", CURRENT_MODELS)
+        expected = {
+          "v1": "f62b361254b91644587a3fca7fadeedcac83daad",
+          "v1.5": "f4f12df3e83c353a0abbd75e41b58908a61bb662",
+          "v1.6": "42cc6e6017c1ac0fb3072c87d65ec89608f7e597",
+          "v1.7": "a496d5ff9e39566e2dd89c94ec8d9492e6b72442",
+          "v2-simplified": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
+          "v2-support-aware": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
+          "v2-soft-conditioning": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a"
+        }
+        for old, pin in expected.items():
+            name = old + "-reconciled"
+            self.assertIn(name, CURRENT_MODELS)
+            self.assertEqual(MODELS[name]["code_commit"], pin)
+            self.assertNotEqual(MODELS[old]["code_commit"], pin)
+            for key in ("build_inputs", "build_args", "profile", "profile_model_id", "rules_policy", "enabled_layers"):
+                self.assertEqual(MODELS[name][key], MODELS[old][key])
+        self.assertTrue(MODELS["v1.7-reconciled"]["experimental_flags"]["research_only_penalties"])
 
     def test_build_all_reaches_data_host_preflight_when_all_models_are_enabled(self):
         with tempfile.TemporaryDirectory() as temp:

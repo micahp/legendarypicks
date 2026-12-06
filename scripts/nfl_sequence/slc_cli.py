@@ -15,7 +15,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from slc_model_registry import MODELS, get_model
+from slc_model_registry import MODELS, CURRENT_MODELS, get_model
 import simulate_portable_pack
 
 
@@ -61,6 +61,8 @@ def build(args):
             raise RuntimeError("BUILD_ALL_INCOMPLETE: no packages built; unsupported models: "
                                + ", ".join(unsupported))
         selected = list(MODELS)
+    elif getattr(args, "current", False):
+        selected = list(CURRENT_MODELS)
     else:
         selected = [args.model]
         if not get_model(args.model)["build_supported"]:
@@ -199,6 +201,7 @@ def main(argv=None):
     build_cmd = pack_ops.add_parser("build")
     selection = build_cmd.add_mutually_exclusive_group()
     selection.add_argument("--all", action="store_true")
+    selection.add_argument("--current", action="store_true", help="canonical reconciled campaign; each build still requires its smoke gate")
     selection.add_argument("--model", choices=tuple(MODELS), default="v1")
     build_cmd.add_argument("--snapshot", type=Path)
     build_cmd.add_argument("--out-dir", type=Path, default=Path(os.environ.get("SLC_MODELS_DIR", "models")))
