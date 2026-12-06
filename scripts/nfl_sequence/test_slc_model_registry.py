@@ -168,6 +168,55 @@ class Registry(unittest.TestCase):
             self.assertNotIn("--allow-unverified-snapshot", cmd)
             self.assertNotIn("--research-play-policy", cmd)
 
+    def test_saved_family_config_resolves_inputs_and_checks_pins(self):
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            artifact = root / "playcall.json"
+            artifact.write_text("{}")
+            db = root / "db"
+            db.write_text("fixture")
+            snap = root / "snapshot.json"
+            snap.write_text(json.dumps({"schedule": {"game_id": "game"}}))
+            config = root / "saved.json"
+            config.write_text(json.dumps({"db": str(db), "models": [{"name": "v1",
+                "extra_args": ["--playcall-artifact", str(artifact), "--games", "100"]}],
+                "shared_args": [], "pinned_files": [{"path": str(artifact),
+                    "sha256": slc_cli._file_sha256(artifact)}]}))
+            models, source_db, pins, provenance = slc_cli._family_configs([config])
+            spec = {"family": "v1", "build_inputs": [
+                {"flag": "--playcall-artifact", "env": "TEST_ARTIFACT"},
+                {"flag": "--missing", "env": "TEST_MISSING"}]}
+            with patch.dict("os.environ", {}, clear=True):
+                args, artifacts, errors = slc_cli._resolve_export_inputs(
+                    "v1-reconciled", spec, snap, family_models=models, pins=pins)
+                self.assertEqual(args, ["--playcall-artifact", str(artifact)])
+                self.assertEqual(source_db, db)
+                self.assertTrue(artifacts["--playcall-artifact"]["matched_saved_pin"])
+                self.assertEqual(errors[0]["setting"], "TEST_MISSING")
+                self.assertEqual(provenance[0]["sha256"], slc_cli._file_sha256(config))
+                artifact.write_text("changed")
+                _, _, errors = slc_cli._resolve_export_inputs(
+                    "v1-reconciled", spec, snap, family_models=models, pins=pins)
+                self.assertEqual(len(errors), 2)
+                self.assertIn("HASH_MISMATCH", errors[0]["error"])
+
+    def test_current_input_check_never_creates_output_or_invokes_compiler(self):
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            db, snapshot = root / "db", root / "snapshot.json"
+            db.write_text("fixture")
+            snapshot.write_text(json.dumps({"schedule": {"game_id": "g", "season": 2026}}))
+            out = root / "out"
+            with patch.dict("os.environ", {"SLC_SOURCE_DB": str(db)}, clear=True), \
+                    patch.object(slc_cli.subprocess, "run") as run:
+                result = slc_cli.main(["pack", "build", "--current", "--check-inputs",
+                                       "--snapshot", str(snapshot), "--out-dir", str(out)])
+                self.assertEqual(result, 1)
+                run.assert_not_called()
+            self.assertFalse(out.exists())
+
     def test_build_all_reaches_data_host_preflight_when_all_models_are_enabled(self):
         with tempfile.TemporaryDirectory() as temp:
             out_dir = Path(temp)

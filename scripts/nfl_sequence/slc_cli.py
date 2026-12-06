@@ -88,6 +88,110 @@ def _build_source_root(spec, *, source_repo, scratch):
             subprocess.run(git + ["worktree", "remove", "--force", str(root)], check=True)
 
 
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _family_configs(paths):
+    """Recover explicit input arguments, not the historical model policy."""
+    models, databases, pins, provenance = {}, set(), {}, []
+    for path in paths:
+        path = Path(path).resolve(strict=True)
+        raw = path.read_bytes()
+        cfg = json.loads(raw)
+        provenance.append({"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()})
+        db = Path(cfg["db"])
+        if not db.is_absolute():
+            raise ValueError("FAMILY_CONFIG_RELATIVE_DATABASE: " + str(path))
+        databases.add(str(db.resolve()))
+        for pin in cfg.get("pinned_files", []):
+            p = Path(pin["path"])
+            if not p.is_absolute():
+                raise ValueError("FAMILY_CONFIG_RELATIVE_PIN: " + str(p))
+            key = str(p.resolve())
+            if key in pins and pins[key] != pin["sha256"]:
+                raise ValueError("FAMILY_CONFIG_CONFLICTING_PIN: " + key)
+            pins[key] = pin["sha256"]
+        for model in cfg["models"]:
+            name = model["name"]
+            if name in models:
+                raise ValueError("FAMILY_CONFIG_DUPLICATE_MODEL: " + name)
+            models[name] = list(cfg.get("shared_args", [])) + list(model.get("extra_args", []))
+    if len(databases) != 1:
+        raise ValueError("FAMILY_CONFIG_DATABASES_NOT_IDENTICAL")
+    return models, Path(next(iter(databases))), pins, provenance
+
+
+def _config_option(tokens, flag):
+    values = []
+    for i, token in enumerate(tokens):
+        if token == flag:
+            if i + 1 == len(tokens) or tokens[i + 1].startswith("--"):
+                raise ValueError("FAMILY_CONFIG_VALUE_MISSING: " + flag)
+            values.append(tokens[i + 1])
+        elif token.startswith(flag + "="):
+            values.append(token.split("=", 1)[1])
+    if len(set(values)) > 1:
+        raise ValueError("FAMILY_CONFIG_CONFLICTING_OPTION: " + flag)
+    return values[0] if values else None
+
+
+def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins=None):
+    errors, forwarded, artifacts = [], [], {}
+    name = "v2_frozen" if spec["family"] == "v2" else spec["family"]
+    tokens = (family_models or {}).get(model_id, (family_models or {}).get(name, []))
+    pins = pins or {}
+    payload = json.loads(snapshot.read_text())
+    snap = payload.get("pregame_snapshot", payload)
+    for item in spec.get("build_inputs", []):
+        flag, env = item["flag"], item["env"]
+        try:
+            value = _config_option(tokens, flag)
+            configured = os.environ.get(env)
+            if flag == "--playcall-streak-file":
+                value = configured or str(snapshot.parent / (snap["schedule"]["game_id"] + ".streak.json"))
+                from slc_family_runner import check_streak_file
+                check_streak_file(value, snap, snap["schedule"]["game_id"])
+            elif configured:
+                if value and value != configured:
+                    raise ValueError("ENV_CONFLICTS_WITH_SAVED_CONFIG")
+                value = configured
+            if not value:
+                raise ValueError("MISSING_EXPLICIT_SETTING")
+            if item.get("kind") == "value":
+                if len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+                    raise ValueError("INVALID_SHA256_SETTING")
+            else:
+                path = Path(value)
+                if family_models is not None and not path.is_absolute():
+                    raise ValueError("RELATIVE_ARTIFACT_PATH_REQUIRES_ABSOLUTE_SETTING")
+                path = path.resolve(strict=True)
+                if not path.is_file():
+                    raise ValueError("NOT_A_FILE")
+                value = str(path)
+                digest = _file_sha256(path)
+                if value in pins and digest != pins[value]:
+                    raise ValueError("SAVED_CONFIG_ARTIFACT_HASH_MISMATCH")
+                if flag == "--participation-snap-counts":
+                    from matchup_inputs import assert_snap_counts_match
+                    assert_snap_counts_match(path, snap)
+                artifacts[flag] = {"path": value, "sha256": digest,
+                                   "matched_saved_pin": value in pins}
+            forwarded.extend([flag, value])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            errors.append({"flag": flag, "setting": env, "error": str(exc)})
+    options = dict(zip(forwarded[::2], forwarded[1::2]))
+    for flag, value in options.items():
+        if flag.endswith("-sha256") and flag[:-7] in artifacts:
+            if artifacts[flag[:-7]]["sha256"] != value:
+                errors.append({"flag": flag, "error": "ARTIFACT_SHA256_MISMATCH"})
+    return forwarded, artifacts, errors
+
+
 def build(args):
     if args.all:
         unsupported = [model_id for model_id, spec in MODELS.items() if not spec["build_supported"]]
@@ -107,7 +211,28 @@ def build(args):
         snapshot = args.snapshot.resolve()
     if not snapshot.is_file():
         raise RuntimeError(f"GAME_SNAPSHOT_NOT_FOUND: {snapshot}")
-    database = _env_path("SLC_SOURCE_DB")
+    configs = getattr(args, "family_config", [])
+    family_models, pins, config_provenance = None, {}, []
+    if configs:
+        family_models, database, pins, config_provenance = _family_configs(configs)
+        configured_db = _env_path("SLC_SOURCE_DB", required=False)
+        if configured_db is not None and configured_db != database:
+            raise ValueError("SOURCE_DB_CONFLICTS_WITH_SAVED_CONFIG")
+    else:
+        database = _env_path("SLC_SOURCE_DB")
+    if not database.is_file():
+        raise FileNotFoundError(database)
+    if str(database) in pins and _file_sha256(database) != pins[str(database)]:
+        raise ValueError("SOURCE_DB_HASH_MISMATCH")
+    plans = {}
+    for model_id in selected:
+        flags, artifacts, errors = _resolve_export_inputs(
+            model_id, get_model(model_id), snapshot, family_models=family_models, pins=pins)
+        plans[model_id] = {"arguments": flags, "artifacts": artifacts, "errors": errors}
+    if getattr(args, "check_inputs", False):
+        print(json.dumps({"snapshot": str(snapshot), "database": str(database),
+                          "family_configs": config_provenance, "models": plans}, indent=2, sort_keys=True))
+        return int(any(p["errors"] for p in plans.values()))
     output = args.out_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     index_path = _index_path(output)
@@ -135,16 +260,13 @@ def build(args):
                     "--snapshot-file", str(snapshot), "--db", str(database),
                     "--slc-profile", spec["profile"],
                 ]
-                for item in spec.get("build_inputs", []):
-                    if item.get("kind") == "value":
-                        value = os.environ.get(item["env"])
-                        if not value:
-                            raise RuntimeError(f"BUILD_CONFIGURATION_MISSING: set {item['env']}")
-                    else:
-                        value = _env_path(item["env"])
-                        if not value.is_file():
-                            raise RuntimeError(f"BUILD_INPUT_FILE_NOT_FOUND: {item['env']}={value}")
-                    forwarded.extend([item["flag"], str(value)])
+                plan = plans[model_id]
+                if plan["errors"]:
+                    raise RuntimeError("MODEL_INPUTS_BLOCKED: " + json.dumps(plan["errors"], sort_keys=True))
+                for artifact in plan["artifacts"].values():
+                    if _file_sha256(artifact["path"]) != artifact["sha256"]:
+                        raise ValueError("MODEL_INPUT_CHANGED_AFTER_PREFLIGHT: " + artifact["path"])
+                forwarded.extend(plan["arguments"])
                 forwarded.extend(spec.get("build_args", []))
                 forwarded += ["--games", "1", "--seed-start", "300001",
                               "--out", str(Path(temp) / "build-smoke.json")]
@@ -171,6 +293,8 @@ def build(args):
                 "enabled_layers": manifest["enabled_layers"],
                 "experimental_flags": manifest["experimental_flags"],
                 "training_cutoff": manifest["training_cutoff"],
+                "build_input_artifacts": plans[model_id]["artifacts"],
+                "source_family_configs": config_provenance,
                 "artifact_hashes": {
                     "package_sha256": digest,
                     "payload_sha256": manifest["payload_sha256"],
@@ -295,6 +419,10 @@ def main(argv=None):
     selection.add_argument("--current", action="store_true", help="canonical reconciled campaign; each build still requires its smoke gate")
     selection.add_argument("--model", choices=tuple(MODELS), default="v1")
     build_cmd.add_argument("--snapshot", type=Path)
+    build_cmd.add_argument("--family-config", type=Path, action="append", default=[],
+                           help="recover explicit input settings from saved source-run JSON; repeat per family")
+    build_cmd.add_argument("--check-inputs", action="store_true",
+                           help="report every required setting without compiling or writing packages")
     build_cmd.add_argument("--source-repo", type=Path,
                            help="materialize exact registered source commits from one local Git repository")
     build_cmd.add_argument("--out-dir", type=Path, default=Path(os.environ.get("SLC_MODELS_DIR", "models")))
