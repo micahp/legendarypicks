@@ -38,6 +38,19 @@ class BatchGateTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 require_full_seed_census(rows, 10, 2)
 
+    def test_penalty_research_requires_exact_scope_and_flags(self):
+        research = {**row(10), 'score_scope': 'research_mechanically_verified_final',
+                    'research_only_penalty_model': True, 'forecast_release_validated': False}
+        self.assertEqual(require_full_seed_census([research], 10, 1, research_penalties=True), 1)
+        with self.assertRaises(ValueError):
+            require_full_seed_census([research], 10, 1)
+        for broken in ({**research, 'forecast_release_validated': True},
+                       {**research, 'research_only_penalty_model': False},
+                       {**research, 'score_scope': 'valid_final'},
+                       {**research, 'complete_game': False}):
+            with self.assertRaises(ValueError):
+                require_full_seed_census([broken], 10, 1, research_penalties=True)
+
     def test_release_validated_scope_needs_engine_release_flag(self):
         released = {**row(10), 'score_scope': 'release_validated_final',
                     'forecast_release_validated': True}

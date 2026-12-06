@@ -231,14 +231,17 @@ def _require_build_policy(model_spec, forwarded):
             raise ModelPackError("BUILD_CONDITIONAL_PASS_LABEL_POLICY_MISSING")
 
 
-def _require_build_smoke(result):
+def _require_build_smoke(result, *, research_penalties=False):
     """Validate the actual requested seed instead of trusting a summary count."""
     sim = result.get("simulation") or {}
     if (sim.get("requested_games") != 1 or sim.get("seed_start") != 300001
             or sim.get("seed_end_inclusive") != 300001):
         raise ModelPackError("BUILD_SMOKE_SEED_PLAN_MISMATCH")
     try:
-        require_full_seed_census((result.get("summary") or {}).get("outcomes"), 300001, 1)
+        if research_penalties and (result.get("pregame_snapshot", {}).get("evaluation") or {}).get("verified") is not True:
+            raise ValueError("BUILD_RESEARCH_SNAPSHOT_UNVERIFIED")
+        require_full_seed_census((result.get("summary") or {}).get("outcomes"), 300001, 1,
+                                 research_penalties=research_penalties)
     except ValueError as exc:
         raise ModelPackError("BUILD_SMOKE_INVALID: " + str(exc)) from exc
 
@@ -301,7 +304,7 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
         result = original_run_batch(args)
         if not isinstance(result, dict) or not isinstance(result.get("pregame_snapshot"), dict):
             raise ModelPackError("BATCH_DID_NOT_RETURN_FROZEN_SNAPSHOT")
-        _require_build_smoke(result)
+        _require_build_smoke(result, research_penalties=model_spec.get("experimental_flags", {}).get("research_only_penalties") is True)
         reference = captured.get("reference")
         if reference is None:
             raise ModelPackError("BATCH_DID_NOT_LOAD_REFERENCE")

@@ -31,6 +31,7 @@ sys.path.insert(0, str(HERE))
 
 from portable_model_pack import load_pack, ModelPackError
 from slc_model_registry import get_model
+from batch_launch_gate import accepted_full_game_row
 from slc_pregame_context import current_streaks_for_snapshot
 
 
@@ -257,6 +258,17 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
         blocker = record.get("blocker")
         valid = record.get("valid_full_game") is True and record.get("complete_game") is True
         reached_reg = bool(record.get("regulation_end_reached"))
+        release = record.get("forecast_release_validated")
+        penalty_research = (record.get("penalty_model_coverage") or {}).get("enabled") is True
+        if valid:
+            if release is True and not penalty_research:
+                score_scope = "release_validated_final"
+            elif release is False or penalty_research:
+                score_scope = "research_mechanically_verified_final"
+            else:
+                score_scope = "valid_final"
+        else:
+            score_scope = "regulation_end_only" if reached_reg else "partial"
         # The overtime subrecord captures the score at the end of regulation.
         # Keep that diagnostic independent from the final, possibly overtime,
         # score and from snapshot evidence classification.
@@ -274,8 +286,11 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
             "regulation_home_points": regulation_home,
             "regulation_away_points": regulation_away,
             "home_points": record["points"]["A"], "away_points": record["points"]["B"],
-            "score_scope": "valid_final" if valid else "regulation_end_only" if reached_reg else "partial"
+            "score_scope": score_scope,
         }
+        if release is not None or penalty_research:
+            row["forecast_release_validated"] = release
+            row["research_only_penalty_model"] = penalty_research
         if seed_diagnostics:
             row["execution_diagnostics"] = seed_diagnostics
         configured_method = (get_model(args.model).get("experimental_flags", {}).get("row_conditioning_method")
@@ -316,15 +331,16 @@ def _fork_seed(seed):
     return _FORK_SEED_JOB(seed)
 
 
-def _seed_results(seeds, run_seed, *, workers, research=False):
+def _seed_results(seeds, run_seed, *, workers, research=False, accept_row=None):
     """Ordered, bounded fork waves; no further wave after a strict failure."""
     if type(workers) is not int or workers < 1:
         raise ModelPackError("INVALID_RUNTIME_WORKER_COUNT")
+    accept_row = accept_row or (lambda row: row["valid_full_game"])
     if workers == 1:
         for seed in seeds:
             result = run_seed(seed)
             yield result
-            if not research and not result[0]["valid_full_game"]:
+            if not research and not accept_row(result[0]):
                 return
         return
 
@@ -348,7 +364,7 @@ def _seed_results(seeds, run_seed, *, workers, research=False):
                 if [result[0]["seed"] for result in results] != wave:
                     raise ModelPackError("SHARED_WORKER_SEED_CENSUS_MISMATCH")
                 yield from results
-                if not research and any(not result[0]["valid_full_game"] for result in results):
+                if not research and any(not accept_row(result[0]) for result in results):
                     return
                 width = workers
     finally:
@@ -376,6 +392,9 @@ def _run(args, engine_dir):
     if manifest["model_id"] != args.model:
         raise ModelPackError("MODEL_ID_MISMATCH")
     flags = model.get("experimental_flags", {})
+    research_penalties = flags.get("research_only_penalties") is True
+    if research_penalties and (manifest.get("experimental_flags") or {}).get("research_only_penalties") is not True:
+        raise ModelPackError("PACKED_RESEARCH_PENALTY_SCOPE_MISMATCH")
     if flags.get("matchup_bound"):
         if manifest.get("game_id") != args.game:
             raise ModelPackError("MATCHUP_BOUND_PACK_GAME_MISMATCH: build a pack for this matchup")
@@ -611,6 +630,9 @@ def _run(args, engine_dir):
     def run_one(seed):
         return _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan)
 
+    def accept_row(row):
+        return accepted_full_game_row(row, research_penalties=research_penalties)
+
     # Keep large optional traces off the heap.
     with ExitStack() as stack:
         records_stream = _open_jsonl(stack, args.records_out)
@@ -618,7 +640,7 @@ def _run(args, engine_dir):
         attempts_stream = _open_jsonl(stack, getattr(args, "attempts_out", None))
         for row, detail, seed_record, decision_record in _seed_results(
                 range(args.seed_start, args.seed_start + args.games), run_one,
-                workers=workers, research=research):
+                workers=workers, research=research, accept_row=accept_row):
             rows.append(row)
             if attempts_stream is not None:
                 json.dump({'seed': row['seed'], 'result': row, 'player_boxscore': detail},
@@ -638,7 +660,7 @@ def _run(args, engine_dir):
                 json.dump(decision_record, decisions_stream, sort_keys=True)
                 decisions_stream.write("\n")
                 decisions_stream.flush()
-            if not research and not row["valid_full_game"]:
+            if not research and not accept_row(row):
                 print(f"INVALID_SEED_ABORT seed={row['seed']} status={row['status']} blocker={row.get('blocker')} "
                       f"error={row.get('error')}; no further seed wave after this one", file=sys.stderr, flush=True)
     attempted = len(rows)
@@ -647,7 +669,8 @@ def _run(args, engine_dir):
     # when overtime completed. Keep its football behavior frozen and correct
     # only the portable runner's full-game reporting boundary.
     summary = _include_completed_overtime(summary, rows, attempted, aggregation)
-    failed = attempted != args.games or summary["valid_full_games"] != args.games
+    failed = (attempted != args.games or summary["valid_full_games"] != args.games
+              or not all(accept_row(row) for row in rows))
     summary["attempted_games"] = attempted
     summary["requested_games"] = args.games
     summary["valid_full_game_coverage"] = summary["valid_full_games"] / args.games
@@ -671,7 +694,8 @@ def _run(args, engine_dir):
         "snapshot_sha256": pregame_state_sha256,
         "runtime_snapshot_sha256": snapshot["snapshot_sha256"],
         "snapshot_verified": snapshot_verified,
-        "run_class": "research" if research else "verified_snapshot_batch",
+        "run_class": ("research" if research else "verified_snapshot_research_batch"
+                      if research_penalties else "verified_snapshot_batch"),
         "run_status": ("incomplete" if failed else "complete"),
         "rng_protocol": rng_manifest,
         "experimental_configuration": experimental_configuration,

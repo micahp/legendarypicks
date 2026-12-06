@@ -29,23 +29,33 @@ def run_stage(jobs, worker, on_result, concurrency):
                 return False
 
 
-def require_full_seed_census(rows, start, count):
-    """Require exactly the planned seeds, each legal and complete; never trust aggregate counts."""
+def accepted_full_game_row(row, *, research_penalties=False):
+    """Separate verified mechanical penalty research from release-ready games."""
+    if not isinstance(row, dict):
+        return False
+    scope = row.get('score_scope')
+    release = row.get('forecast_release_validated')
+    research = row.get('research_only_penalty_model')
+    if research_penalties:
+        accepted_scope = (scope == 'research_mechanically_verified_final'
+                          and research is True and release is False)
+    else:
+        accepted_scope = (research is not True and
+                          ((scope == 'valid_final' and release is not False)
+                           or (scope == 'release_validated_final' and release is True)))
+    return (row.get('valid_full_game') is True and row.get('complete_game') is True
+            and accepted_scope
+            and all(type(row.get(k)) is int and row[k] >= 0 for k in ('home_points', 'away_points')))
+
+
+def require_full_seed_census(rows, start, count, *, research_penalties=False):
+    """Require exactly the planned complete, legal seeds in the explicit scope."""
     if (not isinstance(rows, list) or len(rows) != count
             or any(not isinstance(row, dict) or type(row.get('seed')) is not int for row in rows)
             or {row['seed'] for row in rows} != set(range(start, start + count))):
         raise ValueError('SEED_CENSUS_MISMATCH')
     for row in rows:
-        score_scope = row.get('score_scope')
-        # A release-validated final is accepted only when the engine itself asserted
-        # release validation (mechanically valid full game AND approved model
-        # calibration). The plain boolean alone never substitutes for a scope.
-        accepted_scope = (score_scope == 'valid_final'
-                          or (score_scope == 'release_validated_final'
-                              and row.get('forecast_release_validated') is True))
-        if (row.get('valid_full_game') is not True or row.get('complete_game') is not True
-                or not accepted_scope
-                or any(type(row.get(k)) is not int or row[k] < 0 for k in ('home_points', 'away_points'))):
+        if not accepted_full_game_row(row, research_penalties=research_penalties):
             raise ValueError(f"INVALID_SEED seed={row['seed']} status={row.get('status')} "
                              f"blocker={row.get('blocker')} error={row.get('error')}")
     return count

@@ -180,6 +180,21 @@ class PortablePack(unittest.TestCase):
             with self.assertRaisesRegex(ModelPackError, "BUILD_SMOKE_INVALID"):
                 _require_build_smoke(result)
 
+    def test_penalty_research_smoke_is_verified_and_separately_scoped(self):
+        row = {"seed": 300001, "valid_full_game": True, "complete_game": True,
+               "score_scope": "research_mechanically_verified_final",
+               "research_only_penalty_model": True, "forecast_release_validated": False,
+               "home_points": 21, "away_points": 17}
+        result = {"simulation": {"requested_games": 1, "seed_start": 300001, "seed_end_inclusive": 300001},
+                  "summary": {"outcomes": [row]},
+                  "pregame_snapshot": {"evaluation": {"verified": True}}}
+        _require_build_smoke(result, research_penalties=True)
+        with self.assertRaisesRegex(ModelPackError, "BUILD_SMOKE_INVALID"):
+            _require_build_smoke(result)
+        result["pregame_snapshot"]["evaluation"]["verified"] = False
+        with self.assertRaisesRegex(ModelPackError, "BUILD_RESEARCH_SNAPSHOT_UNVERIFIED"):
+            _require_build_smoke(result, research_penalties=True)
+
     def test_build_policy_refuses_explicit_seed_file_and_wrong_variant(self):
         from slc_model_registry import get_model
         v2 = get_model("v2")

@@ -30,6 +30,19 @@ class RunAcceptance(unittest.TestCase):
     def test_complete(self):
         self.assertFalse(self.check())
 
+    def test_research_penalty_scope_cannot_pass_forecast_batch(self):
+        self.data['run_class'] = 'verified_snapshot_research_batch'
+        for row in self.data['summary']['outcomes']:
+            row.update(score_scope='research_mechanically_verified_final',
+                       research_only_penalty_model=True, forecast_release_validated=False)
+        self.assertTrue(self.check())
+        def research_check():
+            return failed(validate_run(self.data, 2, 5, 'game', 'model', 'pack', 'snap',
+                                       research_penalties=True))
+        self.assertFalse(research_check())
+        self.data['summary']['outcomes'][0]['forecast_release_validated'] = True
+        self.assertTrue(research_check())
+
     def test_unverified_snapshot_refuses_even_complete_games(self):
         self.data['snapshot_verified'] = False
         self.assertTrue(self.check())
