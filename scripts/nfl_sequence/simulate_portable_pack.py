@@ -278,6 +278,10 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
         }
         if seed_diagnostics:
             row["execution_diagnostics"] = seed_diagnostics
+        configured_method = (get_model(args.model).get("experimental_flags", {}).get("row_conditioning_method")
+                             if getattr(args, "model", None) else None)
+        if valid and configured_method and not ((seed_diagnostics.get("row_conditioning") or {}).get("method_counts") or {}).get(configured_method):
+            raise ModelPackError("RUN_ROW_CONDITIONING_NOT_EXERCISED")
         if args.with_player_lines:
             stats = record.get("stats") or {}
             detail = {"seed": seed, "players": stats.get("player", []),
@@ -411,8 +415,8 @@ def _run(args, engine_dir):
     runtime_model_inputs = (snapshot_payload.get("runtime_model_inputs")
                             if isinstance(snapshot_payload, dict) else None)
     runtime_snapshot = snapshot_loader.load_frozen_snapshot(args.snapshot)
-    if flags.get("matchup_bound") and runtime_snapshot.get("as_of") != snapshot.get("as_of"):
-        raise ModelPackError("MATCHUP_BOUND_PACK_CUTOFF_MISMATCH")
+    if flags.get("matchup_bound") and runtime_snapshot.get("snapshot_sha256") != config.get("build_source_snapshot_sha256"):
+        raise ModelPackError("MATCHUP_BOUND_PACK_SNAPSHOT_MISMATCH")
     # RNG v2's pregame identity is captured before the reference attaches or
     # reseals model metadata. Keep the supplied snapshot hash for the RNG plan;
     # the mutable snapshot below may be resealed to record the loaded reference.

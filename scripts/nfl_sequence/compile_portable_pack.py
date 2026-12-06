@@ -321,6 +321,10 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
                     or diagnostics.get("runtime_exercised") is not True
                     or not (diagnostics.get("observed_method_counts") or {}).get(method)):
                 raise ModelPackError("BUILD_ROW_CONDITIONING_NOT_EXERCISED")
+        if flags.get("matchup_bound"):
+            source_hash = (result.get("data_sources") or {}).get("source_snapshot_sha256")
+            if not isinstance(source_hash, str) or len(source_hash) != 64:
+                raise ModelPackError("BUILD_MATCHUP_SNAPSHOT_PIN_MISSING")
         if flags.get("participation_entry_current") is True:
             field = getattr(getattr(reference, "contextual_sampler", None), "participation_field", None)
             if getattr(field, "entry_current", None) is not True:
@@ -371,6 +375,7 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
                     "reference_sha256": reference.model_inputs.get("sha256"),
                     "source": result.get("source"),
                     "model_profile": profile,
+                    "build_source_snapshot_sha256": (result.get("data_sources") or {}).get("source_snapshot_sha256"),
                     "rules_policy": model_spec["rules_policy"],
                     "enabled_layers": export_layers,
                     "rng_protocol": result.get("simulation", {}).get("rng_protocol") or {

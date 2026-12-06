@@ -194,6 +194,19 @@ class PortablePack(unittest.TestCase):
         with self.assertRaisesRegex(ModelPackError, "BUILD_PBV1_POLICY_CONFLICT"):
             _require_build_policy(get_model("pbv1-off"), ["--playcall-pbv1-package", "x"])
 
+    def test_named_v2_conditioning_export_rejects_conflicting_treatments(self):
+        from slc_model_registry import get_model
+        for model in ("v2-simplified", "v2-support-aware", "v2-soft-conditioning"):
+            spec = get_model(model)
+            args = list(spec["build_args"]) + ["--slc-profile", spec["profile"]]
+            _require_build_policy(spec, args)
+            for extra in (["--experimental-row-conditioning", "legacy"],
+                          ["--no-participation-entry-current-season"],
+                          ["--playcall-streak-file", "wrong.json"],
+                          ["--slc-disable-layer", "point_splits"]):
+                with self.subTest(model=model, extra=extra), self.assertRaises(ModelPackError):
+                    _require_build_policy(spec, args + extra)
+
     def test_regulation_only_build_option_is_rejected_by_name(self):
         with self.assertRaisesRegex(ModelPackError, "OVERTIME_DISABLED_PROFILE_RETIRED"):
             compile_model("/does/not/matter", "/tmp/unused.slcpack", "v1", ["--no-overtime-table"])

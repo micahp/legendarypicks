@@ -20,6 +20,10 @@ Read model cards by identity, not by branch or informal version number. All entr
 
 Frozen source policy: [Executable registry at e0d3f603](https://github.com/micahp/legendarypicks/blob/e0d3f603/scripts/nfl_sequence/slc_model_registry.py). This documentation is an index, not a replacement for the manifest. V1 points / EPA / Elo and Spec B are separate NFL model families.
 
+### Current V2 export candidates
+
+The dev registry also provides `v2-frozen-tnf` (source fa8c2ff9) and the three named [conditioning candidates](slc-v2-simplified.md) (source a0427d65). These preserve the old `v2` identity; use one output registry directory per exact matchup snapshot. Candidate export and runtime acceptance must pass before a full batch. Do not use `--all` as today's campaign selector: it also includes unrelated PBV1 controls.
+
 ## Visual architecture reference
 
 | Question | Diagram |
