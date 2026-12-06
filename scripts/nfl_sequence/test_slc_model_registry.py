@@ -19,10 +19,10 @@ class Registry(unittest.TestCase):
             "pbv1-off": "8a1d984229cdc20f5ad076ebd81edc7f1be90c75",
         }
         self.assertEqual({model_id: entry["code_commit"]
-                          for model_id, entry in MODELS.items()}, expected)
+                          for model_id, entry in MODELS.items() if model_id in expected}, expected)
 
     def test_model_variants_have_pinned_source_and_policy(self):
-        self.assertEqual(set(MODELS), {"v1", "v1.5", "v1.6", "v1.7", "v2", "pbv1", "pbv1-off"})
+        self.assertEqual(set(MODELS), {"v1", "v1.5", "v1.6", "v1.7", "v2", "pbv1", "pbv1-off", "v2-frozen-tnf", "v2-simplified", "v2-support-aware", "v2-soft-conditioning"})
         for model_id, entry in MODELS.items():
             with self.subTest(model=model_id):
                 self.assertRegex(entry["code_commit"], r"^[0-9a-f]{40}$")
@@ -65,6 +65,17 @@ class Registry(unittest.TestCase):
         self.assertNotIn("--slc-v2", MODELS["pbv1"]["build_args"])
         self.assertNotIn("--playcall-pbv1-package", [item["flag"] for item in MODELS["pbv1-off"]["build_inputs"]])
         self.assertEqual(MODELS["pbv1"]["experimental_flags"]["pbv1_integration"], "label_only")
+
+    def test_candidate_variants_share_source_and_do_not_repin_frozen(self):
+        for name, method in (("v2-simplified", "disabled"), ("v2-support-aware", "support_aware"), ("v2-soft-conditioning", "soft")):
+            spec = get_model(name)
+            self.assertEqual(spec["experimental_flags"]["row_conditioning_method"], method)
+            self.assertTrue(spec["experimental_flags"]["participation_entry_current"])
+            self.assertTrue(spec["experimental_flags"]["matchup_bound"])
+            self.assertNotIn("current_streak_context", spec["enabled_layers"])
+            self.assertNotIn("--playcall-streak-file", [i["flag"] for i in spec["build_inputs"]])
+            self.assertEqual(spec["code_commit"], get_model("v2-simplified")["code_commit"])
+        self.assertNotEqual(get_model("v2")["code_commit"], get_model("v2-frozen-tnf")["code_commit"])
 
     def test_build_all_reaches_data_host_preflight_when_all_models_are_enabled(self):
         with tempfile.TemporaryDirectory() as temp:

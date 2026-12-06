@@ -170,6 +170,55 @@ MODELS = {
     },
 }
 
+
+# Distinct candidate identities: never change the frozen package definitions above.
+# All V2 treatments share one reconciled engine; HE is explicit, not inherited
+# from an undocumented runtime default. The candidate is matchup-bound.
+from copy import deepcopy
+
+_V2_CANDIDATE_SOURCE = "a0427d65c1fa8dc882d1bd2d2bb2ce51234cb116"
+_V2_STREAK_LAYERS = ("current_streak_context", "league_streak_splits", "team_streak_splits")
+for _name, _mode in (("v2-simplified", "disabled"),
+                     ("v2-support-aware", "support_aware"),
+                     ("v2-soft-conditioning", "soft")):
+    _spec = deepcopy(MODELS["v2"])
+    _spec["code_commit"] = _V2_CANDIDATE_SOURCE
+    _spec["source_root_env"] = "SLC_V2_CONDITIONING_SOURCE_ROOT"
+    _spec["build_inputs"] = [i for i in _spec["build_inputs"] if i["flag"] != "--playcall-streak-file"]
+    _spec["build_inputs"] += [
+        {"flag": "--participation-field", "env": "SLC_V2_PARTICIPATION_FIELD"},
+        {"flag": "--participation-field-sha256", "env": "SLC_V2_PARTICIPATION_FIELD_SHA256", "kind": "value"},
+        {"flag": "--season-score-file", "env": "SLC_V2_SEASON_SCORE_FILE"},
+        {"flag": "--season-score-file-sha256", "env": "SLC_V2_SEASON_SCORE_SHA256", "kind": "value"},
+    ]
+    _spec["build_args"] += ["--participation-entry-current-season",
+                            "--experimental-row-conditioning", _mode]
+    for _layer in _V2_STREAK_LAYERS:
+        _spec["build_args"] += ["--slc-disable-layer", _layer]
+    _spec["disabled_layers"] = list(_V2_STREAK_LAYERS)
+    _spec["enabled_layers"] = [l for l in _spec["enabled_layers"] if l not in _V2_STREAK_LAYERS]
+    _spec["profile_model_id"] = "SLC_v1_ablation_" + "_".join(sorted(_V2_STREAK_LAYERS)) + "_row_conditioning_" + _mode
+    _spec["experimental_flags"] = {"slc_v2": True, "row_conditioning_method": _mode,
+                                   "participation_entry_current": True, "current_streak_context": False,
+                                   "matchup_bound": True, "research_candidate": True}
+    _spec["required_components"] += ["row_conditioning", "current_season_entry"]
+    MODELS[_name] = _spec
+
+# Source-pinned successor to the earlier frozen V2 package; not a repin of v2.
+_frozen = deepcopy(MODELS["v2"])
+_frozen["code_commit"] = "fa8c2ff9d531941616142ae6072119961500d381"
+_frozen["source_root_env"] = "SLC_V2_TNF_SOURCE_ROOT"
+_frozen["build_inputs"] += [
+    {"flag": "--participation-field", "env": "SLC_V2_PARTICIPATION_FIELD"},
+    {"flag": "--participation-field-sha256", "env": "SLC_V2_PARTICIPATION_FIELD_SHA256", "kind": "value"},
+    {"flag": "--season-score-file", "env": "SLC_V2_SEASON_SCORE_FILE"},
+    {"flag": "--season-score-file-sha256", "env": "SLC_V2_SEASON_SCORE_SHA256", "kind": "value"},
+]
+_frozen["build_args"] += ["--participation-entry-current-season"]
+_frozen["experimental_flags"] = {"slc_v2": True, "participation_entry_current": True,
+                                  "matchup_bound": True, "research_candidate": True}
+MODELS["v2-frozen-tnf"] = _frozen
+
 ALIASES = {name: name for name in MODELS}
 ALIASES.update({"v1.7-penalties-on": "v1.7", "pbv1-label-only": "pbv1"})
 

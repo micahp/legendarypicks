@@ -196,6 +196,25 @@ def _require_build_policy(model_spec, forwarded):
     for flag in ("--rng-protocol", "--playcall-pass-label-mode", "--slc-penalty-ruling-policy"):
         if sum(arg == flag or arg.startswith(flag + "=") for arg in forwarded) > 1:
             raise ModelPackError("BUILD_POLICY_CONFLICT: " + flag)
+    flags = model_spec.get("experimental_flags", {})
+    requested_method = flags.get("row_conditioning_method")
+    if requested_method:
+        if (_forwarded_option(forwarded, "--experimental-row-conditioning") != requested_method
+                or sum(arg == "--experimental-row-conditioning" or arg.startswith("--experimental-row-conditioning=")
+                       for arg in forwarded) != 1):
+            raise ModelPackError("BUILD_ROW_CONDITIONING_POLICY_CONFLICT")
+    elif "--experimental-row-conditioning" in names:
+        raise ModelPackError("UNREGISTERED_ROW_CONDITIONING_POLICY")
+    if flags.get("participation_entry_current") is True:
+        if ("--participation-entry-current-season" not in names
+                or names & {"--no-participation-entry-current-season", "--no-participation-entry-current"}):
+            raise ModelPackError("BUILD_HE_POLICY_CONFLICT")
+    disabled = [forwarded[i+1] for i, arg in enumerate(forwarded[:-1]) if arg == "--slc-disable-layer"]
+    disabled += [arg.split("=", 1)[1] for arg in forwarded if arg.startswith("--slc-disable-layer=")]
+    if sorted(disabled) != sorted(model_spec.get("disabled_layers", [])):
+        raise ModelPackError("BUILD_DISABLED_LAYER_POLICY_CONFLICT")
+    if "current_streak_context" in disabled and "--playcall-streak-file" in names:
+        raise ModelPackError("BUILD_STREAK_OFF_CONFLICT")
     if model_spec["family"] == "v2":
         if "--slc-v2" not in names or _forwarded_option(forwarded, "--rng-protocol") != "v2":
             raise ModelPackError("BUILD_V2_POLICY_MISSING")
@@ -292,8 +311,22 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
         if (model_spec.get("profile_model_id")
                 and profile.get("model_id") != model_spec["profile_model_id"]):
             raise ModelPackError("MODEL_VARIANT_DOES_NOT_MATCH_REGISTRY")
-        if profile.get("disabled_layers"):
-            raise ModelPackError("STANDARD_PACKAGE_HAS_DISABLED_LAYERS")
+        if sorted(profile.get("disabled_layers") or []) != sorted(model_spec.get("disabled_layers", [])):
+            raise ModelPackError("PACKAGE_DISABLED_LAYERS_MISMATCH")
+        flags = model_spec.get("experimental_flags", {})
+        if flags.get("row_conditioning_method"):
+            method = flags["row_conditioning_method"]
+            diagnostics = (result.get("execution_verification") or {}).get("row_conditioning") or {}
+            if ((profile.get("experimental_row_conditioning") or {}).get("method") != method
+                    or diagnostics.get("runtime_exercised") is not True
+                    or not (diagnostics.get("observed_method_counts") or {}).get(method)):
+                raise ModelPackError("BUILD_ROW_CONDITIONING_NOT_EXERCISED")
+        if flags.get("participation_entry_current") is True:
+            field = getattr(getattr(reference, "contextual_sampler", None), "participation_field", None)
+            if getattr(field, "entry_current", None) is not True:
+                raise ModelPackError("BUILD_HE_NOT_ENABLED")
+        if flags.get("current_streak_context") is False and (profile.get("enabled_layers") or {}).get("current_streak_context"):
+            raise ModelPackError("BUILD_STREAK_OFF_NOT_ENFORCED")
         sampler = getattr(reference, "contextual_sampler", None)
         enabled_layers = profile.get("enabled_layers") or {}
         if enabled_layers.get("current_streak_context") and sampler is None:

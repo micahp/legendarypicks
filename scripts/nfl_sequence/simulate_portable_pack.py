@@ -252,7 +252,7 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
     try:
         record = _run_seed(seed, reference, snapshot, gs, slc_engine, rng_plan,
                            seed_decisions if getattr(args, "decisions_out", None) else None,
-                           seed_diagnostics if args.experimental_profile else None)
+                           seed_diagnostics if (args.experimental_profile or getattr(getattr(reference, "contextual_sampler", None), "row_conditioning_method", "legacy") != "legacy") else None)
         status = record.get("status", "unknown")
         blocker = record.get("blocker")
         valid = record.get("valid_full_game") is True and record.get("complete_game") is True
@@ -371,6 +371,19 @@ def _run(args, engine_dir):
     print(f"MODEL_LOAD_COMPLETE model={args.model}", file=sys.stderr, flush=True)
     if manifest["model_id"] != args.model:
         raise ModelPackError("MODEL_ID_MISMATCH")
+    flags = model.get("experimental_flags", {})
+    if flags.get("matchup_bound"):
+        if manifest.get("game_id") != args.game:
+            raise ModelPackError("MATCHUP_BOUND_PACK_GAME_MISMATCH: build a pack for this matchup")
+        if args.experimental_profile:
+            raise ModelPackError("MATCHUP_BOUND_PACK_ALREADY_CONFIGURED")
+        if manifest.get("experimental_flags") != flags:
+            raise ModelPackError("MATCHUP_BOUND_PACK_CONFIGURATION_MISMATCH")
+        sampler = getattr(reference, "contextual_sampler", None)
+        if flags.get("row_conditioning_method") and getattr(sampler, "row_conditioning_method", None) != flags["row_conditioning_method"]:
+            raise ModelPackError("PACKED_ROW_CONDITIONING_MISMATCH")
+        if getattr(getattr(sampler, "participation_field", None), "entry_current", None) is not True:
+            raise ModelPackError("PACKED_HE_MISMATCH")
     enabled = set(manifest.get("enabled_layers") or ())
     if model["family"] == "v1.7" and "penalty_proposal_and_enforcement" not in enabled:
         raise ModelPackError("PACKED_V17_PENALTY_LAYER_MISSING: rebuild package")
@@ -398,6 +411,8 @@ def _run(args, engine_dir):
     runtime_model_inputs = (snapshot_payload.get("runtime_model_inputs")
                             if isinstance(snapshot_payload, dict) else None)
     runtime_snapshot = snapshot_loader.load_frozen_snapshot(args.snapshot)
+    if flags.get("matchup_bound") and runtime_snapshot.get("as_of") != snapshot.get("as_of"):
+        raise ModelPackError("MATCHUP_BOUND_PACK_CUTOFF_MISMATCH")
     # RNG v2's pregame identity is captured before the reference attaches or
     # reseals model metadata. Keep the supplied snapshot hash for the RNG plan;
     # the mutable snapshot below may be resealed to record the loaded reference.
