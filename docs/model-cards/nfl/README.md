@@ -28,6 +28,10 @@ The dev registry also provides `v2-frozen-tnf` (source fa8c2ff9) and the three n
 
 The [dev registry](../../../scripts/nfl_sequence/slc_model_registry.py) now defines `CURRENT_MODELS` and distinct `-reconciled` identities for the current moving model source revisions. `slc_cli.py pack build --current` selects that campaign, not historical PBV1/old-package controls. Frozen TNF V2 stays unchanged. Source revisions and configuration are explicit; actual real-data pack builds, portable smoke and parity remain unverified. V1.7 penalty-enabled is research-only: the verified mechanical research scope is separate from forecast acceptance and the maintained launcher requires `--include-research-penalties`. Use `--source-repo` to materialize exact source commits from a single local Git repository, or the explicit source-root environment overrides. Completed exports are registered individually; an incomplete campaign returns nonzero. A mechanically complete research game is not an accepted forecast.
 
+### V1 Complete source route
+
+V1 Complete is part of the current model catalog but not the statistical pack campaign. The canonical registry's `AUTONOMOUS_MODELS` pins the LP and Gridiron repositories; `slc_cli.py autonomous --help` exposes the existing strict launcher through those exact source revisions. See [V1 Complete](slc-v1-complete.md) for the unresolved transition/score gates. This source route requires the frozen DB and matchup inputs and is not an exported .slcpkg.
+
 ## Visual architecture reference
 
 | Question | Diagram |

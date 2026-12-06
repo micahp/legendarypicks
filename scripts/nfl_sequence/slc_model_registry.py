@@ -249,6 +249,24 @@ CURRENT_MODELS = (
 )
 
 
+# Autonomous source execution is part of the model catalog, but it does not
+# use the statistical reference-pack serializer. Preserve the admitted
+# ordinary engine and do not silently promote the Week 13 experimental pin.
+AUTONOMOUS_MODELS = {
+    "v1-complete": {
+        "code_commit": "bd13a9acd4ab5868f2b99bc3161e20c44c4dea66",
+        "gridiron_commit": "2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19",
+        "entrypoint": "scripts/nfl_sequence/simulate_autonomous_gridiron.py",
+        "execution": "autonomous_source",
+        "participation_entry_current": True,
+        "exact_legal_placement": False,
+        "research_play_policy": False,
+        "playbook_manifest_sha256": "220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac",
+    },
+}
+CURRENT_AUTONOMOUS_MODELS = ("v1-complete",)
+
+
 ALIASES = {name: name for name in MODELS}
 ALIASES.update({"v1.7-penalties-on": "v1.7", "pbv1-label-only": "pbv1"})
 

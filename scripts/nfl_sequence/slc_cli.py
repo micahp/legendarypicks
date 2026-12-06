@@ -17,7 +17,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from slc_model_registry import MODELS, CURRENT_MODELS, get_model
+from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, get_model
 import simulate_portable_pack
 
 
@@ -234,6 +234,46 @@ def simulate(args):
     return simulate_portable_pack.main(run_args)
 
 
+def autonomous(args):
+    """Materialize the exact LP and Gridiron sources; delegate to the existing
+    fail-closed runner. This is source execution, not a DB-free portable pack."""
+    spec = AUTONOMOUS_MODELS[args.model]
+    output = args.output.resolve()
+    if output.exists():
+        raise FileExistsError(f"immutable autonomous output already exists: {output}")
+    if args.preflight_only and args.games != 1:
+        raise ValueError("--preflight-only cannot request a batch")
+    # No default ratings or source data from a mutable engine checkout.
+    forwarded = []
+    for name in ("snapshot", "db", "participation_field", "participation_snap_counts",
+                 "playbook_dir", "playbook_manifest", "rating_profile"):
+        value = getattr(args, name).resolve(strict=True)
+        if name == "playbook_dir":
+            if not value.is_dir():
+                raise ValueError("AUTONOMOUS_INPUT_NOT_DIRECTORY: " + name)
+        elif not value.is_file():
+            raise ValueError("AUTONOMOUS_INPUT_NOT_FILE: " + name)
+        forwarded.extend(["--" + name.replace("_", "-"), str(value)])
+    for name in ("participation_sha256", "participation_snap_counts_sha256"):
+        value = getattr(args, name)
+        if len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+            raise ValueError("AUTONOMOUS_INPUT_SHA256_INVALID: " + name)
+        forwarded.extend(["--" + name.replace("_", "-"), value])
+    if args.game_id:
+        forwarded.extend(["--game-id", args.game_id])
+    forwarded.extend(["--seed", str(args.seed), "--games", str(args.games),
+                      "--participation-entry-current", "--no-exact-legal-placement",
+                      "--output", str(output)])
+    if args.preflight_only:
+        forwarded.append("--preflight-only")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with _build_source_root(spec, source_repo=args.source_repo, scratch=output.parent) as lp:
+        with _build_source_root({"code_commit": spec["gridiron_commit"]},
+                                source_repo=args.gridiron_repo, scratch=output.parent) as gridiron:
+            return subprocess.run([sys.executable, str(lp / spec["entrypoint"]),
+                                   "--engine-root", str(gridiron), *forwarded]).returncode
+
+
 def repack(args):
     from portable_model_pack import repack_shared_pool
     result = repack_shared_pool(args.pack, args.out, expected_sha256=args.pack_sha256,
@@ -284,7 +324,23 @@ def main(argv=None):
     sim_cmd.add_argument("--records-out", type=Path,
                          help="write full per-seed records for exact legacy parity comparison")
     sim_cmd.set_defaults(func=simulate)
+    auto_cmd = commands.add_parser("autonomous", help="run a pinned autonomous model from source")
+    auto_cmd.add_argument("--model", choices=tuple(AUTONOMOUS_MODELS), default="v1-complete")
+    auto_cmd.add_argument("--source-repo", type=Path, default=HERE.parents[1])
+    auto_cmd.add_argument("--gridiron-repo", type=Path, required=True)
+    for name in ("snapshot", "db", "participation-field", "participation-snap-counts",
+                 "playbook-dir", "playbook-manifest", "rating-profile", "output"):
+        auto_cmd.add_argument("--" + name, type=Path, required=True)
+    auto_cmd.add_argument("--participation-sha256", required=True)
+    auto_cmd.add_argument("--participation-snap-counts-sha256", required=True)
+    auto_cmd.add_argument("--game-id")
+    auto_cmd.add_argument("--seed", type=int, default=300001)
+    auto_cmd.add_argument("--games", type=int, default=1)
+    auto_cmd.add_argument("--preflight-only", action="store_true")
+    auto_cmd.set_defaults(func=autonomous)
     args = parser.parse_args(argv)
+    if getattr(args, "games", 1) < 1 or getattr(args, "seed", 0) < 0:
+        parser.error("games must be positive and seed nonnegative")
     if getattr(args, "seeds", 1) < 1 or getattr(args, "seed_start", 0) < 0:
         parser.error("seeds must be positive and seed-start nonnegative")
     return args.func(args)

@@ -4,7 +4,7 @@ import subprocess
 from unittest.mock import patch
 from pathlib import Path
 
-from slc_model_registry import MODELS, CURRENT_MODELS, get_model
+from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, CURRENT_AUTONOMOUS_MODELS, get_model
 import slc_cli
 
 
@@ -125,6 +125,48 @@ class Registry(unittest.TestCase):
             self.assertFalse(checkout.exists())
             self.assertEqual(git("rev-parse", "HEAD"), new)
             self.assertEqual((repo / "engine.py").read_text(), "new\\n")
+
+    def test_v1_complete_is_explicitly_source_based_not_a_statistical_pack(self):
+        self.assertEqual(CURRENT_AUTONOMOUS_MODELS, ("v1-complete",))
+        self.assertNotIn("v1-complete", MODELS)
+        spec = AUTONOMOUS_MODELS["v1-complete"]
+        self.assertEqual(spec["code_commit"], "bd13a9acd4ab5868f2b99bc3161e20c44c4dea66")
+        self.assertEqual(spec["gridiron_commit"], "2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19")
+        self.assertTrue(spec["participation_entry_current"])
+        self.assertFalse(spec["exact_legal_placement"])
+
+    def test_autonomous_delegates_to_pinned_sources_and_keeps_failure_status(self):
+        from contextlib import contextmanager
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture = root / "input.json"
+            fixture.write_text("{}")
+            paths = dict(snapshot=fixture, db=fixture, participation_field=fixture,
+                         participation_snap_counts=fixture, playbook_manifest=fixture,
+                         rating_profile=fixture, playbook_dir=root)
+            args = SimpleNamespace(model="v1-complete", source_repo=root / "lp-repo",
+                                   gridiron_repo=root / "gridiron-repo", output=root / "out.json",
+                                   participation_sha256="a"*64, participation_snap_counts_sha256="b"*64,
+                                   game_id="g", seed=300001, games=1, preflight_only=True, **paths)
+            spec = AUTONOMOUS_MODELS["v1-complete"]
+            materialized = []
+            @contextmanager
+            def source(spec, *, source_repo, scratch):
+                materialized.append((spec["code_commit"], source_repo))
+                yield root / ("lp" if source_repo == args.source_repo else "gridiron")
+            with patch.object(slc_cli, "_build_source_root", source), \
+                    patch.object(slc_cli.subprocess, "run", return_value=SimpleNamespace(returncode=7)) as run:
+                self.assertEqual(slc_cli.autonomous(args), 7)
+            self.assertEqual(materialized, [(spec["code_commit"], args.source_repo),
+                                             (spec["gridiron_commit"], args.gridiron_repo)])
+            cmd = run.call_args.args[0]
+            self.assertEqual(cmd[1], str(root / "lp" / spec["entrypoint"]))
+            self.assertIn("--preflight-only", cmd)
+            self.assertIn("--participation-entry-current", cmd)
+            self.assertIn("--no-exact-legal-placement", cmd)
+            self.assertNotIn("--allow-unverified-snapshot", cmd)
+            self.assertNotIn("--research-play-policy", cmd)
 
     def test_build_all_reaches_data_host_preflight_when_all_models_are_enabled(self):
         with tempfile.TemporaryDirectory() as temp:
