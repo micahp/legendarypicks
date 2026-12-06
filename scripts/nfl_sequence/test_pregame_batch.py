@@ -324,13 +324,29 @@ class OvertimePreflight(unittest.TestCase):
         return SimpleNamespace(overtime_pool=None if pool is None else list(pool),
                                overtime_try_p_two=try_table, overtime_p_kick=choice)
 
+    def complete_try_table(self):
+        return {label: 0.5 for _, _, label in batch.gs.TRY_MARGIN_BUCKETS}
+
     def test_a_complete_overtime_reference_passes(self):
-        batch.require_overtime_reference(self.reference(pool=[{'outcome': 'run'}], try_table={'a': 0.5}, choice=0.3))
+        batch.require_overtime_reference(self.reference(pool=[{'outcome': 'run'}],
+                                                        try_table=self.complete_try_table(), choice=0.3))
 
     def test_a_missing_drive_pool_is_refused_by_name(self):
-        ref = self.reference(pool=None, try_table={'a': 0.5}, choice=0.3)
+        ref = self.reference(pool=None, try_table=self.complete_try_table(), choice=0.3)
         with self.assertRaisesRegex(batch.OvertimeReferenceMissing, 'overtime drive pool'):
             batch.require_overtime_reference(ref)
+
+    def test_empty_pool_and_invalid_probabilities_are_refused(self):
+        table = self.complete_try_table()
+        for pool, tries, choice, reason in (
+                ([], table, 0.3, 'overtime drive pool'),
+                ([{}], {}, 0.3, 'overtime try table'),
+                ([{}], {**table, '0': float('nan')}, 0.3, 'overtime try table'),
+                ([{}], table, 1.1, 'overtime kick-or-receive model'),
+                ([{}], table, True, 'overtime kick-or-receive model')):
+            with self.subTest(reason=reason, choice=choice):
+                with self.assertRaisesRegex(batch.OvertimeReferenceMissing, reason):
+                    batch.require_overtime_reference(self.reference(pool, tries, choice))
 
     def test_every_missing_input_is_named(self):
         with self.assertRaisesRegex(batch.OvertimeReferenceMissing, 'overtime try table, overtime kick-or-receive model'):

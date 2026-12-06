@@ -391,11 +391,23 @@ def _player_projections(snapshot, totals, games):
 def require_overtime_reference(ref):
     """Refuse before any seed runs when the observed overtime references are missing. Overtime is part of every full game,
     so a reference without it would only produce regulation-only predictions."""
-    missing = [name for name, value in (('overtime drive pool', ref.overtime_pool),
-                                         ('overtime try table', ref.overtime_try_p_two),
-                                         ('overtime kick-or-receive model', ref.overtime_p_kick)) if value is None]
+    def probability(value):
+        return type(value) in (int, float) and 0 <= value <= 1
+
+    pool = getattr(ref, 'overtime_pool', None)
+    tries = getattr(ref, 'overtime_try_p_two', None)
+    choice = getattr(ref, 'overtime_p_kick', None)
+    required_buckets = {label for _, _, label in gs.TRY_MARGIN_BUCKETS}
+    missing = []
+    if not pool:
+        missing.append('overtime drive pool')
+    if (not isinstance(tries, dict) or not required_buckets <= tries.keys()
+            or not all(probability(tries[label]) for label in required_buckets)):
+        missing.append('overtime try table')
+    if not probability(choice):
+        missing.append('overtime kick-or-receive model')
     if missing:
-        raise OvertimeReferenceMissing('overtime is played in every full game; the reference has no '
+        raise OvertimeReferenceMissing('overtime is played in every full game; the reference has missing or invalid '
                                        + ', '.join(missing) + '. Refusing to run regulation-only predictions.')
 
 
