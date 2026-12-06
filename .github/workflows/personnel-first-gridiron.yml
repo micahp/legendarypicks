@@ -36,7 +36,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - engine: 1cb375c6d95bdb24caea263f5d41801016ef173f
+          - engine: 2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19
             exact: '0'
           - engine: 0fb220068564f9397a96ea330df5d5eb43b6624f
             exact: '1'
