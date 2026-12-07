@@ -145,11 +145,13 @@ def _config_option(tokens, flag):
 # moving coordinator tree. Reject ambiguous names instead of choosing newest.
 _SOURCE_NAMES = {
     "--playcall-artifact": "SLC-PLAYCALL-ARTIFACT-v1.json",
-    "--slc-penalty-model": "model.json",
-    "--slc-penalty-manifest": "fit-manifest.json",
-    "--slc-penalty-source-manifest": "source-manifest.json",
-    "--participation-field": "participation-field-v4.json",
+    "--slc-penalty-model": "slc-v17-penalty-fit-2026-11-13/model.json",
+    "--slc-penalty-manifest": "slc-v17-penalty-fit-2026-11-13/fit-manifest.json",
+    "--slc-penalty-source-manifest": "slc-v17-penalty-fit-2026-11-13/source-manifest.json",
 }
+# Previously admitted V2 field bytes (TNF original run manifest). Select
+# by content, not by confusing similarly named decay/holdout exports.
+_V2_FIELD_SHA256 = "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41"
 _V2_FILE_NAMES = {
     "--playcall-fg-kicker": ("kicker-table*.json",),
     "--participation-snap-counts": ("participation-snap-counts*.json", "snap_counts*.json"),
@@ -157,21 +159,27 @@ _V2_FILE_NAMES = {
 }
 
 
-def _source_artifact(root, flag):
-    if root is None or flag not in _SOURCE_NAMES:
+def _source_artifact(root, flag, expected=None):
+    if root is None:
         return None
-    name = _SOURCE_NAMES[flag]
     base = root / "docs" / "research"
-    matches = [p for p in base.rglob(name) if p.is_file()
-               and ("penalty" in str(p.relative_to(base)).lower() or "penalt" not in flag)]
-    if flag == "--playcall-artifact" and (base / name).is_file():
-        return base / name
-    if len(matches) > 1:
-        raise ValueError("AMBIGUOUS_PINNED_SOURCE_ARTIFACT: " + str(matches))
-    return matches[0] if matches else None
+    if flag == "--participation-field":
+        fields = base / "participation-model-2026-11-02" / "outputs"
+        matches = [p for p in fields.glob("field_v4*.json")
+                   if p.is_file() and _file_sha256(p) == (expected or _V2_FIELD_SHA256)]
+        return min(matches) if matches else None
+    if flag in _SOURCE_NAMES:
+        path = base / _SOURCE_NAMES[flag]
+        if path.is_file() and (not expected or _file_sha256(path) == expected):
+            return path
+    return None
 
 
 def _local_artifact(flag, saved, roots, expected):
+    # A historical materialization belongs to its original DB; use the
+    # classifier-aware cache builder rather than guessing a file by basename.
+    if flag == "--slc-materialized-history":
+        return None
     patterns = ((Path(saved).name,) if saved else ()) + _V2_FILE_NAMES.get(flag, ())
     if not patterns:
         return None
@@ -261,6 +269,9 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
             paired_hash = _config_option(tokens, flag + "-sha256") if flag in hash_settings else None
             explicit_hash = os.environ.get(hash_settings.get(flag, "")) if flag in hash_settings else None
             expected = saved_pin or paired_hash or explicit_hash
+            if flag == "--participation-field" and not expected:
+                expected = _V2_FIELD_SHA256
+            source_owned = False
             score_evidence = None
             if flag == "--playcall-streak-file":
                 value = configured or str(snapshot.parent / (snap["schedule"]["game_id"] + ".streak.json"))
@@ -291,9 +302,10 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                         if candidate.is_relative_to(source_root.resolve()) and candidate.is_file():
                             value = str(candidate)
                     if not value and source_root is not None:
-                        candidate = _source_artifact(source_root, flag)
+                        candidate = _source_artifact(source_root, flag, expected)
                         if candidate:
                             value = str(candidate)
+                            source_owned = True
                     if not value:
                         candidate = _local_artifact(flag, saved, artifact_dirs, expected)
                         if candidate:
@@ -308,7 +320,9 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                         if release:
                             value, score_evidence = str(release[0]), release[1]
                             expected = score_evidence["season_score_file_sha256"]
-                if value and saved and Path(saved).is_absolute() and Path(saved).resolve() != Path(value).resolve() and not expected and flag != "--slc-materialized-history":
+                if value and flag == "--season-score-file" and not expected:
+                    raise ValueError("SCORE_RELEASE_REQUIRES_PIN_OR_CUTOFF_MANIFEST")
+                if value and saved and Path(saved).is_absolute() and Path(saved).resolve() != Path(value).resolve() and not expected and not source_owned and flag != "--slc-materialized-history":
                     raise ValueError("UNVERIFIABLE_ARTIFACT_RELOCATION")
             if not value:
                 raise ValueError("MISSING_EXPLICIT_SETTING")
@@ -331,6 +345,9 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                     assert_snap_counts_match(path, snap)
                 artifacts[flag] = {"path": value, "sha256": digest,
                                    "matched_saved_pin": bool(value in pins or saved_pin == digest)}
+                if source_owned:
+                    artifacts[flag]["source_relative_path"] = str(path.relative_to(source_root.resolve()))
+                    artifacts[flag]["source_commit"] = spec.get("code_commit")
                 if score_evidence is not None:
                     artifacts[flag]["score_source_evidence"] = score_evidence
             forwarded.extend([flag, value])
@@ -385,7 +402,7 @@ def build(args):
     artifact_dirs = tuple(dict.fromkeys(
         [p.resolve() for p in getattr(args, "artifact_dir", [])]
         + [p.resolve().parent for p in configs] + [output.parent, snapshot.parent]))
-    artifact_dirs = tuple(p for p in artifact_dirs if p.is_dir() and p != Path(p.anchor))
+    artifact_dirs = tuple(p for p in artifact_dirs if p.is_dir() and p not in (Path(p.anchor), Path.home()))
     plans = {}
     if getattr(args, "check_inputs", False):
         for model_id in selected:
