@@ -21,7 +21,7 @@ def test_score_source_update_uses_model_checker_and_pins_source(tmp_path):
         'class Evidence:\n'
         '    @classmethod\n'
         '    def for_target(cls, db, season, game_id, kickoff):\n'
-        '        obj = cls(); obj.cutoff = kickoff - timedelta(minutes=90); return obj\n'
+        '        obj = cls(); obj.cutoff = kickoff - timedelta(minutes=90); obj.game_ids = ("prior",); return obj\n'
         'def check_score_source(db, evidence, path, expected_sha256):\n'
         '    actual = hashlib.sha256(open(path, "rb").read()).hexdigest()\n'
         '    if actual != expected_sha256: raise ValueError("score hash mismatch")\n'
@@ -48,6 +48,11 @@ def test_score_source_update_uses_model_checker_and_pins_source(tmp_path):
     score_manifest.write_text(json.dumps(source))
     with pytest.raises(ValueError, match='SCORE_SOURCE_AFTER_CUTOFF'):
         oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model', score_manifest)
+    revised = oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model',
+                                         score_manifest, allow_revised=True)
+    assert revised['score_source_scope'] == 'retrospective_score_revision'
+    assert revised['eligible_game_ids'] == ['prior']
+    assert revised['season_score_file_sha256'] == source['sha256']
 
 SCHEMA = """
 CREATE TABLE nfl_schedule (game_id TEXT, season INTEGER, game_type TEXT, week INTEGER, gameday TEXT, gametime TEXT,

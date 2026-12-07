@@ -316,6 +316,40 @@ class Registry(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "AFTER_CUTOFF"):
                 sources.acquire(2026, Path("unused"), cutoff=sources.stamp("2026-12-06T16:06:00Z"))
 
+    def test_current_score_discovery_automatically_uses_revised_parquet(self):
+        import json
+        from types import SimpleNamespace
+        import slc_score_sources as sources
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snapshot = root / "snapshot.json"
+            snapshot.write_text(json.dumps({"as_of": "2026-12-06T16:06:00Z",
+                                            "schedule": {"season": 2026}}))
+            cache = root / "cache"
+            cache.mkdir()
+            parquet = cache / "play_by_play_2026.parquet"
+            manifest = cache / "score-source-manifest.json"
+            def acquire(season, folder, **kwargs):
+                self.assertEqual((season, folder, kwargs["cutoff"]), (2026, cache, None))
+                parquet.write_bytes(b"fixture")
+                manifest.write_text(json.dumps({"path": parquet.name, "sha256": sources.sha256(parquet),
+                                                "available_at_utc": "2026-12-07T10:01:09Z"}))
+                return manifest
+            def check(cmd, **kwargs):
+                self.assertIn("--allow-revised-score-source", cmd)
+                Path(cmd[cmd.index("--out") + 1]).write_text(json.dumps({
+                    "season_score_file_sha256": sources.sha256(parquet),
+                    "score_source_scope": "retrospective_score_revision"}))
+                return SimpleNamespace(returncode=0)
+            with patch.object(sources, "acquire", side_effect=acquire) as download, \
+                    patch.object(slc_cli.subprocess, "run", side_effect=check):
+                first = slc_cli._score_release((), snapshot, root, root / "db", cache=cache, allow_revised=True)
+                second = slc_cli._score_release((), snapshot, root, root / "db", cache=cache, allow_revised=True)
+                self.assertEqual(first, second)
+                self.assertEqual(first[0], parquet)
+                self.assertEqual(first[1]["score_source_scope"], "retrospective_score_revision")
+                self.assertEqual(download.call_count, 1)
+
     def test_score_discovery_never_uses_after_cutoff_manifest(self):
         import json
         with tempfile.TemporaryDirectory() as temp:

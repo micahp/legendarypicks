@@ -441,6 +441,9 @@ def _run(args, engine_dir):
     runtime_snapshot = snapshot_loader.load_frozen_snapshot(args.snapshot)
     if flags.get("matchup_bound") and runtime_snapshot.get("snapshot_sha256") != config.get("build_source_snapshot_sha256"):
         raise ModelPackError("MATCHUP_BOUND_PACK_SNAPSHOT_MISMATCH")
+    if revised_scores and (score_evidence.get("snapshot_sha256") != runtime_snapshot.get("snapshot_sha256")
+                           or score_evidence.get("game_id") != args.game):
+        raise ModelPackError("RECONSTRUCTION_SCORE_SOURCE_SNAPSHOT_MISMATCH")
     # RNG v2's pregame identity is captured before the reference attaches or
     # reseals model metadata. Keep the supplied snapshot hash for the RNG plan;
     # the mutable snapshot below may be resealed to record the loaded reference.

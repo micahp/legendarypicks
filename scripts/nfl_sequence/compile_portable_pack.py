@@ -255,7 +255,11 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evi
     forwarded_args = _require_registered_build_inputs(model_spec, forwarded_args)
     _require_build_policy(model_spec, forwarded_args)
     if score_evidence is not None:
-        if (score_evidence.get("season_score_file_sha256") != _forwarded_option(forwarded_args, "--season-score-file-sha256")
+        source_snapshot = json.loads(Path(_forwarded_option(forwarded_args, "--snapshot-file")).read_text())
+        source_snapshot = source_snapshot.get("pregame_snapshot", source_snapshot)
+        if (score_evidence.get("snapshot_sha256") != source_snapshot.get("snapshot_sha256")
+                or score_evidence.get("game_id") != source_snapshot["schedule"]["game_id"]
+                or score_evidence.get("season_score_file_sha256") != _forwarded_option(forwarded_args, "--season-score-file-sha256")
                 or score_evidence.get("score_source_scope") not in ("cutoff_available", "retrospective_score_revision")):
             raise ModelPackError("SCORE_SOURCE_EVIDENCE_MISMATCH")
     forwarded_args = _default_frame_cache_args(model_spec, forwarded_args)

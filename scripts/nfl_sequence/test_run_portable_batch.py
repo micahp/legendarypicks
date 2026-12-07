@@ -43,6 +43,15 @@ class RunAcceptance(unittest.TestCase):
         self.data['summary']['outcomes'][0]['forecast_release_validated'] = True
         self.assertTrue(research_check())
 
+    def test_revised_scores_complete_without_forecast_classification(self):
+        self.data.update(run_class='cutoff_filtered_reconstruction', forecast_eligible=False)
+        self.assertTrue(self.check())
+        self.assertFalse(failed(validate_run(self.data, 2, 5, 'game', 'model', 'pack', 'snap',
+                                             revised_scores=True)))
+        self.data['forecast_eligible'] = True
+        self.assertTrue(failed(validate_run(self.data, 2, 5, 'game', 'model', 'pack', 'snap',
+                                            revised_scores=True)))
+
     def test_unverified_snapshot_refuses_even_complete_games(self):
         self.data['snapshot_verified'] = False
         self.assertTrue(self.check())

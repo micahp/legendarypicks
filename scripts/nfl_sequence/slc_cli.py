@@ -278,6 +278,7 @@ def _score_release(roots, snapshot, root, database, *, cache=None, allow_revised
                                     capture_output=True, text=True)
             if result.returncode == 0:
                 checked = json.loads(output.read_text())
+                checked["source_manifest"] = json.loads(manifest.read_text())
                 return path, checked
             failures.append(str(manifest) + ": " + result.stderr[-1000:])
     for _, manifest, path in sorted(candidates, reverse=True):
