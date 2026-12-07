@@ -19,6 +19,33 @@ def evidence(team_games, game_ids=('g1',), n0=4.0):
     return sl.Evidence(2026, CUTOFF, 'target', game_ids, team_games, n0=n0)
 
 
+class ScoreSourcePreflight(unittest.TestCase):
+    def test_hash_and_cutoff_coverage_are_required(self):
+        import hashlib
+        import sqlite3
+        import tempfile
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+        with tempfile.TemporaryDirectory() as directory:
+            db = str(Path(directory) / 'db.sqlite')
+            con = sqlite3.connect(db)
+            con.execute('CREATE TABLE nfl_pbp (game_id TEXT, season INTEGER, week INTEGER)')
+            con.executemany('INSERT INTO nfl_pbp VALUES (?, 2026, ?)', [('g1', 1), ('g2', 11)])
+            con.commit()
+            con.close()
+            scores = str(Path(directory) / 'scores.parquet')
+            pq.write_table(pa.table({'game_id': ['g1'], 'season_type': ['REG']}), scores)
+            sha = hashlib.sha256(Path(scores).read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "no scores for 1 game\\(s\\).*'g2'"):
+                sl.check_score_source(db, evidence({}, game_ids=('g1', 'g2')), scores, sha)
+            with self.assertRaisesRegex(ValueError, 'expected'):
+                sl.check_score_source(db, evidence({}, game_ids=('g1',)), scores, '0' * 64)
+            selected = evidence({}, game_ids=('g1',))
+            result = sl.check_score_source(db, selected, scores, sha)
+            self.assertEqual((result['games_checked'], selected.score_file, selected.score_sha256),
+                             (1, scores, sha))
+
+
 class Weight(unittest.TestCase):
     def test_the_weight_on_history_is_n0_over_n0_plus_games(self):
         ev = evidence({'AAA': 7, 'BBB': 0})

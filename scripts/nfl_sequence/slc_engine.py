@@ -135,7 +135,8 @@ def load_reference(db, snapshot, artifact_path, team_outcomes=False, formation=F
                    playbook=False, source_commit=None, qb_decisions=False, player_outcomes=False,
                    player_outcomes_receiver_only=False, blocker_fixes=(), fg_ordinary_cutoff=60,
                    qb_run_role_style=None, score_clock_playcalling=True, season_adapt=False, season_adapt_n0=4.0,
-                   pass_label_mode='legacy', exact_distance_yardage=False, fourth_down_intent_guard=False):
+                   pass_label_mode='legacy', exact_distance_yardage=False, fourth_down_intent_guard=False,
+                   season_scores=None):
     """(Reference, excluded_kickoffs) for one snapshot. The play pool holds only prior seasons: no outcome from the game's own
     season is used, so a 2026 forecast draws on 2022 to 2025 and not on the 2026 results before it.
 
@@ -159,6 +160,7 @@ def load_reference(db, snapshot, artifact_path, team_outcomes=False, formation=F
         import season_layers
         kickoff = datetime.strptime(schedule['scheduled_kickoff_utc'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=pytz.utc)
         season_evidence = season_layers.Evidence.for_target(db, season, schedule['game_id'], kickoff, n0=season_adapt_n0)
+        season_layers.check_score_source(db, season_evidence, *(season_scores or (None, None)))
     ref, excluded = er.load(db, eligible_before=(season, 1), playcall_artifact=str(artifact_path),
                    playcall_teams=side_teams(snapshot), playcall_team_outcomes=team_outcomes,
                    playcall_formation=formation, playcall_player_shares=player_shares,

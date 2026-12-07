@@ -172,6 +172,9 @@ def _reproduction_command(args, seed):
         command.append('--playcall-streak-splits')
     if args.playcall_streak_file:
         command.extend(['--playcall-streak-file', str(args.playcall_streak_file)])
+    if getattr(args, 'season_score_file', None):
+        command.extend(['--season-score-file', str(args.season_score_file),
+                        '--season-score-file-sha256', args.season_score_file_sha256])
 
     for flag, enabled in (
         ('--playcall-team-outcomes', args.playcall_team_outcomes),
@@ -1085,7 +1088,9 @@ def run_batch(args):
                                                            score_clock_playcalling=resolved_profile['enabled_layers'].get(
                                                                'score_clock_playcalling', True),
                                                            season_adapt=args.playcall_season_adapt,
-                                                           season_adapt_n0=args.season_adapt_n0)
+                                                           season_adapt_n0=args.season_adapt_n0,
+                                                           season_scores=((args.season_score_file, args.season_score_file_sha256)
+                                                                          if getattr(args, 'season_score_file', None) else None))
     elif args.context_mode == 'unconditioned':
         ref, excluded_kickoffs = er.load(args.db, try_policy=try_policy,
                                          safety_kick_table=safety_kick_table)
@@ -1574,6 +1579,9 @@ def main(argv=None):
                          'splits. Needs --playcall-team-outcomes')
     ap.add_argument('--season-adapt-n0', type=float, default=4.0,
                     help='prior weight N0 of the historical team splits in the season blend (predeclared 4)')
+    ap.add_argument('--season-score-file', type=Path, default=None,
+                    help='cutoff-valid current-season play-by-play score release; requires its SHA-256')
+    ap.add_argument('--season-score-file-sha256', default=None)
     ap.add_argument('--playcall-artifact',
                     help='SLC v1: the frozen score-clock play-call artifact, fitted before the game season; the pool is cut to '
                          'the weeks before the game. Omit for the S0 control')
@@ -1627,6 +1635,8 @@ def main(argv=None):
                                                   'context: venue capacity, kickoff, forecast, referee status and '
                                                   'broadcast. The model does not read it.'))
     args = ap.parse_args(argv)
+    if bool(args.season_score_file) != bool(args.season_score_file_sha256):
+        ap.error('--season-score-file and --season-score-file-sha256 go together')
     try:
         apply_rules_defaults(args)
     except ValueError as exc:

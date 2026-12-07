@@ -44,7 +44,7 @@ def validate_cli_paths(args):
         'snapshot_file', 'seed_list_file', 'readiness_matrix', 'archive_manifest', 'historical_streak_file',
         'roster_snapshot', 'roster_provenance', 'availability_snapshot', 'game_info_snapshot',
         'playcall_artifact', 'playcall_point_splits_cache', 'playcall_streak_cache',
-        'playcall_streak_file',
+        'playcall_streak_file', 'season_score_file',
     )
     dir_options = ('archive_root', 'availability_store')
     checked_files = checked_dirs = 0
