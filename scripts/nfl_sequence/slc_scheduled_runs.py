@@ -154,19 +154,30 @@ def execute(cmd, env, log):
                               cwd=HERE.parents[1]).returncode
 
 
-def process_game(args, snapshot, snap, *, execute_cmd=execute):
+def admit_game(args, snapshot, snap):
     game = snap["schedule"]["game_id"]
-    # Hash includes exact wrapper; never overwrite an old capture/run.
     folder = args.out / game / sha256(snapshot)
     folder.mkdir(parents=True, exist_ok=True)
     status_path = folder / "status.json"
-    models = args.models
     plan = {"snapshot": str(snapshot), "snapshot_sha256": sha256(snapshot),
-            "models": {m: MODELS[m]["code_commit"] for m in models},
+            "models": {m: MODELS[m]["code_commit"] for m in args.models},
             "seeds": args.seeds, "seed_start": args.seed_start, "workers": args.workers}
-    status = json.loads(status_path.read_text()) if status_path.is_file() else {"plan": plan, "models": {}}
-    if status["plan"] != plan:
-        raise ValueError("SCHEDULED_PLAN_CHANGED: use separate campaign output")
+    if status_path.is_file():
+        status = json.loads(status_path.read_text())
+        if status["plan"] != plan:
+            raise ValueError("SCHEDULED_PLAN_CHANGED: use separate campaign output")
+    else:
+        status = {"plan": plan, "models": {m: {"status": "queued"} for m in args.models},
+                  "admitted_utc": now().isoformat()}
+        atomic_json(status_path, status)
+    return folder, status
+
+
+def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None):
+    game = snap["schedule"]["game_id"]
+    folder, status = admit_game(args, snapshot, snap)
+    status_path = folder / "status.json"
+    models = args.models if only_models is None else only_models
     state = status["models"]
     if all(state.get(m, {}).get("status") == "completed" for m in models):
         return status
@@ -183,6 +194,10 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute):
         row = state.setdefault(model, {})
         if row.get("status") == "completed" or row.get("status") in ("failed_batch", "interrupted_batch"):
             continue
+        if row.get("status") == "running" and not (folder / "results" / model / f"manifest.{model}.json").is_file():
+            row["status"] = "interrupted_batch"
+            atomic_json(status_path, status)
+            continue
         run = folder / "results" / model
         manifest = run / f"manifest.{model}.json"
         if manifest.is_file():
@@ -193,6 +208,7 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute):
                     and existing.get("seed_start") == args.seed_start
                     and len(existing.get("runs", [])) == 1 and len(existing.get("smoke", [])) == 1
                     and all(x.get("status") in ("completed", "completed_score_only")
+                            and x.get("game_id") == game and x.get("model") == model
                             for x in existing["runs"] + existing["smoke"])):
                 row["status"] = "completed"
             atomic_json(status_path, status)
@@ -230,8 +246,11 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute):
         atomic_json(status_path, status)
         rc = execute_cmd(cmd, local_env, folder / (model + ".run.log"))
         result = json.loads(manifest.read_text()) if manifest.is_file() else {}
+        finished = now()
         row.update(status="completed" if rc == 0 and result.get("status") == "completed" else "failed_batch",
-                   returncode=rc, manifest=str(manifest), finished_utc=now().isoformat())
+                   returncode=rc, manifest=str(manifest), finished_utc=finished.isoformat(),
+                   completed_before_kickoff=(finished < stamp(snap["schedule"]["scheduled_kickoff_utc"])
+                                             if "scheduled_kickoff_utc" in snap["schedule"] else False))
         atomic_json(status_path, status)
     return status
 
@@ -261,14 +280,29 @@ def main(argv=None):
         except BlockingIOError:
             print("SLC_SCHEDULER_ALREADY_RUNNING")
             return 0
-        matches, errors = ready_markers(args.runs, clock=now(), include_past=args.include_past)
-        results = {}
+        clock = now()
+        matches, errors = ready_markers(args.runs, clock=clock, include_past=True)
+        results, admitted = {}, []
         for snapshot, snap in matches:
             game = snap["schedule"]["game_id"]
+            status_path = args.out / game / sha256(snapshot) / "status.json"
+            if stamp(snap["schedule"]["scheduled_kickoff_utc"]) <= clock and not (args.include_past or status_path.is_file()):
+                continue
             try:
-                results[game] = process_game(args, snapshot, snap)
+                _, results[game] = admit_game(args, snapshot, snap)
+                admitted.append((snapshot, snap))
             except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
                 errors.append({"game": game, "error": str(exc)})
+        # Admit every ready matchup first, then interleave by model so a slow
+        # family does not starve the rest of the slate. Already-admitted games
+        # continue after kickoff, with actual execution timing recorded.
+        for model in args.models:
+            for snapshot, snap in admitted:
+                game = snap["schedule"]["game_id"]
+                try:
+                    results[game] = process_game(args, snapshot, snap, only_models=[model])
+                except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                    errors.append({"game": game, "model": model, "error": str(exc)})
         incomplete = any(any(v.get("status") != "completed" for v in result["models"].values())
                          for result in results.values())
         atomic_json(args.out / "latest-status.json", {"checked_at": now().isoformat(), "games": results, "errors": errors})
