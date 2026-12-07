@@ -201,6 +201,114 @@ class Registry(unittest.TestCase):
                 self.assertEqual(len(errors), 2)
                 self.assertIn("HASH_MISMATCH", errors[0]["error"])
 
+    def test_v2_relocated_artifact_uses_saved_hash_and_derives_hash_argument(self):
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snapshot = root / "snapshot.json"
+            snapshot.write_text(json.dumps({"schedule": {"game_id": "g"}}))
+            old = root / "old-host" / "kicker-table.json"
+            new = root / "new-host" / "kicker-table.json"
+            new.parent.mkdir()
+            new.write_text("verified kicker")
+            digest = slc_cli._file_sha256(new)
+            spec = {"family": "v2", "build_inputs": [
+                {"flag": "--playcall-fg-kicker", "env": "TEST_KICKER"},
+                {"flag": "--playcall-fg-kicker-sha256", "env": "TEST_KICKER_HASH", "kind": "value"},
+            ]}
+            cfg = {"v2_frozen": ["--playcall-fg-kicker", str(old)]}
+            pins = {str(old): digest}
+            with patch.dict("os.environ", {"TEST_KICKER": str(new)}, clear=True):
+                args, artifacts, errors = slc_cli._resolve_export_inputs(
+                    "v2-support-aware-reconciled", spec, snapshot, family_models=cfg, pins=pins)
+                self.assertEqual(errors, [])
+                self.assertEqual(args, ["--playcall-fg-kicker", str(new),
+                                        "--playcall-fg-kicker-sha256", digest])
+                self.assertTrue(artifacts["--playcall-fg-kicker"]["matched_saved_pin"])
+                new.write_text("wrong bytes")
+                _, _, errors = slc_cli._resolve_export_inputs(
+                    "v2-frozen-tnf", spec, snapshot, family_models=cfg, pins=pins)
+                self.assertIn("HASH_MISMATCH", errors[0]["error"])
+
+    def test_v2_automatically_finds_relocated_pinned_file(self):
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snapshot = root / "snapshot.json"
+            snapshot.write_text(json.dumps({"schedule": {"game_id": "g"}}))
+            old = root / "old-host" / "kicker-table.json"
+            new = root / "inputs" / old.name
+            new.parent.mkdir()
+            new.write_text("verified kicker")
+            digest = slc_cli._file_sha256(new)
+            spec = {"family": "v2", "build_inputs": [
+                {"flag": "--playcall-fg-kicker", "env": "TEST_KICKER"},
+                {"flag": "--playcall-fg-kicker-sha256", "env": "TEST_KICKER_HASH", "kind": "value"},
+            ]}
+            with patch.dict("os.environ", {}, clear=True):
+                args, _, errors = slc_cli._resolve_export_inputs(
+                    "v2-frozen-tnf", spec, snapshot,
+                    family_models={"v2_frozen": ["--playcall-fg-kicker", str(old)]},
+                    pins={str(old): digest}, artifact_dirs=(new.parent,))
+                self.assertEqual(errors, [])
+                self.assertEqual(args[-3:], [str(new), "--playcall-fg-kicker-sha256", digest])
+
+    def test_source_artifacts_use_exact_paths_and_field_content(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            base = root / "docs" / "research"
+            fit = base / "slc-v17-penalty-fit-2026-11-13"
+            fit.mkdir(parents=True)
+            (fit / "model.json").write_text("fitted")
+            wrong = base / "other-penalty"
+            wrong.mkdir()
+            (wrong / "model.json").write_text("wrong")
+            self.assertEqual(slc_cli._source_artifact(root, "--slc-penalty-model"), fit / "model.json")
+            fields = base / "participation-model-2026-11-02" / "outputs"
+            fields.mkdir(parents=True)
+            correct = fields / "field_v4_2022_2025.json"
+            correct.write_text("expected field")
+            (fields / "field_v4_decay075_2020_2025.json").write_text("wrong")
+            digest = slc_cli._file_sha256(correct)
+            self.assertEqual(slc_cli._source_artifact(root, "--participation-field", digest), correct)
+            self.assertIsNone(slc_cli._source_artifact(root, "--participation-field", "0" * 64))
+
+    def test_history_builder_runs_once_for_identical_database_and_classifier(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / "scripts" / "nfl_sequence"
+            directory.mkdir(parents=True)
+            for name in ("slc_materialized_history.py", "e0_single_play.py",
+                         "e1_drive.py", "reference_build_cache.py"):
+                (directory / name).write_text(name)
+            db = root / "frozen.db"
+            db.write_text("source")
+            cache = root / "cache"
+            def fake_builder(cmd, **kwargs):
+                Path(cmd[cmd.index("--out") + 1]).write_text("materialized")
+            with patch.object(slc_cli.subprocess, "run", side_effect=fake_builder) as run:
+                first = slc_cli._history_artifact(root, db, cache)
+                self.assertEqual(slc_cli._history_artifact(root, db, cache), first)
+                self.assertEqual(run.call_count, 1)
+                db.write_text("changed")
+                self.assertNotEqual(slc_cli._history_artifact(root, db, cache), first)
+                self.assertEqual(run.call_count, 2)
+
+    def test_score_discovery_never_uses_after_cutoff_manifest(self):
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snapshot = root / "snapshot.json"
+            snapshot.write_text(json.dumps({"as_of": "2026-12-06T17:00:00Z"}))
+            parquet = root / "scores.parquet"
+            parquet.write_text("fixture")
+            manifest = root / "score-source-manifest.json"
+            manifest.write_text(json.dumps({"path": str(parquet),
+                "sha256": slc_cli._file_sha256(parquet), "available_at_utc": "2026-12-06T18:00:00Z"}))
+            with patch.object(slc_cli.subprocess, "run") as run:
+                self.assertIsNone(slc_cli._score_release((root,), snapshot, root, parquet))
+                run.assert_not_called()
+
     def test_current_input_check_never_creates_output_or_invokes_compiler(self):
         import json
         with tempfile.TemporaryDirectory() as temp:
