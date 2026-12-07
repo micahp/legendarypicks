@@ -1244,7 +1244,14 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
             str(db_path), int(schedule['season']), schedule['game_id'],
             pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc']))
         if evidence.cutoff != cutoff:
-            raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: snapshot and model use different cutoffs')
+            # An early verified capture is safe for this layer only when the
+            # exact engine's eligible-game set is identical at both instants.
+            if cutoff > evidence.cutoff or not hasattr(module, 'tsa'):
+                raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: snapshot and model use different cutoffs')
+            early, undated = module.tsa.available_games(module.tsa.load_schedule(str(db_path), int(schedule['season'])),
+                                                       int(schedule['season']), cutoff, schedule['game_id'])
+            if set(early) != set(evidence.game_ids) or set(undated) != set(evidence.undated):
+                raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: eligible games changed after snapshot')
         if schedule['game_id'] in evidence.game_ids:
             raise ValueError('SCORE_SOURCE_TARGET_GAME_IN_ELIGIBLE_HISTORY')
         checked = module.check_score_source(str(db_path), evidence, score_path, source['sha256'])

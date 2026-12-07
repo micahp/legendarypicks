@@ -154,7 +154,8 @@ def main(argv=None):
         raise SystemExit('RUNTIME_WORKERS_UNSUPPORTED: use --runtime-workers 1')
     registry = {e['model_id']: e for e in json.loads((args.packs / 'registry.json').read_text())['packages']}
     research_models = {m for m in models if (registry[m].get('experimental_flags') or {}).get('research_only_penalties') is True}
-    revised_models = {m for m in models if registry[m].get('score_source_scope') == 'retrospective_score_revision'}
+    revised_models = {m for m in models if registry[m].get('score_source_scope') == 'retrospective_score_revision'
+                      or registry[m].get('additional_revised_inputs')}
     if research_models and not args.include_research_penalties:
         raise SystemExit('RESEARCH_PENALTIES_REQUIRE_EXPLICIT_SCOPE: ' + ', '.join(sorted(research_models)))
     for m in models:

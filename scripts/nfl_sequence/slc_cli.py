@@ -477,11 +477,15 @@ def _registered_package_matches(entry, spec, snapshot, output, snapshot_file_has
             or manifest.get("snapshot_sha256") != entry["snapshot_sha256"]
             or manifest.get("reference_sha256") != entry["reference_sha256"]
             or manifest.get("source_artifact_sha256", {}).get("build_source_snapshot_sha256") != snap.get("snapshot_sha256")
+            or manifest.get("score_source_scope") != entry.get("score_source_scope")
+            or manifest.get("additional_revised_inputs", []) != entry.get("additional_revised_inputs", [])
             or manifest.get("full_game_capable") is not True):
         raise ValueError("REGISTERED_PACKAGE_MANIFEST_MISMATCH")
 
 
 def build(args):
+    if (getattr(args, "current_model", None) or getattr(args, "reuse_registered", False)) and not getattr(args, "current", False):
+        raise ValueError("CURRENT_MODEL_AND_REUSE_REQUIRE_CURRENT")
     if args.all:
         unsupported = [model_id for model_id, spec in MODELS.items() if not spec["build_supported"]]
         if unsupported:
@@ -489,7 +493,7 @@ def build(args):
                                + ", ".join(unsupported))
         selected = list(MODELS)
     elif getattr(args, "current", False):
-        selected = list(CURRENT_MODELS)
+        selected = getattr(args, "current_model", None) or list(CURRENT_MODELS)
     else:
         selected = [args.model]
         if not get_model(args.model)["build_supported"]:
@@ -537,7 +541,8 @@ def build(args):
         return int(any(p["errors"] for p in plans.values()))
     prepare_only = getattr(args, "prepare_inputs", False)
     policy = getattr(args, "score_source_policy", None) or ("latest" if getattr(args, "current", False) else "pinned")
-    score_cache = output.parent / "prepared-score-sources" if policy != "pinned" else None
+    cache_root = getattr(args, "cache_dir", None) or output.parent
+    score_cache = cache_root / "prepared-score-sources" if policy != "pinned" else None
     output.mkdir(parents=True, exist_ok=True)
     index_path = _index_path(output)
     if index_path.exists():
@@ -558,6 +563,11 @@ def build(args):
             existing = entries.get((model_id, build_season))
             if existing is not None and not prepare_only and not getattr(args, "current", False):
                 raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
+            if existing is not None and not prepare_only and getattr(args, "reuse_registered", False):
+                _registered_package_matches(existing, spec, snapshot, output,
+                                            snapshot_file_hash, database_hash, existing["build_input_artifacts"])
+                reused.append(model_id)
+                continue
             source_repo = getattr(args, "source_repo", None)
             if source_repo is None and getattr(args, "current", False) and not os.environ.get(spec["source_root_env"]):
                 source_repo = HERE.parents[1]
@@ -571,7 +581,7 @@ def build(args):
                     flags, artifacts, errors = _resolve_export_inputs(
                         model_id, spec, snapshot, family_models=family_models, pins=pins,
                         source_root=source_root, artifact_dirs=artifact_dirs, database=database,
-                        history_cache=output.parent / "prepared-history",
+                        history_cache=cache_root / "prepared-history",
                         score_cache=score_cache, allow_revised_scores=policy == "latest")
                     plan = plans[model_id] = {"arguments": flags, "artifacts": artifacts, "errors": errors}
                     if errors:
@@ -593,6 +603,13 @@ def build(args):
                     score_evidence = artifacts.get("--season-score-file", {}).get("score_source_evidence")
                     provenance_args = []
                     if score_evidence:
+                        snap_artifact = artifacts.get("--participation-snap-counts")
+                        if snap_artifact:
+                            snap_data = json.loads(Path(snap_artifact["path"]).read_text())
+                            if snap_data.get("source_releases"):
+                                score_evidence = dict(score_evidence, snap_count_source_releases=snap_data["source_releases"])
+                                if snap_data.get("source_scope") == "retrospective_source_revision":
+                                    score_evidence["additional_revised_inputs"] = ["participation_snap_counts"]
                         provenance_file = Path(temp) / "score-evidence.json"
                         provenance_file.write_text(json.dumps(score_evidence, sort_keys=True))
                         provenance_args = ["--score-evidence", str(provenance_file)]
@@ -622,6 +639,7 @@ def build(args):
                 "training_cutoff": manifest["training_cutoff"],
                 "build_input_artifacts": plans[model_id]["artifacts"],
                 "score_source_scope": manifest.get("score_source_scope"),
+                "additional_revised_inputs": manifest.get("additional_revised_inputs", []),
                 "source_family_configs": config_provenance,
                 "artifact_hashes": {
                     "package_sha256": digest,
@@ -754,6 +772,11 @@ def main(argv=None):
     selection.add_argument("--all", action="store_true")
     selection.add_argument("--current", action="store_true", help="canonical reconciled campaign; each build still requires its smoke gate")
     selection.add_argument("--model", choices=tuple(MODELS), default="v1")
+    build_cmd.add_argument("--current-model", action="append", choices=CURRENT_MODELS,
+                           help="restrict --current to one or more named current models")
+    build_cmd.add_argument("--cache-dir", type=Path, help="shared immutable input cache")
+    build_cmd.add_argument("--reuse-registered", action="store_true",
+                           help="reuse exact already registered package by snapshot, DB, source pin and package digest")
     build_cmd.add_argument("--snapshot", type=Path)
     build_cmd.add_argument("--family-config", type=Path, action="append", default=[],
                            help="recover explicit input settings from saved source-run JSON; repeat per family")

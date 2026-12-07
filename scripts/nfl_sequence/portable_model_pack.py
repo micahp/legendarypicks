@@ -883,6 +883,7 @@ def write_pack(path, *, reference, snapshot, model_id, code_commit, config=None,
             }
             if config.get("score_source_evidence"):
                 manifest["score_source_scope"] = config["score_source_evidence"]["score_source_scope"]
+                manifest["additional_revised_inputs"] = config["score_source_evidence"].get("additional_revised_inputs", [])
             archive.writestr("manifest.json", _json(manifest))
             for name, data in sorted(engine_files.items()):
                 archive.writestr("engine/" + name, data)

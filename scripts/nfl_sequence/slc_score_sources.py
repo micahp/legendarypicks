@@ -27,15 +27,15 @@ def stamp(value):
     return dt.astimezone(timezone.utc)
 
 
-def _release():
-    req = Request(API, headers={"Accept": "application/vnd.github+json",
+def _release(tag="pbp"):
+    req = Request(API.rsplit("/", 1)[0] + "/" + tag, headers={"Accept": "application/vnd.github+json",
                                 "User-Agent": "legendarypicks-score-source"})
     with urlopen(req, timeout=30) as response:
         return json.load(response)
 
 
-def select_asset(release, season):
-    name = f"play_by_play_{season}.parquet"
+def select_asset(release, season, *, tag="pbp", name=None):
+    name = name or f"play_by_play_{season}.parquet"
     matches = [a for a in release["assets"] if a["name"] == name and a.get("state") == "uploaded"]
     if len(matches) != 1:
         raise ValueError("NFLVERSE_PARQUET_ASSET_NOT_UNIQUE: " + name)
@@ -45,7 +45,7 @@ def select_asset(release, season):
             c not in "0123456789abcdef" for c in digest[7:]):
         raise ValueError("NFLVERSE_PUBLISHER_DIGEST_MISSING")
     url = asset["browser_download_url"]
-    if url != "https://github.com/nflverse/nflverse-data/releases/download/pbp/" + name:
+    if url != "https://github.com/nflverse/nflverse-data/releases/download/" + tag + "/" + name:
         raise ValueError("NFLVERSE_ASSET_URL_MISMATCH")
     return {"asset_id": asset["id"], "name": name, "url": url, "sha256": digest[7:],
             "size": int(asset["size"]), "available_at_utc": max(
@@ -96,3 +96,21 @@ def acquire(season, cache, *, cutoff=None):
         os.replace(raw, path)
         os.replace(tmp_manifest, manifest)
     return manifest
+
+
+def acquire_named(tag, name, cache):
+    """Use the same publisher digest checks for weekly snap/roster/player assets."""
+    asset = select_asset(_release(tag), None, tag=tag, name=name)
+    folder = Path(cache).resolve() / asset["sha256"]
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    if not path.is_file():
+        with tempfile.TemporaryDirectory(prefix=".download-", dir=folder) as temp:
+            raw = Path(temp) / name
+            _download(asset, raw)
+            if raw.stat().st_size != asset["size"] or sha256(raw) != asset["sha256"]:
+                raise ValueError("NFLVERSE_PUBLISHER_DIGEST_MISMATCH")
+            os.replace(raw, path)
+    if path.stat().st_size != asset["size"] or sha256(path) != asset["sha256"]:
+        raise ValueError("NFLVERSE_CACHE_IDENTITY_MISMATCH")
+    return path, asset

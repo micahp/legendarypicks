@@ -396,7 +396,9 @@ def _run(args, engine_dir):
     score_scope = score_evidence.get("score_source_scope")
     if score_scope != manifest.get("score_source_scope"):
         raise ModelPackError("PACKED_SCORE_SOURCE_SCOPE_MISMATCH")
-    revised_scores = score_scope == "retrospective_score_revision"
+    if score_evidence.get("additional_revised_inputs", []) != manifest.get("additional_revised_inputs", []):
+        raise ModelPackError("PACKED_INPUT_REVISION_SCOPE_MISMATCH")
+    revised_scores = score_scope == "retrospective_score_revision" or bool(manifest.get("additional_revised_inputs"))
     research_penalties = flags.get("research_only_penalties") is True
     if research_penalties and (manifest.get("experimental_flags") or {}).get("research_only_penalties") is not True:
         raise ModelPackError("PACKED_RESEARCH_PENALTY_SCOPE_MISMATCH")
