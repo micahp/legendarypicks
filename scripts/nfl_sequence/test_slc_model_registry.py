@@ -309,6 +309,54 @@ class Registry(unittest.TestCase):
                 self.assertIsNone(slc_cli._score_release((root,), snapshot, root, parquet))
                 run.assert_not_called()
 
+    def test_discovery_filters_snap_counts_by_target_before_ambiguity(self):
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snap = {"schedule": {"game_id": "g", "season": 2026, "week": 13,
+                                 "home_team": "KC", "away_team": "LA"}}
+            for week in (11, 12, 13):
+                (root / f"participation-snap-counts-{week}.json").write_text(json.dumps({
+                    "season": 2026, "team_snaps": [["KC", week, 100], ["LA", week, 100]]}))
+            valid = root / "participation-snap-counts-12.json"
+            self.assertEqual(slc_cli._local_artifact("--participation-snap-counts", None, (root,), None,
+                                                     snapshot=snap), valid)
+            valid.unlink()
+            with self.assertRaisesRegex(ValueError, "NO_MATCHUP_VALID_SNAP_COUNTS"):
+                slc_cli._local_artifact("--participation-snap-counts", None, (root,), None, snapshot=snap)
+
+    def test_current_prepare_uses_pinned_source_and_history_without_compiler(self):
+        import json
+        from contextlib import contextmanager
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snapshot, db = root / "snapshot.json", root / "db"
+            snapshot.write_text(json.dumps({"schedule": {"game_id": "g", "season": 2026}}))
+            db.write_text("fixture")
+            out = root / "out"
+            args = SimpleNamespace(all=False, current=True, snapshot=snapshot, out_dir=out,
+                                   source_repo=root, prepare_inputs=True, check_inputs=False)
+            visited = []
+            @contextmanager
+            def source(spec, **kwargs):
+                visited.append(spec["code_commit"])
+                yield root
+            def resolve(model, spec, snap, **kwargs):
+                self.assertEqual(kwargs["source_root"], root)
+                self.assertEqual(kwargs["database"], db)
+                self.assertEqual(kwargs["history_cache"], root / "prepared-history")
+                return [], {}, []
+            with patch.dict("os.environ", {"SLC_SOURCE_DB": str(db)}, clear=True), \
+                    patch.object(slc_cli, "_build_source_root", source), \
+                    patch.object(slc_cli, "_resolve_export_inputs", side_effect=resolve) as check, \
+                    patch.object(slc_cli.subprocess, "run") as run:
+                self.assertEqual(slc_cli.build(args), 0)
+                self.assertEqual(check.call_count, len(CURRENT_MODELS))
+                self.assertEqual(visited, [MODELS[m]["code_commit"] for m in CURRENT_MODELS])
+                run.assert_not_called()
+            self.assertFalse((out / "registry.json").exists())
+
     def test_current_input_check_never_creates_output_or_invokes_compiler(self):
         import json
         with tempfile.TemporaryDirectory() as temp:

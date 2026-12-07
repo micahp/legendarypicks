@@ -175,7 +175,7 @@ def _source_artifact(root, flag, expected=None):
     return None
 
 
-def _local_artifact(flag, saved, roots, expected):
+def _local_artifact(flag, saved, roots, expected, *, snapshot=None):
     # A historical materialization belongs to its original DB; use the
     # classifier-aware cache builder rather than guessing a file by basename.
     if flag == "--slc-materialized-history":
@@ -187,6 +187,20 @@ def _local_artifact(flag, saved, roots, expected):
                for p in root.rglob(pattern) if p.is_file()}
     if expected:
         matches = {p for p in matches if _file_sha256(p) == expected}
+    if flag == "--participation-snap-counts" and snapshot is not None:
+        # Search directories can include many weeks. Filter by the target
+        # before judging ambiguity, not after choosing an arbitrary file.
+        from matchup_inputs import assert_snap_counts_match
+        valid, rejected = set(), []
+        for path in sorted(matches):
+            try:
+                assert_snap_counts_match(path, snapshot)
+                valid.add(path)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                rejected.append(str(exc))
+        if not valid and rejected:
+            raise ValueError("NO_MATCHUP_VALID_SNAP_COUNTS: " + "; ".join(rejected))
+        matches = valid
     if len(matches) > 1:
         digests = {_file_sha256(p) for p in matches}
         if len(digests) != 1:
@@ -280,14 +294,24 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
             saved_pin = pins.get(str(Path(saved).resolve())) if saved and item.get("kind") != "value" and Path(saved).is_absolute() else None
             paired_hash = _config_option(tokens, flag + "-sha256") if flag in hash_settings else None
             explicit_hash = os.environ.get(hash_settings.get(flag, "")) if flag in hash_settings else None
-            expected = saved_pin or paired_hash or explicit_hash
+            identities = {h for h in (saved_pin, paired_hash, explicit_hash) if h}
+            if len(identities) > 1:
+                raise ValueError("CONFLICTING_ARTIFACT_HASH_SETTINGS")
+            expected = next(iter(identities), None)
             if flag == "--participation-field" and not expected:
                 expected = _V2_FIELD_SHA256
             source_owned = False
             score_evidence = None
             if flag == "--playcall-streak-file":
-                value = configured or str(snapshot.parent / (snap["schedule"]["game_id"] + ".streak.json"))
+                filename = snap["schedule"]["game_id"] + ".streak.json"
+                value = configured or str(snapshot.parent / filename)
                 from slc_family_runner import check_streak_file
+                if not configured and not Path(value).is_file():
+                    streak_pin = (snap.get("model_reference") or {}).get("current_streak_context", {}).get("source_sha256")
+                    if streak_pin:
+                        candidate = _local_artifact(flag, filename, artifact_dirs, streak_pin)
+                        if candidate:
+                            value = str(candidate)
                 check_streak_file(value, snap, snap["schedule"]["game_id"])
             elif item.get("kind") == "value":
                 if configured and saved and configured != saved:
@@ -328,7 +352,7 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                             value = str(candidate)
                             source_owned = True
                     if not value:
-                        candidate = _local_artifact(flag, saved, artifact_dirs, expected)
+                        candidate = _local_artifact(flag, saved, artifact_dirs, expected, snapshot=snap)
                         if candidate:
                             value = str(candidate)
                     if not value and flag == "--slc-materialized-history" and history_cache is not None:
@@ -382,6 +406,34 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
             if artifacts[flag[:-7]]["sha256"] != value:
                 errors.append({"flag": flag, "error": "ARTIFACT_SHA256_MISMATCH"})
     return forwarded, artifacts, errors
+
+
+def _registered_package_matches(entry, spec, snapshot, output, snapshot_file_hash, database_hash):
+    """A resumed campaign may only reuse the exact registered build inputs."""
+    snap = json.loads(snapshot.read_text())
+    snap = snap.get("pregame_snapshot", snap)
+    if (entry.get("code_commit") != spec["code_commit"]
+            or entry.get("build_game_id") != snap["schedule"]["game_id"]
+            or entry.get("build_snapshot_file_sha256") != snapshot_file_hash
+            or entry.get("build_source_db_sha256") != database_hash):
+        raise ValueError("REGISTERED_PACKAGE_INPUT_MISMATCH: use a separate output registry for different inputs; preserve existing package")
+    pack = output / entry["package"]
+    if pack.parent != output or not pack.is_file():
+        raise ValueError("REGISTERED_PACKAGE_MISSING_OR_INVALID_PATH")
+    digest = _file_sha256(pack)
+    lock = Path(str(pack) + ".sha256")
+    if (digest != entry["sha256"] or not lock.is_file()
+            or lock.read_text().split() != [digest, pack.name]):
+        raise ValueError("REGISTERED_PACKAGE_HASH_MISMATCH")
+    manifest = _manifest(pack)
+    if (manifest.get("model_id") != entry["model_id"]
+            or manifest.get("model_code_commit") != spec["code_commit"]
+            or manifest.get("game_id") != entry["build_game_id"]
+            or manifest.get("snapshot_sha256") != entry["snapshot_sha256"]
+            or manifest.get("reference_sha256") != entry["reference_sha256"]
+            or manifest.get("source_artifact_sha256", {}).get("build_source_snapshot_sha256") != snap.get("snapshot_sha256")
+            or manifest.get("full_game_capable") is not True):
+        raise ValueError("REGISTERED_PACKAGE_MANIFEST_MISMATCH")
 
 
 def build(args):
@@ -438,6 +490,7 @@ def build(args):
         print(json.dumps({"snapshot": str(snapshot), "database": str(database),
                           "family_configs": config_provenance, "models": plans}, indent=2, sort_keys=True))
         return int(any(p["errors"] for p in plans.values()))
+    prepare_only = getattr(args, "prepare_inputs", False)
     output.mkdir(parents=True, exist_ok=True)
     index_path = _index_path(output)
     if index_path.exists():
@@ -447,14 +500,21 @@ def build(args):
     entries = {(entry["model_id"], entry["training_season"]): entry for entry in index["packages"]}
     build_season = _snapshot_season(snapshot)
 
-    built = []
+    built, reused = [], []
     failures = {}
+    snapshot_file_hash = _file_sha256(snapshot)
+    database_hash = _file_sha256(database)
     for model_id in selected:
         try:
             spec = get_model(model_id)
             _check_python(model_id, spec)
-            if (model_id, build_season) in entries:
-                raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
+            if not prepare_only and (model_id, build_season) in entries:
+                if not getattr(args, "current", False):
+                    raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
+                _registered_package_matches(entries[(model_id, build_season)], spec, snapshot,
+                                            output, snapshot_file_hash, database_hash)
+                reused.append(model_id)
+                continue
             source_repo = getattr(args, "source_repo", None)
             if source_repo is None and getattr(args, "current", False) and not os.environ.get(spec["source_root_env"]):
                 source_repo = HERE.parents[1]
@@ -472,6 +532,8 @@ def build(args):
                     plan = plans[model_id] = {"arguments": flags, "artifacts": artifacts, "errors": errors}
                     if errors:
                         raise RuntimeError("MODEL_INPUTS_BLOCKED: " + json.dumps(errors, sort_keys=True))
+                    if prepare_only:
+                        continue
                     for artifact in artifacts.values():
                         if _file_sha256(artifact["path"]) != artifact["sha256"]:
                             raise ValueError("MODEL_INPUT_CHANGED_AFTER_PREFLIGHT: " + artifact["path"])
@@ -492,6 +554,8 @@ def build(args):
                 "model_id": model_id,
                 "training_season": build_season,
                 "build_game_id": manifest["game_id"],
+                "build_snapshot_file_sha256": snapshot_file_hash,
+                "build_source_db_sha256": database_hash,
                 "package": pack_path.name,
                 "sha256": digest,
                 "code_commit": manifest["model_code_commit"],
@@ -518,11 +582,18 @@ def build(args):
             os.replace(temp_index, index_path)
             built.append(model_id)
         except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-            if not getattr(args, "current", False):
+            if not getattr(args, "current", False) and not prepare_only:
                 raise
             failures[model_id] = str(exc)
             print(f"BUILD_BLOCKED {model_id}: {exc}", file=sys.stderr, flush=True)
-    print(f"registered {len(built)} package(s) in {index_path}")
+    if prepare_only:
+        print(json.dumps({"snapshot": str(snapshot), "database": str(database),
+                          "models": plans, "failures": failures,
+                          "prepared": [name for name in selected if name not in failures],
+                          "note": "source-owned paths are temporary; preparation is not an engine smoke"},
+                         indent=2, sort_keys=True))
+        return int(bool(failures))
+    print(f"registered {len(built)} new package(s); verified {len(reused)} existing package(s) in {index_path}")
     if failures:
         print("CURRENT_BUILD_INCOMPLETE: " + json.dumps(failures, sort_keys=True), file=sys.stderr)
         return 1
@@ -631,8 +702,11 @@ def main(argv=None):
                            help="recover explicit input settings from saved source-run JSON; repeat per family")
     build_cmd.add_argument("--artifact-dir", type=Path, action="append", default=[],
                            help="search a bounded local input directory for saved artifacts and score-release manifests")
-    build_cmd.add_argument("--check-inputs", action="store_true",
-                           help="report every required setting without compiling or writing packages")
+    preparation = build_cmd.add_mutually_exclusive_group()
+    preparation.add_argument("--check-inputs", action="store_true",
+                             help="read-only local artifact diagnostic, not full preparation")
+    preparation.add_argument("--prepare-inputs", action="store_true",
+                             help="resolve pinned sources and build missing history, without compiling packages")
     build_cmd.add_argument("--source-repo", type=Path,
                            help="materialize exact registered source commits from one local Git repository")
     build_cmd.add_argument("--out-dir", type=Path, default=Path(os.environ.get("SLC_MODELS_DIR", "models")))
