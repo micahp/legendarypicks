@@ -321,3 +321,6 @@ The older report's 315-ref inventory is historical; a current branch enumeration
 ### December 7 automatic statistical campaign dispatch
 
 The existing READY capture marker is now an execution trigger through the host-local SLC scheduler and optional systemd timer. Reuses dev's current model registry, compiler and portable batch gates; per-model failures do not suppress unrelated model execution. Frozen DB, matchup input derivation, exact snapshot/model identity, per-model logs and immutable outputs remain required. Host activation and real-data smoke/batch acceptance remain outstanding; no new model pin, production change or fast-host execution authorized by this implementation. V1 Complete and API publication are separate lanes.
+
+
+December 7 export follow-up: separate snapshot capture and pinned-model adaptation timestamps in Oracle; compare eligible history when needed, preserve both timestamps in evidence. Match kicker tables by target rather than filename ambiguity, accept semantically equivalent weekly copies, retain conflict rejection. Host coverage and smoke results pending.

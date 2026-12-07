@@ -365,6 +365,29 @@ class Registry(unittest.TestCase):
                 self.assertIsNone(slc_cli._score_release((root,), snapshot, root, parquet))
                 run.assert_not_called()
 
+    def test_kicker_discovery_resolves_matchup_and_equivalent_weekly_copies(self):
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snap = {"schedule": {"game_id": "g", "season": 2026, "week": 13,
+                                 "home_team": "KC", "away_team": "LAR"}}
+            base = {"schema": "kicker-fg-v1", "fit_seasons": [2025], "sigma": 0.3,
+                    "recency": 0.5, "kickers": {},
+                    "assignments": [[2026, 13, "KC", "k"], [2026, 13, "LA", "l"]]}
+            a = root / "kicker-table-a.json"
+            b = root / "kicker-table-b.json"
+            c = root / "other.kicker-table.json"
+            a.write_text(json.dumps(base))
+            b.write_text(json.dumps(dict(base, assignments=base["assignments"] + [[2026, 13, "BUF", "b"]])))
+            c.write_text(json.dumps(dict(base, built_for_snapshot={"game_ids": ["other"], "season": 2026, "week": 13})))
+            self.assertEqual(slc_cli._local_artifact("--playcall-fg-kicker", None, (root,), None, snapshot=snap), a)
+            c.write_text(json.dumps(dict(base, built_for_snapshot={"game_ids": ["g"], "season": 2026, "week": 13})))
+            self.assertEqual(slc_cli._local_artifact("--playcall-fg-kicker", None, (root,), None, snapshot=snap), c)
+            c.unlink()
+            b.write_text(json.dumps(dict(base, assignments=[[2026, 13, "KC", "different"], [2026, 13, "LA", "l"]])))
+            with self.assertRaisesRegex(ValueError, "CONFLICTING_MATCHUP_KICKER_TABLES"):
+                slc_cli._local_artifact("--playcall-fg-kicker", None, (root,), None, snapshot=snap)
+
     def test_discovery_filters_snap_counts_by_target_before_ambiguity(self):
         import json
         with tempfile.TemporaryDirectory() as temp:

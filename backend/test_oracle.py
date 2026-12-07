@@ -53,6 +53,19 @@ def test_score_source_update_uses_model_checker_and_pins_source(tmp_path):
     assert revised['score_source_scope'] == 'retrospective_score_revision'
     assert revised['eligible_game_ids'] == ['prior']
     assert revised['season_score_file_sha256'] == source['sha256']
+    # A finalized snapshot can be later than T-90 while the model still uses
+    # only the historical games available at its own earlier cutoff.
+    snapshot['as_of'] = '2026-11-27T18:36:00Z'
+    snapshot_file.write_text(json.dumps(pregame_snapshot.reseal(snapshot)))
+    later = oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model',
+                                       score_manifest, allow_revised=True)
+    assert later['cutoff_utc'] == '2026-11-27T18:36:00+00:00'
+    assert later['model_cutoff_utc'] == '2026-11-27T18:30:00+00:00'
+    assert later['eligible_game_ids'] == ['prior']
+    source['available_at_utc'] = '2026-11-27T18:33:00Z'
+    score_manifest.write_text(json.dumps(source))
+    with pytest.raises(ValueError, match='SCORE_SOURCE_AFTER_CUTOFF'):
+        oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model', score_manifest)
 
 SCHEMA = """
 CREATE TABLE nfl_schedule (game_id TEXT, season INTEGER, game_type TEXT, week INTEGER, gameday TEXT, gametime TEXT,

@@ -1225,6 +1225,8 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
     score_path = score_path.resolve()
     available_at = pregame_snapshot.parse_as_of(source['available_at_utc'])
     cutoff = pregame_snapshot.parse_as_of(snapshot['as_of'])
+    # Publication is assessed against the frozen snapshot's actual information
+    # boundary, not a synthetic timestamp derived from the scheduled kickoff.
     revised = available_at > cutoff
     if revised and not allow_revised:
         raise ValueError('SCORE_SOURCE_AFTER_CUTOFF: ' + source['available_at_utc'])
@@ -1240,18 +1242,29 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
         if not hasattr(module, 'check_score_source'):
             raise ValueError(f'model source has no season_layers.check_score_source: {module_path}')
         schedule = snapshot['schedule']
+        kickoff = pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc'])
+        if cutoff >= kickoff:
+            raise ValueError('SCORE_SOURCE_SNAPSHOT_NOT_PREGAME')
         evidence = module.Evidence.for_target(
-            str(db_path), int(schedule['season']), schedule['game_id'],
-            pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc']))
-        if evidence.cutoff != cutoff:
-            # An early verified capture is safe for this layer only when the
-            # exact engine's eligible-game set is identical at both instants.
-            if cutoff > evidence.cutoff or not hasattr(module, 'tsa'):
-                raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: snapshot and model use different cutoffs')
+            str(db_path), int(schedule['season']), schedule['game_id'], kickoff)
+        # The engine deliberately uses T-90 for season adaptation, whereas
+        # the frozen roster snapshot can have a different actual capture time.
+        # An earlier model cutoff can never expand the eligible history.
+        # When the model cutoff is later, prove that no additional game enters.
+        if evidence.cutoff > cutoff:
+            if not hasattr(module, 'tsa'):
+                raise ValueError('SCORE_SOURCE_ELIGIBLE_HISTORY_UNVERIFIABLE')
             early, undated = module.tsa.available_games(module.tsa.load_schedule(str(db_path), int(schedule['season'])),
                                                        int(schedule['season']), cutoff, schedule['game_id'])
-            if set(early) != set(evidence.game_ids) or set(undated) != set(evidence.undated):
-                raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: eligible games changed after snapshot')
+            extra = set(evidence.game_ids) - set(early)
+            if extra:
+                raise ValueError('SCORE_SOURCE_ELIGIBLE_HISTORY_EXPANDS: ' + ','.join(sorted(extra)))
+            if set(undated) != set(evidence.undated):
+                raise ValueError('SCORE_SOURCE_UNDATED_HISTORY_CHANGED')
+        # Strict source availability is relative to BOTH information boundaries.
+        revised = available_at > min(cutoff, evidence.cutoff)
+        if revised and not allow_revised:
+            raise ValueError('SCORE_SOURCE_AFTER_CUTOFF: ' + source['available_at_utc'])
         if schedule['game_id'] in evidence.game_ids:
             raise ValueError('SCORE_SOURCE_TARGET_GAME_IN_ELIGIBLE_HISTORY')
         checked = module.check_score_source(str(db_path), evidence, score_path, source['sha256'])
@@ -1259,6 +1272,7 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
         sys.path.remove(str(model_path))
     return {'schema': 'oracle_score_source_v1', 'game_id': schedule['game_id'],
             'snapshot_sha256': snapshot['snapshot_sha256'], 'cutoff_utc': cutoff.isoformat(),
+            'model_cutoff_utc': evidence.cutoff.isoformat(),
             'model_source_sha256': hashlib.sha256(module_path.read_bytes()).hexdigest(),
             'score_source_manifest_sha256': hashlib.sha256(source_manifest_path.read_bytes()).hexdigest(),
             'score_source_available_at_utc': available_at.isoformat(),

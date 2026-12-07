@@ -159,7 +159,7 @@ _SOURCE_NAMES = {
 # by content, not by confusing similarly named decay/holdout exports.
 _V2_FIELD_SHA256 = "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41"
 _V2_FILE_NAMES = {
-    "--playcall-fg-kicker": ("kicker-table*.json",),
+    "--playcall-fg-kicker": ("*kicker-table*.json", "*kicker_table*.json"),
     "--participation-snap-counts": ("participation-snap-counts*.json", "snap_counts*.json"),
     "--participation-field": ("participation-field-v4.json",),
 }
@@ -181,6 +181,67 @@ def _source_artifact(root, flag, expected=None):
     return None
 
 
+def _kicker_match(path, snap):
+    """Compare only model-relevant fit and the exact two team assignments.
+    A current matchup-scoped table outranks a generic weekly table.
+    """
+    from scripts import nfl_team_codes
+    from slc_score_sources import stamp
+    data = json.loads(path.read_text())
+    schedule = snap["schedule"]
+    season, week = int(schedule["season"]), int(schedule["week"])
+    teams = {nfl_team_codes.to_nflverse_team_code(schedule[key]) for key in ("home_team", "away_team")}
+    if data.get("schema") != "kicker-fg-v1" or not data["fit_seasons"] or max(map(int, data["fit_seasons"])) >= season:
+        raise ValueError("KICKER_TABLE_FIT_CUTOFF_INVALID")
+    scope = data.get("built_for_snapshot")
+    priority = 0
+    if scope:
+        if (int(scope["season"]) != season or int(scope["week"]) != week
+                or schedule["game_id"] not in scope["game_ids"]):
+            raise ValueError("KICKER_TABLE_WRONG_MATCHUP")
+        priority = 2 if scope["game_ids"] == [schedule["game_id"]] else 1
+    assigned = {}
+    for s, w, team, pid in data["assignments"]:
+        if int(s) != season or int(w) != week:
+            continue
+        team = nfl_team_codes.to_nflverse_team_code(team)
+        if team in teams:
+            if not pid or team in assigned:
+                raise ValueError("KICKER_TABLE_DUPLICATE_OR_EMPTY_ASSIGNMENT")
+            assigned[team] = pid
+    if set(assigned) != teams:
+        raise ValueError("KICKER_TABLE_MISSING_TARGET_TEAMS")
+    for row in data.get("rows_detail", []):
+        team = nfl_team_codes.to_nflverse_team_code(row["team"])
+        if team in assigned:
+            ev = row.get("evidence") or {}
+            if row["gsis_id"] != assigned[team] or ev.get("listed_out") is True:
+                raise ValueError("KICKER_TABLE_ASSIGNMENT_EVIDENCE_CONFLICT")
+            if ev.get("cutoff_utc") and snap.get("as_of") and stamp(ev["cutoff_utc"]) > stamp(snap["as_of"]):
+                raise ValueError("KICKER_TABLE_AFTER_SNAPSHOT")
+    for side in ("home", "away"):
+        roster = (snap.get("rosters") or {}).get(side, {})
+        team = nfl_team_codes.to_nflverse_team_code(schedule[side + "_team"])
+        pid = assigned[team]
+        members = (roster.get("membership") or {}).get("players") or []
+        if members:
+            matching = [m for m in members if m.get("gsis_id") == pid]
+            if matching and not any(m.get("status") in ("ACT", "DEV") for m in matching):
+                raise ValueError("KICKER_TABLE_ROSTER_STATUS_CONFLICT")
+            if not matching:
+                resolved = (snap.get("roster_resolution") or {}).get(side, {}).get("players", [])
+                if not any(p.get("gsis_id") == pid and p.get("official_eligible") is True for p in resolved):
+                    raise ValueError("KICKER_TABLE_PLAYER_NOT_IN_FROZEN_ROSTER")
+        if any(p.get("gsis_id") == pid and p.get("report_status") == "Out"
+               for p in (roster.get("injury_report") or {}).get("players", [])):
+            raise ValueError("KICKER_TABLE_PLAYER_OUT")
+    # Other matchups' assignment rows and descriptive metadata do not change
+    # KickerTable.kicker/offset for this game. Preserve the full fitted table.
+    semantic = {"fit_seasons": sorted(map(int, data["fit_seasons"])), "sigma": data["sigma"],
+                "recency": data["recency"], "kickers": data["kickers"], "assignments": assigned}
+    return priority, json.dumps(semantic, sort_keys=True)
+
+
 def _local_artifact(flag, saved, roots, expected, *, snapshot=None):
     # A historical materialization belongs to its original DB; use the
     # classifier-aware cache builder rather than guessing a file by basename.
@@ -193,6 +254,21 @@ def _local_artifact(flag, saved, roots, expected, *, snapshot=None):
                for p in root.rglob(pattern) if p.is_file()}
     if expected:
         matches = {p for p in matches if _file_sha256(p) == expected}
+    if flag == "--playcall-fg-kicker" and snapshot is not None and matches:
+        candidates, rejected = [], []
+        for path in sorted(matches):
+            try:
+                priority, semantic = _kicker_match(path, snapshot)
+                candidates.append((priority, semantic, path))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                rejected.append(str(path) + ": " + str(exc))
+        if not candidates:
+            raise ValueError("NO_MATCHUP_VALID_KICKER_TABLE: " + "; ".join(rejected))
+        best = max(row[0] for row in candidates)
+        candidates = [row for row in candidates if row[0] == best]
+        if len({row[1] for row in candidates}) != 1:
+            raise ValueError("CONFLICTING_MATCHUP_KICKER_TABLES: " + str([str(row[2]) for row in candidates]))
+        return min(row[2] for row in candidates)
     if flag == "--participation-snap-counts" and snapshot is not None:
         # Search directories can include many weeks. Filter by the target
         # before judging ambiguity, not after choosing an arbitrary file.
@@ -429,6 +505,8 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                 digest = _file_sha256(path)
                 if (value in pins and digest != pins[value]) or (expected and digest != expected):
                     raise ValueError("SAVED_CONFIG_ARTIFACT_HASH_MISMATCH")
+                if flag == "--playcall-fg-kicker" and score_cache is not None:
+                    _kicker_match(path, snap)
                 if flag == "--participation-snap-counts":
                     from matchup_inputs import assert_snap_counts_match
                     assert_snap_counts_match(path, snap)
