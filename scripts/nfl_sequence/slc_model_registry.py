@@ -225,7 +225,7 @@ _RECONCILED_PINS = {
     "v1": "f62b361254b91644587a3fca7fadeedcac83daad",
     "v1.5": "f4f12df3e83c353a0abbd75e41b58908a61bb662",
     "v1.6": "42cc6e6017c1ac0fb3072c87d65ec89608f7e597",
-    "v1.7": "a496d5ff9e39566e2dd89c94ec8d9492e6b72442",
+    "v1.7": "60980da1224c035cc2f9d631db2de262c92f0451",  # explicit score-source input port; December 7
     "v2-simplified": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
     "v2-support-aware": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
     "v2-soft-conditioning": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a"
@@ -235,6 +235,14 @@ for _previous, _source in _RECONCILED_PINS.items():
     _candidate["code_commit"] = _source
     _candidate["source_root_env"] = _candidate["source_root_env"].replace("_SOURCE_ROOT", "_RECONCILED_SOURCE_ROOT")
     MODELS[_previous + "-reconciled"] = _candidate
+
+# Current season-adapted V1.6/V1.7 must use the same explicit cutoff-checked
+# data release as V2; do not modify historical package definitions.
+for _name in ("v1.6-reconciled", "v1.7-reconciled"):
+    MODELS[_name]["build_inputs"] += [
+        {"flag": "--season-score-file", "env": "SLC_V2_SEASON_SCORE_FILE"},
+        {"flag": "--season-score-file-sha256", "env": "SLC_V2_SEASON_SCORE_SHA256", "kind": "value"},
+    ]
 
 # A penalty-enabled V1.7 research model is not release-validated. The current
 # strict build/launch gate must not certify it as an ordinary forecast.

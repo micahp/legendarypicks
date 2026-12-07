@@ -87,7 +87,7 @@ class Registry(unittest.TestCase):
           "v1": "f62b361254b91644587a3fca7fadeedcac83daad",
           "v1.5": "f4f12df3e83c353a0abbd75e41b58908a61bb662",
           "v1.6": "42cc6e6017c1ac0fb3072c87d65ec89608f7e597",
-          "v1.7": "a496d5ff9e39566e2dd89c94ec8d9492e6b72442",
+          "v1.7": "60980da1224c035cc2f9d631db2de262c92f0451",
           "v2-simplified": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
           "v2-support-aware": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
           "v2-soft-conditioning": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a"
@@ -97,8 +97,15 @@ class Registry(unittest.TestCase):
             self.assertIn(name, CURRENT_MODELS)
             self.assertEqual(MODELS[name]["code_commit"], pin)
             self.assertNotEqual(MODELS[old]["code_commit"], pin)
-            for key in ("build_inputs", "build_args", "profile", "profile_model_id", "rules_policy", "enabled_layers"):
+            for key in ("build_args", "profile", "profile_model_id", "rules_policy", "enabled_layers"):
                 self.assertEqual(MODELS[name][key], MODELS[old][key])
+            expected_inputs = list(MODELS[old]["build_inputs"])
+            if old in ("v1.6", "v1.7"):
+                expected_inputs += [
+                    {"flag": "--season-score-file", "env": "SLC_V2_SEASON_SCORE_FILE"},
+                    {"flag": "--season-score-file-sha256", "env": "SLC_V2_SEASON_SCORE_SHA256", "kind": "value"},
+                ]
+            self.assertEqual(MODELS[name]["build_inputs"], expected_inputs)
         self.assertTrue(MODELS["v1.7-reconciled"]["experimental_flags"]["research_only_penalties"])
 
     def test_materializes_exact_local_source_pin_and_removes_own_worktree(self):
