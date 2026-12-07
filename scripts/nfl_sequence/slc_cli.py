@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 from contextlib import contextmanager
 import hashlib
 import json
@@ -140,26 +141,175 @@ def _config_option(tokens, flag):
     return values[0] if values else None
 
 
-def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins=None):
+# Source-owned artifacts must come from the exact model checkout, never the
+# moving coordinator tree. Reject ambiguous names instead of choosing newest.
+_SOURCE_NAMES = {
+    "--playcall-artifact": "SLC-PLAYCALL-ARTIFACT-v1.json",
+    "--slc-penalty-model": "model.json",
+    "--slc-penalty-manifest": "fit-manifest.json",
+    "--slc-penalty-source-manifest": "source-manifest.json",
+    "--participation-field": "participation-field-v4.json",
+}
+_V2_FILE_NAMES = {
+    "--playcall-fg-kicker": ("kicker-table*.json",),
+    "--participation-snap-counts": ("participation-snap-counts*.json", "snap_counts*.json"),
+    "--participation-field": ("participation-field-v4.json",),
+}
+
+
+def _source_artifact(root, flag):
+    if root is None or flag not in _SOURCE_NAMES:
+        return None
+    name = _SOURCE_NAMES[flag]
+    base = root / "docs" / "research"
+    matches = [p for p in base.rglob(name) if p.is_file()
+               and ("penalty" in str(p.relative_to(base)).lower() or "penalt" not in flag)]
+    if flag == "--playcall-artifact" and (base / name).is_file():
+        return base / name
+    if len(matches) > 1:
+        raise ValueError("AMBIGUOUS_PINNED_SOURCE_ARTIFACT: " + str(matches))
+    return matches[0] if matches else None
+
+
+def _local_artifact(flag, saved, roots, expected):
+    patterns = ((Path(saved).name,) if saved else ()) + _V2_FILE_NAMES.get(flag, ())
+    if not patterns:
+        return None
+    matches = {p.resolve() for root in roots for pattern in patterns
+               for p in root.rglob(pattern) if p.is_file()}
+    if expected:
+        matches = {p for p in matches if _file_sha256(p) == expected}
+    if len(matches) > 1:
+        digests = {_file_sha256(p) for p in matches}
+        if len(digests) != 1:
+            raise ValueError("AMBIGUOUS_LOCAL_ARTIFACT: " + str(sorted(map(str, matches))))
+    return min(matches) if matches else None
+
+
+def _history_artifact(root, database, cache):
+    # The pinned builder verifies the DB and classifier identities again at load.
+    # Cache by DB bytes and exact classifier code, not by week or model name.
+    directory = root / "scripts" / "nfl_sequence"
+    key = hashlib.sha256()
+    key.update(_file_sha256(database).encode())
+    for name in ("slc_materialized_history.py", "e0_single_play.py", "e1_drive.py",
+                 "reference_build_cache.py"):
+        key.update(_file_sha256(directory / name).encode())
+    path = cache / ("slc-history-" + key.hexdigest() + ".sqlite")
+    if not path.is_file():
+        cache.mkdir(parents=True, exist_ok=True)
+        subprocess.run([sys.executable, str(directory / "slc_materialized_history.py"),
+                        "build", "--db", str(database), "--out", str(path)],
+                       cwd=root, check=True)
+    return path
+
+
+def _score_release(roots, snapshot, root, database):
+    """Select an explicitly timestamped release; never infer availability from mtime."""
+    if root is None or database is None:
+        return None
+    snap = json.loads(snapshot.read_text())
+    snap = snap.get("pregame_snapshot", snap)
+    cutoff = datetime.fromisoformat(snap["as_of"].replace("Z", "+00:00"))
+    candidates = []
+    for manifest in {p.resolve() for directory in roots
+                     for pattern in ("*score*manifest*.json", "*score-source*.json")
+                     for p in directory.rglob(pattern) if p.is_file()}:
+        try:
+            data = json.loads(manifest.read_text())
+            available = datetime.fromisoformat(data["available_at_utc"].replace("Z", "+00:00"))
+            path = (manifest.parent / data["path"]).resolve()
+            if available <= cutoff and path.is_file() and _file_sha256(path) == data["sha256"]:
+                candidates.append((available, manifest, path))
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    # Oracle's existing coverage gate checks the selected exact engine and cutoff.
+    failures = []
+    for _, manifest, path in sorted(candidates, reverse=True):
+        with tempfile.TemporaryDirectory(prefix="slc-score-check-") as temp:
+            output = Path(temp) / "checked.json"
+            result = subprocess.run([sys.executable, str(HERE.parents[1] / "backend" / "oracle.py"),
+                                     "--db", str(database), "--update-score-source", str(snapshot),
+                                     "--model-source", str(root), "--score-manifest", str(manifest),
+                                     "--out", str(output)], capture_output=True, text=True)
+            if result.returncode == 0:
+                checked = json.loads(output.read_text())
+                return path, checked
+            failures.append(str(manifest) + ": " + result.stderr[-1000:])
+    if failures:
+        raise ValueError("NO_CUTOFF_VALID_SCORE_RELEASE: " + "; ".join(failures))
+    return None
+
+
+def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins=None,
+                           source_root=None, artifact_dirs=(), database=None, history_cache=None):
     errors, forwarded, artifacts = [], [], {}
     name = "v2_frozen" if spec["family"] == "v2" else spec["family"]
     tokens = (family_models or {}).get(model_id, (family_models or {}).get(name, []))
     pins = pins or {}
     payload = json.loads(snapshot.read_text())
     snap = payload.get("pregame_snapshot", payload)
-    for item in spec.get("build_inputs", []):
+    items = spec.get("build_inputs", [])
+    hash_settings = {i["flag"][:-7]: i["env"] for i in items if i["flag"].endswith("-sha256")}
+    for item in items:
         flag, env = item["flag"], item["env"]
         try:
-            value = _config_option(tokens, flag)
+            saved = _config_option(tokens, flag)
+            value = saved
             configured = os.environ.get(env)
+            saved_pin = pins.get(str(Path(saved).resolve())) if saved and item.get("kind") != "value" and Path(saved).is_absolute() else None
+            paired_hash = _config_option(tokens, flag + "-sha256") if flag in hash_settings else None
+            explicit_hash = os.environ.get(hash_settings.get(flag, "")) if flag in hash_settings else None
+            expected = saved_pin or paired_hash or explicit_hash
+            score_evidence = None
             if flag == "--playcall-streak-file":
                 value = configured or str(snapshot.parent / (snap["schedule"]["game_id"] + ".streak.json"))
                 from slc_family_runner import check_streak_file
                 check_streak_file(value, snap, snap["schedule"]["game_id"])
-            elif configured:
-                if value and value != configured:
-                    raise ValueError("ENV_CONFLICTS_WITH_SAVED_CONFIG")
-                value = configured
+            elif item.get("kind") == "value":
+                if configured and saved and configured != saved:
+                    raise ValueError("ENV_CONFLICTS_WITH_SAVED_CONFIG_HASH")
+                value = configured or saved
+                if not value and flag.endswith("-sha256"):
+                    value = artifacts.get(flag[:-7], {}).get("sha256")
+            else:
+                if configured:
+                    # A relocated copy is accepted only when its saved identity
+                    # can be checked; a new explicit input must omit the old config.
+                    if saved and Path(saved).resolve() != Path(configured).resolve() and not expected:
+                        old = Path(saved)
+                        if not old.is_file():
+                            raise ValueError("UNVERIFIABLE_ARTIFACT_RELOCATION")
+                        expected = _file_sha256(old)
+                    value = configured
+                elif saved and Path(saved).is_absolute() and Path(saved).is_file():
+                    value = saved
+                else:
+                    value = None
+                    if saved and not Path(saved).is_absolute() and source_root is not None:
+                        candidate = (source_root / saved).resolve()
+                        if candidate.is_relative_to(source_root.resolve()) and candidate.is_file():
+                            value = str(candidate)
+                    if not value and source_root is not None:
+                        candidate = _source_artifact(source_root, flag)
+                        if candidate:
+                            value = str(candidate)
+                    if not value:
+                        candidate = _local_artifact(flag, saved, artifact_dirs, expected)
+                        if candidate:
+                            value = str(candidate)
+                    if not value and flag == "--slc-materialized-history" and history_cache is not None:
+                        value = str(_history_artifact(source_root, database, history_cache))
+                        # Generated from the exact target DB and pinned classifier,
+                        # not a relocation of an earlier materialization.
+                        expected = None
+                    if not value and flag == "--season-score-file":
+                        release = _score_release(artifact_dirs, snapshot, source_root, database)
+                        if release:
+                            value, score_evidence = str(release[0]), release[1]
+                            expected = score_evidence["season_score_file_sha256"]
+                if value and saved and Path(saved).is_absolute() and Path(saved).resolve() != Path(value).resolve() and not expected and flag != "--slc-materialized-history":
+                    raise ValueError("UNVERIFIABLE_ARTIFACT_RELOCATION")
             if not value:
                 raise ValueError("MISSING_EXPLICIT_SETTING")
             if item.get("kind") == "value":
@@ -174,15 +324,17 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                     raise ValueError("NOT_A_FILE")
                 value = str(path)
                 digest = _file_sha256(path)
-                if value in pins and digest != pins[value]:
+                if (value in pins and digest != pins[value]) or (expected and digest != expected):
                     raise ValueError("SAVED_CONFIG_ARTIFACT_HASH_MISMATCH")
                 if flag == "--participation-snap-counts":
                     from matchup_inputs import assert_snap_counts_match
                     assert_snap_counts_match(path, snap)
                 artifacts[flag] = {"path": value, "sha256": digest,
-                                   "matched_saved_pin": value in pins}
+                                   "matched_saved_pin": bool(value in pins or saved_pin == digest)}
+                if score_evidence is not None:
+                    artifacts[flag]["score_source_evidence"] = score_evidence
             forwarded.extend([flag, value])
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
             errors.append({"flag": flag, "setting": env, "error": str(exc)})
     options = dict(zip(forwarded[::2], forwarded[1::2]))
     for flag, value in options.items():
@@ -217,23 +369,35 @@ def build(args):
         family_models, database, pins, config_provenance = _family_configs(configs)
         configured_db = _env_path("SLC_SOURCE_DB", required=False)
         if configured_db is not None and configured_db != database:
-            raise ValueError("SOURCE_DB_CONFLICTS_WITH_SAVED_CONFIG")
+            expected_db = pins.get(str(database))
+            if not expected_db and database.is_file():
+                expected_db = _file_sha256(database)
+            if not expected_db or _file_sha256(configured_db) != expected_db:
+                raise ValueError("SOURCE_DB_CONFLICTS_WITH_SAVED_CONFIG")
+            database = configured_db
     else:
         database = _env_path("SLC_SOURCE_DB")
     if not database.is_file():
         raise FileNotFoundError(database)
     if str(database) in pins and _file_sha256(database) != pins[str(database)]:
         raise ValueError("SOURCE_DB_HASH_MISMATCH")
+    output = args.out_dir.resolve()
+    artifact_dirs = tuple(dict.fromkeys(
+        [p.resolve() for p in getattr(args, "artifact_dir", [])]
+        + [p.resolve().parent for p in configs] + [output.parent, snapshot.parent]))
+    artifact_dirs = tuple(p for p in artifact_dirs if p.is_dir() and p != Path(p.anchor))
     plans = {}
-    for model_id in selected:
-        flags, artifacts, errors = _resolve_export_inputs(
-            model_id, get_model(model_id), snapshot, family_models=family_models, pins=pins)
-        plans[model_id] = {"arguments": flags, "artifacts": artifacts, "errors": errors}
     if getattr(args, "check_inputs", False):
+        for model_id in selected:
+            spec = get_model(model_id)
+            flags, artifacts, errors = _resolve_export_inputs(
+                model_id, spec, snapshot, family_models=family_models, pins=pins,
+                artifact_dirs=artifact_dirs)
+            plans[model_id] = {"arguments": flags, "artifacts": artifacts, "errors": errors,
+                               "note": "read-only: pinned source and generated history resolved during build"}
         print(json.dumps({"snapshot": str(snapshot), "database": str(database),
                           "family_configs": config_provenance, "models": plans}, indent=2, sort_keys=True))
         return int(any(p["errors"] for p in plans.values()))
-    output = args.out_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     index_path = _index_path(output)
     if index_path.exists():
@@ -260,17 +424,21 @@ def build(args):
                     "--snapshot-file", str(snapshot), "--db", str(database),
                     "--slc-profile", spec["profile"],
                 ]
-                plan = plans[model_id]
-                if plan["errors"]:
-                    raise RuntimeError("MODEL_INPUTS_BLOCKED: " + json.dumps(plan["errors"], sort_keys=True))
-                for artifact in plan["artifacts"].values():
-                    if _file_sha256(artifact["path"]) != artifact["sha256"]:
-                        raise ValueError("MODEL_INPUT_CHANGED_AFTER_PREFLIGHT: " + artifact["path"])
-                forwarded.extend(plan["arguments"])
-                forwarded.extend(spec.get("build_args", []))
-                forwarded += ["--games", "1", "--seed-start", "300001",
-                              "--out", str(Path(temp) / "build-smoke.json")]
                 with _build_source_root(spec, source_repo=source_repo, scratch=output) as source_root:
+                    flags, artifacts, errors = _resolve_export_inputs(
+                        model_id, spec, snapshot, family_models=family_models, pins=pins,
+                        source_root=source_root, artifact_dirs=artifact_dirs, database=database,
+                        history_cache=output.parent / "prepared-history")
+                    plan = plans[model_id] = {"arguments": flags, "artifacts": artifacts, "errors": errors}
+                    if errors:
+                        raise RuntimeError("MODEL_INPUTS_BLOCKED: " + json.dumps(errors, sort_keys=True))
+                    for artifact in artifacts.values():
+                        if _file_sha256(artifact["path"]) != artifact["sha256"]:
+                            raise ValueError("MODEL_INPUT_CHANGED_AFTER_PREFLIGHT: " + artifact["path"])
+                    forwarded.extend(flags)
+                    forwarded.extend(spec.get("build_args", []))
+                    forwarded += ["--games", "1", "--seed-start", "300001",
+                                  "--out", str(Path(temp) / "build-smoke.json")]
                     subprocess.run([
                         sys.executable, str(HERE / "compile_portable_pack.py"),
                         "--engine-root", str(source_root), "--model-id", model_id,
@@ -421,6 +589,8 @@ def main(argv=None):
     build_cmd.add_argument("--snapshot", type=Path)
     build_cmd.add_argument("--family-config", type=Path, action="append", default=[],
                            help="recover explicit input settings from saved source-run JSON; repeat per family")
+    build_cmd.add_argument("--artifact-dir", type=Path, action="append", default=[],
+                           help="search a bounded local input directory for saved artifacts and score-release manifests")
     build_cmd.add_argument("--check-inputs", action="store_true",
                            help="report every required setting without compiling or writing packages")
     build_cmd.add_argument("--source-repo", type=Path,
