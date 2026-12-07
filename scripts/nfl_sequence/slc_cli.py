@@ -195,11 +195,23 @@ def _local_artifact(flag, saved, roots, expected):
 
 
 def _history_artifact(root, database, cache):
-    # The pinned builder verifies the DB and classifier identities again at load.
-    # Cache by DB bytes and exact classifier code, not by week or model name.
+    # Match the pinned builder's conservative database identity: identical
+    # bytes on a relocated inode are not an interchangeable SQLite artifact.
+    # Its loader also independently rechecks the metadata at execution time.
     directory = root / "scripts" / "nfl_sequence"
     key = hashlib.sha256()
-    key.update(_file_sha256(database).encode())
+    db = Path(database).resolve(strict=True)
+    key.update(str(db).encode())
+    for suffix in ("", "-wal", "-journal"):
+        try:
+            stat = Path(str(db) + suffix).stat()
+        except FileNotFoundError:
+            key.update(repr((suffix, None)).encode())
+            continue
+        identity = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        if suffix != "-wal" or stat.st_size:
+            identity += (stat.st_ctime_ns,)
+        key.update(repr((suffix, identity)).encode())
     for name in ("slc_materialized_history.py", "e0_single_play.py", "e1_drive.py",
                  "reference_build_cache.py"):
         key.update(_file_sha256(directory / name).encode())
@@ -289,9 +301,17 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                     # can be checked; a new explicit input must omit the old config.
                     if saved and Path(saved).resolve() != Path(configured).resolve() and not expected:
                         old = Path(saved)
-                        if not old.is_file():
-                            raise ValueError("UNVERIFIABLE_ARTIFACT_RELOCATION")
-                        expected = _file_sha256(old)
+                        if not old.is_absolute() and source_root is not None:
+                            old = (source_root / old).resolve()
+                            if not old.is_relative_to(source_root.resolve()):
+                                raise ValueError("RELATIVE_ARTIFACT_ESCAPES_PINNED_SOURCE")
+                        if old.is_file():
+                            expected = _file_sha256(old)
+                        else:
+                            source = _source_artifact(source_root, flag)
+                            if source is None:
+                                raise ValueError("UNVERIFIABLE_ARTIFACT_RELOCATION")
+                            expected = _file_sha256(source)
                     value = configured
                 elif saved and Path(saved).is_absolute() and Path(saved).is_file():
                     value = saved
@@ -301,6 +321,7 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                         candidate = (source_root / saved).resolve()
                         if candidate.is_relative_to(source_root.resolve()) and candidate.is_file():
                             value = str(candidate)
+                            source_owned = True
                     if not value and source_root is not None:
                         candidate = _source_artifact(source_root, flag, expected)
                         if candidate:
@@ -322,6 +343,8 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                             expected = score_evidence["season_score_file_sha256"]
                 if value and flag == "--season-score-file" and not expected:
                     raise ValueError("SCORE_RELEASE_REQUIRES_PIN_OR_CUTOFF_MANIFEST")
+                if not value and flag == "--season-score-file" and source_root is not None:
+                    raise ValueError("NO_CUTOFF_VALID_SCORE_RELEASE: expected a pinned file or a local release manifest with path, sha256 and available_at_utc")
                 if value and saved and Path(saved).is_absolute() and Path(saved).resolve() != Path(value).resolve() and not expected and not source_owned and flag != "--slc-materialized-history":
                     raise ValueError("UNVERIFIABLE_ARTIFACT_RELOCATION")
             if not value:
