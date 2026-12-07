@@ -78,3 +78,5 @@ The score-source preflight records both the actual frozen snapshot capture and t
 
 
 December 7: the current exporter derives the legacy V2 kicker input from the sealed PK role already present in roster resolution and a shared pre-2026 historical fit (202 kickers). Current snapshot construction and automatic dispatch no longer build or require separate weekly/matchup kicker tables. Only the frozen legacy engine ABI requires a transient content-addressed assignment adapter. Historical pinned reproduction retains its original explicit inputs. Unknown historical kicker ability retains the engine's existing league-curve fallback. No changes to model pins or probability fit. Host acceptance outstanding.
+
+December 7 H/I: current V2 static participation asset is explicitly registered, resolved from the pinned source path and verified by digest, not discovered in weekly directories. Ordinary current retries skip input preparation for exact registered packages. Historical pinned input overrides remain available. Packaging retains existing shared-pool and memo omission; optional streaming per-attribute measurement adds no model state. Real host execution/parity pending.

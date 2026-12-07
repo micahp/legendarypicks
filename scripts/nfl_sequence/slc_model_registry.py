@@ -257,6 +257,19 @@ CURRENT_MODELS = (
 )
 
 
+# Static model assets are source-owned and independent of the target week.
+# The same committed fit is present in both current V2 source pins.
+PARTICIPATION_FIELD_ASSET = {
+    "id": "participation-field-v4-2022-2025",
+    "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_2022_2025.json",
+    "sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41",
+    "git_blob": "1c057c097726b6a4064fdb53602e0047895f2165",
+}
+for _name in CURRENT_MODELS:
+    if MODELS[_name]["family"] == "v2":
+        MODELS[_name]["static_assets"] = {"--participation-field": dict(PARTICIPATION_FIELD_ASSET)}
+
+
 # Autonomous source execution is part of the model catalog, but it does not
 # use the statistical reference-pack serializer. Preserve the admitted
 # ordinary engine and do not silently promote the Week 13 experimental pin.

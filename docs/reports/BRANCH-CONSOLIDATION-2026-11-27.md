@@ -326,3 +326,5 @@ The existing READY capture marker is now an execution trigger through the host-l
 December 7 export follow-up: separate snapshot capture and pinned-model adaptation timestamps in Oracle; compare eligible history when needed, preserve both timestamps in evidence. Match kicker tables by target rather than filename ambiguity, accept semantically equivalent weekly copies, retain conflict rejection. Host coverage and smoke results pending.
 
 December 7: removed redundant kicker table dependency from current snapshot construction and scheduled dispatch; current export derives frozen legacy V2 ABI from sealed PK roles and unchanged prior-season ability fit. Historical artifact paths preserved. Host acceptance remains open.
+
+December 7 H/I: register immutable participation fit; early exact registered package reuse in default current retries; preserve historical paths and payload format; add streaming attribute accounting tests. Existing 309 MB source-estimated duplication fix is already integrated, not repeated. Real host benchmarks and parity remain open.

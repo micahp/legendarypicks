@@ -93,3 +93,8 @@ The [V1.6 attribute audit at c4fa9d6a](https://github.com/micahp/legendarypicks/
 ## Score source availability versus observation cutoff (December 7)
 
 The current portable campaign resolves the existing Parquet input automatically; no RDS reader or extra runtime dependency. The pinned engine's eligible-game filter remains unchanged. Later publisher revisions may be used for cutoff-filtered reconstruction with explicit provenance and a distinct run class; they are not exact historical forecasts. The launcher retains complete-game, roster and seed census validation. Explicit pinned reproduction remains separate. Coverage and live host validation remain outstanding.
+
+
+### December 7: H/I consolidation
+
+Current V2 participation fit is a named static registry asset with exact committed path, SHA-256 and Git blob identity; no weekly discovery on current builds. Normal current retries reuse existing immutable registered packages before source materialization or input discovery when snapshot, DB, source and package identities match. Explicit historical configuration retains its normal resolution. The streaming serializer can report exact top-level attribute bytes without an additional serialization pass, and a fixture asserts byte-identical payloads. Existing shared-pool and memo elimination are unchanged. Cross-matchup reuse and any further state removal remain contingent on real full-record parity and memory/time evidence; no new package format or model pin introduced.

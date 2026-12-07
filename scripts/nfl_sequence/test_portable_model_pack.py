@@ -390,6 +390,23 @@ class PortablePack(unittest.TestCase):
         parsed = _StateJSONReader(ChunkedText('{"decimal":1.25,"integer":123}'), set()).read()
         self.assertEqual(parsed, {"decimal": 1.25, "integer": 123})
 
+    def test_attribute_accounting_preserves_exact_payload(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as dirname:
+            root = Path(dirname)
+            ref = _reference()
+            ref.contextual_sampler = SimpleNamespace(source_pool=ref.pool)
+            common = dict(reference=ref, snapshot=_snapshot(), model_id="v1",
+                          code_commit="1" * 40, engine_files=_engine_files())
+            normal = write_pack(root / "normal.slcpkg", **common)
+            measured = write_pack(root / "measured.slcpkg", profile_attributes=True, **common)
+            self.assertEqual(normal["manifest"]["payload_sha256"], measured["manifest"]["payload_sha256"])
+            with zipfile.ZipFile(root / "normal.slcpkg") as a, zipfile.ZipFile(root / "measured.slcpkg") as b:
+                self.assertEqual(a.read("reference.json"), b.read("reference.json"))
+            self.assertGreater(measured["manifest"]["serialized_reference_attribute_bytes"]["pool"], 0)
+            load_pack(root / "measured.slcpkg", expected_sha256=measured["sha256"],
+                      expected_code_commit="1" * 40, engine_dir=root / "engine")
+
     def test_shared_pool_is_serialized_once_and_restored_by_identity(self):
         import zipfile
         from collections import defaultdict

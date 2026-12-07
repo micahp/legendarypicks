@@ -302,7 +302,7 @@ def _restore_shared_source_pool(reference):
         raise ModelPackError("SHARED_SOURCE_POOL_RESTORE_FAILED")
 
 
-def _write_state_payload(stream, reference, snapshot, config, *, shared_pool=False):
+def _write_state_payload(stream, reference, snapshot, config, *, shared_pool=False, profile=None):
     reference = _portable_reference_view(reference, shared_pool=shared_pool)
     state_schema = SHARED_POOL_STATE_SCHEMA if shared_pool else STATE_SCHEMA
     digest = hashlib.sha256()
@@ -326,10 +326,32 @@ def _write_state_payload(stream, reference, snapshot, config, *, shared_pool=Fal
     ))
     for chunk in chunks:
         pending.extend(chunk.encode("utf-8"))
-    for chunk in _iter_state_json(reference):
-        pending.extend(chunk.encode("utf-8"))
-        if len(pending) >= 1 << 20:
-            flush()
+    # Attribute accounting in the actual streaming writer, not a second
+    # traversal or model-sized temporary buffer. The emitted bytes are identical
+    # to the tagged object encoder, including insertion order.
+    def emit(chunks):
+        count = 0
+        for chunk in chunks:
+            encoded = chunk.encode("utf-8")
+            count += len(encoded)
+            pending.extend(encoded)
+            if len(pending) >= 1 << 20:
+                flush()
+        return count
+    if profile is None:
+        emit(_iter_state_json(reference))
+    else:
+        emit(['{"$type":"object","attrs":{"$type":"dict","items":['])
+        for index, (key, value) in enumerate(vars(reference).items()):
+            if index:
+                emit([","])
+            emit(["["])
+            emit(_iter_state_json(key))
+            emit([","])
+            profile[key] = emit(_iter_state_json(value))
+            emit(["]"])
+        cls = type(reference)
+        emit([']},"class":', json.dumps(cls.__module__ + ":" + cls.__qualname__), "}"])
     pending.extend((',"schema":' + json.dumps(state_schema) + ',"snapshot":').encode("utf-8"))
     pending.extend(json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
     pending.extend(b'}\n')
@@ -802,7 +824,8 @@ def _reference_sha(reference):
     return model_inputs["sha256"]
 
 
-def write_pack(path, *, reference, snapshot, model_id, code_commit, config=None, engine_files=None):
+def write_pack(path, *, reference, snapshot, model_id, code_commit, config=None, engine_files=None,
+               profile_attributes=False):
     """Write an immutable, internally trusted single-file pack; return its SHA-256.
 
     Call after the existing data-host loader has finished ALL model and
@@ -856,9 +879,10 @@ def write_pack(path, *, reference, snapshot, model_id, code_commit, config=None,
             temp_path = Path(handle.name)
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED,
                              compresslevel=6, allowZip64=True) as archive:
+            attribute_bytes = {} if profile_attributes else None
             with archive.open("reference.json", "w") as payload_stream:
                 payload_sha256, payload_bytes = _write_state_payload(
-                    payload_stream, reference, snapshot, config, shared_pool=shared_pool)
+                    payload_stream, reference, snapshot, config, shared_pool=shared_pool, profile=attribute_bytes)
             manifest = {
                 "schema": SHARED_POOL_SCHEMA if shared_pool else SCHEMA,
                 "model_id": str(model_id),
@@ -884,6 +908,8 @@ def write_pack(path, *, reference, snapshot, model_id, code_commit, config=None,
             if config.get("score_source_evidence"):
                 manifest["score_source_scope"] = config["score_source_evidence"]["score_source_scope"]
                 manifest["additional_revised_inputs"] = config["score_source_evidence"].get("additional_revised_inputs", [])
+            if attribute_bytes is not None:
+                manifest["serialized_reference_attribute_bytes"] = attribute_bytes
             archive.writestr("manifest.json", _json(manifest))
             for name, data in sorted(engine_files.items()):
                 archive.writestr("engine/" + name, data)

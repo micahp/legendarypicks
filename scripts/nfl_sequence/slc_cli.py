@@ -18,7 +18,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, get_model
+from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, get_model, PARTICIPATION_FIELD_ASSET
 import simulate_portable_pack
 
 
@@ -157,7 +157,7 @@ _SOURCE_NAMES = {
 }
 # Previously admitted V2 field bytes (TNF original run manifest). Select
 # by content, not by confusing similarly named decay/holdout exports.
-_V2_FIELD_SHA256 = "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41"
+_V2_FIELD_SHA256 = PARTICIPATION_FIELD_ASSET["sha256"]
 _V2_FILE_NAMES = {
     "--playcall-fg-kicker": ("*kicker-table*.json", "*kicker_table*.json"),
     "--participation-snap-counts": ("participation-snap-counts*.json", "snap_counts*.json"),
@@ -254,7 +254,7 @@ def _local_artifact(flag, saved, roots, expected, *, snapshot=None):
                for p in root.rglob(pattern) if p.is_file()}
     if expected:
         matches = {p for p in matches if _file_sha256(p) == expected}
-    if flag == "--playcall-fg-kicker" and snapshot is not None and matches:
+    if flag == "--playcall-fg-kicker" and snapshot is not None and matches and not expected:
         candidates, rejected = [], []
         for path in sorted(matches):
             try:
@@ -388,6 +388,21 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
     for item in items:
         flag, env = item["flag"], item["env"]
         try:
+            static = spec.get("static_assets", {}).get(flag.removesuffix("-sha256"))
+            if score_cache is not None and static:
+                if flag.endswith("-sha256"):
+                    forwarded.extend([flag, artifacts[flag[:-7]]["sha256"]])
+                    continue
+                if source_root is None:
+                    raise ValueError("STATIC_ASSET_REQUIRES_PINNED_SOURCE")
+                path = source_root / static["path"]
+                if _file_sha256(path) != static["sha256"]:
+                    raise ValueError("REGISTERED_STATIC_ASSET_HASH_MISMATCH: " + static["id"])
+                artifacts[flag] = {"path": str(path), "sha256": static["sha256"],
+                                   "asset_id": static["id"], "source_relative_path": static["path"],
+                                   "source_commit": spec["code_commit"], "matched_saved_pin": False}
+                forwarded.extend([flag, str(path)])
+                continue
             if score_cache is not None and flag in ("--playcall-fg-kicker", "--playcall-fg-kicker-sha256"):
                 if flag.endswith("-sha256"):
                     forwarded.extend([flag, artifacts["--playcall-fg-kicker"]["sha256"]])
@@ -651,9 +666,16 @@ def build(args):
             existing = entries.get((model_id, build_season))
             if existing is not None and not prepare_only and not getattr(args, "current", False):
                 raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
-            if existing is not None and not prepare_only and getattr(args, "reuse_registered", False):
+            # A normal current retry is an immutable resume, not a fresh fit.
+            # Explicit historical/configured reproduction retains the old input-resolution check.
+            automatic_resume = (getattr(args, "current", False) and not configs and policy == "latest")
+            if existing is not None and not prepare_only and (automatic_resume or getattr(args, "reuse_registered", False)):
+                registered = existing["build_input_artifacts"]
+                for flag, asset in spec.get("static_assets", {}).items():
+                    if registered.get(flag, {}).get("sha256") != asset["sha256"]:
+                        raise ValueError("REGISTERED_STATIC_ASSET_HASH_MISMATCH: " + asset["id"])
                 _registered_package_matches(existing, spec, snapshot, output,
-                                            snapshot_file_hash, database_hash, existing["build_input_artifacts"])
+                                            snapshot_file_hash, database_hash, registered)
                 reused.append(model_id)
                 continue
             source_repo = getattr(args, "source_repo", None)

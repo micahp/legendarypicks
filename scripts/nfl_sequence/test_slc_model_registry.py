@@ -260,6 +260,33 @@ class Registry(unittest.TestCase):
                 self.assertEqual(errors, [])
                 self.assertEqual(args[-3:], [str(new), "--playcall-fg-kicker-sha256", digest])
 
+    def test_current_static_asset_never_searches_or_uses_weekly_override(self):
+        import json
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snap = root / "game.json"
+            snap.write_text(json.dumps({"schedule": {"game_id": "g"}}))
+            spec = deepcopy(MODELS["v2-frozen-tnf"])
+            asset = spec["static_assets"]["--participation-field"]
+            path = root / asset["path"]
+            path.parent.mkdir(parents=True)
+            path.write_text("registered fit")
+            asset["sha256"] = slc_cli._file_sha256(path)
+            spec["build_inputs"] = [x for x in spec["build_inputs"] if x["flag"].startswith("--participation-field")]
+            with patch.dict("os.environ", {"SLC_V2_PARTICIPATION_FIELD": "/wrong/weekly.json"}, clear=True), \
+                    patch.object(slc_cli, "_local_artifact", side_effect=AssertionError("no discovery")):
+                args, artifacts, errors = slc_cli._resolve_export_inputs(
+                    "v2-frozen-tnf", spec, snap, source_root=root, score_cache=root / "cache")
+                self.assertEqual(errors, [])
+                self.assertEqual(args, ["--participation-field", str(path),
+                                       "--participation-field-sha256", asset["sha256"]])
+                self.assertEqual(artifacts["--participation-field"]["asset_id"], asset["id"])
+                path.write_text("changed")
+                _, _, errors = slc_cli._resolve_export_inputs(
+                    "v2-frozen-tnf", spec, snap, source_root=root, score_cache=root / "cache")
+                self.assertIn("REGISTERED_STATIC_ASSET_HASH_MISMATCH", errors[0]["error"])
+
     def test_source_artifacts_use_exact_paths_and_field_content(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -382,6 +382,7 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evi
             model_id=model_id,
             code_commit=commit,
             engine_files=engine_files,
+            profile_attributes=True,
             config={"build_args": forwarded_args, "build_result_model": result.get("simulation", {}).get("model"),
                     "reference_sha256": reference.model_inputs.get("sha256"),
                     "source": result.get("source"),
