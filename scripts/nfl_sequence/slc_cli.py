@@ -61,7 +61,13 @@ def _check_python(model_id, spec, version_info=None):
 def _build_source_root(spec, *, source_repo, scratch):
     """Use a clean explicit source checkout or materialize the immutable pin."""
     if source_repo is None:
-        yield _env_path(spec["source_root_env"])
+        root = _env_path(spec["source_root_env"])
+        git = ["git", "-C", str(root)]
+        if subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip() != spec["code_commit"]:
+            raise ValueError("MODEL_REGISTRY_CODE_COMMIT_MISMATCH")
+        if subprocess.check_output(git + ["status", "--porcelain", "--untracked-files=all"], text=True).strip():
+            raise ValueError("DIRTY_MODEL_CODE")
+        yield root
         return
     repo = Path(source_repo).resolve()
     git = ["git", "-C", str(repo)]
@@ -408,7 +414,7 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
     return forwarded, artifacts, errors
 
 
-def _registered_package_matches(entry, spec, snapshot, output, snapshot_file_hash, database_hash):
+def _registered_package_matches(entry, spec, snapshot, output, snapshot_file_hash, database_hash, artifacts):
     """A resumed campaign may only reuse the exact registered build inputs."""
     snap = json.loads(snapshot.read_text())
     snap = snap.get("pregame_snapshot", snap)
@@ -417,6 +423,9 @@ def _registered_package_matches(entry, spec, snapshot, output, snapshot_file_has
             or entry.get("build_snapshot_file_sha256") != snapshot_file_hash
             or entry.get("build_source_db_sha256") != database_hash):
         raise ValueError("REGISTERED_PACKAGE_INPUT_MISMATCH: use a separate output registry for different inputs; preserve existing package")
+    if ({flag: value["sha256"] for flag, value in entry.get("build_input_artifacts", {}).items()}
+            != {flag: value["sha256"] for flag, value in artifacts.items()}):
+        raise ValueError("REGISTERED_PACKAGE_ARTIFACT_MISMATCH")
     pack = output / entry["package"]
     if pack.parent != output or not pack.is_file():
         raise ValueError("REGISTERED_PACKAGE_MISSING_OR_INVALID_PATH")
@@ -508,13 +517,9 @@ def build(args):
         try:
             spec = get_model(model_id)
             _check_python(model_id, spec)
-            if not prepare_only and (model_id, build_season) in entries:
-                if not getattr(args, "current", False):
-                    raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
-                _registered_package_matches(entries[(model_id, build_season)], spec, snapshot,
-                                            output, snapshot_file_hash, database_hash)
-                reused.append(model_id)
-                continue
+            existing = entries.get((model_id, build_season))
+            if existing is not None and not prepare_only and not getattr(args, "current", False):
+                raise FileExistsError(f"model package is already registered: {(model_id, build_season)}")
             source_repo = getattr(args, "source_repo", None)
             if source_repo is None and getattr(args, "current", False) and not os.environ.get(spec["source_root_env"]):
                 source_repo = HERE.parents[1]
@@ -537,6 +542,11 @@ def build(args):
                     for artifact in artifacts.values():
                         if _file_sha256(artifact["path"]) != artifact["sha256"]:
                             raise ValueError("MODEL_INPUT_CHANGED_AFTER_PREFLIGHT: " + artifact["path"])
+                    if existing is not None:
+                        _registered_package_matches(existing, spec, snapshot, output,
+                                                    snapshot_file_hash, database_hash, artifacts)
+                        reused.append(model_id)
+                        continue
                     forwarded.extend(flags)
                     forwarded.extend(spec.get("build_args", []))
                     forwarded += ["--games", "1", "--seed-start", "300001",
@@ -581,7 +591,8 @@ def build(args):
             temp_index.write_text(json.dumps(index, sort_keys=True, indent=2) + "\n")
             os.replace(temp_index, index_path)
             built.append(model_id)
-        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError,
+                zipfile.BadZipFile, subprocess.CalledProcessError) as exc:
             if not getattr(args, "current", False) and not prepare_only:
                 raise
             failures[model_id] = str(exc)

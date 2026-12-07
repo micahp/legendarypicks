@@ -325,6 +325,44 @@ class Registry(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NO_MATCHUP_VALID_SNAP_COUNTS"):
                 slc_cli._local_artifact("--participation-snap-counts", None, (root,), None, snapshot=snap)
 
+    def test_registered_retry_checks_source_snapshot_database_and_artifact_bytes(self):
+        import json
+        import zipfile
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snapshot = root / "snapshot.json"
+            snap_pin = "a" * 64
+            snapshot.write_text(json.dumps({"snapshot_sha256": snap_pin, "schedule": {"game_id": "g"}}))
+            snapshot_hash = slc_cli._file_sha256(snapshot)
+            db_hash = "b" * 64
+            spec = MODELS["v2-frozen-tnf"]
+            pack = root / "model.slcpkg"
+            manifest = {"model_id": "v2-frozen-tnf", "model_code_commit": spec["code_commit"],
+                        "game_id": "g", "snapshot_sha256": "c" * 64, "reference_sha256": "d" * 64,
+                        "source_artifact_sha256": {"build_source_snapshot_sha256": snap_pin},
+                        "full_game_capable": True}
+            with zipfile.ZipFile(pack, "w") as archive:
+                archive.writestr("manifest.json", json.dumps(manifest))
+            digest = slc_cli._file_sha256(pack)
+            Path(str(pack) + ".sha256").write_text(digest + "  " + pack.name + "\n")
+            artifacts = {"--participation-field": {"sha256": "e" * 64, "path": "/old-host/field.json"}}
+            entry = {"model_id": manifest["model_id"], "code_commit": spec["code_commit"],
+                     "build_game_id": "g", "build_snapshot_file_sha256": snapshot_hash,
+                     "build_source_db_sha256": db_hash, "package": pack.name, "sha256": digest,
+                     "snapshot_sha256": manifest["snapshot_sha256"],
+                     "reference_sha256": manifest["reference_sha256"], "build_input_artifacts": artifacts}
+            relocated = {"--participation-field": {"sha256": "e" * 64, "path": "/new-host/field.json"}}
+            slc_cli._registered_package_matches(entry, spec, snapshot, root, snapshot_hash, db_hash, relocated)
+            with self.assertRaisesRegex(ValueError, "REGISTERED_PACKAGE_INPUT_MISMATCH"):
+                slc_cli._registered_package_matches(entry, spec, snapshot, root, snapshot_hash, "f" * 64, relocated)
+            relocated["--participation-field"]["sha256"] = "f" * 64
+            with self.assertRaisesRegex(ValueError, "REGISTERED_PACKAGE_ARTIFACT_MISMATCH"):
+                slc_cli._registered_package_matches(entry, spec, snapshot, root, snapshot_hash, db_hash, relocated)
+            relocated["--participation-field"]["sha256"] = "e" * 64
+            pack.write_text("corrupt")
+            with self.assertRaisesRegex(ValueError, "REGISTERED_PACKAGE_HASH_MISMATCH"):
+                slc_cli._registered_package_matches(entry, spec, snapshot, root, snapshot_hash, db_hash, relocated)
+
     def test_current_prepare_uses_pinned_source_and_history_without_compiler(self):
         import json
         from contextlib import contextmanager
