@@ -244,7 +244,7 @@ def _history_artifact(root, database, cache):
     return path
 
 
-def _score_release(roots, snapshot, root, database):
+def _score_release(roots, snapshot, root, database, *, cache=None, allow_revised=False):
     """Select an explicitly timestamped release; never infer availability from mtime."""
     if root is None or database is None:
         return None
@@ -252,6 +252,8 @@ def _score_release(roots, snapshot, root, database):
     snap = snap.get("pregame_snapshot", snap)
     cutoff = datetime.fromisoformat(snap["as_of"].replace("Z", "+00:00"))
     candidates = []
+    if cache is not None:
+        roots = tuple(roots) + (cache,)
     for manifest in {p.resolve() for directory in roots
                      for pattern in ("*score*manifest*.json", "*score-source*.json")
                      for p in directory.rglob(pattern) if p.is_file()}:
@@ -259,30 +261,45 @@ def _score_release(roots, snapshot, root, database):
             data = json.loads(manifest.read_text())
             available = datetime.fromisoformat(data["available_at_utc"].replace("Z", "+00:00"))
             path = (manifest.parent / data["path"]).resolve()
-            if available <= cutoff and path.is_file() and _file_sha256(path) == data["sha256"]:
+            if (available.tzinfo is not None and (allow_revised or available <= cutoff)
+                    and path.suffix == ".parquet" and path.is_file() and _file_sha256(path) == data["sha256"]):
                 candidates.append((available, manifest, path))
         except (OSError, ValueError, TypeError, KeyError):
             continue
     # Oracle's existing coverage gate checks the selected exact engine and cutoff.
     failures = []
-    for _, manifest, path in sorted(candidates, reverse=True):
+    def validate(manifest, path):
         with tempfile.TemporaryDirectory(prefix="slc-score-check-") as temp:
             output = Path(temp) / "checked.json"
             result = subprocess.run([sys.executable, str(HERE.parents[1] / "backend" / "oracle.py"),
                                      "--db", str(database), "--update-score-source", str(snapshot),
                                      "--model-source", str(root), "--score-manifest", str(manifest),
-                                     "--out", str(output)], capture_output=True, text=True)
+                                     "--out", str(output)] + (["--allow-revised-score-source"] if allow_revised else []),
+                                    capture_output=True, text=True)
             if result.returncode == 0:
                 checked = json.loads(output.read_text())
                 return path, checked
             failures.append(str(manifest) + ": " + result.stderr[-1000:])
+    for _, manifest, path in sorted(candidates, reverse=True):
+        selected = validate(manifest, path)
+        if selected:
+            return selected
+    if cache is not None:
+        from slc_score_sources import acquire
+        manifest = acquire(int(snap["schedule"]["season"]), cache,
+                           cutoff=None if allow_revised else cutoff)
+        data = json.loads(manifest.read_text())
+        selected = validate(manifest, (manifest.parent / data["path"]).resolve())
+        if selected:
+            return selected
     if failures:
-        raise ValueError("NO_CUTOFF_VALID_SCORE_RELEASE: " + "; ".join(failures))
+        raise ValueError("NO_USABLE_SCORE_RELEASE: " + "; ".join(failures))
     return None
 
 
 def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins=None,
-                           source_root=None, artifact_dirs=(), database=None, history_cache=None):
+                           source_root=None, artifact_dirs=(), database=None, history_cache=None,
+                           score_cache=None, allow_revised_scores=False):
     errors, forwarded, artifacts = [], [], {}
     name = "v2_frozen" if spec["family"] == "v2" else spec["family"]
     tokens = (family_models or {}).get(model_id, (family_models or {}).get(name, []))
@@ -294,6 +311,24 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
     for item in items:
         flag, env = item["flag"], item["env"]
         try:
+            if score_cache is not None and flag in ("--season-score-file", "--season-score-file-sha256"):
+                # Current campaign data selection is independent of stale saved
+                # family configs. Strict pin reproduction remains the old path.
+                if flag.endswith("-sha256"):
+                    if "--season-score-file" in artifacts:
+                        forwarded.extend([flag, artifacts["--season-score-file"]["sha256"]])
+                    else:
+                        raise ValueError("SCORE_SOURCE_NOT_RESOLVED")
+                    continue
+                release = _score_release(artifact_dirs, snapshot, source_root, database,
+                                         cache=score_cache, allow_revised=allow_revised_scores)
+                if release is None:
+                    raise ValueError("NO_USABLE_SCORE_RELEASE")
+                path, evidence = release
+                artifacts[flag] = {"path": str(path), "sha256": evidence["season_score_file_sha256"],
+                                   "matched_saved_pin": False, "score_source_evidence": evidence}
+                forwarded.extend([flag, str(path)])
+                continue
             saved = _config_option(tokens, flag)
             value = saved
             configured = os.environ.get(env)
@@ -500,6 +535,8 @@ def build(args):
                           "family_configs": config_provenance, "models": plans}, indent=2, sort_keys=True))
         return int(any(p["errors"] for p in plans.values()))
     prepare_only = getattr(args, "prepare_inputs", False)
+    policy = getattr(args, "score_source_policy", None) or ("latest" if getattr(args, "current", False) else "pinned")
+    score_cache = output.parent / "prepared-score-sources" if policy != "pinned" else None
     output.mkdir(parents=True, exist_ok=True)
     index_path = _index_path(output)
     if index_path.exists():
@@ -533,7 +570,8 @@ def build(args):
                     flags, artifacts, errors = _resolve_export_inputs(
                         model_id, spec, snapshot, family_models=family_models, pins=pins,
                         source_root=source_root, artifact_dirs=artifact_dirs, database=database,
-                        history_cache=output.parent / "prepared-history")
+                        history_cache=output.parent / "prepared-history",
+                        score_cache=score_cache, allow_revised_scores=policy == "latest")
                     plan = plans[model_id] = {"arguments": flags, "artifacts": artifacts, "errors": errors}
                     if errors:
                         raise RuntimeError("MODEL_INPUTS_BLOCKED: " + json.dumps(errors, sort_keys=True))
@@ -551,10 +589,16 @@ def build(args):
                     forwarded.extend(spec.get("build_args", []))
                     forwarded += ["--games", "1", "--seed-start", "300001",
                                   "--out", str(Path(temp) / "build-smoke.json")]
+                    score_evidence = artifacts.get("--season-score-file", {}).get("score_source_evidence")
+                    provenance_args = []
+                    if score_evidence:
+                        provenance_file = Path(temp) / "score-evidence.json"
+                        provenance_file.write_text(json.dumps(score_evidence, sort_keys=True))
+                        provenance_args = ["--score-evidence", str(provenance_file)]
                     subprocess.run([
                         sys.executable, str(HERE / "compile_portable_pack.py"),
                         "--engine-root", str(source_root), "--model-id", model_id,
-                        "--out", str(pack_path), "--", *forwarded,
+                        "--out", str(pack_path), *provenance_args, "--", *forwarded,
                     ], check=True)
             manifest = _manifest(pack_path)
             key = (model_id, build_season)
@@ -576,6 +620,7 @@ def build(args):
                 "experimental_flags": manifest["experimental_flags"],
                 "training_cutoff": manifest["training_cutoff"],
                 "build_input_artifacts": plans[model_id]["artifacts"],
+                "score_source_scope": manifest.get("score_source_scope"),
                 "source_family_configs": config_provenance,
                 "artifact_hashes": {
                     "package_sha256": digest,
@@ -718,6 +763,8 @@ def main(argv=None):
                              help="read-only local artifact diagnostic, not full preparation")
     preparation.add_argument("--prepare-inputs", action="store_true",
                              help="resolve pinned sources and build missing history, without compiling packages")
+    build_cmd.add_argument("--score-source-policy", choices=("latest", "as-of", "pinned"),
+                           help="current defaults to latest Parquet; as-of requires pre-cutoff publication; pinned uses explicit historical settings")
     build_cmd.add_argument("--source-repo", type=Path,
                            help="materialize exact registered source commits from one local Git repository")
     build_cmd.add_argument("--out-dir", type=Path, default=Path(os.environ.get("SLC_MODELS_DIR", "models")))

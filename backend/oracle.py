@@ -1209,7 +1209,7 @@ def batch_report(arm_dirs):
     return {'arms': arms, 'paired': paired}
 
 
-def update_score_source(db_path, snapshot_file, model_source, score_manifest_file):
+def update_score_source(db_path, snapshot_file, model_source, score_manifest_file, *, allow_revised=False):
     """Verify a cutoff-available score release through the selected model's coverage check."""
     _nfl_sequence_modules()
     import pregame_snapshot
@@ -1225,7 +1225,8 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
     score_path = score_path.resolve()
     available_at = pregame_snapshot.parse_as_of(source['available_at_utc'])
     cutoff = pregame_snapshot.parse_as_of(snapshot['as_of'])
-    if available_at > cutoff:
+    revised = available_at > cutoff
+    if revised and not allow_revised:
         raise ValueError('SCORE_SOURCE_AFTER_CUTOFF: ' + source['available_at_utc'])
     model_path = Path(model_source).resolve() / 'scripts' / 'nfl_sequence'
     module_path = model_path / 'season_layers.py'
@@ -1244,6 +1245,8 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
             pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc']))
         if evidence.cutoff != cutoff:
             raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: snapshot and model use different cutoffs')
+        if schedule['game_id'] in evidence.game_ids:
+            raise ValueError('SCORE_SOURCE_TARGET_GAME_IN_ELIGIBLE_HISTORY')
         checked = module.check_score_source(str(db_path), evidence, score_path, source['sha256'])
     finally:
         sys.path.remove(str(model_path))
@@ -1252,6 +1255,8 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
             'model_source_sha256': hashlib.sha256(module_path.read_bytes()).hexdigest(),
             'score_source_manifest_sha256': hashlib.sha256(source_manifest_path.read_bytes()).hexdigest(),
             'score_source_available_at_utc': available_at.isoformat(),
+            'score_source_scope': 'retrospective_score_revision' if revised else 'cutoff_available',
+            'eligible_game_ids': list(evidence.game_ids),
             'season_score_file': checked['path'], 'season_score_file_sha256': checked['sha256'],
             'games_checked': checked['games_checked']}
 
@@ -1355,6 +1360,8 @@ def main(argv=None):
     parser.add_argument('--update-score-source', type=Path, metavar='SNAPSHOT_FILE',
                         help='verify and select a newer score release for a frozen game snapshot')
     parser.add_argument('--model-source', type=Path, help='model checkout containing season_layers.check_score_source')
+    parser.add_argument('--allow-revised-score-source', action='store_true',
+                        help='allow later score publication for cutoff-filtered historical reconstruction, not an exact forecast')
     parser.add_argument('--score-manifest', type=Path,
                         help='JSON with path, sha256 and available_at_utc for a play-by-play score release')
     parser.add_argument('--as-of', help='with --snapshot or --injury-articles: timezone-qualified cutoff')
@@ -1399,7 +1406,8 @@ def main(argv=None):
     if args.update_score_source:
         if not all((args.model_source, args.score_manifest, args.out)):
             parser.error('--update-score-source needs --model-source, --score-manifest and --out')
-        result = update_score_source(args.db, args.update_score_source, args.model_source, args.score_manifest)
+        result = update_score_source(args.db, args.update_score_source, args.model_source, args.score_manifest,
+                                     allow_revised=args.allow_revised_score_source)
         destination = Path(args.out)
         if destination.exists():
             raise ValueError(f'refusing to overwrite existing score-source selection: {destination}')

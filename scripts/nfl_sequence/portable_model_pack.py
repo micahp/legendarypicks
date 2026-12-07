@@ -881,6 +881,8 @@ def write_pack(path, *, reference, snapshot, model_id, code_commit, config=None,
                 "source_artifact_sha256": source_hashes,
                 "layer_manifest": config.get("model_profile", {}).get("layers", {}),
             }
+            if config.get("score_source_evidence"):
+                manifest["score_source_scope"] = config["score_source_evidence"]["score_source_scope"]
             archive.writestr("manifest.json", _json(manifest))
             for name, data in sorted(engine_files.items()):
                 archive.writestr("engine/" + name, data)

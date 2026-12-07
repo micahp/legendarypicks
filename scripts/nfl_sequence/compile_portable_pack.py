@@ -246,7 +246,7 @@ def _require_build_smoke(result, *, research_penalties=False):
         raise ModelPackError("BUILD_SMOKE_INVALID: " + str(exc)) from exc
 
 
-def compile_model(engine_root, pack_path, model_id, forwarded_args):
+def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evidence=None):
     model_spec = get_model(model_id)
     if not model_spec["build_supported"]:
         raise ModelPackError("MODEL_PACKAGE_NOT_ENABLED: " + model_id)
@@ -254,6 +254,10 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
         raise ModelPackError("OVERTIME_DISABLED_PROFILE_RETIRED: standard packages require full-game overtime support")
     forwarded_args = _require_registered_build_inputs(model_spec, forwarded_args)
     _require_build_policy(model_spec, forwarded_args)
+    if score_evidence is not None:
+        if (score_evidence.get("season_score_file_sha256") != _forwarded_option(forwarded_args, "--season-score-file-sha256")
+                or score_evidence.get("score_source_scope") not in ("cutoff_available", "retrospective_score_revision")):
+            raise ModelPackError("SCORE_SOURCE_EVIDENCE_MISMATCH")
     forwarded_args = _default_frame_cache_args(model_spec, forwarded_args)
     root = Path(engine_root).resolve()
     if not (root / "scripts" / "nfl_sequence" / "simulate_pregame_batch.py").exists():
@@ -379,6 +383,7 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
                     "source": result.get("source"),
                     "model_profile": profile,
                     "build_source_snapshot_sha256": (result.get("data_sources") or {}).get("source_snapshot_sha256"),
+                    "score_source_evidence": score_evidence,
                     "rules_policy": model_spec["rules_policy"],
                     "enabled_layers": export_layers,
                     "rng_protocol": result.get("simulation", {}).get("rng_protocol") or {
@@ -422,12 +427,14 @@ def main(argv=None):
     ap.add_argument("--engine-root", required=True, help="clean code checkout for this model version")
     ap.add_argument("--model-id", required=True, help="true variant name, e.g. v1.7-penalties-on or pbv1-label-only")
     ap.add_argument("--out", required=True, help="new .slcpack path; existing file is never overwritten")
+    ap.add_argument("--score-evidence", type=Path, help="validated score source provenance from exporter")
     ap.add_argument("runner_args", nargs=argparse.REMAINDER,
                     help="original simulate_pregame_batch args after --; including source DB and fixtures")
     args = ap.parse_args(argv)
     if not args.runner_args:
         ap.error("pass original model's batch arguments after --")
-    compile_model(args.engine_root, args.out, args.model_id, args.runner_args)
+    compile_model(args.engine_root, args.out, args.model_id, args.runner_args,
+                  score_evidence=json.loads(args.score_evidence.read_text()) if args.score_evidence else None)
 
 
 if __name__ == "__main__":

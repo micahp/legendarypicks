@@ -42,14 +42,16 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def validate_run(data, requested, seed_start, game, model, pack_sha, snapshot_sha, *, score_only=False, research_penalties=False):
+def validate_run(data, requested, seed_start, game, model, pack_sha, snapshot_sha, *, score_only=False, research_penalties=False, revised_scores=False):
     """Validate actual completed seed census, not requested count or exit status."""
     sim = data.get('simulation') or {}
     summary = data.get('summary') or {}
     rows = summary.get('outcomes')
     expected = set(range(seed_start, seed_start + requested))
-    expected_class = 'verified_snapshot_research_batch' if research_penalties else 'verified_snapshot_batch'
+    expected_class = ('cutoff_filtered_reconstruction' if revised_scores else
+                      'verified_snapshot_research_batch' if research_penalties else 'verified_snapshot_batch')
     identity = (data.get('snapshot_verified') is True and data.get('run_class') == expected_class
+                and (not revised_scores or data.get('forecast_eligible') is False)
                 and data.get('run_status') == 'complete'
                 and data.get('game_id') == game and data.get('snapshot_sha256') == snapshot_sha
                 and (data.get('pack') or {}).get('model_id') == model
@@ -152,6 +154,7 @@ def main(argv=None):
         raise SystemExit('RUNTIME_WORKERS_UNSUPPORTED: use --runtime-workers 1')
     registry = {e['model_id']: e for e in json.loads((args.packs / 'registry.json').read_text())['packages']}
     research_models = {m for m in models if (registry[m].get('experimental_flags') or {}).get('research_only_penalties') is True}
+    revised_models = {m for m in models if registry[m].get('score_source_scope') == 'retrospective_score_revision'}
     if research_models and not args.include_research_penalties:
         raise SystemExit('RESEARCH_PENALTIES_REQUIRE_EXPLICIT_SCOPE: ' + ', '.join(sorted(research_models)))
     for m in models:
@@ -199,7 +202,8 @@ def main(argv=None):
                 'parallel_model_jobs': args.parallel, 'attempts_stream_supported': attempts_option,
                 'packages': {m: {**{k: registry[m][k] for k in ('sha256', 'code_commit', 'package')},
                                  'player_lines_available': registry[m].get('player_lines_available') is not False,
-                                 'research_only_penalties': m in research_models}
+                                 'research_only_penalties': m in research_models,
+                                 'score_source_scope': registry[m].get('score_source_scope')}
                              for m in models},
                 'preflight': preflight, 'runs': [], 'status': 'blocked' if blocked else 'running',
                 'runtime_provenance': runtime_provenance.provenance(
@@ -262,7 +266,7 @@ def main(argv=None):
                     'output': str(output), 'log': str(log), **stream_info}
         post = validate_run(data, seeds, args.seed_start, game, model, entry['sha256'],
                             roster_preflight.unwrap(snap)['snapshot_sha256'], score_only=score_only,
-                            research_penalties=model in research_models)
+                            research_penalties=model in research_models, revised_scores=model in revised_models)
         if attempts_option:
             post.append(validate_attempts(attempts, data))
         if not roster_preflight.failed(post):
@@ -272,6 +276,8 @@ def main(argv=None):
         status = ('completed_score_only' if score_only else 'completed') if ok else 'failed_postflight' if proc.returncode == 0 else 'failed'
         return {'game_id': game, 'model': model, 'status': status, 'returncode': proc.returncode,
                 'player_lines_available': not score_only, 'research_only_penalties': model in research_models,
+                'score_source_scope': entry.get('score_source_scope'),
+                'forecast_eligible': data.get('forecast_eligible'),
                 'valid_full_games': data.get('simulation', {}).get('valid_full_games'), 'postflight': post,
                 'elapsed_seconds': round(time.time() - start, 1), 'output': str(output), 'log': str(log), **stream_info}
 

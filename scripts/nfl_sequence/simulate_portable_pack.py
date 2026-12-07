@@ -392,6 +392,11 @@ def _run(args, engine_dir):
     if manifest["model_id"] != args.model:
         raise ModelPackError("MODEL_ID_MISMATCH")
     flags = model.get("experimental_flags", {})
+    score_evidence = config.get("score_source_evidence") or {}
+    score_scope = score_evidence.get("score_source_scope")
+    if score_scope != manifest.get("score_source_scope"):
+        raise ModelPackError("PACKED_SCORE_SOURCE_SCOPE_MISMATCH")
+    revised_scores = score_scope == "retrospective_score_revision"
     research_penalties = flags.get("research_only_penalties") is True
     if research_penalties and (manifest.get("experimental_flags") or {}).get("research_only_penalties") is not True:
         raise ModelPackError("PACKED_RESEARCH_PENALTY_SCOPE_MISMATCH")
@@ -694,8 +699,11 @@ def _run(args, engine_dir):
         "snapshot_sha256": pregame_state_sha256,
         "runtime_snapshot_sha256": snapshot["snapshot_sha256"],
         "snapshot_verified": snapshot_verified,
-        "run_class": ("research" if research else "verified_snapshot_research_batch"
+        "run_class": ("research" if research else "cutoff_filtered_reconstruction"
+                      if revised_scores else "verified_snapshot_research_batch"
                       if research_penalties else "verified_snapshot_batch"),
+        "score_source_evidence": score_evidence or None,
+        "forecast_eligible": bool(snapshot_verified and not research and not research_penalties and not revised_scores),
         "run_status": ("incomplete" if failed else "complete"),
         "rng_protocol": rng_manifest,
         "experimental_configuration": experimental_configuration,

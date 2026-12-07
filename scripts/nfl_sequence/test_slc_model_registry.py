@@ -301,6 +301,21 @@ class Registry(unittest.TestCase):
                 self.assertNotEqual(slc_cli._history_artifact(root, db, cache), first)
                 self.assertEqual(run.call_count, 2)
 
+    def test_latest_parquet_asset_uses_asset_time_not_tag_time(self):
+        import slc_score_sources as sources
+        digest = "a" * 64
+        asset = {"name": "play_by_play_2026.parquet", "state": "uploaded", "id": 1,
+                 "size": 100, "digest": "sha256:" + digest,
+                 "created_at": "2026-12-07T10:01:08Z", "updated_at": "2026-12-07T10:01:09Z",
+                 "browser_download_url": "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2026.parquet"}
+        release = {"published_at": "2022-01-28T02:12:09Z", "assets": [asset]}
+        selected = sources.select_asset(release, 2026)
+        self.assertEqual(selected["available_at_utc"], "2026-12-07T10:01:09+00:00")
+        self.assertEqual(selected["sha256"], digest)
+        with patch.object(sources, "_release", return_value=release):
+            with self.assertRaisesRegex(ValueError, "AFTER_CUTOFF"):
+                sources.acquire(2026, Path("unused"), cutoff=sources.stamp("2026-12-06T16:06:00Z"))
+
     def test_score_discovery_never_uses_after_cutoff_manifest(self):
         import json
         with tempfile.TemporaryDirectory() as temp:
