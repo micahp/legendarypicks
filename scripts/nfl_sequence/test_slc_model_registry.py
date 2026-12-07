@@ -365,6 +365,29 @@ class Registry(unittest.TestCase):
                 self.assertIsNone(slc_cli._score_release((root,), snapshot, root, parquet))
                 run.assert_not_called()
 
+    def test_kicker_adapter_uses_sealed_role_not_weekly_table(self):
+        import json
+        import kicker_snapshot_input as adapter
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            snapshot = root / "snapshot.json"
+            def team(code, pid):
+                return {"team": code, "roles": [{"role": "PK", "status": "ASSIGNED", "gsis_id": pid}],
+                        "players": [{"gsis_id": pid, "pos": "PK", "official_eligible": True}]}
+            snap = {"snapshot_sha256": "sealed", "schedule": {"game_id": "g", "season": 2026, "week": 13,
+                     "home_team": "NO", "away_team": "GB"}, "roster_resolution": {
+                     "home": team("NO", "new-kicker"), "away": team("GB", "other-kicker")}}
+            with patch("pregame_snapshot.load_frozen_snapshot", return_value=snap):
+                path = adapter.derive(snapshot, root)
+                data = json.loads(path.read_text())
+                self.assertEqual(data["assignments"], [[2026, 13, "GB", "other-kicker"], [2026, 13, "NO", "new-kicker"]])
+                self.assertEqual(adapter.derive(snapshot, root), path)
+                self.assertIn("new-kicker", data["assigned_without_history"])
+                snap["roster_resolution"]["home"]["players"][0]["official_eligible"] = False
+                with self.assertRaisesRegex(ValueError, "INELIGIBLE"):
+                    adapter.derive(snapshot, root)
+
     def test_kicker_discovery_resolves_matchup_and_equivalent_weekly_copies(self):
         import json
         with tempfile.TemporaryDirectory() as temp:

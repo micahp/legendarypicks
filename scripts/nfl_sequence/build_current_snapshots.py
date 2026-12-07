@@ -634,9 +634,6 @@ def main(argv=None):
             if bad:
                 refused.extend(f'{game_id}: {name}: {detail}' for name, _, detail in bad)
                 continue
-            if args.membership_source == 'official-current':
-                write_kicker_table(args, [game_id], captures, depth_path, games_path, depth_sha, games_sha,
-                                   injury, now, filename=f'{game_id}.kicker-table.json')
             built.append((game_id, oracle.finalize_model_snapshot(snap, priced_qbs)))
         except Exception as exc:
             if args.membership_source != 'official-current':
@@ -703,10 +700,6 @@ def main(argv=None):
             if args.membership_source != 'official-current':
                 raise
             refused.append(f'{game_id}: OUTPUT_REFUSED {type(exc).__name__}: {exc}')
-    if args.membership_source == 'official-current' and manifest['games']:
-        # Keep the established aggregate artifact, but only include completed matchups.
-        write_kicker_table(args, [g['game_id'] for g in manifest['games']], captures, depth_path, games_path,
-                           depth_sha, games_sha, injury, now)
     (args.out / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     memory_marker('outputs_written', started)
     if args.membership_source == 'official-current':

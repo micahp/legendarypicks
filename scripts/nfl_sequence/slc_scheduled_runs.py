@@ -216,10 +216,8 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None)
         local_env = dict(env)
         try:
             if MODELS[model]["family"] == "v2":
-                kicker = kicker_input(snapshot, snap)
                 counts = snap_counts_input(snap, folder, cache / "nflverse")
-                local_env.update(SLC_V2_KICKER_TABLE=str(kicker), SLC_V2_KICKER_SHA256=sha256(kicker),
-                                 SLC_V2_SNAP_COUNTS=str(counts), SLC_V2_SNAP_COUNTS_SHA256=sha256(counts))
+                local_env.update(SLC_V2_SNAP_COUNTS=str(counts), SLC_V2_SNAP_COUNTS_SHA256=sha256(counts))
             cmd = [sys.executable, str(HERE / "slc_cli.py"), "pack", "build", "--current",
                    "--current-model", model, "--reuse-registered", "--snapshot", str(snapshot),
                    "--source-repo", str(HERE.parents[1]), "--out-dir", str(packs),

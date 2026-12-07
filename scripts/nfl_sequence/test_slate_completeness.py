@@ -150,6 +150,8 @@ class BuilderFailureIsolation(unittest.TestCase):
                 ('write_runner_file', {'side_effect': write}),
             ):
                 stack.enter_context(mock.patch.object(b, target, **kwargs))
+            stack.enter_context(mock.patch.object(b.official_weekly_injury_report, 'fetch', return_value={'available_utc': kickoff.isoformat()}))
+            stack.enter_context(mock.patch.object(b.official_weekly_injury_report, 'apply'))
             stack.enter_context(mock.patch.object(b.oracle, 'scoreboard_kickoff', return_value=(kickoff, 'fixture')))
             stack.enter_context(mock.patch.object(b.oracle, 'rotowire_injury_report', return_value=(
                 {'players': [{'published_utc': kickoff.isoformat()}], 'listed': 1, 'obsolete': []}, [])))
@@ -167,10 +169,10 @@ class BuilderFailureIsolation(unittest.TestCase):
                         '--membership-source', 'official-current', '--games', *GAMES])
             manifest = json.loads((out / 'manifest.json').read_text())
             slate = json.loads((out / 'slate_manifest.json').read_text())
-            self.assertEqual([g['game_id'] for g in manifest['games']], [GAMES[1]])
+            self.assertEqual([g['game_id'] for g in manifest['games']], [GAMES[0], GAMES[1]])
             self.assertTrue((out / (GAMES[1] + '.json')).is_file())
-            self.assertEqual((slate['built'], slate['refused']), (1, 2))
-            self.assertIn('KICKER_ROWS_REFUSED', slate['games'][0]['reason'])
+            self.assertEqual((slate['built'], slate['refused']), (2, 1))
+            self.assertFalse(list(out.glob('*kicker-table.json')))
             self.assertIn('OUTPUT_REFUSED', slate['games'][2]['reason'])
             self.assertFalse(slate['complete'])
 

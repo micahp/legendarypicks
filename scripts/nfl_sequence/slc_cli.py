@@ -388,6 +388,16 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
     for item in items:
         flag, env = item["flag"], item["env"]
         try:
+            if score_cache is not None and flag in ("--playcall-fg-kicker", "--playcall-fg-kicker-sha256"):
+                if flag.endswith("-sha256"):
+                    forwarded.extend([flag, artifacts["--playcall-fg-kicker"]["sha256"]])
+                    continue
+                from kicker_snapshot_input import derive
+                path = derive(snapshot, score_cache.parent / "derived-kickers")
+                artifacts[flag] = {"path": str(path), "sha256": _file_sha256(path),
+                                   "matched_saved_pin": False, "source": "sealed_roster_resolution.PK"}
+                forwarded.extend([flag, str(path)])
+                continue
             if score_cache is not None and flag in ("--season-score-file", "--season-score-file-sha256"):
                 # Current campaign data selection is independent of stale saved
                 # family configs. Strict pin reproduction remains the old path.
