@@ -822,6 +822,31 @@ def simulate(args):
     return simulate_portable_pack.main(run_args)
 
 
+@contextmanager
+def _autonomous_lp_source(spec, *, source_repo, scratch):
+    """Historical runs use an immutable pin; the integration candidate uses this checkout.
+
+    Never let a caller mix the registry from one checkout with candidate code from another.
+    A separate subprocess isolates legacy unqualified imports from the statistical engine.
+    """
+    if "source_subdir" not in spec:
+        with _build_source_root(spec, source_repo=source_repo, scratch=scratch) as root:
+            yield root
+        return
+    root = HERE.parents[1].resolve()
+    if source_repo is not None and Path(source_repo).resolve() != root:
+        raise ValueError("INTEGRATED_SOURCE_REPO_MUST_BE_CURRENT_CHECKOUT")
+    git = ["git", "-C", str(root)]
+    if Path(subprocess.check_output(git + ["rev-parse", "--show-toplevel"], text=True).strip()).resolve() != root:
+        raise ValueError("INTEGRATED_SOURCE_REPO_ROOT_MISMATCH")
+    if subprocess.check_output(git + ["status", "--porcelain", "--untracked-files=all"], text=True).strip():
+        raise ValueError("DIRTY_MODEL_CODE")
+    source = root / spec["source_subdir"]
+    if not (source / spec["entrypoint"]).is_file():
+        raise FileNotFoundError("INTEGRATED_AUTONOMOUS_ENTRYPOINT_MISSING")
+    yield source
+
+
 def autonomous(args):
     """Materialize the exact LP and Gridiron sources; delegate to the existing
     fail-closed runner. This is source execution, not a DB-free portable pack."""
@@ -855,7 +880,7 @@ def autonomous(args):
     if args.preflight_only:
         forwarded.append("--preflight-only")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with _build_source_root(spec, source_repo=args.source_repo, scratch=output.parent) as lp:
+    with _autonomous_lp_source(spec, source_repo=args.source_repo, scratch=output.parent) as lp:
         with _build_source_root({"code_commit": spec["gridiron_commit"]},
                                 source_repo=args.gridiron_repo, scratch=output.parent) as gridiron:
             return subprocess.run([sys.executable, str(lp / spec["entrypoint"]),

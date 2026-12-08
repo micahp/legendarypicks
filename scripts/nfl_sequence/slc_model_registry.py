@@ -285,6 +285,18 @@ AUTONOMOUS_MODELS = {
         "playbook_manifest_sha256": "220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac",
     },
 }
+# Opt-in same-checkout migration candidate. The admitted immutable model remains unchanged.
+# The actual clean checkout commit is recorded by the candidate runner.
+AUTONOMOUS_MODELS["v1-complete-integrated"] = {
+    key: value for key, value in AUTONOMOUS_MODELS["v1-complete"].items()
+    if key != "code_commit"
+}
+AUTONOMOUS_MODELS["v1-complete-integrated"].update({
+    "origin_code_commit": "bd13a9acd4ab5868f2b99bc3161e20c44c4dea66",
+    "source_subdir": "scripts/nfl_sequence/models/v1_complete",
+    "execution": "integrated_autonomous_source",
+    "research_candidate": True,
+})
 CURRENT_AUTONOMOUS_MODELS = ("v1-complete",)
 
 
