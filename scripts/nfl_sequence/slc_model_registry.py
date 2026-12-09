@@ -226,9 +226,10 @@ _RECONCILED_PINS = {
     "v1.5": "f4f12df3e83c353a0abbd75e41b58908a61bb662",
     "v1.6": "42cc6e6017c1ac0fb3072c87d65ec89608f7e597",
     "v1.7": "60980da1224c035cc2f9d631db2de262c92f0451",  # explicit score-source input port; December 7
-    "v2-simplified": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
-    "v2-support-aware": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a",
-    "v2-soft-conditioning": "7bbe522a710b65b4cfa8d4fb9526c87debfdee4a"
+    # 7bbe522a plus the feasible-groups draw in participation_field.py and pre_event.py (2aa1eb97, December 9)
+    "v2-simplified": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
+    "v2-support-aware": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
+    "v2-soft-conditioning": "2aa1eb97839bb94171980bd6c388008b2f79d9d6"
 }
 for _previous, _source in _RECONCILED_PINS.items():
     _candidate = deepcopy(MODELS[_previous])
