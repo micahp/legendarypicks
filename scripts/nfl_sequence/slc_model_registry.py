@@ -261,9 +261,9 @@ CURRENT_MODELS = (
 # The same committed fit is present in both current V2 source pins.
 PARTICIPATION_FIELD_ASSET = {
     "id": "participation-field-v4-2022-2025",
-    "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_2022_2025.json",
+    "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_decay075_2020_2025.json",
     "sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41",
-    "git_blob": "1c057c097726b6a4064fdb53602e0047895f2165",
+    "git_blob": "028732d68ec4e198da6ecc298ccfe38550ebb9fa",
 }
 for _name in CURRENT_MODELS:
     if MODELS[_name]["family"] == "v2":
@@ -285,6 +285,18 @@ AUTONOMOUS_MODELS = {
         "playbook_manifest_sha256": "220af2a590b2e7ddf5c28a32977aadd4d5a5e6e128ca8392da8bac37ef0917ac",
     },
 }
+# Opt-in same-checkout migration candidate. The admitted immutable model remains unchanged.
+# The actual clean checkout commit is recorded by the candidate runner.
+AUTONOMOUS_MODELS["v1-complete-integrated"] = {
+    key: value for key, value in AUTONOMOUS_MODELS["v1-complete"].items()
+    if key != "code_commit"
+}
+AUTONOMOUS_MODELS["v1-complete-integrated"].update({
+    "origin_code_commit": "bd13a9acd4ab5868f2b99bc3161e20c44c4dea66",
+    "source_subdir": "scripts/nfl_sequence/models/v1_complete",
+    "execution": "integrated_autonomous_source",
+    "research_candidate": True,
+})
 CURRENT_AUTONOMOUS_MODELS = ("v1-complete",)
 
 

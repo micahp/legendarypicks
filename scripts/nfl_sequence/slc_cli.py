@@ -17,6 +17,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parents[1]))  # matchup_inputs imports the `scripts` package
 
 from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, get_model, PARTICIPATION_FIELD_ASSET
 import simulate_portable_pack
@@ -380,6 +381,8 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
     errors, forwarded, artifacts = [], [], {}
     name = "v2_frozen" if spec["family"] == "v2" else spec["family"]
     tokens = (family_models or {}).get(model_id, (family_models or {}).get(name, []))
+    # Model-owned code (season layers, history loader) runs from the model folder, not the commit top.
+    engine = None if source_root is None else source_root / spec.get("source_subdir", "")
     pins = pins or {}
     payload = json.loads(snapshot.read_text())
     snap = payload.get("pregame_snapshot", payload)
@@ -395,7 +398,7 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                     continue
                 if source_root is None:
                     raise ValueError("STATIC_ASSET_REQUIRES_PINNED_SOURCE")
-                path = source_root / static["path"]
+                path = engine / static["path"]
                 if _file_sha256(path) != static["sha256"]:
                     raise ValueError("REGISTERED_STATIC_ASSET_HASH_MISMATCH: " + static["id"])
                 artifacts[flag] = {"path": str(path), "sha256": static["sha256"],
@@ -422,7 +425,7 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                     else:
                         raise ValueError("SCORE_SOURCE_NOT_RESOLVED")
                     continue
-                release = _score_release(artifact_dirs, snapshot, source_root, database,
+                release = _score_release(artifact_dirs, snapshot, engine, database,
                                          cache=score_cache, allow_revised=allow_revised_scores)
                 if release is None:
                     raise ValueError("NO_USABLE_SCORE_RELEASE")
@@ -499,12 +502,12 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                         if candidate:
                             value = str(candidate)
                     if not value and flag == "--slc-materialized-history" and history_cache is not None:
-                        value = str(_history_artifact(source_root, database, history_cache))
+                        value = str(_history_artifact(engine, database, history_cache))
                         # Generated from the exact target DB and pinned classifier,
                         # not a relocation of an earlier materialization.
                         expected = None
                     if not value and flag == "--season-score-file":
-                        release = _score_release(artifact_dirs, snapshot, source_root, database)
+                        release = _score_release(artifact_dirs, snapshot, engine, database)
                         if release:
                             value, score_evidence = str(release[0]), release[1]
                             expected = score_evidence["season_score_file_sha256"]
@@ -822,6 +825,31 @@ def simulate(args):
     return simulate_portable_pack.main(run_args)
 
 
+@contextmanager
+def _autonomous_lp_source(spec, *, source_repo, scratch):
+    """Historical runs use an immutable pin; the integration candidate uses this checkout.
+
+    Never let a caller mix the registry from one checkout with candidate code from another.
+    A separate subprocess isolates legacy unqualified imports from the statistical engine.
+    """
+    if "source_subdir" not in spec:
+        with _build_source_root(spec, source_repo=source_repo, scratch=scratch) as root:
+            yield root
+        return
+    root = HERE.parents[1].resolve()
+    if source_repo is not None and Path(source_repo).resolve() != root:
+        raise ValueError("INTEGRATED_SOURCE_REPO_MUST_BE_CURRENT_CHECKOUT")
+    git = ["git", "-C", str(root)]
+    if Path(subprocess.check_output(git + ["rev-parse", "--show-toplevel"], text=True).strip()).resolve() != root:
+        raise ValueError("INTEGRATED_SOURCE_REPO_ROOT_MISMATCH")
+    if subprocess.check_output(git + ["status", "--porcelain", "--untracked-files=all"], text=True).strip():
+        raise ValueError("DIRTY_MODEL_CODE")
+    source = root / spec["source_subdir"]
+    if not (source / spec["entrypoint"]).is_file():
+        raise FileNotFoundError("INTEGRATED_AUTONOMOUS_ENTRYPOINT_MISSING")
+    yield source
+
+
 def autonomous(args):
     """Materialize the exact LP and Gridiron sources; delegate to the existing
     fail-closed runner. This is source execution, not a DB-free portable pack."""
@@ -855,7 +883,7 @@ def autonomous(args):
     if args.preflight_only:
         forwarded.append("--preflight-only")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with _build_source_root(spec, source_repo=args.source_repo, scratch=output.parent) as lp:
+    with _autonomous_lp_source(spec, source_repo=args.source_repo, scratch=output.parent) as lp:
         with _build_source_root({"code_commit": spec["gridiron_commit"]},
                                 source_repo=args.gridiron_repo, scratch=output.parent) as gridiron:
             return subprocess.run([sys.executable, str(lp / spec["entrypoint"]),

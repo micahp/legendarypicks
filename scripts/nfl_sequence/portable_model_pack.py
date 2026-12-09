@@ -693,8 +693,12 @@ class _StateJSONReader:
         return value
 
 
-def collect_engine_files(engine_root, code_commit):
-    """Read the pinned Python runtime tree from git, never from a dirty checkout."""
+def collect_engine_files(engine_root, code_commit, source_subdir=""):
+    """Read the pinned Python runtime tree from git, never from a dirty checkout.
+
+    A source_subdir is a self-contained model folder inside the commit. Its files
+    are returned relative to that folder, the layout the folder uses on disk.
+    """
     root = Path(engine_root).resolve()
     status = subprocess.check_output(
         ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"], text=True
@@ -704,22 +708,30 @@ def collect_engine_files(engine_root, code_commit):
     actual = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
     if actual != code_commit:
         raise ModelPackError("MODEL_CODE_COMMIT_MISMATCH")
-    names = subprocess.check_output(
-        ["git", "-C", str(root), "ls-tree", "-r", "--name-only", code_commit], text=True
+    listing = subprocess.check_output(
+        ["git", "-C", str(root), "ls-tree", "-r", "--full-tree", "--name-only", code_commit], text=True
     ).splitlines()
-    selected = [name for name in names if
-                (name.startswith("scripts/nfl_sequence/") and name.endswith(".py")) or
-                (PurePosixPath(name).parent == PurePosixPath("scripts") and name.endswith(".py")) or
-                (name.startswith("backend/") and name.endswith(".py")) or
-                name.startswith("docs/rules/") or
-                (name.startswith("docs/espn-") and
-                 name.endswith("-codes-2026-07-27.json"))]
+    prefix = source_subdir.rstrip("/") + "/" if source_subdir else ""
+    if prefix:
+        names = [name[len(prefix):] for name in listing if name.startswith(prefix)]
+        selected = [name for name in names if
+                    (name.startswith("scripts/nfl_sequence/") and name.endswith(".py")) or
+                    name.startswith(("data/", "docs/"))]
+    else:
+        names = listing
+        selected = [name for name in names if
+                    (name.startswith("scripts/nfl_sequence/") and name.endswith(".py")) or
+                    (PurePosixPath(name).parent == PurePosixPath("scripts") and name.endswith(".py")) or
+                    (name.startswith("backend/") and name.endswith(".py")) or
+                    name.startswith("docs/rules/") or
+                    (name.startswith("docs/espn-") and
+                     name.endswith("-codes-2026-07-27.json"))]
     if not any(name == "scripts/nfl_sequence/game_state.py" for name in selected):
         raise ModelPackError("BUNDLED_ENGINE_ENTRYPOINT_MISSING")
     result = {}
     for name in selected:
         result[name] = subprocess.check_output(
-            ["git", "-C", str(root), "show", f"{code_commit}:{name}"]
+            ["git", "-C", str(root), "show", f"{code_commit}:{prefix}{name}"]
         )
     return result
 
