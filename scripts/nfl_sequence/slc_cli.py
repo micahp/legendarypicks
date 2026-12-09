@@ -17,6 +17,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parents[1]))  # matchup_inputs imports the `scripts` package
 
 from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, get_model, PARTICIPATION_FIELD_ASSET
 import simulate_portable_pack
@@ -380,6 +381,8 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
     errors, forwarded, artifacts = [], [], {}
     name = "v2_frozen" if spec["family"] == "v2" else spec["family"]
     tokens = (family_models or {}).get(model_id, (family_models or {}).get(name, []))
+    # Model-owned code (season layers, history loader) runs from the model folder, not the commit top.
+    engine = None if source_root is None else source_root / spec.get("source_subdir", "")
     pins = pins or {}
     payload = json.loads(snapshot.read_text())
     snap = payload.get("pregame_snapshot", payload)
@@ -395,7 +398,7 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                     continue
                 if source_root is None:
                     raise ValueError("STATIC_ASSET_REQUIRES_PINNED_SOURCE")
-                path = source_root / static["path"]
+                path = engine / static["path"]
                 if _file_sha256(path) != static["sha256"]:
                     raise ValueError("REGISTERED_STATIC_ASSET_HASH_MISMATCH: " + static["id"])
                 artifacts[flag] = {"path": str(path), "sha256": static["sha256"],
@@ -422,7 +425,7 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                     else:
                         raise ValueError("SCORE_SOURCE_NOT_RESOLVED")
                     continue
-                release = _score_release(artifact_dirs, snapshot, source_root, database,
+                release = _score_release(artifact_dirs, snapshot, engine, database,
                                          cache=score_cache, allow_revised=allow_revised_scores)
                 if release is None:
                     raise ValueError("NO_USABLE_SCORE_RELEASE")
@@ -499,12 +502,12 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                         if candidate:
                             value = str(candidate)
                     if not value and flag == "--slc-materialized-history" and history_cache is not None:
-                        value = str(_history_artifact(source_root, database, history_cache))
+                        value = str(_history_artifact(engine, database, history_cache))
                         # Generated from the exact target DB and pinned classifier,
                         # not a relocation of an earlier materialization.
                         expected = None
                     if not value and flag == "--season-score-file":
-                        release = _score_release(artifact_dirs, snapshot, source_root, database)
+                        release = _score_release(artifact_dirs, snapshot, engine, database)
                         if release:
                             value, score_evidence = str(release[0]), release[1]
                             expected = score_evidence["season_score_file_sha256"]

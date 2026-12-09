@@ -263,18 +263,20 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evi
                 or score_evidence.get("score_source_scope") not in ("cutoff_available", "retrospective_score_revision")):
             raise ModelPackError("SCORE_SOURCE_EVIDENCE_MISMATCH")
     forwarded_args = _default_frame_cache_args(model_spec, forwarded_args)
-    root = Path(engine_root).resolve()
+    top = Path(engine_root).resolve()
+    source_subdir = model_spec.get("source_subdir", "")
+    root = top / source_subdir if source_subdir else top
     if not (root / "scripts" / "nfl_sequence" / "simulate_pregame_batch.py").exists():
         raise ModelPackError("ENGINE_SIMULATOR_ENTRYPOINT_MISSING")
-    if not _clean(root):
+    if not _clean(top):
         raise ModelPackError("DIRTY_MODEL_CODE: commit or stash tracked changes before compilation")
-    commit = _commit(root)
+    commit = _commit(top)
     if commit != model_spec["code_commit"]:
         raise ModelPackError("MODEL_REGISTRY_CODE_COMMIT_MISMATCH")
     lock_path = Path(str(pack_path) + ".sha256")
     if Path(pack_path).exists() or lock_path.exists():
         raise FileExistsError(f"immutable pack or lock already exists: {pack_path}")
-    engine_files = collect_engine_files(root, commit)
+    engine_files = collect_engine_files(top, commit, source_subdir=source_subdir)
     sys.path.insert(0, str(root / "scripts" / "nfl_sequence"))
     sys.path.insert(1, str(root / "backend"))
     batch = importlib.import_module("simulate_pregame_batch")
