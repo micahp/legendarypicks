@@ -81,7 +81,9 @@ def main():
                 continue
             kickoff = utc(game['date'])
             minutes = (kickoff - now).total_seconds() / 60
-            if not (90 <= minutes <= 7 * 24 * 60 if args.slate else 85 <= minutes <= 92):
+            # Capture before the T-90 cutoff. The pregame window is 15 minutes wide, so a run every 15 minutes always lands in it.
+            low, high = (90, 7 * 24 * 60) if args.slate else (90, 105)
+            if not low <= minutes <= high:
                 continue
             if age is None or not 0 <= float(age) <= 900:
                 raise ValueError('SCOREBOARD_STALE:' + str(age))
