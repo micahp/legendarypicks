@@ -36,6 +36,8 @@ export default function PlayerPage() {
   const [tab, setTab] = useState<PlayerTab>('overview')
   const [news, setNews] = useState<{ articles: Array<{ id: number; headline: string; description: string; published: string; link: string; images: Array<{ url: string; caption: string | null }> }> } | null>(null)
   const [newsLoading, setNewsLoading] = useState(false)
+  const [fantasyFormat, setFantasyFormat] = useState<'ppr' | 'half_ppr' | 'standard'>('ppr')
+  const [fantasyProjection, setFantasyProjection] = useState<any>(null)
 
   useEffect(() => {
     if (!id) return
@@ -62,6 +64,18 @@ export default function PlayerPage() {
       .catch(() => { if (alive) setState('error') })
     return () => { alive = false }
   }, [id, queryLeague, querySeason, retryTick])
+
+  useEffect(() => {
+    if (!id || p?.league !== 'nfl') { setFantasyProjection(null); return }
+    let alive = true
+    setFantasyProjection(null)
+    const query = new URLSearchParams({ format: fantasyFormat })
+    fetch(`/api/nfl/fantasy-projections/player/${id}?${query}`, { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(value => { if (alive) setFantasyProjection(value) })
+      .catch(() => { if (alive) setFantasyProjection(null) })
+    return () => { alive = false }
+  }, [id, p?.league, fantasyFormat])
 
   // The standalone player profile is a general sports surface, so its News
   // tab keeps ESPN's athlete-tagged reporting. Fantasy analysis belongs only
@@ -260,6 +274,53 @@ export default function PlayerPage() {
                   )})}
                 </tbody>
               </table>
+            </div>
+          </section>
+        )}
+
+        {show('overview') && isNfl && (
+          <section>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">Weekly fantasy projection</h2>
+                <p className="mt-1 text-xs text-zinc-500">Opportunity V1 · pregame estimate</p>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-zinc-400">
+                Scoring
+                <select value={fantasyFormat} onChange={event => setFantasyFormat(event.target.value as typeof fantasyFormat)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-zinc-100">
+                  <option value="ppr">PPR</option><option value="half_ppr">Half PPR</option><option value="standard">Standard</option>
+                </select>
+              </label>
+            </div>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+              {fantasyProjection?.projected_fantasy_points != null ? (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="text-lg font-bold text-zinc-100">
+                      Week {fantasyProjection.week} · {fantasyProjection.team} vs {fantasyProjection.opponent}
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-500">
+                      {fantasyProjection.position} rank #{fantasyProjection.position_rank ?? '—'}
+                      {fantasyProjection.fantasy_tier ? ` · ${fantasyProjection.fantasy_tier}` : ''}
+                      {fantasyProjection.availability !== 'available' ? ` · ${fantasyProjection.availability}` : ''}
+                      {fantasyProjection.locked ? ' · Locked pregame forecast' : ''}
+                      {fantasyProjection.stale ? ' · Stale forecast' : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-zinc-400">
+                      {Object.entries(fantasyProjection.projected_stats || {}).map(([key, value]) => `${key.replace(/_/g, ' ')} ${typeof value === 'number' ? value.toFixed(1) : '—'}`).join(' · ')}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono text-3xl font-bold tabular-nums text-emerald-300">
+                      {fantasyProjection.projected_fantasy_points.toFixed(1)}
+                    </div>
+                    <div className="text-xs uppercase tracking-wider text-zinc-500">fantasy points</div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-zinc-500">{fantasyProjection?.reason || 'Weekly fantasy projection is unavailable.'}</p>
+              )}
             </div>
           </section>
         )}

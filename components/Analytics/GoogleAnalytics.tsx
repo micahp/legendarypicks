@@ -49,9 +49,10 @@ export default function GoogleAnalytics({ trackingId }: Props) {
               cookie_domain: 'auto',
               cookie_expires: 63072000
             });
+            var bracket = window.location.pathname === '/brackets' || window.location.pathname === '/brackets/';
             gtag('event', 'page_view', {
-              page_path: window.location.pathname + window.location.search,
-              page_location: window.location.href,
+              page_path: bracket ? '/brackets' : window.location.pathname + window.location.search,
+              page_location: bracket ? window.location.origin + '/brackets' : window.location.href,
               page_title: document.title
             });
           `,

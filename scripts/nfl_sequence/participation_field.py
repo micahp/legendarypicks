@@ -18,6 +18,7 @@ files. It holds no 2026 data: the 2026 transitions and hazards are priors, as th
 are the ones in lineup_fit.py and export_field.py; test_participation_field.py checks the table loads and steps.
 """
 import hashlib
+import itertools
 import json
 import math
 import sys
@@ -146,6 +147,20 @@ def starter_of(identities):
                        for gsis, ident in identities.items() if 'QB' in ident['roles']])
 
 
+def roster_can_fill(group, identities, starter):
+    """True when the roster can field the grouping: for every set of classes, at least as many players, the starter
+    excluded, have a role in the set as the grouping needs from it (Hall's condition). This checks the roster, not who is
+    on the field now; advance still substitutes, and records any shortfall it cannot repair."""
+    target = group_counts(group)
+    roles = [ident['roles'] for gsis, ident in identities.items() if gsis != starter]
+    for size in range(1, len(LINEUP_CLASSES) + 1):
+        for subset in itertools.combinations(LINEUP_CLASSES, size):
+            need = sum(target[cls] for cls in subset)
+            if sum(1 for role in roles if any(cls in role for cls in subset)) < need:
+                return False
+    return True
+
+
 class Field:
     """The exported transition table. Every snap's outcome is counted in `status`, so a zero is printed, not hidden."""
 
@@ -185,6 +200,11 @@ class Field:
         # multiplier on the player's on-field rate.
         self.group_tilt = TeamKeyed()
         self.player_weight = TeamKeyed(team_at=0)
+        # Research flag (off by default): the bench draw uses the player's current-season share of team snaps (entry_share,
+        # set per game by snap_update.apply) when he has an earlier active game; otherwise the table rate. Leave hazards
+        # still use rate().
+        self.entry_current = False
+        self.entry_share = TeamKeyed(team_at=0)
         # A player's leave hazard scaled by ((1 - his rate) / (1 - his class's on-field mean rate)) ** leave_power, so a
         # regular leaves less often than a backup. 0 (no scaling) unless the table sets it.
         self.leave_power = float(data.get('leave_power', 0.0))
@@ -257,14 +277,18 @@ class Field:
         same_down = [c for c in self.marginal_by_cell if c.startswith(f'{down}|') and plays(c) >= MIN_CELL_PLAYS]
         return max(same_down, key=lambda c: (plays(c), c)) if same_down else None
 
-    def draw_group(self, team, prev, cell, draw, call=None):
+    def draw_group(self, team, prev, cell, draw, call=None, can_fill=None):
         """The grouping for one snap, from the transition out of the previous snap's grouping (START on a game's first),
-        given the call when the table conditions on it."""
+        given the call when the table conditions on it. `can_fill(group)`, when given, keeps only the groupings the
+        available roster can field; none left is counted and returns None."""
         probs = self.group_probs(team, cell, prev, call)
         if not probs:
             self.status['no_league_cell'] += 1
             return None
-        groups = sorted(probs)
+        groups = sorted(group for group in probs if can_fill is None or can_fill(group))
+        if not groups:
+            self.status['no_fillable_group'] += 1
+            return None
         return draw.choices(groups, weights=[probs[group] for group in groups], k=1)[0]
 
     def leave_prob(self, kind, cls, stint):
@@ -300,7 +324,7 @@ class Field:
             return None, {'status': 'unsupported_grouping', 'group': group}
         identities = offense_identities(roster)
         starter = starter_of(identities)  # the passer is never in the lineup; a second QB is drawn from the other QBs
-        eligible = {gsis: sorted(cls for cls in ident['roles'] if not (cls == 'QB' and gsis == starter))
+        eligible = {gsis: sorted(cls for cls in ident['roles'] if gsis != starter)
                     for gsis, ident in identities.items()}
         ranks = {gsis: ident['pos_rank'] for gsis, ident in identities.items()}
         slots = dict(slots or {})
@@ -357,19 +381,66 @@ class Field:
                     entrants.append(player['gsis_id'])
                 if len(picked) < need:
                     short[cls] = need - len(picked)
+        # A sampled exit is a proposal, not an obligatory vacancy. Keep the
+        # ordinary weighted transition unchanged whenever it fills every slot.
+        # Otherwise augment its partial assignment using the eligible roster,
+        # including proposed leavers whose rotation must be vetoed. This also
+        # permits a hybrid to move to another eligible class when necessary.
+        vetoed = []
+        repaired = False
+        if short:
+            units = [(cls, i) for cls in LINEUP_CLASSES for i in range(target[cls])]
+            assigned = {}
+            for cls in LINEUP_CLASSES:
+                for i, pid in enumerate(sorted(p for p in kept if kept_slot[p] == cls)):
+                    assigned[(cls, i)] = pid
+            def augment(unit, seen):
+                cls = unit[0]
+                occupied = {pid: slot for slot, pid in assigned.items()}
+                candidates = sorted(
+                    (pid for pid, roles in eligible.items() if cls in roles and pid != starter),
+                    key=lambda pid: (pid in occupied, slot_of(pid) != cls,
+                                     pid not in removed, ranks[pid], pid))
+                for pid in candidates:
+                    if pid in seen:
+                        continue
+                    seen.add(pid)
+                    previous = occupied.get(pid)
+                    if previous is None or augment(previous, seen):
+                        assigned[unit] = pid
+                        return True
+                return False
+            if all(augment(unit, set()) for unit in units if unit not in assigned):
+                final = set(assigned.values())
+                vetoed = sorted(removed & final)
+                kept = {pid: lineup.get(pid, 0) for pid in sorted(final)}
+                kept_slot = {pid: unit[0] for unit, pid in assigned.items()}
+                leavers = leavers - final
+                count_removed = [pid for pid in count_removed if pid not in final]
+                entrants = sorted(final - set(lineup))
+                short = {}
+                repaired = True
         nxt = {pid: (lineup[pid] + 1 if pid in lineup else 1) for pid in kept}
         status = 'short' if short else 'ok'
         self.status[status] += 1
         return nxt, {'status': status, 'group': group, 'leavers': sorted(leavers),
                      'count_removed': count_removed, 'entrants': sorted(entrants), 'short': short,
-                     'slots': dict(sorted(kept_slot.items()))}
+                     'slots': dict(sorted(kept_slot.items())),
+                     **({'feasibility_repair': True, 'rotation_vetoed': vetoed} if repaired else {})}
+
+    def entry_weight(self, pid, team, group, pos):
+        """The bench-draw weight. With entry_current on and an earlier active game this season, the player's current-season
+        share of team snaps (cutoff-safe, from snap_update); otherwise the table rate (historical fallback)."""
+        if getattr(self, 'entry_current', False) and (team, pid) in self.entry_share:
+            return self.entry_share[(team, pid)]
+        return self.rate(pid, team, group, pos)
 
     def _weighted(self, pool, k, team, group, draw, cls):
-        """k distinct players, each drawn in proportion to his on-field rate at class `cls` for this team and grouping."""
+        """k distinct players, each drawn in proportion to his entry weight at class `cls` for this team and grouping."""
         pool = list(pool)
         out = []
         for _ in range(min(k, len(pool))):
-            weights = [max(self.rate(p['gsis_id'], team, group, cls), FLOOR) for p in pool]
+            weights = [max(self.entry_weight(p['gsis_id'], team, group, cls), FLOOR) for p in pool]
             pick = draw.choices(pool, weights=weights, k=1)[0]
             out.append(pick)
             pool = [p for p in pool if p is not pick]

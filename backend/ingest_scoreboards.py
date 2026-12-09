@@ -503,6 +503,12 @@ def run_schedule(leagues, dates, dry_run=False, verbose=True):
 # read here: a few never-read days per run, each asked once. A failed day is not stored,
 # so the next run asks for it again. Serving reads the store and never asks ESPN.
 NCAAF_SCHEDULE_DAYS_PER_RUN = 8
+# ESPN fills in teams and games after a future day is first read: bowl and title-game
+# opponents are set in December. A stored future day is read again once it is this old.
+NCAAF_FUTURE_REFRESH = dt.timedelta(hours=6)
+# Days further out than NCAAF_NEAR_DAYS change rarely, so they are read once a week.
+NCAAF_NEAR_DAYS = 7
+NCAAF_FAR_REFRESH = dt.timedelta(days=7)
 
 
 def ncaaf_calendar_days(today=None):
@@ -541,15 +547,46 @@ def ncaaf_calendar_days(today=None):
     return days
 
 
+def ncaaf_future_refresh_due(days, today):
+    """Stored NCAAF days after `today` whose read is older than their refresh age.
+
+    Days within NCAAF_NEAR_DAYS are due after NCAAF_FUTURE_REFRESH, later days after
+    NCAAF_FAR_REFRESH. Nearest day first. A day with no games is included, because a
+    bowl or playoff game can be added to it later.
+    """
+    con = scoreboard_store._db()
+    try:
+        fetched = {row[0]: row[1] for row in con.execute(
+            "SELECT game_date, fetched_at FROM scoreboard_refresh WHERE league='ncaaf'")}
+    finally:
+        con.close()
+    now = dt.datetime.now(dt.timezone.utc)
+    due = []
+    for day in days:
+        if day <= today.isoformat() or day not in fetched:
+            continue
+        moment = dt.datetime.fromisoformat(fetched[day])
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=dt.timezone.utc)
+        ahead = (dt.date.fromisoformat(day) - today).days
+        age_limit = NCAAF_FUTURE_REFRESH if ahead <= NCAAF_NEAR_DAYS else NCAAF_FAR_REFRESH
+        if now - moment >= age_limit:
+            due.append(day)
+    return due
+
+
 def backfill_ncaaf_schedule(today=None, limit=NCAAF_SCHEDULE_DAYS_PER_RUN, verbose=True):
-    """Read up to `limit` never-read NCAAF calendar days into the store.
+    """Read up to `limit` NCAAF calendar days into the store: never-read days first,
+    then stored future days that are due for a refresh.
 
     Returns the (day, error) pairs that failed. A day with no games is stored as
-    read, so it is not asked again by this step.
+    read, so it is only asked again when it is due for a refresh.
     """
-    unread = [day for day in ncaaf_calendar_days(today)
-              if scoreboard_store.read("ncaaf", day) is None]
-    batch = unread[:limit]
+    today = today or dt.date.today()
+    days = ncaaf_calendar_days(today)
+    unread = [day for day in days if scoreboard_store.read("ncaaf", day) is None]
+    due = [day for day in ncaaf_future_refresh_due(days, today) if day not in unread]
+    batch = (unread + due)[:limit]
     failures = []
     for day in batch:
         try:
@@ -562,7 +599,8 @@ def backfill_ncaaf_schedule(today=None, limit=NCAAF_SCHEDULE_DAYS_PER_RUN, verbo
         if verbose:
             print(f"  ok   ncaaf {day}  games={len(games)}")
     print(f"[scoreboards] ncaaf calendar: {len(batch)} read, "
-          f"{len(unread) - len(batch)} still unread, {len(failures)} failed")
+          f"{max(0, len(unread) - len(batch))} still unread, {len(failures)} failed, "
+          f"{len(due)} future days due for refresh")
     return failures
 
 

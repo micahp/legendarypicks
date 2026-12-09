@@ -92,6 +92,8 @@ The seed-level differences were within simulation noise. This result evaluates p
 
 ## Player projections
 
+**Opportunity fantasy V1** is a frozen, independent opportunity-based projection model, integrated on the fantasy research branch and not deployed. Week 13 forecasts are persisted and served by the NFL projections API, regular-season rankings surface and player pages. See [its model card](nfl/opportunity-fantasy-v1.md).
+
 The live player route is `GET /api/projections/player/{id}` (`backend/routers/players/projections.py`), backed
 by `backend/analytics/projections.py`. It is Marcel-lite, not a fitted model. `project_stat` returns a
 recency-weighted mean (0.5 over the last five games, 0.3 over the last ten, 0.2 over the season) plus

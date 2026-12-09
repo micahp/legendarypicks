@@ -1,0 +1,86 @@
+{
+ "game": "2026_13_KC_LA",
+ "matchup": "Kansas City at Los Angeles Rams",
+ "models": {
+  "v1": {
+   "commit": "6895c2e309e9a0de1339fe9829a0bcb21cba9355",
+   "status": "complete",
+   "valid_games": 100,
+   "chunks": [
+    300001,
+    300026,
+    300051,
+    300076
+   ],
+   "hashes_verified": true,
+   "missing_chunks": [],
+   "mean_kc_points": 29.02,
+   "mean_la_points": 27.57
+  },
+  "v1.5": {
+   "commit": "77162c0172b56a9d9ffcc34ae85911fb5aa6b3d4",
+   "status": "complete",
+   "valid_games": 100,
+   "chunks": [
+    300001,
+    300026,
+    300051,
+    300076
+   ],
+   "hashes_verified": true,
+   "missing_chunks": [],
+   "mean_kc_points": 28.76,
+   "mean_la_points": 26.28
+  },
+  "v1.6": {
+   "commit": "53dadab0db16af5185fa8f5bdd6213539c783cc4",
+   "status": "complete",
+   "valid_games": 100,
+   "chunks": [
+    300001,
+    300026,
+    300051,
+    300076
+   ],
+   "hashes_verified": true,
+   "missing_chunks": [],
+   "mean_kc_points": 28.98,
+   "mean_la_points": 27.67
+  },
+  "v1.7": {
+   "commit": "54329ad8641f98393b38aa94e3cb746dba854ecb",
+   "run": "v1.7-run2 corrected gate (gate commit a1819eab7)",
+   "status": "complete",
+   "valid_games": 100,
+   "chunks": [
+    300001,
+    300026,
+    300051,
+    300076
+   ],
+   "hashes_verified": true,
+   "missing_chunks": [],
+   "mean_kc_points": 29.24,
+   "mean_la_points": 28.4,
+   "total_points_abs_error_mean": 31.14,
+   "manifest": "manifests/v1.7-run2.json",
+   "archive": "fast host /root/runs/archives/tnf-kc-la-injury-repaired-v1.7-run2-2026-12-05.tar.gz (21 files, sha256 verified)"
+  },
+  "v2_frozen": {
+   "commit": "fa8c2ff9d531941616142ae6072119961500d381",
+   "status": "complete",
+   "valid_games": 100,
+   "chunks": [
+    300001,
+    300026,
+    300051,
+    300076
+   ],
+   "hashes_verified": true,
+   "missing_chunks": [],
+   "mean_kc_points": 28.0,
+   "mean_la_points": 26.66
+  }
+ },
+ "updated_at_utc": "2026-12-05T21:47:00Z"
+}

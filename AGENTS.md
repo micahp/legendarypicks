@@ -1,5 +1,20 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## CURRENT FOOTBALL EVALUATION PRIORITY — 2026-11-30
+
+Maintain three independent reports: game winner prediction, player prop prediction, and video game completeness. The latter is the current engineering priority: build coherent Madden-style gameplay and improve prediction through underlying mechanisms, not forced outcomes or Brier-directed tuning. Read the [Gridiron roadmap and ten-dimension completeness rubric](https://github.com/micahp/gridiron-physics/blob/92b94aa1ef9c7a1a8086ff52dc68db93f2e5aa47/ROADMAP.md#current-evaluation-and-delivery-decision--2026-11-30) and [LP benchmark/scoring protocol](https://github.com/micahp/legendarypicks/blob/4012b2c2ca79335adc289da774340510d3234146/docs/research/V1-COMPLETE-DESIGN.md#three-category-evaluation-and-historical-benchmark--2026-11-30). Madden 64 is the immediate reference; Madden 2005/06 is later research. Historical emulator benchmarking is parallel and must not block focused repairs. Do not interpret a small retrospective slate as forecast superiority, or component success as integration. Preserve existing launch, legal, causal, accounting, cutoff and promotion gates. No new model variant, acceleration mechanism, large batch or production repin is authorized by this decision.
+
+## CANONICAL PYTHON RUNTIME — 2026-11-30 (supersedes Python 3.8)
+
+- Active development, backend, ingestion, grading, simulation and CI target CPython 3.12; see [runtime policy](docs/PYTHON-RUNTIME.md) and the repository `.python-version`.
+- Exact patch 3.12.13 (`.python-version`) and the pins in `backend/requirements-runtime.lock`: NumPy 2.4.4, SciPy 1.17.1, pandas 3.1.1, PyArrow 26.0.1, scikit-learn 1.8.0. nfl-data-py stays at 0.3.2 because 0.3.3 needs pandas below 2.0.
+- Every simulation and pack entrypoint calls `runtime_provenance.enforce()` before any work. Do not bypass it or set `PYTHONPATH` or `PYTHONHOME`.
+- Managed hosts use centrally provisioned `lp-python`; CI and containers use their provisioned 3.12 interpreter. No branch-specific or model-specific active environments, system Python, user-site installs or opportunistic pip installs. Only authorized central provisioning from the reviewed lock may install packages. Missing dependencies block execution, not justify code backports.
+- The existing 3.8 environment is a migration source, not the active target. Do not deploy, change live services, remove old environments or start fast-host runs without the applicable approval. Preserve historical frozen ABI/dependency pins; use a separately identified historical environment only for reproducing frozen evidence.
+- Before batch execution, verify interpreter/dependencies, input preflight and a bounded validated smoke. Host cutover is pending until the migration gates pass.
+
+
+
 These are the rules, short. Each comes from a real incident; the incident, the measurements and
 the examples are in [docs/AGENTS-REFERENCE.md](docs/AGENTS-REFERENCE.md) (the full previous text,
 section numbers unchanged). Read the matching section there when a rule touches your task.
@@ -17,6 +32,14 @@ gap remains until you have measured it.
 - Scoreboard IDs and SLC IDs differ: resolve NFL scoreboard IDs against `nfl_schedule.espn` or the exact stored `game_id`, verify teams/date, and use the unique `nfl_schedule.game_id` in SLC. Use canonical team-code helpers.
 - A scoreboard response identifies a game; it is not a cutoff-valid modeling snapshot. Follow the selected model branch's existing snapshot builder, cutoff, input provenance and roster/news preflight. The current matchup builder enforces T−90 minutes; do not substitute kickoff or the wall clock for that cutoff. After kickoff, only a demonstrably frozen pre-kickoff artifact or honestly labeled replay/backtest is eligible; never call a newly captured post-kickoff input prospective.
 - If LP cannot resolve the requested fact, inspect the endpoint, source/age headers, configured DB and existing captures. Only then use a specific external source when necessary (e.g. missing official injury evidence); record the reason and provenance. Do not replace LP with broad search or bypass a failed cutoff/identity gate. No service restart, production write or ingest on implied authority.
+
+## NON-NEGOTIABLE SIMULATION LAUNCH GATE — 2026-11-27
+
+Snapshot construction is not model readiness. Before any large simulation, require the selected pinned engine's actual input/dependency preflight, verified cutoff evidence for forecasts, and a fully validated one-seed smoke game for each matchup/model. Do not start any full batch until its required smoke stage passes. Use the maintained runner, stop on invalid results, report attempted versus valid seeds and the failure, preserve rejected artifacts, and never silently replace seeds, loosen validity or relabel evidence. A completed legal research game is not a verified forecast. No new large run on an unreviewed external launcher. See [batch acceptance procedure](docs/API-AGENT-GUIDE.md#mandatory-model-readiness-and-batch-launch) and [SLC execution contract](docs/architecture/SLC.md#batch-acceptance-boundary). No fast-host run without owner approval.
+
+## DOCUMENTATION FRAMEWORK — Diátaxis (Diataxis)
+
+Legendary Picks uses [Diátaxis](https://diataxis.fr/) as its documentation framework, adapted for software engineering and research. Before creating, reorganizing, or consolidating documentation, read [docs/DOCUMENTATION-PHILOSOPHY.md](docs/DOCUMENTATION-PHILOSOPHY.md). Preserve canonical definitions, decision rationale, experimental evidence and historical provenance; do not reorganize merely to match a folder taxonomy.
 
 ## CANONICAL MODEL DOCUMENTATION — 2026-11-26
 
@@ -155,6 +178,7 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
     target filesystem; use `du -sh` on relevant directories and estimate peak temporary plus retained
     storage (including simultaneous archive/extracted copies). Reuse existing verified artifacts and
     shared caches instead of duplicating them. Check available space during large jobs and after.
+  - Follow the proposed [simulation artifact retention policy](docs/specifications/SIMULATION-ARTIFACT-RETENTION.md) for the 100-full-record cap, compact all-seed evidence, storage budgets and verified migration. No deletion of required evidence or other agents' work without approval.
   - Budget and cap output growth, especially per-seed traces, logs, repeated snapshots and replay
     files. Retain the smallest reproducible evidence and manifests needed; compress or stream where
     appropriate. Do not create multi-GB copies or caches unnecessarily.

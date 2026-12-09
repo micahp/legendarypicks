@@ -25,6 +25,8 @@ a projection. Every run appends rows under a new run_id; grading picks the last 
 (grade_nfl_player_projections.py), so reruns on Friday and Sunday refine and never overwrite.
 
 Usage: LP_DB_PATH=... python3 nfl_player_projections_job.py --season 2026 --week 6 [--dry-run]
+       LP_DB_PATH=... python3 nfl_player_projections_job.py --season 2026 --week 13 \
+         --opportunity-slate /path/to/frozen-opportunity-slate.json
 """
 import argparse
 import contextlib
@@ -34,6 +36,7 @@ import os
 import sqlite3
 import sys
 import zlib
+from pathlib import Path
 
 import canonical_line
 import nfl_player_projection_v2 as eng
@@ -351,10 +354,19 @@ def main(argv=None):
     ap.add_argument("--fit-p-plays", action="store_true", help="print the fitted P(plays | designation); no writes")
     ap.add_argument("--fit-calibration", action="store_true",
                     help="also refit the forward Platt maps for the season and store them (model v2-platt)")
+    opportunity = ap.add_mutually_exclusive_group()
+    opportunity.add_argument("--opportunity-slate",
+                             help="also append Opportunity Fantasy V1 rankings from a verified frozen slate input")
+    opportunity.add_argument("--opportunity-sources",
+                             help="refresh Opportunity V1 input from this captured ESPN/depth/schedule source directory")
+    ap.add_argument("--opportunity-input-dir",
+                    help="immutable directory for newly frozen Opportunity V1 inputs; required with --opportunity-sources")
     a = ap.parse_args(argv)
     path = os.environ.get("LP_DB_PATH")
     if not path:
         raise SystemExit("LP_DB_PATH is required")
+    if bool(a.opportunity_sources) != bool(a.opportunity_input_dir):
+        ap.error("--opportunity-sources and --opportunity-input-dir must be used together")
     con = sqlite3.connect(path, timeout=30)
     if a.fit_p_plays:
         for label, seasons, pos in (("2024+2025 skill", (2024, 2025), SKILL_POSITIONS),
@@ -394,15 +406,49 @@ def main(argv=None):
         print("forward Platt: no map for week %d; no forward rows" % week)
     else:
         print("forward Platt: %d player-stat rows with a posted line" % len(fwd))
+    opportunity_slate = a.opportunity_slate
+    if a.opportunity_sources:
+        import build_nfl_opportunity_slate
+        import hashlib
+        frozen = build_nfl_opportunity_slate.build(path, a.opportunity_sources, a.season, week)
+        payload = json.dumps(frozen, sort_keys=True, indent=2, allow_nan=False).encode("utf-8") + b"\n"
+        input_hash = hashlib.sha256(payload).hexdigest()
+        target_dir = Path(a.opportunity_input_dir)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        target = target_dir / ("opportunity-slate-%d-w%02d-%s.json" % (a.season, week, input_hash[:12]))
+        if target.exists():
+            if target.read_bytes() != payload:
+                raise ValueError("existing Opportunity V1 input hash path has different contents")
+        else:
+            with target.open("xb") as f:
+                f.write(payload)
+        opportunity_slate = str(target)
+    if opportunity_slate:
+        with open(opportunity_slate, encoding="utf-8") as handle:
+            frozen_identity = json.load(handle)
+        if (frozen_identity["season"], frozen_identity["week"]) != (a.season, week):
+            raise ValueError("Opportunity slate does not match the V2 projection run week")
     if a.dry_run:
         for e in entries[:5]:
             print(e["game_id"], e["player_id"], e["pos"], {k: round(v[0], 2) for k, v in e["scenarios"]["base"].items()})
+        if opportunity_slate:
+            import nfl_fantasy_projection_job
+            result = nfl_fantasy_projection_job.run(path, opportunity_slate, dry_run=True)
+            if (result["season"], result["week"]) != (a.season, week):
+                raise ValueError("Opportunity slate does not match the V2 projection run week")
+            print("Opportunity V1 dry-run: %d rows" % result["rows"])
         return
     as_of = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
     run_id, n = write_week(con, a.season, week, entries, as_of, {"sims": a.sims, "p_plays_questionable": P_PLAYS_QUESTIONABLE,
                                                                  "constants": eng.DEFAULTS, "dist": eng.DIST})
     print("wrote %d rows under %s" % (n, run_id))
     print("wrote %d forward Platt rows under %s" % (write_forward(con, run_id, a.season, week, fwd, as_of), run_id))
+    if opportunity_slate:
+        import nfl_fantasy_projection_job
+        result = nfl_fantasy_projection_job.run(path, opportunity_slate, dry_run=False)
+        if (result["season"], result["week"]) != (a.season, week):
+            raise ValueError("Opportunity slate does not match the V2 projection run week")
+        print("wrote %d Opportunity V1 rows under %s" % (result["rows"], result["run_id"]))
 
 
 if __name__ == "__main__":

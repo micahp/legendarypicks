@@ -151,7 +151,11 @@ function groupProps(props: BoardProp[]): BoardRow[] {
         key,
         playerId: prop.player_id,
         player: prop.player_name,
-        team: prop.player_team || '',
+        // UFC has no team. The promotion is the organization, and the opponent is a
+        // property of a fight, so the stored value is never shown for a fighter.
+        // UFC has no team. The promotion is the organization, and the opponent is a
+        // property of a fight, so the stored value is never shown for a fighter.
+        team: prop.league === 'ufc' ? '' : prop.player_team || '',
         league: prop.league,
         market,
         home,

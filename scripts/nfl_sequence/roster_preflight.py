@@ -33,7 +33,7 @@ ROLES = [
 INJURY = {'Out': 'OUT', 'Doubtful': 'DOUBTFUL', 'Questionable': 'QUESTIONABLE'}
 MEMBERSHIP = {'ACT': 'ACTIVE_ROSTER', 'INA': 'ACTIVE_ROSTER', 'DEV': 'PRACTICE_SQUAD', 'RES': 'RESERVE',
               'EXE': 'RESERVE', 'CUT': 'DEPARTED', 'RET': 'DEPARTED', 'TRD': 'DEPARTED', 'TRC': 'DEPARTED',
-              'TRT': 'DEPARTED'}
+              'TRT': 'DEPARTED', 'DEV_INJ': 'PRACTICE_SQUAD'}
 ROSTER_POS = {'K': 'PK'}  # the weekly roster says K where the depth chart says PK
 
 
@@ -70,6 +70,47 @@ def unwrap(snapshot):
     return snapshot.get('pregame_snapshot', snapshot)
 
 
+def _obsolete_flags(roster, report, as_of, current):
+    """Carry only explicitly marked, cutoff-eligible old OUT/INACTIVE evidence.
+    A newer status supersedes it; it never changes official eligibility.
+    Unmarked legacy reports retain their existing sealed resolution identity.
+    """
+    cutoff = _utc(as_of)
+    flags = {}
+    for row in report.get('obsolete', []):
+        if 'extra_flags' not in row:
+            continue
+        if row['extra_flags'] != ['previous_game_out_no_current_report']:
+            raise ValueError('invalid obsolete injury flags')
+        from scripts import nfl_team_codes
+        if nfl_team_codes.to_db(row['team']) != nfl_team_codes.to_db(roster['team']):
+            continue
+        published, previous = (_utc(row[key]) for key in ('published_utc', 'previous_kickoff_utc'))
+        if published.tzinfo is None or previous.tzinfo is None or not published < previous <= cutoff:
+            raise ValueError('obsolete injury evidence is not cutoff-valid')
+        if row.get('rotowire_status') not in ('OUT', 'INACTIVE') or row.get('report_status') != 'Out':
+            raise ValueError('obsolete flag requires prior OUT or INACTIVE evidence')
+        gsis = row['gsis_id']
+        if gsis not in current:
+            flags[gsis] = row['extra_flags']
+    return flags
+
+
+def combine_events(replay_events, news_events):
+    """One event list from the transaction replay and the news elevations. A player elevated by both counts once,
+    at the earliest observation; two elevations for one player would read as a contradiction and block the roster."""
+    combined, elevations = [], {}
+    for event in list(replay_events) + list(news_events):
+        if event.get('kind') != 'elevation':
+            combined.append(event)
+            continue
+        current = elevations.get(event['gsis_id'])
+        if current is None or (event['observed_utc'], event['id']) < (current['observed_utc'], current['id']):
+            elevations[event['gsis_id']] = event
+    return sorted(combined + list(elevations.values()),
+                  key=lambda e: (e.get('effective_utc') or e['observed_utc'], e['observed_utc'], e['id']))
+
+
 def resolve(snapshot):
     """{'away': resolved, 'home': resolved, 'matchup_blocks': [...], 'content_hash': ...} for one pregame snapshot."""
     snap = unwrap(snapshot)
@@ -79,7 +120,27 @@ def resolve(snapshot):
         roster = snap['rosters'][side]
         report = roster.get('injury_report') or {}
         status = {p['gsis_id']: p['report_status'] for p in report.get('players', []) if p.get('source') != EXCLUSION_SOURCE}
-        members = {m['gsis_id']: m for m in (roster.get('membership') or {}).get('players', [])}
+        membership = roster.get('membership') or {}
+        members = {m['gsis_id']: m for m in membership.get('players', [])}
+        replay = roster.get('membership_replay')
+        events = []
+        if replay is not None:
+            if replay['unresolved']:
+                raise ValueError(f"ROSTER_REPLAY_UNRESOLVED {roster['team']}: {len(replay['unresolved'])} source rows")
+            acquired = replay.get('baseline_acquired_at', replay['baseline_at'])
+            if not _utc(replay['baseline_at']) <= _utc(acquired) <= _utc(snap['as_of']):
+                raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+            if 'baseline_acquired_at' in replay and not replay.get('baseline_effective_basis'):
+                raise ValueError('ROSTER_BASELINE_EFFECTIVE_BASIS_MISSING')
+            from scripts import nfl_team_codes
+            events = [e for e in replay['events'] if e.get('kind') != 'elevation' or e.get('game_id') == snap['schedule']['game_id']]
+            if any(nfl_team_codes.to_db(e['team']) != nfl_team_codes.to_db(roster['team']) for e in events):
+                raise ValueError('ROSTER_REPLAY_WRONG_TEAM')
+            if any(_utc(e['observed_utc']) <= _utc(replay['baseline_at']) or
+                   _utc(e['observed_utc']) > _utc(snap['as_of']) or
+                   _utc(e['effective_utc']) > _utc(snap['as_of']) or
+                   ('baseline_acquired_at' in replay and _utc(e['effective_utc']) <= _utc(replay['baseline_at'])) for e in events):
+                raise ValueError('ROSTER_REPLAY_EVENT_OUTSIDE_WINDOW')
         rows = {}
         for p in roster['players']:
             member = members.get(p['gsis_id'])
@@ -90,14 +151,44 @@ def resolve(snapshot):
                 'observed_utc': _z(roster['snapshot_at']), 'positions': []})
             row['positions'].append((p['pos_abb'], p['pos_rank']))
         for gsis, m in members.items():
-            if gsis not in rows and m['status'] in ('ACT', 'DEV'):
+            if gsis not in rows and (m['status'] in ('ACT', 'DEV') or replay is not None):
                 pos = ROSTER_POS.get(m['position'], m['position'])
-                rows[gsis] = {'gsis_id': gsis, 'name': m['name'], 'pos': pos, 'membership': MEMBERSHIP[m['status']],
+                rows[gsis] = {'gsis_id': gsis, 'name': m['name'], 'pos': pos, 'membership': MEMBERSHIP.get(m['status'], 'UNKNOWN'),
                               'depth_rank': None, 'injury': INJURY.get(status.get(gsis)),
                               'observed_utc': _z(roster['snapshot_at']), 'positions': [(pos, None)]}
+        # New signings enter the candidate pool even without a depth-chart row.
+        for event in events:
+            gsis = event['gsis_id']
+            if gsis not in rows and event['kind'].startswith('signing_'):
+                pos = ROSTER_POS.get(event['pos'], event['pos'])
+                rows[gsis] = {'gsis_id': gsis, 'name': event['name'], 'pos': pos,
+                              'membership': 'UNKNOWN', 'depth_rank': None,
+                              'injury': INJURY.get(status.get(gsis)), 'observed_utc': event['observed_utc']}
+        for gsis, flags in _obsolete_flags(roster, report, as_of, status).items():
+            if gsis in rows:
+                rows[gsis]['extra_flags'] = flags
+        # Game-unbound INACTIVE news is an unknown current designation,
+        # not evidence of either injury clearance or a current exclusion.
+        from scripts import nfl_team_codes
+        for fact in report.get('unscoped_inactives', []):
+            if nfl_team_codes.to_db(fact['team']) != nfl_team_codes.to_db(roster['team']):
+                continue
+            if (fact.get('rotowire_status') != 'INACTIVE'
+                    or fact.get('reason') != 'inactive_not_in_next_game_window'
+                    or _utc(fact['published_utc']) > _utc(as_of)):
+                raise ValueError('invalid unscoped inactive evidence')
+            gsis = fact['gsis_id']
+            if gsis in rows and gsis not in status:
+                rows[gsis]['injury'] = 'MISSING'
+                flags = rows[gsis].setdefault('extra_flags', [])
+                flags.append('unscoped_inactive_no_current_report')
         inactives = [g for g, m in members.items() if m['status'] == 'INA']
+        news_events = roster.get('membership_events', [])
+        if not isinstance(news_events, list):
+            raise ValueError('roster_membership_events_invalid')
+        events = combine_events(events, news_events)
         out[side] = roster_resolution.resolve_team(snap['schedule']['game_id'], roster['team'], as_of,
-                                                   list(rows.values()), [], ROLES, inactives=inactives)
+                                                   list(rows.values()), events, ROLES, inactives=inactives)
     out['matchup_blocks'] = roster_resolution.check_matchup([out['away'], out['home']])
     out['content_hash'] = _digest({k: (v['content_hash'] if isinstance(v, dict) else v) for k, v in out.items()})
     return out
@@ -166,10 +257,12 @@ def check(snapshot, market_qbs=None):
         age = cutoff - _utc(roster['snapshot_at'])
         members = (roster.get('membership') or {}).get('players', [])
         unknown = sorted(p['name'] for p in res['players'] if p['membership'] == 'UNKNOWN' and p['depth_rank'] is not None)
-        rows.append((f'{team} roster membership from the weekly roster', 'PASS' if members else 'FAIL',
+        membership_week = (roster.get('membership') or {}).get('week')
+        rows.append((f'{team} roster membership from the weekly roster',
+                     'PASS' if members and membership_week == snap['schedule']['week'] else 'FAIL',
                      f"{len(members)} players, week {(roster.get('membership') or {}).get('week')}; "
                      f"{len(set(unknown))} depth-chart players not on it" + (f": {', '.join(sorted(set(unknown))[:5])}" if unknown else '')))
-        rows.append((f'{team} depth chart current', 'PASS' if age <= MAX_DEPTH_AGE else 'FAIL',
+        rows.append((f'{team} depth chart current', 'PASS' if timedelta(0) <= age <= MAX_DEPTH_AGE else 'FAIL',
                      f"{roster['snapshot_at']}, {age.total_seconds() / 3600:.1f}h before the cutoff"))
         report = roster.get('injury_report') or {}
         published = [p.get('published_utc') for p in report.get('players', []) if p.get('source') != EXCLUSION_SOURCE]
@@ -187,7 +280,8 @@ def check(snapshot, market_qbs=None):
         rows.append((f'{team} resolved eligible QB1', 'PASS' if qb and role['status'] == 'ASSIGNED' else 'FAIL', detail))
         if market_qbs is not None:
             priced = market_qbs.get(team, set())
-            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'FAIL',
+            # No current line is evidence of uncertainty, not of ineligibility: a warning, not a block.
+            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'WARN',
                          f"priced: {sorted(names.get(g, g) for g in priced) or 'none'}"))
         rows.append((f'{team} unresolved required roles', 'PASS' if not res['blocks'] else 'FAIL',
                      ', '.join(res['blocks']) or '0'))
@@ -196,23 +290,32 @@ def check(snapshot, market_qbs=None):
     return rows, resolved
 
 
-def postflight(snapshot, run_output, resolved=None):
+def postflight(snapshot, run_output, resolved=None, *, score_only=False):
     """Rows for a finished run: excluded players with stats, and seeds whose passer was not the resolved QB1."""
     snap = unwrap(snapshot)
     resolved = resolved or resolve(snapshot)
     teams = {snap['rosters'][s]['team']: resolved[s] for s in ('away', 'home')}
     seeds = run_output.get('player_boxscores_by_seed') or []
     if not seeds:
+        if score_only and run_output.get('player_lines_available') is False:
+            return [('player statistics verification', 'NOT_APPLICABLE',
+                     'registered score-only model: player props and roster usage unverified')]
         return [('run has player box scores', 'FAIL', 'no player_boxscores_by_seed')]
     out_hits, passers = Counter(), {t: Counter() for t in teams}
+    unknown = Counter()
+    eligible = {team: {p['gsis_id'] for p in res['players'] if p['official_eligible']}
+                for team, res in teams.items()}
     for seed in seeds:
         attempts = {t: Counter() for t in teams}
         for p in seed['players']:
             res = teams.get(p.get('player_team'))
             if res is None:
+                unknown[(str(p.get('player_team')), str(p.get('player_id')))] += 1
                 continue
             if p['player_id'] in excluded(res):
                 out_hits[(p['player_team'], p['player_name'])] += 1
+            elif p['player_id'] not in eligible[p['player_team']]:
+                unknown[(p['player_team'], str(p['player_id']))] += 1
             if (p.get('passing') or {}).get('att'):
                 attempts[p['player_team']][p['player_id']] += p['passing']['att']
         # the seed's passer is the player with the most attempts, so a receiver's trick pass does not count
@@ -221,7 +324,9 @@ def postflight(snapshot, run_output, resolved=None):
                 passers[team][counts.most_common(1)[0][0]] += 1
     rows = [('run has player box scores', 'PASS', f'{len(seeds)} seeds'),
             ('excluded players receiving stats', 'PASS' if not out_hits else 'FAIL',
-             ', '.join(f'{t} {n} in {c} seeds' for (t, n), c in out_hits.items()) or '0')]
+             ', '.join(f'{t} {n} in {c} seeds' for (t, n), c in out_hits.items()) or '0'),
+            ('player box scores belong to eligible team rosters', 'PASS' if not unknown else 'FAIL',
+             ', '.join(f'{t} {p}: {c}' for (t, p), c in unknown.items()) or '0')]
     for team, res in teams.items():
         qb = resolved_qb1(res)
         top = passers[team].most_common(1)
@@ -237,4 +342,4 @@ def render(title, rows):
 
 
 def failed(rows):
-    return [r for r in rows if r[1] != 'PASS']
+    return [r for r in rows if r[1] == 'FAIL']

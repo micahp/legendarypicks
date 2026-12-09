@@ -1,0 +1,4017 @@
+{
+  "game_id": "2026_13_KC_LA",
+  "away": "KC",
+  "home": "LAR",
+  "models": {
+    "v1.5": [
+      {
+        "seed": 300001,
+        "away_points": 17,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300002,
+        "away_points": 27,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300003,
+        "away_points": 13,
+        "home_points": 14,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300004,
+        "away_points": 17,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300005,
+        "away_points": 20,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300006,
+        "away_points": 34,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300007,
+        "away_points": 12,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300008,
+        "away_points": 21,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300009,
+        "away_points": 35,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300010,
+        "away_points": 31,
+        "home_points": 49,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300011,
+        "away_points": 18,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300012,
+        "away_points": 17,
+        "home_points": 20,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300013,
+        "away_points": 27,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300014,
+        "away_points": 30,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300015,
+        "away_points": 32,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300016,
+        "away_points": 24,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300017,
+        "away_points": 30,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300018,
+        "away_points": 41,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300019,
+        "away_points": 39,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300020,
+        "away_points": 36,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300021,
+        "away_points": 31,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300022,
+        "away_points": 35,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300023,
+        "away_points": 13,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300024,
+        "away_points": 27,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300025,
+        "away_points": 35,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300026,
+        "away_points": 17,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300027,
+        "away_points": 24,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300028,
+        "away_points": 37,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300029,
+        "away_points": 31,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300030,
+        "away_points": 38,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300031,
+        "away_points": 6,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300032,
+        "away_points": 41,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300033,
+        "away_points": 21,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300034,
+        "away_points": 26,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300035,
+        "away_points": 24,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300036,
+        "away_points": 55,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300037,
+        "away_points": 27,
+        "home_points": 39,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300038,
+        "away_points": 24,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300039,
+        "away_points": 33,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300040,
+        "away_points": 26,
+        "home_points": 32,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300041,
+        "away_points": 20,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300042,
+        "away_points": 45,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300043,
+        "away_points": 41,
+        "home_points": 49,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300044,
+        "away_points": 17,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300045,
+        "away_points": 30,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300046,
+        "away_points": 40,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300047,
+        "away_points": 38,
+        "home_points": 44,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300048,
+        "away_points": 27,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300049,
+        "away_points": 42,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300050,
+        "away_points": 32,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300051,
+        "away_points": 23,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300052,
+        "away_points": 24,
+        "home_points": 10,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300053,
+        "away_points": 14,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300054,
+        "away_points": 27,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300055,
+        "away_points": 20,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300056,
+        "away_points": 45,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300057,
+        "away_points": 17,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300058,
+        "away_points": 23,
+        "home_points": 37,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300059,
+        "away_points": 23,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300060,
+        "away_points": 41,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300061,
+        "away_points": 35,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300062,
+        "away_points": 30,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300063,
+        "away_points": 21,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300064,
+        "away_points": 38,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300065,
+        "away_points": 31,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300066,
+        "away_points": 31,
+        "home_points": 28,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300067,
+        "away_points": 27,
+        "home_points": 39,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300068,
+        "away_points": 31,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300069,
+        "away_points": 23,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300070,
+        "away_points": 27,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300071,
+        "away_points": 24,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300072,
+        "away_points": 17,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300073,
+        "away_points": 37,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300074,
+        "away_points": 34,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300075,
+        "away_points": 29,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300076,
+        "away_points": 30,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300077,
+        "away_points": 34,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300078,
+        "away_points": 42,
+        "home_points": 45,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300079,
+        "away_points": 24,
+        "home_points": 15,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300080,
+        "away_points": 21,
+        "home_points": 15,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300081,
+        "away_points": 29,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300082,
+        "away_points": 37,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300083,
+        "away_points": 33,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300084,
+        "away_points": 16,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300085,
+        "away_points": 31,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300086,
+        "away_points": 27,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300087,
+        "away_points": 13,
+        "home_points": 15,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300088,
+        "away_points": 43,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300089,
+        "away_points": 16,
+        "home_points": 15,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300090,
+        "away_points": 31,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300091,
+        "away_points": 16,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300092,
+        "away_points": 41,
+        "home_points": 15,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300093,
+        "away_points": 30,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300094,
+        "away_points": 27,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300095,
+        "away_points": 17,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300096,
+        "away_points": 13,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300097,
+        "away_points": 24,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300098,
+        "away_points": 37,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300099,
+        "away_points": 27,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300100,
+        "away_points": 16,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      }
+    ],
+    "v1": [
+      {
+        "seed": 300001,
+        "away_points": 19,
+        "home_points": 12,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300002,
+        "away_points": 32,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300003,
+        "away_points": 23,
+        "home_points": 29,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300004,
+        "away_points": 27,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300005,
+        "away_points": 37,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300006,
+        "away_points": 38,
+        "home_points": 22,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300007,
+        "away_points": 31,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300008,
+        "away_points": 27,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300009,
+        "away_points": 24,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300010,
+        "away_points": 27,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300011,
+        "away_points": 36,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300012,
+        "away_points": 28,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300013,
+        "away_points": 28,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300014,
+        "away_points": 16,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300015,
+        "away_points": 27,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300016,
+        "away_points": 33,
+        "home_points": 46,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300017,
+        "away_points": 19,
+        "home_points": 22,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300018,
+        "away_points": 31,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300019,
+        "away_points": 20,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300020,
+        "away_points": 23,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300021,
+        "away_points": 38,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300022,
+        "away_points": 23,
+        "home_points": 29,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300023,
+        "away_points": 27,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300024,
+        "away_points": 27,
+        "home_points": 37,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300025,
+        "away_points": 22,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300026,
+        "away_points": 42,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300027,
+        "away_points": 42,
+        "home_points": 10,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300028,
+        "away_points": 38,
+        "home_points": 15,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300029,
+        "away_points": 21,
+        "home_points": 37,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300030,
+        "away_points": 31,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300031,
+        "away_points": 40,
+        "home_points": 39,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300032,
+        "away_points": 19,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300033,
+        "away_points": 17,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300034,
+        "away_points": 37,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300035,
+        "away_points": 16,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300036,
+        "away_points": 14,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300037,
+        "away_points": 20,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300038,
+        "away_points": 29,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300039,
+        "away_points": 32,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300040,
+        "away_points": 42,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300041,
+        "away_points": 39,
+        "home_points": 36,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300042,
+        "away_points": 42,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300043,
+        "away_points": 24,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300044,
+        "away_points": 27,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300045,
+        "away_points": 34,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300046,
+        "away_points": 27,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300047,
+        "away_points": 53,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300048,
+        "away_points": 34,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300049,
+        "away_points": 28,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300050,
+        "away_points": 27,
+        "home_points": 24,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300051,
+        "away_points": 37,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300052,
+        "away_points": 24,
+        "home_points": 45,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300053,
+        "away_points": 16,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300054,
+        "away_points": 20,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300055,
+        "away_points": 30,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300056,
+        "away_points": 9,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300057,
+        "away_points": 31,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300058,
+        "away_points": 24,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300059,
+        "away_points": 17,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300060,
+        "away_points": 24,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300061,
+        "away_points": 35,
+        "home_points": 22,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300062,
+        "away_points": 17,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300063,
+        "away_points": 27,
+        "home_points": 10,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300064,
+        "away_points": 21,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300065,
+        "away_points": 17,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300066,
+        "away_points": 20,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300067,
+        "away_points": 27,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300068,
+        "away_points": 28,
+        "home_points": 45,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300069,
+        "away_points": 40,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300070,
+        "away_points": 10,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300071,
+        "away_points": 24,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300072,
+        "away_points": 34,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300073,
+        "away_points": 41,
+        "home_points": 46,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300074,
+        "away_points": 28,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300075,
+        "away_points": 27,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300076,
+        "away_points": 19,
+        "home_points": 16,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300077,
+        "away_points": 31,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300078,
+        "away_points": 30,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300079,
+        "away_points": 23,
+        "home_points": 15,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300080,
+        "away_points": 28,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300081,
+        "away_points": 23,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300082,
+        "away_points": 23,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300083,
+        "away_points": 20,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300084,
+        "away_points": 20,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300085,
+        "away_points": 18,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300086,
+        "away_points": 38,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300087,
+        "away_points": 39,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300088,
+        "away_points": 28,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300089,
+        "away_points": 44,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300090,
+        "away_points": 37,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300091,
+        "away_points": 27,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300092,
+        "away_points": 24,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300093,
+        "away_points": 13,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300094,
+        "away_points": 19,
+        "home_points": 50,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300095,
+        "away_points": 26,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300096,
+        "away_points": 33,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300097,
+        "away_points": 17,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300098,
+        "away_points": 24,
+        "home_points": 22,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300099,
+        "away_points": 24,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300100,
+        "away_points": 17,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      }
+    ],
+    "v1.6": [
+      {
+        "seed": 300001,
+        "away_points": 30,
+        "home_points": 36,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300002,
+        "away_points": 42,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300003,
+        "away_points": 38,
+        "home_points": 7,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300004,
+        "away_points": 27,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300005,
+        "away_points": 45,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300006,
+        "away_points": 31,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300007,
+        "away_points": 47,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300008,
+        "away_points": 24,
+        "home_points": 37,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300009,
+        "away_points": 26,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300010,
+        "away_points": 29,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300011,
+        "away_points": 7,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300012,
+        "away_points": 37,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300013,
+        "away_points": 31,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300014,
+        "away_points": 24,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300015,
+        "away_points": 31,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300016,
+        "away_points": 20,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300017,
+        "away_points": 36,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300018,
+        "away_points": 28,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300019,
+        "away_points": 21,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300020,
+        "away_points": 26,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300021,
+        "away_points": 10,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300022,
+        "away_points": 24,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300023,
+        "away_points": 21,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300024,
+        "away_points": 40,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300025,
+        "away_points": 32,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300026,
+        "away_points": 35,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300027,
+        "away_points": 42,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300028,
+        "away_points": 35,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300029,
+        "away_points": 23,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300030,
+        "away_points": 20,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300031,
+        "away_points": 37,
+        "home_points": 34,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300032,
+        "away_points": 40,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300033,
+        "away_points": 31,
+        "home_points": 10,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300034,
+        "away_points": 32,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300035,
+        "away_points": 42,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300036,
+        "away_points": 28,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300037,
+        "away_points": 24,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300038,
+        "away_points": 20,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300039,
+        "away_points": 28,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300040,
+        "away_points": 31,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300041,
+        "away_points": 20,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300042,
+        "away_points": 13,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300043,
+        "away_points": 35,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300044,
+        "away_points": 45,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300045,
+        "away_points": 28,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300046,
+        "away_points": 27,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300047,
+        "away_points": 21,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300048,
+        "away_points": 16,
+        "home_points": 18,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300049,
+        "away_points": 24,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300050,
+        "away_points": 26,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300051,
+        "away_points": 34,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300052,
+        "away_points": 26,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300053,
+        "away_points": 30,
+        "home_points": 24,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300054,
+        "away_points": 20,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300055,
+        "away_points": 30,
+        "home_points": 30,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300056,
+        "away_points": 30,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300057,
+        "away_points": 7,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300058,
+        "away_points": 17,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300059,
+        "away_points": 20,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300060,
+        "away_points": 27,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300061,
+        "away_points": 41,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300062,
+        "away_points": 27,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300063,
+        "away_points": 33,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300064,
+        "away_points": 28,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300065,
+        "away_points": 9,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300066,
+        "away_points": 20,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300067,
+        "away_points": 29,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300068,
+        "away_points": 38,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300069,
+        "away_points": 45,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300070,
+        "away_points": 20,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300071,
+        "away_points": 16,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300072,
+        "away_points": 24,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300073,
+        "away_points": 34,
+        "home_points": 30,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300074,
+        "away_points": 38,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300075,
+        "away_points": 24,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300076,
+        "away_points": 38,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300077,
+        "away_points": 20,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300078,
+        "away_points": 23,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300079,
+        "away_points": 21,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300080,
+        "away_points": 42,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300081,
+        "away_points": 35,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300082,
+        "away_points": 6,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300083,
+        "away_points": 41,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300084,
+        "away_points": 24,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300085,
+        "away_points": 27,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300086,
+        "away_points": 16,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300087,
+        "away_points": 25,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300088,
+        "away_points": 34,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300089,
+        "away_points": 19,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300090,
+        "away_points": 24,
+        "home_points": 22,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300091,
+        "away_points": 39,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300092,
+        "away_points": 34,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300093,
+        "away_points": 20,
+        "home_points": 9,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300094,
+        "away_points": 33,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300095,
+        "away_points": 26,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300096,
+        "away_points": 10,
+        "home_points": 12,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300097,
+        "away_points": 29,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300098,
+        "away_points": 34,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300099,
+        "away_points": 32,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300100,
+        "away_points": 22,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      }
+    ],
+    "v2_frozen": [
+      {
+        "seed": 300001,
+        "away_points": 13,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300002,
+        "away_points": 17,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300003,
+        "away_points": 12,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300004,
+        "away_points": 20,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300005,
+        "away_points": 13,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300006,
+        "away_points": 23,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300007,
+        "away_points": 31,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300008,
+        "away_points": 40,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300009,
+        "away_points": 27,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300010,
+        "away_points": 24,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300011,
+        "away_points": 37,
+        "home_points": 34,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300012,
+        "away_points": 31,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300013,
+        "away_points": 34,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300014,
+        "away_points": 37,
+        "home_points": 40,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300015,
+        "away_points": 35,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300016,
+        "away_points": 27,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300017,
+        "away_points": 17,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300018,
+        "away_points": 20,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300019,
+        "away_points": 36,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300020,
+        "away_points": 17,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300021,
+        "away_points": 25,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300022,
+        "away_points": 30,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300023,
+        "away_points": 28,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300024,
+        "away_points": 26,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300025,
+        "away_points": 32,
+        "home_points": 47,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300026,
+        "away_points": 16,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300027,
+        "away_points": 26,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300028,
+        "away_points": 23,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300029,
+        "away_points": 24,
+        "home_points": 12,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300030,
+        "away_points": 47,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300031,
+        "away_points": 24,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300032,
+        "away_points": 10,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300033,
+        "away_points": 34,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300034,
+        "away_points": 40,
+        "home_points": 36,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300035,
+        "away_points": 14,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300036,
+        "away_points": 30,
+        "home_points": 36,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300037,
+        "away_points": 27,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300038,
+        "away_points": 24,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300039,
+        "away_points": 29,
+        "home_points": 10,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300040,
+        "away_points": 21,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300041,
+        "away_points": 20,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300042,
+        "away_points": 19,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300043,
+        "away_points": 23,
+        "home_points": 12,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300044,
+        "away_points": 23,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300045,
+        "away_points": 44,
+        "home_points": 10,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300046,
+        "away_points": 24,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300047,
+        "away_points": 18,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300048,
+        "away_points": 31,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300049,
+        "away_points": 40,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300050,
+        "away_points": 17,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300051,
+        "away_points": 17,
+        "home_points": 14,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300052,
+        "away_points": 23,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300053,
+        "away_points": 33,
+        "home_points": 27,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300054,
+        "away_points": 20,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300055,
+        "away_points": 41,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300056,
+        "away_points": 16,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300057,
+        "away_points": 34,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300058,
+        "away_points": 23,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300059,
+        "away_points": 28,
+        "home_points": 39,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300060,
+        "away_points": 30,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300061,
+        "away_points": 31,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300062,
+        "away_points": 37,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300063,
+        "away_points": 23,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300064,
+        "away_points": 27,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300065,
+        "away_points": 13,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300066,
+        "away_points": 29,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300067,
+        "away_points": 17,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300068,
+        "away_points": 21,
+        "home_points": 41,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300069,
+        "away_points": 23,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300070,
+        "away_points": 31,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300071,
+        "away_points": 29,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300072,
+        "away_points": 42,
+        "home_points": 48,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300073,
+        "away_points": 20,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300074,
+        "away_points": 26,
+        "home_points": 26,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300075,
+        "away_points": 30,
+        "home_points": 7,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300076,
+        "away_points": 25,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300077,
+        "away_points": 31,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300078,
+        "away_points": 35,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300079,
+        "away_points": 6,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300080,
+        "away_points": 35,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300081,
+        "away_points": 27,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300082,
+        "away_points": 30,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300083,
+        "away_points": 24,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300084,
+        "away_points": 26,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300085,
+        "away_points": 24,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300086,
+        "away_points": 24,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300087,
+        "away_points": 31,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300088,
+        "away_points": 19,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300089,
+        "away_points": 31,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300090,
+        "away_points": 34,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300091,
+        "away_points": 26,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300092,
+        "away_points": 27,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300093,
+        "away_points": 24,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300094,
+        "away_points": 25,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300095,
+        "away_points": 27,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300096,
+        "away_points": 24,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300097,
+        "away_points": 38,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300098,
+        "away_points": 20,
+        "home_points": 23,
+        "status": "complete_overtime",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300099,
+        "away_points": 29,
+        "home_points": 44,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      },
+      {
+        "seed": 300100,
+        "away_points": 20,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "valid_final",
+        "forecast_release_validated": null
+      }
+    ],
+    "v1.7": [
+      {
+        "seed": 300001,
+        "away_points": 50,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300002,
+        "away_points": 38,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300003,
+        "away_points": 45,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300004,
+        "away_points": 41,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300005,
+        "away_points": 31,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300006,
+        "away_points": 33,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300007,
+        "away_points": 43,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300008,
+        "away_points": 20,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300009,
+        "away_points": 34,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300010,
+        "away_points": 27,
+        "home_points": 13,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300011,
+        "away_points": 27,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300012,
+        "away_points": 25,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300013,
+        "away_points": 28,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300014,
+        "away_points": 41,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300015,
+        "away_points": 35,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300016,
+        "away_points": 27,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300017,
+        "away_points": 37,
+        "home_points": 30,
+        "status": "complete_overtime",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300018,
+        "away_points": 28,
+        "home_points": 43,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300019,
+        "away_points": 32,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300020,
+        "away_points": 27,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300021,
+        "away_points": 37,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300022,
+        "away_points": 21,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300023,
+        "away_points": 20,
+        "home_points": 36,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300024,
+        "away_points": 19,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300025,
+        "away_points": 18,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300026,
+        "away_points": 20,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300027,
+        "away_points": 41,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300028,
+        "away_points": 38,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300029,
+        "away_points": 32,
+        "home_points": 62,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300030,
+        "away_points": 33,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300031,
+        "away_points": 22,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300032,
+        "away_points": 36,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300033,
+        "away_points": 34,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300034,
+        "away_points": 23,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300035,
+        "away_points": 27,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300036,
+        "away_points": 28,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300037,
+        "away_points": 20,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300038,
+        "away_points": 32,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300039,
+        "away_points": 41,
+        "home_points": 10,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300040,
+        "away_points": 43,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300041,
+        "away_points": 31,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300042,
+        "away_points": 39,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300043,
+        "away_points": 26,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300044,
+        "away_points": 27,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300045,
+        "away_points": 46,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300046,
+        "away_points": 29,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300047,
+        "away_points": 26,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300048,
+        "away_points": 21,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300049,
+        "away_points": 43,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300050,
+        "away_points": 37,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300051,
+        "away_points": 34,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300052,
+        "away_points": 24,
+        "home_points": 39,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300053,
+        "away_points": 35,
+        "home_points": 38,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300054,
+        "away_points": 42,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300055,
+        "away_points": 28,
+        "home_points": 31,
+        "status": "complete_overtime",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300056,
+        "away_points": 27,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300057,
+        "away_points": 26,
+        "home_points": 43,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300058,
+        "away_points": 20,
+        "home_points": 16,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300059,
+        "away_points": 30,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300060,
+        "away_points": 27,
+        "home_points": 26,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300061,
+        "away_points": 20,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300062,
+        "away_points": 24,
+        "home_points": 28,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300063,
+        "away_points": 24,
+        "home_points": 21,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300064,
+        "away_points": 38,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300065,
+        "away_points": 17,
+        "home_points": 32,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300066,
+        "away_points": 13,
+        "home_points": 27,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300067,
+        "away_points": 42,
+        "home_points": 58,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300068,
+        "away_points": 33,
+        "home_points": 35,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300069,
+        "away_points": 21,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300070,
+        "away_points": 30,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300071,
+        "away_points": 44,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300072,
+        "away_points": 24,
+        "home_points": 36,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300073,
+        "away_points": 33,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300074,
+        "away_points": 23,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300075,
+        "away_points": 13,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300076,
+        "away_points": 23,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300077,
+        "away_points": 31,
+        "home_points": 22,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300078,
+        "away_points": 17,
+        "home_points": 42,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300079,
+        "away_points": 24,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300080,
+        "away_points": 23,
+        "home_points": 17,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300081,
+        "away_points": 24,
+        "home_points": 29,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300082,
+        "away_points": 31,
+        "home_points": 48,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300083,
+        "away_points": 33,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300084,
+        "away_points": 27,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300085,
+        "away_points": 16,
+        "home_points": 14,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300086,
+        "away_points": 14,
+        "home_points": 25,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300087,
+        "away_points": 14,
+        "home_points": 34,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300088,
+        "away_points": 28,
+        "home_points": 31,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300089,
+        "away_points": 23,
+        "home_points": 20,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300090,
+        "away_points": 20,
+        "home_points": 37,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300091,
+        "away_points": 38,
+        "home_points": 36,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300092,
+        "away_points": 36,
+        "home_points": 33,
+        "status": "complete_overtime",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300093,
+        "away_points": 34,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300094,
+        "away_points": 38,
+        "home_points": 33,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300095,
+        "away_points": 32,
+        "home_points": 40,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300096,
+        "away_points": 34,
+        "home_points": 19,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300097,
+        "away_points": 6,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300098,
+        "away_points": 34,
+        "home_points": 24,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300099,
+        "away_points": 34,
+        "home_points": 30,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      },
+      {
+        "seed": 300100,
+        "away_points": 13,
+        "home_points": 23,
+        "status": "complete_regulation",
+        "score_scope": "release_validated_final",
+        "forecast_release_validated": true
+      }
+    ]
+  }
+}

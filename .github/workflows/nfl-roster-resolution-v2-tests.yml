@@ -2,18 +2,88 @@ name: NFL roster resolution V2 contracts
 on:
   push:
     paths:
+      - '.python-version'
+      - 'backend/requirements-runtime.in'
+      - 'backend/requirements-runtime.lock'
+      - 'backend/requirements.txt'
       - 'scripts/nfl_sequence/roster_resolution.py'
       - 'scripts/nfl_sequence/resolved_roster_adapter.py'
       - 'scripts/nfl_sequence/test_roster_resolution.py'
       - 'scripts/nfl_sequence/test_resolved_roster_adapter.py'
+      - 'scripts/nfl_sequence/roster_preflight.py'
+      - 'scripts/nfl_sequence/build_current_snapshots.py'
+      - 'scripts/nfl_sequence/official_current_roster.py'
+      - 'scripts/nfl_sequence/kicker_week.py'
+      - 'scripts/nfl_sequence/run_cutoff_snapshots.py'
+      - 'scripts/nfl_sequence/test_official_current_roster.py'
+      - 'scripts/nfl_sequence/test_kicker_week.py'
+      - 'scripts/nfl_sequence/test_slate_completeness.py'
+      - 'scripts/nfl_sequence/test_run_cutoff_snapshots.py'
+      - 'scripts/nfl_sequence/espn_roster.py'
+      - 'scripts/nfl_sequence/roster_event_sources.py'
+      - 'scripts/nfl_sequence/transaction_replay.py'
+      - 'scripts/nfl_sequence/compare_roster_reconstruction.py'
+      - 'scripts/nfl_sequence/test_roster_reconstruction.py'
+      - 'scripts/nfl_sequence/test_build_current_snapshots.py'
+      - 'scripts/nfl_sequence/test_roster_preflight.py'
+      - 'backend/oracle.py'
+      - 'backend/conftest.py'
+      - 'backend/ingest_team_injury_articles.py'
+      - 'backend/test_ingest_team_injury_articles.py'
+      - 'backend/team_codes.py'
+      - 'backend/test_team_codes.py'
+      - 'backend/ingest_rotowire_soccer_stats.py'
+      - 'backend/test_ingest_rotowire_soccer_stats.py'
+      - 'backend/refresh_mlb_player_teams.py'
+      - 'backend/test_mlb_identity_invariants.py'
+      - 'backend/radio_blackout_check.py'
+      - 'backend/migrate_log_team_vocabulary.py'
+      - 'backend/migrate_nhl_tricodes.py'
+      - 'scripts/backfill_mlbam_id.py'
       - '.github/workflows/nfl-roster-resolution-v2-tests.yml'
   pull_request:
     paths:
+      - '.python-version'
+      - 'backend/requirements-runtime.in'
+      - 'backend/requirements-runtime.lock'
+      - 'backend/requirements.txt'
       - 'scripts/nfl_sequence/roster_resolution.py'
       - 'scripts/nfl_sequence/resolved_roster_adapter.py'
       - 'scripts/nfl_sequence/test_roster_resolution.py'
       - 'scripts/nfl_sequence/test_resolved_roster_adapter.py'
+      - 'scripts/nfl_sequence/roster_preflight.py'
+      - 'scripts/nfl_sequence/build_current_snapshots.py'
+      - 'scripts/nfl_sequence/official_current_roster.py'
+      - 'scripts/nfl_sequence/kicker_week.py'
+      - 'scripts/nfl_sequence/run_cutoff_snapshots.py'
+      - 'scripts/nfl_sequence/test_official_current_roster.py'
+      - 'scripts/nfl_sequence/test_kicker_week.py'
+      - 'scripts/nfl_sequence/test_slate_completeness.py'
+      - 'scripts/nfl_sequence/test_run_cutoff_snapshots.py'
+      - 'scripts/nfl_sequence/espn_roster.py'
+      - 'scripts/nfl_sequence/roster_event_sources.py'
+      - 'scripts/nfl_sequence/transaction_replay.py'
+      - 'scripts/nfl_sequence/compare_roster_reconstruction.py'
+      - 'scripts/nfl_sequence/test_roster_reconstruction.py'
+      - 'scripts/nfl_sequence/test_build_current_snapshots.py'
+      - 'scripts/nfl_sequence/test_roster_preflight.py'
+      - 'backend/oracle.py'
+      - 'backend/conftest.py'
+      - 'backend/ingest_team_injury_articles.py'
+      - 'backend/test_ingest_team_injury_articles.py'
+      - 'backend/team_codes.py'
+      - 'backend/test_team_codes.py'
+      - 'backend/ingest_rotowire_soccer_stats.py'
+      - 'backend/test_ingest_rotowire_soccer_stats.py'
+      - 'backend/refresh_mlb_player_teams.py'
+      - 'backend/test_mlb_identity_invariants.py'
+      - 'backend/radio_blackout_check.py'
+      - 'backend/migrate_log_team_vocabulary.py'
+      - 'backend/migrate_nhl_tricodes.py'
+      - 'scripts/backfill_mlbam_id.py'
       - '.github/workflows/nfl-roster-resolution-v2-tests.yml'
+permissions:
+  contents: read
 jobs:
   roster-resolution:
     runs-on: ubuntu-latest
@@ -21,10 +91,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version-file: '.python-version'
       - name: Compile standalone resolver and adapter
         run: python -m py_compile scripts/nfl_sequence/roster_resolution.py scripts/nfl_sequence/resolved_roster_adapter.py
       - name: Roster resolver and converter regression tests
         run: |
           python -m unittest discover -s scripts/nfl_sequence -p 'test_roster_resolution.py' -v
           python -m unittest discover -s scripts/nfl_sequence -p 'test_resolved_roster_adapter.py' -v
+
+      - name: Install offline input regression dependencies
+        run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
+      - name: Check shared input integration (no live source or host access)
+        env:
+          PYTHONPATH: .:backend:scripts/nfl_sequence
+        run: |
+          python -m pytest -q scripts/nfl_sequence/test_roster_reconstruction.py scripts/nfl_sequence/test_build_current_snapshots.py scripts/nfl_sequence/test_roster_preflight.py scripts/nfl_sequence/test_official_current_roster.py scripts/nfl_sequence/test_kicker_week.py scripts/nfl_sequence/test_slate_completeness.py scripts/nfl_sequence/test_run_cutoff_snapshots.py backend/test_team_codes.py backend/test_ingest_team_injury_articles.py backend/test_ingest_rotowire_soccer_stats.py backend/test_mlb_identity_invariants.py

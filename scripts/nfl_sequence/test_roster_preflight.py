@@ -4,7 +4,9 @@ Regression cases from week 11 2026: an Out QB1 who still has a prop line (Carson
 injury status from a previous game, a starter on two teams, and an Out receiver who still gets simulated targets.
 """
 import sys
+import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -63,6 +65,89 @@ def result(rows, name):
 
 
 class OutQuarterback(unittest.TestCase):
+    def test_elevation_requires_cutoff_visible_event_and_never_overrides_out(self):
+        snap = snapshot({})
+        set_status(snap, 'away', 'ARI-PK', 'DEV')
+        event = {'id': 'elevation-1', 'gsis_id': 'ARI-PK', 'kind': 'elevation',
+                 'observed_utc': '2026-11-22T16:29:59Z'}
+        snap['rosters']['away']['membership_events'] = [event]
+        resolved = rp.resolve(snap)
+        kicker = next(p for p in resolved['away']['players'] if p['gsis_id'] == 'ARI-PK')
+        self.assertTrue(kicker['official_eligible'])
+        self.assertEqual(kicker['membership'], 'ELEVATED')
+        event['observed_utc'] = '2026-11-22T16:30:01Z'
+        kicker = next(p for p in rp.resolve(snap)['away']['players'] if p['gsis_id'] == 'ARI-PK')
+        self.assertFalse(kicker['official_eligible'])
+        event['observed_utc'] = '2026-11-22T16:29:59Z'
+        snap['rosters']['away']['injury_report']['players'].append(
+            {'gsis_id': 'ARI-PK', 'report_status': 'Out'})
+        kicker = next(p for p in rp.resolve(snap)['away']['players'] if p['gsis_id'] == 'ARI-PK')
+        self.assertFalse(kicker['official_eligible'])
+
+    def test_oracle_direct_builder_attaches_and_seals_roster(self):
+        import pandas as pd
+        import pregame_snapshot
+        snap = snapshot({BECK: 'Out'})
+        weekly = [{'team': snap['rosters'][side]['team'], 'week': 11,
+                   'gsis_id': p['gsis_id'], 'full_name': p['player_name'],
+                   'position': p['pos_abb'], 'status': 'ACT', 'status_description_abbr': None}
+                  for side in ('away', 'home') for p in snap['rosters'][side]['players']]
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = {'game_id': '2026_11_ARI_KC', 'gameday': '2026-11-22', 'espn': '123'}
+        with tempfile.TemporaryDirectory() as folder:
+            roster_path = Path(folder) / 'weekly.parquet'
+            roster_path.write_bytes(b'frozen')
+            with patch.object(oracle, 'connect', return_value=conn), \
+                 patch.object(oracle, 'scoreboard_kickoff', return_value=(datetime(2026, 11, 22, 18, tzinfo=timezone.utc), 'source')), \
+                 patch.object(pregame_snapshot, 'build', return_value=snap), \
+                 patch('roster_event_sources.attach_observed_elevations') as attach_elevations, \
+                 patch('prop_identity.resolve_market_qbs', return_value={'quotes': [
+                     {'team': 'ARI', 'gsis_id': JOHNSON}, {'team': 'KC', 'gsis_id': '00-0033873'}]}), \
+                 patch.object(pd, 'read_parquet', return_value=pd.DataFrame(weekly)):
+                result_snapshot = oracle.build_snapshot('unused', '2026_11_ARI_KC', CUTOFF, fetch=object(),
+                    weekly_roster=roster_path, weekly_roster_available_at=CUTOFF,
+                    injury_report={'players': []}, injury_available_at=CUTOFF)
+        attach_elevations.assert_called_once()
+        self.assertEqual(result_snapshot['roster_resolution']['content_hash'], rp.resolve(result_snapshot)['content_hash'])
+        self.assertTrue(result_snapshot['snapshot_sha256'])
+
+    def test_oracle_finalizes_roster_and_refuses_missing_membership(self):
+        snap = snapshot({BECK: 'Out'})
+        set_status(snap, 'away', 'ARI-WR2', 'RES')
+        result_snapshot = oracle.finalize_model_snapshot(snap)
+        self.assertEqual(result_snapshot['roster_resolution']['content_hash'], rp.resolve(result_snapshot)['content_hash'])
+        self.assertEqual(rp.exclusions_applied(result_snapshot, rp.resolve(result_snapshot))[1], 'PASS')
+        self.assertTrue(any(p['gsis_id'] == 'ARI-WR2' and p['report_status'] == 'Out'
+                            for p in result_snapshot['rosters']['away']['injury_report']['players']))
+        bad = snapshot({BECK: 'Out'})
+        del bad['rosters']['away']['membership']
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_ROSTER_PREFLIGHT_FAILED'):
+            oracle.finalize_model_snapshot(bad)
+        bad = snapshot({BECK: 'Out'})
+        bad['rosters']['away']['membership']['week'] = 10
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_ROSTER_PREFLIGHT_FAILED'):
+            oracle.finalize_model_snapshot(bad)
+
+    def test_oracle_snapshot_refuses_unavailable_or_late_roster_inputs(self):
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_ROSTER_INPUTS_REQUIRED'):
+            oracle.build_snapshot('unused', 'unused', CUTOFF)
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_SOURCE_AFTER_CUTOFF: weekly_roster'):
+            oracle.build_snapshot('unused', 'unused', CUTOFF, weekly_roster='unused',
+                                  weekly_roster_available_at='2026-11-22T16:31:00Z',
+                                  injury_report={}, injury_available_at=CUTOFF)
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_SOURCE_AFTER_CUTOFF: depth_chart'):
+            oracle.build_snapshot('unused', 'unused', CUTOFF, weekly_roster='unused',
+                                  weekly_roster_available_at=CUTOFF, injury_report={}, injury_available_at=CUTOFF,
+                                  depth_parquet='unused', depth_available_at='2026-11-22T16:31:00Z')
+        snap = snapshot({BECK: 'Out'})
+        snap['rosters']['away']['snapshot_at'] = '2026-11-22T16:31:00Z'
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_SOURCE_AFTER_CUTOFF: away_depth_chart'):
+            oracle.finalize_model_snapshot(snap)
+        snap = snapshot({BECK: 'Out'})
+        snap['rosters']['away']['injury_report']['source_available_utc'] = '2026-11-22T16:31:00Z'
+        with self.assertRaisesRegex(ValueError, 'SNAPSHOT_SOURCE_AFTER_CUTOFF'):
+            oracle.finalize_model_snapshot(snap)
+
     def test_an_out_qb1_with_a_prop_line_is_excluded_and_the_backup_promoted(self):
         snap = snapshot({BECK: 'Out', AGUILAR: 'Out', MINSHEW: 'Out'})
         rows, resolved = rp.check(snap, {'ARI': {BECK, JOHNSON}, 'KC': {'00-0033873'}})
@@ -75,10 +160,11 @@ class OutQuarterback(unittest.TestCase):
         beck = next(p for p in resolved['away']['players'] if p['gsis_id'] == BECK)
         self.assertEqual((beck['depth_rank'], beck['exclusion_reason']), (1, 'injury_out'))  # original rank kept
 
-    def test_a_prop_line_on_the_out_qb_does_not_validate_the_game(self):
-        # only Beck is priced: the resolved starter (Johnson) has no line, so the market check fails
+    def test_a_missing_prop_line_is_a_warning_and_does_not_block(self):
+        # only Beck is priced: the resolved starter has no current line. That is a warning, not a block.
         rows, _ = rp.check(snapshot({BECK: 'Out'}), {'ARI': {BECK}, 'KC': {'00-0033873'}})
-        self.assertEqual(result(rows, 'ARI resolved QB1 has a passing-yards prop')[1], 'FAIL')
+        self.assertEqual(result(rows, 'ARI resolved QB1 has a passing-yards prop')[1], 'WARN')
+        self.assertFalse([r for r in rp.failed(rows) if 'passing-yards prop' in r[0]])
 
     def test_no_eligible_qb_blocks(self):
         snap = snapshot({BECK: 'Out', JOHNSON: 'Out', AGUILAR: 'Out', MINSHEW: 'Out'})
@@ -103,6 +189,70 @@ class ObsoleteStatus(unittest.TestCase):
         players, obsolete = oracle.split_obsolete(latest, last)
         self.assertEqual(sorted(p['gsis_id'] for p in players), sorted([BECK, MINSHEW]))
         self.assertEqual([p['gsis_id'] for p in obsolete], [AGUILAR])
+
+    def test_reserve_suspended_status_maps_to_out_and_persists(self):
+        players, obsolete = oracle.split_obsolete(
+            {BECK: ('RESERVE-SUS', '2026-11-25T19:25:31+00:00', 'ARZ')}, {})
+        self.assertEqual(obsolete, [])
+        self.assertEqual(players, [{'gsis_id': BECK, 'report_status': 'Out',
+                                    'rotowire_status': 'RESERVE-SUS',
+                                    'published_utc': '2026-11-25T19:25:31+00:00', 'team': 'ARZ'}])
+
+    def test_espn_reserve_status_uses_gsis_and_cutoff_timestamps(self):
+        with tempfile.NamedTemporaryFile() as db:
+            con = __import__('sqlite3').connect(db.name)
+            con.execute('CREATE TABLE players(league TEXT,nfl_gsis_id TEXT,injury_status TEXT,last_news_date TEXT,'
+                        'team TEXT,espn_id TEXT,updated_at TEXT)')
+            con.execute('INSERT INTO players VALUES(?,?,?,?,?,?,?)',
+                        ('nfl', BECK, 'INJURY_RESERVE', '1795746262000', 'DEN', '4603189', '2026-11-27T10:10:44+00:00'))
+            con.commit()
+            con.close()
+            rows = oracle.espn_roster_unavailability(
+                db.name, datetime(2026, 11, 27, 17, 7, 40, tzinfo=timezone.utc), [BECK])
+            self.assertEqual(rows, [{'gsis_id': BECK, 'report_status': 'Out', 'rotowire_status': None,
+                                     'published_utc': '2026-11-27T02:24:22+00:00', 'team': 'DEN',
+                                     'source': 'espn_player_status', 'source_status': 'INJURY_RESERVE',
+                                     'espn_id': '4603189'}])
+            self.assertEqual(oracle.espn_roster_unavailability(
+                db.name, datetime(2026, 11, 27, 2, 0, 0, tzinfo=timezone.utc), [BECK]), [])
+
+
+class ObsoleteFlagIntegration(unittest.TestCase):
+    def test_oracle_to_sealed_resolution_and_exclusions(self):
+        snap = snapshot({AGUILAR: 'Out'})
+        last = {'ARI': datetime(2026, 11, 15, 21, 5, tzinfo=timezone.utc)}
+        _, old = oracle.split_obsolete({BECK: ('OUT', '2026-11-15T19:51:13+00:00', 'ARZ')}, last)
+        self.assertEqual(old[0]['extra_flags'], ['previous_game_out_no_current_report'])
+        report = snap['rosters']['away']['injury_report']
+        before = rp.resolve(snap)
+        report['obsolete'] = [dict(old[0], extra_flags=old[0]['extra_flags'])]
+        resolved = rp.resolve(snap)
+        beck = next(p for p in resolved['away']['players'] if p['gsis_id'] == BECK)
+        self.assertTrue(beck['official_eligible'])
+        self.assertIn('previous_game_out_no_current_report', beck['flags'])
+        self.assertNotEqual(before['content_hash'], resolved['content_hash'])
+        sealed = oracle.finalize_model_snapshot(snap)
+        self.assertEqual(sealed['roster_resolution']['content_hash'], rp.resolve(sealed)['content_hash'])
+        self.assertEqual(rp.resolved_qb1(resolved['away']), BECK)
+
+    def test_legacy_report_and_current_designation(self):
+        snap = snapshot({BECK: 'Questionable'})
+        before = rp.resolve(snap)
+        old = {'gsis_id': BECK, 'team': 'ARI', 'rotowire_status': 'OUT', 'report_status': 'Out',
+               'published_utc': '2026-11-15T19:51:13+00:00', 'previous_kickoff_utc': '2026-11-15T21:05:00+00:00'}
+        snap['rosters']['away']['injury_report']['obsolete'] = [old]
+        self.assertEqual(before['content_hash'], rp.resolve(snap)['content_hash'])
+        old['extra_flags'] = ['previous_game_out_no_current_report']
+        self.assertEqual(before['content_hash'], rp.resolve(snap)['content_hash'])
+
+    def test_future_obsolete_marker_is_refused(self):
+        snap = snapshot({AGUILAR: 'Out'})
+        snap['rosters']['away']['injury_report']['obsolete'] = [{
+            'gsis_id': BECK, 'team': 'ARI', 'rotowire_status': 'OUT', 'report_status': 'Out',
+            'published_utc': '2026-11-22T16:00:00Z', 'previous_kickoff_utc': '2026-11-22T17:00:00Z',
+            'extra_flags': ['previous_game_out_no_current_report']}]
+        with self.assertRaisesRegex(ValueError, 'not cutoff-valid'):
+            rp.resolve(snap)
 
 
 class Membership(unittest.TestCase):
@@ -149,6 +299,23 @@ class Membership(unittest.TestCase):
 
 
 class Postflight(unittest.TestCase):
+    def test_unknown_player_or_team_is_not_ignored(self):
+        snap = snapshot({BECK: 'Out'})
+        run = {'player_boxscores_by_seed': [{'seed': 1, 'players': [
+            {'player_id': JOHNSON, 'player_name': 'Josh Johnson', 'player_team': 'ARI', 'passing': {'att': 30}},
+            {'player_id': '00-0033873', 'player_name': 'Patrick Mahomes', 'player_team': 'KC', 'passing': {'att': 35}},
+            {'player_id': 'unknown', 'player_name': 'Unknown', 'player_team': 'ARI'},
+            {'player_id': JOHNSON, 'player_name': 'Wrong club', 'player_team': 'DEN'}]}]}
+        rows = rp.postflight(snap, run)
+        self.assertEqual(result(rows, 'player box scores belong to eligible team rosters')[1], 'FAIL')
+
+    def test_score_only_requires_explicit_capability_and_output(self):
+        snap = snapshot({BECK: 'Out'})
+        run = {'player_lines_available': False}
+        self.assertEqual(rp.postflight(snap, run)[0][1], 'FAIL')
+        self.assertEqual(rp.postflight(snap, run, score_only=True)[0][1], 'NOT_APPLICABLE')
+        self.assertEqual(rp.postflight(snap, {}, score_only=True)[0][1], 'FAIL')
+
     def test_an_out_receiver_with_simulated_targets_fails(self):
         snap = snapshot({BECK: 'Out', 'ARI-WR1': 'Out'})
         run = {'player_boxscores_by_seed': [{'seed': 1, 'players': [

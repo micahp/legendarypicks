@@ -19,9 +19,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version-file: '.python-version'
       - name: Install source parquet reader
-        run: python -m pip install pyarrow==22.0.0 beautifulsoup4==4.14.2
+        run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
       - name: Run injury-cutoff regression tests
         run: PYTHONPATH=backend python -m unittest -v test_recover_nfl_injury_weeks test_reconstruct_nfl_roster_asof test_recover_official_nfl_inactives
       - name: Fetch published 2026 injury rows and historical game schedule

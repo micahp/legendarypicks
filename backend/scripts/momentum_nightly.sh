@@ -8,8 +8,8 @@ export LP_DB_PATH="/root/legendarypicks/backend/data/picks.dev.db"
 LOG="/root/legendarypicks/logs/momentum-nightly.log"
 {
   echo "=== $(date -u +%FT%TZ) ==="
-  python3 ingest_team_results.py --league mlb
-  venv/bin/python3 ingest_mlb_logs.py --days 3
-  venv/bin/python3 ingest_mlb_pitcher_logs.py --days 3
-  python3 compute_momentum.py --league mlb
+  /usr/local/bin/lp-python ingest_team_results.py --league mlb
+  /usr/local/bin/lp-python ingest_mlb_logs.py --days 3
+  /usr/local/bin/lp-python ingest_mlb_pitcher_logs.py --days 3
+  /usr/local/bin/lp-python compute_momentum.py --league mlb
 } >> "$LOG" 2>&1

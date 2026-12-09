@@ -162,14 +162,19 @@ def pregame_lead_qb(hist, season, team, week):
     return max(sorted(attempts), key=lambda pid: attempts[pid]) if attempts else None
 
 
-def collect(con, season, pregame_only=False, max_pair_skew_seconds=1800):
+def collect(con, season, pregame_only=False, max_pair_skew_seconds=1800, cutoffs=None, markets=None):
     """Quotes per (game, player, market, book, line); optionally require timestamped pregame pairs.
 
     Legacy mode preserves published retrospective studies. Prospective candidate mode
     excludes missing/naive/post-kickoff captures and badly asynchronous two-sided prices.
+    cutoffs maps game_id to a UTC instant. For those games only, the latest quote is taken
+    at or before that instant, so both sides of a pair share the forecast's information
+    cutoff. Games absent from cutoffs keep the legacy latest-before-kickoff selection.
     Returned items are the same seven-tuples as before, so existing graders still work.
     """
-    markets = tuple(RECEIVING) + tuple(PASSING)
+    if cutoffs is not None and not pregame_only:
+        raise ValueError("cutoffs require pregame_only")
+    markets = tuple(markets) if markets is not None else tuple(RECEIVING) + tuple(PASSING)
     rows = con.execute(
         "SELECT p.game_id, p.player_id, p.market, p.source, p.line, p.side, p.odds, p.captured_at, r.hit "
         "FROM props p JOIN prop_games g ON g.id = p.game_id LEFT JOIN prop_results r ON r.prop_id = p.id "
@@ -185,7 +190,8 @@ def collect(con, season, pregame_only=False, max_pair_skew_seconds=1800):
                 kickoffs[gid] = schedule_times.kickoff_utc(gameday, gametime)
     latest = {}
     skipped = {"whole_line": 0, "one_side": 0, "quote_time_unknown": 0,
-               "quote_after_kickoff": 0, "schedule_time_unknown": 0, "quotes_unpaired_clock": 0}
+               "quote_after_kickoff": 0, "quote_after_forecast_cutoff": 0,
+               "schedule_time_unknown": 0, "quotes_unpaired_clock": 0}
     for pg, pid, market, book, line, side, odds, cap, hit in rows:
         gid = nfl.get(pg)
         if gid is None or not gid.startswith("%d_" % season):
@@ -201,6 +207,10 @@ def collect(con, season, pregame_only=False, max_pair_skew_seconds=1800):
                 continue
             if stamp >= kickoff:
                 skipped["quote_after_kickoff"] += 1
+                continue
+            cut = cutoffs.get(gid) if cutoffs is not None else None
+            if cut is not None and stamp > cut:
+                skipped["quote_after_forecast_cutoff"] += 1
                 continue
         key = (gid, pid, market, book, float(line), side)
         # In strict mode compare actual UTC instants; ISO strings with different

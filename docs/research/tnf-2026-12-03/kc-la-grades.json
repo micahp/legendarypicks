@@ -1,0 +1,2803 @@
+{
+  "game_id": "2026_13_KC_LA",
+  "actual": {
+    "away": "KC",
+    "away_points": 17,
+    "home": "LAR",
+    "home_points": 10,
+    "source": "Chiefs.com official game center; player stats from Siren Sports box score; cross-checked Real Sports box score"
+  },
+  "models": {
+    "v1": {
+      "valid_games": 100,
+      "home_win_probability": 0.55,
+      "win_brier": 0.3025,
+      "home_margin_mean": 1.2,
+      "home_margin_error": 8.2,
+      "total_mean": 55.82,
+      "total_error": 28.82,
+      "per_player_stats": {
+        "KC:Patrick Mahomes:passing.yds": {
+          "actual": 315,
+          "simulated_mean": 307.14,
+          "mae_of_mean": 7.86,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.td": {
+          "actual": 0,
+          "simulated_mean": 1.95,
+          "mae_of_mean": 1.95,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.int": {
+          "actual": 2,
+          "simulated_mean": 0.66,
+          "mae_of_mean": 1.34,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.att": {
+          "actual": 43,
+          "simulated_mean": 42.46,
+          "mae_of_mean": 0.54,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.comp": {
+          "actual": 28,
+          "simulated_mean": 28.69,
+          "mae_of_mean": 0.69,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.yds": {
+          "actual": 60,
+          "simulated_mean": 0,
+          "mae_of_mean": 60,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.td": {
+          "actual": 1,
+          "simulated_mean": 0,
+          "mae_of_mean": 1,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.att": {
+          "actual": 20,
+          "simulated_mean": 0,
+          "mae_of_mean": 20,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.yds": {
+          "actual": 26,
+          "simulated_mean": 31.99,
+          "mae_of_mean": 5.99,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.23,
+          "mae_of_mean": 0.23,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.att": {
+          "actual": 5,
+          "simulated_mean": 3.83,
+          "mae_of_mean": 1.17,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.yds": {
+          "actual": -2,
+          "simulated_mean": 47.03,
+          "mae_of_mean": 49.03,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.56,
+          "mae_of_mean": 0.56,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 11.41,
+          "mae_of_mean": 10.41,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.yds": {
+          "actual": 86,
+          "simulated_mean": 3.96,
+          "mae_of_mean": 82.04,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.04,
+          "mae_of_mean": 0.04,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.rec": {
+          "actual": 8,
+          "simulated_mean": 0.35,
+          "mae_of_mean": 7.65,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.tgt": {
+          "actual": 10,
+          "simulated_mean": 0.56,
+          "mae_of_mean": 9.44,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.yds": {
+          "actual": 55,
+          "simulated_mean": 74,
+          "mae_of_mean": 19,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.39,
+          "mae_of_mean": 0.39,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.21,
+          "mae_of_mean": 3.21,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 10.13,
+          "mae_of_mean": 6.13,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.yds": {
+          "actual": 52,
+          "simulated_mean": 89.69,
+          "mae_of_mean": 37.69,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.49,
+          "mae_of_mean": 0.49,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 7.22,
+          "mae_of_mean": 3.22,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 10.18,
+          "mae_of_mean": 3.18,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.yds": {
+          "actual": 40,
+          "simulated_mean": 0,
+          "mae_of_mean": 40,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0,
+          "mae_of_mean": 0,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.yds": {
+          "actual": 32,
+          "simulated_mean": 18.87,
+          "mae_of_mean": 13.13,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.19,
+          "mae_of_mean": 0.19,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 2.54,
+          "mae_of_mean": 0.46,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.64,
+          "mae_of_mean": 0.64,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.yds": {
+          "actual": 21,
+          "simulated_mean": 21.08,
+          "mae_of_mean": 0.08,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.11,
+          "mae_of_mean": 0.11,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 2.22,
+          "mae_of_mean": 0.22,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.24,
+          "mae_of_mean": 0.24,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.yds": {
+          "actual": 15,
+          "simulated_mean": 5.32,
+          "mae_of_mean": 9.68,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.02,
+          "mae_of_mean": 0.02,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.43,
+          "mae_of_mean": 1.57,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 0.69,
+          "mae_of_mean": 3.31,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.yds": {
+          "actual": 14,
+          "simulated_mean": 68.17,
+          "mae_of_mean": 54.17,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.45,
+          "mae_of_mean": 0.45,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.53,
+          "mae_of_mean": 3.53,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 9.27,
+          "mae_of_mean": 2.27,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.yds": {
+          "actual": 126,
+          "simulated_mean": 311.36,
+          "mae_of_mean": 185.36,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.td": {
+          "actual": 1,
+          "simulated_mean": 1.81,
+          "mae_of_mean": 0.81,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.int": {
+          "actual": 0,
+          "simulated_mean": 0.4,
+          "mae_of_mean": 0.4,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.att": {
+          "actual": 22,
+          "simulated_mean": 38.64,
+          "mae_of_mean": 16.64,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.comp": {
+          "actual": 14,
+          "simulated_mean": 25.62,
+          "mae_of_mean": 11.62,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.yds": {
+          "actual": 107,
+          "simulated_mean": 45.86,
+          "mae_of_mean": 61.14,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.62,
+          "mae_of_mean": 0.62,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.att": {
+          "actual": 19,
+          "simulated_mean": 10.52,
+          "mae_of_mean": 8.48,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.yds": {
+          "actual": 14,
+          "simulated_mean": 71.48,
+          "mae_of_mean": 57.48,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.73,
+          "mae_of_mean": 0.73,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.att": {
+          "actual": 4,
+          "simulated_mean": 15.63,
+          "mae_of_mean": 11.63,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.yds": {
+          "actual": 12,
+          "simulated_mean": 6.72,
+          "mae_of_mean": 5.28,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.11,
+          "mae_of_mean": 0.11,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.att": {
+          "actual": 3,
+          "simulated_mean": 1.67,
+          "mae_of_mean": 1.33,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.yds": {
+          "actual": 3,
+          "simulated_mean": 0.42,
+          "mae_of_mean": 2.58,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.02,
+          "mae_of_mean": 0.02,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 0.11,
+          "mae_of_mean": 0.89,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 23.82,
+          "mae_of_mean": 9.18,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.14,
+          "mae_of_mean": 0.14,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 2.17,
+          "mae_of_mean": 0.17,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.09,
+          "mae_of_mean": 0.09,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 74.34,
+          "mae_of_mean": 41.34,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.35,
+          "mae_of_mean": 0.35,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 5.69,
+          "mae_of_mean": 2.69,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 8.92,
+          "mae_of_mean": 4.92,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.yds": {
+          "actual": 29,
+          "simulated_mean": 29.82,
+          "mae_of_mean": 0.82,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.21,
+          "mae_of_mean": 0.21,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 2.69,
+          "mae_of_mean": 1.31,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 3.7,
+          "mae_of_mean": 0.3,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.yds": {
+          "actual": 16,
+          "simulated_mean": 3.53,
+          "mae_of_mean": 12.47,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.td": {
+          "actual": 1,
+          "simulated_mean": 0.01,
+          "mae_of_mean": 0.99,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 0.35,
+          "mae_of_mean": 0.65,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.53,
+          "mae_of_mean": 1.47,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.yds": {
+          "actual": 11,
+          "simulated_mean": 42.02,
+          "mae_of_mean": 31.02,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.18,
+          "mae_of_mean": 0.18,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 3.43,
+          "mae_of_mean": 2.43,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.tgt": {
+          "actual": 1,
+          "simulated_mean": 5.82,
+          "mae_of_mean": 4.82,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.yds": {
+          "actual": 3,
+          "simulated_mean": 5.02,
+          "mae_of_mean": 2.02,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.04,
+          "mae_of_mean": 0.04,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.6,
+          "mae_of_mean": 1.4,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.84,
+          "mae_of_mean": 1.16,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.yds": {
+          "actual": 1,
+          "simulated_mean": 19.04,
+          "mae_of_mean": 18.04,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.13,
+          "mae_of_mean": 0.13,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 2.29,
+          "mae_of_mean": 1.29,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 3.22,
+          "mae_of_mean": 1.22,
+          "simulated_n": 100
+        }
+      }
+    },
+    "v1.5": {
+      "valid_games": 100,
+      "home_win_probability": 0.49,
+      "win_brier": 0.2401,
+      "home_margin_mean": -0.72,
+      "home_margin_error": 6.28,
+      "total_mean": 55.1,
+      "total_error": 28.1,
+      "per_player_stats": {
+        "KC:Patrick Mahomes:passing.yds": {
+          "actual": 315,
+          "simulated_mean": 305.63,
+          "mae_of_mean": 9.37,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.td": {
+          "actual": 0,
+          "simulated_mean": 1.95,
+          "mae_of_mean": 1.95,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.int": {
+          "actual": 2,
+          "simulated_mean": 0.49,
+          "mae_of_mean": 1.51,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.att": {
+          "actual": 43,
+          "simulated_mean": 41.93,
+          "mae_of_mean": 1.07,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.comp": {
+          "actual": 28,
+          "simulated_mean": 28.72,
+          "mae_of_mean": 0.72,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.yds": {
+          "actual": 60,
+          "simulated_mean": 0,
+          "mae_of_mean": 60,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.td": {
+          "actual": 1,
+          "simulated_mean": 0,
+          "mae_of_mean": 1,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.att": {
+          "actual": 20,
+          "simulated_mean": 0,
+          "mae_of_mean": 20,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.yds": {
+          "actual": 26,
+          "simulated_mean": 33.19,
+          "mae_of_mean": 7.19,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.21,
+          "mae_of_mean": 0.21,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.att": {
+          "actual": 5,
+          "simulated_mean": 4.22,
+          "mae_of_mean": 0.78,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.yds": {
+          "actual": -2,
+          "simulated_mean": 52.49,
+          "mae_of_mean": 54.49,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.68,
+          "mae_of_mean": 0.68,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 12.68,
+          "mae_of_mean": 11.68,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.yds": {
+          "actual": 86,
+          "simulated_mean": 8.59,
+          "mae_of_mean": 77.41,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.03,
+          "mae_of_mean": 0.03,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.rec": {
+          "actual": 8,
+          "simulated_mean": 0.71,
+          "mae_of_mean": 7.29,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.tgt": {
+          "actual": 10,
+          "simulated_mean": 1.02,
+          "mae_of_mean": 8.98,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.yds": {
+          "actual": 55,
+          "simulated_mean": 73.38,
+          "mae_of_mean": 18.38,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.52,
+          "mae_of_mean": 0.52,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.2,
+          "mae_of_mean": 3.2,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 9.66,
+          "mae_of_mean": 5.66,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.yds": {
+          "actual": 52,
+          "simulated_mean": 85.24,
+          "mae_of_mean": 33.24,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.47,
+          "mae_of_mean": 0.47,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 7.12,
+          "mae_of_mean": 3.12,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 10.23,
+          "mae_of_mean": 3.23,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.yds": {
+          "actual": 40,
+          "simulated_mean": 0,
+          "mae_of_mean": 40,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0,
+          "mae_of_mean": 0,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.yds": {
+          "actual": 32,
+          "simulated_mean": 19.18,
+          "mae_of_mean": 12.82,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.21,
+          "mae_of_mean": 0.21,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 2.47,
+          "mae_of_mean": 0.53,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.69,
+          "mae_of_mean": 0.69,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.yds": {
+          "actual": 21,
+          "simulated_mean": 26.44,
+          "mae_of_mean": 5.44,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.14,
+          "mae_of_mean": 0.14,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 2.47,
+          "mae_of_mean": 0.47,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.58,
+          "mae_of_mean": 0.58,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.yds": {
+          "actual": 15,
+          "simulated_mean": 4.13,
+          "mae_of_mean": 10.87,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.04,
+          "mae_of_mean": 0.04,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.34,
+          "mae_of_mean": 1.66,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 0.52,
+          "mae_of_mean": 3.48,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.yds": {
+          "actual": 14,
+          "simulated_mean": 64.27,
+          "mae_of_mean": 50.27,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.37,
+          "mae_of_mean": 0.37,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.37,
+          "mae_of_mean": 3.37,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 8.93,
+          "mae_of_mean": 1.93,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.yds": {
+          "actual": 126,
+          "simulated_mean": 315.07,
+          "mae_of_mean": 189.07,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.td": {
+          "actual": 1,
+          "simulated_mean": 1.82,
+          "mae_of_mean": 0.82,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.int": {
+          "actual": 0,
+          "simulated_mean": 0.53,
+          "mae_of_mean": 0.53,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.att": {
+          "actual": 22,
+          "simulated_mean": 40.89,
+          "mae_of_mean": 18.89,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.comp": {
+          "actual": 14,
+          "simulated_mean": 26.72,
+          "mae_of_mean": 12.72,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.yds": {
+          "actual": 107,
+          "simulated_mean": 38,
+          "mae_of_mean": 69,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.38,
+          "mae_of_mean": 0.38,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.att": {
+          "actual": 19,
+          "simulated_mean": 8.99,
+          "mae_of_mean": 10.01,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.yds": {
+          "actual": 14,
+          "simulated_mean": 66.79,
+          "mae_of_mean": 52.79,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.66,
+          "mae_of_mean": 0.66,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.att": {
+          "actual": 4,
+          "simulated_mean": 15.52,
+          "mae_of_mean": 11.52,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.yds": {
+          "actual": 12,
+          "simulated_mean": 6.3,
+          "mae_of_mean": 5.7,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.16,
+          "mae_of_mean": 0.16,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.att": {
+          "actual": 3,
+          "simulated_mean": 1.66,
+          "mae_of_mean": 1.34,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.yds": {
+          "actual": 3,
+          "simulated_mean": 0.34,
+          "mae_of_mean": 2.66,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.01,
+          "mae_of_mean": 0.01,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 0.13,
+          "mae_of_mean": 0.87,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 19.49,
+          "mae_of_mean": 13.51,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.15,
+          "mae_of_mean": 0.15,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 1.89,
+          "mae_of_mean": 0.11,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 2.91,
+          "mae_of_mean": 0.09,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 66.16,
+          "mae_of_mean": 33.16,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.35,
+          "mae_of_mean": 0.35,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 5.22,
+          "mae_of_mean": 2.22,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 8.59,
+          "mae_of_mean": 4.59,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.yds": {
+          "actual": 29,
+          "simulated_mean": 33.47,
+          "mae_of_mean": 4.47,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.24,
+          "mae_of_mean": 0.24,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 3.01,
+          "mae_of_mean": 0.99,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 4.46,
+          "mae_of_mean": 0.46,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.yds": {
+          "actual": 16,
+          "simulated_mean": 3.16,
+          "mae_of_mean": 12.84,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.td": {
+          "actual": 1,
+          "simulated_mean": 0.02,
+          "mae_of_mean": 0.98,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 0.33,
+          "mae_of_mean": 0.67,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.47,
+          "mae_of_mean": 1.53,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.yds": {
+          "actual": 11,
+          "simulated_mean": 49.88,
+          "mae_of_mean": 38.88,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.26,
+          "mae_of_mean": 0.26,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 3.77,
+          "mae_of_mean": 2.77,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.tgt": {
+          "actual": 1,
+          "simulated_mean": 5.79,
+          "mae_of_mean": 4.79,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.yds": {
+          "actual": 3,
+          "simulated_mean": 4.2,
+          "mae_of_mean": 1.2,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.02,
+          "mae_of_mean": 0.02,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.6,
+          "mae_of_mean": 1.4,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.9,
+          "mae_of_mean": 1.1,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.yds": {
+          "actual": 1,
+          "simulated_mean": 19.64,
+          "mae_of_mean": 18.64,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.18,
+          "mae_of_mean": 0.18,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 2.66,
+          "mae_of_mean": 1.66,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 3.77,
+          "mae_of_mean": 1.77,
+          "simulated_n": 100
+        }
+      }
+    },
+    "v1.6": {
+      "valid_games": 100,
+      "home_win_probability": 0.48,
+      "win_brier": 0.2304,
+      "home_margin_mean": -0.44,
+      "home_margin_error": 6.56,
+      "total_mean": 55.38,
+      "total_error": 28.38,
+      "per_player_stats": {
+        "KC:Patrick Mahomes:passing.yds": {
+          "actual": 315,
+          "simulated_mean": 285.32,
+          "mae_of_mean": 29.68,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.td": {
+          "actual": 0,
+          "simulated_mean": 2.06,
+          "mae_of_mean": 2.06,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.int": {
+          "actual": 2,
+          "simulated_mean": 0.48,
+          "mae_of_mean": 1.52,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.att": {
+          "actual": 43,
+          "simulated_mean": 41.21,
+          "mae_of_mean": 1.79,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.comp": {
+          "actual": 28,
+          "simulated_mean": 27.31,
+          "mae_of_mean": 0.69,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.yds": {
+          "actual": 60,
+          "simulated_mean": 0,
+          "mae_of_mean": 60,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.td": {
+          "actual": 1,
+          "simulated_mean": 0,
+          "mae_of_mean": 1,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.att": {
+          "actual": 20,
+          "simulated_mean": 0,
+          "mae_of_mean": 20,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.yds": {
+          "actual": 26,
+          "simulated_mean": 29.49,
+          "mae_of_mean": 3.49,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.28,
+          "mae_of_mean": 0.28,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.att": {
+          "actual": 5,
+          "simulated_mean": 3.94,
+          "mae_of_mean": 1.06,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.yds": {
+          "actual": -2,
+          "simulated_mean": 48.73,
+          "mae_of_mean": 50.73,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.5,
+          "mae_of_mean": 0.5,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 10.82,
+          "mae_of_mean": 9.82,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.yds": {
+          "actual": 86,
+          "simulated_mean": 4.71,
+          "mae_of_mean": 81.29,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.04,
+          "mae_of_mean": 0.04,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.rec": {
+          "actual": 8,
+          "simulated_mean": 0.44,
+          "mae_of_mean": 7.56,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.tgt": {
+          "actual": 10,
+          "simulated_mean": 0.74,
+          "mae_of_mean": 9.26,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.yds": {
+          "actual": 55,
+          "simulated_mean": 68.62,
+          "mae_of_mean": 13.62,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.41,
+          "mae_of_mean": 0.41,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 5.92,
+          "mae_of_mean": 2.92,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 9.79,
+          "mae_of_mean": 5.79,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.yds": {
+          "actual": 52,
+          "simulated_mean": 76,
+          "mae_of_mean": 24,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.49,
+          "mae_of_mean": 0.49,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 6.61,
+          "mae_of_mean": 2.61,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 9.82,
+          "mae_of_mean": 2.82,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.yds": {
+          "actual": 40,
+          "simulated_mean": 0,
+          "mae_of_mean": 40,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0,
+          "mae_of_mean": 0,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.yds": {
+          "actual": 32,
+          "simulated_mean": 19.68,
+          "mae_of_mean": 12.32,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.22,
+          "mae_of_mean": 0.22,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 2.3,
+          "mae_of_mean": 0.7,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.3,
+          "mae_of_mean": 0.3,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.yds": {
+          "actual": 21,
+          "simulated_mean": 24.9,
+          "mae_of_mean": 3.9,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.2,
+          "mae_of_mean": 0.2,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 2.38,
+          "mae_of_mean": 0.38,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.41,
+          "mae_of_mean": 0.41,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.yds": {
+          "actual": 15,
+          "simulated_mean": 4.45,
+          "mae_of_mean": 10.55,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.05,
+          "mae_of_mean": 0.05,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.46,
+          "mae_of_mean": 1.54,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 0.66,
+          "mae_of_mean": 3.34,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.yds": {
+          "actual": 14,
+          "simulated_mean": 64.03,
+          "mae_of_mean": 50.03,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.41,
+          "mae_of_mean": 0.41,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.31,
+          "mae_of_mean": 3.31,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 8.99,
+          "mae_of_mean": 1.99,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.yds": {
+          "actual": 126,
+          "simulated_mean": 307.77,
+          "mae_of_mean": 181.77,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.td": {
+          "actual": 1,
+          "simulated_mean": 2.15,
+          "mae_of_mean": 1.15,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.int": {
+          "actual": 0,
+          "simulated_mean": 0.43,
+          "mae_of_mean": 0.43,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.att": {
+          "actual": 22,
+          "simulated_mean": 39.1,
+          "mae_of_mean": 17.1,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.comp": {
+          "actual": 14,
+          "simulated_mean": 25.56,
+          "mae_of_mean": 11.56,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.yds": {
+          "actual": 107,
+          "simulated_mean": 39.76,
+          "mae_of_mean": 67.24,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.29,
+          "mae_of_mean": 0.29,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.att": {
+          "actual": 19,
+          "simulated_mean": 9.06,
+          "mae_of_mean": 9.94,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.yds": {
+          "actual": 14,
+          "simulated_mean": 73.41,
+          "mae_of_mean": 59.41,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.69,
+          "mae_of_mean": 0.69,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.att": {
+          "actual": 4,
+          "simulated_mean": 16.06,
+          "mae_of_mean": 12.06,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.yds": {
+          "actual": 12,
+          "simulated_mean": 8.03,
+          "mae_of_mean": 3.97,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.13,
+          "mae_of_mean": 0.13,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.att": {
+          "actual": 3,
+          "simulated_mean": 1.75,
+          "mae_of_mean": 1.25,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.yds": {
+          "actual": 3,
+          "simulated_mean": 0.19,
+          "mae_of_mean": 2.81,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0,
+          "mae_of_mean": 0,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 0.06,
+          "mae_of_mean": 0.94,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 20.78,
+          "mae_of_mean": 12.22,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.14,
+          "mae_of_mean": 0.14,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 1.95,
+          "mae_of_mean": 0.05,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 2.85,
+          "mae_of_mean": 0.15,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 68.35,
+          "mae_of_mean": 35.35,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.35,
+          "mae_of_mean": 0.35,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 5.33,
+          "mae_of_mean": 2.33,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 8.65,
+          "mae_of_mean": 4.65,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.yds": {
+          "actual": 29,
+          "simulated_mean": 28.73,
+          "mae_of_mean": 0.27,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.29,
+          "mae_of_mean": 0.29,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 2.68,
+          "mae_of_mean": 1.32,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 3.86,
+          "mae_of_mean": 0.14,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.yds": {
+          "actual": 16,
+          "simulated_mean": 3.42,
+          "mae_of_mean": 12.58,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.td": {
+          "actual": 1,
+          "simulated_mean": 0.03,
+          "mae_of_mean": 0.97,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 0.3,
+          "mae_of_mean": 0.7,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.41,
+          "mae_of_mean": 1.59,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.yds": {
+          "actual": 11,
+          "simulated_mean": 50.52,
+          "mae_of_mean": 39.52,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.41,
+          "mae_of_mean": 0.41,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 3.94,
+          "mae_of_mean": 2.94,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.tgt": {
+          "actual": 1,
+          "simulated_mean": 6.43,
+          "mae_of_mean": 5.43,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.yds": {
+          "actual": 3,
+          "simulated_mean": 4.21,
+          "mae_of_mean": 1.21,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.08,
+          "mae_of_mean": 0.08,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.6,
+          "mae_of_mean": 1.4,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.86,
+          "mae_of_mean": 1.14,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.yds": {
+          "actual": 1,
+          "simulated_mean": 19.22,
+          "mae_of_mean": 18.22,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.16,
+          "mae_of_mean": 0.16,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 2.15,
+          "mae_of_mean": 1.15,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 3.12,
+          "mae_of_mean": 1.12,
+          "simulated_n": 100
+        }
+      }
+    },
+    "v1.7": {
+      "valid_games": 100,
+      "home_win_probability": 0.49,
+      "win_brier": 0.2401,
+      "home_margin_mean": -0.32,
+      "home_margin_error": 6.68,
+      "total_mean": 58.04,
+      "total_error": 31.04,
+      "per_player_stats": {
+        "KC:Patrick Mahomes:passing.yds": {
+          "actual": 315,
+          "simulated_mean": 305.05,
+          "mae_of_mean": 9.95,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.td": {
+          "actual": 0,
+          "simulated_mean": 2.33,
+          "mae_of_mean": 2.33,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.int": {
+          "actual": 2,
+          "simulated_mean": 0.5,
+          "mae_of_mean": 1.5,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.att": {
+          "actual": 43,
+          "simulated_mean": 41.12,
+          "mae_of_mean": 1.88,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.comp": {
+          "actual": 28,
+          "simulated_mean": 28.09,
+          "mae_of_mean": 0.09,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.yds": {
+          "actual": 60,
+          "simulated_mean": 0,
+          "mae_of_mean": 60,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.td": {
+          "actual": 1,
+          "simulated_mean": 0,
+          "mae_of_mean": 1,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.att": {
+          "actual": 20,
+          "simulated_mean": 0,
+          "mae_of_mean": 20,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.yds": {
+          "actual": 26,
+          "simulated_mean": 30.53,
+          "mae_of_mean": 4.53,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.3,
+          "mae_of_mean": 0.3,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.att": {
+          "actual": 5,
+          "simulated_mean": 3.71,
+          "mae_of_mean": 1.29,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.yds": {
+          "actual": -2,
+          "simulated_mean": 46.53,
+          "mae_of_mean": 48.53,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.5,
+          "mae_of_mean": 0.5,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 11.02,
+          "mae_of_mean": 10.02,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.yds": {
+          "actual": 86,
+          "simulated_mean": 5.16,
+          "mae_of_mean": 80.84,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.04,
+          "mae_of_mean": 0.04,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.rec": {
+          "actual": 8,
+          "simulated_mean": 0.42,
+          "mae_of_mean": 7.58,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.tgt": {
+          "actual": 10,
+          "simulated_mean": 0.61,
+          "mae_of_mean": 9.39,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.yds": {
+          "actual": 55,
+          "simulated_mean": 75.14,
+          "mae_of_mean": 20.14,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.57,
+          "mae_of_mean": 0.57,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.17,
+          "mae_of_mean": 3.17,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 9.83,
+          "mae_of_mean": 5.83,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.yds": {
+          "actual": 52,
+          "simulated_mean": 86.94,
+          "mae_of_mean": 34.94,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.66,
+          "mae_of_mean": 0.66,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 7.13,
+          "mae_of_mean": 3.13,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 10.35,
+          "mae_of_mean": 3.35,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.yds": {
+          "actual": 40,
+          "simulated_mean": 0,
+          "mae_of_mean": 40,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0,
+          "mae_of_mean": 0,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.yds": {
+          "actual": 32,
+          "simulated_mean": 20.21,
+          "mae_of_mean": 11.79,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.17,
+          "mae_of_mean": 0.17,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 2.48,
+          "mae_of_mean": 0.52,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.59,
+          "mae_of_mean": 0.59,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.yds": {
+          "actual": 21,
+          "simulated_mean": 20.31,
+          "mae_of_mean": 0.69,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.13,
+          "mae_of_mean": 0.13,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 2.07,
+          "mae_of_mean": 0.07,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.05,
+          "mae_of_mean": 0.05,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.yds": {
+          "actual": 15,
+          "simulated_mean": 3.06,
+          "mae_of_mean": 11.94,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.06,
+          "mae_of_mean": 0.06,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.28,
+          "mae_of_mean": 1.72,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 0.47,
+          "mae_of_mean": 3.53,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.yds": {
+          "actual": 14,
+          "simulated_mean": 67.77,
+          "mae_of_mean": 53.77,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.48,
+          "mae_of_mean": 0.48,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.55,
+          "mae_of_mean": 3.55,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 8.96,
+          "mae_of_mean": 1.96,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.yds": {
+          "actual": 126,
+          "simulated_mean": 319.3,
+          "mae_of_mean": 193.3,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.td": {
+          "actual": 1,
+          "simulated_mean": 2.12,
+          "mae_of_mean": 1.12,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.int": {
+          "actual": 0,
+          "simulated_mean": 0.46,
+          "mae_of_mean": 0.46,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.att": {
+          "actual": 22,
+          "simulated_mean": 39.37,
+          "mae_of_mean": 17.37,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.comp": {
+          "actual": 14,
+          "simulated_mean": 25.04,
+          "mae_of_mean": 11.04,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.yds": {
+          "actual": 107,
+          "simulated_mean": 35.32,
+          "mae_of_mean": 71.68,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.32,
+          "mae_of_mean": 0.32,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.att": {
+          "actual": 19,
+          "simulated_mean": 7.48,
+          "mae_of_mean": 11.52,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.yds": {
+          "actual": 14,
+          "simulated_mean": 78.01,
+          "mae_of_mean": 64.01,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.8,
+          "mae_of_mean": 0.8,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.att": {
+          "actual": 4,
+          "simulated_mean": 17.11,
+          "mae_of_mean": 13.11,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.yds": {
+          "actual": 12,
+          "simulated_mean": 6.74,
+          "mae_of_mean": 5.26,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.08,
+          "mae_of_mean": 0.08,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.att": {
+          "actual": 3,
+          "simulated_mean": 1.48,
+          "mae_of_mean": 1.52,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.yds": {
+          "actual": 3,
+          "simulated_mean": 0.23,
+          "mae_of_mean": 2.77,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.01,
+          "mae_of_mean": 0.01,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 0.09,
+          "mae_of_mean": 0.91,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 18.94,
+          "mae_of_mean": 14.06,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.23,
+          "mae_of_mean": 0.23,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 1.76,
+          "mae_of_mean": 0.24,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 2.89,
+          "mae_of_mean": 0.11,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 76.67,
+          "mae_of_mean": 43.67,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.38,
+          "mae_of_mean": 0.38,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 5.17,
+          "mae_of_mean": 2.17,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 8.38,
+          "mae_of_mean": 4.38,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.yds": {
+          "actual": 29,
+          "simulated_mean": 31.08,
+          "mae_of_mean": 2.08,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.19,
+          "mae_of_mean": 0.19,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 2.69,
+          "mae_of_mean": 1.31,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 4.15,
+          "mae_of_mean": 0.15,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.yds": {
+          "actual": 16,
+          "simulated_mean": 2.03,
+          "mae_of_mean": 13.97,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.td": {
+          "actual": 1,
+          "simulated_mean": 0.02,
+          "mae_of_mean": 0.98,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 0.28,
+          "mae_of_mean": 0.72,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.53,
+          "mae_of_mean": 1.47,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.yds": {
+          "actual": 11,
+          "simulated_mean": 51.66,
+          "mae_of_mean": 40.66,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.3,
+          "mae_of_mean": 0.3,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 3.61,
+          "mae_of_mean": 2.61,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.tgt": {
+          "actual": 1,
+          "simulated_mean": 5.77,
+          "mae_of_mean": 4.77,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.yds": {
+          "actual": 3,
+          "simulated_mean": 3.88,
+          "mae_of_mean": 0.88,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.05,
+          "mae_of_mean": 0.05,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 0.45,
+          "mae_of_mean": 1.55,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 0.67,
+          "mae_of_mean": 1.33,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.yds": {
+          "actual": 1,
+          "simulated_mean": 17.04,
+          "mae_of_mean": 16.04,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.11,
+          "mae_of_mean": 0.11,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 2.15,
+          "mae_of_mean": 1.15,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 3.37,
+          "mae_of_mean": 1.37,
+          "simulated_n": 100
+        }
+      }
+    },
+    "v2_frozen": {
+      "valid_games": 100,
+      "home_win_probability": 0.48,
+      "win_brier": 0.2304,
+      "home_margin_mean": -0.63,
+      "home_margin_error": 6.37,
+      "total_mean": 51.89,
+      "total_error": 24.89,
+      "per_player_stats": {
+        "KC:Patrick Mahomes:passing.yds": {
+          "actual": 315,
+          "simulated_mean": 316.44,
+          "mae_of_mean": 1.44,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.td": {
+          "actual": 0,
+          "simulated_mean": 1.95,
+          "mae_of_mean": 1.95,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.int": {
+          "actual": 2,
+          "simulated_mean": 0.56,
+          "mae_of_mean": 1.44,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.att": {
+          "actual": 43,
+          "simulated_mean": 44.49,
+          "mae_of_mean": 1.49,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:passing.comp": {
+          "actual": 28,
+          "simulated_mean": 30.34,
+          "mae_of_mean": 2.34,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.yds": {
+          "actual": 60,
+          "simulated_mean": 0,
+          "mae_of_mean": 60,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.td": {
+          "actual": 1,
+          "simulated_mean": 0,
+          "mae_of_mean": 1,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:rushing.att": {
+          "actual": 20,
+          "simulated_mean": 0,
+          "mae_of_mean": 20,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.yds": {
+          "actual": 26,
+          "simulated_mean": 24.92,
+          "mae_of_mean": 1.08,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.24,
+          "mae_of_mean": 0.24,
+          "simulated_n": 100
+        },
+        "KC:Patrick Mahomes:rushing.att": {
+          "actual": 5,
+          "simulated_mean": 3.75,
+          "mae_of_mean": 1.25,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.yds": {
+          "actual": -2,
+          "simulated_mean": 50.92,
+          "mae_of_mean": 52.92,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.54,
+          "mae_of_mean": 0.54,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 12.43,
+          "mae_of_mean": 11.43,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.yds": {
+          "actual": 86,
+          "simulated_mean": 5.34,
+          "mae_of_mean": 80.66,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.03,
+          "mae_of_mean": 0.03,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.rec": {
+          "actual": 8,
+          "simulated_mean": 0.49,
+          "mae_of_mean": 7.51,
+          "simulated_n": 100
+        },
+        "KC:Josh Downs:receiving.tgt": {
+          "actual": 10,
+          "simulated_mean": 0.8,
+          "mae_of_mean": 9.2,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.yds": {
+          "actual": 55,
+          "simulated_mean": 89.66,
+          "mae_of_mean": 34.66,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.54,
+          "mae_of_mean": 0.54,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 7.52,
+          "mae_of_mean": 4.52,
+          "simulated_n": 100
+        },
+        "KC:Xavier Worthy:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 11.97,
+          "mae_of_mean": 7.97,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.yds": {
+          "actual": 52,
+          "simulated_mean": 61.06,
+          "mae_of_mean": 9.06,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.34,
+          "mae_of_mean": 0.34,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 5.37,
+          "mae_of_mean": 1.37,
+          "simulated_n": 100
+        },
+        "KC:Rashee Rice:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 7.65,
+          "mae_of_mean": 0.65,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.yds": {
+          "actual": 40,
+          "simulated_mean": 0,
+          "mae_of_mean": 40,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0,
+          "mae_of_mean": 0,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Kenneth Walker III:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 0,
+          "mae_of_mean": 3,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.yds": {
+          "actual": 32,
+          "simulated_mean": 26,
+          "mae_of_mean": 6,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.21,
+          "mae_of_mean": 0.21,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 3.54,
+          "mae_of_mean": 0.54,
+          "simulated_n": 100
+        },
+        "KC:Emmett Johnson:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 4.77,
+          "mae_of_mean": 1.77,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.yds": {
+          "actual": 21,
+          "simulated_mean": 23.87,
+          "mae_of_mean": 2.87,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.12,
+          "mae_of_mean": 0.12,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 2.14,
+          "mae_of_mean": 0.14,
+          "simulated_n": 100
+        },
+        "KC:Noah Gray:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 2.95,
+          "mae_of_mean": 0.05,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.yds": {
+          "actual": 15,
+          "simulated_mean": 11.21,
+          "mae_of_mean": 3.79,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.03,
+          "mae_of_mean": 0.03,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 1.05,
+          "mae_of_mean": 0.95,
+          "simulated_n": 100
+        },
+        "KC:Cyrus Allen:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 1.53,
+          "mae_of_mean": 2.47,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.yds": {
+          "actual": 14,
+          "simulated_mean": 64.22,
+          "mae_of_mean": 50.22,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.4,
+          "mae_of_mean": 0.4,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 6.25,
+          "mae_of_mean": 3.25,
+          "simulated_n": 100
+        },
+        "KC:Travis Kelce:receiving.tgt": {
+          "actual": 7,
+          "simulated_mean": 8.95,
+          "mae_of_mean": 1.95,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.yds": {
+          "actual": 126,
+          "simulated_mean": 284.15,
+          "mae_of_mean": 158.15,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.td": {
+          "actual": 1,
+          "simulated_mean": 1.61,
+          "mae_of_mean": 0.61,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.int": {
+          "actual": 0,
+          "simulated_mean": 0.57,
+          "mae_of_mean": 0.57,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.att": {
+          "actual": 22,
+          "simulated_mean": 39.53,
+          "mae_of_mean": 17.53,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:passing.comp": {
+          "actual": 14,
+          "simulated_mean": 25.27,
+          "mae_of_mean": 11.27,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.yds": {
+          "actual": 107,
+          "simulated_mean": 48.45,
+          "mae_of_mean": 58.55,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.45,
+          "mae_of_mean": 0.45,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:rushing.att": {
+          "actual": 19,
+          "simulated_mean": 11.49,
+          "mae_of_mean": 7.51,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.yds": {
+          "actual": 14,
+          "simulated_mean": 57.68,
+          "mae_of_mean": 43.68,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.48,
+          "mae_of_mean": 0.48,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:rushing.att": {
+          "actual": 4,
+          "simulated_mean": 12.33,
+          "mae_of_mean": 8.33,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.yds": {
+          "actual": 12,
+          "simulated_mean": 7.26,
+          "mae_of_mean": 4.74,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.17,
+          "mae_of_mean": 0.17,
+          "simulated_n": 100
+        },
+        "LAR:Matthew Stafford:rushing.att": {
+          "actual": 3,
+          "simulated_mean": 1.55,
+          "mae_of_mean": 1.45,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.yds": {
+          "actual": 3,
+          "simulated_mean": 0.4,
+          "mae_of_mean": 2.6,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.td": {
+          "actual": 0,
+          "simulated_mean": 0.02,
+          "mae_of_mean": 0.02,
+          "simulated_n": 100
+        },
+        "LAR:Xavier Smith:rushing.att": {
+          "actual": 1,
+          "simulated_mean": 0.07,
+          "mae_of_mean": 0.93,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 24.7,
+          "mae_of_mean": 8.3,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.24,
+          "mae_of_mean": 0.24,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 2.34,
+          "mae_of_mean": 0.34,
+          "simulated_n": 100
+        },
+        "LAR:Tyler Higbee:receiving.tgt": {
+          "actual": 3,
+          "simulated_mean": 3.5,
+          "mae_of_mean": 0.5,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.yds": {
+          "actual": 33,
+          "simulated_mean": 73.72,
+          "mae_of_mean": 40.72,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.28,
+          "mae_of_mean": 0.28,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.rec": {
+          "actual": 3,
+          "simulated_mean": 5.82,
+          "mae_of_mean": 2.82,
+          "simulated_n": 100
+        },
+        "LAR:Konata Mumpfield:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 9.57,
+          "mae_of_mean": 5.57,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.yds": {
+          "actual": 29,
+          "simulated_mean": 23.39,
+          "mae_of_mean": 5.61,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.19,
+          "mae_of_mean": 0.19,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.rec": {
+          "actual": 4,
+          "simulated_mean": 2.37,
+          "mae_of_mean": 1.63,
+          "simulated_n": 100
+        },
+        "LAR:Colby Parkinson:receiving.tgt": {
+          "actual": 4,
+          "simulated_mean": 3.49,
+          "mae_of_mean": 0.51,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.yds": {
+          "actual": 16,
+          "simulated_mean": 15.32,
+          "mae_of_mean": 0.68,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.td": {
+          "actual": 1,
+          "simulated_mean": 0.13,
+          "mae_of_mean": 0.87,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 1.48,
+          "mae_of_mean": 0.48,
+          "simulated_n": 100
+        },
+        "LAR:Max Klare:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 2.3,
+          "mae_of_mean": 0.3,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.yds": {
+          "actual": 11,
+          "simulated_mean": 35.62,
+          "mae_of_mean": 24.62,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.09,
+          "mae_of_mean": 0.09,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 2.71,
+          "mae_of_mean": 1.71,
+          "simulated_n": 100
+        },
+        "LAR:Tutu Atwell:receiving.tgt": {
+          "actual": 1,
+          "simulated_mean": 4.54,
+          "mae_of_mean": 3.54,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.yds": {
+          "actual": 3,
+          "simulated_mean": 12.69,
+          "mae_of_mean": 9.69,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.15,
+          "mae_of_mean": 0.15,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.rec": {
+          "actual": 2,
+          "simulated_mean": 1.64,
+          "mae_of_mean": 0.36,
+          "simulated_n": 100
+        },
+        "LAR:Blake Corum:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 2.56,
+          "mae_of_mean": 0.56,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.yds": {
+          "actual": 1,
+          "simulated_mean": 22.32,
+          "mae_of_mean": 21.32,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.td": {
+          "actual": 0,
+          "simulated_mean": 0.14,
+          "mae_of_mean": 0.14,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.rec": {
+          "actual": 1,
+          "simulated_mean": 2.51,
+          "mae_of_mean": 1.51,
+          "simulated_n": 100
+        },
+        "LAR:Kyren Williams:receiving.tgt": {
+          "actual": 2,
+          "simulated_mean": 3.73,
+          "mae_of_mean": 1.73,
+          "simulated_n": 100
+        }
+      }
+    }
+  },
+  "notes": [
+    "Win Brier uses the simulated LAR home-win probability against LAR loss; lower is better.",
+    "Margin and total are forecast mean absolute errors.",
+    "Player stat grading shown as absolute error of each model\u2019s mean simulated stat, using each model\u2019s complete valid 100-seed box scores. This is descriptive for one game, not a calibrated multi-game evaluation.",
+    "No betting-line over/under prop scoring was run; consensus lines and settled prop rows were not found in this run bundle."
+  ]
+}

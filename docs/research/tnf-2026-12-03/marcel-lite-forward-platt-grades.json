@@ -1,0 +1,1397 @@
+{
+  "game_id": "2026_13_KC_LA",
+  "actual_score": "KC 17, LAR 10",
+  "projection_run_id": "pp-2026-w13-20261201T120509",
+  "projection_as_of": "2026-12-01T12:05:09+00:00",
+  "source_database": "picks.db read-only",
+  "marcel_lite_and_v2_stats": {
+    "marcel-lite": {
+      "tgt": {
+        "n": 14,
+        "mae": 1.166,
+        "bias_projection_minus_actual": -0.264,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 2.36,
+            "actual": 4
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 5.42,
+            "actual": 10
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 2.72,
+            "actual": 3
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 3.43,
+            "actual": 3
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 5.83,
+            "actual": 7
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 6.26,
+            "actual": 7
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 4.77,
+            "actual": 4
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 2.55,
+            "actual": 1
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 2.26,
+            "actual": 2
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 4.0,
+            "actual": 3
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 3.1,
+            "actual": 4
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 3.5,
+            "actual": 4
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 0.8,
+            "actual": 1
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 4.31,
+            "actual": 2
+          }
+        ]
+      },
+      "rec": {
+        "n": 14,
+        "mae": 1.021,
+        "bias_projection_minus_actual": -0.195,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 1.26,
+            "actual": 2
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 3.29,
+            "actual": 8
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 2.03,
+            "actual": 2
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 3.19,
+            "actual": 3
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 4.18,
+            "actual": 3
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 4.88,
+            "actual": 4
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 2.7,
+            "actual": 3
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 1.37,
+            "actual": 1
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 1.32,
+            "actual": 2
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 2.4,
+            "actual": 2
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 1.9,
+            "actual": 3
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 3.02,
+            "actual": 4
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 0.6,
+            "actual": 0
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 3.13,
+            "actual": 1
+          }
+        ]
+      },
+      "rec_yds": {
+        "n": 14,
+        "mae": 15.576,
+        "bias_projection_minus_actual": 0.703,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 21.79,
+            "actual": 15
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 36.28,
+            "actual": 86
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 18.72,
+            "actual": 21
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 42.46,
+            "actual": 32
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 60.93,
+            "actual": 14
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 53.48,
+            "actual": 52
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 24.59,
+            "actual": 55
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 21.93,
+            "actual": 11
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 11.5,
+            "actual": 3
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 23.1,
+            "actual": 33
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 34.1,
+            "actual": 33
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 17.2,
+            "actual": 29
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 8.8,
+            "actual": 0
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 19.96,
+            "actual": 1
+          }
+        ]
+      },
+      "rec_td": {
+        "n": 14,
+        "mae": 0.183,
+        "bias_projection_minus_actual": 0.183,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 0.16,
+            "actual": 0
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 0.29,
+            "actual": 0
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 0.15,
+            "actual": 0
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 0.44,
+            "actual": 0
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 0.39,
+            "actual": 0
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 0.22,
+            "actual": 0
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 0.2,
+            "actual": 0
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 0.0,
+            "actual": 0
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 0.05,
+            "actual": 0
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 0.2,
+            "actual": 0
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 0.05,
+            "actual": 0
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 0.16,
+            "actual": 0
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 0.2,
+            "actual": 0
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 0.05,
+            "actual": 0
+          }
+        ]
+      },
+      "att": {
+        "n": 2,
+        "mae": 9.78,
+        "bias_projection_minus_actual": 1.1,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 34.32,
+            "actual": 43
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 32.88,
+            "actual": 22
+          }
+        ]
+      },
+      "cmp": {
+        "n": 2,
+        "mae": 6.63,
+        "bias_projection_minus_actual": 1.64,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 23.01,
+            "actual": 28
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 22.27,
+            "actual": 14
+          }
+        ]
+      },
+      "pass_yds": {
+        "n": 2,
+        "mae": 70.045,
+        "bias_projection_minus_actual": 29.335,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 274.29,
+            "actual": 315
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 225.38,
+            "actual": 126
+          }
+        ]
+      },
+      "pass_td": {
+        "n": 2,
+        "mae": 1.51,
+        "bias_projection_minus_actual": 1.51,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 2.3,
+            "actual": 0
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 1.72,
+            "actual": 1
+          }
+        ]
+      }
+    },
+    "v2": {
+      "tgt": {
+        "n": 14,
+        "mae": 1.411,
+        "bias_projection_minus_actual": -1.078,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 1.834534441275505,
+            "actual": 4
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 4.263773875520506,
+            "actual": 10
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 2.1015138776825677,
+            "actual": 3
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 2.2442119350037606,
+            "actual": 3
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 4.467731790330163,
+            "actual": 7
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 5.095639752875852,
+            "actual": 7
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 3.839665028828625,
+            "actual": 4
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 1.895139090644378,
+            "actual": 1
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 1.6535570026278665,
+            "actual": 2
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 3.039646357121196,
+            "actual": 3
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 2.584257564096736,
+            "actual": 4
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 2.4934749336598396,
+            "actual": 4
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 1.0113244199155325,
+            "actual": 1
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 3.3863886350044665,
+            "actual": 2
+          }
+        ]
+      },
+      "rec": {
+        "n": 14,
+        "mae": 1.159,
+        "bias_projection_minus_actual": -0.784,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 1.1057532671237633,
+            "actual": 2
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 2.670149723004212,
+            "actual": 8
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 1.4549070724911406,
+            "actual": 2
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 1.8278862271020757,
+            "actual": 3
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 3.162613405127089,
+            "actual": 3
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 3.462858494671005,
+            "actual": 4
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 2.316078313599438,
+            "actual": 3
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 1.0969682286235756,
+            "actual": 1
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 1.196843065549224,
+            "actual": 2
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 2.1462436689822013,
+            "actual": 2
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 1.4868398137007894,
+            "actual": 3
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 1.87217902705083,
+            "actual": 4
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 0.6617768266438226,
+            "actual": 0
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 2.556328221701336,
+            "actual": 1
+          }
+        ]
+      },
+      "rec_yds": {
+        "n": 14,
+        "mae": 15.1,
+        "bias_projection_minus_actual": -6.546,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 14.81748130182044,
+            "actual": 15
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 31.033026621835823,
+            "actual": 86
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 14.737308530361965,
+            "actual": 21
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 15.221951144406255,
+            "actual": 32
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 35.98219504745302,
+            "actual": 14
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 40.72566306228311,
+            "actual": 52
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 28.132534414614433,
+            "actual": 55
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 15.946875210613225,
+            "actual": 11
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 9.199014676912048,
+            "actual": 3
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 22.167561498400072,
+            "actual": 33
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 20.202617308713794,
+            "actual": 33
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 17.442625444818503,
+            "actual": 29
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 8.734926239940979,
+            "actual": 0
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 19.013517784224902,
+            "actual": 1
+          }
+        ]
+      },
+      "rec_td": {
+        "n": 14,
+        "mae": 0.137,
+        "bias_projection_minus_actual": 0.137,
+        "players": [
+          {
+            "player_id": 438,
+            "name": "Cyrus Allen",
+            "projected": 0.09001386873326067,
+            "actual": 0
+          },
+          {
+            "player_id": 6088,
+            "name": "Josh Downs",
+            "projected": 0.18422273556412058,
+            "actual": 0
+          },
+          {
+            "player_id": 8451,
+            "name": "Noah Gray",
+            "projected": 0.09681992356358592,
+            "actual": 0
+          },
+          {
+            "player_id": 11574,
+            "name": "Emmett Johnson",
+            "projected": 0.09821484131495202,
+            "actual": 0
+          },
+          {
+            "player_id": 12418,
+            "name": "Travis Kelce",
+            "projected": 0.2471529092711724,
+            "actual": 0
+          },
+          {
+            "player_id": 18627,
+            "name": "Rashee Rice",
+            "projected": 0.26246757459174647,
+            "actual": 0
+          },
+          {
+            "player_id": 24802,
+            "name": "Xavier Worthy",
+            "projected": 0.14276765277212156,
+            "actual": 0
+          },
+          {
+            "player_id": 881,
+            "name": "Tutu Atwell",
+            "projected": 0.08760402855299126,
+            "actual": 0
+          },
+          {
+            "player_id": 4775,
+            "name": "Blake Corum",
+            "projected": 0.05310466522866064,
+            "actual": 0
+          },
+          {
+            "player_id": 9964,
+            "name": "Tyler Higbee",
+            "projected": 0.18044559630348334,
+            "actual": 0
+          },
+          {
+            "player_id": 16108,
+            "name": "Konata Mumpfield",
+            "projected": 0.11758819922048389,
+            "actual": 0
+          },
+          {
+            "player_id": 17186,
+            "name": "Colby Parkinson",
+            "projected": 0.18845837862067435,
+            "actual": 0
+          },
+          {
+            "player_id": 20822,
+            "name": "Xavier Smith",
+            "projected": 0.04724645564650757,
+            "actual": 0
+          },
+          {
+            "player_id": 24227,
+            "name": "Kyren Williams",
+            "projected": 0.1191455223597643,
+            "actual": 0
+          }
+        ]
+      },
+      "att": {
+        "n": 2,
+        "mae": 11.524,
+        "bias_projection_minus_actual": 0.645,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 32.12089894896835,
+            "actual": 43
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 34.16890831527985,
+            "actual": 22
+          }
+        ]
+      },
+      "cmp": {
+        "n": 2,
+        "mae": 7.886,
+        "bias_projection_minus_actual": 0.496,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 20.610160868785183,
+            "actual": 28
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 22.382098781326526,
+            "actual": 14
+          }
+        ]
+      },
+      "pass_yds": {
+        "n": 2,
+        "mae": 103.305,
+        "bias_projection_minus_actual": 25.788,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 237.48291886999493,
+            "actual": 315
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 255.09295813623635,
+            "actual": 126
+          }
+        ]
+      },
+      "pass_td": {
+        "n": 2,
+        "mae": 1.331,
+        "bias_projection_minus_actual": 1.331,
+        "players": [
+          {
+            "player_id": 14059,
+            "name": "Patrick Mahomes",
+            "projected": 1.5868452617547295,
+            "actual": 0
+          },
+          {
+            "player_id": 21030,
+            "name": "Matthew Stafford",
+            "projected": 2.0753938256517683,
+            "actual": 1
+          }
+        ]
+      }
+    }
+  },
+  "forward_platt": {
+    "metrics": {
+      "n": 35,
+      "unresolved": 0,
+      "raw_brier": 0.2525,
+      "platt_brier": 0.2343,
+      "raw_call_accuracy": 0.4286,
+      "platt_call_accuracy": 0.5143
+    },
+    "graded_lines": [
+      {
+        "player_id": 881,
+        "name": "Tutu Atwell",
+        "team": "LAR",
+        "market": "receiving_yards",
+        "line": 11.5,
+        "actual": 11,
+        "outcome_over": 0,
+        "p_over_raw": 0.418,
+        "p_over_platt": 0.5111178014030312,
+        "raw_brier": 0.174724,
+        "platt_brier": 0.26124140691106845,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 881,
+        "name": "Tutu Atwell",
+        "team": "LAR",
+        "market": "receptions",
+        "line": 1.5,
+        "actual": 1,
+        "outcome_over": 0,
+        "p_over_raw": 0.303,
+        "p_over_platt": 0.4625973104642525,
+        "raw_brier": 0.091809,
+        "platt_brier": 0.21399627164876003,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 4775,
+        "name": "Blake Corum",
+        "team": "LAR",
+        "market": "receiving_yards",
+        "line": 13.5,
+        "actual": 3,
+        "outcome_over": 0,
+        "p_over_raw": 0.249,
+        "p_over_platt": 0.4366504621425417,
+        "raw_brier": 0.062001,
+        "platt_brier": 0.19066362608929527,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 4775,
+        "name": "Blake Corum",
+        "team": "LAR",
+        "market": "receptions",
+        "line": 2.5,
+        "actual": 2,
+        "outcome_over": 0,
+        "p_over_raw": 0.145,
+        "p_over_platt": 0.37418317688810243,
+        "raw_brier": 0.021025,
+        "platt_brier": 0.14001304986607296,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 4775,
+        "name": "Blake Corum",
+        "team": "LAR",
+        "market": "targets",
+        "line": 3.5,
+        "actual": 2,
+        "outcome_over": 0,
+        "p_over_raw": 0.116,
+        "p_over_platt": 0.3512353411306588,
+        "raw_brier": 0.013456000000000001,
+        "platt_brier": 0.12336626485917025,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 6088,
+        "name": "Josh Downs",
+        "team": "KC",
+        "market": "receiving_yards",
+        "line": 29.5,
+        "actual": 86,
+        "outcome_over": 1,
+        "p_over_raw": 0.415,
+        "p_over_platt": 0.5099235842350639,
+        "raw_brier": 0.34222499999999995,
+        "platt_brier": 0.2401748932890065,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 6088,
+        "name": "Josh Downs",
+        "team": "KC",
+        "market": "receptions",
+        "line": 3.5,
+        "actual": 8,
+        "outcome_over": 1,
+        "p_over_raw": 0.273,
+        "p_over_platt": 0.4485406084775908,
+        "raw_brier": 0.5285289999999999,
+        "platt_brier": 0.3041074604982658,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 6088,
+        "name": "Josh Downs",
+        "team": "KC",
+        "market": "targets",
+        "line": 4.5,
+        "actual": 10,
+        "outcome_over": 1,
+        "p_over_raw": 0.373,
+        "p_over_platt": 0.49288780434958945,
+        "raw_brier": 0.393129,
+        "platt_brier": 0.25716277897738027,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 8451,
+        "name": "Noah Gray",
+        "team": "KC",
+        "market": "receiving_yards",
+        "line": 13.5,
+        "actual": 21,
+        "outcome_over": 1,
+        "p_over_raw": 0.389,
+        "p_over_platt": 0.4994542496407405,
+        "raw_brier": 0.37332099999999996,
+        "platt_brier": 0.25054604820271414,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 8451,
+        "name": "Noah Gray",
+        "team": "KC",
+        "market": "receptions",
+        "line": 1.5,
+        "actual": 2,
+        "outcome_over": 1,
+        "p_over_raw": 0.355,
+        "p_over_platt": 0.48536506243602734,
+        "raw_brier": 0.41602500000000003,
+        "platt_brier": 0.2648491189614741,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 11574,
+        "name": "Emmett Johnson",
+        "team": "KC",
+        "market": "receiving_yards",
+        "line": 14.5,
+        "actual": 32,
+        "outcome_over": 1,
+        "p_over_raw": 0.407,
+        "p_over_platt": 0.5067259354619535,
+        "raw_brier": 0.351649,
+        "platt_brier": 0.2433193027458848,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 11574,
+        "name": "Emmett Johnson",
+        "team": "KC",
+        "market": "receptions",
+        "line": 2.5,
+        "actual": 3,
+        "outcome_over": 1,
+        "p_over_raw": 0.279,
+        "p_over_platt": 0.45141771476629877,
+        "raw_brier": 0.519841,
+        "platt_brier": 0.30094252367222996,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 12418,
+        "name": "Travis Kelce",
+        "team": "KC",
+        "market": "receiving_yards",
+        "line": 45.5,
+        "actual": 14,
+        "outcome_over": 0,
+        "p_over_raw": 0.308,
+        "p_over_platt": 0.4648661874248656,
+        "raw_brier": 0.094864,
+        "platt_brier": 0.21610057221093024,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 12418,
+        "name": "Travis Kelce",
+        "team": "KC",
+        "market": "receptions",
+        "line": 4.5,
+        "actual": 3,
+        "outcome_over": 0,
+        "p_over_raw": 0.259,
+        "p_over_platt": 0.4416831405797027,
+        "raw_brier": 0.067081,
+        "platt_brier": 0.19508399667234944,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 12418,
+        "name": "Travis Kelce",
+        "team": "KC",
+        "market": "targets",
+        "line": 6.5,
+        "actual": 7,
+        "outcome_over": 1,
+        "p_over_raw": 0.248,
+        "p_over_platt": 0.43614058128682825,
+        "raw_brier": 0.565504,
+        "platt_brier": 0.317937444071556,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 14059,
+        "name": "Patrick Mahomes",
+        "team": "KC",
+        "market": "pass_attempts",
+        "line": 33.5,
+        "actual": 43,
+        "outcome_over": 1,
+        "p_over_raw": 0.386,
+        "p_over_platt": 0.49823089736931797,
+        "raw_brier": 0.376996,
+        "platt_brier": 0.25177223235479995,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 14059,
+        "name": "Patrick Mahomes",
+        "team": "KC",
+        "market": "pass_completions",
+        "line": 21.5,
+        "actual": 28,
+        "outcome_over": 1,
+        "p_over_raw": 0.389,
+        "p_over_platt": 0.4994542496407405,
+        "raw_brier": 0.37332099999999996,
+        "platt_brier": 0.25054604820271414,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 14059,
+        "name": "Patrick Mahomes",
+        "team": "KC",
+        "market": "passing_touchdowns",
+        "line": 1.5,
+        "actual": 0,
+        "outcome_over": 0,
+        "p_over_raw": 0.447,
+        "p_over_platt": 0.5225433451430413,
+        "raw_brier": 0.19980900000000001,
+        "platt_brier": 0.27305154755327965,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 14059,
+        "name": "Patrick Mahomes",
+        "team": "KC",
+        "market": "passing_yards",
+        "line": 239.5,
+        "actual": 315,
+        "outcome_over": 1,
+        "p_over_raw": 0.431,
+        "p_over_platt": 0.5162644801551212,
+        "raw_brier": 0.32376099999999997,
+        "platt_brier": 0.23400005315959516,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 16108,
+        "name": "Konata Mumpfield",
+        "team": "LAR",
+        "market": "receiving_yards",
+        "line": 48.5,
+        "actual": 33,
+        "outcome_over": 0,
+        "p_over_raw": 0.125,
+        "p_over_platt": 0.3587661725273341,
+        "raw_brier": 0.015625,
+        "platt_brier": 0.12871316654991286,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 16108,
+        "name": "Konata Mumpfield",
+        "team": "LAR",
+        "market": "receptions",
+        "line": 4.5,
+        "actual": 3,
+        "outcome_over": 0,
+        "p_over_raw": 0.041,
+        "p_over_platt": 0.259652893392365,
+        "raw_brier": 0.0016810000000000002,
+        "platt_brier": 0.06741962504702688,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 16108,
+        "name": "Konata Mumpfield",
+        "team": "LAR",
+        "market": "targets",
+        "line": 6.5,
+        "actual": 4,
+        "outcome_over": 0,
+        "p_over_raw": 0.05,
+        "p_over_platt": 0.27542007731483853,
+        "raw_brier": 0.0025000000000000005,
+        "platt_brier": 0.07585621898811164,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 18627,
+        "name": "Rashee Rice",
+        "team": "KC",
+        "market": "receiving_yards",
+        "line": 43.5,
+        "actual": 52,
+        "outcome_over": 1,
+        "p_over_raw": 0.397,
+        "p_over_platt": 0.5027000793825264,
+        "raw_brier": 0.36360899999999996,
+        "platt_brier": 0.2473072110461456,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 18627,
+        "name": "Rashee Rice",
+        "team": "KC",
+        "market": "receptions",
+        "line": 4.5,
+        "actual": 4,
+        "outcome_over": 0,
+        "p_over_raw": 0.297,
+        "p_over_platt": 0.459848589179075,
+        "raw_brier": 0.088209,
+        "platt_brier": 0.2114607249699857,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 18627,
+        "name": "Rashee Rice",
+        "team": "KC",
+        "market": "targets",
+        "line": 6.5,
+        "actual": 7,
+        "outcome_over": 1,
+        "p_over_raw": 0.306,
+        "p_over_platt": 0.4639609493034634,
+        "raw_brier": 0.48163599999999995,
+        "platt_brier": 0.28733786387164423,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 21030,
+        "name": "Matthew Stafford",
+        "team": "LAR",
+        "market": "pass_attempts",
+        "line": 31.5,
+        "actual": 22,
+        "outcome_over": 0,
+        "p_over_raw": 0.554,
+        "p_over_platt": 0.5637923756121104,
+        "raw_brier": 0.3069160000000001,
+        "platt_brier": 0.31786184279834695,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 21030,
+        "name": "Matthew Stafford",
+        "team": "LAR",
+        "market": "pass_completions",
+        "line": 20.5,
+        "actual": 14,
+        "outcome_over": 0,
+        "p_over_raw": 0.534,
+        "p_over_platt": 0.556100394076534,
+        "raw_brier": 0.285156,
+        "platt_brier": 0.3092476482920764,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 21030,
+        "name": "Matthew Stafford",
+        "team": "LAR",
+        "market": "passing_touchdowns",
+        "line": 1.5,
+        "actual": 1,
+        "outcome_over": 0,
+        "p_over_raw": 0.59,
+        "p_over_platt": 0.5777451320889373,
+        "raw_brier": 0.34809999999999997,
+        "platt_brier": 0.3337894376524636,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 21030,
+        "name": "Matthew Stafford",
+        "team": "LAR",
+        "market": "passing_yards",
+        "line": 197.5,
+        "actual": 126,
+        "outcome_over": 0,
+        "p_over_raw": 0.653,
+        "p_over_platt": 0.6028581898826536,
+        "raw_brier": 0.42640900000000004,
+        "platt_brier": 0.36343799710858965,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 24227,
+        "name": "Kyren Williams",
+        "team": "LAR",
+        "market": "receiving_yards",
+        "line": 17.5,
+        "actual": 1,
+        "outcome_over": 0,
+        "p_over_raw": 0.415,
+        "p_over_platt": 0.5099235842350639,
+        "raw_brier": 0.172225,
+        "platt_brier": 0.2600220617591343,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 24227,
+        "name": "Kyren Williams",
+        "team": "LAR",
+        "market": "receptions",
+        "line": 3.5,
+        "actual": 1,
+        "outcome_over": 0,
+        "p_over_raw": 0.251,
+        "p_over_platt": 0.4376665338296824,
+        "raw_brier": 0.063001,
+        "platt_brier": 0.19155199483448854,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 24227,
+        "name": "Kyren Williams",
+        "team": "LAR",
+        "market": "targets",
+        "line": 4.5,
+        "actual": 2,
+        "outcome_over": 0,
+        "p_over_raw": 0.245,
+        "p_over_platt": 0.4346034295547618,
+        "raw_brier": 0.060024999999999995,
+        "platt_brier": 0.18888014098076078,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 24802,
+        "name": "Xavier Worthy",
+        "team": "KC",
+        "market": "receiving_yards",
+        "line": 19.5,
+        "actual": 55,
+        "outcome_over": 1,
+        "p_over_raw": 0.486,
+        "p_over_platt": 0.5376616153232708,
+        "raw_brier": 0.264196,
+        "platt_brier": 0.2137567819454872,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 24802,
+        "name": "Xavier Worthy",
+        "team": "KC",
+        "market": "receptions",
+        "line": 2.5,
+        "actual": 3,
+        "outcome_over": 1,
+        "p_over_raw": 0.384,
+        "p_over_platt": 0.4974133827672343,
+        "raw_brier": 0.379456,
+        "platt_brier": 0.2525933078214746,
+        "selection": "nearest_even_odds"
+      },
+      {
+        "player_id": 24802,
+        "name": "Xavier Worthy",
+        "team": "KC",
+        "market": "targets",
+        "line": 3.5,
+        "actual": 4,
+        "outcome_over": 1,
+        "p_over_raw": 0.462,
+        "p_over_platt": 0.5283841495235664,
+        "raw_brier": 0.28944400000000003,
+        "platt_brier": 0.22242151042060979,
+        "selection": "nearest_even_odds"
+      }
+    ],
+    "unresolved_lines": []
+  },
+  "participation_rule": "Stats graded only for players with an official offensive box-score line; no DNP or unverified participants are assigned zero."
+}

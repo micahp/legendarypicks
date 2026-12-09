@@ -1,8 +1,8 @@
-# SLC V1.6
+# SLC V1.6 (ALT - cond. pass lbl, xct dist + yrd, + sack suppress. fix)
 
 [NFL sequence registry](README.md) · [Architecture](../../architecture/SLC.md)
 
-**Objective and definition:** Conditional pass labels, exact-distance yardage, season adaptation; removes coverage-outcome layer relative to V1 stack.
+**Objective and definition:** Alternative to V1.5's current-season weighting approach: conditional pass labels, exact-distance and yardage conditioning, and a sack-suppression fix. Retains season adaptation and removes the coverage-outcome layer relative to the V1 stack. The shorthand in the title describes the design motivation, not the complete frozen configuration or a claim that sack rates are fully calibrated.
 
 **Frozen identity:** `v1.6`, source `1bb3bd50` in the inspected [executable registry](https://github.com/micahp/legendarypicks/blob/e0d3f603/scripts/nfl_sequence/slc_model_registry.py). The registry specifies exact commit, profile, layer flags, build args, input dependencies and cutoff. Consult the actual package manifest for a specific run; branch head is not package identity.
 
@@ -12,3 +12,12 @@
 
 **Evidence:** [Bounded V1.6 comparison](https://github.com/micahp/legendarypicks/blob/8d2284b8/docs/research/slc-v1.6-release-comparison-2026-11-12/README.md).
 
+**Development integration (2026-11-27):** [`14e26d0b`](https://github.com/micahp/legendarypicks/commit/14e26d0b509b6cd9254d523bdeb0c6e0b6582648) integrates the V1.6 geometry candidate (off by default), strict observed overtime preflight, verified snapshot validity gate, and preserves default box-score export. The geometry flag is recorded in replay commands, run ledger and resealed model snapshot. A completed game on an unverified snapshot is not certified as a valid forecast by this branch. Frozen source and packages above are unchanged. Three focused source-extracted Python checks passed; repository suites, original stopped-seed full-game replays, portable-pack integration and matched distributions remain unverified.
+
+**Portable memory correction (development):** See [shared historical-pool format](../../architecture/SLC.md#portable-historical-pool-representation-development). The portable codec preserves the existing pool/source_pool alias for new schema-2 artifacts. The frozen `1bb3bd50` engine and original package hashes are unchanged. The exact V1.6 package must be repacked and the original 500-seed cohort matched before adopting the new artifact; load RSS improvement and full-game parity remain unmeasured.
+
+**Shared workers (development):** The [portable runtime](../../architecture/SLC.md#shared-worker-execution-development) can fork seed workers from one decoded reference per matchup and stream optional game records; the original model identity remains unchanged. No full-size V1.6 multiworker parity or memory measurement has been executed.
+
+**Derived-cache correction (development):** The portable writer also omits the rebuildable identity-based `_describe_memo` (203 MB in the audited legacy payload). See [architecture](../../architecture/SLC.md#derived-description-cache-omission). The original engine recreates it on demand. Exact repacked artifact size and full-game parity remain unverified.
+
+**Mandatory turnover-geometry correction (2026-11-28):** Moving `slc-v1.6` commit [a394d273](https://github.com/micahp/legendarypicks/commit/a394d2733974b1a57c940d2a1d184ec30a6d3628) supersedes the off-by-default geometry candidate described above. DEN–PIT frozen V1.6 seed 300048 failed at Q2 play 66, own 4-yard line, with a sampled five-yard sack-fumble loss. An ordinary lost-fumble source row supplies net yards and a clean next-offense snap but not the fumble/recovery geometry needed to adjudicate an end-zone result. The moving engine now requires in-field endpoints before the event/row draw, including both backoff paths, refuses unsupported endpoint facts, and leaves the original sample and reducer assertions intact. The old flag is accepted for compatibility but cannot disable the new guard. Batch and pinned-validity snapshots identify the policy; per-game records identify it too. No invented touchdown, safety or yardage clamp. Actual end-zone fumble recovery outcomes remain unmodelled and require explicit source facts. [CI](https://github.com/micahp/legendarypicks/actions/runs/46152527333) passed 10 geometry, 44 drive/reducer and 32 sampler tests, including a synthetic game-drive regression at the failed state. This is not an actual replay of seed 300048, a new portable package, or a forecast adoption claim. The frozen engine `1bb3bd50`, original package and 499/500 run are unchanged; a separately identified candidate build and original-seed replay are required before adoption.
