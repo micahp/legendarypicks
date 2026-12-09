@@ -58,6 +58,7 @@ import sim_run_registry  # noqa: E402
 import try_policy as try_policy_module  # noqa: E402
 import simulate_pregame_game as game_cli  # noqa: E402
 import slc_engine  # noqa: E402
+import v2_settings  # noqa: E402
 import slc_config  # noqa: E402
 import rng_protocol  # noqa: E402
 import slc_outputs  # noqa: E402
@@ -1070,54 +1071,18 @@ def run_batch(args):
         if args.team_tendency or args.context_mode != 'unconditioned' or args.try_policy != 'unconditional' or args.no_safety_table:
             raise SystemExit('--playcall-artifact is the SLC v1 policy: it takes no team-tendency, contextual, try-policy or '
                              'safety option')
-        ref, excluded_kickoffs = slc_engine.load_reference(args.db, snapshot, args.playcall_artifact,
-                                                           team_outcomes=args.playcall_team_outcomes,
-                                                           transition_strength=args.playcall_transition_strength,
-                                                           formation=args.playcall_formation,
-                                                           player_shares=args.playcall_player_shares or args.playcall_dirichlet_shares,
-                                                           exact_yardline=args.playcall_exact_yardline,
-                                                           coverage=args.playcall_coverage,
-                                                           point_splits=(str(args.playcall_point_splits_cache) if args.playcall_point_splits_cache else args.playcall_point_splits),
-                                                           streak=(str(args.playcall_streak_cache) if args.playcall_streak_cache else args.playcall_streak_splits),
-                                                           streak_file=args.playcall_streak_file,
-                                                           target_roles=args.playcall_target_roles,
-                                                           decision=args.playcall_decision,
-                                                           decision_filter=not args.playcall_decision_unfiltered,
-                                                           dirichlet_shares=args.playcall_dirichlet_shares,
-                                                           pbv1_table=args.playcall_pbv1_package,
-                                                           participation_field=((args.participation_field,
-                                                                                 args.participation_field_sha256)
-                                                                                if args.participation_field else None),
-                                                           participation_snap_counts=(
-                                                               (args.participation_snap_counts,
-                                                                args.participation_snap_counts_sha256)
-                                                               if args.participation_snap_counts else None),
-                                                           participation_entry_current=args.participation_entry_current_season,
-                                                           fg_kicker=((args.playcall_fg_kicker, args.playcall_fg_kicker_sha256)
-                                                                      if args.playcall_fg_kicker else None),
-                                                           season_scores=((args.season_score_file,
-                                                                           args.season_score_file_sha256)
-                                                                          if args.season_score_file else None),
-                                                           qb_decisions=args.playcall_qb_decisions,
-                                                           player_outcomes=args.playcall_player_outcomes,
-                                                           player_outcomes_receiver_only=args.playcall_player_outcomes_receiver_only,
-                                                           playbook=args.playcall_playbook,
-                                                           source_commit=source_provenance['base_commit'],
-                                                           streak_league=(str(args.playcall_streak_cache) if (args.playcall_streak_cache and args.playcall_streak_league)
-                                                                          else args.playcall_streak_league),
-                                                           blocker_fixes=args.slc_blocker_fix,
-                                                           fg_ordinary_cutoff=args.slc_fg_ordinary_cutoff,
-                                                           qb_run_role_style=resolved_profile['enabled_layers'].get(
-                                                               'qb_run_role_style', False),
-                                                           score_clock_playcalling=resolved_profile['enabled_layers'].get(
-                                                               'score_clock_playcalling', True),
-                                                           personnel_first=not args.no_personnel_first,
-                                                           season_adapt=args.playcall_season_adapt,
-                                                           pass_label_mode=args.playcall_pass_label_mode,
-                                                           season_adapt_n0=args.season_adapt_n0,
-                                                           workload_adaptive=getattr(args, 'workload_adaptive_config', None),
-                                                           experimental_workload_estimator=getattr(args, 'experimental_workload_estimator', None),
-                                                           row_conditioning_method=args.experimental_row_conditioning)
+        ref, excluded_kickoffs = slc_engine.load_reference(
+            args.db, snapshot, args.playcall_artifact,
+            **v2_settings.fixed_settings(args.experimental_row_conditioning),
+            participation_field=((args.participation_field, args.participation_field_sha256)
+                                 if args.participation_field else None),
+            participation_snap_counts=((args.participation_snap_counts, args.participation_snap_counts_sha256)
+                                       if args.participation_snap_counts else None),
+            fg_kicker=((args.playcall_fg_kicker, args.playcall_fg_kicker_sha256)
+                       if args.playcall_fg_kicker else None),
+            season_scores=((args.season_score_file, args.season_score_file_sha256)
+                           if args.season_score_file else None),
+            source_commit=source_provenance['base_commit'])
     elif args.context_mode == 'unconditioned':
         ref, excluded_kickoffs = er.load(args.db, try_policy=try_policy,
                                          safety_kick_table=safety_kick_table)
