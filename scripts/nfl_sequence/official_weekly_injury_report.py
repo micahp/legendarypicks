@@ -53,6 +53,23 @@ def _parse_time(value, label):
     return stamp.astimezone(timezone.utc)
 
 
+def _truncate_unclosed(value):
+    """Cut a status line at its first unclosed '(' and report whether it did. The publisher sometimes leaves a note open,
+    as in 'Colston Loveland (knee('. The name and status before the note are kept. A stray ')' is left for the splitter
+    to refuse."""
+    opened = []
+    for index, char in enumerate(value):
+        if char == '(':
+            opened.append(index)
+        elif char == ')':
+            if not opened:
+                return value, False
+            opened.pop()
+    if not opened:
+        return value, False
+    return value[:opened[0]].rstrip(), True
+
+
 def _split_entries(value):
     entries, start, depth = [], 0, 0
     for index, char in enumerate(value):
@@ -99,7 +116,7 @@ def parse_document(document: str, season: int, week: int, cutoff):
         raise ValueError('OFFICIAL_INJURY_REPORT_NOT_COMPLETE_WEEKLY_ARTICLE')
 
     team = None
-    teams, players = set(), []
+    teams, players, repairs = set(), [], []
     for line in body.splitlines():
         label = line.strip().rstrip(':').upper()
         if label in TEAM_LABELS:
@@ -110,7 +127,10 @@ def parse_document(document: str, season: int, week: int, cutoff):
         if not match or team is None:
             continue
         status = STATUS[match.group(1).upper()]
-        for entry in _split_entries(match.group(2)):
+        value, repaired = _truncate_unclosed(match.group(2))
+        if repaired:
+            repairs.append(line.strip())  # kept in the output, so the publisher's malformed text stays visible
+        for entry in _split_entries(value):
             entry = re.sub(r'\s*\([^)]*\)\s*$', '', entry).strip()
             entry = re.sub(r'^[A-Z]{1,5}\s+', '', entry).strip()
             if not entry:
@@ -123,7 +143,8 @@ def parse_document(document: str, season: int, week: int, cutoff):
         raise ValueError('OFFICIAL_INJURY_REPORT_DUPLICATE_PLAYER_STATUS')
     return {'url': f'https://www.nfl.com/news/nfl-week-{week}-injury-report-{season}-season',
             'headline': article['headline'], 'published_utc': published.isoformat(),
-            'available_utc': available.isoformat(), 'teams': sorted(teams), 'players': players}
+            'available_utc': available.isoformat(), 'teams': sorted(teams), 'players': players,
+            'source_repairs': repairs}
 
 
 def _name_key(name):
