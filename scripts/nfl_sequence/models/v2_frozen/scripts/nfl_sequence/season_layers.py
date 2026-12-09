@@ -24,8 +24,6 @@ import hashlib
 import json
 import sqlite3
 from collections import Counter
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 import current_season_adapt as csa
 import holdout
@@ -51,7 +49,7 @@ class Evidence:
 
     @classmethod
     def for_target(cls, db, season, target_game_id, kickoff, n0=csa.DEFAULT_N0):
-        cutoff = week_cutoff_utc(kickoff)
+        cutoff = tsa.cutoff_utc(kickoff)
         game_ids, undated = tsa.available_games(tsa.load_schedule(db, season), season, cutoff, target_game_id)
         return cls(season, cutoff, target_game_id, game_ids, games_by_team(db, season, game_ids, cutoff), undated, n0)
 
@@ -76,16 +74,6 @@ class Evidence:
         return {'method': METHOD, 'season': self.season, 'cutoff_utc': self.cutoff.isoformat(),
                 'target_game_id': self.target_game_id, 'n0': self.n0, 'season_games': list(self.game_ids),
                 'undated_games': list(self.undated), 'team_games': dict(sorted(self.team_games.items()))}
-
-
-def week_cutoff_utc(kickoff):
-    """Tuesday 00:00 US Eastern of the football week that holds `kickoff`.
-
-    A football week runs Tuesday to Monday, so every game of one week (Thursday to Monday) shares this cutoff.
-    """
-    local = kickoff.astimezone(ZoneInfo('America/New_York'))
-    tuesday = local.date() - timedelta(days=(local.weekday() - 1) % 7)
-    return datetime(tuesday.year, tuesday.month, tuesday.day, tzinfo=ZoneInfo('America/New_York')).astimezone(timezone.utc)
 
 
 def games_by_team(db, season, game_ids, cutoff):
