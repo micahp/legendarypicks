@@ -134,6 +134,12 @@ class BatchAcceptance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'gridiron_engine_integrity_mismatch'):
                 runner.gridiron_bridge._check_engine(root)
 
+    def test_play_counts_distinguish_credited_offense_from_all_drive_events(self):
+        record = {'stats': {'team': {'A': {'plays': 1}, 'B': {}}},
+                  'drives': [{'plays': [{'event_type': 'run'}, {'event_type': 'punt'}]},
+                             {'plays': [{'event_type': 'field_goal_attempt'}]}]}
+        self.assertEqual(runner._play_counts(record), {'scrimmage_plays': 1, 'drive_event_count': 3})
+
     def test_success_counts_smoke_once(self):
         result, attempted = self.exercise()
         self.assertEqual(attempted, [10, 11, 12, 13])

@@ -117,6 +117,14 @@ def runtime_provenance_block(args, reference, execution_args, verified_engine_co
                                          inputs=inputs)
 
 
+def _play_counts(record):
+    """Separate credited offensive plays from every recorded drive event."""
+    return {
+        'scrimmage_plays': sum(line.get('plays', 0) for line in record['stats']['team'].values()),
+        'drive_event_count': sum(len(d['plays']) for d in record['drives']),
+    }
+
+
 def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, seed, output):
     if output.exists():
         raise FileExistsError(f'refusing to overwrite autonomous output: {output}')
@@ -178,7 +186,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'home_points': record['points']['A'],
             'away_points': record['points']['B'],
             'drives': len(record['drives']),
-            'scrimmage_plays': sum(len(d['plays']) for d in record['drives']),
+            **_play_counts(record),
             'kickoff_events': len(record['kickoffs']),
             'unsupported_rules': record['unsupported_rules'],
         },
