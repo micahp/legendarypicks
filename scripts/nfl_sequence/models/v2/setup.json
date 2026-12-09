@@ -1,0 +1,866 @@
+{
+  "family": "v2",
+  "models": {
+    "v2": {
+      "build_args": [
+        "--slc-v2",
+        "--rng-protocol",
+        "v2",
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--playcall-decision",
+        "--no-export-plays",
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V2_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V2_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        },
+        {
+          "env": "SLC_V2_KICKER_TABLE",
+          "flag": "--playcall-fg-kicker"
+        },
+        {
+          "env": "SLC_V2_KICKER_SHA256",
+          "flag": "--playcall-fg-kicker-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS",
+          "flag": "--participation-snap-counts"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS_SHA256",
+          "flag": "--participation-snap-counts-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "8a1d984229cdc20f5ad076ebd81edc7f1be90c75",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context",
+        "season_adaptation",
+        "participation_lineup",
+        "snap_count_update",
+        "team_kicker_field_goals",
+        "blocker_fixes",
+        "rng_protocol_v2"
+      ],
+      "experimental_flags": {
+        "slc_v2": true
+      },
+      "family": "v2",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_full_stack",
+      "required_components": [
+        "v1.5_stack",
+        "v2_pinned_tables",
+        "participation_snap_counts"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v2",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V2_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v2-simplified": {
+      "build_args": [
+        "--slc-v2",
+        "--rng-protocol",
+        "v2",
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--playcall-decision",
+        "--no-export-plays",
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries",
+        "--participation-entry-current-season",
+        "--experimental-row-conditioning",
+        "disabled",
+        "--slc-disable-layer",
+        "current_streak_context",
+        "--slc-disable-layer",
+        "league_streak_splits",
+        "--slc-disable-layer",
+        "team_streak_splits"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V2_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V2_KICKER_TABLE",
+          "flag": "--playcall-fg-kicker"
+        },
+        {
+          "env": "SLC_V2_KICKER_SHA256",
+          "flag": "--playcall-fg-kicker-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS",
+          "flag": "--participation-snap-counts"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS_SHA256",
+          "flag": "--participation-snap-counts-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD",
+          "flag": "--participation-field"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD_SHA256",
+          "flag": "--participation-field-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "a0427d65c1fa8dc882d1bd2d2bb2ce51234cb116",
+      "disabled_layers": [
+        "current_streak_context",
+        "league_streak_splits",
+        "team_streak_splits"
+      ],
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "exact_yardline_outcomes",
+        "season_adaptation",
+        "participation_lineup",
+        "snap_count_update",
+        "team_kicker_field_goals",
+        "blocker_fixes",
+        "rng_protocol_v2"
+      ],
+      "experimental_flags": {
+        "current_streak_context": false,
+        "matchup_bound": true,
+        "participation_entry_current": true,
+        "research_candidate": true,
+        "row_conditioning_method": "disabled",
+        "slc_v2": true
+      },
+      "family": "v2",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_ablation_current_streak_context_league_streak_splits_team_streak_splits_row_conditioning_disabled",
+      "required_components": [
+        "v1.5_stack",
+        "v2_pinned_tables",
+        "participation_snap_counts",
+        "row_conditioning",
+        "current_season_entry"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v2",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V2_CONDITIONING_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v2-simplified-reconciled": {
+      "build_args": [
+        "--slc-v2",
+        "--rng-protocol",
+        "v2",
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--playcall-decision",
+        "--no-export-plays",
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries",
+        "--participation-entry-current-season",
+        "--experimental-row-conditioning",
+        "disabled",
+        "--slc-disable-layer",
+        "current_streak_context",
+        "--slc-disable-layer",
+        "league_streak_splits",
+        "--slc-disable-layer",
+        "team_streak_splits"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V2_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V2_KICKER_TABLE",
+          "flag": "--playcall-fg-kicker"
+        },
+        {
+          "env": "SLC_V2_KICKER_SHA256",
+          "flag": "--playcall-fg-kicker-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS",
+          "flag": "--participation-snap-counts"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS_SHA256",
+          "flag": "--participation-snap-counts-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD",
+          "flag": "--participation-field"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD_SHA256",
+          "flag": "--participation-field-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
+      "disabled_layers": [
+        "current_streak_context",
+        "league_streak_splits",
+        "team_streak_splits"
+      ],
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "exact_yardline_outcomes",
+        "season_adaptation",
+        "participation_lineup",
+        "snap_count_update",
+        "team_kicker_field_goals",
+        "blocker_fixes",
+        "rng_protocol_v2"
+      ],
+      "experimental_flags": {
+        "current_streak_context": false,
+        "matchup_bound": true,
+        "participation_entry_current": true,
+        "research_candidate": true,
+        "row_conditioning_method": "disabled",
+        "slc_v2": true
+      },
+      "family": "v2",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_ablation_current_streak_context_league_streak_splits_team_streak_splits_row_conditioning_disabled",
+      "required_components": [
+        "v1.5_stack",
+        "v2_pinned_tables",
+        "participation_snap_counts",
+        "row_conditioning",
+        "current_season_entry"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v2",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V2_CONDITIONING_RECONCILED_SOURCE_ROOT",
+      "static_assets": {
+        "--participation-field": {
+          "git_blob": "028732d68ec4e198da6ecc298ccfe38550ebb9fa",
+          "id": "participation-field-v4-2022-2025",
+          "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_decay075_2020_2025.json",
+          "sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41"
+        }
+      },
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v2-soft-conditioning": {
+      "build_args": [
+        "--slc-v2",
+        "--rng-protocol",
+        "v2",
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--playcall-decision",
+        "--no-export-plays",
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries",
+        "--participation-entry-current-season",
+        "--experimental-row-conditioning",
+        "soft",
+        "--slc-disable-layer",
+        "current_streak_context",
+        "--slc-disable-layer",
+        "league_streak_splits",
+        "--slc-disable-layer",
+        "team_streak_splits"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V2_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V2_KICKER_TABLE",
+          "flag": "--playcall-fg-kicker"
+        },
+        {
+          "env": "SLC_V2_KICKER_SHA256",
+          "flag": "--playcall-fg-kicker-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS",
+          "flag": "--participation-snap-counts"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS_SHA256",
+          "flag": "--participation-snap-counts-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD",
+          "flag": "--participation-field"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD_SHA256",
+          "flag": "--participation-field-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "a0427d65c1fa8dc882d1bd2d2bb2ce51234cb116",
+      "disabled_layers": [
+        "current_streak_context",
+        "league_streak_splits",
+        "team_streak_splits"
+      ],
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "exact_yardline_outcomes",
+        "season_adaptation",
+        "participation_lineup",
+        "snap_count_update",
+        "team_kicker_field_goals",
+        "blocker_fixes",
+        "rng_protocol_v2"
+      ],
+      "experimental_flags": {
+        "current_streak_context": false,
+        "matchup_bound": true,
+        "participation_entry_current": true,
+        "research_candidate": true,
+        "row_conditioning_method": "soft",
+        "slc_v2": true
+      },
+      "family": "v2",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_ablation_current_streak_context_league_streak_splits_team_streak_splits_row_conditioning_soft",
+      "required_components": [
+        "v1.5_stack",
+        "v2_pinned_tables",
+        "participation_snap_counts",
+        "row_conditioning",
+        "current_season_entry"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v2",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V2_CONDITIONING_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v2-soft-conditioning-reconciled": {
+      "build_args": [
+        "--slc-v2",
+        "--rng-protocol",
+        "v2",
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--playcall-decision",
+        "--no-export-plays",
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries",
+        "--participation-entry-current-season",
+        "--experimental-row-conditioning",
+        "soft",
+        "--slc-disable-layer",
+        "current_streak_context",
+        "--slc-disable-layer",
+        "league_streak_splits",
+        "--slc-disable-layer",
+        "team_streak_splits"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V2_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V2_KICKER_TABLE",
+          "flag": "--playcall-fg-kicker"
+        },
+        {
+          "env": "SLC_V2_KICKER_SHA256",
+          "flag": "--playcall-fg-kicker-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS",
+          "flag": "--participation-snap-counts"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS_SHA256",
+          "flag": "--participation-snap-counts-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD",
+          "flag": "--participation-field"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD_SHA256",
+          "flag": "--participation-field-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
+      "disabled_layers": [
+        "current_streak_context",
+        "league_streak_splits",
+        "team_streak_splits"
+      ],
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "exact_yardline_outcomes",
+        "season_adaptation",
+        "participation_lineup",
+        "snap_count_update",
+        "team_kicker_field_goals",
+        "blocker_fixes",
+        "rng_protocol_v2"
+      ],
+      "experimental_flags": {
+        "current_streak_context": false,
+        "matchup_bound": true,
+        "participation_entry_current": true,
+        "research_candidate": true,
+        "row_conditioning_method": "soft",
+        "slc_v2": true
+      },
+      "family": "v2",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_ablation_current_streak_context_league_streak_splits_team_streak_splits_row_conditioning_soft",
+      "required_components": [
+        "v1.5_stack",
+        "v2_pinned_tables",
+        "participation_snap_counts",
+        "row_conditioning",
+        "current_season_entry"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v2",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V2_CONDITIONING_RECONCILED_SOURCE_ROOT",
+      "static_assets": {
+        "--participation-field": {
+          "git_blob": "028732d68ec4e198da6ecc298ccfe38550ebb9fa",
+          "id": "participation-field-v4-2022-2025",
+          "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_decay075_2020_2025.json",
+          "sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41"
+        }
+      },
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v2-support-aware": {
+      "build_args": [
+        "--slc-v2",
+        "--rng-protocol",
+        "v2",
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--playcall-decision",
+        "--no-export-plays",
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries",
+        "--participation-entry-current-season",
+        "--experimental-row-conditioning",
+        "support_aware",
+        "--slc-disable-layer",
+        "current_streak_context",
+        "--slc-disable-layer",
+        "league_streak_splits",
+        "--slc-disable-layer",
+        "team_streak_splits"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V2_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V2_KICKER_TABLE",
+          "flag": "--playcall-fg-kicker"
+        },
+        {
+          "env": "SLC_V2_KICKER_SHA256",
+          "flag": "--playcall-fg-kicker-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS",
+          "flag": "--participation-snap-counts"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS_SHA256",
+          "flag": "--participation-snap-counts-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD",
+          "flag": "--participation-field"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD_SHA256",
+          "flag": "--participation-field-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "a0427d65c1fa8dc882d1bd2d2bb2ce51234cb116",
+      "disabled_layers": [
+        "current_streak_context",
+        "league_streak_splits",
+        "team_streak_splits"
+      ],
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "exact_yardline_outcomes",
+        "season_adaptation",
+        "participation_lineup",
+        "snap_count_update",
+        "team_kicker_field_goals",
+        "blocker_fixes",
+        "rng_protocol_v2"
+      ],
+      "experimental_flags": {
+        "current_streak_context": false,
+        "matchup_bound": true,
+        "participation_entry_current": true,
+        "research_candidate": true,
+        "row_conditioning_method": "support_aware",
+        "slc_v2": true
+      },
+      "family": "v2",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_ablation_current_streak_context_league_streak_splits_team_streak_splits_row_conditioning_support_aware",
+      "required_components": [
+        "v1.5_stack",
+        "v2_pinned_tables",
+        "participation_snap_counts",
+        "row_conditioning",
+        "current_season_entry"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v2",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V2_CONDITIONING_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v2-support-aware-reconciled": {
+      "build_args": [
+        "--slc-v2",
+        "--rng-protocol",
+        "v2",
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--playcall-decision",
+        "--no-export-plays",
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries",
+        "--participation-entry-current-season",
+        "--experimental-row-conditioning",
+        "support_aware",
+        "--slc-disable-layer",
+        "current_streak_context",
+        "--slc-disable-layer",
+        "league_streak_splits",
+        "--slc-disable-layer",
+        "team_streak_splits"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V2_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V2_KICKER_TABLE",
+          "flag": "--playcall-fg-kicker"
+        },
+        {
+          "env": "SLC_V2_KICKER_SHA256",
+          "flag": "--playcall-fg-kicker-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS",
+          "flag": "--participation-snap-counts"
+        },
+        {
+          "env": "SLC_V2_SNAP_COUNTS_SHA256",
+          "flag": "--participation-snap-counts-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD",
+          "flag": "--participation-field"
+        },
+        {
+          "env": "SLC_V2_PARTICIPATION_FIELD_SHA256",
+          "flag": "--participation-field-sha256",
+          "kind": "value"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
+      "disabled_layers": [
+        "current_streak_context",
+        "league_streak_splits",
+        "team_streak_splits"
+      ],
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "exact_yardline_outcomes",
+        "season_adaptation",
+        "participation_lineup",
+        "snap_count_update",
+        "team_kicker_field_goals",
+        "blocker_fixes",
+        "rng_protocol_v2"
+      ],
+      "experimental_flags": {
+        "current_streak_context": false,
+        "matchup_bound": true,
+        "participation_entry_current": true,
+        "research_candidate": true,
+        "row_conditioning_method": "support_aware",
+        "slc_v2": true
+      },
+      "family": "v2",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_ablation_current_streak_context_league_streak_splits_team_streak_splits_row_conditioning_support_aware",
+      "required_components": [
+        "v1.5_stack",
+        "v2_pinned_tables",
+        "participation_snap_counts",
+        "row_conditioning",
+        "current_season_entry"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v2",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V2_CONDITIONING_RECONCILED_SOURCE_ROOT",
+      "static_assets": {
+        "--participation-field": {
+          "git_blob": "028732d68ec4e198da6ecc298ccfe38550ebb9fa",
+          "id": "participation-field-v4-2022-2025",
+          "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_decay075_2020_2025.json",
+          "sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41"
+        }
+      },
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    }
+  },
+  "note": "V2 family, starting copy restored from 07d6fa0f. Each entry is the full registry spec. Export builds from the pinned code_commit; the code in this folder is reference only."
+}

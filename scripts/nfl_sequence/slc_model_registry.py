@@ -6,6 +6,9 @@ gate remains in place until each variant has completed its package smoke run.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 
 _V1_LAYERS = [
     "score_clock_playcalling", "team_offense_defense_outcomes",
@@ -299,6 +302,12 @@ AUTONOMOUS_MODELS["v1-complete-integrated"].update({
     "research_candidate": True,
 })
 CURRENT_AUTONOMOUS_MODELS = ("v1-complete",)
+
+
+# Each model folder holds its own setup.json. Its entries are the registry source for those models.
+for _family in ("v1", "v2", "v2_frozen"):
+    _setup = json.loads((Path(__file__).resolve().parent / "models" / _family / "setup.json").read_text())
+    MODELS.update(_setup["models"])
 
 
 ALIASES = {name: name for name in MODELS}

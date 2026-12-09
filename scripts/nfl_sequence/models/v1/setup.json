@@ -1,0 +1,505 @@
+{
+  "family": "v1",
+  "models": {
+    "v1": {
+      "build_args": [],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context"
+      ],
+      "experimental_flags": {},
+      "family": "v1",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_full_stack",
+      "required_components": [
+        "play_pool",
+        "kickoffs",
+        "kick_outcomes",
+        "overtime_drives",
+        "safety_kicks",
+        "playcall_artifact",
+        "streak_context"
+      ],
+      "rules_policy": "nfl-2026-e2-successor",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_SOURCE_ROOT",
+      "training_cutoff": "before_game_season_week_1",
+      "training_cutoff_scope": "before_season_week_1",
+      "use_playcall_frame_cache": true
+    },
+    "v1-reconciled": {
+      "build_args": [],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "f62b361254b91644587a3fca7fadeedcac83daad",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context"
+      ],
+      "experimental_flags": {},
+      "family": "v1",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_full_stack",
+      "required_components": [
+        "play_pool",
+        "kickoffs",
+        "kick_outcomes",
+        "overtime_drives",
+        "safety_kicks",
+        "playcall_artifact",
+        "streak_context"
+      ],
+      "rules_policy": "nfl-2026-e2-successor",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_RECONCILED_SOURCE_ROOT",
+      "training_cutoff": "before_game_season_week_1",
+      "training_cutoff_scope": "before_season_week_1",
+      "use_playcall_frame_cache": true
+    },
+    "v1.5": {
+      "build_args": [],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_5_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_5_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "2eab8a89efffad23c00a1d451ac80e856579ac5a",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context"
+      ],
+      "experimental_flags": {},
+      "family": "v1.5",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_full_stack",
+      "required_components": [
+        "v1_full_stack",
+        "season_cutoff_reference"
+      ],
+      "rules_policy": "nfl-2026-e2-successor",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_5_SOURCE_ROOT",
+      "training_cutoff": "before_game_season_week_1",
+      "training_cutoff_scope": "before_season_week_1",
+      "use_playcall_frame_cache": true
+    },
+    "v1.5-reconciled": {
+      "build_args": [],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_5_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_5_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "f4f12df3e83c353a0abbd75e41b58908a61bb662",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "defensive_coverage_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context"
+      ],
+      "experimental_flags": {},
+      "family": "v1.5",
+      "profile": "v1_full_stack",
+      "profile_model_id": "SLC_v1_full_stack",
+      "required_components": [
+        "v1_full_stack",
+        "season_cutoff_reference"
+      ],
+      "rules_policy": "nfl-2026-e2-successor",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_5_RECONCILED_SOURCE_ROOT",
+      "training_cutoff": "before_game_season_week_1",
+      "training_cutoff_scope": "before_season_week_1",
+      "use_playcall_frame_cache": true
+    },
+    "v1.6": {
+      "build_args": [
+        "--playcall-pass-label-mode",
+        "conditional"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_6_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_6_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        },
+        {
+          "env": "SLC_V1_6_MATERIALIZED_HISTORY",
+          "flag": "--slc-materialized-history"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "1bb3bd50c4df5896e4d693245e48329c20c63254",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context",
+        "season_adaptation",
+        "exact_distance_yardage_outcomes",
+        "conditional_pass_labels"
+      ],
+      "experimental_flags": {
+        "coverage_outcomes": false,
+        "exact_distance_yardage": true,
+        "pass_labels": "conditional",
+        "season_adaptation": true
+      },
+      "family": "v1.6",
+      "profile": "v1_6_candidate",
+      "profile_model_id": "SLC_v1_6_candidate",
+      "required_components": [
+        "v1_full_stack",
+        "season_materialization",
+        "exact_distance_yardage"
+      ],
+      "rules_policy": "nfl-2026-e2-successor",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_6_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v1.6-reconciled": {
+      "build_args": [
+        "--playcall-pass-label-mode",
+        "conditional"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_6_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_6_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        },
+        {
+          "env": "SLC_V1_6_MATERIALIZED_HISTORY",
+          "flag": "--slc-materialized-history"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "42cc6e6017c1ac0fb3072c87d65ec89608f7e597",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context",
+        "season_adaptation",
+        "exact_distance_yardage_outcomes",
+        "conditional_pass_labels"
+      ],
+      "experimental_flags": {
+        "coverage_outcomes": false,
+        "exact_distance_yardage": true,
+        "pass_labels": "conditional",
+        "season_adaptation": true
+      },
+      "family": "v1.6",
+      "profile": "v1_6_candidate",
+      "profile_model_id": "SLC_v1_6_candidate",
+      "required_components": [
+        "v1_full_stack",
+        "season_materialization",
+        "exact_distance_yardage"
+      ],
+      "rules_policy": "nfl-2026-e2-successor",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_6_RECONCILED_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v1.7": {
+      "build_args": [
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--slc-penalty-ruling-policy",
+        "research"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_7_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_7_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        },
+        {
+          "env": "SLC_V1_7_MATERIALIZED_HISTORY",
+          "flag": "--slc-materialized-history"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_MODEL",
+          "flag": "--slc-penalty-model"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_MANIFEST",
+          "flag": "--slc-penalty-manifest"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_SOURCE_MANIFEST",
+          "flag": "--slc-penalty-source-manifest"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "1ca59e0d038b594b87c0dd5b4c78b0711b022043",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context",
+        "season_adaptation",
+        "exact_distance_yardage_outcomes",
+        "conditional_pass_labels",
+        "penalty_proposal_and_enforcement"
+      ],
+      "experimental_flags": {
+        "penalty_layer": "candidate",
+        "penalty_ruling_policy": "research"
+      },
+      "family": "v1.7",
+      "minimum_python": [
+        3,
+        10
+      ],
+      "profile": "v1_7_candidate",
+      "profile_model_id": "SLC_v1_7_candidate",
+      "required_components": [
+        "v1_6_candidate",
+        "penalty_fit",
+        "research_ruling_policy"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v1.7-penalty-transitions",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_7_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    },
+    "v1.7-reconciled": {
+      "build_args": [
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--slc-penalty-ruling-policy",
+        "research"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_7_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_7_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        },
+        {
+          "env": "SLC_V1_7_MATERIALIZED_HISTORY",
+          "flag": "--slc-materialized-history"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_MODEL",
+          "flag": "--slc-penalty-model"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_MANIFEST",
+          "flag": "--slc-penalty-manifest"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_SOURCE_MANIFEST",
+          "flag": "--slc-penalty-source-manifest"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "60980da1224c035cc2f9d631db2de262c92f0451",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context",
+        "season_adaptation",
+        "exact_distance_yardage_outcomes",
+        "conditional_pass_labels",
+        "penalty_proposal_and_enforcement"
+      ],
+      "experimental_flags": {
+        "penalty_layer": "candidate",
+        "penalty_ruling_policy": "research",
+        "research_only_penalties": true
+      },
+      "family": "v1.7",
+      "minimum_python": [
+        3,
+        10
+      ],
+      "profile": "v1_7_candidate",
+      "profile_model_id": "SLC_v1_7_candidate",
+      "required_components": [
+        "v1_6_candidate",
+        "penalty_fit",
+        "research_ruling_policy"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v1.7-penalty-transitions",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_7_RECONCILED_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
+    }
+  },
+  "note": "V1 family. Each entry is the full registry spec. Export builds from the pinned code_commit, not from this folder."
+}

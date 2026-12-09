@@ -1,3 +1,4 @@
+import json
 import unittest
 import tempfile
 import subprocess
@@ -6,6 +7,21 @@ from pathlib import Path
 
 from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, CURRENT_AUTONOMOUS_MODELS, get_model
 import slc_cli
+
+
+class ModelFolderSetup(unittest.TestCase):
+    def test_each_family_folder_setup_is_the_registry_source(self):
+        for family in ("v1", "v2", "v2_frozen"):
+            data = json.loads((Path(__file__).resolve().parent / "models" / family / "setup.json").read_text())
+            self.assertEqual(data["family"], family)
+            self.assertTrue(data["models"])
+            for name, spec in data["models"].items():
+                self.assertEqual(MODELS[name], spec, name)
+
+    def test_the_reconciled_v2_flavors_are_in_the_v2_folder(self):
+        data = json.loads((Path(__file__).resolve().parent / "models" / "v2" / "setup.json").read_text())
+        for name in ("v2-simplified-reconciled", "v2-support-aware-reconciled", "v2-soft-conditioning-reconciled"):
+            self.assertIn(name, data["models"])
 
 
 class Registry(unittest.TestCase):
