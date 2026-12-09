@@ -38,6 +38,18 @@ class OfficialWeeklyInjuryReportTests(unittest.TestCase):
         parsed = report.parse_document(document, 2026, 13, self.cutoff)
         self.assertEqual([p['name'] for p in parsed['players']], ['Trey Smith', 'Patrick Mahomes', 'Coleman Shelton'])
 
+    def test_an_unclosed_status_note_keeps_the_player_and_records_the_repair(self):
+        # The publisher's own text for Week 13 read 'OUT: TE Colston Loveland (knee(' and failed the whole report.
+        document = self.document.replace('G Trey Smith (ankle)', 'TE Colston Loveland (knee(')
+        parsed = report.parse_document(document, 2026, 13, self.cutoff)
+        self.assertEqual(parsed['players'][0], {'team': 'KC', 'name': 'Colston Loveland', 'report_status': 'Out'})
+        self.assertEqual(parsed['source_repairs'], ['OUT: TE Colston Loveland (knee('])
+
+    def test_a_stray_closing_parenthesis_is_still_refused(self):
+        document = self.document.replace('G Trey Smith (ankle)', 'G Trey Smith (ankle))')
+        with self.assertRaisesRegex(ValueError, 'UNBALANCED_PARENS'):
+            report.parse_document(document, 2026, 13, self.cutoff)
+
     def test_official_complete_report_clears_stale_status_and_marks_trey_out(self):
         snap = {'pregame_snapshot': {'schedule': {'game_id': '2026_13_KC_LA'}, 'rosters': {
             'away': {'team': 'KC', 'membership': {'players': [
