@@ -3,6 +3,14 @@
 Only the row-conditioning mode differs between flavors (see v2_flavors). The inputs that
 identify the data (database, snapshot, artifacts, participation files) are passed by the caller.
 """
+import os
+
+# The 2025-and-earlier kicker fit. It is season-level, so every game uses the same file.
+KICKER_FIT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data',
+                               'kicker-fit-through-2025.json')
+KICKER_FIT_SHA256 = '4d190c204576fe6962c25a3429ae2fcc601180a58781bf03dc0ae984589cbae0'
+KICKER_FIT = (KICKER_FIT_PATH, KICKER_FIT_SHA256)
+
 BLOCKER_FIXES = ('run_scramble_backoff', 'long_field_goal_feasibility', 'blocked_kick_source_audit',
                  'blocked_kick_geometry', 'safety_free_kick_boundaries')
 

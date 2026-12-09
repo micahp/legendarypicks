@@ -1078,8 +1078,7 @@ def run_batch(args):
                                  if args.participation_field else None),
             participation_snap_counts=((args.participation_snap_counts, args.participation_snap_counts_sha256)
                                        if args.participation_snap_counts else None),
-            fg_kicker=((args.playcall_fg_kicker, args.playcall_fg_kicker_sha256)
-                       if args.playcall_fg_kicker else None),
+            fg_kicker=v2_settings.KICKER_FIT,
             season_scores=((args.season_score_file, args.season_score_file_sha256)
                            if args.season_score_file else None),
             source_commit=source_provenance['base_commit'])

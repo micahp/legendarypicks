@@ -38,9 +38,6 @@ class KickerTable:
         self.fit_seasons = sorted(data['fit_seasons'])
         self.sigma, self.recency = data['sigma'], data['recency']
         self.kickers = data['kickers']  # gsis_id -> {'offset', 'attempts', 'career_long'}
-        # The table is built from nflverse rosters (LA, WAS); callers hold database codes (LAR, WSH). TeamKeyed meets them.
-        self.assignments = nfl_team_codes.TeamKeyed((((int(s), int(w), team), pid) for s, w, team, pid in data['assignments']),
-                                                    team_at=2)
 
     @classmethod
     def load(cls, path, expected_sha256):
@@ -48,16 +45,6 @@ class KickerTable:
         if actual != expected_sha256:
             raise ValueError(f'kicker table {path} has sha256 {actual}, expected {expected_sha256}')
         return cls(json.loads(Path(path).read_text()), actual)
-
-    def kicker(self, season, week, team):
-        """Resolve database codes (WSH, LAR) to nflverse assignment codes (WAS, LA).
-
-        Unknown teams still fail explicitly; no guess or fallback kicker is supplied.
-        """
-        pid = self.assignments.get((int(season), int(week), nfl_team_codes.to_nflverse_team_code(team)))
-        if pid is None:
-            raise ValueError(f'kicker table has no active kicker for {team} in {season} week {week}')
-        return pid
 
     def offset(self, pid):
         """(logit offset, earlier attempts). A kicker with no earlier kick has the league curve."""
@@ -91,3 +78,29 @@ def distribution(model, kick_distance, offset, *, block_shrinkage=30.0, kernel_b
                source='league_distance_curve_plus_kicker_offset', fallback_level='kicker_logit_offset',
                kicker_logit_offset=offset)
     return out
+
+
+def snapshot_kickers(snapshot):
+    """{'A': gsis_id, 'B': gsis_id}: the home (A) and away (B) kicker, from the snapshot's own PK role.
+
+    The rule is the frozen one: exactly one PK role per side, assigned or projected, and eligible. A side that fails the
+    rule stops the run; no fallback kicker is supplied.
+    """
+    kickers = {}
+    for label, side in (('A', 'home'), ('B', 'away')):
+        team = snapshot['roster_resolution'][side]
+        if nfl_team_codes.to_nflverse_team_code(team['team']) != nfl_team_codes.to_nflverse_team_code(
+                snapshot['schedule'][side + '_team']):
+            raise ValueError(f'SNAPSHOT_KICKER_TEAM_MISMATCH: {side}')
+        roles = [r for r in team['roles'] if r['role'] == 'PK']
+        if len(roles) != 1 or roles[0]['status'] not in ('ASSIGNED', 'PROJECTED') or not roles[0]['gsis_id']:
+            raise ValueError(f'SNAPSHOT_PK_ROLE_UNRESOLVED: {side}')
+        role = roles[0]
+        players = [p for p in team['players'] if p['gsis_id'] == role['gsis_id'] and p['pos'] in ('PK', 'K')]
+        eligible = [p for p in players if p['official_eligible'] is True or (
+            role['status'] == 'PROJECTED' and p.get('projected_participant') is True
+            and p.get('projection_status') == 'PROJECTED_ELEVATION')]
+        if not eligible:
+            raise ValueError(f'SNAPSHOT_PK_ROLE_INELIGIBLE: {side}')
+        kickers[label] = role['gsis_id']
+    return kickers

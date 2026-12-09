@@ -176,11 +176,6 @@ def load_reference(db, snapshot, artifact_path, team_outcomes=False, transition_
         season_evidence = season_layers.Evidence.for_target(db, season, schedule['game_id'], kickoff, n0=season_adapt_n0)
         # fail fast: the score file must cover every available game, checked now and not after the tables load
         season_layers.check_score_source(db, season_evidence, *(season_scores or (None, None)))
-    if fg_kicker:  # fail fast: both teams need an active kicker for the game week, checked before the tables load
-        import kicker_field_goals
-        early = kicker_field_goals.KickerTable.load(*fg_kicker)
-        for team in side_teams(snapshot).values():
-            early.kicker(season, int(schedule['week']), team)
     ref, excluded = er.load(db, eligible_before=(season, 1), playcall_artifact=str(artifact_path),
                    playcall_teams=side_teams(snapshot), playcall_team_outcomes=team_outcomes,
                    playcall_transition_strength=transition_strength,
@@ -303,10 +298,8 @@ def load_reference(db, snapshot, artifact_path, team_outcomes=False, transition_
         table = kicker_field_goals.KickerTable.load(*fg_kicker)
         if max(table.fit_seasons) >= season:
             raise ValueError(f'kicker table is fitted through {max(table.fit_seasons)}; a {season} game needs earlier seasons')
-        teams = side_teams(snapshot)
-        ref.contextual_sampler.fg_kicker = {
-            'table': table,
-            'kickers': {label: table.kicker(season, int(schedule['week']), team) for label, team in teams.items()}}
+        ref.contextual_sampler.fg_kicker = {'table': table,
+                                            'kickers': kicker_field_goals.snapshot_kickers(require_snapshot(snapshot))}
     if playbook:  # the playbook files as the prior for pass depth, pass location and run gap; needs the decision labels on
         if not decision:
             raise ValueError('the playbook input replaces decision labels, so it needs decision=True')
