@@ -50,7 +50,7 @@
         }
       ],
       "build_supported": true,
-      "code_commit": "8a1d984229cdc20f5ad076ebd81edc7f1be90c75",
+      "code_commit": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
       "enabled_layers": [
         "score_clock_playcalling",
         "team_offense_defense_outcomes",

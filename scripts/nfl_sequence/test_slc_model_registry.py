@@ -31,7 +31,7 @@ class Registry(unittest.TestCase):
             "v1.5": "2eab8a89efffad23c00a1d451ac80e856579ac5a",
             "v1.6": "1bb3bd50c4df5896e4d693245e48329c20c63254",
             "v1.7": "1ca59e0d038b594b87c0dd5b4c78b0711b022043",
-            "v2": "8a1d984229cdc20f5ad076ebd81edc7f1be90c75",
+            "v2": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
             "pbv1": "8a1d984229cdc20f5ad076ebd81edc7f1be90c75",
             "pbv1-off": "8a1d984229cdc20f5ad076ebd81edc7f1be90c75",
         }

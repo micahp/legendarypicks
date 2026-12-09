@@ -107,7 +107,7 @@ MODELS = {
         "runtime_supported": True, "use_playcall_frame_cache": True, "build_supported": True,
     },
     "v2": {
-        "family": "v2", "code_commit": "8a1d984229cdc20f5ad076ebd81edc7f1be90c75",
+        "family": "v2", "code_commit": "2aa1eb97839bb94171980bd6c388008b2f79d9d6",
         "source_root_env": "SLC_V2_SOURCE_ROOT", "profile": "v1_full_stack",
         "profile_model_id": "SLC_v1_full_stack",
         "build_inputs": [
