@@ -151,6 +151,32 @@ class Advance(unittest.TestCase):
         self.assertEqual(record['short'], {'TE': 1})
         self.assertEqual(field.status['short'], 1)
 
+    def test_a_surplus_receiver_who_can_line_up_at_tight_end_fills_the_short_slot(self):
+        field = _field(leave_counts=[])
+        roster = [_player('rb1', 'RB'), _player('d', 'TE'), _player('e', 'TE')] + [
+            row for pid in ('a', 'b', 'c') for row in (_player(pid, 'TE', 2), _player(pid, 'WR', 1))]
+        lineup = {'rb1': 1, 'd': 1, 'a': 1, 'b': 1, 'c': 1}  # 11 on the field: TE d, and a, b, c as receivers
+        slots = {'rb1': 'RB', 'd': 'TE', 'a': 'WR', 'b': 'WR', 'c': 'WR'}
+        for seed in range(1, 21):
+            nxt, record = field.advance('KC', lineup, '13', roster, random.Random(seed), prev_group='11', slots=slots)
+            self.assertEqual(record['status'], 'ok', f'seed {seed}')  # 13 needs three tight ends and one receiver
+            self.assertEqual(sorted(record['slots'].values()), ['RB', 'TE', 'TE', 'TE', 'WR'], f'seed {seed}')
+            self.assertEqual(sorted(nxt), sorted(record['slots']), f'seed {seed}')
+
+    def test_a_grouping_the_roster_cannot_field_is_not_drawn(self):
+        field = _field(leave_counts=[], league_transitions=[['1|long|red', pf.START, {'11': 1.0, '13': 3.0}]])
+        roster = [_player('rb1', 'RB'), _player('d', 'TE'), _player('e', 'TE')] + [_player(p, 'WR', 1) for p in ('w1', 'w2', 'w3')]
+        identities = pf.offense_identities(roster)
+        self.assertFalse(pf.roster_can_fill('13', identities, None))  # 13 needs three tight ends; the roster has two
+        self.assertTrue(pf.roster_can_fill('11', identities, None))
+        unfiltered = {field.draw_group('KC', pf.START, '1|long|red', random.Random(seed)) for seed in range(1, 41)}
+        self.assertIn('13', unfiltered)  # the table alone draws it
+        can_fill = lambda group: pf.roster_can_fill(group, identities, None)
+        drawn = {field.draw_group('KC', pf.START, '1|long|red', random.Random(seed), can_fill=can_fill) for seed in range(1, 41)}
+        self.assertEqual(drawn, {'11'})
+        self.assertIsNone(field.draw_group('KC', pf.START, '1|long|red', random.Random(1), can_fill=lambda group: False))
+        self.assertEqual(field.status['no_fillable_group'], 1)
+
 
 class OneOffensiveIdentity(unittest.TestCase):
     """One identity per player with every offensive role he has; one slot per player per snap; returner rows change nothing."""

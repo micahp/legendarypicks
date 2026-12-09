@@ -516,9 +516,12 @@ def _advance_lineup(field, lineup_state, team, available_players, state, base, c
     if cell is None:
         raise ValueError(f'participation field has no supported cell for down {situation.split("|")[0]} ({situation})')
     group = group_override
-    if group is None:
+    if group is None:  # only a grouping the available roster can field is drawn; the table's mass on the rest is not spent
+        identities = participation_field.offense_identities(available_players)
+        starter = participation_field.starter_of(identities)
         group = field.draw_group(team, participation_field.START if prev is None else prev, cell,
-                                 _draw(f'{base}:field:group'), call=intent)  # a v4 table draws the grouping given the call
+                                 _draw(f'{base}:field:group'), call=intent,  # a v4 table draws the grouping given the call
+                                 can_fill=lambda g: participation_field.roster_can_fill(g, identities, starter))
     skill = [p for p in available_players if p['pos_abb'] in participation_field.SKILL or p['pos_abb'] == 'QB']
     lineup, record = field.advance(team, lineup_state['lineup'], group, skill, _draw(f'{base}:field:advance'),
                                    prev_group=prev, slots=lineup_state.get('slots'))

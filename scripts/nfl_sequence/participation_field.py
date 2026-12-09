@@ -18,6 +18,7 @@ files. It holds no 2026 data: the 2026 transitions and hazards are priors, as th
 are the ones in lineup_fit.py and export_field.py; test_participation_field.py checks the table loads and steps.
 """
 import hashlib
+import itertools
 import json
 import math
 import sys
@@ -146,6 +147,20 @@ def starter_of(identities):
                        for gsis, ident in identities.items() if 'QB' in ident['roles']])
 
 
+def roster_can_fill(group, identities, starter):
+    """True when the roster can field the grouping: for every set of classes, at least as many players, the starter
+    excluded, have a role in the set as the grouping needs from it (Hall's condition). This checks the roster, not who is
+    on the field now; advance still substitutes, and records any shortfall it cannot repair."""
+    target = group_counts(group)
+    roles = [ident['roles'] for gsis, ident in identities.items() if gsis != starter]
+    for size in range(1, len(LINEUP_CLASSES) + 1):
+        for subset in itertools.combinations(LINEUP_CLASSES, size):
+            need = sum(target[cls] for cls in subset)
+            if sum(1 for role in roles if any(cls in role for cls in subset)) < need:
+                return False
+    return True
+
+
 class Field:
     """The exported transition table. Every snap's outcome is counted in `status`, so a zero is printed, not hidden."""
 
@@ -262,14 +277,18 @@ class Field:
         same_down = [c for c in self.marginal_by_cell if c.startswith(f'{down}|') and plays(c) >= MIN_CELL_PLAYS]
         return max(same_down, key=lambda c: (plays(c), c)) if same_down else None
 
-    def draw_group(self, team, prev, cell, draw, call=None):
+    def draw_group(self, team, prev, cell, draw, call=None, can_fill=None):
         """The grouping for one snap, from the transition out of the previous snap's grouping (START on a game's first),
-        given the call when the table conditions on it."""
+        given the call when the table conditions on it. `can_fill(group)`, when given, keeps only the groupings the
+        available roster can field; none left is counted and returns None."""
         probs = self.group_probs(team, cell, prev, call)
         if not probs:
             self.status['no_league_cell'] += 1
             return None
-        groups = sorted(probs)
+        groups = sorted(group for group in probs if can_fill is None or can_fill(group))
+        if not groups:
+            self.status['no_fillable_group'] += 1
+            return None
         return draw.choices(groups, weights=[probs[group] for group in groups], k=1)[0]
 
     def leave_prob(self, kind, cls, stint):
