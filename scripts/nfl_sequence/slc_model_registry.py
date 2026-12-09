@@ -261,9 +261,9 @@ CURRENT_MODELS = (
 # The same committed fit is present in both current V2 source pins.
 PARTICIPATION_FIELD_ASSET = {
     "id": "participation-field-v4-2022-2025",
-    "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_2022_2025.json",
+    "path": "docs/research/participation-model-2026-11-02/outputs/field_v4_decay075_2020_2025.json",
     "sha256": "9aaf7e57ce45bc525393de105c2b803673d441b589588a279a28e57ce2880a41",
-    "git_blob": "1c057c097726b6a4064fdb53602e0047895f2165",
+    "git_blob": "028732d68ec4e198da6ecc298ccfe38550ebb9fa",
 }
 for _name in CURRENT_MODELS:
     if MODELS[_name]["family"] == "v2":
