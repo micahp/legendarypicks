@@ -391,11 +391,13 @@ def source_postflight(snapshot_path, report_path, model, start, count):
         raise ValueError("SOURCE_ROSTER_PREFLIGHT_FAILED")
     if (report.get("boxscore_export") or {}).get("enabled") is not True:
         raise ValueError("SOURCE_BOXSCORE_EXPORT_REQUIRED")
+    outcomes = {row["seed"]: row for row in report["summary"]["outcomes"]}
     boxes = []
     seen = set()
     with report_path.with_suffix(".boxscores.jsonl").open() as stream:
         header = json.loads(next(stream))
         if (header.get("type") != "manifest" or header.get("game_id") != game
+                or header.get("source_cutoff") != snap["as_of"]
                 or header.get("configuration_hash") != profile.get("configuration_hash")):
             raise ValueError("SOURCE_BOXSCORE_HEADER_MISMATCH")
         for line in stream:
@@ -407,6 +409,9 @@ def source_postflight(snapshot_path, report_path, model, start, count):
                     or not start <= seed < start + count
                     or (box.get("reconciliation") or {}).get("status") != "passed"):
                 raise ValueError("SOURCE_BOXSCORE_IDENTITY_OR_ACCOUNTING_MISMATCH")
+            points = {team["home_away"]: team["stats"]["points"] for team in box["teams"]}
+            if points != {side: outcomes[seed][side + "_points"] for side in ("home", "away")}:
+                raise ValueError("SOURCE_BOXSCORE_SCORE_MISMATCH")
             seen.add(seed)
             players = []
             for player in box["players"]:

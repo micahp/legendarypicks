@@ -146,6 +146,8 @@ def execute(jobs, runtime_args, journal, stop):
                                 "--snapshot", job["snapshot"], "--report", str(out),
                                 "--seed-start", str(job["seed_start"]), "--games", str(job["games"])],
                                cwd=Path(__file__).resolve().parents[2], check=True)
+                record.update(boxscores_sha256=sha256(out.with_suffix(".boxscores.jsonl")),
+                              ledger_sha256=sha256(out.with_suffix(".seeds.jsonl")))
             else:
                 require_report(report, job["game_id"], job["snapshot_sha256"], job["model_commit"],
                                job["seed_start"], job["games"])

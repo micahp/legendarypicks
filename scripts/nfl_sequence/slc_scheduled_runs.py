@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Consume the existing cutoff READY marker; use maintained export and batch gates.
+"""Consume cutoff READY markers; prepare inputs separately and run installed sources.
 
 One host-local invocation, protected by flock. A timer can invoke it repeatedly.
 No service activation, production writes, replacement seeds or forecast promotion.
@@ -159,7 +159,7 @@ def admit_game(args, snapshot, snap):
     folder = args.out / game / sha256(snapshot)
     folder.mkdir(parents=True, exist_ok=True)
     status_path = folder / "status.json"
-    plan = {"snapshot": str(snapshot), "snapshot_sha256": sha256(snapshot),
+    plan = {"execution": "source-v1", "snapshot": str(snapshot), "snapshot_sha256": sha256(snapshot),
             "models": {m: MODELS[m]["code_commit"] for m in args.models},
             "seeds": args.seeds, "seed_start": args.seed_start, "workers": args.workers}
     if status_path.is_file():
@@ -171,6 +171,40 @@ def admit_game(args, snapshot, snap):
                   "admitted_utc": now().isoformat()}
         atomic_json(status_path, status)
     return folder, status
+
+
+def source_run_completed(path, inputs, model, snap, args):
+    """Only accept an exact complete source run, including crash recovery."""
+    try:
+        manifest = json.loads(path.read_text())
+        if (manifest.get("schema") != "lp-slc-source-batch-1"
+                or manifest.get("status") != "completed" or manifest.get("model") != model
+                or manifest.get("code_commit") != MODELS[model]["code_commit"]
+                or manifest.get("game_id") != snap["schedule"]["game_id"]
+                or manifest.get("snapshot_sha256") != snap["snapshot_sha256"]
+                or manifest.get("seed_start") != args.seed_start
+                or manifest.get("requested_seeds") != args.seeds or manifest.get("valid_seeds") != args.seeds
+                or manifest.get("inputs") != str(inputs.resolve()) or manifest.get("inputs_sha256") != sha256(inputs)
+                or manifest.get("forecast_eligible") is not False):
+            return False
+        jobs = json.loads((path.parent / "jobs.json").read_text())
+        chunks = manifest["chunks"]
+        if not jobs or len(jobs) != len(chunks) or jobs[0]["games"] != 1:
+            return False
+        next_seed = args.seed_start
+        for job, chunk in zip(jobs, chunks):
+            report = Path(job["out"])
+            if (job["seed_start"] != next_seed or type(job["games"]) is not int or not 1 <= job["games"] <= 25
+                    or report.parent.resolve() != path.parent.resolve() or chunk.get("out") != str(report)
+                    or chunk.get("accepted") is not True or chunk.get("exit_code") != 0
+                    or chunk.get("report_sha256") != sha256(report)
+                    or chunk.get("boxscores_sha256") != sha256(report.with_suffix(".boxscores.jsonl"))
+                    or chunk.get("ledger_sha256") != sha256(report.with_suffix(".seeds.jsonl"))):
+                return False
+            next_seed += job["games"]
+        return next_seed == args.seed_start + args.seeds
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        return False
 
 
 def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None):
@@ -189,28 +223,18 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None)
             env.pop(item["env"], None)
     cache = args.out / "cache"
     cache.mkdir(exist_ok=True)
-    packs = folder / "packages"
+    sources = cache / "model-sources"
     for model in models:
         row = state.setdefault(model, {})
-        if row.get("status") == "completed" or row.get("status") in ("failed_batch", "interrupted_batch"):
-            continue
-        if row.get("status") == "running" and not (folder / "results" / model / f"manifest.{model}.json").is_file():
-            row["status"] = "interrupted_batch"
-            atomic_json(status_path, status)
+        if row.get("status") in ("completed", "failed_batch", "interrupted_batch"):
             continue
         run = folder / "results" / model
+        inputs = folder / "inputs" / (model + ".json")
         manifest = run / f"manifest.{model}.json"
-        if manifest.is_file():
-            existing = json.loads(manifest.read_text())
-            row["status"] = "interrupted_batch"  # never repeat seeds after a crash automatically
-            if (existing.get("status") == "completed" and existing.get("models") == [model]
-                    and existing.get("seeds_per_game_model") == args.seeds
-                    and existing.get("seed_start") == args.seed_start
-                    and len(existing.get("runs", [])) == 1 and len(existing.get("smoke", [])) == 1
-                    and all(x.get("status") in ("completed", "completed_score_only")
-                            and x.get("game_id") == game and x.get("model") == model
-                            for x in existing["runs"] + existing["smoke"])):
-                row["status"] = "completed"
+        if manifest.is_file() or row.get("status") == "running" or run.exists():
+            # Never rerun seeds automatically after execution may have started.
+            row["status"] = ("completed" if source_run_completed(manifest, inputs, model, snap, args)
+                             else "interrupted_batch")
             atomic_json(status_path, status)
             continue
         local_env = dict(env)
@@ -218,35 +242,29 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None)
             if MODELS[model]["family"] == "v2":
                 counts = snap_counts_input(snap, folder, cache / "nflverse")
                 local_env.update(SLC_V2_SNAP_COUNTS=str(counts), SLC_V2_SNAP_COUNTS_SHA256=sha256(counts))
-            cmd = [sys.executable, str(HERE / "slc_cli.py"), "pack", "build", "--current",
-                   "--current-model", model, "--reuse-registered", "--snapshot", str(snapshot),
-                   "--source-repo", str(HERE.parents[1]), "--out-dir", str(packs),
-                   "--cache-dir", str(cache), "--artifact-dir", str(snapshot.parent)]
-            row.update(status="building", build_attempts=row.get("build_attempts", 0) + 1)
+            cmd = [sys.executable, str(HERE / "slc_cli.py"), "prepare", "--model", model,
+                   "--models-dir", str(sources), "--snapshot", str(snapshot), "--db", str(db),
+                   "--cache-dir", str(cache), "--artifact-dir", str(snapshot.parent), "--out", str(inputs)]
+            row.update(status="preparing_inputs", prepare_attempts=row.get("prepare_attempts", 0) + 1)
             atomic_json(status_path, status)
-            rc = execute_cmd(cmd, local_env, folder / (model + ".build.log"))
+            rc = execute_cmd(cmd, local_env, folder / (model + ".inputs.log"))
             if rc:
-                row.update(status="blocked_build", returncode=rc)
+                row.update(status="blocked_input", returncode=rc)
                 atomic_json(status_path, status)
                 continue
         except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             row.update(status="blocked_input", error=str(exc))
             atomic_json(status_path, status)
             continue
-        cmd = [sys.executable, str(HERE / "run_portable_batch.py"), "--name", model,
-               "--snapshots", str(snapshot.parent), "--games", game, "--packs", str(packs),
-               "--runtime", str(HERE / "simulate_portable_pack.py"), "--out", str(run),
-               "--models", model, "--seeds", str(args.seeds), "--seed-start", str(args.seed_start),
-               "--runtime-workers", str(args.workers)]
-        if MODELS[model].get("experimental_flags", {}).get("research_only_penalties"):
-            cmd.append("--include-research-penalties")
+        cmd = [sys.executable, str(HERE / "slc_cli.py"), "run",
+               "--models-dir", str(sources), "--inputs", str(inputs),
+               "--seeds", str(args.seeds), "--seed-start", str(args.seed_start), "--out", str(run)]
         row.update(status="running", started_utc=now().isoformat())
         atomic_json(status_path, status)
         rc = execute_cmd(cmd, local_env, folder / (model + ".run.log"))
-        result = json.loads(manifest.read_text()) if manifest.is_file() else {}
         finished = now()
-        row.update(status="completed" if rc == 0 and result.get("status") == "completed" else "failed_batch",
-                   returncode=rc, manifest=str(manifest), finished_utc=finished.isoformat(),
+        row.update(status="completed" if rc == 0 and source_run_completed(manifest, inputs, model, snap, args)
+                   else "failed_batch", returncode=rc, manifest=str(manifest), finished_utc=finished.isoformat(),
                    completed_before_kickoff=(finished < stamp(snap["schedule"]["scheduled_kickoff_utc"])
                                              if "scheduled_kickoff_utc" in snap["schedule"] else False))
         atomic_json(status_path, status)
@@ -262,12 +280,14 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, required=True, help="durable automation results")
     ap.add_argument("--seeds", type=int, required=True)
     ap.add_argument("--seed-start", type=int, default=300001)
-    ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--workers", type=int, default=1, help="source driver currently supports one worker")
     ap.add_argument("--models", nargs="+", choices=CURRENT_MODELS, default=list(CURRENT_MODELS))
     ap.add_argument("--include-past", action="store_true", help="explicitly process past verified captures as replay")
     args = ap.parse_args(argv)
     if args.seeds < 1 or args.workers < 1 or args.seed_start < 0 or len(set(args.models)) != len(args.models):
         ap.error("positive seeds/workers, nonnegative start and unique models required")
+    if args.workers != 1:
+        ap.error("source driver currently supports --workers 1; no silent fallback to package builds")
     if not args.runs.is_dir() or not args.db.is_file():
         ap.error("capture root and source database must exist")
     args.out = args.out.resolve()
@@ -294,7 +314,24 @@ def main(argv=None):
         # Admit every ready matchup first, then interleave by model so a slow
         # family does not starve the rest of the slate. Already-admitted games
         # continue after kickoff, with actual execution timing recorded.
+        installed_commits = set()
+        sources = args.out / "cache" / "model-sources"
+        sources.mkdir(parents=True, exist_ok=True)
         for model in args.models:
+            if not any(results[snap["schedule"]["game_id"]]["models"][model]["status"]
+                       not in ("completed", "failed_batch", "interrupted_batch") for _, snap in admitted):
+                continue
+            commit = MODELS[model]["code_commit"]
+            if commit not in installed_commits:
+                cmd = [sys.executable, str(HERE / "slc_cli.py"), "install", "--model", model,
+                       "--models-dir", str(sources), "--source-repo", str(HERE.parents[1])]
+                try:
+                    if execute(cmd, dict(os.environ), sources / (commit + ".install.log")):
+                        raise RuntimeError("MODEL_INSTALL_FAILED")
+                    installed_commits.add(commit)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    errors.append({"model": model, "error": str(exc)})
+                    continue
             for snapshot, snap in admitted:
                 game = snap["schedule"]["game_id"]
                 try:

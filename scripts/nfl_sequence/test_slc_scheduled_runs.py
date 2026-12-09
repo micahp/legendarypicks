@@ -37,22 +37,24 @@ class ScheduledRuns(unittest.TestCase):
             out = root / "out"
             args = SimpleNamespace(out=out, db=db, models=["v1-reconciled", "v1.5-reconciled"],
                                    seeds=100, seed_start=300001, workers=1)
-            snap = {"schedule": {"game_id": "g"}}
+            snap = {"schedule": {"game_id": "g"}, "snapshot_sha256": "sealed-g"}
             calls = []
             def execute(cmd, env, log):
                 calls.append(cmd)
-                if "--current-model" in cmd:
-                    return int(cmd[cmd.index("--current-model")+1] == "v1-reconciled")
-                dest = Path(cmd[cmd.index("--out")+1])
-                dest.mkdir(parents=True)
-                (dest / "manifest.v1.5-reconciled.json").write_text(json.dumps({"status": "completed"}))
+                if "prepare" in cmd:
+                    model = cmd[cmd.index("--model")+1]
+                    return int(model == "v1-reconciled")
+                self.assertIn("run", cmd)
+                self.assertIn("--inputs", cmd)
                 return 0
-            first = scheduler.process_game(args, snapshot, snap, execute_cmd=execute)
-            self.assertEqual(first["models"]["v1-reconciled"]["status"], "blocked_build")
-            self.assertEqual(first["models"]["v1.5-reconciled"]["status"], "completed")
-            scheduler.process_game(args, snapshot, snap, execute_cmd=execute)
+            with patch.object(scheduler, "source_run_completed", return_value=True):
+                first = scheduler.process_game(args, snapshot, snap, execute_cmd=execute)
+                self.assertEqual(first["models"]["v1-reconciled"]["status"], "blocked_input")
+                self.assertEqual(first["models"]["v1.5-reconciled"]["status"], "completed")
+                scheduler.process_game(args, snapshot, snap, execute_cmd=execute)
             self.assertEqual(len(calls), 4)
-            self.assertEqual(calls[-1][calls[-1].index("--current-model")+1], "v1-reconciled")
+            self.assertEqual(calls[-1][calls[-1].index("--model")+1], "v1-reconciled")
+            self.assertTrue(all("pack" not in cmd and "compile_portable_pack.py" not in cmd for cmd in calls))
 
     def test_kicker_uses_exact_snapshot_sibling(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Registry-backed SLC package build and offline simulation commands."""
+"""Registry-backed SLC source execution and optional portable export."""
 from __future__ import annotations
 
 import argparse
@@ -968,7 +968,7 @@ def prepare_source_inputs(args):
 
 
 def run_source(args):
-    """Run an installed model with already prepared inputs; no compile/download/refit command."""
+    """Run an installed source model with already prepared inputs; no portable compilation or data acquisition."""
     inputs = args.inputs.resolve(strict=True)
     input_hash = _file_sha256(inputs)
     data, spec, root, database, snapshot, forwarded, run_class = _read_source_inputs(inputs, args.models_dir)
@@ -1012,6 +1012,8 @@ def run_source(args):
         if (result.returncode or len(records) != len(jobs)
                 or any(r.get("accepted") is not True or r.get("exit_code") != 0
                        or r.get("out") != job["out"] or r.get("report_sha256") != _file_sha256(job["out"])
+                       or r.get("boxscores_sha256") != _file_sha256(Path(job["out"]).with_suffix(".boxscores.jsonl"))
+                       or r.get("ledger_sha256") != _file_sha256(Path(job["out"]).with_suffix(".seeds.jsonl"))
                        for r, job in zip(records, jobs))):
             raise ValueError("SOURCE_BATCH_REJECTED")
         if _file_sha256(inputs) != input_hash:

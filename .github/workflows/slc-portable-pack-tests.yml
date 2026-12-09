@@ -13,6 +13,8 @@ on:
       - 'scripts/nfl_sequence/slc_cli.py'
       - 'scripts/nfl_sequence/slc_scheduled_runs.py'
       - 'scripts/nfl_sequence/test_slc_scheduled_runs.py'
+      - 'scripts/nfl_sequence/test_slc_source_execution.py'
+      - 'scripts/nfl_sequence/roster_preflight.py'
       - 'scripts/nfl_sequence/slc_score_sources.py'
       - 'scripts/nfl_sequence/run_portable_batch.py'
       - 'scripts/nfl_sequence/slc_family_runner.py'
@@ -39,6 +41,8 @@ on:
       - 'scripts/nfl_sequence/slc_cli.py'
       - 'scripts/nfl_sequence/slc_scheduled_runs.py'
       - 'scripts/nfl_sequence/test_slc_scheduled_runs.py'
+      - 'scripts/nfl_sequence/test_slc_source_execution.py'
+      - 'scripts/nfl_sequence/roster_preflight.py'
       - 'scripts/nfl_sequence/slc_score_sources.py'
       - 'scripts/nfl_sequence/run_portable_batch.py'
       - 'scripts/nfl_sequence/slc_family_runner.py'
@@ -69,6 +73,7 @@ jobs:
           python -m unittest discover -s scripts/nfl_sequence -p test_portable_model_pack.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_slc_model_registry.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_slc_scheduled_runs.py -v
+          python -m unittest discover -s scripts/nfl_sequence -p test_slc_source_execution.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_batch_launch_gate.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_shared_portable_workers.py -v
           python -m unittest discover -s scripts/nfl_sequence -p test_portable_runtime.py -v
