@@ -44,6 +44,24 @@ class ExactTransport(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'gridiron_engine_modified'):
                     bridge._check_engine(Path(root), exact_legal_placement=True)
 
+    def test_ordinary_exact_candidate_does_not_admit_quarantined_engine(self):
+        from unittest.mock import patch
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as root:
+            pin = bridge.ORDINARY_EXACT_CANDIDATE_ENGINE_COMMIT
+            with patch.object(bridge.subprocess, 'check_output', side_effect=[pin+'\n', '']):
+                self.assertEqual(bridge._check_engine(Path(root), exact_legal_placement=True,
+                                 ordinary_exact_placement=True), pin)
+            for rejected in (bridge.ENGINE_COMMIT, bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
+                             bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT):
+                with patch.object(bridge.subprocess, 'check_output', return_value=rejected+'\n'):
+                    with self.assertRaisesRegex(ValueError, 'gridiron_engine_commit_mismatch'):
+                        bridge._check_engine(Path(root), exact_legal_placement=True,
+                                             ordinary_exact_placement=True)
+            with self.assertRaisesRegex(ValueError, 'ordinary_exact_candidate_requires_exact_placement'):
+                bridge._check_engine(Path(root), ordinary_exact_placement=True)
+
     def setUp(self):
         self.provenance = v2.ProvenanceV2(generator='test', version='1', manifest_sha256='a'*64)
 

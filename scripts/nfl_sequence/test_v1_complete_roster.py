@@ -119,3 +119,34 @@ def test_injury_report_capture_after_cutoff_is_rejected():
               'source_available_utc': '2026-11-25T20:00:01Z', 'source_sha256': 'a' * 64}
 
     assert roster_preflight._injury_report_applies(report, cutoff)[0] is False
+
+
+def test_recovered_roster_transaction_replay_and_obsolete_flags():
+    def roster(team, prefix):
+        return {
+            'team': team, 'snapshot_at': '2026-11-17T12:00:00Z',
+            'players': [{'gsis_id': prefix + 'qb', 'player_name': 'QB', 'pos_abb': 'QB', 'pos_rank': 1}],
+            'membership': {'week': 11, 'players': [
+                {'gsis_id': prefix + 'qb', 'name': 'QB', 'position': 'QB', 'status': 'ACT'},
+                {'gsis_id': prefix + 'wr', 'name': 'WR', 'position': 'WR', 'status': 'DEV_INJ'}]},
+            'injury_report': {'players': [], 'obsolete': [
+                {'team': team, 'gsis_id': prefix + 'qb', 'published_utc': '2026-11-10T12:00:00Z',
+                 'previous_kickoff_utc': '2026-11-10T18:00:00Z', 'rotowire_status': 'OUT',
+                 'report_status': 'Out', 'extra_flags': ['previous_game_out_no_current_report']}]},
+            'membership_replay': {'baseline_at': '2026-11-16T12:00:00Z', 'unresolved': [],
+                'events': [{'id': prefix + 'sign', 'gsis_id': prefix + 'new', 'name': 'New',
+                            'pos': 'WR', 'kind': 'signing_active', 'team': team,
+                            'observed_utc': '2026-11-17T10:00:00Z', 'effective_utc': '2026-11-17T10:00:00Z'}]}}
+    snap = {'as_of': '2026-11-17T22:00:00Z',
+            'schedule': {'game_id': '2026_11_MIA_BUF', 'week': 11},
+            'rosters': {'away': roster('MIA', 'a'), 'home': roster('BUF', 'h')}}
+    resolved = roster_preflight.resolve(snap)
+    for side, prefix in (('away', 'a'), ('home', 'h')):
+        players = {p['gsis_id']: p for p in resolved[side]['players']}
+        assert players[prefix + 'new']['official_eligible'] is True
+        assert players[prefix + 'wr']['official_eligible'] is False
+        assert players[prefix + 'qb']['official_eligible'] is True
+        assert 'previous_game_out_no_current_report' in players[prefix + 'qb']['flags']
+    snap['rosters']['away']['membership_replay']['events'][0]['team'] = 'BUF'
+    with pytest.raises(ValueError, match='ROSTER_REPLAY_WRONG_TEAM'):
+        roster_preflight.resolve(snap)

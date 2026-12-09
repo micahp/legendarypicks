@@ -1,0 +1,321 @@
+{
+  "games": [
+    {
+      "actual_away": 14,
+      "actual_home": 28,
+      "archive_path": "/root/runs/week-12/games/2026_12_ATL_MIN/v1_complete/raw/2026_12_ATL_MIN-100seeds.tar.gz",
+      "archive_sha256": "958511ae12fba72355f5dc67a704a6d99d98489d146ddc828fd5904fb7b61f7c",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300084,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_ATL_MIN",
+      "home_win_probability": 0.41414141414141414,
+      "mean_away": 13.747474747474747,
+      "mean_home": 12.11111111111111,
+      "overtime": 5,
+      "regulation": 94,
+      "snapshot_sha256": "f190742b400e5d2a51e9fa4a9e1f09ad461f5ce5a0732b2c4a2ca266e49653e3",
+      "tie_probability": 0.010101010101010102,
+      "valid": 99
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 26,
+      "archive_path": "/root/runs/week-12/games/2026_12_BAL_HOU/v1_complete/raw/2026_12_BAL_HOU-100seeds.tar.gz",
+      "archive_sha256": "c76ab5cd32c4d6a588a80cb593a32312a213e1d54a0e5d0cd67ce2359fd68f18",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300027,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_BAL_HOU",
+      "home_win_probability": 0.3333333333333333,
+      "mean_away": 17.848484848484848,
+      "mean_home": 12.373737373737374,
+      "overtime": 2,
+      "regulation": 97,
+      "snapshot_sha256": "0a26a6964e11ab3736d665c7e5f3b54708f136b53b75fa85dc3333361394a303",
+      "tie_probability": 0.020202020202020204,
+      "valid": 99
+    },
+    {
+      "actual_away": 16,
+      "actual_home": 13,
+      "archive_path": "/root/runs/week-12/games/2026_12_LV_CLE/v1_complete/raw/2026_12_LV_CLE-100seeds.tar.gz",
+      "archive_sha256": "3d953520231020189b57cec85a5f7b01fbf9e12bbf96a8f9904e700c360a427a",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300025,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300038,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300063,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300084,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:fractional_penalty_state_not_supported_by_integer_game_state",
+          "seed": 300090,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_LV_CLE",
+      "home_win_probability": 0.5894736842105263,
+      "mean_away": 14.968421052631578,
+      "mean_home": 17.989473684210527,
+      "overtime": 3,
+      "regulation": 92,
+      "snapshot_sha256": "65ab5e904332fba99d823c6c56a947e695e385e25aaa07b429a0b08732f1a5d3",
+      "tie_probability": 0.010526315789473684,
+      "valid": 95
+    },
+    {
+      "actual_away": 35,
+      "actual_home": 10,
+      "archive_path": "/root/runs/week-12/games/2026_12_NE_LAC/v1_complete/raw/2026_12_NE_LAC-100seeds.tar.gz",
+      "archive_sha256": "7d2fe4c2cdcfd49a687da56df5e1cc33129103e1de91a80339c7886eb2592d09",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300014,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300043,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300066,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300072,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300091,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_NE_LAC",
+      "home_win_probability": 0.23157894736842105,
+      "mean_away": 16.147368421052633,
+      "mean_home": 8.389473684210527,
+      "overtime": 1,
+      "regulation": 94,
+      "snapshot_sha256": "bb14b47e6660e25e28309d825153686ed54f6e9c4196ebafc0929940c7f422e0",
+      "tie_probability": 0.010526315789473684,
+      "valid": 95
+    },
+    {
+      "actual_away": 9,
+      "actual_home": 19,
+      "archive_path": "/root/runs/week-12/games/2026_12_NO_CIN/v1_complete/raw/2026_12_NO_CIN-100seeds.tar.gz",
+      "archive_sha256": "56d7101f6ae459bb88bb480c03e02ad20a8984fb01414becfe6b85a791611064",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300018,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300028,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300081,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_NO_CIN",
+      "home_win_probability": 0.8247422680412371,
+      "mean_away": 10.8659793814433,
+      "mean_home": 27.484536082474225,
+      "overtime": 2,
+      "regulation": 95,
+      "snapshot_sha256": "de3769c49e1af8d0acb01864f76f8108aec2da9dfa0293dae387e5b8024e58d6",
+      "tie_probability": 0.0,
+      "valid": 97
+    },
+    {
+      "actual_away": 34,
+      "actual_home": 30,
+      "archive_path": "/root/runs/week-12/games/2026_12_NYG_IND/v1_complete/raw/2026_12_NYG_IND-100seeds.tar.gz",
+      "archive_sha256": "a5d809bedcbdd19259ac28a8c7bf1a039c3f1b65f223f547ff19c6658f67c2c1",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300019,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_two_point_execution:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300048,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_NYG_IND",
+      "home_win_probability": 0.20408163265306123,
+      "mean_away": 26.102040816326532,
+      "mean_home": 16.142857142857142,
+      "overtime": 1,
+      "regulation": 97,
+      "snapshot_sha256": "48faa8df0e5bc6e88c3e5f65d0743e925421f6198a1a7fcc0b62c219ca14c957",
+      "tie_probability": 0.0,
+      "valid": 98
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 12,
+      "archive_path": "/root/runs/week-12/games/2026_12_NYJ_MIA/v1_complete/raw/2026_12_NYJ_MIA-100seeds.tar.gz",
+      "archive_sha256": "f96c9ad61b2ba95482b1e88078271d73927093b703654ead5f9778efbffe4fda",
+      "attempts": 100,
+      "blocked": [],
+      "game_id": "2026_12_NYJ_MIA",
+      "home_win_probability": 0.33,
+      "mean_away": 13.14,
+      "mean_home": 9.94,
+      "overtime": 4,
+      "regulation": 96,
+      "snapshot_sha256": "98c26c3b305557d200ae9ab985e2585e2dbce86ff4d35bbaa0b058e110fc78e5",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 17,
+      "actual_home": 20,
+      "archive_path": "/root/runs/week-12/games/2026_12_SEA_SF/v1_complete/raw/2026_12_SEA_SF-100seeds.tar.gz",
+      "archive_sha256": "6b64db8b885d2f2b4c92e882f397a09ed364286de5cec9ebf3c733949d5591e0",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300003,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300015,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300049,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_SEA_SF",
+      "home_win_probability": 0.845360824742268,
+      "mean_away": 8.762886597938145,
+      "mean_home": 23.185567010309278,
+      "overtime": 0,
+      "regulation": 97,
+      "snapshot_sha256": "b94493955b65337746449acfb03c80821802c81203b173b93367ad011e4cbb40",
+      "tie_probability": 0.0,
+      "valid": 97
+    },
+    {
+      "actual_away": 20,
+      "actual_home": 37,
+      "archive_path": "/root/runs/week-12/games/2026_12_TEN_JAX/v1_complete/raw/2026_12_TEN_JAX-100seeds.tar.gz",
+      "archive_sha256": "12257cb08796e1e48864102d7414bd590f73b4ba6d34b03aea0f843710a65f2e",
+      "attempts": 100,
+      "blocked": [
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300028,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:play_yardage_crosses_end_line",
+          "seed": 300054,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300060,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:fractional_penalty_state_not_supported_by_integer_game_state",
+          "seed": 300081,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300086,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:fractional_penalty_state_not_supported_by_integer_game_state",
+          "seed": 300095,
+          "status": "blocked"
+        },
+        {
+          "reason": "autonomous_event_transition_unsupported:goal_line_gain_needs_offensive_touchdown_fact",
+          "seed": 300099,
+          "status": "blocked"
+        }
+      ],
+      "game_id": "2026_12_TEN_JAX",
+      "home_win_probability": 0.45161290322580644,
+      "mean_away": 12.591397849462366,
+      "mean_home": 12.10752688172043,
+      "overtime": 4,
+      "regulation": 89,
+      "snapshot_sha256": "60d54333ba866d27c78bb3022ab7d257195afed346a7a8e43807235aabb40ee1",
+      "tie_probability": 0.010752688172043012,
+      "valid": 93
+    },
+    {
+      "actual_away": 27,
+      "actual_home": 17,
+      "archive_path": "/root/runs/week-12/games/2026_12_WAS_ARI/v1_complete/raw/2026_12_WAS_ARI-100seeds.tar.gz",
+      "archive_sha256": "01eba64515af8c10a0613b9aafa7c2fc16ea469bf40c6f5b7ac1748bbd84cbe0",
+      "attempts": 100,
+      "blocked": [],
+      "game_id": "2026_12_WAS_ARI",
+      "home_win_probability": 0.36,
+      "mean_away": 14.0,
+      "mean_home": 10.44,
+      "overtime": 9,
+      "regulation": 91,
+      "snapshot_sha256": "dd1410b6c8571183ca4c738f65b921cbc42955198756736dd8a078abe0ee8a5a",
+      "tie_probability": 0.04,
+      "valid": 100
+    }
+  ],
+  "package_sha256": "0c4809ca3fa4728336fcc8d65288ce1663030051d9b293d1aaa39bffd0ebd3cf",
+  "prop_evidence": "slc-family-v1-complete-100-2026-11-29-props.json",
+  "run_id": "slc-family-v1c-20261129-100-r1",
+  "score_source": "Legendary Picks /api/nfl/games?date=2026-11-29"
+}

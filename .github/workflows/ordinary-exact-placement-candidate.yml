@@ -1,0 +1,26 @@
+name: Ordinary exact placement candidate LP
+on:
+  push:
+    branches: ['v1-complete', 'fix/v1-complete-ordinary-legal-placement-2026-12-03']
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: micahp/gridiron-physics
+          ref: 2fdf146ce73d30118eaf00110f789c19142c4e51
+          path: .gridiron
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+      - run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
+      - run: node .gridiron/test/autonomous-ordinary-exact-placement.mjs
+      - run: python -m pytest -q scripts/nfl_sequence/test_exact_scrimmage_transport.py scripts/nfl_sequence/test_exact_game_reconciliation.py scripts/nfl_sequence/test_autonomous_batch_launch.py scripts/nfl_sequence/test_v1_complete_roster.py scripts/nfl_sequence/test_roster_resolution.py

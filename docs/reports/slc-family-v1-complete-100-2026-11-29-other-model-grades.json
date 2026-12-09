@@ -1,0 +1,4018 @@
+{
+  "archive_sha256": "65bf03fb4105e10ff72305deff9d1e8a795427460ca37bcac962d495241a3ab3",
+  "prop_summary": {
+    "v1": {
+      "by_game": {
+        "2026_12_ATL_MIN": {
+          "actual_over_rate": 0.40041928721174,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4515366430260047,
+            "market_brier": 0.24480031578584924,
+            "mean_model_p_over": 0.6204491725768321,
+            "model_brier": 0.24991560283687944,
+            "player_game_markets": 30,
+            "quote_items": 423
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2668499330012455,
+            "mean_model_p_over": 0.17361702127659576,
+            "model_brier": 0.07119574468085109,
+            "player_game_markets": 5,
+            "quote_items": 47
+          },
+          "market_brier": 0.24707217681730126,
+          "mean_model_p_over": 0.5739412997903564,
+          "model_brier": 0.23387190775681346,
+          "player_game_markets": 36,
+          "quote_items": 477
+        },
+        "2026_12_BAL_HOU": {
+          "actual_over_rate": 0.6133567662565905,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6547842401500938,
+            "market_brier": 0.24411782051690695,
+            "mean_model_p_over": 0.5337711069418386,
+            "model_brier": 0.32126378986866827,
+            "player_game_markets": 40,
+            "quote_items": 533
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2559451223085564,
+            "mean_model_p_over": 0.3733333333333333,
+            "model_brier": 0.14426111111111112,
+            "player_game_markets": 2,
+            "quote_items": 36
+          },
+          "market_brier": 0.24486612080600975,
+          "mean_model_p_over": 0.5236203866432337,
+          "model_brier": 0.310065026362039,
+          "player_game_markets": 42,
+          "quote_items": 569
+        },
+        "2026_12_LV_CLE": {
+          "actual_over_rate": 0.46842709529276694,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.46842709529276694,
+            "market_brier": 0.24132565151022106,
+            "mean_model_p_over": 0.4835361653272101,
+            "model_brier": 0.33908220436280184,
+            "player_game_markets": 38,
+            "quote_items": 871
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24132565151022106,
+          "mean_model_p_over": 0.4835361653272101,
+          "model_brier": 0.33908220436280184,
+          "player_game_markets": 38,
+          "quote_items": 871
+        },
+        "2026_12_NE_LAC": {
+          "actual_over_rate": 0.7129455909943715,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.7450980392156863,
+            "market_brier": 0.2378449593631288,
+            "mean_model_p_over": 0.6278823529411766,
+            "model_brier": 0.24325725490196085,
+            "player_game_markets": 36,
+            "quote_items": 510
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.287767610921844,
+            "mean_model_p_over": 0.6117391304347827,
+            "model_brier": 0.3923869565217393,
+            "player_game_markets": 3,
+            "quote_items": 23
+          },
+          "market_brier": 0.23999922012457428,
+          "mean_model_p_over": 0.6271857410881801,
+          "model_brier": 0.2496924953095686,
+          "player_game_markets": 39,
+          "quote_items": 533
+        },
+        "2026_12_NO_CIN": {
+          "actual_over_rate": 0.3683274021352313,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.3805147058823529,
+            "market_brier": 0.24353766307112934,
+            "mean_model_p_over": 0.40952205882352943,
+            "model_brier": 0.2809470588235295,
+            "player_game_markets": 36,
+            "quote_items": 544
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23430233976732026,
+            "mean_model_p_over": 0.29333333333333333,
+            "model_brier": 0.0984888888888889,
+            "player_game_markets": 2,
+            "quote_items": 18
+          },
+          "market_brier": 0.24324186979805365,
+          "mean_model_p_over": 0.40580071174377225,
+          "model_brier": 0.27510320284697537,
+          "player_game_markets": 38,
+          "quote_items": 562
+        },
+        "2026_12_NYG_IND": {
+          "actual_over_rate": 0.5340909090909091,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6025641025641025,
+            "market_brier": 0.25315800163472096,
+            "mean_model_p_over": 0.4603846153846154,
+            "model_brier": 0.23070341880341863,
+            "player_game_markets": 34,
+            "quote_items": 468
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.27749935379637375,
+            "mean_model_p_over": 0.6799999999999999,
+            "model_brier": 0.46320740740740757,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.25408783506019206,
+          "mean_model_p_over": 0.471344696969697,
+          "model_brier": 0.24761837121212069,
+          "player_game_markets": 39,
+          "quote_items": 528
+        },
+        "2026_12_NYJ_MIA": {
+          "actual_over_rate": 0.5591098748261474,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6146788990825688,
+            "market_brier": 0.24093047239943952,
+            "mean_model_p_over": 0.4634556574923548,
+            "model_brier": 0.33466330275229433,
+            "player_game_markets": 37,
+            "quote_items": 654
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24667550648087508,
+            "mean_model_p_over": 0.4401923076923077,
+            "model_brier": 0.279575,
+            "player_game_markets": 3,
+            "quote_items": 52
+          },
+          "market_brier": 0.24146536464027585,
+          "mean_model_p_over": 0.4607510431154381,
+          "model_brier": 0.331115159944368,
+          "player_game_markets": 41,
+          "quote_items": 719
+        },
+        "2026_12_SEA_SF": {
+          "actual_over_rate": 0.46979038224414305,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.48350253807106597,
+            "market_brier": 0.23979961401103764,
+            "mean_model_p_over": 0.5127411167512691,
+            "model_brier": 0.28441903553299464,
+            "player_game_markets": 39,
+            "quote_items": 788
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2669009291516529,
+            "mean_model_p_over": 0.33217391304347826,
+            "model_brier": 0.11097391304347828,
+            "player_game_markets": 2,
+            "quote_items": 23
+          },
+          "market_brier": 0.24056820864511183,
+          "mean_model_p_over": 0.5076202219482121,
+          "model_brier": 0.2795001233045621,
+          "player_game_markets": 41,
+          "quote_items": 811
+        },
+        "2026_12_TEN_JAX": {
+          "actual_over_rate": 0.5950752393980848,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.625,
+            "market_brier": 0.2418936812754349,
+            "mean_model_p_over": 0.4476149425287357,
+            "model_brier": 0.3128551724137934,
+            "player_game_markets": 41,
+            "quote_items": 696
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.21640631809595057,
+            "mean_model_p_over": 0.2151851851851852,
+            "model_brier": 0.06169259259259262,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.24098845457008733,
+          "mean_model_p_over": 0.43651162790697673,
+          "model_brier": 0.300673187414501,
+          "player_game_markets": 45,
+          "quote_items": 731
+        },
+        "2026_12_WAS_ARI": {
+          "actual_over_rate": 0.4227504244482173,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4543795620437956,
+            "market_brier": 0.24720216633976744,
+            "mean_model_p_over": 0.4777737226277372,
+            "model_brier": 0.4152485401459866,
+            "player_game_markets": 32,
+            "quote_items": 548
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23431751734150852,
+            "mean_model_p_over": 0.5678048780487805,
+            "model_brier": 0.35613170731707317,
+            "player_game_markets": 5,
+            "quote_items": 41
+          },
+          "market_brier": 0.2463052722668836,
+          "mean_model_p_over": 0.4840407470288625,
+          "model_brier": 0.4111334465195255,
+          "player_game_markets": 37,
+          "quote_items": 589
+        }
+      },
+      "by_market": {
+        "pass_attempts": {
+          "actual_over_rate": 0.4444444444444444,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4444444444444444,
+            "market_brier": 0.2511355133090138,
+            "mean_model_p_over": 0.6991851851851852,
+            "model_brier": 0.3067785185185184,
+            "player_game_markets": 20,
+            "quote_items": 135
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2511355133090138,
+          "mean_model_p_over": 0.6991851851851852,
+          "model_brier": 0.3067785185185184,
+          "player_game_markets": 20,
+          "quote_items": 135
+        },
+        "pass_completions": {
+          "actual_over_rate": 0.33093525179856115,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.33093525179856115,
+            "market_brier": 0.24570630701249455,
+            "mean_model_p_over": 0.7227338129496402,
+            "model_brier": 0.43666330935251796,
+            "player_game_markets": 20,
+            "quote_items": 139
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24570630701249455,
+          "mean_model_p_over": 0.7227338129496402,
+          "model_brier": 0.43666330935251796,
+          "player_game_markets": 20,
+          "quote_items": 139
+        },
+        "passing_touchdowns": {
+          "actual_over_rate": 0.36363636363636365,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.47058823529411764,
+            "market_brier": 0.18383630355343827,
+            "mean_model_p_over": 0.4350980392156863,
+            "model_brier": 0.1469843137254902,
+            "player_game_markets": 15,
+            "quote_items": 102
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.30013671524928165,
+            "mean_model_p_over": 0.5640000000000001,
+            "model_brier": 0.36844000000000016,
+            "player_game_markets": 5,
+            "quote_items": 30
+          },
+          "market_brier": 0.2102682153024935,
+          "mean_model_p_over": 0.46439393939393936,
+          "model_brier": 0.19731515151515158,
+          "player_game_markets": 20,
+          "quote_items": 132
+        },
+        "passing_yards": {
+          "actual_over_rate": 0.5782312925170068,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5782312925170068,
+            "market_brier": 0.24008124471570655,
+            "mean_model_p_over": 0.650858843537415,
+            "model_brier": 0.28451981292516876,
+            "player_game_markets": 20,
+            "quote_items": 1176
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24008124471570655,
+          "mean_model_p_over": 0.650858843537415,
+          "model_brier": 0.28451981292516876,
+          "player_game_markets": 20,
+          "quote_items": 1176
+        },
+        "receiving_yards": {
+          "actual_over_rate": 0.5367098547310561,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5846877673224978,
+            "market_brier": 0.24721910041397216,
+            "mean_model_p_over": 0.4435414884516681,
+            "model_brier": 0.3108977758768179,
+            "player_game_markets": 100,
+            "quote_items": 2338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.252172448298994,
+            "mean_model_p_over": 0.34610526315789475,
+            "model_brier": 0.16295052631578946,
+            "player_game_markets": 11,
+            "quote_items": 190
+          },
+          "market_brier": 0.24759254963258157,
+          "mean_model_p_over": 0.4346839418924225,
+          "model_brier": 0.2979396937573622,
+          "player_game_markets": 113,
+          "quote_items": 2547
+        },
+        "receptions": {
+          "actual_over_rate": 0.4918032786885246,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5374592833876222,
+            "market_brier": 0.23853488425866326,
+            "mean_model_p_over": 0.4621661237785016,
+            "model_brier": 0.32827671009771897,
+            "player_game_markets": 101,
+            "quote_items": 614
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2348437185688811,
+            "mean_model_p_over": 0.38982456140350874,
+            "model_brier": 0.20362456140350874,
+            "player_game_markets": 11,
+            "quote_items": 57
+          },
+          "market_brier": 0.2382213277097548,
+          "mean_model_p_over": 0.4560208643815201,
+          "model_brier": 0.3176877794336803,
+          "player_game_markets": 112,
+          "quote_items": 671
+        },
+        "rush_attempts": {
+          "actual_over_rate": 0.49740932642487046,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.49740932642487046,
+            "market_brier": 0.2459902418841518,
+            "mean_model_p_over": 0.43968911917098447,
+            "model_brier": 0.40116580310880834,
+            "player_game_markets": 33,
+            "quote_items": 193
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2459902418841518,
+          "mean_model_p_over": 0.43968911917098447,
+          "model_brier": 0.40116580310880834,
+          "player_game_markets": 33,
+          "quote_items": 193
+        },
+        "rushing_yards": {
+          "actual_over_rate": 0.47029348604151755,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4910313901345291,
+            "market_brier": 0.243199283359637,
+            "mean_model_p_over": 0.44603886397608367,
+            "model_brier": 0.2898988041853503,
+            "player_game_markets": 54,
+            "quote_items": 1338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24690758165031443,
+            "mean_model_p_over": 0.8252941176470587,
+            "model_brier": 0.6812294117647058,
+            "player_game_markets": 1,
+            "quote_items": 17
+          },
+          "market_brier": 0.2433924803048742,
+          "mean_model_p_over": 0.45217609162491046,
+          "model_brier": 0.29796642806012796,
+          "player_game_markets": 58,
+          "quote_items": 1397
+        },
+        "targets": {
+          "actual_over_rate": null,
+          "actual_stat_positive": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": null,
+          "mean_model_p_over": null,
+          "model_brier": null,
+          "player_game_markets": 0,
+          "quote_items": 0
+        }
+      },
+      "method": "V1 Complete simulated valid-seed player box scores; strict pregame two-sided sportsbook quotes; latest quote per (game, player, market, book, line, side); half-point lines only; over probability from fraction of valid seeds above line; market probability multiplicative devig; actual outcome from settled actual_value, checked against settled hit; pushes excluded.",
+      "model": "v1",
+      "overall": {
+        "actual_over_rate": 0.5139280125195618,
+        "actual_stat_positive": {
+          "actual_over_rate": 0.5441590720795361,
+          "market_brier": 0.24299565057847516,
+          "mean_model_p_over": 0.4982717481358741,
+          "model_brier": 0.30579113504556715,
+          "player_game_markets": 363,
+          "quote_items": 6035
+        },
+        "actual_stat_zero": {
+          "actual_over_rate": 0.0,
+          "market_brier": 0.25340267850601644,
+          "mean_model_p_over": 0.40452380952380956,
+          "model_brier": 0.22177312925170084,
+          "player_game_markets": 28,
+          "quote_items": 294
+        },
+        "market_brier": 0.2435223107439809,
+        "mean_model_p_over": 0.4931517996870109,
+        "model_brier": 0.30179298904538304,
+        "player_game_markets": 396,
+        "quote_items": 6390
+      },
+      "run_id": "slc-family-20261129-100-r1",
+      "skipped": {
+        "no_sim_boxscore_record": 344,
+        "post_kickoff_quote": 3450,
+        "unsettled_or_dnp": 276
+      },
+      "valid_seeds": {
+        "2026_12_ATL_MIN": 100,
+        "2026_12_BAL_HOU": 100,
+        "2026_12_LV_CLE": 100,
+        "2026_12_NE_LAC": 100,
+        "2026_12_NO_CIN": 100,
+        "2026_12_NYG_IND": 100,
+        "2026_12_NYJ_MIA": 100,
+        "2026_12_SEA_SF": 100,
+        "2026_12_TEN_JAX": 100,
+        "2026_12_WAS_ARI": 100
+      }
+    },
+    "v2_frozen": {
+      "by_game": {
+        "2026_12_ATL_MIN": {
+          "actual_over_rate": 0.40041928721174,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4515366430260047,
+            "market_brier": 0.24480031578584924,
+            "mean_model_p_over": 0.6017730496453901,
+            "model_brier": 0.29785413711583897,
+            "player_game_markets": 30,
+            "quote_items": 423
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2668499330012455,
+            "mean_model_p_over": 0.32531914893617025,
+            "model_brier": 0.12986595744680848,
+            "player_game_markets": 5,
+            "quote_items": 47
+          },
+          "market_brier": 0.24707217681730126,
+          "mean_model_p_over": 0.5732494758909853,
+          "model_brier": 0.2837232704402511,
+          "player_game_markets": 36,
+          "quote_items": 477
+        },
+        "2026_12_BAL_HOU": {
+          "actual_over_rate": 0.6133567662565905,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6547842401500938,
+            "market_brier": 0.24411782051690695,
+            "mean_model_p_over": 0.4635834896810507,
+            "model_brier": 0.3479105065666034,
+            "player_game_markets": 40,
+            "quote_items": 533
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2559451223085564,
+            "mean_model_p_over": 0.48416666666666663,
+            "model_brier": 0.23969166666666655,
+            "player_game_markets": 2,
+            "quote_items": 36
+          },
+          "market_brier": 0.24486612080600975,
+          "mean_model_p_over": 0.4648857644991212,
+          "model_brier": 0.3410636203866427,
+          "player_game_markets": 42,
+          "quote_items": 569
+        },
+        "2026_12_LV_CLE": {
+          "actual_over_rate": 0.46842709529276694,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.46842709529276694,
+            "market_brier": 0.24132565151022106,
+            "mean_model_p_over": 0.46679678530424795,
+            "model_brier": 0.3628773823191728,
+            "player_game_markets": 38,
+            "quote_items": 871
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24132565151022106,
+          "mean_model_p_over": 0.46679678530424795,
+          "model_brier": 0.3628773823191728,
+          "player_game_markets": 38,
+          "quote_items": 871
+        },
+        "2026_12_NE_LAC": {
+          "actual_over_rate": 0.7129455909943715,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.7450980392156863,
+            "market_brier": 0.2378449593631288,
+            "mean_model_p_over": 0.5542156862745098,
+            "model_brier": 0.26545352941176537,
+            "player_game_markets": 36,
+            "quote_items": 510
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.287767610921844,
+            "mean_model_p_over": 0.6204347826086957,
+            "model_brier": 0.39531739130434795,
+            "player_game_markets": 3,
+            "quote_items": 23
+          },
+          "market_brier": 0.23999922012457428,
+          "mean_model_p_over": 0.5570731707317074,
+          "model_brier": 0.2710574108818018,
+          "player_game_markets": 39,
+          "quote_items": 533
+        },
+        "2026_12_NO_CIN": {
+          "actual_over_rate": 0.3683274021352313,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.3805147058823529,
+            "market_brier": 0.24353766307112934,
+            "mean_model_p_over": 0.4323345588235294,
+            "model_brier": 0.3159376838235296,
+            "player_game_markets": 36,
+            "quote_items": 544
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23430233976732026,
+            "mean_model_p_over": 0.5938888888888889,
+            "model_brier": 0.40627222222222226,
+            "player_game_markets": 2,
+            "quote_items": 18
+          },
+          "market_brier": 0.24324186979805365,
+          "mean_model_p_over": 0.437508896797153,
+          "model_brier": 0.3188309608540927,
+          "player_game_markets": 38,
+          "quote_items": 562
+        },
+        "2026_12_NYG_IND": {
+          "actual_over_rate": 0.5340909090909091,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6025641025641025,
+            "market_brier": 0.25315800163472096,
+            "mean_model_p_over": 0.46111111111111114,
+            "model_brier": 0.2661205128205128,
+            "player_game_markets": 34,
+            "quote_items": 468
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.27749935379637375,
+            "mean_model_p_over": 0.6892592592592592,
+            "model_brier": 0.47912962962962974,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.25408783506019206,
+          "mean_model_p_over": 0.4741098484848485,
+          "model_brier": 0.2807270833333327,
+          "player_game_markets": 39,
+          "quote_items": 528
+        },
+        "2026_12_NYJ_MIA": {
+          "actual_over_rate": 0.5591098748261474,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6146788990825688,
+            "market_brier": 0.24093047239943952,
+            "mean_model_p_over": 0.4048776758409786,
+            "model_brier": 0.33626039755351705,
+            "player_game_markets": 37,
+            "quote_items": 654
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24667550648087508,
+            "mean_model_p_over": 0.5288461538461539,
+            "model_brier": 0.39525384615384607,
+            "player_game_markets": 3,
+            "quote_items": 52
+          },
+          "market_brier": 0.24146536464027585,
+          "mean_model_p_over": 0.4136022253129346,
+          "model_brier": 0.34045452016689864,
+          "player_game_markets": 41,
+          "quote_items": 719
+        },
+        "2026_12_SEA_SF": {
+          "actual_over_rate": 0.46979038224414305,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.48350253807106597,
+            "market_brier": 0.23979961401103764,
+            "mean_model_p_over": 0.5125507614213198,
+            "model_brier": 0.23244758883248753,
+            "player_game_markets": 39,
+            "quote_items": 788
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2669009291516529,
+            "mean_model_p_over": 0.45608695652173914,
+            "model_brier": 0.20963913043478263,
+            "player_game_markets": 2,
+            "quote_items": 23
+          },
+          "market_brier": 0.24056820864511183,
+          "mean_model_p_over": 0.5109494451294698,
+          "model_brier": 0.2318007398273738,
+          "player_game_markets": 41,
+          "quote_items": 811
+        },
+        "2026_12_TEN_JAX": {
+          "actual_over_rate": 0.5950752393980848,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.625,
+            "market_brier": 0.2418936812754349,
+            "mean_model_p_over": 0.47541666666666665,
+            "model_brier": 0.2912576149425283,
+            "player_game_markets": 41,
+            "quote_items": 696
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.21640631809595057,
+            "mean_model_p_over": 0.1862962962962963,
+            "model_brier": 0.04513703703703704,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.24098845457008733,
+          "mean_model_p_over": 0.46210670314637486,
+          "model_brier": 0.279587961696306,
+          "player_game_markets": 45,
+          "quote_items": 731
+        },
+        "2026_12_WAS_ARI": {
+          "actual_over_rate": 0.4227504244482173,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4543795620437956,
+            "market_brier": 0.24720216633976744,
+            "mean_model_p_over": 0.5585948905109489,
+            "model_brier": 0.28770273722627787,
+            "player_game_markets": 32,
+            "quote_items": 548
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23431751734150852,
+            "mean_model_p_over": 0.4190243902439024,
+            "model_brier": 0.2160292682926829,
+            "player_game_markets": 5,
+            "quote_items": 41
+          },
+          "market_brier": 0.2463052722668836,
+          "mean_model_p_over": 0.5488794567062819,
+          "model_brier": 0.2827135823429544,
+          "player_game_markets": 37,
+          "quote_items": 589
+        }
+      },
+      "by_market": {
+        "pass_attempts": {
+          "actual_over_rate": 0.4444444444444444,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4444444444444444,
+            "market_brier": 0.2511355133090138,
+            "mean_model_p_over": 0.7236296296296296,
+            "model_brier": 0.39035185185185184,
+            "player_game_markets": 20,
+            "quote_items": 135
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2511355133090138,
+          "mean_model_p_over": 0.7236296296296296,
+          "model_brier": 0.39035185185185184,
+          "player_game_markets": 20,
+          "quote_items": 135
+        },
+        "pass_completions": {
+          "actual_over_rate": 0.33093525179856115,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.33093525179856115,
+            "market_brier": 0.24570630701249455,
+            "mean_model_p_over": 0.7530935251798562,
+            "model_brier": 0.4833482014388488,
+            "player_game_markets": 20,
+            "quote_items": 139
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24570630701249455,
+          "mean_model_p_over": 0.7530935251798562,
+          "model_brier": 0.4833482014388488,
+          "player_game_markets": 20,
+          "quote_items": 139
+        },
+        "passing_touchdowns": {
+          "actual_over_rate": 0.36363636363636365,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.47058823529411764,
+            "market_brier": 0.18383630355343827,
+            "mean_model_p_over": 0.3920588235294118,
+            "model_brier": 0.1517225490196078,
+            "player_game_markets": 15,
+            "quote_items": 102
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.30013671524928165,
+            "mean_model_p_over": 0.478,
+            "model_brier": 0.27049999999999996,
+            "player_game_markets": 5,
+            "quote_items": 30
+          },
+          "market_brier": 0.2102682153024935,
+          "mean_model_p_over": 0.41159090909090906,
+          "model_brier": 0.17871742424242426,
+          "player_game_markets": 20,
+          "quote_items": 132
+        },
+        "passing_yards": {
+          "actual_over_rate": 0.5782312925170068,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5782312925170068,
+            "market_brier": 0.24008124471570655,
+            "mean_model_p_over": 0.621139455782313,
+            "model_brier": 0.33240799319727937,
+            "player_game_markets": 20,
+            "quote_items": 1176
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24008124471570655,
+          "mean_model_p_over": 0.621139455782313,
+          "model_brier": 0.33240799319727937,
+          "player_game_markets": 20,
+          "quote_items": 1176
+        },
+        "receiving_yards": {
+          "actual_over_rate": 0.5367098547310561,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5846877673224978,
+            "market_brier": 0.24721910041397216,
+            "mean_model_p_over": 0.4468819503849444,
+            "model_brier": 0.2977979041916169,
+            "player_game_markets": 100,
+            "quote_items": 2338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.252172448298994,
+            "mean_model_p_over": 0.41363157894736846,
+            "model_brier": 0.2103857894736843,
+            "player_game_markets": 11,
+            "quote_items": 190
+          },
+          "market_brier": 0.24759254963258157,
+          "mean_model_p_over": 0.4431880643894778,
+          "model_brier": 0.28967255594817404,
+          "player_game_markets": 113,
+          "quote_items": 2547
+        },
+        "receptions": {
+          "actual_over_rate": 0.4918032786885246,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5374592833876222,
+            "market_brier": 0.23853488425866326,
+            "mean_model_p_over": 0.4804560260586319,
+            "model_brier": 0.3289306188925084,
+            "player_game_markets": 101,
+            "quote_items": 614
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2348437185688811,
+            "mean_model_p_over": 0.4766666666666667,
+            "model_brier": 0.2742508771929825,
+            "player_game_markets": 11,
+            "quote_items": 57
+          },
+          "market_brier": 0.2382213277097548,
+          "mean_model_p_over": 0.4801341281669151,
+          "model_brier": 0.32428569299552923,
+          "player_game_markets": 112,
+          "quote_items": 671
+        },
+        "rush_attempts": {
+          "actual_over_rate": 0.49740932642487046,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.49740932642487046,
+            "market_brier": 0.2459902418841518,
+            "mean_model_p_over": 0.361139896373057,
+            "model_brier": 0.3621067357512953,
+            "player_game_markets": 33,
+            "quote_items": 193
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2459902418841518,
+          "mean_model_p_over": 0.361139896373057,
+          "model_brier": 0.3621067357512953,
+          "player_game_markets": 33,
+          "quote_items": 193
+        },
+        "rushing_yards": {
+          "actual_over_rate": 0.47029348604151755,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4910313901345291,
+            "market_brier": 0.243199283359637,
+            "mean_model_p_over": 0.4224289985052317,
+            "model_brier": 0.24542458893871574,
+            "player_game_markets": 54,
+            "quote_items": 1338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24690758165031443,
+            "mean_model_p_over": 0.9641176470588235,
+            "model_brier": 0.929676470588235,
+            "player_game_markets": 1,
+            "quote_items": 17
+          },
+          "market_brier": 0.2433924803048742,
+          "mean_model_p_over": 0.43141732283464573,
+          "model_brier": 0.2586675017895496,
+          "player_game_markets": 58,
+          "quote_items": 1397
+        },
+        "targets": {
+          "actual_over_rate": null,
+          "actual_stat_positive": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": null,
+          "mean_model_p_over": null,
+          "model_brier": null,
+          "player_game_markets": 0,
+          "quote_items": 0
+        }
+      },
+      "method": "V1 Complete simulated valid-seed player box scores; strict pregame two-sided sportsbook quotes; latest quote per (game, player, market, book, line, side); half-point lines only; over probability from fraction of valid seeds above line; market probability multiplicative devig; actual outcome from settled actual_value, checked against settled hit; pushes excluded.",
+      "model": "v2_frozen",
+      "overall": {
+        "actual_over_rate": 0.5139280125195618,
+        "actual_stat_positive": {
+          "actual_over_rate": 0.5441590720795361,
+          "market_brier": 0.24299565057847516,
+          "mean_model_p_over": 0.4884076222038111,
+          "model_brier": 0.3020298260149114,
+          "player_game_markets": 363,
+          "quote_items": 6035
+        },
+        "actual_stat_zero": {
+          "actual_over_rate": 0.0,
+          "market_brier": 0.25340267850601644,
+          "mean_model_p_over": 0.46425170068027216,
+          "model_brier": 0.270493537414966,
+          "player_game_markets": 28,
+          "quote_items": 294
+        },
+        "market_brier": 0.2435223107439809,
+        "mean_model_p_over": 0.4867793427230047,
+        "model_brier": 0.30062945226916926,
+        "player_game_markets": 396,
+        "quote_items": 6390
+      },
+      "run_id": "slc-family-20261129-100-r1",
+      "skipped": {
+        "no_sim_boxscore_record": 344,
+        "post_kickoff_quote": 3450,
+        "unsettled_or_dnp": 276
+      },
+      "valid_seeds": {
+        "2026_12_ATL_MIN": 100,
+        "2026_12_BAL_HOU": 100,
+        "2026_12_LV_CLE": 100,
+        "2026_12_NE_LAC": 100,
+        "2026_12_NO_CIN": 100,
+        "2026_12_NYG_IND": 100,
+        "2026_12_NYJ_MIA": 100,
+        "2026_12_SEA_SF": 100,
+        "2026_12_TEN_JAX": 100,
+        "2026_12_WAS_ARI": 100
+      }
+    },
+    "v2_simplified": {
+      "by_game": {
+        "2026_12_ATL_MIN": {
+          "actual_over_rate": 0.40041928721174,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4515366430260047,
+            "market_brier": 0.24480031578584924,
+            "mean_model_p_over": 0.6003364248045099,
+            "model_brier": 0.2895430288024393,
+            "player_game_markets": 30,
+            "quote_items": 423
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2668499330012455,
+            "mean_model_p_over": 0.34574468085106386,
+            "model_brier": 0.16080983255696848,
+            "player_game_markets": 5,
+            "quote_items": 47
+          },
+          "market_brier": 0.24707217681730126,
+          "mean_model_p_over": 0.5733752620545073,
+          "model_brier": 0.2783437534888915,
+          "player_game_markets": 36,
+          "quote_items": 477
+        },
+        "2026_12_BAL_HOU": {
+          "actual_over_rate": 0.6133567662565905,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6547842401500938,
+            "market_brier": 0.24411782051690695,
+            "mean_model_p_over": 0.5069230769230769,
+            "model_brier": 0.29702983114446535,
+            "player_game_markets": 40,
+            "quote_items": 533
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2559451223085564,
+            "mean_model_p_over": 0.5222222222222223,
+            "model_brier": 0.2796111111111111,
+            "player_game_markets": 2,
+            "quote_items": 36
+          },
+          "market_brier": 0.24486612080600975,
+          "mean_model_p_over": 0.5078910369068541,
+          "model_brier": 0.29592776801405996,
+          "player_game_markets": 42,
+          "quote_items": 569
+        },
+        "2026_12_LV_CLE": {
+          "actual_over_rate": 0.46842709529276694,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.46842709529276694,
+            "market_brier": 0.24132565151022106,
+            "mean_model_p_over": 0.5047072330654421,
+            "model_brier": 0.3111786452353618,
+            "player_game_markets": 38,
+            "quote_items": 871
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24132565151022106,
+          "mean_model_p_over": 0.5047072330654421,
+          "model_brier": 0.3111786452353618,
+          "player_game_markets": 38,
+          "quote_items": 871
+        },
+        "2026_12_NE_LAC": {
+          "actual_over_rate": 0.7129455909943715,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.7450980392156863,
+            "market_brier": 0.2378449593631288,
+            "mean_model_p_over": 0.611313725490196,
+            "model_brier": 0.26380411764705997,
+            "player_game_markets": 36,
+            "quote_items": 510
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.287767610921844,
+            "mean_model_p_over": 0.5847826086956521,
+            "model_brier": 0.35736086956521723,
+            "player_game_markets": 3,
+            "quote_items": 23
+          },
+          "market_brier": 0.23999922012457428,
+          "mean_model_p_over": 0.6101688555347092,
+          "model_brier": 0.26784127579737443,
+          "player_game_markets": 39,
+          "quote_items": 533
+        },
+        "2026_12_NO_CIN": {
+          "actual_over_rate": 0.3683274021352313,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.3805147058823529,
+            "market_brier": 0.24353766307112934,
+            "mean_model_p_over": 0.48783088235294114,
+            "model_brier": 0.3075312500000002,
+            "player_game_markets": 36,
+            "quote_items": 544
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23430233976732026,
+            "mean_model_p_over": 0.6205555555555555,
+            "model_brier": 0.43719444444444433,
+            "player_game_markets": 2,
+            "quote_items": 18
+          },
+          "market_brier": 0.24324186979805365,
+          "mean_model_p_over": 0.4920818505338079,
+          "model_brier": 0.31168416370106783,
+          "player_game_markets": 38,
+          "quote_items": 562
+        },
+        "2026_12_NYG_IND": {
+          "actual_over_rate": 0.5340909090909091,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6025641025641025,
+            "market_brier": 0.25315800163472096,
+            "mean_model_p_over": 0.46839743589743593,
+            "model_brier": 0.2596079059829062,
+            "player_game_markets": 34,
+            "quote_items": 468
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.27749935379637375,
+            "mean_model_p_over": 0.6977777777777777,
+            "model_brier": 0.5014370370370368,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.25408783506019206,
+          "mean_model_p_over": 0.4828030303030303,
+          "model_brier": 0.27818181818181886,
+          "player_game_markets": 39,
+          "quote_items": 528
+        },
+        "2026_12_NYJ_MIA": {
+          "actual_over_rate": 0.5591098748261474,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6146788990825688,
+            "market_brier": 0.24093047239943952,
+            "mean_model_p_over": 0.43033639143730884,
+            "model_brier": 0.2956070336391432,
+            "player_game_markets": 37,
+            "quote_items": 654
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24667550648087508,
+            "mean_model_p_over": 0.5571153846153846,
+            "model_brier": 0.39278269230769236,
+            "player_game_markets": 3,
+            "quote_items": 52
+          },
+          "market_brier": 0.24146536464027585,
+          "mean_model_p_over": 0.4381084840055633,
+          "model_brier": 0.3021777468706532,
+          "player_game_markets": 41,
+          "quote_items": 719
+        },
+        "2026_12_SEA_SF": {
+          "actual_over_rate": 0.46979038224414305,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.48350253807106597,
+            "market_brier": 0.23979961401103764,
+            "mean_model_p_over": 0.5069923857868021,
+            "model_brier": 0.19369225888324898,
+            "player_game_markets": 39,
+            "quote_items": 788
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2669009291516529,
+            "mean_model_p_over": 0.4673913043478261,
+            "model_brier": 0.22114347826086955,
+            "player_game_markets": 2,
+            "quote_items": 23
+          },
+          "market_brier": 0.24056820864511183,
+          "mean_model_p_over": 0.5058692971639951,
+          "model_brier": 0.19447077681874253,
+          "player_game_markets": 41,
+          "quote_items": 811
+        },
+        "2026_12_TEN_JAX": {
+          "actual_over_rate": 0.5950752393980848,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.625,
+            "market_brier": 0.2418936812754349,
+            "mean_model_p_over": 0.4906609195402299,
+            "model_brier": 0.30830258620689593,
+            "player_game_markets": 41,
+            "quote_items": 696
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.21640631809595057,
+            "mean_model_p_over": 0.26666666666666666,
+            "model_brier": 0.09696296296296293,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.24098845457008733,
+          "mean_model_p_over": 0.47958960328317374,
+          "model_brier": 0.2977310533515725,
+          "player_game_markets": 45,
+          "quote_items": 731
+        },
+        "2026_12_WAS_ARI": {
+          "actual_over_rate": 0.4227504244482173,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4543795620437956,
+            "market_brier": 0.24720216633976744,
+            "mean_model_p_over": 0.5922627737226277,
+            "model_brier": 0.3063806569343067,
+            "player_game_markets": 32,
+            "quote_items": 548
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23431751734150852,
+            "mean_model_p_over": 0.4748780487804878,
+            "model_brier": 0.2541536585365852,
+            "player_game_markets": 5,
+            "quote_items": 41
+          },
+          "market_brier": 0.2463052722668836,
+          "mean_model_p_over": 0.5840916808149406,
+          "model_brier": 0.30274516129032286,
+          "player_game_markets": 37,
+          "quote_items": 589
+        }
+      },
+      "by_market": {
+        "pass_attempts": {
+          "actual_over_rate": 0.4444444444444444,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4444444444444444,
+            "market_brier": 0.2511355133090138,
+            "mean_model_p_over": 0.7426780626780627,
+            "model_brier": 0.3460022441376285,
+            "player_game_markets": 20,
+            "quote_items": 135
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2511355133090138,
+          "mean_model_p_over": 0.7426780626780627,
+          "model_brier": 0.3460022441376285,
+          "player_game_markets": 20,
+          "quote_items": 135
+        },
+        "pass_completions": {
+          "actual_over_rate": 0.33093525179856115,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.33093525179856115,
+            "market_brier": 0.24570630701249455,
+            "mean_model_p_over": 0.7688157166574433,
+            "model_brier": 0.45231930100889706,
+            "player_game_markets": 20,
+            "quote_items": 139
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24570630701249455,
+          "mean_model_p_over": 0.7688157166574433,
+          "model_brier": 0.45231930100889706,
+          "player_game_markets": 20,
+          "quote_items": 139
+        },
+        "passing_touchdowns": {
+          "actual_over_rate": 0.36363636363636365,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.47058823529411764,
+            "market_brier": 0.18383630355343827,
+            "mean_model_p_over": 0.4115309200603319,
+            "model_brier": 0.15194533588583362,
+            "player_game_markets": 15,
+            "quote_items": 102
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.30013671524928165,
+            "mean_model_p_over": 0.4956923076923077,
+            "model_brier": 0.29591431952662733,
+            "player_game_markets": 5,
+            "quote_items": 30
+          },
+          "market_brier": 0.2102682153024935,
+          "mean_model_p_over": 0.43065850815850815,
+          "model_brier": 0.1846655594405593,
+          "player_game_markets": 20,
+          "quote_items": 132
+        },
+        "passing_yards": {
+          "actual_over_rate": 0.5782312925170068,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5782312925170068,
+            "market_brier": 0.24008124471570655,
+            "mean_model_p_over": 0.7135851648351649,
+            "model_brier": 0.28922860312764126,
+            "player_game_markets": 20,
+            "quote_items": 1176
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24008124471570655,
+          "mean_model_p_over": 0.7135851648351649,
+          "model_brier": 0.28922860312764126,
+          "player_game_markets": 20,
+          "quote_items": 1176
+        },
+        "receiving_yards": {
+          "actual_over_rate": 0.5367098547310561,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5846877673224978,
+            "market_brier": 0.24721910041397216,
+            "mean_model_p_over": 0.4708208857011252,
+            "model_brier": 0.2856816413664644,
+            "player_game_markets": 100,
+            "quote_items": 2338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.252172448298994,
+            "mean_model_p_over": 0.4599109311740891,
+            "model_brier": 0.25181719090625987,
+            "player_game_markets": 11,
+            "quote_items": 190
+          },
+          "market_brier": 0.24759254963258157,
+          "mean_model_p_over": 0.4687877140527318,
+          "model_brier": 0.2817586744354065,
+          "player_game_markets": 113,
+          "quote_items": 2547
+        },
+        "receptions": {
+          "actual_over_rate": 0.4918032786885246,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5374592833876222,
+            "market_brier": 0.23853488425866326,
+            "mean_model_p_over": 0.47874091706339267,
+            "model_brier": 0.3213760971801936,
+            "player_game_markets": 101,
+            "quote_items": 614
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2348437185688811,
+            "mean_model_p_over": 0.48730094466936574,
+            "model_brier": 0.28175730302086577,
+            "player_game_markets": 11,
+            "quote_items": 57
+          },
+          "market_brier": 0.2382213277097548,
+          "mean_model_p_over": 0.4794680729106959,
+          "model_brier": 0.31801056623074264,
+          "player_game_markets": 112,
+          "quote_items": 671
+        },
+        "rush_attempts": {
+          "actual_over_rate": 0.49740932642487046,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.49740932642487046,
+            "market_brier": 0.2459902418841518,
+            "mean_model_p_over": 0.3923874053407732,
+            "model_brier": 0.3512942024097867,
+            "player_game_markets": 33,
+            "quote_items": 193
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2459902418841518,
+          "mean_model_p_over": 0.3923874053407732,
+          "model_brier": 0.3512942024097867,
+          "player_game_markets": 33,
+          "quote_items": 193
+        },
+        "rushing_yards": {
+          "actual_over_rate": 0.47029348604151755,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4910313901345291,
+            "market_brier": 0.243199283359637,
+            "mean_model_p_over": 0.4098401747729102,
+            "model_brier": 0.2282011745871711,
+            "player_game_markets": 54,
+            "quote_items": 1338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24690758165031443,
+            "mean_model_p_over": 0.8747058823529411,
+            "model_brier": 0.7657705882352941,
+            "player_game_markets": 1,
+            "quote_items": 17
+          },
+          "market_brier": 0.2433924803048742,
+          "mean_model_p_over": 0.41807004019602445,
+          "model_brier": 0.23981365690638923,
+          "player_game_markets": 58,
+          "quote_items": 1397
+        },
+        "targets": {
+          "actual_over_rate": null,
+          "actual_stat_positive": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": null,
+          "mean_model_p_over": null,
+          "model_brier": null,
+          "player_game_markets": 0,
+          "quote_items": 0
+        }
+      },
+      "method": "V1 Complete simulated valid-seed player box scores; strict pregame two-sided sportsbook quotes; latest quote per (game, player, market, book, line, side); half-point lines only; over probability from fraction of valid seeds above line; market probability multiplicative devig; actual outcome from settled actual_value, checked against settled hit; pushes excluded.",
+      "model": "v2_simplified",
+      "overall": {
+        "actual_over_rate": 0.5139280125195618,
+        "actual_stat_positive": {
+          "actual_over_rate": 0.5441590720795361,
+          "market_brier": 0.24299565057847516,
+          "mean_model_p_over": 0.5148471098081703,
+          "model_brier": 0.2822859156890515,
+          "player_game_markets": 363,
+          "quote_items": 6035
+        },
+        "actual_stat_zero": {
+          "actual_over_rate": 0.0,
+          "market_brier": 0.25340267850601644,
+          "mean_model_p_over": 0.4928571428571429,
+          "model_brier": 0.29184000724550185,
+          "player_game_markets": 28,
+          "quote_items": 294
+        },
+        "market_brier": 0.2435223107439809,
+        "mean_model_p_over": 0.5130907668231612,
+        "model_brier": 0.28293196720097114,
+        "player_game_markets": 396,
+        "quote_items": 6390
+      },
+      "run_id": "slc-family-20261129-100-r1",
+      "skipped": {
+        "no_sim_boxscore_record": 344,
+        "post_kickoff_quote": 3450,
+        "unsettled_or_dnp": 276
+      },
+      "valid_seeds": {
+        "2026_12_ATL_MIN": 52,
+        "2026_12_BAL_HOU": 100,
+        "2026_12_LV_CLE": 100,
+        "2026_12_NE_LAC": 100,
+        "2026_12_NO_CIN": 100,
+        "2026_12_NYG_IND": 100,
+        "2026_12_NYJ_MIA": 100,
+        "2026_12_SEA_SF": 100,
+        "2026_12_TEN_JAX": 100,
+        "2026_12_WAS_ARI": 100
+      }
+    },
+    "v2_soft_conditioning": {
+      "by_game": {
+        "2026_12_ATL_MIN": {
+          "actual_over_rate": 0.40041928721174,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4515366430260047,
+            "market_brier": 0.24480031578584924,
+            "mean_model_p_over": 0.5979905437352245,
+            "model_brier": 0.28876146572104044,
+            "player_game_markets": 30,
+            "quote_items": 423
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2668499330012455,
+            "mean_model_p_over": 0.2765957446808511,
+            "model_brier": 0.11191914893617022,
+            "player_game_markets": 5,
+            "quote_items": 47
+          },
+          "market_brier": 0.24707217681730126,
+          "mean_model_p_over": 0.5653459119496855,
+          "model_brier": 0.2743519916142559,
+          "player_game_markets": 36,
+          "quote_items": 477
+        },
+        "2026_12_BAL_HOU": {
+          "actual_over_rate": 0.6133567662565905,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6547842401500938,
+            "market_brier": 0.24411782051690695,
+            "mean_model_p_over": 0.48977485928705444,
+            "model_brier": 0.3221168855534708,
+            "player_game_markets": 40,
+            "quote_items": 533
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2559451223085564,
+            "mean_model_p_over": 0.5511111111111111,
+            "model_brier": 0.30828333333333346,
+            "player_game_markets": 2,
+            "quote_items": 36
+          },
+          "market_brier": 0.24486612080600975,
+          "mean_model_p_over": 0.49365553602811946,
+          "model_brier": 0.3212416520210893,
+          "player_game_markets": 42,
+          "quote_items": 569
+        },
+        "2026_12_LV_CLE": {
+          "actual_over_rate": 0.46842709529276694,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.46842709529276694,
+            "market_brier": 0.24132565151022106,
+            "mean_model_p_over": 0.46260619977037887,
+            "model_brier": 0.2942497129735942,
+            "player_game_markets": 38,
+            "quote_items": 871
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24132565151022106,
+          "mean_model_p_over": 0.46260619977037887,
+          "model_brier": 0.2942497129735942,
+          "player_game_markets": 38,
+          "quote_items": 871
+        },
+        "2026_12_NE_LAC": {
+          "actual_over_rate": 0.7129455909943715,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.7450980392156863,
+            "market_brier": 0.2378449593631288,
+            "mean_model_p_over": 0.6137254901960785,
+            "model_brier": 0.27442470043572964,
+            "player_game_markets": 36,
+            "quote_items": 510
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.287767610921844,
+            "mean_model_p_over": 0.6530797101449276,
+            "model_brier": 0.42819670893719813,
+            "player_game_markets": 3,
+            "quote_items": 23
+          },
+          "market_brier": 0.23999922012457428,
+          "mean_model_p_over": 0.6154237023139462,
+          "model_brier": 0.28106026553054,
+          "player_game_markets": 39,
+          "quote_items": 533
+        },
+        "2026_12_NO_CIN": {
+          "actual_over_rate": 0.3683274021352313,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.3805147058823529,
+            "market_brier": 0.24353766307112934,
+            "mean_model_p_over": 0.46810661764705885,
+            "model_brier": 0.31943437500000005,
+            "player_game_markets": 36,
+            "quote_items": 544
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23430233976732026,
+            "mean_model_p_over": 0.5705555555555555,
+            "model_brier": 0.3692055555555557,
+            "player_game_markets": 2,
+            "quote_items": 18
+          },
+          "market_brier": 0.24324186979805365,
+          "mean_model_p_over": 0.4713879003558719,
+          "model_brier": 0.3210284697508897,
+          "player_game_markets": 38,
+          "quote_items": 562
+        },
+        "2026_12_NYG_IND": {
+          "actual_over_rate": 0.5340909090909091,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6025641025641025,
+            "market_brier": 0.25315800163472096,
+            "mean_model_p_over": 0.4644017094017094,
+            "model_brier": 0.25361581196581195,
+            "player_game_markets": 34,
+            "quote_items": 468
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.27749935379637375,
+            "mean_model_p_over": 0.7129629629629629,
+            "model_brier": 0.5245,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.25408783506019206,
+          "mean_model_p_over": 0.47971590909090905,
+          "model_brier": 0.2742028409090915,
+          "player_game_markets": 39,
+          "quote_items": 528
+        },
+        "2026_12_NYJ_MIA": {
+          "actual_over_rate": 0.5591098748261474,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6146788990825688,
+            "market_brier": 0.24093047239943952,
+            "mean_model_p_over": 0.44134556574923545,
+            "model_brier": 0.2962070336391438,
+            "player_game_markets": 37,
+            "quote_items": 654
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24667550648087508,
+            "mean_model_p_over": 0.5705769230769231,
+            "model_brier": 0.4067211538461538,
+            "player_game_markets": 3,
+            "quote_items": 52
+          },
+          "market_brier": 0.24146536464027585,
+          "mean_model_p_over": 0.44993045897079276,
+          "model_brier": 0.30509401947148834,
+          "player_game_markets": 41,
+          "quote_items": 719
+        },
+        "2026_12_SEA_SF": {
+          "actual_over_rate": 0.46979038224414305,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.48350253807106597,
+            "market_brier": 0.23979961401103764,
+            "mean_model_p_over": 0.5113578680203046,
+            "model_brier": 0.208057487309645,
+            "player_game_markets": 39,
+            "quote_items": 788
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2669009291516529,
+            "mean_model_p_over": 0.38565217391304346,
+            "model_brier": 0.15001304347826083,
+            "player_game_markets": 2,
+            "quote_items": 23
+          },
+          "market_brier": 0.24056820864511183,
+          "mean_model_p_over": 0.5077928483353884,
+          "model_brier": 0.2064113440197291,
+          "player_game_markets": 41,
+          "quote_items": 811
+        },
+        "2026_12_TEN_JAX": {
+          "actual_over_rate": 0.5950752393980848,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.625,
+            "market_brier": 0.2418936812754349,
+            "mean_model_p_over": 0.4960201149425288,
+            "model_brier": 0.30465502873563255,
+            "player_game_markets": 41,
+            "quote_items": 696
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.21640631809595057,
+            "mean_model_p_over": 0.26037037037037036,
+            "model_brier": 0.09028518518518515,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.24098845457008733,
+          "mean_model_p_over": 0.4848974008207934,
+          "model_brier": 0.2942347469220247,
+          "player_game_markets": 45,
+          "quote_items": 731
+        },
+        "2026_12_WAS_ARI": {
+          "actual_over_rate": 0.4227504244482173,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4543795620437956,
+            "market_brier": 0.24720216633976744,
+            "mean_model_p_over": 0.5832481751824817,
+            "model_brier": 0.2985525547445263,
+            "player_game_markets": 32,
+            "quote_items": 548
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23431751734150852,
+            "mean_model_p_over": 0.4617073170731707,
+            "model_brier": 0.26459268292682925,
+            "player_game_markets": 5,
+            "quote_items": 41
+          },
+          "market_brier": 0.2463052722668836,
+          "mean_model_p_over": 0.5747877758913412,
+          "model_brier": 0.2961886247877765,
+          "player_game_markets": 37,
+          "quote_items": 589
+        }
+      },
+      "by_market": {
+        "pass_attempts": {
+          "actual_over_rate": 0.4444444444444444,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4444444444444444,
+            "market_brier": 0.2511355133090138,
+            "mean_model_p_over": 0.7377839506172839,
+            "model_brier": 0.34216276234567916,
+            "player_game_markets": 20,
+            "quote_items": 135
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2511355133090138,
+          "mean_model_p_over": 0.7377839506172839,
+          "model_brier": 0.34216276234567916,
+          "player_game_markets": 20,
+          "quote_items": 135
+        },
+        "pass_completions": {
+          "actual_over_rate": 0.33093525179856115,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.33093525179856115,
+            "market_brier": 0.24570630701249455,
+            "mean_model_p_over": 0.7717865707434053,
+            "model_brier": 0.45650212829736225,
+            "player_game_markets": 20,
+            "quote_items": 139
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24570630701249455,
+          "mean_model_p_over": 0.7717865707434053,
+          "model_brier": 0.45650212829736225,
+          "player_game_markets": 20,
+          "quote_items": 139
+        },
+        "passing_touchdowns": {
+          "actual_over_rate": 0.36363636363636365,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.47058823529411764,
+            "market_brier": 0.18383630355343827,
+            "mean_model_p_over": 0.3940931372549019,
+            "model_brier": 0.14682277369281052,
+            "player_game_markets": 15,
+            "quote_items": 102
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.30013671524928165,
+            "mean_model_p_over": 0.4791666666666667,
+            "model_brier": 0.26560013888888884,
+            "player_game_markets": 5,
+            "quote_items": 30
+          },
+          "market_brier": 0.2102682153024935,
+          "mean_model_p_over": 0.41342803030303027,
+          "model_brier": 0.1738176294191918,
+          "player_game_markets": 20,
+          "quote_items": 132
+        },
+        "passing_yards": {
+          "actual_over_rate": 0.5782312925170068,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5782312925170068,
+            "market_brier": 0.24008124471570655,
+            "mean_model_p_over": 0.6799418934240363,
+            "model_brier": 0.2731658364040068,
+            "player_game_markets": 20,
+            "quote_items": 1176
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24008124471570655,
+          "mean_model_p_over": 0.6799418934240363,
+          "model_brier": 0.2731658364040068,
+          "player_game_markets": 20,
+          "quote_items": 1176
+        },
+        "receiving_yards": {
+          "actual_over_rate": 0.5367098547310561,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5846877673224978,
+            "market_brier": 0.24721910041397216,
+            "mean_model_p_over": 0.46225049900199594,
+            "model_brier": 0.29477963656021094,
+            "player_game_markets": 100,
+            "quote_items": 2338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.252172448298994,
+            "mean_model_p_over": 0.4527894736842105,
+            "model_brier": 0.2556126315789473,
+            "player_game_markets": 11,
+            "quote_items": 190
+          },
+          "market_brier": 0.24759254963258157,
+          "mean_model_p_over": 0.46036971600575843,
+          "model_brier": 0.2903577111416455,
+          "player_game_markets": 113,
+          "quote_items": 2547
+        },
+        "receptions": {
+          "actual_over_rate": 0.4918032786885246,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5374592833876222,
+            "market_brier": 0.23853488425866326,
+            "mean_model_p_over": 0.4831813246471227,
+            "model_brier": 0.32157300036192593,
+            "player_game_markets": 101,
+            "quote_items": 614
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2348437185688811,
+            "mean_model_p_over": 0.46922514619883043,
+            "model_brier": 0.27335123050682264,
+            "player_game_markets": 11,
+            "quote_items": 57
+          },
+          "market_brier": 0.2382213277097548,
+          "mean_model_p_over": 0.48199577744659716,
+          "model_brier": 0.3174766652177518,
+          "player_game_markets": 112,
+          "quote_items": 671
+        },
+        "rush_attempts": {
+          "actual_over_rate": 0.49740932642487046,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.49740932642487046,
+            "market_brier": 0.2459902418841518,
+            "mean_model_p_over": 0.3902245250431779,
+            "model_brier": 0.3479102259643066,
+            "player_game_markets": 33,
+            "quote_items": 193
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2459902418841518,
+          "mean_model_p_over": 0.3902245250431779,
+          "model_brier": 0.3479102259643066,
+          "player_game_markets": 33,
+          "quote_items": 193
+        },
+        "rushing_yards": {
+          "actual_over_rate": 0.47029348604151755,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4910313901345291,
+            "market_brier": 0.243199283359637,
+            "mean_model_p_over": 0.4177453911310414,
+            "model_brier": 0.23633063963627318,
+            "player_game_markets": 54,
+            "quote_items": 1338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24690758165031443,
+            "mean_model_p_over": 0.8664705882352941,
+            "model_brier": 0.752029411764706,
+            "player_game_markets": 1,
+            "quote_items": 17
+          },
+          "market_brier": 0.2433924803048742,
+          "mean_model_p_over": 0.42640897160582203,
+          "model_brier": 0.24889169350990206,
+          "player_game_markets": 58,
+          "quote_items": 1397
+        },
+        "targets": {
+          "actual_over_rate": null,
+          "actual_stat_positive": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": null,
+          "mean_model_p_over": null,
+          "model_brier": null,
+          "player_game_markets": 0,
+          "quote_items": 0
+        }
+      },
+      "method": "V1 Complete simulated valid-seed player box scores; strict pregame two-sided sportsbook quotes; latest quote per (game, player, market, book, line, side); half-point lines only; over probability from fraction of valid seeds above line; market probability multiplicative devig; actual outcome from settled actual_value, checked against settled hit; pushes excluded.",
+      "model": "v2_soft_conditioning",
+      "overall": {
+        "actual_over_rate": 0.5139280125195618,
+        "actual_stat_positive": {
+          "actual_over_rate": 0.5441590720795361,
+          "market_brier": 0.24299565057847516,
+          "mean_model_p_over": 0.5067705053852527,
+          "model_brier": 0.28431854137899043,
+          "player_game_markets": 363,
+          "quote_items": 6035
+        },
+        "actual_stat_zero": {
+          "actual_over_rate": 0.0,
+          "market_brier": 0.25340267850601644,
+          "mean_model_p_over": 0.4825878684807256,
+          "model_brier": 0.28877525273998506,
+          "player_game_markets": 28,
+          "quote_items": 294
+        },
+        "market_brier": 0.2435223107439809,
+        "mean_model_p_over": 0.5051722743870631,
+        "model_brier": 0.28501549632672313,
+        "player_game_markets": 396,
+        "quote_items": 6390
+      },
+      "run_id": "slc-family-20261129-100-r1",
+      "skipped": {
+        "no_sim_boxscore_record": 344,
+        "post_kickoff_quote": 3450,
+        "unsettled_or_dnp": 276
+      },
+      "valid_seeds": {
+        "2026_12_ATL_MIN": 100,
+        "2026_12_BAL_HOU": 100,
+        "2026_12_LV_CLE": 100,
+        "2026_12_NE_LAC": 48,
+        "2026_12_NO_CIN": 100,
+        "2026_12_NYG_IND": 100,
+        "2026_12_NYJ_MIA": 100,
+        "2026_12_SEA_SF": 100,
+        "2026_12_TEN_JAX": 100,
+        "2026_12_WAS_ARI": 100
+      }
+    },
+    "v2_support_aware": {
+      "by_game": {
+        "2026_12_ATL_MIN": {
+          "actual_over_rate": 0.40041928721174,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4515366430260047,
+            "market_brier": 0.24480031578584924,
+            "mean_model_p_over": 0.5430969267139479,
+            "model_brier": 0.2489945626477542,
+            "player_game_markets": 30,
+            "quote_items": 423
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2668499330012455,
+            "mean_model_p_over": 0.25,
+            "model_brier": 0.08467872340425535,
+            "player_game_markets": 5,
+            "quote_items": 47
+          },
+          "market_brier": 0.24707217681730126,
+          "mean_model_p_over": 0.5137106918238994,
+          "model_brier": 0.23579245283018882,
+          "player_game_markets": 36,
+          "quote_items": 477
+        },
+        "2026_12_BAL_HOU": {
+          "actual_over_rate": 0.6133567662565905,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6547842401500938,
+            "market_brier": 0.24411782051690695,
+            "mean_model_p_over": 0.45414634146341465,
+            "model_brier": 0.34669530956848016,
+            "player_game_markets": 40,
+            "quote_items": 533
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2559451223085564,
+            "mean_model_p_over": 0.3944444444444445,
+            "model_brier": 0.1618222222222222,
+            "player_game_markets": 2,
+            "quote_items": 36
+          },
+          "market_brier": 0.24486612080600975,
+          "mean_model_p_over": 0.4503690685413005,
+          "model_brier": 0.3349985940246045,
+          "player_game_markets": 42,
+          "quote_items": 569
+        },
+        "2026_12_LV_CLE": {
+          "actual_over_rate": 0.46842709529276694,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.46842709529276694,
+            "market_brier": 0.24132565151022106,
+            "mean_model_p_over": 0.42522388059701494,
+            "model_brier": 0.31541802525832424,
+            "player_game_markets": 38,
+            "quote_items": 871
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24132565151022106,
+          "mean_model_p_over": 0.42522388059701494,
+          "model_brier": 0.31541802525832424,
+          "player_game_markets": 38,
+          "quote_items": 871
+        },
+        "2026_12_NE_LAC": {
+          "actual_over_rate": 0.7129455909943715,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.7450980392156863,
+            "market_brier": 0.2378449593631288,
+            "mean_model_p_over": 0.5624313725490195,
+            "model_brier": 0.2713941176470595,
+            "player_game_markets": 36,
+            "quote_items": 510
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.287767610921844,
+            "mean_model_p_over": 0.6104347826086957,
+            "model_brier": 0.3801043478260869,
+            "player_game_markets": 3,
+            "quote_items": 23
+          },
+          "market_brier": 0.23999922012457428,
+          "mean_model_p_over": 0.5645028142589118,
+          "model_brier": 0.27608517823639855,
+          "player_game_markets": 39,
+          "quote_items": 533
+        },
+        "2026_12_NO_CIN": {
+          "actual_over_rate": 0.3683274021352313,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.3805147058823529,
+            "market_brier": 0.24353766307112934,
+            "mean_model_p_over": 0.3981066176470588,
+            "model_brier": 0.2860237132352937,
+            "player_game_markets": 36,
+            "quote_items": 544
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23430233976732026,
+            "mean_model_p_over": 0.5761111111111111,
+            "model_brier": 0.37825000000000003,
+            "player_game_markets": 2,
+            "quote_items": 18
+          },
+          "market_brier": 0.24324186979805365,
+          "mean_model_p_over": 0.40380782918149466,
+          "model_brier": 0.28897758007117375,
+          "player_game_markets": 38,
+          "quote_items": 562
+        },
+        "2026_12_NYG_IND": {
+          "actual_over_rate": 0.5340909090909091,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6025641025641025,
+            "market_brier": 0.25315800163472096,
+            "mean_model_p_over": 0.4419017094017094,
+            "model_brier": 0.27286089743589753,
+            "player_game_markets": 34,
+            "quote_items": 468
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.27749935379637375,
+            "mean_model_p_over": 0.6625925925925926,
+            "model_brier": 0.45901111111111104,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.25408783506019206,
+          "mean_model_p_over": 0.45763257575757577,
+          "model_brier": 0.28740814393939407,
+          "player_game_markets": 39,
+          "quote_items": 528
+        },
+        "2026_12_NYJ_MIA": {
+          "actual_over_rate": 0.5591098748261474,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.6146788990825688,
+            "market_brier": 0.24093047239943952,
+            "mean_model_p_over": 0.4082415902140673,
+            "model_brier": 0.3269096330275242,
+            "player_game_markets": 37,
+            "quote_items": 654
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24667550648087508,
+            "mean_model_p_over": 0.5348076923076923,
+            "model_brier": 0.366375,
+            "player_game_markets": 3,
+            "quote_items": 52
+          },
+          "market_brier": 0.24146536464027585,
+          "mean_model_p_over": 0.41695410292072327,
+          "model_brier": 0.32962851182197594,
+          "player_game_markets": 41,
+          "quote_items": 719
+        },
+        "2026_12_SEA_SF": {
+          "actual_over_rate": 0.46979038224414305,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.48350253807106597,
+            "market_brier": 0.23979961401103764,
+            "mean_model_p_over": 0.4494162436548223,
+            "model_brier": 0.18695482233502547,
+            "player_game_markets": 39,
+            "quote_items": 788
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2669009291516529,
+            "mean_model_p_over": 0.3643478260869565,
+            "model_brier": 0.13381739130434778,
+            "player_game_markets": 2,
+            "quote_items": 23
+          },
+          "market_brier": 0.24056820864511183,
+          "mean_model_p_over": 0.44700369913686805,
+          "model_brier": 0.18544784217016064,
+          "player_game_markets": 41,
+          "quote_items": 811
+        },
+        "2026_12_TEN_JAX": {
+          "actual_over_rate": 0.5950752393980848,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.625,
+            "market_brier": 0.2418936812754349,
+            "mean_model_p_over": 0.4458908045977012,
+            "model_brier": 0.3203801724137933,
+            "player_game_markets": 41,
+            "quote_items": 696
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.21640631809595057,
+            "mean_model_p_over": 0.24407407407407408,
+            "model_brier": 0.08230740740740743,
+            "player_game_markets": 3,
+            "quote_items": 27
+          },
+          "market_brier": 0.24098845457008733,
+          "mean_model_p_over": 0.4354309165526676,
+          "model_brier": 0.30840383036935715,
+          "player_game_markets": 45,
+          "quote_items": 731
+        },
+        "2026_12_WAS_ARI": {
+          "actual_over_rate": 0.4227504244482173,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4543795620437956,
+            "market_brier": 0.24720216633976744,
+            "mean_model_p_over": 0.5131751824817519,
+            "model_brier": 0.26984452554744504,
+            "player_game_markets": 32,
+            "quote_items": 548
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.23431751734150852,
+            "mean_model_p_over": 0.41975609756097565,
+            "model_brier": 0.21018780487804875,
+            "player_game_markets": 5,
+            "quote_items": 41
+          },
+          "market_brier": 0.2463052722668836,
+          "mean_model_p_over": 0.5066723259762309,
+          "model_brier": 0.26569185059422745,
+          "player_game_markets": 37,
+          "quote_items": 589
+        }
+      },
+      "by_market": {
+        "pass_attempts": {
+          "actual_over_rate": 0.4444444444444444,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4444444444444444,
+            "market_brier": 0.2511355133090138,
+            "mean_model_p_over": 0.7357037037037036,
+            "model_brier": 0.35815407407407407,
+            "player_game_markets": 20,
+            "quote_items": 135
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2511355133090138,
+          "mean_model_p_over": 0.7357037037037036,
+          "model_brier": 0.35815407407407407,
+          "player_game_markets": 20,
+          "quote_items": 135
+        },
+        "pass_completions": {
+          "actual_over_rate": 0.33093525179856115,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.33093525179856115,
+            "market_brier": 0.24570630701249455,
+            "mean_model_p_over": 0.7492805755395684,
+            "model_brier": 0.44994604316546744,
+            "player_game_markets": 20,
+            "quote_items": 139
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24570630701249455,
+          "mean_model_p_over": 0.7492805755395684,
+          "model_brier": 0.44994604316546744,
+          "player_game_markets": 20,
+          "quote_items": 139
+        },
+        "passing_touchdowns": {
+          "actual_over_rate": 0.36363636363636365,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.47058823529411764,
+            "market_brier": 0.18383630355343827,
+            "mean_model_p_over": 0.32196078431372555,
+            "model_brier": 0.16141764705882353,
+            "player_game_markets": 15,
+            "quote_items": 102
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.30013671524928165,
+            "mean_model_p_over": 0.39799999999999996,
+            "model_brier": 0.20609999999999992,
+            "player_game_markets": 5,
+            "quote_items": 30
+          },
+          "market_brier": 0.2102682153024935,
+          "mean_model_p_over": 0.33924242424242423,
+          "model_brier": 0.17157272727272735,
+          "player_game_markets": 20,
+          "quote_items": 132
+        },
+        "passing_yards": {
+          "actual_over_rate": 0.5782312925170068,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5782312925170068,
+            "market_brier": 0.24008124471570655,
+            "mean_model_p_over": 0.5275595238095238,
+            "model_brier": 0.26279549319727885,
+            "player_game_markets": 20,
+            "quote_items": 1176
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.24008124471570655,
+          "mean_model_p_over": 0.5275595238095238,
+          "model_brier": 0.26279549319727885,
+          "player_game_markets": 20,
+          "quote_items": 1176
+        },
+        "receiving_yards": {
+          "actual_over_rate": 0.5367098547310561,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5846877673224978,
+            "market_brier": 0.24721910041397216,
+            "mean_model_p_over": 0.42579982891360135,
+            "model_brier": 0.3013737382378109,
+            "player_game_markets": 100,
+            "quote_items": 2338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.252172448298994,
+            "mean_model_p_over": 0.4,
+            "model_brier": 0.20122105263157894,
+            "player_game_markets": 11,
+            "quote_items": 190
+          },
+          "market_brier": 0.24759254963258157,
+          "mean_model_p_over": 0.42292108362779746,
+          "model_brier": 0.29240408323517836,
+          "player_game_markets": 113,
+          "quote_items": 2547
+        },
+        "receptions": {
+          "actual_over_rate": 0.4918032786885246,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.5374592833876222,
+            "market_brier": 0.23853488425866326,
+            "mean_model_p_over": 0.4795114006514658,
+            "model_brier": 0.32655798045602497,
+            "player_game_markets": 101,
+            "quote_items": 614
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.2348437185688811,
+            "mean_model_p_over": 0.4542105263157895,
+            "model_brier": 0.2471000000000002,
+            "player_game_markets": 11,
+            "quote_items": 57
+          },
+          "market_brier": 0.2382213277097548,
+          "mean_model_p_over": 0.4773621460506706,
+          "model_brier": 0.3198081967213107,
+          "player_game_markets": 112,
+          "quote_items": 671
+        },
+        "rush_attempts": {
+          "actual_over_rate": 0.49740932642487046,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.49740932642487046,
+            "market_brier": 0.2459902418841518,
+            "mean_model_p_over": 0.3830569948186529,
+            "model_brier": 0.35870829015544065,
+            "player_game_markets": 33,
+            "quote_items": 193
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": 0.2459902418841518,
+          "mean_model_p_over": 0.3830569948186529,
+          "model_brier": 0.35870829015544065,
+          "player_game_markets": 33,
+          "quote_items": 193
+        },
+        "rushing_yards": {
+          "actual_over_rate": 0.47029348604151755,
+          "actual_stat_positive": {
+            "actual_over_rate": 0.4910313901345291,
+            "market_brier": 0.243199283359637,
+            "mean_model_p_over": 0.4069357249626308,
+            "model_brier": 0.23002496263079256,
+            "player_game_markets": 54,
+            "quote_items": 1338
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": 0.0,
+            "market_brier": 0.24690758165031443,
+            "mean_model_p_over": 0.8476470588235294,
+            "model_brier": 0.7187823529411765,
+            "player_game_markets": 1,
+            "quote_items": 17
+          },
+          "market_brier": 0.2433924803048742,
+          "mean_model_p_over": 0.4152326413743737,
+          "model_brier": 0.2414458124552614,
+          "player_game_markets": 58,
+          "quote_items": 1397
+        },
+        "targets": {
+          "actual_over_rate": null,
+          "actual_stat_positive": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "actual_stat_zero": {
+            "actual_over_rate": null,
+            "market_brier": null,
+            "mean_model_p_over": null,
+            "model_brier": null,
+            "player_game_markets": 0,
+            "quote_items": 0
+          },
+          "market_brier": null,
+          "mean_model_p_over": null,
+          "model_brier": null,
+          "player_game_markets": 0,
+          "quote_items": 0
+        }
+      },
+      "method": "V1 Complete simulated valid-seed player box scores; strict pregame two-sided sportsbook quotes; latest quote per (game, player, market, book, line, side); half-point lines only; over probability from fraction of valid seeds above line; market probability multiplicative devig; actual outcome from settled actual_value, checked against settled hit; pushes excluded.",
+      "model": "v2_support_aware",
+      "overall": {
+        "actual_over_rate": 0.5139280125195618,
+        "actual_stat_positive": {
+          "actual_over_rate": 0.5441590720795361,
+          "market_brier": 0.24299565057847516,
+          "mean_model_p_over": 0.4581723280861641,
+          "model_brier": 0.2847602154101052,
+          "player_game_markets": 363,
+          "quote_items": 6035
+        },
+        "actual_stat_zero": {
+          "actual_over_rate": 0.0,
+          "market_brier": 0.25340267850601644,
+          "mean_model_p_over": 0.43619047619047624,
+          "model_brier": 0.24054081632653068,
+          "player_game_markets": 28,
+          "quote_items": 294
+        },
+        "market_brier": 0.2435223107439809,
+        "mean_model_p_over": 0.45698904538341156,
+        "model_brier": 0.2830146165884172,
+        "player_game_markets": 396,
+        "quote_items": 6390
+      },
+      "run_id": "slc-family-20261129-100-r1",
+      "skipped": {
+        "no_sim_boxscore_record": 344,
+        "post_kickoff_quote": 3450,
+        "unsettled_or_dnp": 276
+      },
+      "valid_seeds": {
+        "2026_12_ATL_MIN": 100,
+        "2026_12_BAL_HOU": 100,
+        "2026_12_LV_CLE": 100,
+        "2026_12_NE_LAC": 100,
+        "2026_12_NO_CIN": 100,
+        "2026_12_NYG_IND": 100,
+        "2026_12_NYJ_MIA": 100,
+        "2026_12_SEA_SF": 100,
+        "2026_12_TEN_JAX": 100,
+        "2026_12_WAS_ARI": 100
+      }
+    }
+  },
+  "records": [
+    {
+      "actual_away": 14,
+      "actual_home": 28,
+      "archive_member": "slc-family-20261129-100-r1/output/derived/v1.2026_12_ATL_MIN.derived.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": {
+        "kind": "first_100_seed_cohort_from_completed_1000_seed_run",
+        "source_result_path": "/root/runs/week-12/automated-slc-2026-11-29/final-batch-r3/output/2026_12_ATL_MIN-20261129T123343Z-a72978b70883/v1.json",
+        "source_result_sha256": "eb40fbfe95a6e9db74653d34b942a8921913e72737770fdc21cd062909183897"
+      },
+      "game_id": "2026_12_ATL_MIN",
+      "home_win_probability": 0.61,
+      "mean_away": 21.78,
+      "mean_home": 24.61,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "3cd7c040459b0d9ffda38f8a8e14c978fd5eb06a80145bc0e7245690d0d88e54",
+      "source_sha256": "b2c5ebac64caeddaf4762e0ad5a7fb165036b0d2943f2b0959dc34bdb100976b",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 26,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_BAL_HOU-20261129T172530Z-4d2084e914cf/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_BAL_HOU",
+      "home_win_probability": 0.48,
+      "mean_away": 21.85,
+      "mean_home": 22.56,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "0a26a6964e11ab3736d665c7e5f3b54708f136b53b75fa85dc3333361394a303",
+      "source_sha256": "3a10c6227998b13585dd21629f2ee62b02afe5d7290952e0e0601080f06bd22d",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 16,
+      "actual_home": 13,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_LV_CLE-20261129T182015Z-dafad3a77832/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_LV_CLE",
+      "home_win_probability": 0.59,
+      "mean_away": 18.02,
+      "mean_home": 20.23,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "65ab5e904332fba99d823c6c56a947e695e385e25aaa07b429a0b08732f1a5d3",
+      "source_sha256": "a3a27a8935539095c884a62d6caf768f6a47017d9b394d627ca82dea8b23f202",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 35,
+      "actual_home": 10,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NE_LAC-20261129T180237Z-350e0946967a/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NE_LAC",
+      "home_win_probability": 0.63,
+      "mean_away": 20.87,
+      "mean_home": 23.57,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "bb14b47e6660e25e28309d825153686ed54f6e9c4196ebafc0929940c7f422e0",
+      "source_sha256": "e408931dc28de9c5363d58629cff49d87b0bdd481e164f1fe012505a816cae60",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 9,
+      "actual_home": 19,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NO_CIN-20261129T173126Z-c7633fe0a7a2/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NO_CIN",
+      "home_win_probability": 0.61,
+      "mean_away": 21.55,
+      "mean_home": 25.96,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "de3769c49e1af8d0acb01864f76f8108aec2da9dfa0293dae387e5b8024e58d6",
+      "source_sha256": "715468a810414c05a98e049a198fa13eb14955deaf2bc05a5ccd43058e3738b8",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 34,
+      "actual_home": 30,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYG_IND-20261129T173656Z-7833795ab2c6/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYG_IND",
+      "home_win_probability": 0.46,
+      "mean_away": 22.16,
+      "mean_home": 20.77,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "48faa8df0e5bc6e88c3e5f65d0743e925421f6198a1a7fcc0b62c219ca14c957",
+      "source_sha256": "c25358969bc23d285ceb13053057e807d32eecd73e1840d777a5a10e255f956f",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 12,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYJ_MIA-20261129T174230Z-e95ff5026809/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYJ_MIA",
+      "home_win_probability": 0.48,
+      "mean_away": 19.63,
+      "mean_home": 19.69,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "98c26c3b305557d200ae9ab985e2585e2dbce86ff4d35bbaa0b058e110fc78e5",
+      "source_sha256": "e33b312fe7318714d4b19f02457665669073ec29d8154083154fd914d6196d12",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 17,
+      "actual_home": 20,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_SEA_SF-20261129T180847Z-8b05f0b447c2/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_SEA_SF",
+      "home_win_probability": 0.37,
+      "mean_away": 26.52,
+      "mean_home": 22.11,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "b94493955b65337746449acfb03c80821802c81203b173b93367ad011e4cbb40",
+      "source_sha256": "877d14fd53d72697bf33240872183b87e38a2dadebd0a127238db0d38c95d313",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 20,
+      "actual_home": 37,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_TEN_JAX-20261129T174824Z-da57c026b153/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_TEN_JAX",
+      "home_win_probability": 0.79,
+      "mean_away": 15.87,
+      "mean_home": 24.41,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "60d54333ba866d27c78bb3022ab7d257195afed346a7a8e43807235aabb40ee1",
+      "source_sha256": "f1dd3c850a477aee96dcb8e65d3831dd7cc6042da33ea17972954caeb39995ea",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 27,
+      "actual_home": 17,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_WAS_ARI-20261129T181419Z-8ca530d9e29c/v1.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_WAS_ARI",
+      "home_win_probability": 0.36,
+      "mean_away": 24.06,
+      "mean_home": 20.25,
+      "model": "v1",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "54d5bedf5fd6c3640cfd9b35d63ae6fa20548bd68f9dcf7e7a1f1b537d9e69af",
+        "model_id": "v1",
+        "reference_sha256": "58232eb0bbfba41b083e0aa0f1bdca63c1bc2248acca12eea6c07d14fd7f2c58",
+        "sha256": "bc1c8544c919b7762e696478051fd0947fa41440dc4e2ab1fdd6f27d1efa4011",
+        "source_commit": "58ef3861e5f3cc4006ab627102e55bd432ab399d"
+      },
+      "snapshot_sha256": "dd1410b6c8571183ca4c738f65b921cbc42955198756736dd8a078abe0ee8a5a",
+      "source_sha256": "78665d190e93aefed99fda1ede56ff1c67ac631f6dc4a8c74642776ebf283b40",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 14,
+      "actual_home": 28,
+      "archive_member": "slc-family-20261129-100-r1/output/derived/v2_frozen.2026_12_ATL_MIN.derived.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": {
+        "first_100_attempts_sha256": "169db53534b4d13072c419040e3f5a888260929e0b8d213f8173d92baf99784c",
+        "full_1000_run_completed": false,
+        "kind": "first_100_seed_cohort_from_interrupted_1000_seed_run",
+        "source_attempts_count": 609,
+        "source_attempts_path": "/root/runs/week-12/automated-slc-2026-11-29/final-batch-r3/shared-r4/output/2026_12_ATL_MIN-20261129T170208Z-a72978b70883/v2_frozen.json.attempts.jsonl",
+        "source_attempts_sha256": "828d31e7d370bb95c4f3006d3ca518312d775f94725e4e8e68c8d36fe454912d"
+      },
+      "game_id": "2026_12_ATL_MIN",
+      "home_win_probability": 0.62,
+      "mean_away": 19.14,
+      "mean_home": 23.34,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "f190742b400e5d2a51e9fa4a9e1f09ad461f5ce5a0732b2c4a2ca266e49653e3",
+      "source_sha256": "0e6b42544436e8fbd8c813593ad20819059ad20e46bdae64c2234930ec893e49",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 26,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_BAL_HOU-20261129T183117Z-4d2084e914cf/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_BAL_HOU",
+      "home_win_probability": 0.63,
+      "mean_away": 17.01,
+      "mean_home": 20.86,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "0a26a6964e11ab3736d665c7e5f3b54708f136b53b75fa85dc3333361394a303",
+      "source_sha256": "0f82147f71884c217606aa19c14388c915e4beb45fc88bb8829c5629bb1c674c",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 16,
+      "actual_home": 13,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_LV_CLE-20261129T195356Z-dafad3a77832/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_LV_CLE",
+      "home_win_probability": 0.6,
+      "mean_away": 17.28,
+      "mean_home": 19.73,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "65ab5e904332fba99d823c6c56a947e695e385e25aaa07b429a0b08732f1a5d3",
+      "source_sha256": "083288e30776078aabd20355caf0deb6a858e3eb9491714335b407b801869e61",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 35,
+      "actual_home": 10,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NE_LAC-20261129T192339Z-350e0946967a/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NE_LAC",
+      "home_win_probability": 0.58,
+      "mean_away": 16.53,
+      "mean_home": 19.21,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "bb14b47e6660e25e28309d825153686ed54f6e9c4196ebafc0929940c7f422e0",
+      "source_sha256": "edc925a36585432452b0197d9e747496de61e1ffe30699cdec400dcc467b6367",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 9,
+      "actual_home": 19,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NO_CIN-20261129T184144Z-c7633fe0a7a2/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NO_CIN",
+      "home_win_probability": 0.71,
+      "mean_away": 19.9,
+      "mean_home": 26.79,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "de3769c49e1af8d0acb01864f76f8108aec2da9dfa0293dae387e5b8024e58d6",
+      "source_sha256": "0d353432e3c18c1206cc02f85ef4fa8729acbb74fd9ad304429482277b656043",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 34,
+      "actual_home": 30,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYG_IND-20261129T185200Z-7833795ab2c6/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYG_IND",
+      "home_win_probability": 0.36,
+      "mean_away": 21.61,
+      "mean_home": 17.27,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "48faa8df0e5bc6e88c3e5f65d0743e925421f6198a1a7fcc0b62c219ca14c957",
+      "source_sha256": "7f3cb865c581fa90b0b77342716afa3ca46ce23bf2774b0a8bee0a84f4e794a3",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 12,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYJ_MIA-20261129T190229Z-e95ff5026809/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYJ_MIA",
+      "home_win_probability": 0.4,
+      "mean_away": 18.78,
+      "mean_home": 16.29,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "98c26c3b305557d200ae9ab985e2585e2dbce86ff4d35bbaa0b058e110fc78e5",
+      "source_sha256": "8796dca32a14e07112ce57c585312d46f5e47355512eb3c7abac800137c57bfb",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 17,
+      "actual_home": 20,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_SEA_SF-20261129T193343Z-8b05f0b447c2/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_SEA_SF",
+      "home_win_probability": 0.54,
+      "mean_away": 22.5,
+      "mean_home": 24.7,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "b94493955b65337746449acfb03c80821802c81203b173b93367ad011e4cbb40",
+      "source_sha256": "7078ed80f0cb50eac4e230c3782147bbb5ef82939bf23afe7df32ebe5d0fe2fb",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 20,
+      "actual_home": 37,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_TEN_JAX-20261129T191301Z-da57c026b153/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_TEN_JAX",
+      "home_win_probability": 0.77,
+      "mean_away": 16.7,
+      "mean_home": 24.84,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "60d54333ba866d27c78bb3022ab7d257195afed346a7a8e43807235aabb40ee1",
+      "source_sha256": "b80bed145994ef45826ddaed697377919e96fb6ec07abad83cf225502d874339",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 27,
+      "actual_home": 17,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_WAS_ARI-20261129T194400Z-8ca530d9e29c/v2_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_WAS_ARI",
+      "home_win_probability": 0.51,
+      "mean_away": 20.75,
+      "mean_home": 21.63,
+      "model": "v2_frozen",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "407a514b75febac156dbfe66e4abe30f6eafdfd523eaabccb44a726a7245e3f5",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "dd1410b6c8571183ca4c738f65b921cbc42955198756736dd8a078abe0ee8a5a",
+      "source_sha256": "b3c697f2af34e2f3a242b32510e218fd1b58f418c1a2adc3e79bcf48b7be1490",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 14,
+      "actual_home": 28,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_ATL_MIN-20261129T200408Z-a72978b70883/v2_simplified.json",
+      "attempted": 53,
+      "blocked": [
+        {
+          "reason": null,
+          "seed": 300051
+        }
+      ],
+      "derivation": null,
+      "game_id": "2026_12_ATL_MIN",
+      "home_win_probability": 0.5769230769230769,
+      "mean_away": 21.903846153846153,
+      "mean_home": 25.53846153846154,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "f190742b400e5d2a51e9fa4a9e1f09ad461f5ce5a0732b2c4a2ca266e49653e3",
+      "source_sha256": "375ee5b8e45e74b839b16a6134c6eff7d1e90f3568e9f84f725197ef1845fcb4",
+      "tie_probability": 0.0,
+      "valid": 52
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 26,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_BAL_HOU-20261129T201454Z-4d2084e914cf/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_BAL_HOU",
+      "home_win_probability": 0.51,
+      "mean_away": 20.34,
+      "mean_home": 20.28,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "0a26a6964e11ab3736d665c7e5f3b54708f136b53b75fa85dc3333361394a303",
+      "source_sha256": "1c4cdbda9e82bc25a3ab275758371e50ab4d9a757c8eca4726145d770d645246",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 16,
+      "actual_home": 13,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_LV_CLE-20261129T215502Z-dafad3a77832/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_LV_CLE",
+      "home_win_probability": 0.5,
+      "mean_away": 19.01,
+      "mean_home": 18.57,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "65ab5e904332fba99d823c6c56a947e695e385e25aaa07b429a0b08732f1a5d3",
+      "source_sha256": "a8b518ff4d429b6c3d1215f52fd456ef08ec725ad20c993f317fe5577ffaac35",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 35,
+      "actual_home": 10,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NE_LAC-20261129T211743Z-350e0946967a/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NE_LAC",
+      "home_win_probability": 0.53,
+      "mean_away": 17.91,
+      "mean_home": 19.12,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "bb14b47e6660e25e28309d825153686ed54f6e9c4196ebafc0929940c7f422e0",
+      "source_sha256": "72d5f6b9714017056299e611e6aad2c581a379b81668f1fc579ce08918c5ae00",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 9,
+      "actual_home": 19,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NO_CIN-20261129T202759Z-c7633fe0a7a2/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NO_CIN",
+      "home_win_probability": 0.67,
+      "mean_away": 20.8,
+      "mean_home": 27.48,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "de3769c49e1af8d0acb01864f76f8108aec2da9dfa0293dae387e5b8024e58d6",
+      "source_sha256": "cf62be435a056aff840b49fa69f7bb260fb8ed7ad8f5c4586af196335b56a382",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 34,
+      "actual_home": 30,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYG_IND-20261129T204048Z-7833795ab2c6/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYG_IND",
+      "home_win_probability": 0.36,
+      "mean_away": 19.82,
+      "mean_home": 16.98,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "48faa8df0e5bc6e88c3e5f65d0743e925421f6198a1a7fcc0b62c219ca14c957",
+      "source_sha256": "333c30d9facc8434c1ef7ec864d9dcf178f43b835a11e1a9b1034f91e69f030a",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 12,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYJ_MIA-20261129T205254Z-e95ff5026809/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYJ_MIA",
+      "home_win_probability": 0.52,
+      "mean_away": 16.41,
+      "mean_home": 16.95,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "98c26c3b305557d200ae9ab985e2585e2dbce86ff4d35bbaa0b058e110fc78e5",
+      "source_sha256": "67f285e63513c984ab49c76b287bcbbd98c0f41a9d94f50fab7c3cf0414d7806",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 17,
+      "actual_home": 20,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_SEA_SF-20261129T212953Z-8b05f0b447c2/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_SEA_SF",
+      "home_win_probability": 0.63,
+      "mean_away": 20.84,
+      "mean_home": 24.36,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "b94493955b65337746449acfb03c80821802c81203b173b93367ad011e4cbb40",
+      "source_sha256": "e1eb2d57d891f7502523f9175e4bb1dbb5b3cef0853c38105040f6806c587b7d",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 20,
+      "actual_home": 37,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_TEN_JAX-20261129T210508Z-da57c026b153/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_TEN_JAX",
+      "home_win_probability": 0.69,
+      "mean_away": 17.82,
+      "mean_home": 24.15,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "60d54333ba866d27c78bb3022ab7d257195afed346a7a8e43807235aabb40ee1",
+      "source_sha256": "4e67a42fe1845609a18ffdf3220c4e7cc6bda3d29c5548daf5f8db029b011018",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 27,
+      "actual_home": 17,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_WAS_ARI-20261129T214226Z-8ca530d9e29c/v2_simplified.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_WAS_ARI",
+      "home_win_probability": 0.49,
+      "mean_away": 19.86,
+      "mean_home": 19.61,
+      "model": "v2_simplified",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "dd1410b6c8571183ca4c738f65b921cbc42955198756736dd8a078abe0ee8a5a",
+      "source_sha256": "f465a396c46808c45bc134b9f737ecdbddc9d6cfdba4931065caa8333b15f866",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 14,
+      "actual_home": 28,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_ATL_MIN-20261129T220749Z-a72978b70883/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_ATL_MIN",
+      "home_win_probability": 0.53,
+      "mean_away": 17.65,
+      "mean_home": 19.25,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "f190742b400e5d2a51e9fa4a9e1f09ad461f5ce5a0732b2c4a2ca266e49653e3",
+      "source_sha256": "da31ae0085dca2eaee1e9b422fe3ba0ca951020c898fa4595cb4b7ab7a3f6f2e",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 26,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_BAL_HOU-20261129T222420Z-4d2084e914cf/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_BAL_HOU",
+      "home_win_probability": 0.43,
+      "mean_away": 17.74,
+      "mean_home": 17.3,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "0a26a6964e11ab3736d665c7e5f3b54708f136b53b75fa85dc3333361394a303",
+      "source_sha256": "b86fa710e3f8afbc82526df8c278542b9d3c9bdd2f859c36e406233a7187686e",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 16,
+      "actual_home": 13,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_LV_CLE-20261130T002857Z-dafad3a77832/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_LV_CLE",
+      "home_win_probability": 0.53,
+      "mean_away": 15.29,
+      "mean_home": 16.29,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "65ab5e904332fba99d823c6c56a947e695e385e25aaa07b429a0b08732f1a5d3",
+      "source_sha256": "6fd1aec0b51ba2fb0bff63b2179bdf6450ec5983d6dd6f008917d5919949fb47",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 35,
+      "actual_home": 10,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NE_LAC-20261129T234300Z-350e0946967a/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NE_LAC",
+      "home_win_probability": 0.56,
+      "mean_away": 17.19,
+      "mean_home": 17.56,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "bb14b47e6660e25e28309d825153686ed54f6e9c4196ebafc0929940c7f422e0",
+      "source_sha256": "ef30e3a4a863a32154dd74f47bd60f1c310a793c83101cc51055b99c2572365c",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 9,
+      "actual_home": 19,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NO_CIN-20261129T223950Z-c7633fe0a7a2/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NO_CIN",
+      "home_win_probability": 0.76,
+      "mean_away": 17.01,
+      "mean_home": 24.15,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "de3769c49e1af8d0acb01864f76f8108aec2da9dfa0293dae387e5b8024e58d6",
+      "source_sha256": "01d3aff85a1a0fa01f1b73c459bde8d454bc9dd2ae761228ce0ac5ba6ad63195",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 34,
+      "actual_home": 30,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYG_IND-20261129T225534Z-7833795ab2c6/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYG_IND",
+      "home_win_probability": 0.4,
+      "mean_away": 18.09,
+      "mean_home": 15.56,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "48faa8df0e5bc6e88c3e5f65d0743e925421f6198a1a7fcc0b62c219ca14c957",
+      "source_sha256": "587658ee18ef93cd75fef28fafda3fb3c1f6a8af6d56ff011ecff898f4d45c46",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 12,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYJ_MIA-20261129T231116Z-e95ff5026809/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYJ_MIA",
+      "home_win_probability": 0.4,
+      "mean_away": 16.46,
+      "mean_home": 13.67,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "98c26c3b305557d200ae9ab985e2585e2dbce86ff4d35bbaa0b058e110fc78e5",
+      "source_sha256": "09114b0bcc824f3680242f1767e2643ce5f5c9e9cd6f8e2d31f92323f3c26b2d",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 17,
+      "actual_home": 20,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_SEA_SF-20261129T235759Z-8b05f0b447c2/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_SEA_SF",
+      "home_win_probability": 0.51,
+      "mean_away": 20.33,
+      "mean_home": 19.95,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "b94493955b65337746449acfb03c80821802c81203b173b93367ad011e4cbb40",
+      "source_sha256": "90e31ed374b4958c60363ce5830ed0fc0c902bf37a23acdc4615965ad13f74e7",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 20,
+      "actual_home": 37,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_TEN_JAX-20261129T232723Z-da57c026b153/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_TEN_JAX",
+      "home_win_probability": 0.69,
+      "mean_away": 16.27,
+      "mean_home": 22.21,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "60d54333ba866d27c78bb3022ab7d257195afed346a7a8e43807235aabb40ee1",
+      "source_sha256": "4ec01f22f1446226e6190bc2c0b53ad969f1b6a40ba522b8643fc631854d7d6a",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 27,
+      "actual_home": 17,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_WAS_ARI-20261130T001348Z-8ca530d9e29c/v2_support_aware.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_WAS_ARI",
+      "home_win_probability": 0.52,
+      "mean_away": 16.78,
+      "mean_home": 17.2,
+      "model": "v2_support_aware",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "dd1410b6c8571183ca4c738f65b921cbc42955198756736dd8a078abe0ee8a5a",
+      "source_sha256": "1ddc524f10f0d6ac492e5612125f4a5c072d66d89b9707e4ddeffe29a0651463",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 14,
+      "actual_home": 28,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_ATL_MIN-20261130T004344Z-a72978b70883/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_ATL_MIN",
+      "home_win_probability": 0.55,
+      "mean_away": 21.39,
+      "mean_home": 22.43,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "f190742b400e5d2a51e9fa4a9e1f09ad461f5ce5a0732b2c4a2ca266e49653e3",
+      "source_sha256": "a64648c7dab9eb695eae3fd50f20ba8006bbd164163fd3510920a5720e9e3baa",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 26,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_BAL_HOU-20261130T010003Z-4d2084e914cf/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_BAL_HOU",
+      "home_win_probability": 0.56,
+      "mean_away": 19.82,
+      "mean_home": 21.03,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "0a26a6964e11ab3736d665c7e5f3b54708f136b53b75fa85dc3333361394a303",
+      "source_sha256": "d33ef404b439dcef848c153d6e3ac16b3800e2361f05cc8aacc81c663c7967ca",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 16,
+      "actual_home": 13,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_LV_CLE-20261130T030612Z-dafad3a77832/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_LV_CLE",
+      "home_win_probability": 0.55,
+      "mean_away": 16.64,
+      "mean_home": 17.99,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "65ab5e904332fba99d823c6c56a947e695e385e25aaa07b429a0b08732f1a5d3",
+      "source_sha256": "7db67c1b9f2e5a2c069eb8e2754d081ff5188bcd53de97de5d9eb411f30781f4",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 35,
+      "actual_home": 10,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NE_LAC-20261130T022206Z-350e0946967a/v2_soft_conditioning.json",
+      "attempted": 49,
+      "blocked": [
+        {
+          "reason": null,
+          "seed": 300049
+        }
+      ],
+      "derivation": null,
+      "game_id": "2026_12_NE_LAC",
+      "home_win_probability": 0.6666666666666666,
+      "mean_away": 17.145833333333332,
+      "mean_home": 18.8125,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "bb14b47e6660e25e28309d825153686ed54f6e9c4196ebafc0929940c7f422e0",
+      "source_sha256": "af7cbc00ae0a4e2955a97ce9ccc668bf5f26950a5f54a1b947b0c287a90a593f",
+      "tie_probability": 0.020833333333333332,
+      "valid": 48
+    },
+    {
+      "actual_away": 9,
+      "actual_home": 19,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NO_CIN-20261130T011622Z-c7633fe0a7a2/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NO_CIN",
+      "home_win_probability": 0.76,
+      "mean_away": 18.23,
+      "mean_home": 27.97,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "de3769c49e1af8d0acb01864f76f8108aec2da9dfa0293dae387e5b8024e58d6",
+      "source_sha256": "e3038b2e4eb7cc23a5c5575bde6a65d5faaa87eed5a3968058c3767ff57483ec",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 34,
+      "actual_home": 30,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYG_IND-20261130T013309Z-7833795ab2c6/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYG_IND",
+      "home_win_probability": 0.35,
+      "mean_away": 19.76,
+      "mean_home": 16.33,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "48faa8df0e5bc6e88c3e5f65d0743e925421f6198a1a7fcc0b62c219ca14c957",
+      "source_sha256": "3d59db81058e46fa4eced4f7fb2d72d740aecfa5557b692fa3ab8d830abb5c92",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 12,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYJ_MIA-20261130T014943Z-e95ff5026809/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYJ_MIA",
+      "home_win_probability": 0.46,
+      "mean_away": 18.7,
+      "mean_home": 16.19,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "98c26c3b305557d200ae9ab985e2585e2dbce86ff4d35bbaa0b058e110fc78e5",
+      "source_sha256": "fb116c559e2ba3b862b6e09d11f71ceb29fd8fbbcefcdfc8df304c8bf42a8ce1",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 17,
+      "actual_home": 20,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_SEA_SF-20261130T023405Z-8b05f0b447c2/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_SEA_SF",
+      "home_win_probability": 0.45,
+      "mean_away": 22.64,
+      "mean_home": 22.3,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "b94493955b65337746449acfb03c80821802c81203b173b93367ad011e4cbb40",
+      "source_sha256": "6f566cb6e77bfe41718521c5fae876c2b74305610cfa849b888820bf66c56216",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 20,
+      "actual_home": 37,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_TEN_JAX-20261130T020559Z-da57c026b153/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_TEN_JAX",
+      "home_win_probability": 0.73,
+      "mean_away": 17.79,
+      "mean_home": 26.21,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "60d54333ba866d27c78bb3022ab7d257195afed346a7a8e43807235aabb40ee1",
+      "source_sha256": "b3442f8b7a747086ff6c36edf3be44754f40a57f027d7910adbb34f4cabedf7f",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 27,
+      "actual_home": 17,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_WAS_ARI-20261130T025014Z-8ca530d9e29c/v2_soft_conditioning.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_WAS_ARI",
+      "home_win_probability": 0.52,
+      "mean_away": 18.72,
+      "mean_home": 19.8,
+      "model": "v2_soft_conditioning",
+      "package": {
+        "build_game_id": "2026_11_ARI_KC",
+        "build_snapshot_sha256": "d1e3176c3fde63f3d42d1b0929092e24d0c7dc4b81b01d5a7ec8972f7cc04b11",
+        "model_id": "v2",
+        "reference_sha256": "835d73fa4be9aa16d9063d80c08a3d61b79fef17095b95fe39de556b120a1324",
+        "sha256": "fccda6a6dfe3815013fd9e4a4231526867f31e5f10e60734629301909c9e1ae6",
+        "source_commit": "9a2e8624eb7861998134bc0e836470fd7209b0e2"
+      },
+      "snapshot_sha256": "dd1410b6c8571183ca4c738f65b921cbc42955198756736dd8a078abe0ee8a5a",
+      "source_sha256": "627bea837ee1582f69e57f2923c75f46016b95174767ac5bb5ea788b4fb2522f",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 14,
+      "actual_home": 28,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_ATL_MIN-20261129T175403Z-a72978b70883/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_ATL_MIN",
+      "home_win_probability": 0.49,
+      "mean_away": 20.11,
+      "mean_home": 21.86,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "a72978b7088304e02186b36b9fdd624ef2de047e2352896d2d4d9ccc9a263888",
+      "source_sha256": "3e1da04b80de765904ac950bf5478fa115631d4ed622feb6ef1b337417620363",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 26,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_BAL_HOU-20261129T175529Z-4d2084e914cf/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_BAL_HOU",
+      "home_win_probability": 0.58,
+      "mean_away": 19.05,
+      "mean_home": 23.43,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "4d2084e914cf35ebab867a64c0c5ef5c47ad567776b44f2d620f166db1346a26",
+      "source_sha256": "63bd88947d5023c9efa2f781335e70b6d34a70d1e635dc556686a2dd219ca946",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 16,
+      "actual_home": 13,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_LV_CLE-20261129T182952Z-dafad3a77832/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_LV_CLE",
+      "home_win_probability": 0.56,
+      "mean_away": 20.13,
+      "mean_home": 21.79,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "dafad3a7783229ae83f839e48e4ef185e30fc3b8cb0bfba236311b39f4e7f5df",
+      "source_sha256": "37e14eb011aa19fbe5c0fa8340700fbecc97debad0da6268352bc9b452608ef9",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 35,
+      "actual_home": 10,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NE_LAC-20261129T182545Z-350e0946967a/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NE_LAC",
+      "home_win_probability": 0.51,
+      "mean_away": 20.02,
+      "mean_home": 20.13,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "350e0946967a50b20f0c059b5776b2629f86807eb0f61eb0dc9c8fe8e565936d",
+      "source_sha256": "f7368bbe2877e00fc6e0d8f715adae0906a5f46cdd1f3ae6749ecb349711de70",
+      "tie_probability": 0.02,
+      "valid": 100
+    },
+    {
+      "actual_away": 9,
+      "actual_home": 19,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NO_CIN-20261129T175655Z-c7633fe0a7a2/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NO_CIN",
+      "home_win_probability": 0.55,
+      "mean_away": 19.93,
+      "mean_home": 22.65,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "c7633fe0a7a2d181199cd51078ca4220dda76bd590611eab7a7d2357e0e8e3d2",
+      "source_sha256": "3f32d78a33b9402694d0b056e53fe7fe93c09d2f54198d4378d76e693dee28b6",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 34,
+      "actual_home": 30,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYG_IND-20261129T175816Z-7833795ab2c6/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYG_IND",
+      "home_win_probability": 0.48,
+      "mean_away": 21.45,
+      "mean_home": 22.04,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "7833795ab2c67088a5d5215fe59f4c8e132ebc712c27977fd67b773ed270f944",
+      "source_sha256": "b4d9cd626c1a55ee6efb1a51c929681f2fdbdf4765f98bb7ded40188b127e469",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 23,
+      "actual_home": 12,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_NYJ_MIA-20261129T175939Z-e95ff5026809/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_NYJ_MIA",
+      "home_win_probability": 0.46,
+      "mean_away": 22.48,
+      "mean_home": 21.03,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "e95ff5026809941637220b70895fd122181afd26d771904e237834ccdaf1634c",
+      "source_sha256": "a3ab868ec507a87500133ccfacb6f1718ff6f16ce5bc79ea880090bf8858b485",
+      "tie_probability": 0.0,
+      "valid": 100
+    },
+    {
+      "actual_away": 17,
+      "actual_home": 20,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_SEA_SF-20261129T182707Z-8b05f0b447c2/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_SEA_SF",
+      "home_win_probability": 0.47,
+      "mean_away": 21.99,
+      "mean_home": 22.53,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "8b05f0b447c21d64999f0bf737b90be726eca822fb07bdf1bd8b027b84229a9f",
+      "source_sha256": "cefdc9997b7079708791904df673f521f1ba69f32b998ede24a58f45c470662b",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 20,
+      "actual_home": 37,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_TEN_JAX-20261129T180105Z-da57c026b153/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_TEN_JAX",
+      "home_win_probability": 0.56,
+      "mean_away": 19.43,
+      "mean_home": 22.8,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "da57c026b1532657e330fd54d94c87673041c05b36da17abd4b1bf9576c5aa9d",
+      "source_sha256": "d8814653218a5f03f4de5b3bc43a5edb9779189c5bdd7853f89a9562e425e787",
+      "tie_probability": 0.01,
+      "valid": 100
+    },
+    {
+      "actual_away": 27,
+      "actual_home": 17,
+      "archive_member": "slc-family-20261129-100-r1/output/2026_12_WAS_ARI-20261129T182827Z-8ca530d9e29c/ceg_frozen.json",
+      "attempted": 100,
+      "blocked": [],
+      "derivation": null,
+      "game_id": "2026_12_WAS_ARI",
+      "home_win_probability": 0.44,
+      "mean_away": 22.35,
+      "mean_home": 20.62,
+      "model": "ceg_frozen",
+      "package": {
+        "code_commit": "8d86d430270dc5728e5e01200847f78a8acee862",
+        "sha256": "05554214c1ff663678692128b01813d3af5ffd3ce338eb5def6ea1f53e13525d"
+      },
+      "snapshot_sha256": "8ca530d9e29c4f0e4b4d8959436ba75005970e5fe6cff60f9a061cdef2a618c3",
+      "source_sha256": "12c8ae6c527b5171b9fc0cb53965a72d3e9fba483b974fbb2ca66f3b0923ceac",
+      "tie_probability": 0.0,
+      "valid": 100
+    }
+  ]
+}

@@ -64,6 +64,13 @@ class BatchAcceptance(unittest.TestCase):
             self.assertEqual(runner.main(required), 0)
             self.assertEqual(runner.main(required + ['--exact-legal-placement']), 0)
         self.assertEqual(seen, [False, True])
+        with patch.object(runner, 'run', return_value={'status': 'ready_for_smoke'}) as run:
+            self.assertEqual(runner.main(required + ['--ordinary-exact-placement']), 0)
+            self.assertTrue(run.call_args.args[0].ordinary_exact_placement)
+            self.assertFalse(run.call_args.args[0].research_play_policy)
+            for conflict in ('--exact-legal-placement', '--research-play-policy'):
+                with self.assertRaises(SystemExit):
+                    runner.main(required + ['--ordinary-exact-placement', conflict])
 
     def test_failed_preflight_zero_seeds(self):
         result, attempted = self.exercise(fail_preflight=True, count=1000)
