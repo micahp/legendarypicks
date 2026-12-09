@@ -154,4 +154,111 @@ Therefore, the full-game execution exercises LP commit `7d7da7af`, Gridiron cand
 - Temporary manifest: `/root/runs/week-13/verify-v1-complete-7d7da7af/recovered-playbook-manifest.json`.
 - Temporary launcher: `/root/runs/week-13/verify-v1-complete-7d7da7af/runner-with-manifest-recovery.py`.
 
-This is one accepted simulated game on one Week 13 snapshot. It does not cover the original failed-seed regression set, other Week 13 matchups, or multi-game stability.
+The original JAX-at-CHI run above was the first accepted Week 13 full game. The matchup sweep below adds the other frozen Week 13 snapshots that could pass the existing ratings-provenance and strict-roster gates. It does not cover the original failed-seed regression set or multi-seed stability.
+
+## Week 13 matchup sweep
+
+**Run date:** 2026-12-09
+**LP source:** `745375d2d8cd6550677b9fb47e363e2ce0491e83` (`v1-complete`)
+**Gridiron engine:** `2fdf146ce73d30118eaf00110f789c19142c4e51`, ordinary exact-placement research candidate
+**Seed:** `300001` for each matchup
+**Result:** 11 matchups completed and passed the run gate; three stopped before kickoff on frozen-input validation. The r22 slate manifest lists 14 matchups, including KC–LAR, which the original smoke runner omitted. KC–LAR was run separately after finding its complete provenance-backed ratings profile.
+
+Each successful output was checked against its saved record: the score-quality evaluator was rerun and matched the stored result, `accepted_game` recomputed true, both teams' points matched the record, and the recorded drive count matched the drive list. These checks establish successful execution under the repository's configured gates. They do not establish realistic football distributions or forecast skill; several QB lines are extreme.
+
+### Game length and team box-score summary
+
+Drive count is the number of entries in `record.drives`. Offense-only plays are the sum of the two `record.stats.team[*].plays` values. Average recorded possession time per drive is the sum of both teams' `possession_seconds` divided by the drive count. It is not wall-clock runtime.
+
+| Matchup | Final | Drives | Offense plays | Avg. possession seconds per drive |
+|---|---:|---:|---:|---:|
+| KC at LAR | KC 3–36 LAR | 88 | 275 | 39.77 |
+| BUF at NE | BUF 10–9 NE | 83 | 252 | 42.94 |
+| CAR at MIN | CAR 3–16 MIN | 85 | 282 | 41.78 |
+| CIN at CLE | CIN 3–12 CLE | 87 | 289 | 41.00 |
+| DAL at SEA | DAL 36–13 SEA | 70 | 231 | 50.51 |
+| DET at ATL | DET 0–19 ATL | 69 | 233 | 51.55 |
+| GB at NO | GB 15–13 NO | 83 | 260 | 42.94 |
+| JAX at CHI | JAX 6–41 CHI | 75 | 244 | 46.92 |
+| LAC at TB | LAC 6–34 TB | 73 | 246 | 49.01 |
+| PHI at ARI | PHI 0–9 ARI | 90 | 293 | 39.80 |
+| WAS at TEN | WAS 32–6 TEN | 74 | 261 | 48.19 |
+
+Team rows below copy the saved team box-score fields. `—` means the field was omitted from that team's record; it is not filled in as zero. FG and XP are shown as made/attempted.
+
+| Game | Team | Points | Plays | Punts | FG made/att. | TD | XP made/att. |
+|---|---|---:|---:|---:|---:|---:|---:|
+| KC–LAR | KC | 3 | 145 | 21 | 1/7 | — | — |
+|  | LAR | 36 | 130 | 16 | 2/7 | 5 | 0/5 |
+| BUF–NE | BUF | 10 | 130 | 12 | 1/7 | 1 | 1/1 |
+|  | NE | 9 | 122 | 15 | 1/7 | 1 | 0/1 |
+| CAR–MIN | CAR | 3 | 146 | 20 | 1/7 | — | — |
+|  | MIN | 16 | 136 | 20 | 1/5 | 2 | 1/2 |
+| CIN–CLE | CIN | 3 | 143 | 18 | 1/7 | — | — |
+|  | CLE | 12 | 146 | 18 | 2/9 | 1 | 0/1 |
+| DAL–SEA | DAL | 36 | 121 | 12 | 3/5 | 4 | 3/4 |
+|  | SEA | 13 | 110 | 17 | 0/7 | 2 | 1/2 |
+| DET–ATL | DET | 0 | 109 | 17 | 0/2 | — | — |
+|  | ATL | 19 | 124 | 15 | 0/7 | 3 | 1/3 |
+| GB–NO | GB | 15 | 129 | 17 | 1/8 | 2 | 0/2 |
+|  | NO | 13 | 131 | 20 | 0/5 | 2 | 1/2 |
+| JAX–CHI | JAX | 6 | 132 | 15 | 0/2 | 1 | 0/1 |
+|  | CHI | 41 | 112 | 17 | 1/5 | 6 | 2/6 |
+| LAC–TB | LAC | 6 | 125 | 17 | 0/7 | 1 | 0/1 |
+|  | TB | 34 | 121 | 13 | 1/10 | 5 | 1/5 |
+| PHI–ARI | PHI | 0 | 145 | 22 | 0/4 | — | — |
+|  | ARI | 9 | 148 | 18 | 1/9 | 1 | 0/1 |
+| WAS–TEN | WAS | 32 | 120 | 13 | 0/5 | 5 | 2/5 |
+|  | TEN | 6 | 141 | 14 | 0/10 | 1 | 0/1 |
+
+### Quarterback passing lines
+
+`—` marks a passing field omitted from the saved player line; it is not inferred as zero.
+
+| Game | Team | Quarterback | Comp/att. | Pass yards | Pass TD | INT |
+|---|---|---|---:|---:|---:|---:|
+| KC–LAR | KC | Patrick Mahomes | 2/103 | 41 | 0 | 6 |
+|  | LAR | Matthew Stafford | —/87 | — | — | 6 |
+| BUF–NE | BUF | Josh Allen | 1/68 | 34 | 0 | 7 |
+|  | NE | Tommy DeVito | —/82 | — | — | 7 |
+| CAR–MIN | CAR | Bryce Young | 2/95 | 43 | 0 | 2 |
+|  | MIN | Kirk Cousins | —/93 | — | — | 3 |
+| CIN–CLE | CIN | Joe Burrow | 3/102 | 77 | 0 | 6 |
+|  | CLE | Shedeur Sanders | 1/103 | 17 | 1 | 3 |
+| DAL–SEA | DAL | Dak Prescott | 13/84 | 284 | 2 | 8 |
+|  | SEA | Sam Darnold | —/61 | — | — | 2 |
+| DET–ATL | DET | Jared Goff | 2/73 | 40 | 0 | 4 |
+|  | ATL | Michael Penix Jr. | 13/76 | 208 | 2 | 4 |
+| GB–NO | GB | Jordan Love | 1/85 | 21 | 0 | 5 |
+|  | NO | Spencer Rattler | 1/87 | 24 | 0 | 5 |
+| JAX–CHI | JAX | Trevor Lawrence | 1/79 | 27 | 0 | 8 |
+|  | CHI | Caleb Williams | —/68 | — | — | 2 |
+| LAC–TB | LAC | Justin Herbert | 1/86 | 3 | 0 | 3 |
+|  | TB | Baker Mayfield | 9/73 | 240 | 1 | 4 |
+| PHI–ARI | PHI | Joe Milton III | —/85 | — | — | 5 |
+|  | ARI | Carson Beck | —/118 | — | — | 3 |
+| WAS–TEN | WAS | Jayden Daniels | 1/67 | 9 | 1 | 2 |
+|  | TEN | Cam Ward | 1/102 | 7 | 0 | 4 |
+
+### Matchups rejected before kickoff
+
+| Matchup | Run-gate result | Frozen-input finding |
+|---|---|---|
+| HOU at PIT | Rejected | `AUTONOMOUS_RATINGS_PROVENANCE_MISSING`. The retained profile has no top-level provenance schema. A GSIS join between the r22 snapshot's eligible players and this profile found 56 distinct eligible IDs without a profile (105 eligible IDs, 49 profile IDs). |
+| SF at NYG | Rejected | `AUTONOMOUS_RATINGS_PROVENANCE_MISSING`. The retained profile has no top-level provenance schema. The same GSIS join found 7 distinct eligible IDs without a profile (105 eligible IDs, 98 profile IDs). |
+| MIA at DEN | Rejected | `v1_complete_roster_unresolved_role:PK`. The MIA kicker role is `PROJECTED` from a sole practice-squad candidate in the r22 frozen roster. The strict eligibility gate correctly does not treat that player as game-eligible. The same projected status appears in every retained r8–r18 and r20–r22 snapshot revision. |
+
+No missing ratings were synthesized and no roster eligibility was relaxed. All 14 games in the frozen r22 slate manifest were attempted; only the eleven listed as completed have full-game JSON artifacts. The retained ratings-generation logs for HOU–PIT and SF–NYG also show unresolved frozen-roster identities (`00-0041400` and `00-0041376`, respectively). The referenced prior-week inputs and ratings engine are absent from their configured paths on this host, so those profiles could not be rebuilt for this sweep.
+
+### Cross-check on the play-count field
+
+Across these eleven accepted artifacts, `summary.scrimmage_plays` matches the count of entries in the drive arrays, not the offense-only `team.stats.plays` total shown above. The team box-score play totals are used here. This confirms the reporting-label mismatch is present beyond the original JAX–CHI run.
+
+### Sweep artifacts and provenance
+
+- Full-game JSON files and per-game logs: `/root/runs/week-13/v1-complete-week13-all-matchups-745375d2/`.
+- Recomputed outcome manifest, with per-game JSON hashes and team/QB summaries: `/root/runs/week-13/v1-complete-week13-all-matchups-745375d2/week13-matchup-sweep-summary.json`.
+- Temporary 28-team playbook manifest SHA-256: `2b3287db8bd4170af5f0fdcbd2e737833381abc80cea6e5481895e3d20aaa800`.
+- KC–LAR ratings profile: `/root/runs/week-13/ratings/KC_LA.json`; its provenance schema is present and its `roster_snapshot_sha256` matches the r22 KC–LAR snapshot file SHA-256.
+- The original pinned playbook manifest was not present. As in the first JAX–CHI run, this sweep used a temporary manifest built from hash-checked 2025 team profiles and changed the expected manifest digest only in the temporary launcher. LP source files were not changed for the runs. The original manifest digest check remains unverified.
+- Each simulation ran sequentially on this host with `/root/envs/lp-py312/bin/python`, the verified r22 snapshots, the archived Week 13 ratings files, the Week 13 research participation inputs, the read-only `picks.dev.db`, and the exact Gridiron candidate commit. The saved run artifacts record their input hashes.
