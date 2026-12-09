@@ -7,7 +7,7 @@ Every run downloads the published nflverse depth chart and schedule, so it never
     refuses one older than 24 hours (STALE_DEPTH_CHART)
   - injuries are the RotoWire news in --db, each with its publish time; a game status from a team's previous game is
     dropped (oracle.rotowire_injury_report)
-  - membership defaults to the nflverse weekly roster; ESPN is an explicit comparison source only
+  - membership defaults to ESPN's current team rosters, fetched at build time (the nflverse weekly roster is explicit only)
   - roster_preflight resolves each team's playable roster (Out and inactive players excluded, the next eligible player
     promoted, reasons recorded) and writes it into the snapshot as roster_resolution, so every model reads one roster.
     Any preflight FAIL refuses the game: depth chart over 24 hours old, injury report without publish times, no
@@ -47,14 +47,13 @@ import espn_roster  # noqa: E402
 import transaction_replay  # noqa: E402
 import official_transaction_replay  # noqa: E402
 import official_current_roster  # noqa: E402
-import official_weekly_injury_report  # noqa: E402
 from roster_event_sources import attach_observed_elevations  # noqa: E402
 from scripts import nfl_team_codes  # noqa: E402
 
 DEPTH_URL = 'https://github.com/nflverse/nflverse-data/releases/download/depth_charts/depth_charts_{season}.parquet'
 GAMES_URL = 'https://github.com/nflverse/nfldata/raw/master/data/games.csv'
 WEEKLY_ROSTER_URL = 'https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_{season}.parquet'
-DEFAULT_MEMBERSHIP_SOURCE = 'nflverse'
+DEFAULT_MEMBERSHIP_SOURCE = 'espn'
 
 
 CHUNK_BYTES = 1 << 20
@@ -564,9 +563,6 @@ def main(argv=None):
     memory_marker('current_depth', started)
     injury, unmatched = oracle.rotowire_injury_report(args.db, now)
     newest_news = max(p['published_utc'] for p in injury['players'])
-    official_injury = official_weekly_injury_report.fetch(
-        args.season, args.week, now, sources / f'nfl-week-{args.week}-injury-report-{args.season}.html')
-    injury['source_available_utc'] = official_injury['available_utc']
     memory_marker('injury_report', started)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
@@ -615,7 +611,6 @@ def main(argv=None):
                 else:
                     attach_espn_membership(snap, captures, cutoff)
                 attach_observed_elevations(snap, args.db, pregame_snapshot.parse_as_of(cutoff))
-                official_weekly_injury_report.apply(snap, official_injury)
             except ValueError as exc:
                 refused.append(f'{game_id}: {exc}')
                 continue
@@ -657,8 +652,7 @@ def main(argv=None):
                             **membership_sources,
                             'injury_news': {'table': 'nfl_player_news_updates', 'newest_published_utc': newest_news,
                                             'players_listed': injury['listed'], 'obsolete_dropped': len(injury['obsolete']),
-                                            'unmatched': len(unmatched)},
-                            'official_weekly_injury_report': official_injury},
+                                            'unmatched': len(unmatched)}},
                 'max_depth_chart_age_hours': pregame_snapshot.MAX_DEPTH_CHART_AGE.total_seconds() / 3600,
                 'runtime_readiness': BUILD_RUNTIME_READINESS, 'games': []}
     for game_id, snap in built:
