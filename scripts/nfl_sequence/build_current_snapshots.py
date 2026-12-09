@@ -7,7 +7,7 @@ Every run downloads the published nflverse depth chart and schedule, so it never
     refuses one older than 24 hours (STALE_DEPTH_CHART)
   - injuries are the RotoWire news in --db, each with its publish time; a game status from a team's previous game is
     dropped (oracle.rotowire_injury_report)
-  - membership defaults to ESPN's current team rosters, fetched at build time (the nflverse weekly roster is explicit only)
+  - membership defaults to the nflverse weekly roster; ESPN is not a build input
   - roster_preflight resolves each team's playable roster (Out and inactive players excluded, the next eligible player
     promoted, reasons recorded) and writes it into the snapshot as roster_resolution, so every model reads one roster.
     Any preflight FAIL refuses the game: depth chart over 24 hours old, injury report without publish times, no
@@ -53,7 +53,7 @@ from scripts import nfl_team_codes  # noqa: E402
 DEPTH_URL = 'https://github.com/nflverse/nflverse-data/releases/download/depth_charts/depth_charts_{season}.parquet'
 GAMES_URL = 'https://github.com/nflverse/nfldata/raw/master/data/games.csv'
 WEEKLY_ROSTER_URL = 'https://github.com/nflverse/nflverse-data/releases/download/weekly_rosters/roster_weekly_{season}.parquet'
-DEFAULT_MEMBERSHIP_SOURCE = 'espn'
+DEFAULT_MEMBERSHIP_SOURCE = 'nflverse'
 
 
 CHUNK_BYTES = 1 << 20
@@ -526,8 +526,9 @@ def main(argv=None):
         row = schedule[game_id][0][1]
         db_row = dict(row, home_team=nfl_team_codes.to_db(row['home_team']), away_team=nfl_team_codes.to_db(row['away_team']))
         try:
-            kickoff, url = oracle.scoreboard_kickoff(fetch, db_row)
-            kickoff_facts[game_id] = (kickoff, url, datetime.now(timezone.utc))
+            # The nflverse schedule's Eastern kickoff, not the ESPN scoreboard.
+            kickoff = oracle._et_to_utc(db_row['gameday'], db_row['gametime'])
+            kickoff_facts[game_id] = (kickoff, GAMES_URL, datetime.now(timezone.utc))
         except Exception as exc:
             if args.membership_source != 'official-current':
                 raise
@@ -614,8 +615,6 @@ def main(argv=None):
             except ValueError as exc:
                 refused.append(f'{game_id}: {exc}')
                 continue
-            if args.membership_source != 'official-current':
-                espn_statuses_by_game[game_id] = attach_espn_roster_statuses(snap, args.db, now)
             evidence = resolve_market_qbs(args.props_db, game_id, row['gameday'], row.get('espn'), cutoff)
             snap['market_qb_evidence'] = evidence
             priced_qbs = qb_sets(evidence)
