@@ -136,6 +136,28 @@ def _validate_state(st):
         raise ValueError(f'play state distance must be 1 through the distance to goal (got {togo!r})')
 
 
+def _validate_transition_output(before, after, event):
+    """Fail at the producer when a result has impossible possession/first-down accounting.
+
+    The record validator independently checks the emitted play; this catches errors
+    before the game continues (and during blocked-kick candidate screening).
+    """
+    if after is None:  # scoring / end-of-period transitions have no next-snap state
+        return
+    _validate_state(after)
+    if {after['offense'], after['defense']} != {before['offense'], before['defense']}:
+        raise ValueError(f'{event}: a transition cannot introduce a different team')
+    if after['offense'] != before['offense']:
+        if after['offense'] != before['defense'] or after['defense'] != before['offense']:
+            raise ValueError(f'{event}: possession must swap offense and defense')
+        if after['down'] != 1 or after['togo'] != min(10, after['yl']):
+            raise ValueError(f'{event}: possession change must be first-and-10 or first-and-goal '
+                             f'at {after["yl"]}, got down {after["down"]} to go {after["togo"]}')
+    elif after['down'] == 1 and after['togo'] != min(10, after['yl']):
+        raise ValueError(f'{event}: new first down must be first-and-10 or first-and-goal '
+                         f'at {after["yl"]}, got {after["togo"]} to go')
+
+
 BLOCKED_KICK_STATUSES = ('classified_recovery', 'classified_dead_ball_spot', 'touchdown', 'safety', 'classified_next_snap',
                          'period_expired')
 
@@ -150,7 +172,7 @@ class UnmodelledOutcome(ValueError):
         self.reason = reason
 
 
-def apply_play(st, event, yards, spot=None, kick_outcome=None):
+def _apply_play_unchecked(st, event, yards, spot=None, kick_outcome=None):
     """Apply one sampled play. Returns (after, terminal, flags).
 
     `after` is the state at the next snap, or None when the drive ends with no next snap (touchdown, safety,
@@ -201,7 +223,21 @@ def apply_play(st, event, yards, spot=None, kick_outcome=None):
     return after.legacy_mapping() if after is not None else None, terminal, flags
 
 
+def apply_play(st, event, yards, spot=None, kick_outcome=None):
+    """Validate the integer adapter output; exact legal rulings retain their typed path."""
+    result = _apply_play_unchecked(st, event, yards, spot=spot, kick_outcome=kick_outcome)
+    _validate_transition_output(st, result[0], event)
+    return result
+
+
 def apply_blocked_kick(st, event, outcome):
+    """Validate each resolved blocked-kick state, including sampler preflight."""
+    result = _apply_blocked_kick_unchecked(st, event, outcome)
+    _validate_transition_output(st, result[0], event)
+    return result
+
+
+def _apply_blocked_kick_unchecked(st, event, outcome):
     """Resolve a sampled blocked scrimmage kick under Rule 9 using an observed transition record.
 
     Yardlines in `outcome` are from the relevant team's offensive perspective. The reducer owns possession, downs, and
@@ -348,9 +384,14 @@ def project_blocked_kick_next_snap(outcome, st):
     projected = dict(outcome)
     source_togo = outcome.get('next_snap_ydstogo')
     if type(source_togo) is int:
-        # The line to gain cannot extend beyond the goal line. A source 1st-and-10
-        # projected inside ten yards becomes goal-to-go at the projected spot.
-        projected['next_snap_ydstogo'] = min(source_togo, yardline)
+        if role == 'receiving_team' or outcome.get('next_snap_down') == 1:
+            # A projected new series gets its OWN line to gain. This includes
+            # a kicking-team recovery that earns a first down, not just a handover.
+            projected['next_snap_ydstogo'] = min(10, yardline)
+        else:
+            # A same-team recovery without a first down retains the source
+            # series distance; the projected spot may put it goal-to-go.
+            projected['next_snap_ydstogo'] = min(source_togo, yardline)
     projected.update(next_snap_yardline_100=yardline, geometry_projected=True,
                      projected_from_source_yardline_100=outcome.get('yardline_100'),
                      projected_kick_yardline_100=int(st['yl']))

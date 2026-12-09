@@ -66,3 +66,45 @@ class LegalPossessionReducer(unittest.TestCase):
                         self.assertEqual((after,term),(expected,terminal))
                         cases+=1
         print('INTEGER_REDUCER_PARITY',cases)
+
+
+class IntegerBlockedKickRegression(unittest.TestCase):
+    def test_new_possession_requires_a_legal_new_series_at_producer(self):
+        state = {'offense': 'A', 'defense': 'B', 'down': 4, 'togo': 5, 'yl': 55}
+        row = {'kick_type': 'field_goal', 'classification_status': 'classified_next_snap',
+               'possession_after_role': 'receiving_team', 'next_snap_yardline_100': 45,
+               'next_snap_down': 1, 'next_snap_ydstogo': 10}
+        for event in ('direct', 'play'):
+            for update in ({'next_snap_down': 2}, {'next_snap_ydstogo': 5}):
+                with self.subTest(event=event, update=update):
+                    with self.assertRaisesRegex(ValueError, 'possession change must be first-and-10'):
+                        if event == 'direct':
+                            r.apply_blocked_kick(state, 'blocked_field_goal', {**row, **update})
+                        else:
+                            r.apply_play(state, 'blocked_field_goal', 0, kick_outcome={**row, **update})
+
+    def test_projected_first_and_goal_must_expand_to_new_series(self):
+        for role in ('receiving_team', 'kicking_team'):
+            with self.subTest(role=role):
+                source_los = 95 if role == 'receiving_team' else 5
+                row = {'kick_type': 'punt', 'classification_status': 'classified_next_snap',
+                       'possession_after_role': role, 'yardline_100': source_los,
+                       'next_snap_yardline_100': 5, 'next_snap_down': 1,
+                       'next_snap_ydstogo': 5, 'next_snap_yards_from_los': 0}
+                state = {'offense': 'A', 'defense': 'B', 'down': 4, 'togo': 5, 'yl': 50}
+                projected = r.project_blocked_kick_next_snap(row, state)
+                self.assertEqual(projected['next_snap_yardline_100'], 50)
+                self.assertEqual(projected['next_snap_ydstogo'], 10)
+                after, _, _ = r.apply_blocked_kick(state, 'blocked_punt', projected)
+                self.assertEqual(after['togo'], 10)
+                self.assertEqual(after['offense'], 'B' if role == 'receiving_team' else 'A')
+
+    def test_projected_retained_non_first_down_preserves_source_distance(self):
+        state = {'offense': 'A', 'defense': 'B', 'down': 3, 'togo': 5, 'yl': 50}
+        row = {'kick_type': 'punt', 'classification_status': 'classified_next_snap',
+               'possession_after_role': 'kicking_team', 'next_snap_yards_from_los': -2,
+               'next_snap_down': 4, 'next_snap_ydstogo': 7}
+        after, terminal, _ = r.apply_blocked_kick(state, 'blocked_punt',
+                                                   r.project_blocked_kick_next_snap(row, state))
+        self.assertEqual(after, {'offense': 'A', 'defense': 'B', 'down': 4, 'togo': 7, 'yl': 52})
+        self.assertIsNone(terminal)
