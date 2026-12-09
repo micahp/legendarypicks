@@ -80,3 +80,16 @@ The score-source preflight records both the actual frozen snapshot capture and t
 December 7: the current exporter derives the legacy V2 kicker input from the sealed PK role already present in roster resolution and a shared pre-2026 historical fit (202 kickers). Current snapshot construction and automatic dispatch no longer build or require separate weekly/matchup kicker tables. Only the frozen legacy engine ABI requires a transient content-addressed assignment adapter. Historical pinned reproduction retains its original explicit inputs. Unknown historical kicker ability retains the engine's existing league-curve fallback. No changes to model pins or probability fit. Host acceptance outstanding.
 
 December 7 H/I: current V2 static participation asset is explicitly registered, resolved from the pinned source path and verified by digest, not discovered in weekly directories. Ordinary current retries skip input preparation for exact registered packages. Historical pinned input overrides remain available. Packaging retains existing shared-pool and memo omission; optional streaming per-attribute measurement adds no model state. Real host execution/parity pending.
+
+
+### Source-first execution (December 8 refactor candidate)
+
+The statistical CLI now separates the installed model, prepared inputs and execution. The model source is installed once per exact commit; it contains no matchup snapshot. Input preparation produces a small immutable manifest referencing the independently acquired/frozen artifacts and their digests. Execution consumes that manifest, rejects missing/changed required inputs, and uses the maintained source driver with a first-seed smoke, full seed census and roster postflight. It does not build a portable package or resolve new data during execution.
+
+```sh
+lp-python scripts/nfl_sequence/slc_cli.py install --model MODEL --models-dir SOURCES --source-repo REPO
+lp-python scripts/nfl_sequence/slc_cli.py prepare --model MODEL --models-dir SOURCES --snapshot SNAPSHOT --db FROZEN_DB --cache-dir CACHE --artifact-dir INPUTS --out INPUT_MANIFEST
+lp-python scripts/nfl_sequence/slc_cli.py run --models-dir SOURCES --inputs INPUT_MANIFEST --seeds N --out RUN_DIRECTORY
+````
+
+The eight current registry IDs are supported as source candidates, not yet accepted real-data runs. V1 Complete continues to use its existing autonomous command. Existing statistical engine source commits, treatments and historical pack contracts are unchanged. This first refactor removes mandatory packaging for explicit source runs; it does not yet split reusable historical Reference construction from matchup-time adaptation in the pinned engines or switch the scheduled host path. See [architecture](../../architecture/SLC.md#source-execution-boundary-december-8-refactor-candidate) for limitations and acceptance requirements.

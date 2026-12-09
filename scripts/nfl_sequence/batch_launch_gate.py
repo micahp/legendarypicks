@@ -61,7 +61,7 @@ def require_full_seed_census(rows, start, count, *, research_penalties=False):
     return count
 
 
-def require_report(report, game, snapshot_sha, commit, start, count):
+def require_report(report, game, snapshot_sha, commit, start, count, *, research_penalties=False):
     sim = report.get("simulation") or {}
     summary = report.get("summary") or {}
     if (report.get("game_id") != game
@@ -73,7 +73,7 @@ def require_report(report, game, snapshot_sha, commit, start, count):
     if (sim.get("requested_games") != count or sim.get("seed_start") != start
             or sim.get("seed_end_inclusive") != start + count - 1):
         raise ValueError("RUN_SEED_PLAN_MISMATCH")
-    require_full_seed_census(summary.get("outcomes"), start, count)
+    require_full_seed_census(summary.get("outcomes"), start, count, research_penalties=research_penalties)
     # Some frozen aggregators omit completed overtime games. The actual seed census
     # is authoritative; retain the historical summary count as a separate diagnostic.
     return count

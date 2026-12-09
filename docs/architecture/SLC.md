@@ -98,3 +98,22 @@ The current portable campaign resolves the existing Parquet input automatically;
 ### December 7: H/I consolidation
 
 Current V2 participation fit is a named static registry asset with exact committed path, SHA-256 and Git blob identity; no weekly discovery on current builds. Normal current retries reuse existing immutable registered packages before source materialization or input discovery when snapshot, DB, source and package identities match. Explicit historical configuration retains its normal resolution. The streaming serializer can report exact top-level attribute bytes without an additional serialization pass, and a fixture asserts byte-identical payloads. Existing shared-pool and memo elimination are unchanged. Cross-matchup reuse and any further state removal remain contingent on real full-record parity and memory/time evidence; no new package format or model pin introduced.
+
+
+## Source execution boundary (December 8 refactor candidate)
+
+A model identity is its registry policy, immutable executable source and reusable fitted assets. It does not contain a target game. The normal data-host path is three separate operations:
+
+```mermaid
+flowchart LR
+  M[Installed model source and fitted assets] --> R[Source runtime]
+  D[Cutoff-safe data preparation] --> I[Immutable matchup input manifest]
+  I --> R
+  R --> S[First planned seed smoke and roster postflight]
+  S --> B[Remaining bounded seed chunks]
+  B --> O[Results and acceptance manifest]
+  M -. optional .-> P[Portable export for isolated/offline execution]
+  I -. optional .-> P
+````
+
+The source CLI installs one clean tree per registered source commit (variants sharing a commit share the tree), prepares hashed matchup data without compiling a package, and executes only explicitly prepared inputs using the existing source driver. Missing or modified files and model/policy mismatches stop before simulation. Each chunk, starting with a one-seed smoke, passes the seed census and canonical roster postflight before another chunk starts. The smoke is the first planned seed, not a duplicate simulation. Historical portable packages, checks and source pins are unchanged. This is a development candidate: the pinned statistical loaders still construct a historical Reference and adapt it per matchup at execution time. Reusing a fitted historical Reference across matchups requires separating that state from mutable matchup state inside the model implementation and exact matched-seed verification; source installation alone is not that optimization. Source output acceptance and throughput are unverified on real data. Do not promote to forecasts or replace active scheduled runs without validation.

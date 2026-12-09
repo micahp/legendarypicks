@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -32,7 +33,7 @@ def validate_jobs(jobs):
     if not isinstance(jobs, list) or not jobs:
         raise ValueError("jobs must be a non-empty list")
     shared = ("snapshot", "game_id", "model_commit", "snapshot_sha256", "snapshot_file_sha256", "stop_file")
-    if any(len({j[key] for j in jobs}) != 1 for key in shared):
+    if any(len({j[key] for j in jobs}) != 1 for key in shared) or len({j.get("strict_model") for j in jobs}) != 1:
         raise ValueError("jobs must share exact matchup, reference and stop identity")
     outputs = [Path(j["out"]).resolve() for j in jobs]
     if len(set(outputs)) != len(outputs) or any(
@@ -137,8 +138,17 @@ def execute(jobs, runtime_args, journal, stop):
             check_snapshot(job)
             out = Path(job["out"])
             report = json.loads(out.read_text())
-            require_report(report, job["game_id"], job["snapshot_sha256"], job["model_commit"],
-                           job["seed_start"], job["games"])
+            # Strict source runs use the same canonical roster gate as portable runs,
+            # in a fresh process to avoid importing controller code into the frozen engine.
+            if job.get("strict_model"):
+                subprocess.run([sys.executable, str(Path(__file__).with_name("roster_preflight.py")),
+                                "--source-postflight", "--model", job["strict_model"],
+                                "--snapshot", job["snapshot"], "--report", str(out),
+                                "--seed-start", str(job["seed_start"]), "--games", str(job["games"])],
+                               cwd=Path(__file__).resolve().parents[2], check=True)
+            else:
+                require_report(report, job["game_id"], job["snapshot_sha256"], job["model_commit"],
+                               job["seed_start"], job["games"])
             record.update(accepted=True, exit_code=0, report_sha256=sha256(out))
         except Exception as exc:
             record.update(exit_code=code or 1, error=str(exc))

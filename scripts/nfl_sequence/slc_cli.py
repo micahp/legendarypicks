@@ -6,6 +6,7 @@ import argparse
 from datetime import datetime
 from contextlib import contextmanager
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, get_model, PARTICIPATION_FIELD_ASSET
-import simulate_portable_pack
 
 
 def _env_path(name, *, required=True):
@@ -785,7 +785,249 @@ def build(args):
     return 0
 
 
+def _source_identity(spec):
+    return hashlib.sha256(json.dumps(spec, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _installed_source(spec, models_dir):
+    """One immutable executable source tree per commit, not per matchup."""
+    root = (Path(models_dir).resolve() / spec["code_commit"])
+    git = ["git", "-C", str(root)]
+    if not (root / "scripts/nfl_sequence/simulate_pregame_batch.py").is_file():
+        raise FileNotFoundError("MODEL_NOT_INSTALLED: " + str(root))
+    if Path(subprocess.check_output(git + ["rev-parse", "--show-toplevel"], text=True).strip()).resolve() != root:
+        raise ValueError("MODEL_SOURCE_ROOT_MISMATCH")
+    if subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip() != spec["code_commit"]:
+        raise ValueError("MODEL_REGISTRY_CODE_COMMIT_MISMATCH")
+    if subprocess.check_output(git + ["status", "--porcelain", "--untracked-files=all"], text=True).strip():
+        raise ValueError("DIRTY_MODEL_CODE")
+    return root
+
+
+def install_source(args):
+    """Install an already-versioned model. No snapshot, database or simulation."""
+    spec = get_model(args.model)
+    _check_python(args.model, spec)
+    cache = args.models_dir.resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    root = cache / spec["code_commit"]
+    with (cache / ".install.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not root.exists():
+            git = ["git", "-C", str(args.source_repo.resolve(strict=True))]
+            commit = spec["code_commit"]
+            listing = subprocess.check_output(git + ["ls-tree", "-lr", commit], text=True)
+            tracked = sum(int(parts[3]) for line in listing.splitlines()
+                          if len(parts := line.split(None, 4)) >= 4 and parts[3].isdigit())
+            if shutil.disk_usage(cache).free < tracked + (1 << 30):
+                raise RuntimeError("MODEL_SOURCE_DISK_HEADROOM_INSUFFICIENT")
+            subprocess.run(git + ["worktree", "add", "--detach", "--quiet", str(root), commit], check=True)
+        root = _installed_source(spec, cache)
+    print(root)
+    return 0
+
+
+def _source_snapshot(path):
+    # The canonical controller, not the selected frozen model, checks admission.
+    sys.path.insert(1, str(HERE.parents[1]))
+    import pregame_snapshot
+    import roster_preflight
+    from prop_identity import validated_priced_qbs
+    snapshot = pregame_snapshot.load_frozen_snapshot(str(path))
+    if (snapshot.get("evaluation") or {}).get("verified") is not True:
+        raise ValueError("UNVERIFIED_SOURCE_SNAPSHOT")
+    checks, resolved = roster_preflight.check(snapshot, validated_priced_qbs(snapshot))
+    checks.append(roster_preflight.exclusions_applied(snapshot, resolved))
+    if (snapshot.get("roster_resolution") or {}).get("content_hash") != resolved["content_hash"]:
+        raise ValueError("SNAPSHOT_ROSTER_RESOLUTION_MISMATCH")
+    if roster_preflight.failed(checks):
+        raise ValueError("SNAPSHOT_ROSTER_PREFLIGHT_FAILED: " + repr(roster_preflight.failed(checks)))
+    return snapshot
+
+
+def _pin_file(path):
+    path = Path(path).resolve(strict=True)
+    if not path.is_file():
+        raise ValueError("MODEL_INPUT_NOT_FILE: " + str(path))
+    return {"path": str(path), "sha256": _file_sha256(path)}
+
+
+def _verify_file_pin(pin):
+    if _pin_file(pin["path"]) != {"path": pin["path"], "sha256": pin["sha256"]}:
+        raise ValueError("MODEL_INPUT_CHANGED: " + pin["path"])
+    return Path(pin["path"])
+
+
+def _source_arguments(spec, artifacts):
+    """Use registry requirements only. A prepared input cannot override model policy."""
+    items = spec.get("build_inputs", ())
+    required = {i["flag"] for i in items if i.get("kind") != "value"}
+    if set(artifacts) != required:
+        raise ValueError("MODEL_INPUT_SET_MISMATCH: required=" + repr(sorted(required)))
+    result = []
+    for item in items:
+        flag = item["flag"]
+        if item.get("kind") == "value":
+            if not flag.endswith("-sha256") or flag[:-7] not in artifacts:
+                raise ValueError("UNSUPPORTED_MODEL_INPUT_VALUE: " + flag)
+            result.extend((flag, artifacts[flag[:-7]]["sha256"]))
+        else:
+            result.extend((flag, str(_verify_file_pin(artifacts[flag]))))
+    return result
+
+
+def _read_source_inputs(path, models_dir):
+    data = json.loads(Path(path).read_text())
+    if data.get("schema") != "lp-slc-source-inputs-1":
+        raise ValueError("SOURCE_INPUT_SCHEMA_MISMATCH")
+    spec = get_model(data["model"])
+    if data["model"] not in CURRENT_MODELS or data.get("code_commit") != spec["code_commit"] or data.get("model_identity_sha256") != _source_identity(spec):
+        raise ValueError("SOURCE_INPUT_MODEL_IDENTITY_MISMATCH")
+    root = _installed_source(spec, models_dir)
+    snapshot_path = _verify_file_pin(data["snapshot"])
+    database = _verify_file_pin(data["database"])
+    snap = _source_snapshot(snapshot_path)
+    if (data["game_id"] != snap["schedule"]["game_id"]
+            or data["snapshot_sha256"] != snap["snapshot_sha256"]):
+        raise ValueError("SOURCE_INPUT_SNAPSHOT_IDENTITY_MISMATCH")
+    artifacts = data["artifacts"]
+    forwarded = _source_arguments(spec, artifacts)
+    for flag, asset in spec.get("static_assets", {}).items():
+        pin = artifacts[flag]
+        if pin["sha256"] != asset["sha256"] or Path(pin["path"]) != root / asset["path"]:
+            raise ValueError("REGISTERED_STATIC_ASSET_HASH_MISMATCH: " + asset["id"])
+    score = artifacts.get("--season-score-file")
+    revised = False
+    if score is not None:
+        evidence = score.get("score_source_evidence") or {}
+        if (evidence.get("game_id") != data["game_id"]
+                or evidence.get("snapshot_sha256") != data["snapshot_sha256"]
+                or evidence.get("season_score_file_sha256") != score["sha256"]
+                or evidence.get("score_source_scope") not in ("cutoff_available", "retrospective_score_revision")):
+            raise ValueError("SCORE_SOURCE_EVIDENCE_MISMATCH")
+        revised = evidence["score_source_scope"] == "retrospective_score_revision"
+    counts = artifacts.get("--participation-snap-counts")
+    if counts is not None:
+        from matchup_inputs import assert_snap_counts_match
+        assert_snap_counts_match(counts["path"], snap)
+        count_evidence = json.loads(Path(counts["path"]).read_text())
+        # Unknown release evidence is not a prospective forecast.
+        revised = revised or count_evidence.get("source_scope") != "cutoff_available"
+    if "--playcall-streak-file" in artifacts:
+        from slc_family_runner import check_streak_file
+        check_streak_file(artifacts["--playcall-streak-file"]["path"], snap, data["game_id"])
+    research = bool(spec.get("experimental_flags", {}).get("research_only_penalties"))
+    run_class = ("cutoff_filtered_reconstruction" if revised else
+                 "verified_snapshot_research_batch" if research else "verified_snapshot_batch")
+    return data, spec, root, database, snapshot_path, forwarded, run_class
+
+
+def prepare_source_inputs(args):
+    """Prepare data independently of model execution or portable export."""
+    spec = get_model(args.model)
+    root = _installed_source(spec, args.models_dir)
+    snapshot_pin = _pin_file(args.snapshot)
+    database_pin = _pin_file(args.db)
+    snapshot = Path(snapshot_pin["path"])
+    database = Path(database_pin["path"])
+    snap = _source_snapshot(snapshot)
+    output = args.out.resolve()
+    if output.exists():
+        existing, *_ = _read_source_inputs(output, args.models_dir)
+        if (existing["model"] != args.model or existing["snapshot"] != snapshot_pin
+                or existing["database"] != database_pin or existing["score_policy"] != args.score_source_policy):
+            raise ValueError("EXISTING_SOURCE_INPUTS_MISMATCH")
+        return 0
+    cache = args.cache_dir.resolve()
+    directories = tuple(dict.fromkeys([snapshot.parent, *[p.resolve() for p in args.artifact_dir]]))
+    directories = tuple(p for p in directories if p.is_dir() and p not in (Path(p.anchor), Path.home()))
+    _, artifacts, errors = _resolve_export_inputs(
+        args.model, spec, snapshot, source_root=root, artifact_dirs=directories,
+        database=database, history_cache=cache / "prepared-history",
+        score_cache=cache / "prepared-score-sources",
+        allow_revised_scores=args.score_source_policy == "latest")
+    if errors:
+        raise ValueError("MODEL_INPUTS_BLOCKED: " + json.dumps(errors, sort_keys=True))
+    _verify_file_pin(snapshot_pin)
+    _verify_file_pin(database_pin)
+    _source_arguments(spec, artifacts)
+    data = {"schema": "lp-slc-source-inputs-1", "model": args.model,
+            "code_commit": spec["code_commit"], "model_identity_sha256": _source_identity(spec),
+            "game_id": snap["schedule"]["game_id"], "snapshot_sha256": snap["snapshot_sha256"],
+            "snapshot": snapshot_pin, "database": database_pin, "artifacts": artifacts,
+            "score_policy": args.score_source_policy}
+    # Validate before publishing; input preparation never launches the engine.
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+        candidate = Path(temp) / output.name
+        candidate.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        _read_source_inputs(candidate, args.models_dir)
+        os.link(candidate, output)
+    print(output)
+    return 0
+
+
+def run_source(args):
+    """Run an installed model with already prepared inputs; no compile/download/refit command."""
+    inputs = args.inputs.resolve(strict=True)
+    input_hash = _file_sha256(inputs)
+    data, spec, root, database, snapshot, forwarded, run_class = _read_source_inputs(inputs, args.models_dir)
+    output = args.out.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    model, game = data["model"], data["game_id"]
+    manifest_path = output / ("manifest." + model + ".json")
+    # First planned seed is the smoke, not an additional discarded or repeated seed.
+    plan = [(args.seed_start, 1)]
+    end = args.seed_start + args.seeds
+    plan += [(start, min(25, end - start)) for start in range(args.seed_start + 1, end, 25)]
+    jobs = [{"snapshot": str(snapshot), "game_id": game, "model_commit": spec["code_commit"],
+             "snapshot_sha256": data["snapshot_sha256"], "snapshot_file_sha256": data["snapshot"]["sha256"],
+             "seed_start": start, "games": count, "out": str(output / ("seed-%06d-%06d.json" % (start, start + count - 1))),
+             "stop_file": str(output / ".stop"), "strict_model": model}
+            for start, count in plan]
+    jobs_path = output / "jobs.json"
+    jobs_path.write_text(json.dumps(jobs, indent=2, sort_keys=True) + "\n")
+    manifest = {"schema": "lp-slc-source-batch-1", "model": model, "game_id": game,
+                "code_commit": spec["code_commit"], "snapshot_sha256": data["snapshot_sha256"],
+                "inputs": str(inputs), "inputs_sha256": input_hash, "seed_start": args.seed_start,
+                "requested_seeds": args.seeds, "run_class": run_class,
+                # Source engines themselves do not verify historical publisher availability.
+                "forecast_eligible": False, "status": "running", "chunks": []}
+    def save():
+        tmp = manifest_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
+        os.replace(tmp, manifest_path)
+    save()
+    try:
+        runtime_args = ["--db", str(database), "--slc-profile", spec["profile"], "--export-boxscores",
+                        *forwarded, *spec.get("build_args", [])]
+        result = subprocess.run([sys.executable, str(HERE / "run_pregame_model_batch.py"),
+                                 "--jobs", str(jobs_path), *runtime_args], cwd=root,
+                                env={**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
+                                     "MKL_NUM_THREADS": "1"})
+        journal = jobs_path.with_suffix(".completion.jsonl")
+        if journal.is_file():
+            manifest["chunks"] = [json.loads(line) for line in journal.read_text().splitlines()]
+        records = manifest["chunks"]
+        if (result.returncode or len(records) != len(jobs)
+                or any(r.get("accepted") is not True or r.get("exit_code") != 0
+                       or r.get("out") != job["out"] or r.get("report_sha256") != _file_sha256(job["out"])
+                       for r, job in zip(records, jobs))):
+            raise ValueError("SOURCE_BATCH_REJECTED")
+        if _file_sha256(inputs) != input_hash:
+            raise ValueError("SOURCE_INPUT_MANIFEST_CHANGED")
+        _read_source_inputs(inputs, args.models_dir)
+        manifest.update(status="completed", valid_seeds=args.seeds)
+        save()
+        return 0
+    except BaseException as exc:
+        manifest.update(status="failed", error=str(exc))
+        save()
+        raise
+
+
 def simulate(args):
+    import simulate_portable_pack
     models_dir = args.models_dir.resolve()
     snapshot = args.snapshot or _env_path("SLC_GAME_SNAPSHOT", required=False)
     if not snapshot:
@@ -900,6 +1142,29 @@ def main(argv=None):
     runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     parser = argparse.ArgumentParser(prog="slc")
     commands = parser.add_subparsers(dest="command", required=True)
+    install_cmd = commands.add_parser("install", help="install immutable statistical model source once")
+    install_cmd.add_argument("--model", required=True, choices=CURRENT_MODELS)
+    install_cmd.add_argument("--models-dir", required=True, type=Path)
+    install_cmd.add_argument("--source-repo", type=Path, default=HERE.parents[1])
+    install_cmd.set_defaults(func=install_source)
+    prepare_cmd = commands.add_parser("prepare", help="prepare immutable matchup inputs, no model execution")
+    prepare_cmd.add_argument("--model", required=True, choices=CURRENT_MODELS)
+    prepare_cmd.add_argument("--models-dir", required=True, type=Path)
+    prepare_cmd.add_argument("--snapshot", required=True, type=Path)
+    prepare_cmd.add_argument("--db", required=True, type=Path)
+    prepare_cmd.add_argument("--cache-dir", required=True, type=Path)
+    prepare_cmd.add_argument("--artifact-dir", type=Path, action="append", default=[])
+    prepare_cmd.add_argument("--score-source-policy", choices=("latest", "as-of"), default="latest")
+    prepare_cmd.add_argument("--out", required=True, type=Path)
+    prepare_cmd.set_defaults(func=prepare_source_inputs)
+    run_cmd = commands.add_parser("run", help="run an installed source model using prepared inputs")
+    run_cmd.add_argument("--models-dir", required=True, type=Path)
+    run_cmd.add_argument("--inputs", required=True, type=Path)
+    run_cmd.add_argument("--seeds", required=True, type=int)
+    run_cmd.add_argument("--seed-start", type=int, default=300001)
+    run_cmd.add_argument("--out", required=True, type=Path)
+    run_cmd.set_defaults(func=run_source)
+
     pack_cmd = commands.add_parser("pack")
     pack_ops = pack_cmd.add_subparsers(dest="pack_command", required=True)
     build_cmd = pack_ops.add_parser("build")
