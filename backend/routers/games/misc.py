@@ -450,6 +450,7 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
         raise HTTPException(400, "utc_offset_minutes must be between -840 and 840")
 
     tours = ("atp", "wta") if tour == "all" else (tour,)
+    winner_summary: dict[str, dict[str, float | int]] = {}
     local_midnight = dt.datetime.combine(selected_day, dt.time())
     utc_start = local_midnight + dt.timedelta(minutes=utc_offset_minutes)
     utc_end = utc_start + dt.timedelta(days=1)
@@ -463,9 +464,30 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
             "league TEXT NOT NULL,game_date TEXT NOT NULL,game_id TEXT NOT NULL,start_time TEXT NOT NULL,"
             "locked_at TEXT NOT NULL,projection TEXT NOT NULL,model_version TEXT,PRIMARY KEY(league,game_id))"
         )
+        from tennis_forecast_ledger import ensure_schema
+        ensure_schema(con)
         from tennis_bovada_odds import bovada_odds
         now_utc = dt.datetime.now(dt.timezone.utc)
         for league in tours:
+            from tennis_forecast_ledger import ensure_schema
+            ensure_schema(con)
+            for model_key, version in (
+                ("elo", "global-surface-elo-blend-v1"),
+                ("point_sim", "serve-return-point-simulator-v1"),
+            ):
+                accumulator = winner_summary.setdefault(model_key, {"n": 0, "brier_total": 0.0, "log_loss_total": 0.0})
+                for score_row in con.execute(
+                    "SELECT scores_json FROM tennis_forecast_grades WHERE league=? AND target='winner' AND model_version=?",
+                    (league, version),
+                ).fetchall():
+                    try:
+                        scores = json.loads(score_row["scores_json"])
+                        brier, log_loss = float(scores["brier"]), float(scores["log_loss"])
+                    except (TypeError, ValueError, KeyError):
+                        continue
+                    accumulator["n"] += 1
+                    accumulator["brier_total"] += brier
+                    accumulator["log_loss_total"] += log_loss
             rows = con.execute(
                 "SELECT game_id,payload,state,start_time FROM scoreboard_snapshots "
                 "WHERE league=? AND game_date BETWEEN ? AND ? ORDER BY start_time,game_id",
@@ -482,6 +504,14 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                 str(stat["game_id"]): dict(stat)
                 for stat in con.execute(
                     "SELECT game_id,home_aces,away_aces,source_url FROM tennis_match_stats_overrides "
+                    "WHERE league=? AND game_date BETWEEN ? AND ?",
+                    (league, date_from, date_through),
+                ).fetchall()
+            }
+            double_fault_stats = {
+                str(stat["game_id"]): dict(stat)
+                for stat in con.execute(
+                    "SELECT game_id,home_double_faults,away_double_faults,source_url FROM tennis_match_df_overrides "
                     "WHERE league=? AND game_date BETWEEN ? AND ?",
                     (league, date_from, date_through),
                 ).fetchall()
@@ -555,6 +585,9 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                                "homeAces": match_stats.get(str(row["game_id"]), {}).get("home_aces"),
                                "awayAces": match_stats.get(str(row["game_id"]), {}).get("away_aces"),
                                "acesSourceUrl": match_stats.get(str(row["game_id"]), {}).get("source_url"),
+                               "homeDoubleFaults": double_fault_stats.get(str(row["game_id"]), {}).get("home_double_faults"),
+                               "awayDoubleFaults": double_fault_stats.get(str(row["game_id"]), {}).get("away_double_faults"),
+                               "doubleFaultsSourceUrl": double_fault_stats.get(str(row["game_id"]), {}).get("source_url"),
                                "totalGames": total_games,
                                "sets": set_breakdown} if status == "post" else None,
                     "identity": {"home": spine.get(home_id), "away": spine.get(away_id)},
@@ -631,6 +664,64 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                     "captured" if frozen_odds is not None
                     else "unavailable" if quote_attempted else "legacy" if lock else None
                 )
+                if projection:
+                    winner_grades = {
+                        str(item["model_version"]): item
+                        for item in con.execute(
+                            "SELECT model_version,actual_json,scores_json FROM tennis_forecast_grades "
+                            "WHERE league=? AND game_id=? AND target='winner'",
+                            (league, match["gameId"]),
+                        ).fetchall()
+                    }
+                    versions = projection.get("modelVersions") or {}
+                    winner_specs = (
+                        ("elo", "Elo blend", "winner", "homeWinProbability"),
+                        ("point_sim", "Serve/return simulator", "winnerPointSim", "homeWinProbabilityPointSim"),
+                    )
+                    projection["winnerModels"] = []
+                    for key, label, version_key, probability_key in winner_specs:
+                        probability = projection.get(probability_key)
+                        version = versions.get(version_key)
+                        if probability is None or not version:
+                            continue
+                        grade = winner_grades.get(str(version))
+                        grade_data = None
+                        if grade:
+                            try:
+                                actual = json.loads(grade["actual_json"])
+                                scores = json.loads(grade["scores_json"])
+                                grade_data = {
+                                    "actual": actual,
+                                    "brier": scores.get("brier"),
+                                    "logLoss": scores.get("log_loss"),
+                                }
+                            except (TypeError, ValueError):
+                                pass
+                        projection["winnerModels"].append({
+                            "key": key, "label": label, "modelVersion": version,
+                            "homeProbability": probability, "grade": grade_data,
+                        })
+                    projection["targetGrades"] = {"aces": [], "double_faults": [], "total_games": []}
+                    target_version_keys = {"total_games": "totalGames", "double_faults": "doubleFaults"}
+                    for target in projection["targetGrades"]:
+                        expected_version = versions.get(target_version_keys.get(target, target))
+                        if not expected_version:
+                            continue
+                        for grade_row in con.execute(
+                            "SELECT model_version,actual_json,scores_json FROM tennis_forecast_grades "
+                            "WHERE league=? AND game_id=? AND target=?",
+                            (league, match["gameId"], target),
+                        ).fetchall():
+                            if grade_row["model_version"] != expected_version:
+                                continue
+                            try:
+                                projection["targetGrades"][target].append({
+                                    "modelVersion": grade_row["model_version"],
+                                    "actual": json.loads(grade_row["actual_json"]),
+                                    "scores": json.loads(grade_row["scores_json"]),
+                                })
+                            except (TypeError, ValueError):
+                                continue
                 grade = grades.get(match["gameId"])
                 match["grades"] = ({
                     "winner": grade["winner"],
@@ -660,6 +751,10 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
         (match.get("projection") or {}).get("projectedWinner") for match in out
     ):
         model_reason = "No locked Elo-informed V2 forecasts are available for this date yet."
+    for accumulator in winner_summary.values():
+        n = int(accumulator["n"])
+        accumulator["brier"] = accumulator.pop("brier_total") / n if n else None
+        accumulator["logLoss"] = accumulator.pop("log_loss_total") / n if n else None
     return {
         "available": True,
         "reason": None if out else "No persisted tennis matches are available for this date.",
@@ -670,6 +765,7 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
             "brierN": len(accuracy_scores),
         },
         "source": "scoreboard_snapshots + tennis spine + pre-match Sackmann history",
+        "winnerModelSummary": winner_summary,
         "matches": out,
     }
 
