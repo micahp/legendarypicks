@@ -2,8 +2,7 @@ import Head from 'next/head'
 import {useEffect,useMemo,useState} from 'react'
 import {CFP_ROUNDS,CFP_POINTS,cfpDraw,participants,select,validate,modelBracket,pathsToVictory} from '../../lib/bracketEngine.mjs'
 import TeamEditorialCapsule from '../../components/Leagues/TeamEditorialCapsule'
-const api='/api/brackets/cfp-2026'
-async function request(path='',body?:any){const res=await fetch(api+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json();if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:`Request failed (${res.status})`);return data}
+import {requestCfp as request} from '../../lib/cfpApi'
 const button='border border-zinc-700 rounded px-3 py-2 text-sm disabled:opacity-40'
 export default function BracketsPage(){
  const [m,setM]=useState<any>(null),[picks,setPicks]=useState<Record<string,string>>({}),[loadedKey,setLoadedKey]=useState(''),[round,setRound]=useState(0),[scout,setScout]=useState<string|null>(null),[notice,setNotice]=useState(''),[group,setGroup]=useState(''),[groups,setGroups]=useState<any[]>([]),[groupName,setGroupName]=useState(''),[privateGroup,setPrivate]=useState(true),[alias,setAlias]=useState(''),[entry,setEntry]=useState(''),[board,setBoard]=useState<any>(null),[busy,setBusy]=useState(false),[viewOfficial,setViewOfficial]=useState(false),[proj,setProj]=useState<any>(null),[viewProjected,setViewProjected]=useState(false)
