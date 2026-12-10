@@ -240,7 +240,7 @@ Team rows below copy the saved team box-score fields. `—` means the field was 
 | WAS–TEN | WAS | Jayden Daniels | 1/67 | 9 | 1 | 2 |
 |  | TEN | Cam Ward | 1/102 | 7 | 0 | 4 |
 
-### Matchups rejected before kickoff
+### Initial sweep: matchups rejected before kickoff
 
 | Matchup | Run-gate result | Frozen-input finding |
 |---|---|---|
@@ -262,7 +262,7 @@ Across these eleven accepted artifacts, `summary.scrimmage_plays` matches the co
 - KC–LAR ratings profile: `/root/runs/week-13/ratings/KC_LA.json`; its provenance schema is present and its `roster_snapshot_sha256` matches the r22 KC–LAR snapshot file SHA-256.
 - The original pinned playbook manifest was not present. As in the first JAX–CHI run, this sweep used a temporary manifest built from hash-checked 2025 team profiles and changed the expected manifest digest only in the temporary launcher. LP source files were not changed for the runs. The original manifest digest check remains unverified.
 
-## Consolidated-head rerun
+## Initial consolidated-head rerun (before ratings recovery)
 
 **Run date:** 2026-12-09
 **LP source:** `183fb87fcb266c420e781f98c4249992aea4e1de` (`v1-complete`)
@@ -304,6 +304,198 @@ The missing HOU–PIT and SF–NYG rating inputs were recovered from the local W
 
 For player biography resolution, I used the preserved pre-Week-13 nflverse weekly-roster Parquet capture, SHA-256 `b7bb692ee6daacd69952021e161796966018c026d84a946fb96d4069c7c4c326`. It contains weeks 1–12. A CSV adapter was made for the recovered builder; its SHA-256 is recorded in the generated profile metadata. The publisher's release files are available from [nflverse-data](https://github.com/nflverse/nflverse-data/releases), including the [weekly_rosters release](https://github.com/nflverse/nflverse-data/releases/tag/weekly_rosters).
 
+### HOU at PIT — HOU 3–19 PIT
+
+- **Drives:** 72; **offensive plays:** 242 (3.36 per drive).
+- **Average possession time per drive:** 49.75 seconds (3582 recorded possession seconds ÷ 72 drives).
+- **Drive-array events:** 278 (3.86 per drive). This is a separate count from offense-only plays and includes logged kicking events.
+
+| Team | Points | Drives | Possession seconds | Avg. seconds/drive | Offense plays | Plays/drive | Pass comp/att | Pass yards | INT | Rush att | Rush yards | Punts | FG made/att | XP made/att | TD | Turnovers |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| HOU | 3 | 38 | 2036 | 53.58 | 132 | 3.47 | 12/88 | 151 | 11 | 44 | -1 | 14 | 1/3 | —/— | — | 13 |
+| PIT | 19 | 34 | 1546 | 45.47 | 110 | 3.24 | —/72 | — | 4 | 38 | 30 | 15 | 0/4 | 1/3 | 3 | 6 |
+
+#### Complete team stat records
+
+These are the complete team objects from `record.stats.team`; absent keys are left absent rather than represented as zero.
+
+- **HOU:** `{"blocked_field_goals":2,"blocked_kick_return_yards":1,"blocked_kick_returns":2,"defensive_interceptions":4,"drives":38,"fg_att":3,"fg_made":1,"fumble_recoveries":4,"fumble_return_yards":-3,"fumbles":4,"fumbles_lost":2,"interceptions":11,"kick_blocks":4,"kickoff_return_yards":40,"kickoff_returns":2,"kickoffs":2,"pass_att":88,"pass_comp":12,"pass_deflections":69,"pass_tgt":88,"pass_yds":151,"plays":132,"points":3,"possession_seconds":2036,"punt_return_yards":-6,"punt_returns":7,"punt_yds":588,"punts":14,"receiving_yds":151,"rush_att":44,"rush_yds":-1,"solo_tackles":47,"tackles":47,"turnovers":13,"turnovers_on_downs":10}`
+- **PIT:** `{"blocked_field_goals":3,"blocked_kick_return_yards":1,"blocked_kick_returns":3,"defensive_interceptions":11,"drives":34,"extra_point_att":3,"extra_point_made":1,"fg_att":4,"fg_made":0,"forced_fumbles":1,"fumble_recoveries":3,"fumble_return_yards":55,"fumbles":3,"fumbles_lost":2,"interceptions":4,"kick_blocks":2,"kickoff_return_yards":20,"kickoff_returns":1,"kickoffs":4,"pass_att":72,"pass_deflections":77,"pass_tgt":72,"plays":110,"points":19,"possession_seconds":1546,"punt_return_yards":22,"punt_returns":6,"punt_yds":645,"punts":15,"return_touchdowns":3,"rush_att":38,"rush_yds":30,"solo_tackles":56,"tackles":56,"touchdowns":3,"turnovers":6,"turnovers_on_downs":13}`
+
+#### Quarterback passing lines
+
+| Player | Team | Comp/att | Pass yards | Pass TD | INT |
+|---|---|---:|---:|---:|---:|
+| Mason Rudolph | PIT | —/72 | — | — | 4 |
+| C.J. Stroud | HOU | 12/88 | 151 | 0 | 11 |
+
+#### Full player box score
+
+All saved player rows are included. Categories are copied from `record.stats.player`; participation is shown, while internal diagnostics are excluded. A missing category or field is not treated as zero.
+
+| Player | Team | Pos. | Recorded box-score stats |
+|---|---|---|---|
+| Cameron Heyward | PIT | RDE | defense: solo_tackles=3, tackles=3; participation: defensive_snaps=132, special_teams_snaps=45 |
+| Chris Boswell | PIT | PK | kicking: extra_point_att=3, extra_point_made=1, fg_att=4, fg_made=0, kickoffs=4; participation: special_teams_snaps=45 |
+| Danielle Hunter | HOU | RDE | defense: solo_tackles=2, tackles=2; participation: defensive_snaps=110, special_teams_snaps=45 |
+| Ka'imi Fairbairn | HOU | PK | kicking: fg_att=3, fg_made=1, kickoffs=2; participation: special_teams_snaps=45 |
+| Sheldon Rankins | HOU | RDT | defense: solo_tackles=10, tackles=10; participation: defensive_snaps=110, special_teams_snaps=45; returning: blocked_kick_return_yds=1, blocked_kick_returns=1, td=0 |
+| Jalen Ramsey | PIT | NB | defense: forced_fumbles=1, solo_tackles=25, tackles=25; participation: defensive_snaps=132, special_teams_snaps=45; returning: blocked_kick_return_yds=1, blocked_kick_returns=3, td=0 |
+| Cameron Johnston | PIT | P | kicking: punt_att=15, punt_yds=645; participation: special_teams_snaps=45 |
+| T.J. Watt | PIT | WLB | defense: solo_tackles=3, tackles=3; participation: defensive_snaps=132, special_teams_snaps=45 |
+| Christian Kuntz | PIT | LS | participation: special_teams_snaps=45 |
+| Dalton Schultz | HOU | TE | participation: offensive_snaps=84, special_teams_snaps=45 |
+| Evan Brown | HOU | C | participation: offensive_snaps=132, special_teams_snaps=45 |
+| Mason Rudolph | PIT | QB | participation: offensive_snaps=110, special_teams_snaps=45; passing: att=72, int=4 |
+| Braden Smith | HOU | RT | participation: offensive_snaps=132, special_teams_snaps=45 |
+| Foster Moreau | HOU | TE | participation: offensive_snaps=5 |
+| DK Metcalf | PIT | WR | defense: kick_blocks=2; miscellaneous: fumble_recoveries=1, fumble_return_yards=-2, fumbles=3, fumbles_lost=2; participation: offensive_snaps=108, special_teams_snaps=45; returning: fumble_return_yds=-2, fumble_returns=1, kickoff_return_yds=20, kickoff_returns=1, punt_return_yds=22, punt_returns=6, td=0 |
+| David Montgomery | HOU | RB | defense: kick_blocks=4, solo_tackles=1, tackles=1; miscellaneous: fumble_recoveries=3, fumble_return_yards=-3, fumbles=3, fumbles_lost=1; participation: offensive_snaps=20, special_teams_snaps=45; returning: fumble_return_yds=-3, fumble_returns=3, kickoff_return_yds=40, kickoff_returns=2, punt_return_yds=-6, punt_returns=7, td=0; rushing: att=3, contact_observed_attempts=3, long=-1, td=0, yards_after_contact=1, yds=-3 |
+| Jamel Dean | PIT | RCB | defense: interceptions=11, pass_deflections=77, solo_tackles=5, tackles=5; miscellaneous: fumble_recoveries=1, fumble_return_yards=0; participation: defensive_snaps=132, special_teams_snaps=45; returning: fumble_return_yds=0, fumble_returns=1, td=0 |
+| Rico Dowdle | PIT | RB | participation: offensive_snaps=33; rushing: att=9, contact_observed_attempts=9, long=2, td=0, yards_after_contact=8, yds=1 |
+| Michael Pittman Jr. | PIT | WR | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=36; receiving: tgt=16 |
+| Patrick Queen | PIT | RILB | defense: solo_tackles=3, tackles=3; miscellaneous: fumble_recoveries=1, fumble_return_yards=57; participation: defensive_snaps=132, special_teams_snaps=45; returning: fumble_return_yds=57, fumble_returns=1, td=1 |
+| Alex Highsmith | PIT | SLB | participation: special_teams_snaps=45 |
+| Nico Collins | HOU | WR | miscellaneous: fumble_recoveries=1, fumble_return_yards=0; participation: offensive_snaps=126, special_teams_snaps=45; returning: fumble_return_yds=0, fumble_returns=1, td=0 |
+| Brevin Jordan | HOU | TE | participation: offensive_snaps=30 |
+| Tommy Togiai | HOU | LDT | defense: solo_tackles=3, tackles=3; participation: defensive_snaps=110, special_teams_snaps=45 |
+| Pat Freiermuth | PIT | TE | participation: offensive_snaps=91 |
+| Reed Blankenship | HOU | SS | defense: solo_tackles=6, tackles=6; participation: defensive_snaps=110, special_teams_snaps=45 |
+| Jaylen Warren | PIT | RB | participation: offensive_snaps=76; rushing: att=29, contact_observed_attempts=29, long=22, td=0, yards_after_contact=55, yds=29 |
+| Derek Stingley Jr. | HOU | LCB | participation: defensive_snaps=110, special_teams_snaps=31; returning: blocked_kick_return_yds=0, blocked_kick_returns=1, td=0 |
+| Jalen Pitre | HOU | NB | defense: solo_tackles=8, tackles=8; participation: defensive_snaps=110 |
+| Brock Hoffman | PIT | RG | participation: offensive_snaps=110 |
+| Jake Hansen | HOU | WLB | defense: solo_tackles=1, tackles=1; participation: defensive_snaps=110 |
+| Ed Ingram | HOU | RG | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=132 |
+| Jaquan Brisker | PIT | FS | defense: solo_tackles=3, tackles=3; participation: defensive_snaps=132 |
+| Darnell Washington | PIT | TE | participation: offensive_snaps=19 |
+| Henry To'oTo'o | HOU | MLB | defense: solo_tackles=3, tackles=3; participation: defensive_snaps=110 |
+| Kayshon Boutte | HOU | WR | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=11; receiving: tgt=7 |
+| Xavier Hutchinson | HOU | KR | defense: solo_tackles=6, tackles=6; participation: offensive_snaps=132; receiving: air_yac_observed_completions=12, completed_air_yds=42, long=28, rec=12, td=0, tgt=77, yac=109, yds=151 |
+| Spencer Anderson | PIT | LG | participation: offensive_snaps=110 |
+| Emari Demercado | HOU | RB | participation: offensive_snaps=9; rushing: att=3, contact_observed_attempts=3, long=0, td=0, yards_after_contact=1, yds=-2 |
+| Tank Dell | HOU | PR | defense: pass_deflections=1; participation: offensive_snaps=96; receiving: tgt=4 |
+| Will Anderson Jr. | HOU | LDE | defense: solo_tackles=5, tackles=5; participation: defensive_snaps=110 |
+| Keeanu Benton | PIT | NT | participation: defensive_snaps=132 |
+| C.J. Stroud | HOU | QB | participation: offensive_snaps=132; passing: att=88, comp=12, int=11, long=28, td=0, yds=151 |
+| Kamari Lassiter | HOU | RCB | defense: interceptions=4, pass_deflections=68; participation: defensive_snaps=110 |
+| Cade Stover | HOU | TE | participation: offensive_snaps=8 |
+| Roman Wilson | PIT | WR | defense: solo_tackles=3, tackles=3; participation: offensive_snaps=78; receiving: tgt=46 |
+| Calen Bullock | HOU | FS | participation: defensive_snaps=110 |
+| Marvin Harrison Jr. | HOU | WR | participation: offensive_snaps=31 |
+| Troy Fautanu | PIT | LT | participation: offensive_snaps=110 |
+| Zach Frazier | PIT | C | participation: offensive_snaps=110 |
+| Yahya Black | PIT | LDE | participation: defensive_snaps=132 |
+| Woody Marks | HOU | KR | miscellaneous: fumbles=1, fumbles_lost=1; participation: offensive_snaps=103; rushing: att=38, contact_observed_attempts=38, long=26, td=0, yards_after_contact=45, yds=4 |
+| Max Hurleman | PIT | PR | participation: offensive_snaps=35; receiving: tgt=9 |
+| Kai Kroeger | HOU | P | kicking: punt_att=14, punt_yds=588; participation: special_teams_snaps=14 |
+| Aireontae Ersery | HOU | LT | participation: offensive_snaps=132 |
+| Kevin Jobity Jr. | PIT | RDE | participation: defensive_snaps=132 |
+| Daylen Everette | PIT | LCB | participation: defensive_snaps=132 |
+| Kaden Wetjen | PIT | PR | participation: offensive_snaps=1; receiving: tgt=1 |
+| Riley Nowakowski | PIT | FB | participation: offensive_snaps=1 |
+| Robert Spears-Jennings | PIT | SS | defense: solo_tackles=10, tackles=10; participation: defensive_snaps=132 |
+| Marlin Klein | HOU | TE | participation: offensive_snaps=5 |
+| Max Iheanachor | PIT | RT | participation: offensive_snaps=110 |
+| Germie Bernard | PIT | PR | participation: offensive_snaps=72 |
+| Keylan Rutledge | HOU | LG | participation: offensive_snaps=132 |
+
+### SF at NYG — SF 12–17 NYG
+
+- **Drives:** 73; **offensive plays:** 246 (3.37 per drive).
+- **Average possession time per drive:** 48.34 seconds (3529 recorded possession seconds ÷ 73 drives).
+- **Drive-array events:** 282 (3.86 per drive). This is a separate count from offense-only plays and includes logged kicking events.
+
+| Team | Points | Drives | Possession seconds | Avg. seconds/drive | Offense plays | Plays/drive | Pass comp/att | Pass yards | INT | Rush att | Rush yards | Punts | FG made/att | XP made/att | TD | Turnovers |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SF | 12 | 37 | 1772 | 47.89 | 126 | 3.41 | 6/82 | 76 | 6 | 44 | 9 | 14 | 0/1 | 0/2 | 2 | 6 |
+| NYG | 17 | 36 | 1757 | 48.81 | 120 | 3.33 | 5/76 | 141 | 5 | 44 | -24 | 10 | 3/10 | 0/1 | 1 | 6 |
+
+#### Complete team stat records
+
+These are the complete team objects from `record.stats.team`; absent keys are left absent rather than represented as zero.
+
+- **SF:** `{"blocked_field_goals":1,"blocked_kick_return_yards":0,"blocked_kick_returns":1,"defensive_interceptions":5,"drives":37,"extra_point_att":2,"extra_point_made":0,"fg_att":1,"fg_made":0,"forced_fumbles":2,"fumble_recoveries":6,"fumble_return_yards":53,"fumbles":5,"interceptions":6,"kick_blocks":4,"kickoff_return_yards":49,"kickoff_returns":2,"kickoffs":4,"offensive_touchdowns":2,"pass_att":82,"pass_comp":6,"pass_deflections":69,"pass_tgt":82,"pass_yds":76,"penalties":1,"penalty_yards":6,"plays":126,"points":12,"possession_seconds":1772,"punt_return_yards":19,"punt_returns":6,"punt_yds":612,"punts":14,"receiving_yds":76,"rush_att":44,"rush_yds":9,"solo_tackles":54,"tackles":54,"touchdowns":2,"turnovers":6,"turnovers_on_downs":14}`
+- **NYG:** `{"blocked_field_goals":3,"blocked_kick_return_yards":3,"blocked_kick_returns":3,"defensive_interceptions":6,"drives":36,"extra_point_att":1,"extra_point_made":0,"fg_att":10,"fg_made":3,"forced_fumbles":3,"fumble_recoveries":2,"fumble_return_yards":0,"fumbles":3,"fumbles_lost":1,"interceptions":5,"kick_blocks":3,"kickoff_return_yards":114,"kickoff_returns":4,"kickoffs":5,"pass_att":76,"pass_comp":5,"pass_deflections":72,"pass_tgt":76,"pass_yds":141,"plays":120,"points":17,"possession_seconds":1757,"punt_return_yards":73,"punt_returns":7,"punt_yds":487,"punts":10,"receiving_yds":141,"return_touchdowns":1,"rush_att":44,"rush_yds":-24,"safeties":1,"solo_tackles":52,"tackles":52,"touchdowns":1,"turnovers":6,"turnovers_on_downs":12}`
+
+#### Quarterback passing lines
+
+| Player | Team | Comp/att | Pass yards | Pass TD | INT |
+|---|---|---:|---:|---:|---:|
+| Brock Purdy | SF | 6/82 | 76 | 1 | 6 |
+| J.J. McCarthy | NYG | 5/76 | 141 | 0 | 5 |
+
+#### Full player box score
+
+All saved player rows are included. Categories are copied from `record.stats.player`; participation is shown, while internal diagnostics are excluded. A missing category or field is not treated as zero.
+
+| Player | Team | Pos. | Recorded box-score stats |
+|---|---|---|---|
+| Jon Weeks | SF | LS | participation: special_teams_snaps=47 |
+| Trent Williams | SF | LT | participation: offensive_snaps=126, special_teams_snaps=47; returning: blocked_kick_return_yds=0, blocked_kick_returns=1, td=0 |
+| Kyle Juszczyk | SF | FB | miscellaneous: fumble_recoveries=1, fumble_return_yards=0; participation: offensive_snaps=20, special_teams_snaps=47; returning: fumble_return_yds=0, fumble_returns=1, td=0; rushing: att=7, contact_observed_attempts=7, long=1, td=0, yards_after_contact=5, yds=-3 |
+| Keenan Allen | SF | WR | participation: offensive_snaps=53 |
+| Shelby Harris | NYG | LDE | defense: solo_tackles=1, tackles=1; participation: defensive_snaps=126, special_teams_snaps=47 |
+| Mike Evans | SF | WR | defense: kick_blocks=4; miscellaneous: fumble_recoveries=2, fumble_return_yards=98, fumbles=2; participation: offensive_snaps=35, special_teams_snaps=47; receiving: tgt=2; returning: fumble_return_yds=98, fumble_returns=2, kickoff_return_yds=49, kickoff_returns=2, punt_return_yds=19, punt_returns=6, td=0 |
+| Chris Manhertz | NYG | TE | participation: offensive_snaps=29 |
+| DeForest Buckner | SF | RDT | defense: solo_tackles=11, tackles=11; participation: defensive_snaps=120, special_teams_snaps=47 |
+| DJ Reader | NYG | NT | defense: solo_tackles=2, tackles=2; participation: defensive_snaps=126, special_teams_snaps=47; returning: blocked_kick_return_yds=3, blocked_kick_returns=3, td=0 |
+| Jake Brendel | SF | C | miscellaneous: fumble_recoveries=2, fumble_return_yards=-49; participation: offensive_snaps=126, special_teams_snaps=47; returning: fumble_return_yds=-49, fumble_returns=2, td=0 |
+| Demarcus Robinson | SF | WR | defense: solo_tackles=2, tackles=2; participation: offensive_snaps=84; receiving: air_yac_observed_completions=5, completed_air_yds=21, long=20, rec=5, td=1, tgt=31, yac=45, yds=66 |
+| Christian McCaffrey | SF | RB | miscellaneous: fumbles=2; participation: offensive_snaps=99, special_teams_snaps=47; rushing: att=35, contact_observed_attempts=35, long=17, td=1, yards_after_contact=55, yds=14 |
+| George Kittle | SF | TE | participation: offensive_snaps=121, special_teams_snaps=47 |
+| Jermaine Eluemunor | NYG | RT | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=120, special_teams_snaps=47 |
+| Patrick Ricard | NYG | FB | participation: offensive_snaps=8, special_teams_snaps=47; rushing: att=4, contact_observed_attempts=4, long=2, td=0, yards_after_contact=4, yds=1 |
+| Eddy Pineiro | SF | PK | kicking: extra_point_att=2, extra_point_made=0, fg_att=1, fg_made=0, kickoffs=4; participation: special_teams_snaps=47 |
+| Fred Warner | SF | MLB | defense: forced_fumbles=1, solo_tackles=6, tackles=6; participation: defensive_snaps=120, special_teams_snaps=47 |
+| Dre Greenlaw | SF | WLB | defense: solo_tackles=2, tackles=2; participation: defensive_snaps=120, special_teams_snaps=33 |
+| Devin Singletary | NYG | RB | participation: offensive_snaps=45; rushing: att=14, contact_observed_attempts=14, long=2, td=0, yards_after_contact=9, yds=-8 |
+| Nick Bosa | SF | RDE | defense: solo_tackles=2, tackles=2; participation: defensive_snaps=120 |
+| Deebo Samuel | SF | KR | defense: solo_tackles=3, tackles=3; participation: offensive_snaps=73; receiving: air_yac_observed_completions=1, completed_air_yds=5, long=10, rec=1, td=0, tgt=23, yac=5, yds=10 |
+| Corliss Waitman | SF | P | kicking: punt_att=14, punt_yds=612; participation: special_teams_snaps=14 |
+| Jon Runyan | NYG | LG | participation: offensive_snaps=120, special_teams_snaps=47 |
+| Darnell Mooney | NYG | WR | participation: offensive_snaps=38 |
+| Andrew Thomas | NYG | LT | participation: offensive_snaps=120, special_teams_snaps=47 |
+| Deommodore Lenoir | SF | RCB | defense: interceptions=5, pass_deflections=69, solo_tackles=1, tackles=1; miscellaneous: fumble_recoveries=1, fumble_return_yards=4, fumbles=1, penalties=1, penalty_yards=6; participation: defensive_snaps=120; returning: fumble_return_yds=4, fumble_returns=1, td=0 |
+| Ar'Darius Washington | NYG | SS | defense: forced_fumbles=2, kick_blocks=3, solo_tackles=9, tackles=9; miscellaneous: fumbles=1, fumbles_lost=1; participation: defensive_snaps=126, special_teams_snaps=47; returning: kickoff_return_yds=114, kickoff_returns=4, punt_return_yds=73, punt_returns=7, td=1 |
+| Luke Farrell | SF | TE | participation: offensive_snaps=3 |
+| Paulson Adebo | NYG | RCB | defense: interceptions=6, pass_deflections=72, solo_tackles=2, tackles=2; participation: defensive_snaps=126, special_teams_snaps=47 |
+| Osa Odighizuwa | SF | LDT | defense: solo_tackles=2, tackles=2; participation: defensive_snaps=120 |
+| Jevon Holland | NYG | FS | defense: solo_tackles=5, tackles=5; participation: defensive_snaps=126, special_teams_snaps=47 |
+| Micah McFadden | NYG | RILB | defense: solo_tackles=1, tackles=1; participation: defensive_snaps=126, special_teams_snaps=47 |
+| Vederian Lowe | SF | RT | participation: offensive_snaps=126 |
+| Kayvon Thibodeaux | NYG | WLB | defense: solo_tackles=1, tackles=1; participation: defensive_snaps=126, special_teams_snaps=21 |
+| Brock Purdy | SF | QB | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=126; passing: att=82, comp=6, int=6, long=20, td=1, yds=76 |
+| Isaiah Likely | NYG | TE | participation: offensive_snaps=32 |
+| Jordan Stout | NYG | P | kicking: punt_att=10, punt_yds=487; participation: special_teams_snaps=10 |
+| Xavier Gipson | NYG | PR | participation: offensive_snaps=18; receiving: tgt=1 |
+| Ji'Ayir Brown | SF | FS | defense: solo_tackles=4, tackles=4; participation: defensive_snaps=120 |
+| Brayden Willis | SF | TE | participation: offensive_snaps=2 |
+| Jalin Hyatt | NYG | WR | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=86; receiving: tgt=16 |
+| Deonte Banks | NYG | LCB | participation: defensive_snaps=126 |
+| Keion White | SF | LDE | defense: forced_fumbles=1; participation: defensive_snaps=120 |
+| CJ Okoye | NYG | NT | defense: solo_tackles=6, tackles=6; participation: defensive_snaps=126 |
+| Malik Nabers | NYG | WR | defense: forced_fumbles=1, solo_tackles=1, tackles=1; participation: offensive_snaps=118; receiving: air_yac_observed_completions=5, completed_air_yds=27, long=38, rec=5, td=0, tgt=59, yac=114, yds=141 |
+| Renardo Green | SF | LCB | participation: defensive_snaps=120 |
+| Dominick Puni | SF | RG | participation: offensive_snaps=126 |
+| Malik Mustapha | SF | SS | defense: solo_tackles=9, tackles=9; participation: defensive_snaps=120 |
+| Jacob Cowing | SF | PR | participation: offensive_snaps=69; receiving: tgt=26 |
+| Bryan Hudson | NYG | C | participation: offensive_snaps=120 |
+| Dru Phillips | NYG | NB | defense: solo_tackles=17, tackles=17; participation: defensive_snaps=126 |
+| Theo Johnson | NYG | TE | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=47 |
+| J.J. McCarthy | NYG | QB | defense: solo_tackles=1, tackles=1; participation: offensive_snaps=120; passing: att=76, comp=5, int=5, long=38, td=0, yds=141 |
+| Upton Stout | SF | NB | defense: solo_tackles=11, tackles=11; participation: defensive_snaps=120 |
+| Jordan Watkins | SF | PR | participation: offensive_snaps=64 |
+| Jordan James | SF | KR | participation: offensive_snaps=2; rushing: att=1, contact_observed_attempts=1, long=0, td=0, yards_after_contact=1, yds=0 |
+| Thomas Fidone II | NYG | TE | participation: offensive_snaps=12 |
+| Connor Colby | SF | LG | participation: offensive_snaps=126 |
+| Cam Skattebo | NYG | RB | miscellaneous: fumble_recoveries=1, fumble_return_yards=0, fumbles=2; participation: offensive_snaps=67; returning: fumble_return_yds=0, fumble_returns=1, td=0; rushing: att=26, contact_observed_attempts=26, long=4, td=0, yards_after_contact=11, yds=-17 |
+| Malachi Fields | NYG | WR | participation: offensive_snaps=100 |
+| Kaelon Black | SF | RB | participation: offensive_snaps=5; rushing: att=1, contact_observed_attempts=1, long=-2, td=0, yards_after_contact=0, yds=-2 |
+| Bobby Jamison-Travis | NYG | RDE | defense: solo_tackles=3, tackles=3; participation: defensive_snaps=126 |
+| Dominic Zvada | NYG | PK | kicking: extra_point_att=1, extra_point_made=0, fg_att=10, fg_made=3, kickoffs=5; participation: special_teams_snaps=16 |
+| Francis Mauigoa | NYG | RG | miscellaneous: fumble_recoveries=1, fumble_return_yards=0; participation: offensive_snaps=120; returning: fumble_return_yds=0, fumble_returns=1, td=0 |
+
 Both new profiles match their frozen r22 snapshot hashes and cover **105 of 105** officially eligible GSIS IDs. Each profile records `through_week: 12`, all five input hashes, and the ratings-engine hash. No partial Week 12 profile was merged into either generated profile.
 
 | Matchup | Final | Drives | Offense plays | Gate |
@@ -313,7 +505,7 @@ Both new profiles match their frozen r22 snapshot hashes and cover **105 of 105*
 
 These games used seed `300001`, LP source `df17445038d361e85a14c70b49d99eee15a6bda0`, and Gridiron `2fdf146ce73d30118eaf00110f789c19142c4e51` in explicit ordinary exact-placement research mode. Both have verified snapshots, complete legal-game and player-execution flags, no unsupported rules, and passing score-quality checks. An independent check matched each snapshot hash, matched all 16 saved game-validation checks, reproduced score quality, and recomputed acceptance as true.
 
-MIA–DEN remains the single blocked matchup. Its r22 snapshot assigns the required MIA PK role to Daniel Carlson with `status: PROJECTED`; the player is listed as practice squad and `official_eligible: false`. Denver's Wil Lutz is active and eligible. I did not substitute an active player from another position or change roster eligibility. The week therefore has **13 accepted full-game runs out of 14 matchups**. This is a one-seed research run; original failed-seed regressions and multi-seed stability remain outstanding.
+After the initial sweep, the two missing ratings profiles were recovered and HOU–PIT and SF–NYG were run and independently accepted, as detailed below. MIA–DEN remains the only blocked matchup. Its r22 snapshot assigns the required MIA PK role to Daniel Carlson with `status: PROJECTED`; the player is listed as practice squad and `official_eligible: false`. Denver's Wil Lutz is active and eligible. I did not substitute an active player from another position or change roster eligibility. The final slate result is **13 accepted full-game runs out of 14 matchups**. This is a one-seed research run; original failed-seed regressions and multi-seed stability remain outstanding.
 
 - Recovered source inputs, manifest, generated ratings profiles, and HOU/SF runs: `/root/runs/week-13/ratings-recovery-183fb87f/`.
 - HOU–PIT ratings SHA-256: `47c99831e26c63c9d3cb5eee2720970f5082c30e3820634def401a901a532baf`.
