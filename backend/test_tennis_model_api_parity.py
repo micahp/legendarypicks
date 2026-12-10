@@ -291,7 +291,18 @@ def test_v2_accuracy_scores_the_locked_winner_confidence_against_final_winner():
     assert misc._tennis_v2_winner_accuracy(records) == pytest.approx([0.09, 0.36])
 
 
-def test_v1_route_computes_on_demand_and_stores_and_locks_nothing(tmp_path, monkeypatch):
+V1_CANDIDATE = {
+    "probability": 0.6, "projectedWinner": "Home Player", "homeWinProbability": 0.6,
+    "totalGames": 21.5, "modelVersion": projections.MODEL_VERSION_STRINGS["v1"],
+    # The full per-target version set a real v1 projection carries; a stored day without it is recomputed.
+    "modelVersions": {"winner": "global-surface-elo-blend-v1", "winnerPointSim": "serve-return-point-simulator-v1",
+                      "aces": "p1-history-exposure-nb-v1", "doubleFaults": "p1-history-exposure-nb-v1",
+                      "totalGames": "historical-format-surface-empirical-v1"},
+}
+
+
+def test_v1_route_stores_v1_projections_in_v1_tables_only(tmp_path, monkeypatch):
+    import tennis_projection_v1
     path = str(tmp_path / "tennis.sqlite3")
     con = _database(path)
     _snapshot(con)
@@ -302,23 +313,123 @@ def test_v1_route_computes_on_demand_and_stores_and_locks_nothing(tmp_path, monk
 
     def v1_project(con_, league, model_day, matches, model="v2"):
         models_used.append(model)
-        return {"match-1": {"probability": 0.6, "projectedWinner": "Home Player",
-                            "modelVersion": projections.MODEL_VERSION_STRINGS["v1"]}}
+        return {"match-1": dict(V1_CANDIDATE)}
 
     def no_store(*args):
-        raise AssertionError("v1 must not store projections")
+        raise AssertionError("v1 must not write the active model's store")
 
     monkeypatch.setattr(projections, "project_day", v1_project)
     monkeypatch.setattr(projections, "store_candidates", no_store)
 
-    payload = misc.tennis_model_v1("2026-10-17", tour="atp")
+    first = misc.tennis_model_v1("2026-10-17", tour="atp")
+    second = misc.tennis_model_v1("2026-10-17", tour="atp")
 
-    match, = payload["matches"]
-    assert models_used == ["v1"]
-    assert match["projection"]["modelVersion"] == projections.MODEL_VERSION_STRINGS["v1"]
-    assert match["lockedAt"] is None
+    assert models_used == ["v1"]  # the second view reads the stored v1 day
+    for payload in (first, second):
+        match, = payload["matches"]
+        assert match["projection"]["modelVersion"] == projections.MODEL_VERSION_STRINGS["v1"]
+        assert match["lockedAt"] is None
     con = _database(path)
+    assert tennis_projection_v1.stored_candidates(con, "atp", "2026-10-17")["match-1"]["probability"] == 0.6
     assert con.execute("SELECT COUNT(*) FROM tennis_model_locks").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM tennis_model_locks_v1").fetchone()[0] == 0
+    con.close()
+
+
+def test_each_route_reads_only_its_own_version_lock(tmp_path, monkeypatch):
+    import tennis_projection_v1
+    path = str(tmp_path / "tennis.sqlite3")
+    con = _database(path)
+    started = (NOW - dt.timedelta(hours=2)).isoformat()
+    _snapshot(con, state="post", start_time=started)
+    tennis_projection_v1.ensure_lock_schema(con)
+    for table, probability, version in (("tennis_model_locks", 0.7, "v2"),
+                                        ("tennis_model_locks_v1", 0.55, "v1")):
+        con.execute(f"INSERT INTO {table} VALUES(?,?,?,?,?,?,?)",
+                    ("atp", "2026-10-17", "match-1", started, (NOW - dt.timedelta(hours=3)).isoformat(),
+                     json.dumps({"probability": probability, "projectedWinner": "Home Player",
+                                 "modelVersion": projections.MODEL_VERSION_STRINGS[version]}),
+                     projections.MODEL_VERSION_STRINGS[version]))
+    con.commit()
+    con.close()
+    _patch_route(monkeypatch, path)
+
+    v1, = misc.tennis_model_v1("2026-10-17", tour="atp")["matches"]
+    v2, = misc.tennis_model_v2("2026-10-17", tour="atp")["matches"]
+
+    assert v1["projection"]["probability"] == 0.55 and v1["lockedAt"]
+    assert v2["projection"]["probability"] == 0.7 and v2["lockedAt"]
+
+
+def _sweep_setup(tmp_path, monkeypatch, db_name, v1_project):
+    import tennis_lock_sweep as scheduled
+    import tennis_projection_v1
+    con = _database(str(tmp_path / db_name))
+    match = {"gameId": "match-1", "tour": "atp", "startTime": START,
+             "homeAthleteId": "501", "awayAthleteId": "502"}
+    v2_candidate = {"probability": 0.7, "projectedWinner": "Home Player",
+                    "modelVersion": projections.MODEL_VERSION_STRINGS["v2"]}
+    monkeypatch.setattr(scheduled, "due_matches", lambda *args: {("atp", "2026-10-17"): [match]})
+    monkeypatch.setattr(scheduled, "stored_candidates", lambda *args: {"match-1": v2_candidate})
+    monkeypatch.setattr(scheduled, "needs_projection_refresh", lambda *args: False)
+    monkeypatch.setattr(scheduled, "_bovada_quote", lambda *args: None)
+    monkeypatch.setattr(scheduled.scoreboard_store, "ensure_distribution_schema", lambda con: None)
+    monkeypatch.setattr(scheduled, "freeze_new_lock", lambda *args: None)
+    monkeypatch.setattr(tennis_projection_v1, "project_day", v1_project)
+    return scheduled, con
+
+
+def test_sweep_stores_and_locks_v1_beside_v2_on_dev(tmp_path, monkeypatch):
+    import tennis_projection_v1
+    calls = []
+
+    def v1_project(con, league, day, matches):
+        calls.append(day)
+        return {"match-1": dict(V1_CANDIDATE)}
+
+    scheduled, con = _sweep_setup(tmp_path, monkeypatch, "picks.dev.db", v1_project)
+
+    first = scheduled.sweep(con, NOW)
+    second = scheduled.sweep(con, NOW + dt.timedelta(minutes=10))
+
+    assert (first["locked"], first["v1_locked"], first["v1_ledger_targets"]) == (1, 1, 2)
+    assert (second["already_locked"], second["v1_already_locked"]) == (1, 1)
+    assert calls == ["2026-10-17"]  # the second sweep reads the stored v1 day
+    assert json.loads(con.execute("SELECT projection FROM tennis_model_locks").fetchone()[0])["probability"] == 0.7
+    v1_lock = con.execute("SELECT projection,model_version FROM tennis_model_locks_v1").fetchone()
+    assert v1_lock["model_version"] == projections.MODEL_VERSION_STRINGS["v1"]
+    assert json.loads(v1_lock["projection"])["probability"] == 0.6
+    assert tennis_projection_v1.stored_candidates(con, "atp", "2026-10-17")["match-1"]["probability"] == 0.6
+    assert sorted(tuple(row) for row in con.execute(
+        "SELECT target,model_version FROM tennis_forecast_locks")) == [
+        ("total_games", "historical-format-surface-empirical-v1"), ("winner", "global-surface-elo-blend-v1")]
+    con.close()
+
+
+def test_sweep_writes_no_v1_rows_outside_dev(tmp_path, monkeypatch):
+    def v1_project(*args):
+        raise AssertionError("v1 must not run outside dev")
+
+    scheduled, con = _sweep_setup(tmp_path, monkeypatch, "picks.db", v1_project)
+
+    report = scheduled.sweep(con, NOW)
+
+    assert (report["locked"], report["v1_gated"], report["v1_locked"]) == (1, 1, 0)
+    assert con.execute("SELECT name FROM sqlite_master WHERE name LIKE '%v1'").fetchall() == []
+    con.close()
+
+
+def test_v1_failure_keeps_the_v2_lock_and_is_reported(tmp_path, monkeypatch):
+    def v1_project(*args):
+        raise RuntimeError("no v1 history")
+
+    scheduled, con = _sweep_setup(tmp_path, monkeypatch, "picks.dev.db", v1_project)
+
+    report = scheduled.sweep(con, NOW)
+
+    assert (report["locked"], report["v1_failed"]) == (1, 1)
+    assert "no v1 history" in report["v1_errors"][0]
+    assert con.execute("SELECT COUNT(*) FROM tennis_model_locks").fetchone()[0] == 1
     con.close()
 
 

@@ -52,6 +52,19 @@ The ATP ace and double-fault candidate uses historical event counts, service-poi
 
 Total-games projections use complete historical match counts grouped by best-of and surface, with a tour-format fallback when a surface group has fewer than 100 observations. The distribution is smoothed over 0 to 120 games. It is made available only for events whose surface and format are explicitly mapped in `backend/tennis_daily_projections.py`: Shanghai, Wuhan, and the four Grand Slams. Grand Slam ATP singles use best-of-five; WTA uses best-of-three. Unknown event rules leave this target unavailable.
 
+## Model versions and routes
+
+Two projection models run side by side. `ACTIVE_MODEL` in `backend/tennis_daily_projections.py` names the active one.
+
+| Model | `modelVersion` | Route | Stored projections | Full locks |
+|---|---|---|---|---|
+| v2 (active) | `tennis-global-surface-elo-blend-v2` | `/api/tennis/model/v2` | `tennis_projection_days`, `tennis_projection_candidates` | `tennis_model_locks` |
+| v1 | `tennis-global-surface-elo-blend-v1` | `/api/tennis/model/v1` | `tennis_projection_days_v1`, `tennis_projection_candidates_v1` | `tennis_model_locks_v1` |
+
+`/api/tennis/model` is an alias for the active model's route. The method table above lists the v1 per-target methods (`backend/tennis_projection_v1.py`).
+
+The lock timer (`backend/tennis_lock_sweep.py`) locks each due match for v2 first, then for v1. A v1 failure is counted and reported, and it cannot remove a v2 lock. The v1 full lock feeds the v1 route. Each v1 target is also locked in the versioned forecast ledger, and `grade_tennis_model.py` grades it there. The v1 store, v1 locks and ledger grading write to the dev database only. Prod gets no v1 rows until a prod write is approved.
+
 ## Locked forecast grading
 
 `backend/tennis_forecast_ledger.py` stores immutable prospective forecast locks by league, game, target, and method version. It grades winner probabilities with Brier and log loss, and count distributions with negative log score, discrete CRPS, expected-count absolute error, and total-games mean absolute error. A target is graded only when its actual outcome exists. Aces require verified match-stat overrides; double faults require verified double-fault overrides. Missing outcomes remain ungraded rather than being treated as zero.
@@ -66,7 +79,9 @@ The underlying Sackmann-derived data has unresolved licensing restrictions docum
 
 ## References
 
-- `backend/tennis_daily_projections.py` — live projection methods, version identifiers, and event rules.
+- `backend/tennis_daily_projections.py`: active (v2) projection methods, version identifiers, and event rules.
+- `backend/tennis_projection_v1.py`: the v1 projection methods, store and lock table.
+- `backend/tennis_lock_sweep.py`: timer locks for v2 and v1.
 - `backend/tennis_forecast_ledger.py` — versioned locks and proper-score grading.
 - `backend/grade_tennis_model.py` — scheduled/CLI grading integration.
 - `backend/tennis_total_games_backtest.py` — walk-forward comparison against the historical count baseline.

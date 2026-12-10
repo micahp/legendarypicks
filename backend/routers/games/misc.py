@@ -146,6 +146,21 @@ def _tennis_page_winner_accuracy(con, league: str) -> list[float]:
     return scores
 
 
+def _tennis_v1_winner_accuracy(con, league: str) -> list[float]:
+    """Winner Brier scores of graded v1 locks, from the versioned forecast ledger."""
+    from tennis_projection_v1 import MODEL_VERSIONS
+    scores = []
+    for row in con.execute(
+        "SELECT scores_json FROM tennis_forecast_grades WHERE league=? AND target='winner' AND model_version=?",
+        (league, MODEL_VERSIONS["winner"]),
+    ).fetchall():
+        try:
+            scores.append(float(json.loads(row["scores_json"])["brier"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+    return scores
+
+
 def _tennis_v2_winner_accuracy(records: dict[str, dict]) -> list[float]:
     scores = []
     for record in records.values():
@@ -446,7 +461,7 @@ def tennis_model_v2(date: str, tour: str = "all", utc_offset_minutes: int = 0,
 @router.get("/api/tennis/model/v1")
 def tennis_model_v1(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                     winner_model: str = "page"):
-    """The same slate with v1 projections, computed on demand. Nothing is stored or locked."""
+    """The same slate with v1 projections. The timer stores and locks v1 beside the active model."""
     return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model="v1")
 
 
@@ -618,6 +633,13 @@ def _tennis_model_payload(date: str, tour: str, utc_offset_minutes: int, winner_
             from tennis_daily_projections import (
                 needs_projection_refresh, project_day, stored_candidates, store_candidates,
             )
+            import tennis_projection_v1
+            # Each version reads its own locks; the timer writes v1 locks beside the active model's.
+            if projection_model == "v1":
+                tennis_projection_v1.ensure_lock_schema(con)
+                lock_table = tennis_projection_v1.LOCK_TABLE
+            else:
+                lock_table = "tennis_model_locks"
             now = dt.datetime.now(dt.timezone.utc)
             candidates = {}
             by_model_day = {}
@@ -636,7 +658,11 @@ def _tennis_model_payload(date: str, tour: str, utc_offset_minutes: int, winner_
                     by_model_day.setdefault(starts_at_utc.date().isoformat(), []).append(match)
             for model_day, day_matches in by_model_day.items():
                 if projection_model == "v1":
-                    candidates.update(project_day(con, league, model_day, day_matches, model="v1"))
+                    stored = tennis_projection_v1.stored_candidates(con, league, model_day)
+                    if tennis_projection_v1.needs_projection_refresh(stored, day_matches):
+                        stored = project_day(con, league, model_day, day_matches, model="v1")
+                        tennis_projection_v1.store_candidates(con, league, model_day, stored, now.isoformat())
+                    candidates.update(stored)
                     continue
                 # Refresh old feature schemas and projections computed before a player was
                 # resolved through the tennis spine.
@@ -645,7 +671,10 @@ def _tennis_model_payload(date: str, tour: str, utc_offset_minutes: int, winner_
                     stored = project_day(con, league, model_day, day_matches)
                     store_candidates(con, league, model_day, stored, now.isoformat())
                 candidates.update(stored)
-            if winner_model == "elo_informed_v2":
+            if projection_model == "v1":
+                v2_records = {}
+                accuracy_scores.extend(_tennis_v1_winner_accuracy(con, league))
+            elif winner_model == "elo_informed_v2":
                 v2_records = _tennis_v2_ledger_records(league, None)
                 accuracy_scores.extend(_tennis_v2_winner_accuracy(v2_records))
             else:
@@ -663,8 +692,8 @@ def _tennis_model_payload(date: str, tour: str, utc_offset_minutes: int, winner_
                     pass
                 # Locks are made only by the ingest timer (tennis_lock_sweep). It also freezes the research
                 # distributions, which a page view cannot do cheaply inside a request, so a page view reads locks only.
-                lock = None if projection_model == "v1" else con.execute(
-                    "SELECT projection,locked_at FROM tennis_model_locks WHERE league=? AND game_id=?",
+                lock = con.execute(
+                    f"SELECT projection,locked_at FROM {lock_table} WHERE league=? AND game_id=?",
                     (league, match["gameId"]),
                 ).fetchone()
                 locked_projection = json.loads(lock["projection"]) if lock else None

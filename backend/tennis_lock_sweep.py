@@ -27,6 +27,8 @@ from tennis_daily_projections import (
     stored_candidates,
 )
 from tennis_bovada_odds import bovada_odds
+from tennis_forecast_ledger import lock_projection
+import tennis_projection_v1
 
 log = logging.getLogger(__name__)
 
@@ -130,7 +132,14 @@ def new_report() -> dict:
     return {"considered": 0, "locked": 0, "already_locked": 0, "no_projection": 0,
             "quotes_frozen": 0, "quotes_unavailable": 0,
             "distribution_frozen": 0, "distribution_skipped": 0, "distribution_failed": 0,
-            "distribution_gated": 0, "distribution_skip_reasons": {}}
+            "distribution_gated": 0, "distribution_skip_reasons": {},
+            "v1_locked": 0, "v1_already_locked": 0, "v1_no_projection": 0,
+            "v1_ledger_targets": 0, "v1_gated": 0, "v1_failed": 0, "v1_errors": []}
+
+
+def is_dev_db(con: sqlite3.Connection) -> bool:
+    main_file = con.execute("PRAGMA database_list").fetchone()[2]
+    return os.path.basename(main_file or "") == DEV_DB_NAME
 
 
 def prepare_distributions(con: sqlite3.Connection) -> bool:
@@ -139,8 +148,7 @@ def prepare_distributions(con: sqlite3.Connection) -> bool:
     Dev only. The scoreboards timer runs this same code against picks.dev.db and then picks.db,
     so prod gets no distribution table and no rows until Micah approves a prod write.
     """
-    main_file = con.execute("PRAGMA database_list").fetchone()[2]
-    if os.path.basename(main_file or "") != DEV_DB_NAME:
+    if not is_dev_db(con):
         return False
     scoreboard_store.ensure_distribution_schema(con)
     return True
@@ -152,6 +160,45 @@ def freeze_new_lock(con, report, histories, enabled, league, model_day, match, l
         report["distribution_gated"] += 1
         return
     _freeze_distributions(con, report, histories, league, model_day, match, locked_at)
+
+
+def lock_v1(con: sqlite3.Connection, report: dict, league: str, model_day: str,
+            matches: list[dict], now: dt.datetime) -> None:
+    """Store and lock the v1 projection beside the active model's lock.
+
+    The full projection goes to tennis_model_locks_v1, which the v1 route reads. Each target
+    also goes to the versioned forecast ledger, which grade_tennis_model scores. Existing locks
+    are never changed.
+    """
+    stored = tennis_projection_v1.stored_candidates(con, league, model_day)
+    if tennis_projection_v1.needs_projection_refresh(stored, matches):
+        stored = tennis_projection_v1.project_day(con, league, model_day, matches)
+        tennis_projection_v1.store_candidates(con, league, model_day, stored, now.isoformat())
+    tennis_projection_v1.ensure_lock_schema(con)
+    for match in matches:
+        candidate = stored.get(match["gameId"])
+        if candidate is None:
+            report["v1_no_projection"] += 1
+            continue
+        if con.execute(f"SELECT 1 FROM {tennis_projection_v1.LOCK_TABLE} WHERE league=? AND game_id=?",
+                       (league, match["gameId"])).fetchone():
+            report["v1_already_locked"] += 1
+            continue
+        locked_projection = dict(candidate)
+        locked_projection["_frozenOdds"] = _bovada_quote(con, match, now)
+        cursor = con.execute(
+            f"INSERT OR IGNORE INTO {tennis_projection_v1.LOCK_TABLE}"
+            "(league,game_date,game_id,start_time,locked_at,projection,model_version) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (league, model_day, match["gameId"], match["startTime"], now.isoformat(),
+             json.dumps(locked_projection), candidate.get("modelVersion")),
+        )
+        if not cursor.rowcount:
+            report["v1_already_locked"] += 1
+            continue
+        report["v1_locked"] += 1
+        report["v1_ledger_targets"] += lock_projection(
+            con, league, match["gameId"], model_day, match["startTime"], now.isoformat(), candidate)
 
 
 def sweep(con: sqlite3.Connection, now: dt.datetime | None = None,
@@ -199,6 +246,19 @@ def sweep(con: sqlite3.Connection, now: dt.datetime | None = None,
                 freeze_new_lock(con, report, histories, distributions, league, model_day, match, now.isoformat())
             else:
                 report["already_locked"] += 1
+        # v1 runs after the active model's locks are written, so a v1 failure cannot cost a v2 lock.
+        # Dev only, like the distributions: prod gets no v1 rows until Micah approves a prod write.
+        if not distributions:
+            report["v1_gated"] += len(matches)
+            continue
+        con.commit()
+        try:
+            lock_v1(con, report, league, model_day, matches, now)
+        except Exception as exc:
+            con.rollback()
+            report["v1_failed"] += len(matches)
+            report["v1_errors"].append(f"{league} {model_day}: {exc!r}")
+            log.error("tennis v1 locks not written for %s %s: %r", league, model_day, exc)
     con.commit()
     return report
 

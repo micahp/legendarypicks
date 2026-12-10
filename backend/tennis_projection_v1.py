@@ -67,22 +67,38 @@ def resolve_event_metadata(tour: str, event_id: str, event_name: str) -> dict[st
     return None
 
 
+# v1 keeps its own tables so its stored projections and locks never mix with the active v2 rows.
+LOCK_TABLE = "tennis_model_locks_v1"
+
+
 def _ensure_store(con: sqlite3.Connection) -> None:
-    con.execute("CREATE TABLE IF NOT EXISTS tennis_projection_days ("
+    con.execute("CREATE TABLE IF NOT EXISTS tennis_projection_days_v1 ("
                 "league TEXT NOT NULL, model_day TEXT NOT NULL, computed_at TEXT NOT NULL, "
                 "PRIMARY KEY (league, model_day))")
-    con.execute("CREATE TABLE IF NOT EXISTS tennis_projection_candidates ("
+    con.execute("CREATE TABLE IF NOT EXISTS tennis_projection_candidates_v1 ("
                 "league TEXT NOT NULL, model_day TEXT NOT NULL, game_id TEXT NOT NULL, projection TEXT NOT NULL, "
                 "PRIMARY KEY (league, model_day, game_id))")
+
+
+def ensure_lock_schema(con: sqlite3.Connection) -> None:
+    """Same shape as tennis_model_locks, which holds the active model's locks."""
+    con.execute(f"CREATE TABLE IF NOT EXISTS {LOCK_TABLE}("
+                "league TEXT NOT NULL,game_date TEXT NOT NULL,game_id TEXT NOT NULL,start_time TEXT NOT NULL,"
+                "locked_at TEXT NOT NULL,projection TEXT NOT NULL,model_version TEXT,PRIMARY KEY(league,game_id))")
+
+
+def needs_projection_refresh(stored: dict[str, Any] | None, matches: list[dict[str, Any]]) -> bool:
+    """A stored v1 day is reused unless a match on it has no stored projection."""
+    return stored is None or any(str(match.get("gameId")) not in stored for match in matches)
 
 
 def stored_candidates(con: sqlite3.Connection, league: str, model_day: str) -> dict[str, Any] | None:
     """Projections precomputed for one league and UTC model day, or None if that day was never computed."""
     _ensure_store(con)
-    if con.execute("SELECT 1 FROM tennis_projection_days WHERE league=? AND model_day=?",
+    if con.execute("SELECT 1 FROM tennis_projection_days_v1 WHERE league=? AND model_day=?",
                    (league, model_day)).fetchone() is None:
         return None
-    rows = con.execute("SELECT game_id, projection FROM tennis_projection_candidates WHERE league=? AND model_day=?",
+    rows = con.execute("SELECT game_id, projection FROM tennis_projection_candidates_v1 WHERE league=? AND model_day=?",
                        (league, model_day)).fetchall()
     candidates = {game_id: json.loads(projection) for game_id, projection in rows}
     expected = {
@@ -101,10 +117,10 @@ def store_candidates(con: sqlite3.Connection, league: str, model_day: str,
                      candidates: dict[str, Any], computed_at: str) -> None:
     """Replace the stored projections for one league and UTC model day."""
     _ensure_store(con)
-    con.execute("DELETE FROM tennis_projection_candidates WHERE league=? AND model_day=?", (league, model_day))
-    con.executemany("INSERT INTO tennis_projection_candidates (league, model_day, game_id, projection) VALUES (?,?,?,?)",
+    con.execute("DELETE FROM tennis_projection_candidates_v1 WHERE league=? AND model_day=?", (league, model_day))
+    con.executemany("INSERT INTO tennis_projection_candidates_v1 (league, model_day, game_id, projection) VALUES (?,?,?,?)",
                     [(league, model_day, game_id, json.dumps(projection)) for game_id, projection in candidates.items()])
-    con.execute("INSERT OR REPLACE INTO tennis_projection_days (league, model_day, computed_at) VALUES (?,?,?)",
+    con.execute("INSERT OR REPLACE INTO tennis_projection_days_v1 (league, model_day, computed_at) VALUES (?,?,?)",
                 (league, model_day, computed_at))
 
 
@@ -112,8 +128,8 @@ def forget_days(con: sqlite3.Connection, league: str, model_days: list[str]) -> 
     """Drop stored projections for these days so the next read recomputes them."""
     _ensure_store(con)
     for model_day in model_days:
-        con.execute("DELETE FROM tennis_projection_candidates WHERE league=? AND model_day=?", (league, model_day))
-        con.execute("DELETE FROM tennis_projection_days WHERE league=? AND model_day=?", (league, model_day))
+        con.execute("DELETE FROM tennis_projection_candidates_v1 WHERE league=? AND model_day=?", (league, model_day))
+        con.execute("DELETE FROM tennis_projection_days_v1 WHERE league=? AND model_day=?", (league, model_day))
 
 
 def _logistic(value: float) -> float:
