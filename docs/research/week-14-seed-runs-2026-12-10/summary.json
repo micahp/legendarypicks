@@ -1,0 +1,209 @@
+{
+ "seeds_per_game": 10,
+ "games": 15,
+ "games_with_all_seeds_valid": 12,
+ "rows": [
+  {
+   "game": "2026_14_ATL_CLE",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_ATL_CLE.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_ATL_CLE.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_ATL_CLE.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_BUF_GB",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_BUF_GB.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_BUF_GB.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_BUF_GB.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_CHI_MIA",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_CHI_MIA.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_CHI_MIA.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_CHI_MIA.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_DEN_NYJ",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_DEN_NYJ.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_DEN_NYJ.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_DEN_NYJ.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_HOU_WAS",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_HOU_WAS.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_HOU_WAS.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_HOU_WAS.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 9,
+   "error": null,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_IND_PHI",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_IND_PHI.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_IND_PHI.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_IND_PHI.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_KC_CIN",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_KC_CIN.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_KC_CIN.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_KC_CIN.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_LAC_LV",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_LAC_LV.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_LAC_LV.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_LAC_LV.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_LA_SF",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_LA_SF.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_LA_SF.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_LA_SF.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_MIN_NE",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_MIN_NE.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_MIN_NE.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_MIN_NE.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_NO_CAR",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_NO_CAR.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_NO_CAR.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_NO_CAR.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_NYG_SEA",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_NYG_SEA.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_NYG_SEA.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_NYG_SEA.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 9,
+   "error": null,
+   "status_counts": {
+    "blocked": 1,
+    "complete_overtime": 2,
+    "complete_regulation": 7
+   }
+  },
+  {
+   "game": "2026_14_PIT_JAX",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_PIT_JAX.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_PIT_JAX.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_PIT_JAX.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_TB_BAL",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_TB_BAL.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_TB_BAL.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_TB_BAL.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 9,
+   "error": null,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_TEN_DET",
+   "snapshot": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-devbase/2026_14_TEN_DET.json",
+   "out": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_TEN_DET.json",
+   "log": "/tmp/claude-0/-root/ffab218f-6e49-4063-bd89-1f4270c60292/scratchpad/w14-seeds10b/2026_14_TEN_DET.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 2,
+    "complete_regulation": 8
+   }
+  }
+ ]
+}

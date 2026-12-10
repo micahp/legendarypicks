@@ -1,0 +1,16 @@
+2026_14_ATL_CLE valid=10/10 exit=0 
+2026_14_BUF_GB valid=10/10 exit=0 
+2026_14_CHI_MIA valid=10/10 exit=0 
+2026_14_DEN_NYJ valid=10/10 exit=0 
+2026_14_HOU_WAS valid=9/10 exit=0 
+2026_14_IND_PHI valid=10/10 exit=0 
+2026_14_KC_CIN valid=10/10 exit=0 
+2026_14_LAC_LV valid=10/10 exit=0 
+2026_14_LA_SF valid=10/10 exit=0 
+2026_14_MIN_NE valid=10/10 exit=0 
+2026_14_NO_CAR valid=10/10 exit=0 
+2026_14_NYG_SEA valid=9/10 exit=0 
+2026_14_PIT_JAX valid=10/10 exit=0 
+2026_14_TB_BAL valid=9/10 exit=0 
+2026_14_TEN_DET valid=10/10 exit=0 
+SUMMARY games=15 all_seeds_valid=12
