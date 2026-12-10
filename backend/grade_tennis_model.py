@@ -82,6 +82,8 @@ def grade_final_matches(con, now: dt.datetime) -> dict[str, int]:
                 graded_at=excluded.graded_at
             """, (league, str(row["game_id"]), winner_grade, total_error, now.isoformat()))
             report["graded"] += 1
+    from tennis_forecast_ledger import grade_final_matches as grade_versioned_forecasts
+    report["versioned"] = grade_versioned_forecasts(con, now.isoformat())
     return report
 
 

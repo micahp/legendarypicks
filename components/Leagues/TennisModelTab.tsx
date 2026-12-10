@@ -7,18 +7,45 @@ interface ModelProjection {
   projectedWinner: string | null
   homeAces: number | null
   awayAces: number | null
+  homeDoubleFaults: number | null
+  awayDoubleFaults: number | null
   totalGames: number | null
   totalGamesInterval: [number, number] | null
   totalGamesLabel?: string | null
   unavailableReason?: string | null
   modelVersion?: string
+  winnerModels?: WinnerModel[]
+  targetGrades?: Record<'aces' | 'double_faults' | 'total_games', TargetGrade[]>
+}
+
+interface WinnerModel {
+  key: 'elo' | 'point_sim'
+  label: string
+  modelVersion: string
+  homeProbability: number
+  grade: { actual: 'home' | 'away'; brier: number; logLoss: number } | null
+}
+
+interface TargetGrade {
+  modelVersion: string
+  actual: unknown
+  scores: {
+    home?: { log_score?: number; crps?: number; mean_absolute_error?: number }
+    away?: { log_score?: number; crps?: number; mean_absolute_error?: number }
+    log_score?: number
+    crps?: number
+    mean_absolute_error?: number
+  }
 }
 
 interface ModelResult {
   winner: string | null
   homeAces: number | null
   awayAces: number | null
+  homeDoubleFaults: number | null
+  awayDoubleFaults: number | null
   acesSourceUrl?: string | null
+  doubleFaultsSourceUrl?: string | null
   totalGames: number | null
   sets: { home: number[]; away: number[] } | null
 }
@@ -53,6 +80,7 @@ interface Payload {
   available: boolean
   reason?: string | null
   source?: string
+  winnerModelSummary?: Record<string, { n: number; brier: number | null; logLoss: number | null }>
   matches: ModelMatch[]
 }
 
@@ -103,17 +131,10 @@ function MatchCard({ match, showActuals }: { match: ModelMatch; showActuals: boo
 
   // Edge compares the model's pick probability with the Vegas no-vig probability for the same side.
   const winnerPrices = match.odds?.matchWinner ?? null
-  const pickSide = projection?.projectedWinner && projection.probability != null
-    ? (projection.projectedWinner === match.home ? 'home' : 'away')
-    : null
-  const pickPrice = pickSide && winnerPrices ? winnerPrices[pickSide] : null
-  const otherPrice = pickSide && winnerPrices ? winnerPrices[pickSide === 'home' ? 'away' : 'home'] : null
-  const pickImplied = impliedProbability(pickPrice)
-  const otherImplied = impliedProbability(otherPrice)
-  const winnerEdge = projection?.probability != null && pickImplied != null && otherImplied != null
-    ? (projection.probability - pickImplied / (pickImplied + otherImplied)) * 100
-    : null
-  const winnerEdgeLabel = winnerEdge == null ? 'n/a' : `${winnerEdge >= 0 ? '+' : ''}${winnerEdge.toFixed(1)} pts`
+  const winnerModelRows = projection?.winnerModels ?? []
+  const acesGrade = projection?.targetGrades?.aces?.[0] ?? null
+  const dfGrade = projection?.targetGrades?.double_faults?.[0] ?? null
+  const totalGamesGrade = projection?.targetGrades?.total_games?.[0] ?? null
 
   // Edge on the total is the model's projected games minus the Bovada line, in games.
   const totalLine = match.odds?.totalGames ?? null
@@ -135,19 +156,33 @@ function MatchCard({ match, showActuals }: { match: ModelMatch; showActuals: boo
       </header>
 
       {projection?.unavailableReason && <p className="text-xs text-amber-400">{projection.unavailableReason}</p>}
-      <div className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2 xl:grid-cols-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Match winner</p>
           {projection ? <>
-            <p className="text-zinc-200">{projection.projectedWinner ?? 'n/a'}{projection.probability == null ? '' : ` · ${Math.round(projection.probability * 100)}%`}</p>
-            {match.grades?.winner && <p className={match.grades.winner === 'correct' ? 'text-emerald-400' : 'text-rose-400'}>
-              <span aria-hidden="true">{match.grades.winner === 'correct' ? '✓' : '×'}</span> Pick {match.grades.winner}
-            </p>}
-            <div className="mt-1">
-              <p className="text-xs tabular-nums text-zinc-500">Vegas line <b className="font-normal text-white">{price(pickPrice)}</b></p>
-              <p className="text-xs tabular-nums text-zinc-500">Model line <b className="font-normal text-white">{projection.probability == null ? 'n/a' : fairPrice(projection.probability)}</b></p>
-              <p className="text-xs tabular-nums text-zinc-500">Edge <b className="font-normal text-white">{winnerEdgeLabel}</b></p>
-            </div>
+            {winnerModelRows.map(model => {
+              const homePick = model.homeProbability >= 0.5
+              const pick = homePick ? match.home : match.away
+              const probability = homePick ? model.homeProbability : 1 - model.homeProbability
+              const side = homePick ? 'home' : 'away'
+              const pickPrice = winnerPrices?.[side] ?? null
+              const otherPrice = winnerPrices?.[homePick ? 'away' : 'home'] ?? null
+              const pickImplied = impliedProbability(pickPrice)
+              const otherImplied = impliedProbability(otherPrice)
+              const edge = pickImplied != null && otherImplied != null
+                ? probability - pickImplied / (pickImplied + otherImplied)
+                : null
+              const gradeCorrect = model.grade ? model.grade.actual === side : null
+              return <div key={model.key} className="mt-2 first:mt-1">
+                <p className="text-xs text-zinc-500" title={model.modelVersion}>{model.label}</p>
+                <p className="tabular-nums text-zinc-200">{pick} · {Math.round(probability * 100)}%</p>
+                {model.grade && <p className={`text-xs tabular-nums ${gradeCorrect ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  <span aria-hidden="true">{gradeCorrect ? '✓' : '×'}</span> {gradeCorrect ? 'Correct' : 'Incorrect'} · Brier {number(model.grade.brier, 3)} · log loss {number(model.grade.logLoss, 3)}
+                </p>}
+                <p className="text-xs tabular-nums text-zinc-500">Fair line {fairPrice(probability)} · Vegas {price(pickPrice)} · Edge {edge == null ? 'n/a' : `${edge >= 0 ? '+' : ''}${(edge * 100).toFixed(1)} pts`}</p>
+              </div>
+            })}
+            {winnerModelRows.length === 0 && <p className="text-zinc-400">No winner probability is available.</p>}
           </> : <p className="text-amber-400">No projection is available.</p>}
         </div>
         {result && <div>
@@ -180,6 +215,9 @@ function MatchCard({ match, showActuals }: { match: ModelMatch; showActuals: boo
                 <p className="text-zinc-200">{match.away} {result.awayAces}</p>
               </> : <p className="text-zinc-200">n/a</p>}
             </>}
+            {acesGrade && <p className="mt-1 text-xs tabular-nums text-zinc-500" title={acesGrade.modelVersion}>
+              Log score H/A {number(acesGrade.scores.home?.log_score ?? null, 3)} / {number(acesGrade.scores.away?.log_score ?? null, 3)}
+            </p>}
             {projection && <>
               <div className="mt-1">
                 <p className="text-xs tabular-nums text-zinc-500">Vegas line <b className="font-normal text-white">n/a</b></p>
@@ -189,11 +227,31 @@ function MatchCard({ match, showActuals }: { match: ModelMatch; showActuals: boo
             </>}
         </div>
         <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Double faults</p>
+          {projection && <>
+            <p className="text-zinc-200">{match.home} {number(projection.homeDoubleFaults)}</p>
+            <p className="text-zinc-200">{match.away} {number(projection.awayDoubleFaults)}</p>
+          </>}
+          {showActuals && <>
+            <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Actual</p>
+            {result?.homeDoubleFaults != null && result.awayDoubleFaults != null ? <>
+              <p className="text-zinc-200">{match.home} {result.homeDoubleFaults}</p>
+              <p className="text-zinc-200">{match.away} {result.awayDoubleFaults}</p>
+            </> : <p className="text-zinc-200">n/a</p>}
+          </>}
+          {dfGrade && <p className="mt-1 text-xs tabular-nums text-zinc-500" title={dfGrade.modelVersion}>
+            Log score H/A {number(dfGrade.scores.home?.log_score ?? null, 3)} / {number(dfGrade.scores.away?.log_score ?? null, 3)}
+          </p>}
+        </div>
+        <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Total games</p>
             {projection && <>
             <p className="text-zinc-200">{number(projection.totalGames)}{projection.totalGamesInterval ? ` · ${number(projection.totalGamesInterval[0], 0)}–${number(projection.totalGamesInterval[1], 0)}` : ''}</p>
             {projection.totalGamesLabel && <p className="text-xs text-amber-400">{projection.totalGamesLabel}</p>}
             {match.grades?.totalGamesError != null && <p className="text-xs text-zinc-500">Absolute error {number(match.grades.totalGamesError)} games</p>}
+            {totalGamesGrade && <p className="text-xs tabular-nums text-zinc-500" title={totalGamesGrade.modelVersion}>
+              Log score {number(totalGamesGrade.scores.log_score ?? null, 3)} · CRPS {number(totalGamesGrade.scores.crps ?? null, 3)}
+            </p>}
             </>}
             {showActuals && <>
               <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Actual</p>
@@ -244,6 +302,7 @@ export default function TennisModelTab({ tour }: {
           available,
           reason: available ? null : payloads.find(data => data.reason)?.reason ?? null,
           source: payloads.find(data => data.source)?.source,
+          winnerModelSummary: payloads.find(data => data.winnerModelSummary)?.winnerModelSummary,
           matches: uniqueMatches,
         })
       })
@@ -273,6 +332,15 @@ export default function TennisModelTab({ tour }: {
       {loading && !payload ? <div className="h-36 animate-pulse rounded-2xl bg-zinc-800" /> : null}
       {!loading && payload && !payload.available ? <p className="rounded-xl bg-zinc-900 px-4 py-3 text-sm text-zinc-400">{payload.reason ?? 'No tennis model projections are available for this slate yet.'}</p> : null}
       {payload?.available && payload.reason && <p className="rounded-xl bg-zinc-900 px-4 py-3 text-sm text-zinc-400">{payload.reason}</p>}
+      {payload?.available && <section aria-label="Winner model grades" className="text-xs tabular-nums text-zinc-500">
+        <p className="mb-1 font-semibold uppercase tracking-wide">Locked winner grades · {tour === 'all' ? 'ATP + WTA' : tour.toUpperCase()}</p>
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          {([['elo', 'Elo blend'], ['point_sim', 'Serve/return simulator']] as const).map(([key, label]) => {
+            const summary = payload.winnerModelSummary?.[key]
+            return <p key={key}>{label} · n={summary?.n ?? 0} · Brier {summary?.brier == null ? 'n/a' : number(summary.brier, 3)} · log loss {summary?.logLoss == null ? 'n/a' : number(summary.logLoss, 3)}</p>
+          })}
+        </div>
+      </section>}
       {payload?.available && payload.matches.length === 0 ? <p className="text-sm text-zinc-400">{view === 'projections' ? 'No ungraded projections are available.' : 'No matches for this tour and date.'}</p> : null}
 
       {payload?.available && payload.matches.length > 0 && (() => {
@@ -280,7 +348,7 @@ export default function TennisModelTab({ tour }: {
           ? payload.matches
           : payload.matches.filter(match => localDateKey(match.startTime) === date)
         const visible = view === 'projections'
-          ? matches.filter(match => match.projection?.projectedWinner != null && match.grades?.winner == null)
+          ? matches.filter(match => match.projection?.winnerModels?.some(model => model.grade == null))
           : matches.filter(match => match.status === 'final')
         return visible.length ? (
           <section className="divide-y divide-zinc-800 rounded-2xl bg-zinc-900 px-4">
