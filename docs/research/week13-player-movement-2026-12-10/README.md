@@ -2,11 +2,16 @@
 
 ## Playbook evaluation
 
-The [playbook coverage report](playbook-coverage.md) inventories the Cincinnati
-passing and Tampa Bay rushing candidates against the V1 Complete assignment
-runtime. The [machine-readable inventory](playbook-inventory.json) preserves
-each candidate ID, formation, action attributes, source hash, and execution
-status.
+The [movement evaluation](playbook-coverage.md) reports the team neutral
+executable assignment run. Open this page for animated passing and rushing
+replays, synchronized seed comparisons, player isolation, and frame controls.
+The [evaluation manifest](playbook-evaluation-manifest.json) records calls,
+seeds, commits, and artifact hashes. The [analysis data](playbook-analysis.json)
+contains movement and event metrics for each execution.
+
+The [named profile inventory](playbook-inventory.json) remains as an appendix
+showing why the CIN and TB statistical profiles could not supply team-specific
+assignments.
 
 This folder contains the first saved inside-zone run from each of the 13 accepted Week 13 games. Each JSON file contains the regenerated 30 Hz player trajectories and event timeline for all 22 players. The overview page overlays the runner, first contacting defender and the most recent blocker recorded against that defender.
 

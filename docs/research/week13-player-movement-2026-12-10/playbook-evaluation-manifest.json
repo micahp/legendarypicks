@@ -1,0 +1,486 @@
+{
+  "schema": "gridiron.playbook-movement-evaluation.v1",
+  "scope": "team-neutral executable assignment library",
+  "lp_source_commit": "c6ec0d6bf87ad69bd75c89f33e83bce10827219e",
+  "gridiron_engine_commit": "a535995d141dbe6334543b505d402971be24f491",
+  "engine_entrypoint": "engine/autonomous/simulator.js:simulateAutonomousPlay",
+  "assignment_source": "engine/autonomous/example-assignments.js",
+  "input_configuration": {
+    "offense": "OFFENSE",
+    "defense": "DEFENSE",
+    "formation": "singleback_11",
+    "defense_front": "nickel_over",
+    "coverage": "cover_1",
+    "run_fit": "spill_force",
+    "yardline_100": 50,
+    "offense_direction": 1,
+    "ball_lateral_yards": 26.6666666667,
+    "ratings": "engine defaults, no per-player overrides",
+    "physics": "engine defaults, no per-player overrides",
+    "family": "serial synchronous executions",
+    "passing_seeds": [
+      7100,
+      7101,
+      7102,
+      7103
+    ],
+    "rushing_seeds": [
+      6000,
+      6001,
+      6002,
+      6003,
+      6004,
+      6005,
+      6006,
+      6007,
+      6008,
+      6009
+    ]
+  },
+  "counts": {
+    "passing_discovered": 4,
+    "passing_executed": 4,
+    "passing_blocked": 0,
+    "rushing_discovered": 1,
+    "rushing_executed": 10,
+    "rushing_blocked": 0,
+    "rushing_attempts_per_play": 10
+  },
+  "plays": [
+    {
+      "id": "pass-slant_flat",
+      "family": "pass",
+      "concept": "slant_flat",
+      "seed": "7100",
+      "path": "replays/pass-slant_flat.json",
+      "sha256": "d1b1f85e506aefe921809451355f33be04785d524179c0f3afef1d56b7bf61c8",
+      "input_sha256": "c6edf46568c2a0e651bc746a17d03b6dceb91697e2ef466e82acfa6090e7c533",
+      "status": "complete",
+      "events": 128,
+      "frames": 84,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "incomplete",
+        "possession_team": "OFFENSE",
+        "carrier_id": null,
+        "yards_gained": 0,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 50,
+          "y_yards": 26.667
+        },
+        "elapsed_seconds": 2.733
+      },
+      "nativePlayerSamples": 1848
+    },
+    {
+      "id": "pass-flat_first",
+      "family": "pass",
+      "concept": "flat_first",
+      "seed": "7101",
+      "path": "replays/pass-flat_first.json",
+      "sha256": "a7e4efd681508dcd2e4cfdcbae6a553a2dafd87961d1f4b5ac11533eae89560d",
+      "input_sha256": "2072fb9e3d3d7f3789739704e022ae958e600674b26f93f2805971b2309c591c",
+      "status": "complete",
+      "events": 251,
+      "frames": 216,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.WR2",
+        "yards_gained": 28.329,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": {
+          "fumbler_id": "O.WR3",
+          "forced_by_id": "D.NB",
+          "fumble_spot": {
+            "x": 74.17219613396641,
+            "y": 10.879169388820298
+          },
+          "recovery_team": "OFFENSE",
+          "recoverer_id": "O.WR2",
+          "returner_id": "O.WR2",
+          "recovery_spot": {
+            "x": 76.1602129681068,
+            "y": 12.610916978126134
+          },
+          "dead_ball_spot": {
+            "x": 78.32898441790621,
+            "y": 14.72801940710593
+          },
+          "return_yards": 2,
+          "return_displacement_yards": 2.168771449799408,
+          "recovery_side": "O"
+        },
+        "final_ball_spot": {
+          "x_yards": 78.329,
+          "y_yards": 14.728
+        },
+        "elapsed_seconds": 7.158
+      },
+      "nativePlayerSamples": 4752
+    },
+    {
+      "id": "pass-curls",
+      "family": "pass",
+      "concept": "curls",
+      "seed": "7102",
+      "path": "replays/pass-curls.json",
+      "sha256": "6406a19dbfbf19f45d98610f0eca3580bb5a53049375eb2bf204b635ee2cbf3f",
+      "input_sha256": "1bdc00980c1adc527c4f67e701140d63327335bdf93eb58857fdbf1cf1f36415",
+      "status": "complete",
+      "events": 136,
+      "frames": 81,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "incomplete",
+        "possession_team": "OFFENSE",
+        "carrier_id": null,
+        "yards_gained": 0,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 50,
+          "y_yards": 26.667
+        },
+        "elapsed_seconds": 2.658
+      },
+      "nativePlayerSamples": 1782
+    },
+    {
+      "id": "pass-four_verticals",
+      "family": "pass",
+      "concept": "four_verticals",
+      "seed": "7103",
+      "path": "replays/pass-four_verticals.json",
+      "sha256": "437b1dc5d72653f9e7ca1b342960f6e1b921f6575102cc7bcde084a33e597d7a",
+      "input_sha256": "4bdf67c4a401725cb87961786ce4cb476cff1b8508976c644bfb270794586c28",
+      "status": "complete",
+      "events": 186,
+      "frames": 184,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.TE",
+        "yards_gained": 40.193,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 90.193,
+          "y_yards": 11.683
+        },
+        "elapsed_seconds": 6.083
+      },
+      "nativePlayerSamples": 4048
+    },
+    {
+      "id": "run-inside-zone-seed-6000",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6000",
+      "path": "replays/run-inside-zone-seed-6000.json",
+      "sha256": "124702a88378e8a63ff633ffd98284dbb0e7a6b1e5816c27937b0c55bf3352e7",
+      "input_sha256": "b03a9904394b616a3fb81e459581d65c7a252a8a2ed3ea4aaae63c31ff3dddbd",
+      "status": "complete",
+      "events": 160,
+      "frames": 67,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -0.474,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 49.526,
+          "y_yards": 25.997
+        },
+        "elapsed_seconds": 2.2
+      },
+      "nativePlayerSamples": 1474
+    },
+    {
+      "id": "run-inside-zone-seed-6001",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6001",
+      "path": "replays/run-inside-zone-seed-6001.json",
+      "sha256": "745a9b34390d2df21a1b721777c163803be25654fba06bba48f20b1c54091032",
+      "input_sha256": "73fd342a8832c54cead00876a6da531912351d52d8a2cf02c2c207c4ebefca2f",
+      "status": "complete",
+      "events": 149,
+      "frames": 45,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -2,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 48,
+          "y_yards": 26.595
+        },
+        "elapsed_seconds": 1.467
+      },
+      "nativePlayerSamples": 990
+    },
+    {
+      "id": "run-inside-zone-seed-6002",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6002",
+      "path": "replays/run-inside-zone-seed-6002.json",
+      "sha256": "986da62520cbbb29f64c2b34c5c6cca9dc8b4ca20f7435254b8eab72e2e406e2",
+      "input_sha256": "65bd4aa0bccd07b6a823c0437b6b84eeafc6e76ed85d2388b36167542cf713e3",
+      "status": "complete",
+      "events": 166,
+      "frames": 67,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -0.475,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 49.525,
+          "y_yards": 25.996
+        },
+        "elapsed_seconds": 2.2
+      },
+      "nativePlayerSamples": 1474
+    },
+    {
+      "id": "run-inside-zone-seed-6003",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6003",
+      "path": "replays/run-inside-zone-seed-6003.json",
+      "sha256": "5703f6dfd81f0238319567a18fb7b434500f8c8965f88dfd2486adef90e11d7d",
+      "input_sha256": "6bc93522bec424ac263b80da712155d237d1b288b82b690293a5aeb1b8aad636",
+      "status": "complete",
+      "events": 177,
+      "frames": 68,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -1.276,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 48.724,
+          "y_yards": 26.097
+        },
+        "elapsed_seconds": 2.217
+      },
+      "nativePlayerSamples": 1496
+    },
+    {
+      "id": "run-inside-zone-seed-6004",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6004",
+      "path": "replays/run-inside-zone-seed-6004.json",
+      "sha256": "229d5b78690bb8964cb22a5d824ec9caefb6407e9a3554f33275c11ffce514ca",
+      "input_sha256": "52088d97c74d7e361e76f33b269bf37bc18460c680f0b76ad7ac3862f27cfdf1",
+      "status": "complete",
+      "events": 161,
+      "frames": 57,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -0.503,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 49.497,
+          "y_yards": 25.248
+        },
+        "elapsed_seconds": 1.867
+      },
+      "nativePlayerSamples": 1254
+    },
+    {
+      "id": "run-inside-zone-seed-6005",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6005",
+      "path": "replays/run-inside-zone-seed-6005.json",
+      "sha256": "ae5b71ed9e2e890ab9993470613b013adba2204b27d32cf414eba672b39ae852",
+      "input_sha256": "7aeb415bb76f62d57bebdc01f53b75e7163508f1db138aeea850f913e7685dbb",
+      "status": "complete",
+      "events": 200,
+      "frames": 109,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": 3.015,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 53.015,
+          "y_yards": 23.226
+        },
+        "elapsed_seconds": 3.583
+      },
+      "nativePlayerSamples": 2398
+    },
+    {
+      "id": "run-inside-zone-seed-6006",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6006",
+      "path": "replays/run-inside-zone-seed-6006.json",
+      "sha256": "aaf0c2b1894dece0954a65b8de7d0e6c29e769289f0a0fa66653161014b35bb1",
+      "input_sha256": "2ce61cb9f2e5c47a06a691cd8ecc3fd9a00cb2251b8f57fb67fa7a6dffa1dba9",
+      "status": "complete",
+      "events": 166,
+      "frames": 67,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -0.475,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 49.525,
+          "y_yards": 25.996
+        },
+        "elapsed_seconds": 2.2
+      },
+      "nativePlayerSamples": 1474
+    },
+    {
+      "id": "run-inside-zone-seed-6007",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6007",
+      "path": "replays/run-inside-zone-seed-6007.json",
+      "sha256": "4a1abc17081121707daac3e0d65bd1847fb2e143c56751e2aa0e9e7d76914b20",
+      "input_sha256": "66a623f16d46f4431f2454528aa656e3d4dfafc2beade1eff10f7746564a66d2",
+      "status": "complete",
+      "events": 165,
+      "frames": 67,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -0.474,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 49.526,
+          "y_yards": 25.997
+        },
+        "elapsed_seconds": 2.2
+      },
+      "nativePlayerSamples": 1474
+    },
+    {
+      "id": "run-inside-zone-seed-6008",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6008",
+      "path": "replays/run-inside-zone-seed-6008.json",
+      "sha256": "3f6a3a1edde52d377fe1659fc84469404288cce544218004023f805341810e46",
+      "input_sha256": "f727f577d60f0f3f9a43e66c53f620765f992c4a68b43939c422a948ed8f597d",
+      "status": "complete",
+      "events": 172,
+      "frames": 80,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -0.484,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 49.516,
+          "y_yards": 26
+        },
+        "elapsed_seconds": 2.608
+      },
+      "nativePlayerSamples": 1760
+    },
+    {
+      "id": "run-inside-zone-seed-6009",
+      "family": "run",
+      "concept": "inside_zone",
+      "seed": "6009",
+      "path": "replays/run-inside-zone-seed-6009.json",
+      "sha256": "f678ae76a938749090d7ae40a9387bae3ecc4c908d85ca10ff270cda7abef0d3",
+      "input_sha256": "416b4885cdef079261420ada8fb024830f08e155da9946629f8b1406e5f76110",
+      "status": "complete",
+      "events": 166,
+      "frames": 74,
+      "hz": 30,
+      "assignments": 22,
+      "result": {
+        "event": "tackle",
+        "possession_team": "OFFENSE",
+        "carrier_id": "O.RB",
+        "yards_gained": -0.474,
+        "is_touchdown": false,
+        "turnover": false,
+        "fumble": null,
+        "final_ball_spot": {
+          "x_yards": 49.526,
+          "y_yards": 25.973
+        },
+        "elapsed_seconds": 2.425
+      },
+      "nativePlayerSamples": 1628
+    }
+  ],
+  "source_hashes": {
+    "simulator_sha256": "9e58b4bacfff0a8de7b93186adebad5103b4a2de257921f22939d59ded2e074d",
+    "passing_executor_sha256": "5cc401feca7184bbd018c58f697a5020025584512afe793120994e0bf7115b32",
+    "run_executor_sha256": "532171d58cf6d9e19a937973f675d8e41e2f45bd71a10719abc882c6198442b9",
+    "assignment_library_sha256": "3e23a6b959229965f88ff14eb1d4cdd3f33dcf051f0e804f19bf633c0e9999ba",
+    "world_physics_sha256": "a89db9580399af43a94bd59a19e44aad354b58708ce775562bae08c9504eded7",
+    "geometry_constants_sha256": "98c39f0e2c9deaf4ed390f5f11546de4556642b65c1e10011b4dbeacb132b498"
+  }
+}
