@@ -261,4 +261,39 @@ Across these eleven accepted artifacts, `summary.scrimmage_plays` matches the co
 - Temporary 28-team playbook manifest SHA-256: `2b3287db8bd4170af5f0fdcbd2e737833381abc80cea6e5481895e3d20aaa800`.
 - KC–LAR ratings profile: `/root/runs/week-13/ratings/KC_LA.json`; its provenance schema is present and its `roster_snapshot_sha256` matches the r22 KC–LAR snapshot file SHA-256.
 - The original pinned playbook manifest was not present. As in the first JAX–CHI run, this sweep used a temporary manifest built from hash-checked 2025 team profiles and changed the expected manifest digest only in the temporary launcher. LP source files were not changed for the runs. The original manifest digest check remains unverified.
+
+## Consolidated-head rerun
+
+**Run date:** 2026-12-09
+**LP source:** `183fb87fcb266c420e781f98c4249992aea4e1de` (`v1-complete`)
+**Gridiron engine:** `2fdf146ce73d30118eaf00110f789c19142c4e51`, explicitly selected as the ordinary exact-placement research candidate; the default pin remains unchanged
+**Seed:** `300001` for each of the 14 games in the r22 slate
+
+After pulling the consolidated head, all 14 frozen matchups were attempted sequentially. Eleven completed and passed the game gate; HOU–PIT, SF–NYG, and MIA–DEN stopped before kickoff on the same ratings-provenance and strict roster-eligibility failures described above. No ratings were synthesized and no eligibility rules were relaxed.
+
+| Matchup | Final | Drives | Offense plays | Gate |
+|---|---:|---:|---:|---|
+| KC at LAR | KC 3–36 LAR | 88 | 275 | Passed |
+| BUF at NE | BUF 10–9 NE | 83 | 252 | Passed |
+| CAR at MIN | CAR 3–16 MIN | 85 | 282 | Passed |
+| CIN at CLE | CIN 3–12 CLE | 87 | 289 | Passed |
+| DET at ATL | DET 0–19 ATL | 69 | 233 | Passed |
+| GB at NO | GB 15–13 NO | 83 | 260 | Passed |
+| HOU at PIT | — | — | — | Ratings provenance missing |
+| JAX at CHI | JAX 6–41 CHI | 75 | 244 | Passed |
+| LAC at TB | LAC 6–34 TB | 73 | 246 | Passed |
+| MIA at DEN | — | — | — | Eligible kicker unresolved |
+| PHI at ARI | PHI 0–9 ARI | 90 | 293 | Passed |
+| SF at NYG | — | — | — | Ratings provenance missing |
+| WAS at TEN | WAS 32–6 TEN | 74 | 261 | Passed |
+| DAL at SEA | DAL 36–13 SEA | 70 | 231 | Passed |
+
+For all eleven saved games, an independent check matched the frozen snapshot file hash, reran all 16 game-validation checks and matched their saved results, recomputed score quality exactly, and recomputed `accepted_game` as true. The attempted game-ID set exactly matched the 14 IDs in the r22 slate manifest.
+
+The consolidated source also corrects the play-count labels: `summary.scrimmage_plays` is the offense-only total from the team records, while `summary.drive_event_count` counts all events in the drive arrays. The two counts therefore differ when punts and field-goal attempts are present.
+
+The run remains an exact-placement research run, not evidence of forecast skill or general football realism. It uses seed `300001`; no original failed-seed regression set or multi-seed stability test was included.
+
+- Rerun artifacts and per-game logs: `/root/runs/week-13/v1-complete-week13-rerun-183fb87f/`.
+- Rerun manifest and outcome summary: `/root/runs/week-13/v1-complete-week13-rerun-183fb87f/run-manifest.json` and `/root/runs/week-13/v1-complete-week13-rerun-183fb87f/batch-summary.json`.
 - Each simulation ran sequentially on this host with `/root/envs/lp-py312/bin/python`, the verified r22 snapshots, the archived Week 13 ratings files, the Week 13 research participation inputs, the read-only `picks.dev.db`, and the exact Gridiron candidate commit. The saved run artifacts record their input hashes.
