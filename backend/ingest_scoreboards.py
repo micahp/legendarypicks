@@ -818,8 +818,7 @@ def main(argv=None):
                       f"{frozen['quotes_unavailable']} without a matching fresh quote")
                 print(f"  tennis v1 locks: {frozen['v1_locked']} frozen, "
                       f"{frozen['v1_already_locked']} already frozen, "
-                      f"{frozen['v1_no_projection']} without a projection, "
-                      f"{frozen['v1_gated']} gated outside dev, {frozen['v1_failed']} failed")
+                      f"{frozen['v1_no_projection']} without a projection, {frozen['v1_failed']} failed")
             if frozen["v1_failed"]:
                 print(f"  FAIL tennis v1 locks: {'; '.join(frozen['v1_errors'])}")
                 status = 1
