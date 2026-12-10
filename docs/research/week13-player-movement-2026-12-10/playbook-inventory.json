@@ -1,0 +1,592 @@
+{
+  "scope": {
+    "lp_commit": "d8b87f58b7f15c2846076dc9ff8a19e24107b7c7",
+    "gridiron_runtime_pinned_commit": "2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19",
+    "gridiron_checkout_commit": "a535995d141dbe6334543b505d402971be24f491",
+    "week13_manifest_engine_commit": "2fdf146ce73d30118eaf00110f789c19142c4e51",
+    "selected_profiles": {
+      "CIN": {
+        "path": "data/playbooks/CIN-2025.json",
+        "sha256": "60f4275b737a6fddbc978cbe5789b16e2e76ccc7dce8acf9b6fd397653eeda34"
+      },
+      "TB": {
+        "path": "data/playbooks/TB-2025.json",
+        "sha256": "edcac6181ae9082d8acd53f24a2d3bb2898ffc6952741b572dd45697b627f9db"
+      }
+    },
+    "runtime_assignments": {
+      "passing": [
+        "slant_flat",
+        "curls",
+        "four_verticals"
+      ],
+      "rushing": [
+        "inside_zone"
+      ]
+    }
+  },
+  "passing": {
+    "team": "CIN",
+    "discovered": 18,
+    "executed": 0,
+    "blocked": 18,
+    "plays": [
+      {
+        "candidate_id": "observed-2025-pass-shotgun-true-short-left-bcd9721e51",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "short",
+          "pass_location": "left",
+          "shotgun": true
+        },
+        "count": 171,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-true-short-right-91ba863086",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "short",
+          "pass_location": "right",
+          "shotgun": true
+        },
+        "count": 170,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-true-short-middle-cf53ab55f2",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "short",
+          "pass_location": "middle",
+          "shotgun": true
+        },
+        "count": 140,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-true-deep-right-5f2e39677c",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "deep",
+          "pass_location": "right",
+          "shotgun": true
+        },
+        "count": 42,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-true-deep-left-1e79492851",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "deep",
+          "pass_location": "left",
+          "shotgun": true
+        },
+        "count": 34,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-under-center-false-short-right-bd116b0973",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "pass_length": "short",
+          "pass_location": "right",
+          "shotgun": false
+        },
+        "count": 22,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-true-deep-middle-8633b22b9e",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "deep",
+          "pass_location": "middle",
+          "shotgun": true
+        },
+        "count": 16,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-under-center-false-short-left-9b293245e4",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "pass_length": "short",
+          "pass_location": "left",
+          "shotgun": false
+        },
+        "count": 15,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-pistol-true-short-right-2a87b40adc",
+        "attributes": {
+          "formation": "PISTOL",
+          "pass_length": "short",
+          "pass_location": "right",
+          "shotgun": true
+        },
+        "count": 7,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-under-center-false-short-middle-c43628375e",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "pass_length": "short",
+          "pass_location": "middle",
+          "shotgun": false
+        },
+        "count": 5,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-pistol-true-short-middle-2801b39d06",
+        "attributes": {
+          "formation": "PISTOL",
+          "pass_length": "short",
+          "pass_location": "middle",
+          "shotgun": true
+        },
+        "count": 4,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-under-center-false-deep-right-7aa8c28065",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "pass_length": "deep",
+          "pass_location": "right",
+          "shotgun": false
+        },
+        "count": 3,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-pistol-true-short-left-f08bb1e77b",
+        "attributes": {
+          "formation": "PISTOL",
+          "pass_length": "short",
+          "pass_location": "left",
+          "shotgun": true
+        },
+        "count": 2,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-under-center-false-deep-left-041d00e7f6",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "pass_length": "deep",
+          "pass_location": "left",
+          "shotgun": false
+        },
+        "count": 2,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-pistol-true-deep-right-21dd47dedb",
+        "attributes": {
+          "formation": "PISTOL",
+          "pass_length": "deep",
+          "pass_location": "right",
+          "shotgun": true
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-false-deep-left-49907194c7",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "deep",
+          "pass_location": "left",
+          "shotgun": false
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-false-short-left-fc22d97cd7",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "short",
+          "pass_location": "left",
+          "shotgun": false
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      },
+      {
+        "candidate_id": "observed-2025-pass-shotgun-false-short-middle-c623a3af6c",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "pass_length": "short",
+          "pass_location": "middle",
+          "shotgun": false
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no route tree, protection assignments, defensive responsibilities, or authored progression. V1 would otherwise attach an example assignment."
+      }
+    ]
+  },
+  "rushing": {
+    "team": "TB",
+    "discovered": 21,
+    "executed": 0,
+    "blocked": 21,
+    "attempts_per_play": 10,
+    "retained_attempts": 0,
+    "plays": [
+      {
+        "candidate_id": "observed-2025-run-under-center-false-guard-left-7da3acd9cf",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "guard",
+          "run_location": "left",
+          "shotgun": false
+        },
+        "count": 61,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-under-center-false-tackle-left-cdaa6f9278",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "tackle",
+          "run_location": "left",
+          "shotgun": false
+        },
+        "count": 42,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-under-center-false-guard-right-80acabd36f",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "guard",
+          "run_location": "right",
+          "shotgun": false
+        },
+        "count": 34,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-under-center-false-end-left-b8aee5186c",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "end",
+          "run_location": "left",
+          "shotgun": false
+        },
+        "count": 30,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-under-center-false-end-right-d52c984386",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "end",
+          "run_location": "right",
+          "shotgun": false
+        },
+        "count": 29,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-shotgun-true-end-left-90e437d75a",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "run_gap": "end",
+          "run_location": "left",
+          "shotgun": true
+        },
+        "count": 23,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-under-center-false-tackle-right-281e15a606",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "tackle",
+          "run_location": "right",
+          "shotgun": false
+        },
+        "count": 22,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-shotgun-true-guard-left-b5796ee8f3",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "run_gap": "guard",
+          "run_location": "left",
+          "shotgun": true
+        },
+        "count": 21,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-shotgun-true-guard-right-0661ec9a02",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "run_gap": "guard",
+          "run_location": "right",
+          "shotgun": true
+        },
+        "count": 19,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-shotgun-true-tackle-right-ced8108fff",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "run_gap": "tackle",
+          "run_location": "right",
+          "shotgun": true
+        },
+        "count": 17,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-shotgun-true-end-right-d0b88b4873",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "run_gap": "end",
+          "run_location": "right",
+          "shotgun": true
+        },
+        "count": 16,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-shotgun-true-tackle-left-8b6b71dc9f",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "run_gap": "tackle",
+          "run_location": "left",
+          "shotgun": true
+        },
+        "count": 14,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-pistol-true-end-left-f505a8d8d2",
+        "attributes": {
+          "formation": "PISTOL",
+          "run_gap": "end",
+          "run_location": "left",
+          "shotgun": true
+        },
+        "count": 5,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-pistol-true-end-right-4f7125b05e",
+        "attributes": {
+          "formation": "PISTOL",
+          "run_gap": "end",
+          "run_location": "right",
+          "shotgun": true
+        },
+        "count": 4,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-pistol-true-guard-left-dee396e408",
+        "attributes": {
+          "formation": "PISTOL",
+          "run_gap": "guard",
+          "run_location": "left",
+          "shotgun": true
+        },
+        "count": 4,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-pistol-true-guard-right-ebe3b6ba04",
+        "attributes": {
+          "formation": "PISTOL",
+          "run_gap": "guard",
+          "run_location": "right",
+          "shotgun": true
+        },
+        "count": 3,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-pistol-true-tackle-left-86b8f05a70",
+        "attributes": {
+          "formation": "PISTOL",
+          "run_gap": "tackle",
+          "run_location": "left",
+          "shotgun": true
+        },
+        "count": 3,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-pistol-true-tackle-right-4f1c70c5d9",
+        "attributes": {
+          "formation": "PISTOL",
+          "run_gap": "tackle",
+          "run_location": "right",
+          "shotgun": true
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-shotgun-false-end-left-48ac46faef",
+        "attributes": {
+          "formation": "SHOTGUN",
+          "run_gap": "end",
+          "run_location": "left",
+          "shotgun": false
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-under-center-true-guard-right-058ee8e14f",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "guard",
+          "run_location": "right",
+          "shotgun": true
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      },
+      {
+        "candidate_id": "observed-2025-run-under-center-true-tackle-left-f6a9f1608c",
+        "attributes": {
+          "formation": "UNDER CENTER",
+          "run_gap": "tackle",
+          "run_location": "left",
+          "shotgun": true
+        },
+        "count": 1,
+        "provenance": "observed_2025",
+        "claim_limit": "Combination of recorded labels; not evidence of a literal call, route, blocking scheme, or full alignment.",
+        "status": "blocked",
+        "reason": "The profile records an observed attribute combination and supplies no authored blocking tracks, runner read, defensive gap responsibilities, or complete alignment. V1 would otherwise attach its example inside-zone assignment to every run."
+      }
+    ]
+  }
+}
