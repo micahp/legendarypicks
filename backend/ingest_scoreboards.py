@@ -816,6 +816,13 @@ def main(argv=None):
                       f"{frozen['no_projection']} without a projection; "
                       f"{frozen['quotes_frozen']} Bovada quotes frozen, "
                       f"{frozen['quotes_unavailable']} without a matching fresh quote")
+                print(f"  tennis v1 locks: {frozen['v1_locked']} frozen, "
+                      f"{frozen['v1_already_locked']} already frozen, "
+                      f"{frozen['v1_no_projection']} without a projection, "
+                      f"{frozen['v1_gated']} gated outside dev, {frozen['v1_failed']} failed")
+            if frozen["v1_failed"]:
+                print(f"  FAIL tennis v1 locks: {'; '.join(frozen['v1_errors'])}")
+                status = 1
         except Exception as exc:  # never let the sweep take the ingest down
             print(f"  FAIL tennis locks: {exc}")
             status = 1
