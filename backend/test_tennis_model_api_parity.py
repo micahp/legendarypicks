@@ -406,16 +406,17 @@ def test_sweep_stores_and_locks_v1_beside_v2_on_dev(tmp_path, monkeypatch):
     con.close()
 
 
-def test_sweep_writes_no_v1_rows_outside_dev(tmp_path, monkeypatch):
-    def v1_project(*args):
-        raise AssertionError("v1 must not run outside dev")
+def test_sweep_locks_v1_on_prod_but_keeps_distributions_dev_only(tmp_path, monkeypatch):
+    def v1_project(con, league, day, matches):
+        return {"match-1": dict(V1_CANDIDATE)}
 
     scheduled, con = _sweep_setup(tmp_path, monkeypatch, "picks.db", v1_project)
 
     report = scheduled.sweep(con, NOW)
 
-    assert (report["locked"], report["v1_gated"], report["v1_locked"]) == (1, 1, 0)
-    assert con.execute("SELECT name FROM sqlite_master WHERE name LIKE '%v1'").fetchall() == []
+    assert (report["locked"], report["v1_locked"]) == (1, 1)
+    assert con.execute("SELECT COUNT(*) FROM tennis_model_locks_v1").fetchone()[0] == 1
+    assert scheduled.prepare_distributions(con) is False
     con.close()
 
 

@@ -63,7 +63,7 @@ Two projection models run side by side. `ACTIVE_MODEL` in `backend/tennis_daily_
 
 `/api/tennis/model` is an alias for the active model's route. The method table above lists the v1 per-target methods (`backend/tennis_projection_v1.py`).
 
-The lock timer (`backend/tennis_lock_sweep.py`) locks each due match for v2 first, then for v1. A v1 failure is counted and reported, and it cannot remove a v2 lock. The v1 full lock feeds the v1 route. Each v1 target is also locked in the versioned forecast ledger, and `grade_tennis_model.py` grades it there. The v1 store, v1 locks and ledger grading write to the dev database only. Prod gets no v1 rows until a prod write is approved.
+The lock timer (`backend/tennis_lock_sweep.py`) locks each due match for v2 first, then for v1. A v1 failure is counted and reported, and it cannot remove a v2 lock. The v1 full lock feeds the v1 route. Each v1 target is also locked in the versioned forecast ledger, and `grade_tennis_model.py` grades it there. The v1 store, v1 locks and ledger grading write to the dev and prod databases (prod write approved 2026-12-10). The research distributions stay dev only.
 
 ## Locked forecast grading
 

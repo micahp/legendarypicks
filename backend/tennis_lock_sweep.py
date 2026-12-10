@@ -134,7 +134,7 @@ def new_report() -> dict:
             "distribution_frozen": 0, "distribution_skipped": 0, "distribution_failed": 0,
             "distribution_gated": 0, "distribution_skip_reasons": {},
             "v1_locked": 0, "v1_already_locked": 0, "v1_no_projection": 0,
-            "v1_ledger_targets": 0, "v1_gated": 0, "v1_failed": 0, "v1_errors": []}
+            "v1_ledger_targets": 0, "v1_failed": 0, "v1_errors": []}
 
 
 def is_dev_db(con: sqlite3.Connection) -> bool:
@@ -247,10 +247,7 @@ def sweep(con: sqlite3.Connection, now: dt.datetime | None = None,
             else:
                 report["already_locked"] += 1
         # v1 runs after the active model's locks are written, so a v1 failure cannot cost a v2 lock.
-        # Dev only, like the distributions: prod gets no v1 rows until Micah approves a prod write.
-        if not distributions:
-            report["v1_gated"] += len(matches)
-            continue
+        # Runs on dev and prod (Micah approved the prod write 2026-12-10); distributions stay dev only.
         con.commit()
         try:
             lock_v1(con, report, league, model_day, matches, now)
