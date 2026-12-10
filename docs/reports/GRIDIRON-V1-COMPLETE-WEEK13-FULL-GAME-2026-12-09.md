@@ -297,3 +297,24 @@ The run remains an exact-placement research run, not evidence of forecast skill 
 - Rerun artifacts and per-game logs: `/root/runs/week-13/v1-complete-week13-rerun-183fb87f/`.
 - Rerun manifest and outcome summary: `/root/runs/week-13/v1-complete-week13-rerun-183fb87f/run-manifest.json` and `/root/runs/week-13/v1-complete-week13-rerun-183fb87f/batch-summary.json`.
 - Each simulation ran sequentially on this host with `/root/envs/lp-py312/bin/python`, the verified r22 snapshots, the archived Week 13 ratings files, the Week 13 research participation inputs, the read-only `picks.dev.db`, and the exact Gridiron candidate commit. The saved run artifacts record their input hashes.
+
+## Ratings recovery and final two unblocked games
+
+The missing HOU–PIT and SF–NYG rating inputs were recovered from the local Week 13 cache. The combine, player register, 2025 regular-season stats, and 2026 weekly stats matched the source hashes recorded for the earlier KC–LAR ratings profile. The 2026 weekly stats file contains regular-season weeks 1–12. The matching ratings engine SHA-256 is `b7d76423ce04048527226caf6a55458da5cc4304903f76f0be2c0259b00788a3`.
+
+For player biography resolution, I used the preserved pre-Week-13 nflverse weekly-roster Parquet capture, SHA-256 `b7bb692ee6daacd69952021e161796966018c026d84a946fb96d4069c7c4c326`. It contains weeks 1–12. A CSV adapter was made for the recovered builder; its SHA-256 is recorded in the generated profile metadata. The publisher's release files are available from [nflverse-data](https://github.com/nflverse/nflverse-data/releases), including the [weekly_rosters release](https://github.com/nflverse/nflverse-data/releases/tag/weekly_rosters).
+
+Both new profiles match their frozen r22 snapshot hashes and cover **105 of 105** officially eligible GSIS IDs. Each profile records `through_week: 12`, all five input hashes, and the ratings-engine hash. No partial Week 12 profile was merged into either generated profile.
+
+| Matchup | Final | Drives | Offense plays | Gate |
+|---|---:|---:|---:|---|
+| HOU at PIT | HOU 3–19 PIT | 72 | 242 | Passed |
+| SF at NYG | SF 12–17 NYG | 73 | 246 | Passed |
+
+These games used seed `300001`, LP source `df17445038d361e85a14c70b49d99eee15a6bda0`, and Gridiron `2fdf146ce73d30118eaf00110f789c19142c4e51` in explicit ordinary exact-placement research mode. Both have verified snapshots, complete legal-game and player-execution flags, no unsupported rules, and passing score-quality checks. An independent check matched each snapshot hash, matched all 16 saved game-validation checks, reproduced score quality, and recomputed acceptance as true.
+
+MIA–DEN remains the single blocked matchup. Its r22 snapshot assigns the required MIA PK role to Daniel Carlson with `status: PROJECTED`; the player is listed as practice squad and `official_eligible: false`. Denver's Wil Lutz is active and eligible. I did not substitute an active player from another position or change roster eligibility. The week therefore has **13 accepted full-game runs out of 14 matchups**. This is a one-seed research run; original failed-seed regressions and multi-seed stability remain outstanding.
+
+- Recovered source inputs, manifest, generated ratings profiles, and HOU/SF runs: `/root/runs/week-13/ratings-recovery-183fb87f/`.
+- HOU–PIT ratings SHA-256: `47c99831e26c63c9d3cb5eee2720970f5082c30e3820634def401a901a532baf`.
+- SF–NYG ratings SHA-256: `7d5397e386fccd6fb8f810508f01665740a61f9b373f4701241fc81838a5ea29`.
