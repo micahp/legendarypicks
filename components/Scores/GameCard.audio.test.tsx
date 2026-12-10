@@ -52,6 +52,19 @@ describe('team radio data', () => {
     expect(audioForGame('UFC', 'A', 'B')).toEqual([])
     expect(audioForGame(undefined, 'NYY', 'TB')).toEqual([])
   })
+
+  it('routes verified Varsity Network feeds by NCAAF scoreboard team code', () => {
+    const teams = Object.keys(table.ncaaf)
+    expect(teams).toHaveLength(72)
+    for (const team of teams) {
+      expect(teamAudio('NCAAF', team)).toMatchObject({
+        team,
+        provider: 'Varsity Network',
+        stream: table.ncaaf[team].stream,
+      })
+    }
+    expect(audioForGame('NCAAF', 'WASH', 'IOWA').map((audio) => audio.team)).toEqual(['WASH', 'IOWA'])
+  })
 })
 
 describe('GameCard radio button', () => {
@@ -89,6 +102,17 @@ describe('GameCard radio button', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /play live radio/i }))
     expect(container.querySelector('audio')?.getAttribute('src')).toBe(table.mlb.NYY.stream)
+  })
+
+  it('plays a Varsity Network stream for a live NCAAF game', () => {
+    const { container } = render(
+      <GameCard gameId="ncaaf-1" league="NCAAF" status="LIVE" startTime="2026-10-10T00:00:00Z"
+        homeTeam={{ teamId: 'ISU', name: 'Iowa State Cyclones' }}
+        awayTeam={{ teamId: 'BYU', name: 'BYU Cougars' }} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /play live radio/i }))
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('audio')?.getAttribute('src')).toBe(table.ncaaf.ISU.stream)
   })
 
   it('labels a live MLB card Blackout when the check says so', async () => {
