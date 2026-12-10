@@ -1,0 +1,193 @@
+{
+  "id": "cfp-2026",
+  "season": 2026,
+  "state": "official",
+  "source": "https://collegefootballplayoff.com/sports/2026/8/9/bracket-place-holder",
+  "publishedAt": "2026-12-09T00:00:00Z",
+  "lockAt": "2026-12-19T01:00:00Z",
+  "teams": [
+    {
+      "id": "uga",
+      "code": "UGA",
+      "name": "Georgia Bulldogs",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/61.png",
+      "seed": 1,
+      "record": "12-1",
+      "committeeRank": 1,
+      "qualification": "SEC champion",
+      "facts": {}
+    },
+    {
+      "id": "utah",
+      "code": "UTAH",
+      "name": "Utah Utes",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/254.png",
+      "seed": 2,
+      "record": "13-0",
+      "committeeRank": 2,
+      "qualification": "Big 12 champion",
+      "facts": {}
+    },
+    {
+      "id": "nd",
+      "code": "ND",
+      "name": "Notre Dame Fighting Irish",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/87.png",
+      "seed": 3,
+      "record": "11-1",
+      "committeeRank": 3,
+      "qualification": "Notre Dame qualifier",
+      "facts": {}
+    },
+    {
+      "id": "wake",
+      "code": "WAKE",
+      "name": "Wake Forest Demon Deacons",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/154.png",
+      "seed": 4,
+      "record": "12-1",
+      "committeeRank": 4,
+      "qualification": "ACC champion",
+      "facts": {}
+    },
+    {
+      "id": "tex",
+      "code": "TEX",
+      "name": "Texas Longhorns",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/251.png",
+      "seed": 5,
+      "record": "10-3",
+      "committeeRank": 5,
+      "qualification": "At-large",
+      "facts": {}
+    },
+    {
+      "id": "tenn",
+      "code": "TENN",
+      "name": "Tennessee Volunteers",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2633.png",
+      "seed": 6,
+      "record": "10-2",
+      "committeeRank": 6,
+      "qualification": "At-large",
+      "facts": {}
+    },
+    {
+      "id": "mia",
+      "code": "MIA",
+      "name": "Miami Hurricanes",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2390.png",
+      "seed": 7,
+      "record": "11-2",
+      "committeeRank": 7,
+      "qualification": "At-large",
+      "facts": {}
+    },
+    {
+      "id": "byu",
+      "code": "BYU",
+      "name": "BYU Cougars",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/252.png",
+      "seed": 8,
+      "record": "10-2",
+      "committeeRank": 8,
+      "qualification": "At-large",
+      "facts": {}
+    },
+    {
+      "id": "iu",
+      "code": "IU",
+      "name": "Indiana Hoosiers",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/84.png",
+      "seed": 9,
+      "record": "11-2",
+      "committeeRank": 9,
+      "qualification": "Big Ten champion",
+      "facts": {}
+    },
+    {
+      "id": "ttu",
+      "code": "TTU",
+      "name": "Texas Tech Red Raiders",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2641.png",
+      "seed": 10,
+      "record": "11-2",
+      "committeeRank": 10,
+      "qualification": "At-large",
+      "facts": {}
+    },
+    {
+      "id": "iowa",
+      "code": "IOWA",
+      "name": "Iowa Hawkeyes",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2294.png",
+      "seed": 11,
+      "record": "10-2",
+      "committeeRank": 11,
+      "qualification": "At-large",
+      "facts": {}
+    },
+    {
+      "id": "bois",
+      "code": "BOIS",
+      "name": "Boise State Broncos",
+      "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/68.png",
+      "seed": 12,
+      "committeeRank": null,
+      "qualification": "Group of Six qualifier",
+      "facts": {},
+      "record": "11-2"
+    }
+  ],
+  "fixtures": {},
+  "results": {},
+  "slotKickoffs": {
+    "r1-0": "2026-12-19T01:00:00Z",
+    "r1-1": "2026-12-19T20:30:00Z",
+    "r1-2": "2026-12-20T00:30:00Z",
+    "r1-3": "2026-12-19T17:00:00Z",
+    "r2-0": "2027-01-01T21:00:00Z",
+    "r2-1": "2027-01-02T01:00:00Z",
+    "r2-2": "2026-12-31T00:30:00Z",
+    "r2-3": "2027-01-01T17:00:00Z",
+    "r3-0": "2027-01-15T00:30:00Z",
+    "r3-1": "2027-01-16T00:30:00Z",
+    "r4-0": "2027-01-26T00:30:00Z"
+  },
+  "slotLabels": {
+    "r1-0": "BYU first round",
+    "r1-1": "Texas first round",
+    "r1-2": "Miami first round",
+    "r1-3": "Tennessee first round",
+    "r2-0": "Peach Bowl",
+    "r2-1": "Rose Bowl",
+    "r2-2": "Fiesta Bowl",
+    "r2-3": "Cotton Bowl",
+    "r3-0": "Orange Bowl",
+    "r3-1": "Sugar Bowl",
+    "r4-0": "National Championship"
+  },
+  "selection": {
+    "source": "https://collegefootballplayoff.com/news/2026/12/6/rankings",
+    "qualificationSource": "https://collegefootballplayoff.com/news/2026/12/6/inside-rankings",
+    "scheduleSource": "https://collegefootballplayoff.com/sports/football/schedule",
+    "firstOut": [
+      {
+        "rank": 12,
+        "name": "USC",
+        "record": "9-3"
+      },
+      {
+        "rank": 13,
+        "name": "Alabama",
+        "record": "9-3"
+      },
+      {
+        "rank": 14,
+        "name": "Oklahoma",
+        "record": "8-4"
+      }
+    ],
+    "boiseRecordSource": "https://broncosports.com/news/2026/12/4/football-broncos-claim-pac-12-crown"
+  }
+}

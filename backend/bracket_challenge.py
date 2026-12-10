@@ -82,7 +82,7 @@ def validate_projected_manifest(m):
     results, fixtures or model, and no entries may ever exist for it. Teams,
     facts and logos may be refreshed with each new ranking release."""
     if m.get('id')!=PROJECTED_ID or m.get('season')!=2026 or m.get('state')!='projected' or not m.get('source','').startswith('https://'): raise ValueError('projected CFP 2026 source required')
-    for k in ('lockAt','results','fixtures','slotKickoffs','model'):
+    for k in ('lockAt','results','fixtures','slotKickoffs','model','finalScores'):
         if m.get(k) is not None: raise ValueError('projected bracket may not carry '+k)
     instant(m['publishedAt'])
     for t in m['teams']:
@@ -119,6 +119,13 @@ def validate_manifest(m):
         if not all(isinstance(t.get(k),str) and t[k] for k in ('id','name','code')) or any(c in t['id'] for c in '@|'): raise ValueError('invalid team')
     if len({t['code'] for t in m['teams']})!=12: raise ValueError('duplicate team code')
     d=draw(m['teams']);validate(d,m.get('results',{}))
+    scores=m.get('finalScores',{})
+    if not isinstance(scores,dict) or set(scores)-set(m.get('results',{})): raise ValueError('final scores require corresponding final results')
+    for g,_,slots in d:
+        if g not in scores: continue
+        values=scores[g]; a,b=pair(slots,m['results'])
+        if not isinstance(values,dict) or set(values)!={a,b} or any(type(v) is not int or v<0 for v in values.values()): raise ValueError('invalid final scores '+g)
+        if values[a]==values[b] or max(values,key=values.get)!=m['results'][g]: raise ValueError('score/winner mismatch '+g)
     fixtures=m.get('fixtures',{})
     if set(fixtures)-{g for g,_,_ in d} or len(set(fixtures.values()))!=len(fixtures) or any(not isinstance(v,str) or not v for v in fixtures.values()): raise ValueError('invalid game mapping')
     for t in m['teams']:

@@ -7,7 +7,7 @@ import bracket_challenge as bc
 from bracket_scouting import capture,drive_evidence
 
 def refresh_results(manifest,sports_db):
-    d=bc.draw(manifest['teams']); teams={t['id']:t['code'] for t in manifest['teams']};new={}
+    d=bc.draw(manifest['teams']); teams={t['id']:t['code'] for t in manifest['teams']};new={}; scores={}
     with closing(sqlite3.connect('file:'+str(Path(sports_db).resolve())+'?mode=ro',uri=True)) as c:
         for g,_,slots in d:
             game=manifest.get('fixtures',{}).get(g)
@@ -25,11 +25,14 @@ def refresh_results(manifest,sports_db):
             hi=by_code.get(h.get('abbrev'));vi=by_code.get(v.get('abbrev'))
             if {hi,vi}!={a,b}:raise ValueError('scoreboard identity mismatch '+g)
             hs,vs=h.get('score'),v.get('score')
-            if hs is None or vs is None or int(hs)==int(vs):raise ValueError('invalid final '+g)
-            new[g]=hi if int(hs)>int(vs) else vi
+            if any(type(x) not in (int,str) or not str(x).isdigit() for x in (hs,vs)):raise ValueError('invalid final '+g)
+            hs,vs=int(hs),int(vs)
+            if hs==vs:raise ValueError('invalid final '+g)
+            new[g]=hi if hs>vs else vi
+            scores[g]={hi:hs,vi:vs}
     # Missing source is not a reversal. Explicit publish for adjudicated corrections.
     if set(manifest.get('results',{}))-set(new):raise ValueError('previous final missing from new capture')
-    manifest['results']=new;return manifest
+    manifest['results']=new;manifest['finalScores']=scores;return manifest
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--db',required=True);p.add_argument('--init',action='store_true');p.add_argument('--manifest');p.add_argument('--sports-db');p.add_argument('--refresh-results',action='store_true');p.add_argument('--drive-receipt');p.add_argument('--projected',action='store_true');a=p.parse_args()

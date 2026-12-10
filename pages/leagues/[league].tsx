@@ -52,8 +52,8 @@ const TAB_LABELS: Record<HubTab, string> = {
   schedule: 'Schedule',
   model: 'Model',
   'playoff-odds': 'Playoff Odds',
-  'playoff-tracker': 'Playoff Tracker',
-  'cfb-playoff': 'CFB Playoff',
+  'playoff-tracker': 'Playoff Race',
+  'cfb-playoff': 'Bracket',
   news: 'News',
   rankings: 'Rankings',
   predict: 'Predict',
@@ -297,7 +297,7 @@ export default function LeagueHubPage() {
         {route.activeTab === 'model' && isNFL && <NflModelTab />}
         {route.activeTab === 'playoff-odds' && isNFL && <NflPlayoffOddsTab showIntro={false} />}
         {route.activeTab === 'playoff-tracker' && route.league === 'ncaaf' && <PlayoffTrackerTab />}
-        {route.activeTab === 'cfb-playoff' && route.league === 'ncaaf' && <CfbPlayoffTrackerTab week={9} />}
+        {route.activeTab === 'cfb-playoff' && route.league === 'ncaaf' && <CfbPlayoffTrackerTab />}
         {route.activeTab === 'model' && route.league === 'nhl' && <NhlModelTab />}
         {route.activeTab === 'model' && route.league === 'ncaaf' && <FbsModelTab />}
         {route.activeTab === 'model' && route.league === 'nba' && <NbaModelTab />}

@@ -79,7 +79,14 @@ class BracketTests(unittest.TestCase):
     def test_all_scenarios(self):
         p=list(bc.possibilities(self.d,{}));self.assertEqual(len(p),2048);self.assertEqual(sum(w for _,w in p),1);self.assertEqual(len({bc.dump(x) for x,_ in p}),2048)
     def test_scoreboard_adapter_actual_shape(self):
-        db=Path(self.tmp.name)/'sports.db';c=sqlite3.connect(db);c.execute('CREATE TABLE scoreboard_snapshots(league,game_id,payload,fetched_at)');raw={'state':'post','status':'Final','completed':True,'season_type':3,'home':{'abbrev':'T8','score':28},'away':{'abbrev':'T9','score':14}};c.execute('INSERT INTO scoreboard_snapshots VALUES (?,?,?,?)',('ncaaf','fixture-game',json.dumps(raw),'2026-12-19'));c.commit();self.assertEqual(refresh_results(self.m,db)['results'],{'r1-0':'8'});raw['home']['abbrev']='T1';c.execute('UPDATE scoreboard_snapshots SET payload=?',(json.dumps(raw),));c.commit();self.assertRaises(ValueError,refresh_results,self.m,db);c.close()
+        db=Path(self.tmp.name)/'sports.db';c=sqlite3.connect(db);c.execute('CREATE TABLE scoreboard_snapshots(league,game_id,payload,fetched_at)');raw={'state':'post','status':'Final','completed':True,'season_type':3,'home':{'abbrev':'T8','score':28},'away':{'abbrev':'T9','score':14}};c.execute('INSERT INTO scoreboard_snapshots VALUES (?,?,?,?)',('ncaaf','fixture-game',json.dumps(raw),'2026-12-19'));c.commit();self.assertEqual(refresh_results(self.m,db)['results'],{'r1-0':'8'});self.assertEqual(self.m['finalScores'],{'r1-0':{'8':28,'9':14}});bc.validate_manifest(self.m);raw['home']['abbrev']='T1';c.execute('UPDATE scoreboard_snapshots SET payload=?',(json.dumps(raw),));c.commit();self.assertRaises(ValueError,refresh_results,self.m,db);c.close()
+    def test_final_scores_require_valid_participants_and_winner(self):
+        self.m['results']={'r1-0':'8'}
+        for scores in ({'8':14,'9':28},{'8':28,'1':14},{'8':-1,'9':0},{'8':28,'9':28},{'8':True,'9':0}):
+            self.m['finalScores']={'r1-0':scores}
+            self.assertRaises(ValueError,bc.validate_manifest,self.m)
+        self.m['finalScores']={'r1-0':{'8':28,'9':14}}
+        bc.validate_manifest(self.m)
     def test_drive_evidence_requires_matching_complete_cohort(self):
         rows=[{'game_id':'g1','pos_team':'1','off_points_per_drive':2.5,'off_third_down_rate':.4},{'game_id':'g2','pos_team':'1','off_points_per_drive':3.5,'off_third_down_rate':.6}]
         self.assertEqual(drive_evidence(rows,'1',['g1','g2','g3'],self.m['publishedAt'],'fixture'),{})
