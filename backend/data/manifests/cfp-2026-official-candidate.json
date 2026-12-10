@@ -3,7 +3,7 @@
   "season": 2026,
   "state": "official",
   "source": "https://collegefootballplayoff.com/sports/2026/8/9/bracket-place-holder",
-  "publishedAt": "2026-12-06T20:00:00Z",
+  "publishedAt": "2026-12-09T00:00:00Z",
   "lockAt": "2026-12-19T01:00:00Z",
   "teams": [
     {
@@ -135,7 +135,8 @@
       "seed": 12,
       "committeeRank": null,
       "qualification": "Group of Six qualifier",
-      "facts": {}
+      "facts": {},
+      "record": "11-2"
     }
   ],
   "fixtures": {},
@@ -186,6 +187,7 @@
         "name": "Oklahoma",
         "record": "8-4"
       }
-    ]
+    ],
+    "boiseRecordSource": "https://broncosports.com/news/2026/12/4/football-broncos-claim-pac-12-crown"
   }
 }
