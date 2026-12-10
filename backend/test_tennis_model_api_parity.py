@@ -320,3 +320,22 @@ def test_v1_route_computes_on_demand_and_stores_and_locks_nothing(tmp_path, monk
     con = _database(path)
     assert con.execute("SELECT COUNT(*) FROM tennis_model_locks").fetchone()[0] == 0
     con.close()
+
+
+def test_unversioned_route_serves_the_active_model(monkeypatch):
+    served = []
+    monkeypatch.setattr(misc, "_tennis_model_payload",
+                        lambda *args, projection_model: served.append(projection_model))
+
+    misc.tennis_model("2026-10-17")
+    misc.tennis_model_v2("2026-10-17")
+    misc.tennis_model_v1("2026-10-17")
+    monkeypatch.setattr(projections, "ACTIVE_MODEL", "v1")
+    misc.tennis_model("2026-10-17")
+
+    assert served == ["v2", "v2", "v1", "v1"]
+
+
+def test_each_model_version_has_its_own_route():
+    paths = {route.path for route in misc.router.routes}
+    assert {"/api/tennis/model", "/api/tennis/model/v1", "/api/tennis/model/v2"} <= paths

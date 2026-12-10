@@ -431,7 +431,15 @@ def tennis_rankings(tour: str = "all", limit: int = Query(50, ge=1, le=150)):
 @router.get("/api/tennis/model")
 def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                  winner_model: str = "page"):
-    """The active model's slate (v2): stored projections and frozen locks."""
+    """The active model's slate. An alias for the versioned route named by ACTIVE_MODEL."""
+    from tennis_daily_projections import ACTIVE_MODEL
+    return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model=ACTIVE_MODEL)
+
+
+@router.get("/api/tennis/model/v2")
+def tennis_model_v2(date: str, tour: str = "all", utc_offset_minutes: int = 0,
+                    winner_model: str = "page"):
+    """The v2 slate: stored projections and frozen locks."""
     return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model="v2")
 
 
