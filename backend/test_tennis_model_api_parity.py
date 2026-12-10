@@ -289,3 +289,53 @@ def test_v2_accuracy_scores_the_locked_winner_confidence_against_final_winner():
     }
 
     assert misc._tennis_v2_winner_accuracy(records) == pytest.approx([0.09, 0.36])
+
+
+def test_v1_route_computes_on_demand_and_stores_and_locks_nothing(tmp_path, monkeypatch):
+    path = str(tmp_path / "tennis.sqlite3")
+    con = _database(path)
+    _snapshot(con)
+    con.commit()
+    con.close()
+    _patch_route(monkeypatch, path, candidates=None)
+    models_used = []
+
+    def v1_project(con_, league, model_day, matches, model="v2"):
+        models_used.append(model)
+        return {"match-1": {"probability": 0.6, "projectedWinner": "Home Player",
+                            "modelVersion": projections.MODEL_VERSION_STRINGS["v1"]}}
+
+    def no_store(*args):
+        raise AssertionError("v1 must not store projections")
+
+    monkeypatch.setattr(projections, "project_day", v1_project)
+    monkeypatch.setattr(projections, "store_candidates", no_store)
+
+    payload = misc.tennis_model_v1("2026-10-17", tour="atp")
+
+    match, = payload["matches"]
+    assert models_used == ["v1"]
+    assert match["projection"]["modelVersion"] == projections.MODEL_VERSION_STRINGS["v1"]
+    assert match["lockedAt"] is None
+    con = _database(path)
+    assert con.execute("SELECT COUNT(*) FROM tennis_model_locks").fetchone()[0] == 0
+    con.close()
+
+
+def test_unversioned_route_serves_the_active_model(monkeypatch):
+    served = []
+    monkeypatch.setattr(misc, "_tennis_model_payload",
+                        lambda *args, projection_model: served.append(projection_model))
+
+    misc.tennis_model("2026-10-17")
+    misc.tennis_model_v2("2026-10-17")
+    misc.tennis_model_v1("2026-10-17")
+    monkeypatch.setattr(projections, "ACTIVE_MODEL", "v1")
+    misc.tennis_model("2026-10-17")
+
+    assert served == ["v2", "v2", "v1", "v1"]
+
+
+def test_each_model_version_has_its_own_route():
+    paths = {route.path for route in misc.router.routes}
+    assert {"/api/tennis/model", "/api/tennis/model/v1", "/api/tennis/model/v2"} <= paths

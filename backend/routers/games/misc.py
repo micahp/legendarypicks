@@ -431,6 +431,26 @@ def tennis_rankings(tour: str = "all", limit: int = Query(50, ge=1, le=150)):
 @router.get("/api/tennis/model")
 def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                  winner_model: str = "page"):
+    """The active model's slate. An alias for the versioned route named by ACTIVE_MODEL."""
+    from tennis_daily_projections import ACTIVE_MODEL
+    return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model=ACTIVE_MODEL)
+
+
+@router.get("/api/tennis/model/v2")
+def tennis_model_v2(date: str, tour: str = "all", utc_offset_minutes: int = 0,
+                    winner_model: str = "page"):
+    """The v2 slate: stored projections and frozen locks."""
+    return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model="v2")
+
+
+@router.get("/api/tennis/model/v1")
+def tennis_model_v1(date: str, tour: str = "all", utc_offset_minutes: int = 0,
+                    winner_model: str = "page"):
+    """The same slate with v1 projections, computed on demand. Nothing is stored or locked."""
+    return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model="v1")
+
+
+def _tennis_model_payload(date: str, tour: str, utc_offset_minutes: int, winner_model: str, projection_model: str):
     """Read a local-day slate and resolve participants through the tennis spine.
 
     Future matches carry a preview; only forecasts frozen before start are eligible
@@ -615,6 +635,9 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                         < utc_end.replace(tzinfo=dt.timezone.utc) and starts_at_utc > now):
                     by_model_day.setdefault(starts_at_utc.date().isoformat(), []).append(match)
             for model_day, day_matches in by_model_day.items():
+                if projection_model == "v1":
+                    candidates.update(project_day(con, league, model_day, day_matches, model="v1"))
+                    continue
                 # Refresh old feature schemas and projections computed before a player was
                 # resolved through the tennis spine.
                 stored = stored_candidates(con, league, model_day)
@@ -640,7 +663,7 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                     pass
                 # Locks are made only by the ingest timer (tennis_lock_sweep). It also freezes the research
                 # distributions, which a page view cannot do cheaply inside a request, so a page view reads locks only.
-                lock = con.execute(
+                lock = None if projection_model == "v1" else con.execute(
                     "SELECT projection,locked_at FROM tennis_model_locks WHERE league=? AND game_id=?",
                     (league, match["gameId"]),
                 ).fetchone()
