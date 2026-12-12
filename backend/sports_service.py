@@ -118,6 +118,8 @@ app.include_router(nfl_schedule_api.router)
 app.include_router(watch.router)
 from routers import radio as radio_router  # noqa: E402
 app.include_router(radio_router.router)
+from routers import brackets as brackets_router  # noqa: E402
+app.include_router(brackets_router.router)
 # League news engine router registered above (news) — see routers/news.py.
 
 

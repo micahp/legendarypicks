@@ -146,6 +146,21 @@ def _tennis_page_winner_accuracy(con, league: str) -> list[float]:
     return scores
 
 
+def _tennis_v1_winner_accuracy(con, league: str) -> list[float]:
+    """Winner Brier scores of graded v1 locks, from the versioned forecast ledger."""
+    from tennis_projection_v1 import MODEL_VERSIONS
+    scores = []
+    for row in con.execute(
+        "SELECT scores_json FROM tennis_forecast_grades WHERE league=? AND target='winner' AND model_version=?",
+        (league, MODEL_VERSIONS["winner"]),
+    ).fetchall():
+        try:
+            scores.append(float(json.loads(row["scores_json"])["brier"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+    return scores
+
+
 def _tennis_v2_winner_accuracy(records: dict[str, dict]) -> list[float]:
     scores = []
     for record in records.values():
@@ -431,6 +446,26 @@ def tennis_rankings(tour: str = "all", limit: int = Query(50, ge=1, le=150)):
 @router.get("/api/tennis/model")
 def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                  winner_model: str = "page"):
+    """The active model's slate. An alias for the versioned route named by ACTIVE_MODEL."""
+    from tennis_daily_projections import ACTIVE_MODEL
+    return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model=ACTIVE_MODEL)
+
+
+@router.get("/api/tennis/model/v2")
+def tennis_model_v2(date: str, tour: str = "all", utc_offset_minutes: int = 0,
+                    winner_model: str = "page"):
+    """The v2 slate: stored projections and frozen locks."""
+    return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model="v2")
+
+
+@router.get("/api/tennis/model/v1")
+def tennis_model_v1(date: str, tour: str = "all", utc_offset_minutes: int = 0,
+                    winner_model: str = "page"):
+    """The same slate with v1 projections. The timer stores and locks v1 beside the active model."""
+    return _tennis_model_payload(date, tour, utc_offset_minutes, winner_model, projection_model="v1")
+
+
+def _tennis_model_payload(date: str, tour: str, utc_offset_minutes: int, winner_model: str, projection_model: str):
     """Read a local-day slate and resolve participants through the tennis spine.
 
     Future matches carry a preview; only forecasts frozen before start are eligible
@@ -450,6 +485,7 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
         raise HTTPException(400, "utc_offset_minutes must be between -840 and 840")
 
     tours = ("atp", "wta") if tour == "all" else (tour,)
+    winner_summary: dict[str, dict[str, float | int]] = {}
     local_midnight = dt.datetime.combine(selected_day, dt.time())
     utc_start = local_midnight + dt.timedelta(minutes=utc_offset_minutes)
     utc_end = utc_start + dt.timedelta(days=1)
@@ -463,9 +499,30 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
             "league TEXT NOT NULL,game_date TEXT NOT NULL,game_id TEXT NOT NULL,start_time TEXT NOT NULL,"
             "locked_at TEXT NOT NULL,projection TEXT NOT NULL,model_version TEXT,PRIMARY KEY(league,game_id))"
         )
+        from tennis_forecast_ledger import ensure_schema
+        ensure_schema(con)
         from tennis_bovada_odds import bovada_odds
         now_utc = dt.datetime.now(dt.timezone.utc)
         for league in tours:
+            from tennis_forecast_ledger import ensure_schema
+            ensure_schema(con)
+            for model_key, version in (
+                ("elo", "global-surface-elo-blend-v1"),
+                ("point_sim", "serve-return-point-simulator-v1"),
+            ):
+                accumulator = winner_summary.setdefault(model_key, {"n": 0, "brier_total": 0.0, "log_loss_total": 0.0})
+                for score_row in con.execute(
+                    "SELECT scores_json FROM tennis_forecast_grades WHERE league=? AND target='winner' AND model_version=?",
+                    (league, version),
+                ).fetchall():
+                    try:
+                        scores = json.loads(score_row["scores_json"])
+                        brier, log_loss = float(scores["brier"]), float(scores["log_loss"])
+                    except (TypeError, ValueError, KeyError):
+                        continue
+                    accumulator["n"] += 1
+                    accumulator["brier_total"] += brier
+                    accumulator["log_loss_total"] += log_loss
             rows = con.execute(
                 "SELECT game_id,payload,state,start_time FROM scoreboard_snapshots "
                 "WHERE league=? AND game_date BETWEEN ? AND ? ORDER BY start_time,game_id",
@@ -482,6 +539,14 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                 str(stat["game_id"]): dict(stat)
                 for stat in con.execute(
                     "SELECT game_id,home_aces,away_aces,source_url FROM tennis_match_stats_overrides "
+                    "WHERE league=? AND game_date BETWEEN ? AND ?",
+                    (league, date_from, date_through),
+                ).fetchall()
+            }
+            double_fault_stats = {
+                str(stat["game_id"]): dict(stat)
+                for stat in con.execute(
+                    "SELECT game_id,home_double_faults,away_double_faults,source_url FROM tennis_match_df_overrides "
                     "WHERE league=? AND game_date BETWEEN ? AND ?",
                     (league, date_from, date_through),
                 ).fetchall()
@@ -555,6 +620,9 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                                "homeAces": match_stats.get(str(row["game_id"]), {}).get("home_aces"),
                                "awayAces": match_stats.get(str(row["game_id"]), {}).get("away_aces"),
                                "acesSourceUrl": match_stats.get(str(row["game_id"]), {}).get("source_url"),
+                               "homeDoubleFaults": double_fault_stats.get(str(row["game_id"]), {}).get("home_double_faults"),
+                               "awayDoubleFaults": double_fault_stats.get(str(row["game_id"]), {}).get("away_double_faults"),
+                               "doubleFaultsSourceUrl": double_fault_stats.get(str(row["game_id"]), {}).get("source_url"),
                                "totalGames": total_games,
                                "sets": set_breakdown} if status == "post" else None,
                     "identity": {"home": spine.get(home_id), "away": spine.get(away_id)},
@@ -565,6 +633,13 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
             from tennis_daily_projections import (
                 needs_projection_refresh, project_day, stored_candidates, store_candidates,
             )
+            import tennis_projection_v1
+            # Each version reads its own locks; the timer writes v1 locks beside the active model's.
+            if projection_model == "v1":
+                tennis_projection_v1.ensure_lock_schema(con)
+                lock_table = tennis_projection_v1.LOCK_TABLE
+            else:
+                lock_table = "tennis_model_locks"
             now = dt.datetime.now(dt.timezone.utc)
             candidates = {}
             by_model_day = {}
@@ -582,6 +657,13 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                         < utc_end.replace(tzinfo=dt.timezone.utc) and starts_at_utc > now):
                     by_model_day.setdefault(starts_at_utc.date().isoformat(), []).append(match)
             for model_day, day_matches in by_model_day.items():
+                if projection_model == "v1":
+                    stored = tennis_projection_v1.stored_candidates(con, league, model_day)
+                    if tennis_projection_v1.needs_projection_refresh(stored, day_matches):
+                        stored = project_day(con, league, model_day, day_matches, model="v1")
+                        tennis_projection_v1.store_candidates(con, league, model_day, stored, now.isoformat())
+                    candidates.update(stored)
+                    continue
                 # Refresh old feature schemas and projections computed before a player was
                 # resolved through the tennis spine.
                 stored = stored_candidates(con, league, model_day)
@@ -589,7 +671,10 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                     stored = project_day(con, league, model_day, day_matches)
                     store_candidates(con, league, model_day, stored, now.isoformat())
                 candidates.update(stored)
-            if winner_model == "elo_informed_v2":
+            if projection_model == "v1":
+                v2_records = {}
+                accuracy_scores.extend(_tennis_v1_winner_accuracy(con, league))
+            elif winner_model == "elo_informed_v2":
                 v2_records = _tennis_v2_ledger_records(league, None)
                 accuracy_scores.extend(_tennis_v2_winner_accuracy(v2_records))
             else:
@@ -608,7 +693,7 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                 # Locks are made only by the ingest timer (tennis_lock_sweep). It also freezes the research
                 # distributions, which a page view cannot do cheaply inside a request, so a page view reads locks only.
                 lock = con.execute(
-                    "SELECT projection,locked_at FROM tennis_model_locks WHERE league=? AND game_id=?",
+                    f"SELECT projection,locked_at FROM {lock_table} WHERE league=? AND game_id=?",
                     (league, match["gameId"]),
                 ).fetchone()
                 locked_projection = json.loads(lock["projection"]) if lock else None
@@ -631,6 +716,64 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
                     "captured" if frozen_odds is not None
                     else "unavailable" if quote_attempted else "legacy" if lock else None
                 )
+                if projection:
+                    winner_grades = {
+                        str(item["model_version"]): item
+                        for item in con.execute(
+                            "SELECT model_version,actual_json,scores_json FROM tennis_forecast_grades "
+                            "WHERE league=? AND game_id=? AND target='winner'",
+                            (league, match["gameId"]),
+                        ).fetchall()
+                    }
+                    versions = projection.get("modelVersions") or {}
+                    winner_specs = (
+                        ("elo", "Elo blend", "winner", "homeWinProbability"),
+                        ("point_sim", "Serve/return simulator", "winnerPointSim", "homeWinProbabilityPointSim"),
+                    )
+                    projection["winnerModels"] = []
+                    for key, label, version_key, probability_key in winner_specs:
+                        probability = projection.get(probability_key)
+                        version = versions.get(version_key)
+                        if probability is None or not version:
+                            continue
+                        grade = winner_grades.get(str(version))
+                        grade_data = None
+                        if grade:
+                            try:
+                                actual = json.loads(grade["actual_json"])
+                                scores = json.loads(grade["scores_json"])
+                                grade_data = {
+                                    "actual": actual,
+                                    "brier": scores.get("brier"),
+                                    "logLoss": scores.get("log_loss"),
+                                }
+                            except (TypeError, ValueError):
+                                pass
+                        projection["winnerModels"].append({
+                            "key": key, "label": label, "modelVersion": version,
+                            "homeProbability": probability, "grade": grade_data,
+                        })
+                    projection["targetGrades"] = {"aces": [], "double_faults": [], "total_games": []}
+                    target_version_keys = {"total_games": "totalGames", "double_faults": "doubleFaults"}
+                    for target in projection["targetGrades"]:
+                        expected_version = versions.get(target_version_keys.get(target, target))
+                        if not expected_version:
+                            continue
+                        for grade_row in con.execute(
+                            "SELECT model_version,actual_json,scores_json FROM tennis_forecast_grades "
+                            "WHERE league=? AND game_id=? AND target=?",
+                            (league, match["gameId"], target),
+                        ).fetchall():
+                            if grade_row["model_version"] != expected_version:
+                                continue
+                            try:
+                                projection["targetGrades"][target].append({
+                                    "modelVersion": grade_row["model_version"],
+                                    "actual": json.loads(grade_row["actual_json"]),
+                                    "scores": json.loads(grade_row["scores_json"]),
+                                })
+                            except (TypeError, ValueError):
+                                continue
                 grade = grades.get(match["gameId"])
                 match["grades"] = ({
                     "winner": grade["winner"],
@@ -660,6 +803,10 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
         (match.get("projection") or {}).get("projectedWinner") for match in out
     ):
         model_reason = "No locked Elo-informed V2 forecasts are available for this date yet."
+    for accumulator in winner_summary.values():
+        n = int(accumulator["n"])
+        accumulator["brier"] = accumulator.pop("brier_total") / n if n else None
+        accumulator["logLoss"] = accumulator.pop("log_loss_total") / n if n else None
     return {
         "available": True,
         "reason": None if out else "No persisted tennis matches are available for this date.",
@@ -670,6 +817,7 @@ def tennis_model(date: str, tour: str = "all", utc_offset_minutes: int = 0,
             "brierN": len(accuracy_scores),
         },
         "source": "scoreboard_snapshots + tennis spine + pre-match Sackmann history",
+        "winnerModelSummary": winner_summary,
         "matches": out,
     }
 

@@ -129,6 +129,11 @@ SURFACE_BY_MAJOR = {
 # Men's Grand Slams are best of five; every other tracked event on both tours is best of three.
 FIVE_SET_MAJORS = {"Australian Open", "French Open", "Wimbledon", "US Open"}
 HISTORY_START = 20200101
+
+# Model versions. v2 is the active model. v1 stays in tennis_projection_v1 so it can be
+# run and compared, but nothing selects it unless a caller passes model="v1" explicitly.
+ACTIVE_MODEL = "v2"
+MODEL_VERSION_STRINGS = {"v1": "tennis-global-surface-elo-blend-v1", "v2": "tennis-global-surface-elo-blend-v2"}
 DOUBLE_FAULT_FIELDS = ("homeDoubleFaults", "awayDoubleFaults")
 
 
@@ -149,7 +154,11 @@ def stored_candidates(con: sqlite3.Connection, league: str, model_day: str) -> d
         return None
     rows = con.execute("SELECT game_id, projection FROM tennis_projection_candidates WHERE league=? AND model_day=?",
                        (league, model_day)).fetchall()
-    return {game_id: json.loads(projection) for game_id, projection in rows}
+    candidates = {game_id: json.loads(projection) for game_id, projection in rows}
+    # Rows from another model version are never served: a miss recomputes the day with the active model.
+    if any(candidate.get("modelVersion") != MODEL_VERSION_STRINGS[ACTIVE_MODEL] for candidate in candidates.values()):
+        return None
+    return candidates
 
 
 def store_candidates(con: sqlite3.Connection, league: str, model_day: str,
@@ -227,7 +236,13 @@ def _games_interval(distribution: dict[int, float]) -> list[int] | None:
     return [int(lo), int(hi)] if lo is not None and hi is not None else None
 
 
-def project_day(con: sqlite3.Connection, tour: str, day: str, matches: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def project_day(con: sqlite3.Connection, tour: str, day: str, matches: list[dict[str, Any]],
+                model: str = ACTIVE_MODEL) -> dict[str, dict[str, Any]]:
+    if model == "v1":
+        import tennis_projection_v1
+        return tennis_projection_v1.project_day(con, tour, day, matches)
+    if model != "v2":
+        raise ValueError(f"unknown tennis model version: {model}")
     """Return forecasts keyed by ESPN game ID, using data dated before `day`."""
     cutoff = int(day.replace("-", ""))
     table = f"tennis_{tour}_matches"

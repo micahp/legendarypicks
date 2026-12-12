@@ -225,5 +225,29 @@ class BoundedSnapshotInputs(unittest.TestCase):
             builder.attach_espn_membership(snap, captures, '2026-11-30T15:00:00Z')
 
 
+class OfficialVerification(unittest.TestCase):
+    CLEAN = {'coverage_verified': True, 'unresolved': [], 'comparison': {'complete': True}}
+
+    def test_both_logs_clean_and_baseline_not_operator_supplied_is_verified(self):
+        reasons = builder.official_unverified_reasons({'source': 'official_reconciled'},
+                                                      {'away': dict(self.CLEAN), 'home': dict(self.CLEAN)}, {})
+        self.assertEqual([], reasons)
+
+    def test_operator_supplied_baseline_stays_unverified(self):
+        reasons = builder.official_unverified_reasons({'source': 'official_reconciled'},
+                                                      {'away': dict(self.CLEAN), 'home': dict(self.CLEAN)},
+                                                      {'effective_time_operator_supplied': True})
+        self.assertEqual(1, len(reasons))
+        self.assertIn('operator-supplied', reasons[0])
+
+    def test_one_official_log_or_unreconciled_items_stay_unverified(self):
+        team_only = builder.official_unverified_reasons({'source': 'official_team'}, {'away': dict(self.CLEAN)}, {})
+        self.assertTrue(any('one official log' in r for r in team_only))
+        dirty = {'coverage_verified': True, 'unresolved': [{'reason': 'x'}], 'comparison': {'complete': False}}
+        reasons = builder.official_unverified_reasons({'source': 'official_reconciled'}, {'away': dirty}, {})
+        self.assertTrue(any('not fully reconciled' in r for r in reasons))
+        self.assertTrue(any('unresolved' in r for r in reasons))
+
+
 if __name__ == '__main__':
     unittest.main()

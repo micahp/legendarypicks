@@ -196,6 +196,25 @@ def _require_build_policy(model_spec, forwarded):
     for flag in ("--rng-protocol", "--playcall-pass-label-mode", "--slc-penalty-ruling-policy"):
         if sum(arg == flag or arg.startswith(flag + "=") for arg in forwarded) > 1:
             raise ModelPackError("BUILD_POLICY_CONFLICT: " + flag)
+    flags = model_spec.get("experimental_flags", {})
+    requested_method = flags.get("row_conditioning_method")
+    if requested_method:
+        if (_forwarded_option(forwarded, "--experimental-row-conditioning") != requested_method
+                or sum(arg == "--experimental-row-conditioning" or arg.startswith("--experimental-row-conditioning=")
+                       for arg in forwarded) != 1):
+            raise ModelPackError("BUILD_ROW_CONDITIONING_POLICY_CONFLICT")
+    elif "--experimental-row-conditioning" in names:
+        raise ModelPackError("UNREGISTERED_ROW_CONDITIONING_POLICY")
+    if flags.get("participation_entry_current") is True:
+        if ("--participation-entry-current-season" not in names
+                or names & {"--no-participation-entry-current-season", "--no-participation-entry-current"}):
+            raise ModelPackError("BUILD_HE_POLICY_CONFLICT")
+    disabled = [forwarded[i+1] for i, arg in enumerate(forwarded[:-1]) if arg == "--slc-disable-layer"]
+    disabled += [arg.split("=", 1)[1] for arg in forwarded if arg.startswith("--slc-disable-layer=")]
+    if sorted(disabled) != sorted(model_spec.get("disabled_layers", [])):
+        raise ModelPackError("BUILD_DISABLED_LAYER_POLICY_CONFLICT")
+    if "current_streak_context" in disabled and "--playcall-streak-file" in names:
+        raise ModelPackError("BUILD_STREAK_OFF_CONFLICT")
     if model_spec["family"] == "v2":
         if "--slc-v2" not in names or _forwarded_option(forwarded, "--rng-protocol") != "v2":
             raise ModelPackError("BUILD_V2_POLICY_MISSING")
@@ -212,19 +231,22 @@ def _require_build_policy(model_spec, forwarded):
             raise ModelPackError("BUILD_CONDITIONAL_PASS_LABEL_POLICY_MISSING")
 
 
-def _require_build_smoke(result):
+def _require_build_smoke(result, *, research_penalties=False):
     """Validate the actual requested seed instead of trusting a summary count."""
     sim = result.get("simulation") or {}
     if (sim.get("requested_games") != 1 or sim.get("seed_start") != 300001
             or sim.get("seed_end_inclusive") != 300001):
         raise ModelPackError("BUILD_SMOKE_SEED_PLAN_MISMATCH")
     try:
-        require_full_seed_census((result.get("summary") or {}).get("outcomes"), 300001, 1)
+        if research_penalties and (result.get("pregame_snapshot", {}).get("evaluation") or {}).get("verified") is not True:
+            raise ValueError("BUILD_RESEARCH_SNAPSHOT_UNVERIFIED")
+        require_full_seed_census((result.get("summary") or {}).get("outcomes"), 300001, 1,
+                                 research_penalties=research_penalties)
     except ValueError as exc:
         raise ModelPackError("BUILD_SMOKE_INVALID: " + str(exc)) from exc
 
 
-def compile_model(engine_root, pack_path, model_id, forwarded_args):
+def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evidence=None):
     model_spec = get_model(model_id)
     if not model_spec["build_supported"]:
         raise ModelPackError("MODEL_PACKAGE_NOT_ENABLED: " + model_id)
@@ -232,19 +254,29 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
         raise ModelPackError("OVERTIME_DISABLED_PROFILE_RETIRED: standard packages require full-game overtime support")
     forwarded_args = _require_registered_build_inputs(model_spec, forwarded_args)
     _require_build_policy(model_spec, forwarded_args)
+    if score_evidence is not None:
+        source_snapshot = json.loads(Path(_forwarded_option(forwarded_args, "--snapshot-file")).read_text())
+        source_snapshot = source_snapshot.get("pregame_snapshot", source_snapshot)
+        if (score_evidence.get("snapshot_sha256") != source_snapshot.get("snapshot_sha256")
+                or score_evidence.get("game_id") != source_snapshot["schedule"]["game_id"]
+                or score_evidence.get("season_score_file_sha256") != _forwarded_option(forwarded_args, "--season-score-file-sha256")
+                or score_evidence.get("score_source_scope") not in ("cutoff_available", "retrospective_score_revision")):
+            raise ModelPackError("SCORE_SOURCE_EVIDENCE_MISMATCH")
     forwarded_args = _default_frame_cache_args(model_spec, forwarded_args)
-    root = Path(engine_root).resolve()
+    top = Path(engine_root).resolve()
+    source_subdir = model_spec.get("source_subdir", "")
+    root = top / source_subdir if source_subdir else top
     if not (root / "scripts" / "nfl_sequence" / "simulate_pregame_batch.py").exists():
         raise ModelPackError("ENGINE_SIMULATOR_ENTRYPOINT_MISSING")
-    if not _clean(root):
+    if not _clean(top):
         raise ModelPackError("DIRTY_MODEL_CODE: commit or stash tracked changes before compilation")
-    commit = _commit(root)
+    commit = _commit(top)
     if commit != model_spec["code_commit"]:
         raise ModelPackError("MODEL_REGISTRY_CODE_COMMIT_MISMATCH")
     lock_path = Path(str(pack_path) + ".sha256")
     if Path(pack_path).exists() or lock_path.exists():
         raise FileExistsError(f"immutable pack or lock already exists: {pack_path}")
-    engine_files = collect_engine_files(root, commit)
+    engine_files = collect_engine_files(top, commit, source_subdir=source_subdir)
     sys.path.insert(0, str(root / "scripts" / "nfl_sequence"))
     sys.path.insert(1, str(root / "backend"))
     batch = importlib.import_module("simulate_pregame_batch")
@@ -282,7 +314,7 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
         result = original_run_batch(args)
         if not isinstance(result, dict) or not isinstance(result.get("pregame_snapshot"), dict):
             raise ModelPackError("BATCH_DID_NOT_RETURN_FROZEN_SNAPSHOT")
-        _require_build_smoke(result)
+        _require_build_smoke(result, research_penalties=model_spec.get("experimental_flags", {}).get("research_only_penalties") is True)
         reference = captured.get("reference")
         if reference is None:
             raise ModelPackError("BATCH_DID_NOT_LOAD_REFERENCE")
@@ -292,8 +324,26 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
         if (model_spec.get("profile_model_id")
                 and profile.get("model_id") != model_spec["profile_model_id"]):
             raise ModelPackError("MODEL_VARIANT_DOES_NOT_MATCH_REGISTRY")
-        if profile.get("disabled_layers"):
-            raise ModelPackError("STANDARD_PACKAGE_HAS_DISABLED_LAYERS")
+        if sorted(profile.get("disabled_layers") or []) != sorted(model_spec.get("disabled_layers", [])):
+            raise ModelPackError("PACKAGE_DISABLED_LAYERS_MISMATCH")
+        flags = model_spec.get("experimental_flags", {})
+        if flags.get("row_conditioning_method"):
+            method = flags["row_conditioning_method"]
+            diagnostics = (result.get("execution_verification") or {}).get("row_conditioning") or {}
+            if ((profile.get("experimental_row_conditioning") or {}).get("method") != method
+                    or diagnostics.get("runtime_exercised") is not True
+                    or not (diagnostics.get("observed_method_counts") or {}).get(method)):
+                raise ModelPackError("BUILD_ROW_CONDITIONING_NOT_EXERCISED")
+        if flags.get("matchup_bound"):
+            source_hash = (result.get("data_sources") or {}).get("source_snapshot_sha256")
+            if not isinstance(source_hash, str) or len(source_hash) != 64:
+                raise ModelPackError("BUILD_MATCHUP_SNAPSHOT_PIN_MISSING")
+        if flags.get("participation_entry_current") is True:
+            field = getattr(getattr(reference, "contextual_sampler", None), "participation_field", None)
+            if getattr(field, "entry_current", None) is not True:
+                raise ModelPackError("BUILD_HE_NOT_ENABLED")
+        if flags.get("current_streak_context") is False and (profile.get("enabled_layers") or {}).get("current_streak_context"):
+            raise ModelPackError("BUILD_STREAK_OFF_NOT_ENFORCED")
         sampler = getattr(reference, "contextual_sampler", None)
         enabled_layers = profile.get("enabled_layers") or {}
         if enabled_layers.get("current_streak_context") and sampler is None:
@@ -334,10 +384,13 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args):
             model_id=model_id,
             code_commit=commit,
             engine_files=engine_files,
+            profile_attributes=True,
             config={"build_args": forwarded_args, "build_result_model": result.get("simulation", {}).get("model"),
                     "reference_sha256": reference.model_inputs.get("sha256"),
                     "source": result.get("source"),
                     "model_profile": profile,
+                    "build_source_snapshot_sha256": (result.get("data_sources") or {}).get("source_snapshot_sha256"),
+                    "score_source_evidence": score_evidence,
                     "rules_policy": model_spec["rules_policy"],
                     "enabled_layers": export_layers,
                     "rng_protocol": result.get("simulation", {}).get("rng_protocol") or {
@@ -381,12 +434,14 @@ def main(argv=None):
     ap.add_argument("--engine-root", required=True, help="clean code checkout for this model version")
     ap.add_argument("--model-id", required=True, help="true variant name, e.g. v1.7-penalties-on or pbv1-label-only")
     ap.add_argument("--out", required=True, help="new .slcpack path; existing file is never overwritten")
+    ap.add_argument("--score-evidence", type=Path, help="validated score source provenance from exporter")
     ap.add_argument("runner_args", nargs=argparse.REMAINDER,
                     help="original simulate_pregame_batch args after --; including source DB and fixtures")
     args = ap.parse_args(argv)
     if not args.runner_args:
         ap.error("pass original model's batch arguments after --")
-    compile_model(args.engine_root, args.out, args.model_id, args.runner_args)
+    compile_model(args.engine_root, args.out, args.model_id, args.runner_args,
+                  score_evidence=json.loads(args.score_evidence.read_text()) if args.score_evidence else None)
 
 
 if __name__ == "__main__":

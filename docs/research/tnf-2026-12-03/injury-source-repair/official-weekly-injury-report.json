@@ -1,0 +1,49 @@
+{
+  "available_utc": "2026-12-02T21:21:01.116000+00:00",
+  "captured_utc": "2026-12-04T09:22:00.443910-06:00",
+  "headline": "NFL Week 13 injury report: Player statuses for all 14 games",
+  "players": [
+    {
+      "name": "Jalen Royals",
+      "report_status": "Out",
+      "team": "KC"
+    },
+    {
+      "name": "Trey Smith",
+      "report_status": "Out",
+      "team": "KC"
+    },
+    {
+      "name": "Jaylon Moore",
+      "report_status": "Out",
+      "team": "KC"
+    },
+    {
+      "name": "Omarr Norman-Lott",
+      "report_status": "Out",
+      "team": "KC"
+    },
+    {
+      "name": "Joshua Ezeudu",
+      "report_status": "Questionable",
+      "team": "KC"
+    },
+    {
+      "name": "Peter Woods",
+      "report_status": "Questionable",
+      "team": "KC"
+    },
+    {
+      "name": "Coleman Shelton",
+      "report_status": "Out",
+      "team": "LAR"
+    }
+  ],
+  "published_utc": "2026-12-02T18:49:58.299000+00:00",
+  "sha256": "97c5ef1e7ab92f0b42f881888791b8a062c6d61ff82714cb62571f5e376e38d9",
+  "teams": [
+    "KC",
+    "LAR"
+  ],
+  "url": "https://www.nfl.com/news/nfl-week-13-injury-report-2026-season"
+}

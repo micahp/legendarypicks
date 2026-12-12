@@ -1215,10 +1215,6 @@ class _Game:
         snapshot = self.pregame_snapshot
         snapshot_inputs_verified = bool((snapshot or {}).get('evaluation', {}).get('verified'))
         valid_candidate = _is_valid_full_game(snapshot, complete, blocker, guarded, unsupported)
-        roster_timing = (snapshot or {}).get('roster_finalization_timing')
-        if snapshot and roster_timing is None:
-            roster_timing = pregame_snapshot.roster_finalization_timing(
-                snapshot.get('as_of'), snapshot.get('schedule', {}).get('scheduled_kickoff_utc'))
         record_mode = ('pregame_full_game' if valid_candidate else 'pregame_statistical_game') if snapshot else 'legal_game_state_first_piece'
         scope_out = scope_out_reasons(blocker, complete) + guard_reasons(guarded)
         rec = {
@@ -1236,7 +1232,6 @@ class _Game:
             'snapshot_hash': snapshot['snapshot_sha256'] if snapshot else None,
             'roster_snapshot_id': snapshot['roster_snapshot_id'] if snapshot else None,
             'snapshot_inputs_verified': snapshot_inputs_verified if snapshot else None,
-            'roster_finalization_timing': roster_timing or {'status': 'unknown'},
             'model_version': (f'{e1.MODEL_VERSION}+{PREGAME_USAGE_VERSION}' if snapshot else e1.MODEL_VERSION),
             'rules_version': 'nfl-2026-e2-successor',
             'team_identity': ({'A': {'team': snapshot['schedule']['home_team'], 'side': 'home'},

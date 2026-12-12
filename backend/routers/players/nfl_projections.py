@@ -10,7 +10,9 @@ player playing; p_plays is how likely that is. Nothing here computes a projectio
 which is simulated from the stored means with a fixed seed.
 """
 import math
+import json
 import sqlite3
+import nfl_fantasy_lifecycle as lifecycle
 from contextlib import closing
 from typing import Optional
 
@@ -198,3 +200,146 @@ def nfl_projection_record(season: Optional[int] = Query(None)):
         return {"season": season, "weeks": out,
                 "note": "Errors are mean absolute error and bias (projection minus actual) over the player-games every "
                         "listed version projected and the player played. Players who did not play are not scored."}
+
+
+FANTASY_FORMATS = ("ppr", "half_ppr", "standard")
+FANTASY_POSITIONS = ("QB", "RB", "WR", "TE", "FLEX")
+OPPORTUNITY_V1 = "opportunity-fantasy-v1"
+
+
+def _fantasy_scope(con, season, week):
+    return lifecycle.upcoming_scope(con, season, week)
+
+
+def _fantasy_view(con, season, week, scoring_format, *, now=None):
+    """Compose latest complete game slices, never individual rows from different runs."""
+    now = now or lifecycle.utcnow()
+    schedule = lifecycle.week_games(con, season, week)
+    chosen = {}
+    query = (
+        "SELECT DISTINCT p.game_id,r.run_id,r.as_of,r.generated_at,r.source_status,"
+        "r.input_sha256,r.history_sha256,r.source_manifest_json "
+        "FROM nfl_fantasy_projection_runs r JOIN nfl_fantasy_projections p ON p.run_id=r.run_id "
+        "WHERE r.league='nfl' AND r.season=? AND r.week=? AND r.model_version=? AND p.scoring_format=?")
+    for gid, rid, as_of, generated, status, input_hash, history_hash, manifest in con.execute(
+            query, (season, week, OPPORTUNITY_V1, scoring_format)):
+        if gid not in schedule or status != "prospective_verified":
+            continue
+        try:
+            captured, written = lifecycle.instant(as_of), lifecycle.instant(generated)
+        except (ValueError, TypeError, AttributeError):
+            continue
+        start, scored = schedule[gid]
+        if not captured <= written <= now or written >= start:
+            continue
+        # A score without a credible elapsed kickoff is inconsistent; do not serve.
+        if scored and start > now:
+            continue
+        key = (captured, written, rid)
+        if gid not in chosen or key > chosen[gid][0]:
+            chosen[gid] = (key, {"run_id": rid, "as_of": as_of, "generated_at": generated,
+                                "source_status": status, "input_sha256": input_hash,
+                                "history_sha256": history_hash,
+                                "locked": start <= now or scored,
+                                "stale": start > now and now - captured > lifecycle.MAX_INPUT_AGE,
+                                "source_manifest": json.loads(manifest)})
+    players = []
+    ids = sorted({v[1]["run_id"] for v in chosen.values()})
+    if ids:
+        sql = ("SELECT p.run_id,p.game_id,p.player_id,COALESCE(NULLIF(p.player_name,''),players.name),"
+               "p.team,p.opponent,p.position,p.fantasy_points,p.availability,p.p_available,p.prior_games,p.stats_json "
+               "FROM nfl_fantasy_projections p LEFT JOIN players ON players.id=p.player_id "
+               "WHERE p.scoring_format=? AND p.run_id IN (" + ",".join("?" for _ in ids) + ")")
+        for rid, gid, pid, name, team, opp, pos, points, avail, prob, prior, stats in con.execute(
+                sql, [scoring_format, *ids]):
+            if gid not in chosen or chosen[gid][1]["run_id"] != rid:
+                continue
+            evidence = chosen[gid][1]
+            players.append({"game_id": gid, "player_id": pid, "name": name, "team": team,
+                            "opponent": opp, "position": pos, "projected_fantasy_points": points,
+                            "availability": avail, "p_available": prob, "prior_games": prior,
+                            "projected_stats": json.loads(stats), "run_id": rid,
+                            "as_of": evidence["as_of"], "generated_at": evidence["generated_at"],
+                            "source_status": evidence["source_status"],
+                            "locked": evidence["locked"], "stale": evidence["stale"]})
+    lifecycle.rank_rows(players)
+    games = {gid: data for gid, (_, data) in chosen.items()}
+    # Keep original per-game provenance. A composed view is not itself a forecast run.
+    latest = max(chosen.values(), default=None, key=lambda value: value[0])
+    single = latest[1] if latest and len(ids) == 1 else {}
+    public_games = {gid: {k: v for k, v in data.items() if k != "source_manifest"}
+                    for gid, data in games.items()}
+    missing = sorted(set(schedule) - set(games))
+    return {"model": OPPORTUNITY_V1, "season": season, "week": week,
+            "format": scoring_format, "run_id": single.get("run_id"), "run_ids": ids,
+            "as_of": latest[1]["as_of"] if latest else None,
+            "generated_at": latest[1]["generated_at"] if latest else None,
+            "source_status": latest[1]["source_status"] if latest else None,
+            "input_sha256": single.get("input_sha256"), "history_sha256": single.get("history_sha256"),
+            "projection_count": len(players), "games_expected": len(schedule), "games_covered": len(games),
+            "missing_games": missing, "stale_games": sorted(gid for gid, data in games.items() if data["stale"]),
+            "game_forecasts": public_games, "players": players}
+
+
+@router.get("/api/nfl/fantasy-projections")
+def nfl_fantasy_projection_slate(
+    week: Optional[int] = Query(None), season: Optional[int] = Query(None),
+    scoring_format: str = Query("ppr", alias="format"),
+    position: Optional[str] = Query(None),
+):
+    scoring_format = scoring_format.lower()
+    position = position.upper() if position else None
+    if scoring_format not in FANTASY_FORMATS:
+        raise HTTPException(400, "format must be ppr, half_ppr, or standard")
+    if position and position not in FANTASY_POSITIONS:
+        raise HTTPException(400, "position must be QB, RB, WR, TE, or FLEX")
+    with closing(_db_pkg()) as con:
+        try:
+            season, week = _fantasy_scope(con, season, week)
+            if season is None or week is None:
+                return {"model": OPPORTUNITY_V1, "season": season, "week": week,
+                        "format": scoring_format, "position": position, "ready": False,
+                        "reason": "no upcoming regular-season games", "players": []}
+            view = _fantasy_view(con, season, week, scoring_format)
+            players = []
+            for p in view["players"]:
+                if position == "FLEX" and p["position"] not in ("RB", "WR", "TE"):
+                    continue
+                if position and position != "FLEX" and p["position"] != position:
+                    continue
+                rank = p["flex_rank"] if position == "FLEX" else p["position_rank"]
+                players.append(dict(p, rank=rank,
+                                    fantasy_tier=(f"FLEX{(rank-1)//12+1}" if position == "FLEX" and rank
+                                                  else p["fantasy_tier"])))
+            return dict(view, position=position or "ALL", ready=bool(players),
+                        reason=None if players else "no Opportunity V1 forecasts for this week and filter",
+                        rank_basis="flex" if position == "FLEX" else "position", players=players)
+        except sqlite3.OperationalError as exc:
+            if "nfl_fantasy_projection" in str(exc):
+                return {"model": OPPORTUNITY_V1, "season": season, "week": week,
+                        "format": scoring_format, "position": position, "ready": False,
+                        "reason": "Opportunity V1 projection storage has not been migrated", "players": []}
+            raise
+
+
+@router.get("/api/nfl/fantasy-projections/player/{player_id}")
+def nfl_player_fantasy_projection(
+    player_id: int, week: Optional[int] = Query(None), season: Optional[int] = Query(None),
+    scoring_format: str = Query("ppr", alias="format"),
+):
+    scoring_format = scoring_format.lower()
+    if scoring_format not in FANTASY_FORMATS:
+        raise HTTPException(400, "format must be ppr, half_ppr, or standard")
+    with closing(_db_pkg()) as con:
+        player = con.execute("SELECT id,name FROM players WHERE id=? AND league='nfl'", (player_id,)).fetchone()
+        if not player:
+            raise HTTPException(404, "Player not found")
+    # Both surfaces use identical week selection, game slices and full-slate ranks.
+    view = nfl_fantasy_projection_slate(week, season, scoring_format, None)
+    matches = [p for p in view["players"] if p["player_id"] == player_id]
+    if len(matches) == 1:
+        return dict(matches[0], model=OPPORTUNITY_V1, season=view["season"], week=view["week"],
+                    format=scoring_format)
+    return {"model": OPPORTUNITY_V1, "player_id": player_id, "name": player[1],
+            "season": view["season"], "week": view["week"], "projection": None,
+            "reason": view.get("reason") or "no unique player forecast on this weekly slate"}

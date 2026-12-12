@@ -1,6 +1,6 @@
 # Python 3.12 migration evidence (2026-11-30)
 
-Status: canonical environment validated; bounded parity passed for the v1.5 3.12 pack. V1 Complete 3.8 pack rebuild is blocked (see below). Not merged into `dev`.
+Status: canonical environment validated; bounded parity passed for the v1.5 3.12 pack. V1 Complete 3.8 pack rebuild is blocked (see below). Not merged into `dev`. Evidence accepted by Micah on 2026-12-02 for the canonical environment only. Host cutover, service repointing, the `backend/venv` rebuild and the old-environment retirement are not approved.
 
 ## Canonical pins
 
@@ -62,3 +62,26 @@ Numeric parity (ten library checks) also matched across the local canonical envi
 - Parity for V1 Complete packs. The two 3.12 V1 Complete packs cannot load until their model commit is in the runtime registry.
 - Provenance block exercised on a real fast-host simulation. The fast host does not run this repo's code yet.
 - Merge into `dev`, held until the rebuild blocker is decided.
+- Parity for the other five active pack families (v1, v1.6, v1.7, pbv1, pbv1-off, v2 2026). Gate 4 asks for each family. Only v1.5 was run.
+- Comparison against the 3.8 runtime. The baseline above used `/usr/bin/python3.12`, not `lp-standard`.
+- Full old-venv test baseline for the six failures listed below.
+
+## Staging candidate on lp-python (2026-12-02)
+
+Purpose: run the legacy backend code on the canonical interpreter, with no change to the live service. Scope: the dev database copy, read only, on port 8097.
+
+| Step | Command or input | Result |
+|---|---|---|
+| Interpreter | `lp-python -V` | Python 3.12.13 |
+| Lock | `sha256sum backend/requirements-runtime.lock` | `81355592cc49afe984368f79e69f4d2a81e1fba20a0c9df85ac6c776d3fb0beb` (matches the probe) |
+| Consistent DB copy | SQLite `.backup` of `backend/data/picks.dev.db` into scratch | `BACKUP_OK`. Copy is 4.8 GB. Not a live write path. |
+| Candidate start | `lp-python -m uvicorn sports_service:app --host 127.0.0.1 --port 8097`, `LP_DB_PATH` set to the copy, `LP_ESPORTS_WARMER_INTERVAL_S=0`, clean environment | Started. Startup migration check passed without bypass (`LP_SKIP_MIGRATION_CHECK` unset). |
+| Health | `GET /api/health` on 8097 | 200 |
+| GET smoke | 141 no-parameter GET routes from OpenAPI, plus 12 leagues x 4 endpoints | 100 of 141 returned 200. Others: 400/422 (missing parameters), 404 on some leaders routes, 503 on brackets and World Cup standings. Log: `scratchpad/candidate/smoke-8097.txt`. |
+| Backend tests | Regression suite under `lp-python` | 4008 passed, 6 failed, 1 skipped, 10 xfailed. Log: `scratchpad/candidate/pytest-lp312.log`. |
+| Browser probe | Python Playwright, `chromium_headless_shell-1223` | Bracket page returned 200 with no page errors. |
+| Port 8096 | `GET /api/health` | Not running. Not touched by this step. |
+
+The six failing tests are `test_prior_art` (`test_it_reads_context_summaries`), `test_props_without_filter` (`test_undated_logs_are_ordered_newest_first_by_season_and_week`), `test_spine_merge` (`test_the_installed_schemas_are_pinned_and_agree`) and three others listed in the log. The same six failed when run on the old venv in isolation. A full old-venv baseline has not been run.
+
+Not done: an old-versus-new API comparison (the old backend cannot import `sports_service` under Python 3.8), ingestion, grading, projection and seeded parity checks on the backend.

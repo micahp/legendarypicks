@@ -33,7 +33,7 @@ ROLES = [
 INJURY = {'Out': 'OUT', 'Doubtful': 'DOUBTFUL', 'Questionable': 'QUESTIONABLE'}
 MEMBERSHIP = {'ACT': 'ACTIVE_ROSTER', 'INA': 'ACTIVE_ROSTER', 'DEV': 'PRACTICE_SQUAD', 'RES': 'RESERVE',
               'EXE': 'RESERVE', 'CUT': 'DEPARTED', 'RET': 'DEPARTED', 'TRD': 'DEPARTED', 'TRC': 'DEPARTED',
-              'TRT': 'DEPARTED'}
+              'TRT': 'DEPARTED', 'DEV_INJ': 'PRACTICE_SQUAD'}
 ROSTER_POS = {'K': 'PK'}  # the weekly roster says K where the depth chart says PK
 
 
@@ -127,15 +127,19 @@ def resolve(snapshot):
         if replay is not None:
             if replay['unresolved']:
                 raise ValueError(f"ROSTER_REPLAY_UNRESOLVED {roster['team']}: {len(replay['unresolved'])} source rows")
-            if _utc(replay['baseline_at']) > _utc(snap['as_of']):
+            acquired = replay.get('baseline_acquired_at', replay['baseline_at'])
+            if not _utc(replay['baseline_at']) <= _utc(acquired) <= _utc(snap['as_of']):
                 raise ValueError('ROSTER_BASELINE_AFTER_CUTOFF')
+            if 'baseline_acquired_at' in replay and not replay.get('baseline_effective_basis'):
+                raise ValueError('ROSTER_BASELINE_EFFECTIVE_BASIS_MISSING')
             from scripts import nfl_team_codes
             events = [e for e in replay['events'] if e.get('kind') != 'elevation' or e.get('game_id') == snap['schedule']['game_id']]
             if any(nfl_team_codes.to_db(e['team']) != nfl_team_codes.to_db(roster['team']) for e in events):
                 raise ValueError('ROSTER_REPLAY_WRONG_TEAM')
             if any(_utc(e['observed_utc']) <= _utc(replay['baseline_at']) or
                    _utc(e['observed_utc']) > _utc(snap['as_of']) or
-                   _utc(e['effective_utc']) > _utc(snap['as_of']) for e in events):
+                   _utc(e['effective_utc']) > _utc(snap['as_of']) or
+                   ('baseline_acquired_at' in replay and _utc(e['effective_utc']) <= _utc(replay['baseline_at'])) for e in events):
                 raise ValueError('ROSTER_REPLAY_EVENT_OUTSIDE_WINDOW')
         rows = {}
         for p in roster['players']:
@@ -163,6 +167,21 @@ def resolve(snapshot):
         for gsis, flags in _obsolete_flags(roster, report, as_of, status).items():
             if gsis in rows:
                 rows[gsis]['extra_flags'] = flags
+        # Game-unbound INACTIVE news is an unknown current designation,
+        # not evidence of either injury clearance or a current exclusion.
+        from scripts import nfl_team_codes
+        for fact in report.get('unscoped_inactives', []):
+            if nfl_team_codes.to_db(fact['team']) != nfl_team_codes.to_db(roster['team']):
+                continue
+            if (fact.get('rotowire_status') != 'INACTIVE'
+                    or fact.get('reason') != 'inactive_not_in_next_game_window'
+                    or _utc(fact['published_utc']) > _utc(as_of)):
+                raise ValueError('invalid unscoped inactive evidence')
+            gsis = fact['gsis_id']
+            if gsis in rows and gsis not in status:
+                rows[gsis]['injury'] = 'MISSING'
+                flags = rows[gsis].setdefault('extra_flags', [])
+                flags.append('unscoped_inactive_no_current_report')
         inactives = [g for g, m in members.items() if m['status'] == 'INA']
         news_events = roster.get('membership_events', [])
         if not isinstance(news_events, list):
@@ -261,7 +280,8 @@ def check(snapshot, market_qbs=None):
         rows.append((f'{team} resolved eligible QB1', 'PASS' if qb and role['status'] == 'ASSIGNED' else 'FAIL', detail))
         if market_qbs is not None:
             priced = market_qbs.get(team, set())
-            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'FAIL',
+            # No current line is evidence of uncertainty, not of ineligibility: a warning, not a block.
+            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'WARN',
                          f"priced: {sorted(names.get(g, g) for g in priced) or 'none'}"))
         rows.append((f'{team} unresolved required roles', 'PASS' if not res['blocks'] else 'FAIL',
                      ', '.join(res['blocks']) or '0'))
@@ -322,4 +342,4 @@ def render(title, rows):
 
 
 def failed(rows):
-    return [r for r in rows if r[1] != 'PASS']
+    return [r for r in rows if r[1] == 'FAIL']

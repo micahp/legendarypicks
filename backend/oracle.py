@@ -691,7 +691,7 @@ def injury_report_from_db(db_path, season, week):
 
 ROTOWIRE_TO_ENGINE = {'OUT': 'Out', 'DOUBTFUL': 'Doubtful', 'QUESTIONABLE': 'Questionable', 'IR': 'Out', 'IR-R': 'Out',
                       'PUP-R': 'Out', 'RESERVE-DNR': 'Out', 'RESERVE-EX': 'Out', 'RESERVE-SUS': 'Out',
-                      'INACTIVE': 'Out'}
+                      'NFI-R': 'Out', 'INACTIVE': 'Out'}
 
 
 def espn_roster_unavailability(db_path, cutoff, gsis_ids):
@@ -767,7 +767,8 @@ def rotowire_injury_report(db_path, cutoff, window_days=10):
         rows = conn.execute(
             "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc "
             "FROM nfl_player_news_updates n WHERE n.injury_status <> '' AND n.published_utc >= ? AND n.published_utc <= ? "
-            "ORDER BY n.published_utc", (start.strftime(fmt), cutoff.strftime(fmt))).fetchall()
+            "AND n.first_seen_utc IS NOT NULL AND julianday(n.first_seen_utc) <= julianday(?) "
+            "ORDER BY n.published_utc", (start.strftime(fmt), cutoff.strftime(fmt), cutoff.isoformat())).fetchall()
         if not rows:
             raise ValueError(f'no RotoWire injury status published between {start:%Y-%m-%d} and {cutoff.isoformat()}')
         latest, unmatched = {}, []
@@ -786,11 +787,14 @@ def rotowire_injury_report(db_path, cutoff, window_days=10):
                 continue
             latest[gsis_ids.pop()] = (r['injury_status'], r['published_utc'], r['team'])
         last_kickoff = _last_kickoffs(conn, cutoff)
+        next_kickoff = _next_kickoffs(conn, cutoff)
     finally:
         conn.close()
     players, obsolete = split_obsolete(latest, last_kickoff)
+    players, unscoped = split_unscoped_inactives(players, next_kickoff)
     return {'players': players, 'listed': len(players), 'rows': len(rows), 'window_days': window_days,
-            'source': 'rotowire nfl_player_news_updates', 'obsolete': obsolete}, unmatched
+            'source': 'rotowire nfl_player_news_updates', 'obsolete': obsolete,
+            'unscoped_inactives': unscoped}, unmatched
 
 
 GAME_DESIGNATIONS = ('OUT', 'DOUBTFUL', 'QUESTIONABLE', 'INACTIVE')  # one game's status; reserve lists persist
@@ -815,6 +819,50 @@ def split_obsolete(latest, last_kickoff):
             continue
         players.append(row)
     return players, obsolete
+
+
+def split_unscoped_inactives(players, next_kickoff):
+    """Do not promote a delayed, game-unbound INACTIVE news label to current Out.
+
+    RotoWire provides publication time, not the effective game ID. Only allow
+    an INACTIVE label in the 24-hour pregame window of the next scheduled game.
+    This is a conservative candidate time-scope rule, not proof of an official
+    inactive announcement. Keep the discarded facts for diagnostics. OUT,
+    QUESTIONABLE, DOUBTFUL and persistent reserve statuses are unchanged.
+    """
+    current, unscoped = [], []
+    for row in players:
+        if row.get('rotowire_status') != 'INACTIVE':
+            current.append(row)
+            continue
+        upcoming = next_kickoff.get(_db_team(row.get('team')))
+        published = datetime.fromisoformat(row['published_utc'].replace('Z', '+00:00'))
+        if published.tzinfo is None:
+            raise ValueError('inactive publication timestamp is not offset-aware')
+        if upcoming is not None and upcoming - timedelta(hours=24) <= published < upcoming:
+            current.append(row)
+        else:
+            unscoped.append(dict(row, reason='inactive_not_in_next_game_window',
+                                 next_kickoff_utc=upcoming.isoformat() if upcoming else None))
+    return current, unscoped
+
+
+def _next_kickoffs(conn, cutoff):
+    """Nearest future regular/postseason kickoff by normalized team."""
+    from zoneinfo import ZoneInfo
+    eastern = ZoneInfo('America/New_York')
+    out = {}
+    for row in conn.execute("SELECT gameday,gametime,home_team,away_team FROM nfl_schedule "
+                            "WHERE gameday IS NOT NULL AND gametime IS NOT NULL "
+                            "AND game_type IN ('REG','WC','DIV','CON','SB')"):
+        kick = datetime.strptime(f"{row['gameday']} {row['gametime']}", '%Y-%m-%d %H:%M').replace(
+            tzinfo=eastern).astimezone(timezone.utc)
+        if kick <= cutoff:
+            continue
+        for team in (_db_team(row['home_team']), _db_team(row['away_team'])):
+            if team and (team not in out or kick < out[team]):
+                out[team] = kick
+    return out
 
 
 def _db_team(code):
@@ -1161,7 +1209,7 @@ def batch_report(arm_dirs):
     return {'arms': arms, 'paired': paired}
 
 
-def update_score_source(db_path, snapshot_file, model_source, score_manifest_file):
+def update_score_source(db_path, snapshot_file, model_source, score_manifest_file, *, allow_revised=False):
     """Verify a cutoff-available score release through the selected model's coverage check."""
     _nfl_sequence_modules()
     import pregame_snapshot
@@ -1177,7 +1225,10 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
     score_path = score_path.resolve()
     available_at = pregame_snapshot.parse_as_of(source['available_at_utc'])
     cutoff = pregame_snapshot.parse_as_of(snapshot['as_of'])
-    if available_at > cutoff:
+    # Publication is assessed against the frozen snapshot's actual information
+    # boundary, not a synthetic timestamp derived from the scheduled kickoff.
+    revised = available_at > cutoff
+    if revised and not allow_revised:
         raise ValueError('SCORE_SOURCE_AFTER_CUTOFF: ' + source['available_at_utc'])
     model_path = Path(model_source).resolve() / 'scripts' / 'nfl_sequence'
     module_path = model_path / 'season_layers.py'
@@ -1191,26 +1242,131 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
         if not hasattr(module, 'check_score_source'):
             raise ValueError(f'model source has no season_layers.check_score_source: {module_path}')
         schedule = snapshot['schedule']
+        kickoff = pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc'])
+        if cutoff >= kickoff:
+            raise ValueError('SCORE_SOURCE_SNAPSHOT_NOT_PREGAME')
         evidence = module.Evidence.for_target(
-            str(db_path), int(schedule['season']), schedule['game_id'],
-            pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc']))
-        if evidence.cutoff != cutoff:
-            raise ValueError('SCORE_SOURCE_CUTOFF_MISMATCH: snapshot and model use different cutoffs')
+            str(db_path), int(schedule['season']), schedule['game_id'], kickoff)
+        # The engine deliberately uses T-90 for season adaptation, whereas
+        # the frozen roster snapshot can have a different actual capture time.
+        # An earlier model cutoff can never expand the eligible history.
+        # When the model cutoff is later, prove that no additional game enters.
+        if evidence.cutoff > cutoff:
+            if not hasattr(module, 'tsa'):
+                raise ValueError('SCORE_SOURCE_ELIGIBLE_HISTORY_UNVERIFIABLE')
+            early, undated = module.tsa.available_games(module.tsa.load_schedule(str(db_path), int(schedule['season'])),
+                                                       int(schedule['season']), cutoff, schedule['game_id'])
+            extra = set(evidence.game_ids) - set(early)
+            if extra:
+                raise ValueError('SCORE_SOURCE_ELIGIBLE_HISTORY_EXPANDS: ' + ','.join(sorted(extra)))
+            if set(undated) != set(evidence.undated):
+                raise ValueError('SCORE_SOURCE_UNDATED_HISTORY_CHANGED')
+        # Strict source availability is relative to BOTH information boundaries.
+        revised = available_at > min(cutoff, evidence.cutoff)
+        if revised and not allow_revised:
+            raise ValueError('SCORE_SOURCE_AFTER_CUTOFF: ' + source['available_at_utc'])
+        if schedule['game_id'] in evidence.game_ids:
+            raise ValueError('SCORE_SOURCE_TARGET_GAME_IN_ELIGIBLE_HISTORY')
         checked = module.check_score_source(str(db_path), evidence, score_path, source['sha256'])
     finally:
         sys.path.remove(str(model_path))
     return {'schema': 'oracle_score_source_v1', 'game_id': schedule['game_id'],
             'snapshot_sha256': snapshot['snapshot_sha256'], 'cutoff_utc': cutoff.isoformat(),
+            'model_cutoff_utc': evidence.cutoff.isoformat(),
             'model_source_sha256': hashlib.sha256(module_path.read_bytes()).hexdigest(),
             'score_source_manifest_sha256': hashlib.sha256(source_manifest_path.read_bytes()).hexdigest(),
             'score_source_available_at_utc': available_at.isoformat(),
+            'score_source_scope': 'retrospective_score_revision' if revised else 'cutoff_available',
+            'eligible_game_ids': list(evidence.game_ids),
             'season_score_file': checked['path'], 'season_score_file_sha256': checked['sha256'],
             'games_checked': checked['games_checked']}
+
+
+def _sha256_path(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _snapshot_roster_gsis(snapshot):
+    snap = snapshot.get('pregame_snapshot', snapshot)
+    out = []
+    for side in ('away', 'home'):
+        for player in snap['rosters'][side]['membership']['players']:
+            if player.get('gsis_id'):
+                out.append(player['gsis_id'])
+    return sorted(set(out))
+
+
+def prepare_slc_family_inputs(snapshot_dir, prior_inputs_dir, output_dir, *, season, week):
+    """Prepare the SLC family inputs for one week's matchups, starting from the previous week's artifacts.
+
+    Snapshots are read from snapshot_dir (one JSON per game). Previous-week artifacts in prior_inputs_dir are reused,
+    never rebuilt: player ratings are merged per roster, the participation field, snap counts and playbook manifest
+    are referenced by path and hash. Every gap is recorded as a blocker. Returns the manifest; writes it to
+    output_dir/manifest.json. The manifest status is 'ready' only when there are no blockers.
+    """
+    snapshot_dir, prior_inputs_dir, output_dir = Path(snapshot_dir), Path(prior_inputs_dir), Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    prior_ratings = {}
+    prior_ratings_sources = []
+    for path in sorted(prior_inputs_dir.glob('ratings-*.json')):
+        data = json.loads(path.read_text())
+        prior_ratings_sources.append({'path': str(path), 'sha256': _sha256_path(path)})
+        for entry in (data.get('players') or {}).values():
+            if isinstance(entry, dict) and entry.get('gsis'):
+                prior_ratings.setdefault(entry['gsis'], entry)
+    shared = {}
+    for name, pattern in (('participation_field', 'participation-field*.json'),
+                          ('snap_counts', 'participation-snap-counts*.json'),
+                          ('playbook_manifest', 'playbook-manifest*.json')):
+        found = sorted(prior_inputs_dir.glob(pattern))
+        if found:
+            shared[name] = {'path': str(found[0]), 'sha256': _sha256_path(found[0]), 'source': 'reused_prior_week'}
+    blockers = []
+    for name in ('participation_field', 'snap_counts', 'playbook_manifest'):
+        if name not in shared:
+            blockers.append({'game_id': None, 'artifact': name, 'reason': 'no prior-week artifact found'})
+    games = []
+    for path in sorted(snapshot_dir.glob('*.json')):
+        if path.name.endswith('.provenance.json'):
+            continue
+        snapshot = json.loads(path.read_text())
+        snap = snapshot.get('pregame_snapshot', snapshot)
+        if 'rosters' not in snap:
+            continue  # a manifest or other JSON in the folder, not a matchup snapshot
+        game_id = snap.get('schedule', {}).get('game_id') or path.stem
+        verified = (snap.get('evaluation') or {}).get('verified') is True
+        needed = _snapshot_roster_gsis(snapshot)
+        found = {g: prior_ratings[g] for g in needed if g in prior_ratings}
+        missing = [g for g in needed if g not in prior_ratings]
+        ratings_path = output_dir / f'ratings-{game_id}.json'
+        ratings_path.write_text(json.dumps({'meta': {'game_id': game_id, 'season': season, 'week': week,
+                                                    'merged_from': prior_ratings_sources, 'missing_gsis': missing},
+                                           'players': {str(e['id']): e for e in found.values()}},
+                                          indent=1, sort_keys=True) + '\n')
+        if missing:
+            blockers.append({'game_id': game_id, 'artifact': 'player_ratings', 'reason': 'not covered by prior week',
+                             'missing_gsis': missing})
+        if not verified:
+            blockers.append({'game_id': game_id, 'artifact': 'roster_snapshot',
+                             'reason': 'snapshot is not verified'})
+        games.append({'game_id': game_id, 'snapshot': {'path': str(path), 'sha256': _sha256_path(path),
+                                                       'verified': verified},
+                      'player_ratings': {'path': str(ratings_path), 'covered': len(found), 'missing': len(missing)}})
+    manifest = {'schema': 'lp-slc-family-inputs-1', 'season': season, 'week': week,
+                'shared': shared, 'games': games, 'blockers': blockers,
+                'status': 'ready' if not blockers else 'blocked'}
+    (output_dir / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True, default=str) + '\n')
+    return manifest
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--db', default=str(DEFAULT_DB), help='picks database (opened read-only)')
+    parser.add_argument('--prepare-slc-family', action='store_true',
+                        help='prepare SLC family inputs for --season and --week from the previous week')
+    parser.add_argument('--snapshot-dir', type=Path, help='with --prepare-slc-family: this week snapshots')
+    parser.add_argument('--prior-inputs-dir', type=Path, help='with --prepare-slc-family: previous week inputs')
+    parser.add_argument('--inputs-out', type=Path, help='with --prepare-slc-family: output folder')
     parser.add_argument('--index-store', default=None, help='sim-run registry store (default: the SLC default)')
     parser.add_argument('--today', default=datetime.now(timezone.utc).date().isoformat(),
                         help='YYYY-MM-DD; the first unplayed game on or after this day is the next game')
@@ -1225,6 +1381,8 @@ def main(argv=None):
     parser.add_argument('--update-score-source', type=Path, metavar='SNAPSHOT_FILE',
                         help='verify and select a newer score release for a frozen game snapshot')
     parser.add_argument('--model-source', type=Path, help='model checkout containing season_layers.check_score_source')
+    parser.add_argument('--allow-revised-score-source', action='store_true',
+                        help='allow later score publication for cutoff-filtered historical reconstruction, not an exact forecast')
     parser.add_argument('--score-manifest', type=Path,
                         help='JSON with path, sha256 and available_at_utc for a play-by-play score release')
     parser.add_argument('--as-of', help='with --snapshot or --injury-articles: timezone-qualified cutoff')
@@ -1258,10 +1416,19 @@ def main(argv=None):
     parser.add_argument('--batch', action='append', default=[], metavar='MODEL=FOLDER',
                         help='with --grade-week: a model and its batch folder; repeat for each model')
     args = parser.parse_args(argv)
+    if args.prepare_slc_family:
+        if not (args.snapshot_dir and args.prior_inputs_dir and args.inputs_out and args.season and args.week):
+            parser.error('--prepare-slc-family needs --season, --week, --snapshot-dir, --prior-inputs-dir, --inputs-out')
+        manifest = prepare_slc_family_inputs(args.snapshot_dir, args.prior_inputs_dir, args.inputs_out,
+                                             season=args.season, week=args.week)
+        print(json.dumps({'status': manifest['status'], 'games': len(manifest['games']),
+                          'blockers': len(manifest['blockers'])}))
+        return 0 if manifest['status'] == 'ready' else 1
     if args.update_score_source:
         if not all((args.model_source, args.score_manifest, args.out)):
             parser.error('--update-score-source needs --model-source, --score-manifest and --out')
-        result = update_score_source(args.db, args.update_score_source, args.model_source, args.score_manifest)
+        result = update_score_source(args.db, args.update_score_source, args.model_source, args.score_manifest,
+                                     allow_revised=args.allow_revised_score_source)
         destination = Path(args.out)
         if destination.exists():
             raise ValueError(f'refusing to overwrite existing score-source selection: {destination}')

@@ -180,6 +180,21 @@ class PortablePack(unittest.TestCase):
             with self.assertRaisesRegex(ModelPackError, "BUILD_SMOKE_INVALID"):
                 _require_build_smoke(result)
 
+    def test_penalty_research_smoke_is_verified_and_separately_scoped(self):
+        row = {"seed": 300001, "valid_full_game": True, "complete_game": True,
+               "score_scope": "research_mechanically_verified_final",
+               "research_only_penalty_model": True, "forecast_release_validated": False,
+               "home_points": 21, "away_points": 17}
+        result = {"simulation": {"requested_games": 1, "seed_start": 300001, "seed_end_inclusive": 300001},
+                  "summary": {"outcomes": [row]},
+                  "pregame_snapshot": {"evaluation": {"verified": True}}}
+        _require_build_smoke(result, research_penalties=True)
+        with self.assertRaisesRegex(ModelPackError, "BUILD_SMOKE_INVALID"):
+            _require_build_smoke(result)
+        result["pregame_snapshot"]["evaluation"]["verified"] = False
+        with self.assertRaisesRegex(ModelPackError, "BUILD_RESEARCH_SNAPSHOT_UNVERIFIED"):
+            _require_build_smoke(result, research_penalties=True)
+
     def test_build_policy_refuses_explicit_seed_file_and_wrong_variant(self):
         from slc_model_registry import get_model
         v2 = get_model("v2")
@@ -193,6 +208,19 @@ class PortablePack(unittest.TestCase):
             _require_build_policy(v2, [])
         with self.assertRaisesRegex(ModelPackError, "BUILD_PBV1_POLICY_CONFLICT"):
             _require_build_policy(get_model("pbv1-off"), ["--playcall-pbv1-package", "x"])
+
+    def test_named_v2_conditioning_export_rejects_conflicting_treatments(self):
+        from slc_model_registry import get_model
+        for model in ("v2-simplified", "v2-support-aware", "v2-soft-conditioning"):
+            spec = get_model(model)
+            args = list(spec["build_args"]) + ["--slc-profile", spec["profile"]]
+            _require_build_policy(spec, args)
+            for extra in (["--experimental-row-conditioning", "legacy"],
+                          ["--no-participation-entry-current-season"],
+                          ["--playcall-streak-file", "wrong.json"],
+                          ["--slc-disable-layer", "point_splits"]):
+                with self.subTest(model=model, extra=extra), self.assertRaises(ModelPackError):
+                    _require_build_policy(spec, args + extra)
 
     def test_regulation_only_build_option_is_rejected_by_name(self):
         with self.assertRaisesRegex(ModelPackError, "OVERTIME_DISABLED_PROFILE_RETIRED"):
@@ -361,6 +389,23 @@ class PortablePack(unittest.TestCase):
 
         parsed = _StateJSONReader(ChunkedText('{"decimal":1.25,"integer":123}'), set()).read()
         self.assertEqual(parsed, {"decimal": 1.25, "integer": 123})
+
+    def test_attribute_accounting_preserves_exact_payload(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as dirname:
+            root = Path(dirname)
+            ref = _reference()
+            ref.contextual_sampler = SimpleNamespace(source_pool=ref.pool)
+            common = dict(reference=ref, snapshot=_snapshot(), model_id="v1",
+                          code_commit="1" * 40, engine_files=_engine_files())
+            normal = write_pack(root / "normal.slcpkg", **common)
+            measured = write_pack(root / "measured.slcpkg", profile_attributes=True, **common)
+            self.assertEqual(normal["manifest"]["payload_sha256"], measured["manifest"]["payload_sha256"])
+            with zipfile.ZipFile(root / "normal.slcpkg") as a, zipfile.ZipFile(root / "measured.slcpkg") as b:
+                self.assertEqual(a.read("reference.json"), b.read("reference.json"))
+            self.assertGreater(measured["manifest"]["serialized_reference_attribute_bytes"]["pool"], 0)
+            load_pack(root / "measured.slcpkg", expected_sha256=measured["sha256"],
+                      expected_code_commit="1" * 40, engine_dir=root / "engine")
 
     def test_shared_pool_is_serialized_once_and_restored_by_identity(self):
         import zipfile

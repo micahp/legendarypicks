@@ -50,6 +50,23 @@ describe('UFC numeric history', () => {
     expect(screen.queryByText('Last 5 fights')).toBeNull()
   })
 
+  it('never shows the stored opponent as a fighter team', async () => {
+    ;(global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/api/props/slate')) {
+        return Promise.resolve(json([{ markets: [{ market: 'significant_strikes', count: 1 }] }]))
+      }
+      if (url.includes('/api/props/history')) {
+        return Promise.resolve(json(history('significant_strikes')))
+      }
+      return Promise.resolve(json([{ ...prop('significant_strikes'), player_team: 'Bogus Club' }]))
+    })
+
+    render(<MarketSlateBoard league="ufc" date="2026-08-29" />)
+
+    await waitFor(() => expect(screen.getByText(/Projection/)).toBeTruthy())
+    expect(screen.queryByText('Bogus Club')).toBeNull()
+  })
+
   it.each(['win_by_decision', 'knockouts', 'finishes', 'submissions'])(
     'keeps %s on fight form without requesting numeric history', async market => {
     ;(global as any).fetch = jest.fn((url: string) => {

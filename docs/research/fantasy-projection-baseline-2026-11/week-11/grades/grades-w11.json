@@ -1,0 +1,635 @@
+{
+  "conditional_on_playing": true,
+  "coverage": {
+    "actual_player_games_not_projected": 629,
+    "common_evaluation_set": 244,
+    "games_in_common_set": 12,
+    "marcel_lite_no_projection": 69,
+    "projected_p_available_zero_no_conditional": 2,
+    "projected_player_games": 356,
+    "projected_with_actual_log_row": 263,
+    "projected_with_zero_prior_games": 25,
+    "projected_without_log_row_not_played": 93,
+    "spec_b_v2_no_projection": 18
+  },
+  "error_definition": "projected - actual",
+  "errors_common_set": {
+    "carries": {
+      "marcel_lite": {
+        "bias_proj_minus_actual": 0.156,
+        "mae": 1.109,
+        "n": 244,
+        "rmse": 2.451
+      },
+      "opportunity_fantasy_v1": {
+        "bias_proj_minus_actual": -0.065,
+        "mae": 1.07,
+        "n": 244,
+        "rmse": 2.328
+      },
+      "spec_b_v2": {
+        "bias_proj_minus_actual": -0.634,
+        "mae": 1.184,
+        "n": 244,
+        "rmse": 2.644
+      }
+    },
+    "fantasy_ppr_no_turnovers": {
+      "marcel_lite": {
+        "bias_proj_minus_actual": 0.126,
+        "mae": 4.01,
+        "n": 244,
+        "rmse": 5.609
+      },
+      "opportunity_fantasy_v1": {
+        "bias_proj_minus_actual": -0.578,
+        "mae": 3.827,
+        "n": 244,
+        "rmse": 5.495
+      },
+      "spec_b_v2": {
+        "bias_proj_minus_actual": -1.153,
+        "mae": 3.92,
+        "n": 244,
+        "rmse": 5.709
+      }
+    },
+    "pass_yds": {
+      "marcel_lite": {
+        "bias_proj_minus_actual": 0.496,
+        "mae": 3.936,
+        "n": 244,
+        "rmse": 15.624
+      },
+      "opportunity_fantasy_v1": {
+        "bias_proj_minus_actual": -0.353,
+        "mae": 3.93,
+        "n": 244,
+        "rmse": 15.676
+      },
+      "spec_b_v2": {
+        "bias_proj_minus_actual": 0.507,
+        "mae": 4.913,
+        "n": 244,
+        "rmse": 20.114
+      }
+    },
+    "rec_yds": {
+      "marcel_lite": {
+        "bias_proj_minus_actual": 1.138,
+        "mae": 13.598,
+        "n": 244,
+        "rmse": 19.675
+      },
+      "opportunity_fantasy_v1": {
+        "bias_proj_minus_actual": -1.505,
+        "mae": 13.23,
+        "n": 244,
+        "rmse": 19.618
+      },
+      "spec_b_v2": {
+        "bias_proj_minus_actual": -2.515,
+        "mae": 12.946,
+        "n": 244,
+        "rmse": 19.547
+      }
+    },
+    "rush_yds": {
+      "marcel_lite": {
+        "bias_proj_minus_actual": 0.329,
+        "mae": 6.988,
+        "n": 244,
+        "rmse": 15.155
+      },
+      "opportunity_fantasy_v1": {
+        "bias_proj_minus_actual": -0.329,
+        "mae": 6.297,
+        "n": 244,
+        "rmse": 13.303
+      },
+      "spec_b_v2": {
+        "bias_proj_minus_actual": -2.828,
+        "mae": 6.415,
+        "n": 244,
+        "rmse": 14.398
+      }
+    },
+    "targets": {
+      "marcel_lite": {
+        "bias_proj_minus_actual": -0.05,
+        "mae": 1.502,
+        "n": 244,
+        "rmse": 2.24
+      },
+      "opportunity_fantasy_v1": {
+        "bias_proj_minus_actual": -0.382,
+        "mae": 1.475,
+        "n": 244,
+        "rmse": 2.238
+      },
+      "spec_b_v2": {
+        "bias_proj_minus_actual": -0.521,
+        "mae": 1.464,
+        "n": 244,
+        "rmse": 2.288
+      }
+    }
+  },
+  "fantasy_rmse_common_set": {
+    "marcel_lite": 5.609,
+    "opportunity_fantasy_v1": 5.495,
+    "spec_b_v2": 5.709
+  },
+  "lineup_regret_largest_run": {
+    "marcel_lite": {
+      "lineup_actual": 139.86,
+      "oracle": 191.5,
+      "regret": 51.64,
+      "run": "w11-cutoff-20261122T163000Z.json"
+    },
+    "opportunity_fantasy_v1": {
+      "lineup_actual": 144.96,
+      "oracle": 191.5,
+      "regret": 46.54,
+      "run": "w11-cutoff-20261122T163000Z.json"
+    },
+    "spec_b_v2": {
+      "lineup_actual": 149.06,
+      "oracle": 191.5,
+      "regret": 42.44,
+      "run": "w11-cutoff-20261122T163000Z.json"
+    }
+  },
+  "paired_bootstrap": {
+    "opportunity_minus_marcel_lite": {
+      "ci95_game_cluster": [
+        -0.474,
+        0.109
+      ],
+      "fantasy_mae_diff": -0.183,
+      "games": 12,
+      "player_games": 244
+    },
+    "opportunity_minus_spec_b_v2": {
+      "ci95_game_cluster": [
+        -0.276,
+        0.093
+      ],
+      "fantasy_mae_diff": -0.093,
+      "games": 12,
+      "player_games": 244
+    }
+  },
+  "rank_metrics_by_run": {
+    "marcel_lite": {
+      "w11-cutoff-20261119T234500Z.json": {
+        "n": 18,
+        "positional_spearman": {
+          "RB": {
+            "n": 3,
+            "spearman": 0.5
+          },
+          "TE": {
+            "n": 4,
+            "spearman": 1.0
+          },
+          "WR": {
+            "n": 9,
+            "spearman": 0.542
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 9,
+            "of": 12,
+            "precision": 0.75
+          }
+        }
+      },
+      "w11-cutoff-20261122T163000Z.json": {
+        "n": 139,
+        "positional_spearman": {
+          "QB": {
+            "n": 12,
+            "spearman": 0.413
+          },
+          "RB": {
+            "n": 34,
+            "spearman": 0.82
+          },
+          "TE": {
+            "n": 35,
+            "spearman": 0.637
+          },
+          "WR": {
+            "n": 58,
+            "spearman": 0.615
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 6,
+            "of": 12,
+            "precision": 0.5
+          },
+          "24": {
+            "hits": 11,
+            "of": 24,
+            "precision": 0.458
+          }
+        }
+      },
+      "w11-cutoff-20261122T193500Z.json": {
+        "n": 19,
+        "positional_spearman": {
+          "RB": {
+            "n": 7,
+            "spearman": 0.955
+          },
+          "TE": {
+            "n": 4,
+            "spearman": 0.8
+          },
+          "WR": {
+            "n": 6,
+            "spearman": 0.829
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 11,
+            "of": 12,
+            "precision": 0.917
+          }
+        }
+      },
+      "w11-cutoff-20261122T195500Z.json": {
+        "n": 43,
+        "positional_spearman": {
+          "QB": {
+            "n": 4,
+            "spearman": 0.8
+          },
+          "RB": {
+            "n": 13,
+            "spearman": 0.699
+          },
+          "TE": {
+            "n": 9,
+            "spearman": -0.1
+          },
+          "WR": {
+            "n": 17,
+            "spearman": 0.615
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 7,
+            "of": 12,
+            "precision": 0.583
+          },
+          "24": {
+            "hits": 18,
+            "of": 24,
+            "precision": 0.75
+          }
+        }
+      },
+      "w11-cutoff-20261122T235000Z.json": {
+        "n": 25,
+        "positional_spearman": {
+          "QB": {
+            "n": 3,
+            "spearman": 1.0
+          },
+          "RB": {
+            "n": 7,
+            "spearman": 0.893
+          },
+          "TE": {
+            "n": 5,
+            "spearman": 0.9
+          },
+          "WR": {
+            "n": 10,
+            "spearman": 0.733
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 10,
+            "of": 12,
+            "precision": 0.833
+          },
+          "24": {
+            "hits": 24,
+            "of": 24,
+            "precision": 1.0
+          }
+        }
+      }
+    },
+    "opportunity_fantasy_v1": {
+      "w11-cutoff-20261119T234500Z.json": {
+        "n": 18,
+        "positional_spearman": {
+          "RB": {
+            "n": 3,
+            "spearman": 1.0
+          },
+          "TE": {
+            "n": 4,
+            "spearman": 1.0
+          },
+          "WR": {
+            "n": 9,
+            "spearman": 0.458
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 10,
+            "of": 12,
+            "precision": 0.833
+          }
+        }
+      },
+      "w11-cutoff-20261122T163000Z.json": {
+        "n": 139,
+        "positional_spearman": {
+          "QB": {
+            "n": 12,
+            "spearman": 0.413
+          },
+          "RB": {
+            "n": 34,
+            "spearman": 0.84
+          },
+          "TE": {
+            "n": 35,
+            "spearman": 0.58
+          },
+          "WR": {
+            "n": 58,
+            "spearman": 0.66
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 5,
+            "of": 12,
+            "precision": 0.417
+          },
+          "24": {
+            "hits": 15,
+            "of": 24,
+            "precision": 0.625
+          }
+        }
+      },
+      "w11-cutoff-20261122T193500Z.json": {
+        "n": 19,
+        "positional_spearman": {
+          "RB": {
+            "n": 7,
+            "spearman": 0.991
+          },
+          "TE": {
+            "n": 4,
+            "spearman": 0.2
+          },
+          "WR": {
+            "n": 6,
+            "spearman": 0.371
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 10,
+            "of": 12,
+            "precision": 0.833
+          }
+        }
+      },
+      "w11-cutoff-20261122T195500Z.json": {
+        "n": 43,
+        "positional_spearman": {
+          "QB": {
+            "n": 4,
+            "spearman": 1.0
+          },
+          "RB": {
+            "n": 13,
+            "spearman": 0.749
+          },
+          "TE": {
+            "n": 9,
+            "spearman": 0.1
+          },
+          "WR": {
+            "n": 17,
+            "spearman": 0.581
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 8,
+            "of": 12,
+            "precision": 0.667
+          },
+          "24": {
+            "hits": 17,
+            "of": 24,
+            "precision": 0.708
+          }
+        }
+      },
+      "w11-cutoff-20261122T235000Z.json": {
+        "n": 25,
+        "positional_spearman": {
+          "QB": {
+            "n": 3,
+            "spearman": 1.0
+          },
+          "RB": {
+            "n": 7,
+            "spearman": 0.964
+          },
+          "TE": {
+            "n": 5,
+            "spearman": 0.9
+          },
+          "WR": {
+            "n": 10,
+            "spearman": 0.842
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 10,
+            "of": 12,
+            "precision": 0.833
+          },
+          "24": {
+            "hits": 23,
+            "of": 24,
+            "precision": 0.958
+          }
+        }
+      }
+    },
+    "spec_b_v2": {
+      "w11-cutoff-20261119T234500Z.json": {
+        "n": 18,
+        "positional_spearman": {
+          "RB": {
+            "n": 3,
+            "spearman": 1.0
+          },
+          "TE": {
+            "n": 4,
+            "spearman": 1.0
+          },
+          "WR": {
+            "n": 9,
+            "spearman": 0.509
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 10,
+            "of": 12,
+            "precision": 0.833
+          }
+        }
+      },
+      "w11-cutoff-20261122T163000Z.json": {
+        "n": 139,
+        "positional_spearman": {
+          "QB": {
+            "n": 12,
+            "spearman": 0.566
+          },
+          "RB": {
+            "n": 34,
+            "spearman": 0.875
+          },
+          "TE": {
+            "n": 35,
+            "spearman": 0.627
+          },
+          "WR": {
+            "n": 58,
+            "spearman": 0.654
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 5,
+            "of": 12,
+            "precision": 0.417
+          },
+          "24": {
+            "hits": 14,
+            "of": 24,
+            "precision": 0.583
+          }
+        }
+      },
+      "w11-cutoff-20261122T193500Z.json": {
+        "n": 19,
+        "positional_spearman": {
+          "RB": {
+            "n": 7,
+            "spearman": 0.955
+          },
+          "TE": {
+            "n": 4,
+            "spearman": 0.8
+          },
+          "WR": {
+            "n": 6,
+            "spearman": 0.657
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 11,
+            "of": 12,
+            "precision": 0.917
+          }
+        }
+      },
+      "w11-cutoff-20261122T195500Z.json": {
+        "n": 43,
+        "positional_spearman": {
+          "QB": {
+            "n": 4,
+            "spearman": 0.8
+          },
+          "RB": {
+            "n": 13,
+            "spearman": 0.749
+          },
+          "TE": {
+            "n": 9,
+            "spearman": 0.217
+          },
+          "WR": {
+            "n": 17,
+            "spearman": 0.646
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 7,
+            "of": 12,
+            "precision": 0.583
+          },
+          "24": {
+            "hits": 17,
+            "of": 24,
+            "precision": 0.708
+          }
+        }
+      },
+      "w11-cutoff-20261122T235000Z.json": {
+        "n": 25,
+        "positional_spearman": {
+          "QB": {
+            "n": 3,
+            "spearman": 1.0
+          },
+          "RB": {
+            "n": 7,
+            "spearman": 0.964
+          },
+          "TE": {
+            "n": 5,
+            "spearman": 0.9
+          },
+          "WR": {
+            "n": 10,
+            "spearman": 0.721
+          }
+        },
+        "top_n_precision": {
+          "12": {
+            "hits": 10,
+            "of": 12,
+            "precision": 0.833
+          },
+          "24": {
+            "hits": 24,
+            "of": 24,
+            "precision": 1.0
+          }
+        }
+      }
+    }
+  },
+  "scoring_basis": "PPR minus turnovers",
+  "season": 2026,
+  "week": 11
+}

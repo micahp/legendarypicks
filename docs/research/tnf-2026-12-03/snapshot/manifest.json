@@ -1,0 +1,50 @@
+{
+  "game_id": "2026_13_KC_LA",
+  "source_root": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/final-snapshots/2026_13_KC_LA",
+  "snapshot_file": "prospective-merged.json",
+  "snapshot_sha256": "f1e0a8b8ac9a1b49969a73930debb6169bcf1e2e969101edc28f07993ceb25fa",
+  "snapshot_semantic_sha256": "1d99be7a736499ee13c804b9d40bc3324242e95c48cb360fa4ed603e3c5a6267",
+  "streak_file": "2026_13_KC_LA.streak.json",
+  "streak_sha256": "fb6fb4da9c491068a84642f7cd1956114aa8b81aeb8421eb0b498cd87606ca8a",
+  "used_by": {
+    "outputs-run3/v1-v1.5-v1.6/out/manifest.json": {
+      "models": [
+        "v1",
+        "v1.5",
+        "v1.6"
+      ],
+      "status": "complete",
+      "snapshot_pin": {
+        "file_sha256": "f1e0a8b8ac9a1b49969a73930debb6169bcf1e2e969101edc28f07993ceb25fa",
+        "snapshot_sha256": "1d99be7a736499ee13c804b9d40bc3324242e95c48cb360fa4ed603e3c5a6267",
+        "streak_file": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/final-snapshots/2026_13_KC_LA/2026_13_KC_LA.streak.json",
+        "streak_file_sha256": "fb6fb4da9c491068a84642f7cd1956114aa8b81aeb8421eb0b498cd87606ca8a"
+      }
+    },
+    "outputs-run4/v1.7/out/manifest.json": {
+      "models": [
+        "v1.7"
+      ],
+      "status": "complete",
+      "snapshot_pin": {
+        "file_sha256": "f1e0a8b8ac9a1b49969a73930debb6169bcf1e2e969101edc28f07993ceb25fa",
+        "snapshot_sha256": "1d99be7a736499ee13c804b9d40bc3324242e95c48cb360fa4ed603e3c5a6267",
+        "streak_file": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/final-snapshots/2026_13_KC_LA/2026_13_KC_LA.streak.json",
+        "streak_file_sha256": "fb6fb4da9c491068a84642f7cd1956114aa8b81aeb8421eb0b498cd87606ca8a"
+      }
+    },
+    "outputs-run3/pbv1-v2-frozen/out/manifest.json": {
+      "models": [
+        "v2_frozen"
+      ],
+      "status": "complete",
+      "snapshot_pin": {
+        "file_sha256": "f1e0a8b8ac9a1b49969a73930debb6169bcf1e2e969101edc28f07993ceb25fa",
+        "snapshot_sha256": "1d99be7a736499ee13c804b9d40bc3324242e95c48cb360fa4ed603e3c5a6267",
+        "streak_file": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/inputs/final-snapshots/2026_13_KC_LA/2026_13_KC_LA.streak.json",
+        "streak_file_sha256": "fb6fb4da9c491068a84642f7cd1956114aa8b81aeb8421eb0b498cd87606ca8a"
+      }
+    }
+  },
+  "note": "Byte-for-byte source snapshots used by V1, V1.5, V1.6, V1.7 and V2 Frozen. The separately staged inputs/pbv1-v2-frozen snapshot was not the snapshot selected by the run configs."
+}

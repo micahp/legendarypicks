@@ -1,0 +1,115 @@
+{
+  "api_rankings": {
+    "half_ppr:ALL": 558,
+    "half_ppr:FLEX": 472,
+    "half_ppr:QB": 86,
+    "half_ppr:RB": 138,
+    "half_ppr:TE": 131,
+    "half_ppr:WR": 203,
+    "ppr:ALL": 558,
+    "ppr:FLEX": 472,
+    "ppr:QB": 86,
+    "ppr:RB": 138,
+    "ppr:TE": 131,
+    "ppr:WR": 203,
+    "standard:ALL": 558,
+    "standard:FLEX": 472,
+    "standard:QB": 86,
+    "standard:RB": 138,
+    "standard:TE": 131,
+    "standard:WR": 203
+  },
+  "formats": [
+    {
+      "games": 14,
+      "players": 558,
+      "rows": 558,
+      "scoring_format": "half_ppr"
+    },
+    {
+      "games": 14,
+      "players": 558,
+      "rows": 558,
+      "scoring_format": "ppr"
+    },
+    {
+      "games": 14,
+      "players": 558,
+      "rows": 558,
+      "scoring_format": "standard"
+    }
+  ],
+  "player_page_api": [
+    {
+      "format": "ppr",
+      "name": "Jahmyr Gibbs",
+      "player_id": 7979,
+      "points": 19.834,
+      "position_rank": 1
+    },
+    {
+      "format": "half_ppr",
+      "name": "Jahmyr Gibbs",
+      "player_id": 7979,
+      "points": 17.998,
+      "position_rank": 1
+    },
+    {
+      "format": "standard",
+      "name": "Jahmyr Gibbs",
+      "player_id": 7979,
+      "points": 16.163,
+      "position_rank": 1
+    }
+  ],
+  "positional_rank_coverage": [
+    {
+      "players": 86,
+      "position": "QB",
+      "ranked": 75,
+      "unranked": 11
+    },
+    {
+      "players": 138,
+      "position": "RB",
+      "ranked": 105,
+      "unranked": 33
+    },
+    {
+      "players": 131,
+      "position": "TE",
+      "ranked": 107,
+      "unranked": 24
+    },
+    {
+      "players": 203,
+      "position": "WR",
+      "ranked": 164,
+      "unranked": 39
+    }
+  ],
+  "run": {
+    "as_of": "2026-12-02T00:57:47Z",
+    "generated_at": "2026-12-02T01:35:23+00:00",
+    "history_sha256": "0c4997bcecbe09a70f311ba63492bce12ee0677885c147b1cb5de739718bc4a5",
+    "input_sha256": "7c2ee9edb2c46377707c78740197f8af11b62e159d9f5b4ae965b8df76ec5069",
+    "model_version": "opportunity-fantasy-v1",
+    "projection_count": 1674,
+    "run_id": "opfv1-2026-w13-20261202T013523+0000-9eacc7ec",
+    "season": 2026,
+    "source_status": "prospective_verified",
+    "week": 13
+  },
+  "screenshots": {
+    "opportunity-player-desktop.png": "13fc6c398a2d3ca49c7d5b4859301aa768deb933fc5be1ab0a54c2fe8da776f8",
+    "opportunity-player-mobile.png": "6453e3f7c7e92cc371d1bca4a380047f43aa347673f5ee1a19c8720e64cc5a57",
+    "opportunity-rankings-desktop.png": "997153e7c94d638ec0223f9d85bb7deeaad7efce1001a23c8d61d9ce0c4c8a2c",
+    "opportunity-rankings-mobile.png": "bde114b5ff4a44666b6f187a793d3c8660b72f7231904d52b573f3d5ba3bc8f7"
+  },
+  "validation": {
+    "api": "18 slate filter/format combinations and 3 player-format responses verified against saved run",
+    "focused_backend_tests": "40 passed",
+    "frontend_browser_smoke": "4 pages, HTTP 200, no browser errors, mobile widths 390px without horizontal overflow",
+    "typescript_check": "not completed: worktree lacks frontend test/type dependencies"
+  }
+}

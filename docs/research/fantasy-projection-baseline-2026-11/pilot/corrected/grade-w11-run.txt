@@ -1,0 +1,135 @@
+Traceback (most recent call last):
+  File "/root/lp-fantasy-baseline/backend/grade_nfl_point_prop_pilot.py", line 418, in <module>
+    main()
+  File "/root/lp-fantasy-baseline/backend/grade_nfl_point_prop_pilot.py", line 412, in main
+    with open(a.out, "x") as f:
+         ^^^^^^^^^^^^^^^^
+FileExistsError: [Errno 17] File exists: '/tmp/claude-0/-root/a0862105-8bee-4037-9865-222c99b04436/scratchpad/corrected-w11.json'
+"espn_runs": {},
+  "cutoff_basis_by_game": {
+    "2026_11_IND_HOU": "opportunity_cutoff",
+    "2026_11_MIA_BUF": "opportunity_cutoff",
+    "2026_11_BAL_CAR": "opportunity_cutoff",
+    "2026_11_NO_CHI": "opportunity_cutoff",
+    "2026_11_TEN_DAL": "opportunity_cutoff",
+    "2026_11_TB_DET": "opportunity_cutoff",
+    "2026_11_ARI_KC": "opportunity_cutoff",
+    "2026_11_JAX_NYG": "opportunity_cutoff",
+    "2026_11_NYJ_LAC": "opportunity_cutoff",
+    "2026_11_LV_DEN": "opportunity_cutoff",
+    "2026_11_PIT_PHI": "opportunity_cutoff",
+    "2026_11_MIN_SF": "opportunity_cutoff",
+    "2026_11_CIN_WAS": "kickoff"
+  },
+  "training": {
+    "residual_player_games": {
+      "receiving_yards": 1032,
+      "receptions": 1013,
+      "rushing_yards": 481,
+      "pass_attempts": 157,
+      "pass_completions": 158,
+      "passing_touchdowns": 156,
+      "passing_yards": 160
+    },
+    "markets_with_residuals": [
+      "pass_attempts",
+      "pass_completions",
+      "passing_touchdowns",
+      "passing_yards",
+      "receiving_yards",
+      "receptions",
+      "rushing_yards"
+    ],
+    "receiving_yards_platt": {
+      "parameters": [
+        0.6584006850526294,
+        0.3409831297699636
+      ],
+      "items": 24648,
+      "player_games": 1032
+    },
+    "pooled_v2_platt": {
+      "parameters": [
+        0.38018910619042723,
+        0.17035492345164027
+      ],
+      "items": 69622,
+      "player_games": 1889
+    }
+  },
+  "raw_v2_pooled_consistency": {
+    "checked": 48287,
+    "mismatched": 0
+  },
+  "quote_skips_all_markets": {
+    "whole_line": 1,
+    "one_side": 2,
+    "quote_time_unknown": 0,
+    "quote_after_kickoff": 37098,
+    "quote_after_forecast_cutoff": 2958,
+    "schedule_time_unknown": 0,
+    "quotes_unpaired_clock": 4
+  },
+  "excluded": {
+    "week_out_of_range": 24098,
+    "missing_marcel": 20742,
+    "no_history_row": 3921,
+    "unsettled_or_disagrees": 1054,
+    "missing_active_stat": 1796,
+    "not_pregame_lead_passer": 2988,
+    "not_played": 53,
+    "no_participation_field": 59
+  },
+  "quotes": 7167,
+  "matched_quotes": 5612,
+  "cohorts": {
+    "matched_all_markets": {
+      "quotes": 5612,
+      "player_games": 156,
+      "games": 12,
+      "families": [
+        "coin_flip",
+        "marcel_shared_residual",
+        "market",
+        "opportunity_shared_residual"
+      ],
+      "brier_quote_weighted": {
+        "coin_flip": 0.25,
+        "market": 0.24455908479390767,
+        "marcel_shared_residual": 0.2601054985135705,
+        "opportunity_shared_residual": 0.24679201864061334
+      },
+      "brier_player_game_equal": {
+        "coin_flip": 0.25,
+        "market": 0.24676231947348212,
+        "marcel_shared_residual": 0.259981682878613,
+        "opportunity_shared_residual": 0.246959911390045
+      },
+      "paired_vs_market": {
+        "coin_flip": {
+          "mean_brier_difference": 0.005440915206092311,
+          "draws": 2000,
+          "ci95_game_clustered": [
+            0.002738412745179081,
+            0.007913463706945222
+          ],
+          "clusters_game": 12,
+          "ci95_player_game_clustered": [
+            0.0031181840825475196,
+            0.007803025292642445
+          ],
+          "clusters_player_game": 156
+        },
+        "marcel_shared_residual": {
+          "mean_brier_difference": 0.01554641371966284,
+          "draws": 2000,
+          "ci95_game_clustered": [
+            -0.0003127275960760946,
+            0.033249961380394
+          ],
+          "clusters_game": 12,
+          "ci95_player_game_clustered": [
+            -0.004603889024335079,
+            0.0375002792048652
+exit 0
+exit 1

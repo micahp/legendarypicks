@@ -1,5 +1,44 @@
 # Branch consolidation sweep — 2026-11-27
 
+## Canonical upstream decision — 2026-12-05
+
+Owner direction: **LP dev is the sole canonical shared upstream.** V2 is a model-development lane, not a competing canonical branch. Consolidate accepted shared mechanisms, tooling, tests, documentation and evidence into dev; reconcile active model branches from dev after preserving their model-specific contracts. Historical frozen source commits, package hashes, configurations and results are immutable. A moving model branch is not a package identity. Do not bulk-merge divergent historical application trees, reset remote refs, or silently enable experimental layers. Use the existing destination lanes and this register, not a new parallel tracking branch. Model-specific behavior belongs in named, tested configurations; one integrated runtime is the target, not a claim that all historical engines are already compatible.
+
+Ancestry inventory at dev `4ccf16af` (ahead/behind are commit counts, not unique feature counts; GitHub compare file lists capped at 300):
+
+| Model lane | Inspected head | Ahead of dev | Behind dev |
+|---|---|---:|---:|
+| slc-v1 | 674e1b1d | 941 | 1387 |
+| slc-v1.5 | da8488c2 | 977 | 1387 |
+| slc-v1.6 | 42cc6e60 | 1055 | 1387 |
+| feature/slc-v1.7-penalty-model-2026-11-12 | 575d97f1 | 1222 | 1387 |
+| slc-v2 | bb449a71 | 1922 | 1387 |
+| v1-complete | 47f682f4 | 1163 | 1387 |
+
+**Closed upstream integrations:** corrected TNF report/manifests (PR #69, merge `fa3f4196`); V1.7 release-scope gate (PR #68, merge `51c374fa`). Five gate unit tests passed independently on byte-identical source/test blobs (`49861fbf`, `c98d4260`) in a local CPython 3.13.5 check; this is not a locked-runtime full-engine test. Prior portable CI passed on the gate source and GitHub reported PR clean before merge. Do not reopen these as separate feature deliveries; model branch adoption remains distinct.
+
+**Remaining consolidation order:**
+
+1. Existing run evaluator branch `feat/slc-run-evaluation-2026-12-05` at `73ccc6d0`: reconcile its duplicate scope predicate with the upstream gate; validate the real archived TNF chunks (500 corrected accepted seeds) and failure accounting; ensure supported runtime closeout and preserve immutable inputs. Fixture CI alone does not establish archive compatibility. Merge accepted extractor/runner changes into dev after acceptance; no new simulation required.
+2. V2 conditioning branch `41a759e3`: two unique commits and 38 behind moving V2 at `bb449a71`. Port the optional conditioning modes to one runtime, preserve explicit legacy control, test each mode and its default. Reconcile with current personnel-first and HE contracts before adoption. No default flavor promotion from the single TNF matchup.
+3. V1.7 penalty inheritance branch `71840ae8`: ten unique commits and 691 behind moving V2. Reuse the current shared penalty core rather than merge obsolete application code. Research-only fit and explicit enabled-runtime legality/cutoff/clock/stat checks remain open. Penalties are required for future formally released models; do not relabel penalty-off runs as penalty-on. Preserve frozen legacy controls.
+4. Model branch reconciliation: compare source trees and common files, port accepted model-specific mechanisms to dev where applicable, then bring dev into each active model lane in an isolated checkout. Resolve conflicts by preserving named profile semantics and current shared contracts. Verify exact pre/post default and fixed-seed parity where semantics should not change, plus bounded smoke for intentional changes. Do not change registry/package pins until separately accepted. Retire redundant experiment branches from the active queue only after ancestry/evidence and worktree references are checked.
+
+**Previously decided defaults:** HE on for the moving V2 participation candidate (owner-directed `259a0595`, reconciled `6d2db7e1`); HS explicit control; V1.5 team offense/defense outcome adjustments retained (118-game removal ablation failed advancement). Preserve V1.6 conditional pass labels, exact-distance yardage and coverage-outcomes-off semantics. Distinguish an engineering default from predictive superiority. No unapproved repin, deploy, host run, force-push or branch deletion. Independent calibration follows configuration consolidation, not vice versa.
+
+
+### December 6 export consolidation checkpoint
+
+Reconciled the two conditioning commits with the current V2 HE and legality tree in existing branch `research/slc-conditioning-2026-11-25` at `a0427d65`. Dev now registers four explicit V2 export identities (three streak-off HE-on candidates and the TNF frozen-source control); the historical package registry identities are preserved. Candidate packages must bind to the exact build-game snapshot because season and participation weighting are matchup-specific. Actual source/portable one-seed smokes, host package export, broader legacy model reconciliation, penalty integration and evaluator archive acceptance remain open. Do not run full batches until required preflight and smoke pass. No model refit, release or production repin authorized by this checkpoint.
+
+### December 6 model-source reconciliation
+
+The moving V1 (`f62b3612`), V1.5 (`f4f12df3`), V1.7 (`a496d5ff`) and V2 (`7bbe522a`) branches now share the stricter V1.6 (`42cc6e60`) overtime reference validation, including complete try buckets, finite probability ranges and nonempty observed drive support. V1/V1.5 keep their verified snapshot gate rather than inheriting the frozen control's provenance weakening. V2 also incorporates the reconciled optional conditioning methods and retains the HE default. The dev registry defines separate `-reconciled` package identities and an eight-model current campaign; historical package names and pins remain unchanged. V1.7 penalty-enabled execution remains research-only. The portable compiler and runtime now use a distinct verified mechanical research scope; the maintained batch launcher requires explicit `--include-research-penalties` and rejects it as a forecast. The current exporter can materialize each exact source pin from a single local Git repository (`--source-repo`), registers successful packages individually, and returns nonzero for incomplete campaigns. Real-data export and runtime acceptance remain unverified. Full runtime suites, real exports, parity, shared reducer/engine consolidation, penalty calibration/inheritance, and archive evaluator integration are still open. No production repin or batch launch is claimed.
+
+### December 6 V1 Complete source selection
+
+The Week 13 main-engine candidate `e20bfb04` is 7 ahead/25 behind the canonical `47f682f4`; do not bulk-merge stale code or silently repin to `a535995`. Canonical `v1-complete` `bd13a9ac` fixes the stale ordinary CI matrix pin, retains `2e8b5a5c`, HE on and the score-quality gate. The new dev autonomous registry/CLI pins both source repositories and delegates to the maintained strict launcher. Real inputs and actual game acceptance remain unverified; this is not a DB-free pack or completion of Q2/Q4. Archived 2/11 completed 100-seed matchup batches and 13/14 strict one-seed smokes remain distinct from the provisional PK result. Snapshot remediation remains separate.
+
 ## CURRENT delivery queue — 2026-11-30 (supersedes older operational queues below)
 
 This is the single cross-repository consolidation and acceptance register for the recent football threads. Historical sections below remain evidence, not new assignments. Do not create a separate tracking branch, ask the owner to coordinate test handoffs, or hold independent verified fixes behind unrelated research. Agents working on these items must update this register on LP dev with exact source/destination pins, tested commands/results, and the next action; a passing component test is not a completed runtime gate. Prefer integrating into the existing destination in an isolated worktree once its own acceptance gate passes. Preserve local dirty worktrees, immutable model artifacts, archived results, and owner-controlled production/fast-host approval gates. No new large batch or new model family is required to close a branch-integration item.
@@ -277,3 +316,15 @@ The older report's 315-ref inventory is historical; a current branch enumeration
 - V2 event expansion `1aeabdbacda58e8394de67712d68bdac966e28ff` has only two additional paths relative to the decision-tree audit branch. Base ceg-play-2 validator and tests match exactly. Reconciled into `research/slc-v2-decision-tree-audit-2026-11-24` at `c4ab59329fc23ab61e58311271adcc415f6abc38` with original ceg-play-3 validator and fixtures. Additive contract only, not an enabled producer, reducer integration, or model acceptance. Tests not executed. Existing ablation records unchanged.
 - `pbv1-integration-2026-11-02` retains its six unique historical realism-gate specification/materialization files at `947cb2b836e16fd206e19133fa3d54df510cbb86`. Preserve as historical experiment, no threshold adoption. `research/slc-conditioning-2026-11-25`, `research/slc-v2-thanksgiving-2026-11-26` and `research/slc-ceg-thanksgiving-2026-11-26` retain distinct runtime modifications and evidence; do not overwrite or conflate experimental arms with moving or frozen models. Thanksgiving candidates have overlapping shared participation changes and require separate semantic review to adopt, not a blanket merge. Original roster-resolution source `feat/roster-resolution-v2-2026-11-18` is zero ahead of dev.
 - Additional cleanup candidates now include lockfile, both Madden sources, V2 event-expansion source and original roster-resolution source (LP), plus three Gridiron reconciled controller refs and two prior zero-ahead Gridiron refs. Verify active dependencies, current tip and ancestry before deletion. No deletion tool available. This remains scoped branch consolidation, not certification or full patch-equivalence audit of all 320 LP refs or all Gridiron refs.
+
+
+### December 7 automatic statistical campaign dispatch
+
+The existing READY capture marker is now an execution trigger through the host-local SLC scheduler and optional systemd timer. Reuses dev's current model registry, compiler and portable batch gates; per-model failures do not suppress unrelated model execution. Frozen DB, matchup input derivation, exact snapshot/model identity, per-model logs and immutable outputs remain required. Host activation and real-data smoke/batch acceptance remain outstanding; no new model pin, production change or fast-host execution authorized by this implementation. V1 Complete and API publication are separate lanes.
+
+
+December 7 export follow-up: separate snapshot capture and pinned-model adaptation timestamps in Oracle; compare eligible history when needed, preserve both timestamps in evidence. Match kicker tables by target rather than filename ambiguity, accept semantically equivalent weekly copies, retain conflict rejection. Host coverage and smoke results pending.
+
+December 7: removed redundant kicker table dependency from current snapshot construction and scheduled dispatch; current export derives frozen legacy V2 ABI from sealed PK roles and unchanged prior-season ability fit. Historical artifact paths preserved. Host acceptance remains open.
+
+December 7 H/I: register immutable participation fit; early exact registered package reuse in default current retries; preserve historical paths and payload format; add streaming attribute accounting tests. Existing 309 MB source-estimated duplication fix is already integrated, not repeated. Real host benchmarks and parity remain open.

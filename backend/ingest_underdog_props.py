@@ -86,7 +86,8 @@ _TENNIS_DEFERRED = {
     "period_1_games_won", "period_1_aces", "period_1_games_played",
     "games_played", "sets_played", "tie_breakers_played",
 }
-_SUBHEADER_RE = re.compile(r"^(Higher|Lower)\s+([\d.]+)\s")
+# Underdog wrote "Higher"/"Lower" until 2026-11-16, then "Over"/"Under". Both are read.
+_SUBHEADER_RE = re.compile(r"^(Higher|Lower|Over|Under)\s+([\d.]+)\s")
 
 
 class SourceIdentityConflict(RuntimeError):
@@ -169,6 +170,7 @@ def parse_solo(data: Dict, sport_id: str, market_map: Dict,
 
     props = []
     unmapped, deferred_hits = collections.Counter(), collections.Counter()
+    unreadable, unreadable_example = 0, None
     for source_line in data.get("over_under_lines", []):
         if source_line.get("line_type") != "balanced":
             continue
@@ -209,6 +211,8 @@ def parse_solo(data: Dict, sport_id: str, market_map: Dict,
                 continue
             match = _SUBHEADER_RE.match(option.get("selection_subheader") or "")
             if not match:
+                unreadable += 1
+                unreadable_example = option.get("selection_subheader")
                 continue
             try:
                 line = float(match.group(2))
@@ -232,6 +236,12 @@ def parse_solo(data: Dict, sport_id: str, market_map: Dict,
                 "start_time": game.get("scheduled_at"),
             })
 
+    # A board that is priced but reads back as nothing is a format change, not an empty
+    # slate. Fail loudly instead of writing nothing with exit 0.
+    if not props and unreadable:
+        raise RuntimeError("Underdog %s lines did not parse (%d option(s), e.g. %r); "
+                           "the line text format may have changed"
+                           % (sport_id, unreadable, unreadable_example))
     if unmapped:
         print("  UNMAPPED %s stats (publisher sent something we do not know): %s"
               % (sport_id, ", ".join("%s=%d" % kv for kv in unmapped.most_common())))

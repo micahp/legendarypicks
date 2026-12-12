@@ -16,7 +16,7 @@ TARGET = KICKOFF - timedelta(minutes=90)
 
 
 def snapshot(as_of):
-    return {'as_of': as_of, 'snapshot_sha256': 'x'}
+    return {'as_of': as_of, 'snapshot_sha256': 'x', 'evaluation': {'verified': True}}
 
 
 class Markers(unittest.TestCase):
@@ -24,6 +24,7 @@ class Markers(unittest.TestCase):
         kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:44:00Z'), TARGET)
         self.assertEqual('READY', kind)
         self.assertTrue(record['available_by_target_cutoff'])
+        self.assertFalse(record['exact_cutoff_verified'])
 
     def test_a_capture_after_the_target_cutoff_is_late_not_ready(self):
         kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:46:00Z'), TARGET)
@@ -31,8 +32,16 @@ class Markers(unittest.TestCase):
         self.assertFalse(record['available_by_target_cutoff'])
 
     def test_a_capture_at_the_exact_target_cutoff_is_ready(self):
-        kind, _ = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:45:00Z'), TARGET)
+        kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snapshot('2026-12-03T18:45:00Z'), TARGET)
         self.assertEqual('READY', kind)
+        self.assertTrue(record['exact_cutoff_verified'])
+
+    def test_unverified_snapshot_never_ready(self):
+        snap = snapshot('2026-12-03T18:45:00Z')
+        snap['evaluation']['verified'] = False
+        kind, record = launcher.marker_for('2026_13_KC_LA', 'p.json', snap, TARGET)
+        self.assertEqual('UNVERIFIED', kind)
+        self.assertFalse(record['exact_cutoff_verified'])
 
 
 class Suppression(unittest.TestCase):
@@ -43,7 +52,7 @@ class Suppression(unittest.TestCase):
             (root / 'attempt-late' / 'LATE-2026_13_KC_LA.json').write_text('{}')
             self.assertFalse(launcher.has_ready(root, '2026_13_KC_LA'))
             (root / 'attempt-ok').mkdir()
-            (root / 'attempt-ok' / 'READY-2026_13_KC_LA.json').write_text('{}')
+            (root / 'attempt-ok' / 'READY-2026_13_KC_LA.json').write_text(json.dumps({'snapshot_verified': True, 'membership_source': 'official-current'}))
             self.assertTrue(launcher.has_ready(root, '2026_13_KC_LA'))
 
     def test_a_ready_marker_for_another_game_does_not_suppress_this_one(self):

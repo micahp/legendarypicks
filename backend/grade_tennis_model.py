@@ -141,6 +141,7 @@ def main(argv=None) -> int:
 
     from routers.games import misc
     from tennis_model_lock import projection_job_lock
+    import tennis_forecast_ledger
 
     db_path = os.environ.get("LP_DB_PATH") or misc.DB
     with projection_job_lock(db_path):
@@ -154,7 +155,12 @@ def main(argv=None) -> int:
 
         con = misc._db()
         try:
-            report = grade_final_matches(con, dt.datetime.now(dt.timezone.utc))
+            now = dt.datetime.now(dt.timezone.utc)
+            report = grade_final_matches(con, now)
+            con.commit()
+            # The forecast ledger holds the v1 locks. It grades after the commit above, so a ledger
+            # failure cannot undo the legacy grades.
+            ledger_report = tennis_forecast_ledger.grade_final_matches(con, now.isoformat())
             con.commit()
         except Exception:
             con.rollback()
@@ -163,6 +169,8 @@ def main(argv=None) -> int:
             con.close()
     print("tennis model job: %d locks present in refreshed slates; %d final locks, %d graded, %d awaiting usable result" % (
         refreshed, report["locked_finals"], report["graded"], report["missing_result"]))
+    print("tennis forecast ledger: %d final target locks, %d graded, %d awaiting a target result" % (
+        ledger_report["locked"], ledger_report["graded"], ledger_report["awaiting_target"]))
     return 0
 
 

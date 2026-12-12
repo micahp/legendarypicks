@@ -1,0 +1,116 @@
+{
+  "scope": "NFL opportunity-fantasy-v1, Week 9 2026 retrospective run and ESPN comparison",
+  "model_version": "opportunity-fantasy-v1",
+  "code_commit_for_runs": "80e6218b1abf76455d1dc6d4dcde8a4898070897",
+  "run_commands": [
+    "lp-python backend/nfl_fantasy_projection_baseline.py --db <picks.dev.db> --lp-snapshot <sealed files sharing one as_of> --output <run> --league-size 12 --reception-points 1",
+    "solo: same command with one sealed file (HOU_LAC)"
+  ],
+  "database": {
+    "path": "/root/legendarypicks/backend/data/picks.dev.db",
+    "opened": "read-only (sqlite mode=ro)"
+  },
+  "sealed_inputs": [
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_ARI_SEA.json",
+      "sha256": "f3e7f3c1fd5d7f8c48b2eb110f08dc535377d4c6e85ce2e43154198cbb956efd"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_BUF_MIN.json",
+      "sha256": "84074bd05db3602dd1294bef5a2bb2430007e9d5f360f67fdb983efef1897800"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_CIN_ATL.json",
+      "sha256": "de4f96eeeb79f82d373808af91fe8876c5f1c5a37f81a390762695d7234e86e4"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_CLE_NO.json",
+      "sha256": "7349cd247e3823c73ce4e0615f6e27be5cbdb098ff53b55ca28c04b4ed37a16d"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_DAL_IND.json",
+      "sha256": "0b867aaf20b9333ee98f2d493ccd5570238cdbced480861113ce909af13f38aa"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_DEN_CAR.json",
+      "sha256": "79eb603a6d4c65f8ad227c2a9b815e02ec01ffb7a9e0f4aa21e23fad04a9402f"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_DET_MIA.json",
+      "sha256": "cd2ff38969c0dea186e36754d205f5e6c2c23a5bd1c1d83386f4da0cbb9458a9"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_GB_NE.json",
+      "sha256": "ca41c321f36e740e194efcfbff62a6b908ea0a32b00f3e15edd00c0e9e86a9e1"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_HOU_LAC.json",
+      "sha256": "934d0d28b82534f041a560ec95e79b5e0f3b466177ce8c55b23c5361ddb4501f"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_JAX_BAL.json",
+      "sha256": "df1d627c2db7a47cb8f914e71975ceed739e76052969fa2ad5e3decc86d366a5"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_LA_WAS.json",
+      "sha256": "f9d5ecb2633ede8c04d8ef6a4f9fa187cd44a2d28206c72f7fe32fcf2b1d49bc"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_LV_SF.json",
+      "sha256": "453ee7c55c021458f9f70dc186c73c82e363676558fcc2a66e40eebc81b1c36c"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_NYG_PHI.json",
+      "sha256": "068da54f10eac30ecfe0fd276c1a22ad6464fca117c97852d31e305f09d36b76"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_NYJ_KC.json",
+      "sha256": "6f608af19afa9456171dbc8afaad4fdc0edfb9c165dbaa937303897a1ce465ba"
+    },
+    {
+      "path": "docs/research/model-snapshots-2026/week-09/2026_09_TB_CHI.json",
+      "sha256": "95390dd1eb6ad0015b5abdbbf825bb77c444567d39fd57f87c84346dc1b32432"
+    }
+  ],
+  "runs": [
+    "runs/w9-cutoff-20261108T130000Z.json",
+    "runs/w9-cutoff-20261108T163000Z.json",
+    "runs/w9-cutoff-20261108T195500Z.json",
+    "runs/w9-cutoff-20261108T235000Z.json",
+    "runs/w9-cutoff-20261109T234500Z.json",
+    "runs/w9-solo-2026_09_HOU_LAC.json"
+  ],
+  "failed_groups": [
+    {
+      "as_of": "2026-11-05T23:45:00Z",
+      "games": [
+        "2026_09_JAX_BAL"
+      ],
+      "error": "missing/ambiguous QB depth order: BAL",
+      "status": "not run; fail-closed"
+    },
+    {
+      "as_of": "2026-11-08T19:35:00Z",
+      "games": [
+        "2026_09_HOU_LAC",
+        "2026_09_LV_SF"
+      ],
+      "error": "snapshot kickoff differs from schedule: 2026_09_LV_SF (snapshot 21:05Z, schedule 16:25 ET)",
+      "status": "group not run; HOU_LAC rerun alone and valid"
+    }
+  ],
+  "espn": {
+    "model_version": "espn-weekly",
+    "scenario": "base",
+    "captured_utc": "2026-11-05T07:51:38+00:00",
+    "games_covered": 14,
+    "games_missing": [
+      "2026_09_LA_WAS"
+    ],
+    "check": "capture before every covered kickoff (grader fails otherwise)"
+  },
+  "grading": "backend/grade_nfl_opportunity_fantasy.py --season 2026 --week 9 --espn-model espn-weekly",
+  "grades": "grades/grades-w9-espn.json",
+  "seeds": "none (deterministic); bootstrap seed 20261130",
+  "source_status": "retrospective_or_unverified"
+}
