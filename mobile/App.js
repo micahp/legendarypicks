@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { HOME, configError, classifyNavigation, classifyUrl } from './navigation.cjs';
+import NativeHome from './NativeHome';
+import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
 
 import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
 
@@ -20,6 +21,9 @@ function Shell() {
   const ready = useRef(false);
   const [route, setRoute] = useState(HOME);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [showHome, setShowHome] = useState(true);
+  const [webStarted, setWebStarted] = useState(false);
+  const [homeRefresh, setHomeRefresh] = useState(0);
   const [backAvailable, setBackAvailable] = useState(false);
   const [uri, setUri] = useState(nativeHome());
   const [attempt, setAttempt] = useState(0);
@@ -29,6 +33,7 @@ function Shell() {
 
   const observeRoute = useCallback((url) => {
     if (classifyUrl(url) !== 'internal') return;
+    if (pathOf(url) === '/') setShowHome(true);
     if (url !== current.current) {
       canBack.current = true;
       setBackAvailable(true);
@@ -38,9 +43,17 @@ function Shell() {
   }, []);
 
   const navigate = useCallback((path) => {
+    if (path === '/') { setMoreOpen(false); setShowHome(true); return; }
     const target = destination(path);
     if (!target) return;
     setMoreOpen(false);
+    setShowHome(false);
+    if (!webStarted) {
+      ready.current = false;
+      setUri(target + (target.includes('?') ? '&' : '?') + 'lpNativeShell=1');
+      setWebStarted(true);
+      return;
+    }
     if (!error && ready.current && pathOf(current.current) === path && current.current.split(/[?#]/).length === 1) {
       web.current?.injectJavaScript('window.scrollTo(0,0);true;');
       return;
@@ -58,15 +71,16 @@ function Shell() {
         setAttempt(n => n + 1);
       }
     }
-  }, [error, uri]);
+  }, [error, uri, webStarted]);
 
   const back = useCallback(() => {
-    if (!web.current || !backAvailable) return false;
+    if (showHome) return false;
+    if (!web.current || !backAvailable) { setShowHome(true); return true; }
     setError(false);
     if (canBack.current) web.current.goBack();
     else web.current.injectJavaScript('history.back();true;');
     return true;
-  }, [backAvailable]);
+  }, [backAvailable, showHome]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -111,6 +125,7 @@ function Shell() {
   }, []);
 
   const retry = useCallback(() => {
+    if (showHome) { setHomeRefresh(x=>x+1); return; }
     if (error) {
       ready.current = false;
       setUri(classifyUrl(current.current) === 'internal' ? current.current : HOME);
@@ -122,19 +137,21 @@ function Shell() {
     } else {
       web.current?.reload();
     }
-  }, [error]);
+  }, [error, showHome]);
 
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" />
-      {backAvailable && !isRoot(route) && (
+      {!showHome && (
         <View style={styles.detailBar}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
             <Text style={styles.backLabel}>‹ Back</Text>
           </Pressable>
+          <Text style={styles.message}>Web tool</Text>
         </View>
       )}
-      <View style={styles.content}>
+      <View style={[styles.content,!showHome && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
+      {webStarted && <View style={[styles.content,showHome && {display:'none'}]}>
         <WebView
           key={attempt}
           ref={web}
@@ -201,10 +218,10 @@ function Shell() {
             </Pressable>
           </View>
         )}
-      </View>
+      </View>}
       <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map(tab => {
-          const selected = moreOpen ? tab.id === 'more' : tabForUrl(route) === tab.id;
+          const selected = moreOpen ? tab.id === 'more' : (showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
           return (
             <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
               accessibilityState={{ selected }}
@@ -249,14 +266,7 @@ function Shell() {
 }
 
 export default function App() {
-  return <SafeAreaProvider>{configError ? (
-    <SafeAreaView style={styles.root}>
-      <View style={styles.error}>
-        <Text style={styles.heading}>Mobile development origin required</Text>
-        <Text style={styles.message}>{configError}</Text>
-      </View>
-    </SafeAreaView>
-  ) : <Shell />}</SafeAreaProvider>;
+  return <SafeAreaProvider><Shell /></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
@@ -278,7 +288,7 @@ const styles = StyleSheet.create({
   tabIcon: { color: '#a1a1aa', fontSize: 24, lineHeight: 28, fontWeight: '600' },
   tabLabel: { color: '#a1a1aa', fontSize: 11, fontWeight: '600' },
   selected: { color: ACCENT },
-  detailBar: { minHeight: 40, alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: 12 },
+  detailBar: { minHeight: 40, flexDirection:'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
   backAction: { minHeight: 44, minWidth: 48, justifyContent: 'center', paddingHorizontal: 6 },
   backLabel: { color: ACCENT, fontSize: 16, fontWeight: '600' },
   modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },

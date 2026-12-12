@@ -25,7 +25,7 @@ Run the second block from the repository root after installing dependencies, ins
 
 On iPhone, scan the terminal QR code using the regular Camera app and open Expo Go. On Android, use Expo Go's QR scanner. Sign into the same Expo account in the CLI and on the phone. A remote server does not have to appear in the Expo Go project list; use the current session's launch link or QR code. Keep Metro running.
 
-No Mac, Xcode, EAS build or publishing step is needed for this physical-device preview. Before starting Expo, create `mobile/.env.local` with `EXPO_PUBLIC_LP_WEB_ORIGIN` set to the **current, verified HTTPS development frontend origin** (not Metro and not the raw backend). Expo Go now requires an explicit origin to prevent accidentally viewing production. Set `https://legendarypicks.xyz` only if deliberately previewing production. See the mobile guide for details.
+No Mac, Xcode, EAS build, publishing step or Next.js server is needed to launch native Home. It is rendered from `mobile/NativeHome.js` and reads JSON from the existing public `https://legendarypicks.xyz/api` by default. Optional `EXPO_PUBLIC_LP_API_BASE` overrides the API; optional `EXPO_PUBLIC_LP_WEB_ORIGIN` selects a frontend only for legacy web tools opened on demand. Native Home changes appear through Metro, not a web deployment.
 
 See [mobile/README.md](mobile/README.md) for LAN/tunnel commands, dependency checks, connection troubleshooting and internal builds.
 
@@ -61,7 +61,7 @@ The browser request path is database-backed. It must not scrape ESPN, load large
 
 | Location | Responsibility |
 | --- | --- |
-| `mobile/` | Expo iOS/Android app, native navigation and WebView of the existing site. |
+| `mobile/` | Expo iOS/Android app, native Home and navigation, direct API reads and legacy web tools. |
 | `pages/` | Next.js routes: scores, game detail, leagues, players, props, esports, and NFL tools. |
 | `components/` | Reusable UI, including score cards, game-detail tabs, league desks, props, and mock draft. |
 | `services/sports.ts` | Frontend client for the FastAPI contract. |

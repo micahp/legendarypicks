@@ -1,8 +1,6 @@
-# Legendary Picks mobile (Phase 0)
+# Legendary Picks mobile — native Home
 
-An Expo-managed iOS/Android **internal preview** of the existing deployed web app.
-Not the native consumer redesign in [MOBILE-ONBOARDING](../docs/specifications/MOBILE-ONBOARDING.md).
-The existing site owns all pages, API calls and content. The native shell owns primary navigation. The app opens a configured HTTPS Next.js frontend; it does not package a Next.js server or access FastAPI directly. A network connection is required. Expo Go requires an explicit frontend origin. Production builds without an override use https://legendarypicks.xyz/. Dev routes appear only when the configured frontend serves them.
+Home and navigation are React Native code in this directory. Native Home launches without a web frontend and reads the existing API directly. Other tabs and deeper tools are temporarily WebView-based and open only when selected. No personalized onboarding or native contest submission is implemented here.
 
 ## Run on a device
 
@@ -29,15 +27,9 @@ There is no committed mobile lockfile at the time of this documentation update;
 use npm install rather than npm ci for a fresh checkout. Do not alter root
 dependencies or restart the managed LP web/backend services.
 
-### Select the web environment (required for Expo Go)
+### Optional environment overrides
 
-Create `mobile/.env.local` (ignored by Git) with:
-
-```dotenv
-EXPO_PUBLIC_LP_WEB_ORIGIN=https://YOUR-CURRENT-DEV-FRONTEND-HOST
-```
-
-Replace the example with the actual authorized, phone-accessible HTTPS frontend origin. Verify it serves the current dev frontend and proxies `/api/*` to the intended dev backend. Do not use a historical temporary tunnel URL, an Expo Metro URL, or a raw backend address. Use `https://legendarypicks.xyz` only for a deliberate production-site preview. No credentials belong in this public variable. Reload the app after changing it; if Metro did not pick up the environment, restart only your own Expo session. Missing or invalid development configuration displays an error instead of opening production.
+No environment file is required. Native Home reads `https://legendarypicks.xyz/api` by default, using GET requests. To use a different authorized HTTPS API, set `EXPO_PUBLIC_LP_API_BASE` in `mobile/.env.local`. The optional `EXPO_PUBLIC_LP_WEB_ORIGIN` affects legacy web tools only (defaults to the public site). These are independent settings; neither is a secret. Expo's Metro tunnel is not an API or frontend tunnel.
 
 ### Start Metro
 
@@ -71,8 +63,7 @@ the chosen start command; reinstall dependencies only when needed.
   or guess a scheme/port from a successful HTTPS request. The remote server
   need not be listed under Development Servers or Projects.
 
-Once Metro and the phone are connected, native JS changes can use Fast Refresh.
-The WebView loads the configured frontend origin. Web/backend edits require that origin to serve the updated code; an Expo tunnel only exposes Metro, not the LP web/API stack.
+Once Metro and the phone are connected, edit `NativeHome.js` or `App.js` and reload/Fast Refresh. No Next.js deployment is needed for native changes. Only explicitly opened legacy web tools depend on a web frontend deployment.
 
 ### Troubleshooting
 
@@ -92,27 +83,11 @@ The WebView loads the configured frontend origin. Web/backend edits require that
 Optional local simulators: `npm run ios` (macOS/Xcode) or
 `npm run android` (configured Android emulator).
 
-## Native navigation (Phase 0)
+## Native Home and navigation
 
-Home, Scores, Explore (/leagues), News and More are native tabs. More contains
-Props, Predict, Esports and Brackets plus refresh. Profile and Fantasy are not
-placeholder tabs. The initial WebView URL requests the explicit native-shell
-mode. The shared Next.js document stores that choice in origin local storage
-before the page renders, so client navigation and full-page reloads keep the
-compact layout. Expo loads the configured frontend in its WebView, so frontend changes appear on the next WebView request after that origin serves the updated code. No
-production deployment is part of this mobile change. The shared layout keeps
-global player search and page-level tabs. Native tab navigation uses its named
-route links, with HTTPS navigation as fallback. One WebView shares cookies and
-storage; independent tab stacks and per-tab scroll restoration are not
-implemented. Detail routes show Back for WebView history. Game details map to
-Scores and athlete profiles to Explore regardless of their entry point.
+Native Home renders from `NativeHome.js`. `homeData.cjs` defines API requests and selection rules. It reads UFC upcoming fights and the pool when eligible, CFP manifest, featured player, news conversations and a bounded five-league local-day score preview. Each source can fail independently. Pull to refresh. No picks or lineup submissions are performed by the native screen.
 
-On device, check all native destinations, active tab after in-page links and
-system back, same-tab reselection, More dismissal, search, and that the web
-header is compacted without hiding nested page tabs. Check the actual
-deployed DOM, not just the checked-in Layout. Verify large text and keyboard
-interaction as well as Android back. The current implementation has not been
-run on a native device by the author.
+Home, Scores, Explore, News and More are native tabs. Except Home, the destinations currently open existing web tools on demand; the first request enables compact web layout. More includes Props, Predict, Esports, Brackets and refresh. These legacy tools are not yet native and their availability depends on the configured web site. Verify the physical device, actual API payloads, navigation and event-lock behavior before claiming completion.
 
 ## Internal builds
 

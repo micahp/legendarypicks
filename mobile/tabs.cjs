@@ -38,8 +38,11 @@ function isRoot(url) {
 
 // Only fixed, shipped destinations can be requested by native navigation.
 function destination(path) {
-  return [...TABS, ...MORE].some(item => item.path && item.path === path)
-    ? HOME.replace(/\/$/, '') + path : null;
+  const known = [...TABS, ...MORE].some(item => item.path && item.path === path);
+  const detail = typeof path === 'string' && (/^\/player\/[A-Za-z0-9_.%-]+$/.test(path) ||
+    /^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/.test(path) ||
+    /^\/leagues\/ufc\?tab=(predict|optimizer)$/.test(path));
+  return known || detail ? HOME.replace(/\/$/, '') + path : null;
 }
 
 // The first document request enables a persistent mode in the shared layout.

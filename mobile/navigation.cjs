@@ -3,7 +3,6 @@ const PRODUCTION_ORIGIN = 'https://legendarypicks.xyz';
 // Expo inlines EXPO_PUBLIC_* variables via direct property access. This value
 // is a public origin, not a credential. Never infer it from the Metro URL.
 const configured = process.env.EXPO_PUBLIC_LP_WEB_ORIGIN;
-const development = typeof __DEV__ !== 'undefined' && __DEV__;
 
 function resolveOrigin(value) {
   if (typeof value !== 'string') return null;
@@ -14,11 +13,9 @@ function resolveOrigin(value) {
 }
 
 const explicitOrigin = resolveOrigin(configured);
-const configError = configured !== undefined && !explicitOrigin
-  ? 'EXPO_PUBLIC_LP_WEB_ORIGIN must be an HTTPS origin without a path, credentials or port.'
-  : development && !explicitOrigin
-    ? 'Set EXPO_PUBLIC_LP_WEB_ORIGIN in mobile/.env.local to your current HTTPS development frontend origin. Reload Expo Go.'
-    : null;
+// Legacy web tools are optional. Invalid overrides fall back to the public site;
+// native startup never depends on this setting.
+const configError = configured && !explicitOrigin ? 'Invalid optional legacy web origin' : null;
 const ORIGIN = explicitOrigin || PRODUCTION_ORIGIN;
 const HOME = ORIGIN + '/';
 const TRUSTED_ORIGINS = Object.freeze(ORIGIN === PRODUCTION_ORIGIN || ORIGIN === 'https://www.legendarypicks.xyz'

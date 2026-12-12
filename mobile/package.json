@@ -10,7 +10,7 @@
     "start": "expo start",
     "ios": "expo start --ios",
     "android": "expo start --android",
-    "test": "node --test tests/navigation.test.cjs",
+    "test": "node --test tests/*.test.cjs",
     "check:deps": "expo install --check"
   },
   "dependencies": {

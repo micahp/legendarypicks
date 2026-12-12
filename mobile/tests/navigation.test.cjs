@@ -113,13 +113,18 @@ test('configured development origin owns startup, tabs, route reports and script
   assert.equal(result.status,0,result.stderr);
 });
 
-test('development without an origin reports a configuration error', () => {
+test('development without a legacy origin does not block startup', () => {
   const { spawnSync } = require('node:child_process');
   const env = {...process.env};
   delete env.EXPO_PUBLIC_LP_WEB_ORIGIN;
   const result = spawnSync(process.execPath, ['-e',
-    "global.__DEV__=true; const n=require('./navigation.cjs'); require('node:assert/strict').ok(n.configError);"], {
+    "global.__DEV__=true; const n=require('./navigation.cjs'); require('node:assert/strict').equal(n.configError,null);"], {
     cwd: require('node:path').join(__dirname,'..'), env, encoding:'utf8',
   });
   assert.equal(result.status,0,result.stderr);
+});
+
+test('native home links resolve to the intended existing tools',()=>{
+ for(const p of ['/leagues/ufc?tab=predict','/leagues/ufc?tab=optimizer','/player/123','/game/ufc/456']) assert.equal(destination(p),HOME.slice(0,-1)+p);
+ assert.equal(destination('//evil.example'),null);
 });
