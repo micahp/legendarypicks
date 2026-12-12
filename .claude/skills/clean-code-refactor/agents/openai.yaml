@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clean Code Refactor"
+  short_description: "Refactor code safely for clarity and maintainability"
+  default_prompt: "Use $clean-code-refactor to assess and safely refactor this code while preserving behavior."

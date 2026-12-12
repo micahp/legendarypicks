@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build League Data Pipelines"
+  short_description: "Build trustworthy, fast sports data backends"
+  default_prompt: "Use $build-league-data-pipelines to design and verify a fail-closed league data pipeline and its database-backed read path."
