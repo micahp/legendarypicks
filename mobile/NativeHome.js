@@ -23,7 +23,8 @@ export default function NativeHome({navigate,refreshToken=0}) {
     setBusy(true);setFailed({});setData({});
     const run=async(key,load)=>{
       try{const value=await load();if(active)setData(old=>({...old,[key]:value}));}
-      catch(e){if(active)setFailed(old=>({...old,[key]:String(e.message||e)}));}
+      // 404 means the feature is not deployed yet; show that, not a generic failure (same as the bracket screen).
+      catch(e){if(active)setFailed(old=>({...old,[key]:e.status===404?'not_available':String(e.message||e)}));}
     };
     const jobs=Object.entries(HOME_PATHS).filter(([k])=>k!=='pool').map(([key,path])=>run(key,async()=>{
       const value=await readJson(path,fetch,ctl.signal);
@@ -69,12 +70,12 @@ export default function NativeHome({navigate,refreshToken=0}) {
         </View>}
         <View style={s.card}>
           <Text style={s.kicker}>COLLEGE FOOTBALL</Text><Text style={s.cardTitle}>Bracket Challenge</Text>
-          <Text style={s.muted}>{bracket?'Explore the playoff field and compare brackets.':'Bracket publishes when the CFP field is released.'}</Text>
+          <Text style={s.muted}>{failed.bracket==='not_available'?'The bracket challenge is not available in the app yet.':bracket?'Explore the playoff field and compare brackets.':'Bracket publishes when the CFP field is released.'}</Text>
           <Action label={bracket||'Open bracket'} onPress={()=>navigate('/brackets')}/>
         </View>
       </ScrollView>
     </Section>}
-    {(failed.fights||failed.bracket)&&<Text style={s.warning}>Some participation data could not be loaded.</Text>}
+    {(failed.fights||(failed.bracket&&failed.bracket!=='not_available'))&&<Text style={s.warning}>Some participation data could not be loaded.</Text>}
     <Section title="Live & upcoming" link="All scores" onPress={()=>navigate('/scores')}>
       <Text style={s.muted}>NBA, NFL, college football, NHL and UFC preview</Text>
       {failed.games&&<Text style={s.warning}>{failed.games}</Text>}

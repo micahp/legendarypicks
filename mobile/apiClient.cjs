@@ -21,7 +21,11 @@ async function readJson(path, fetcher = fetch, parentSignal) {
   const timer = setTimeout(abort, 12000);
   try {
     const response = await fetcher(API_BASE + path, {method:'GET',headers:{Accept:'application/json'},signal:controller.signal});
-    if (!response.ok) throw new Error('HTTP ' + response.status);
+    if (!response.ok) {
+      const error = new Error('HTTP ' + response.status);
+      error.status = response.status;
+      throw error;
+    }
     if (response.headers?.get('x-lp-data-source') === 'unavailable') throw new Error('Source unavailable');
     return await response.json();
   } finally {
