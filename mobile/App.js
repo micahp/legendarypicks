@@ -6,6 +6,13 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import NativeHome from './NativeHome';
+import NativeNews from './NativeNews';
+import NativeScores from './NativeScores';
+import NativeScoreDetail from './NativeScoreDetail';
+import NativeProps from './NativeProps';
+import NativeUfc from './NativeUfc';
+import NativeBracket from './NativeBracket';
+import { ufcTabFor, isNativeBracket } from './nativeRoutes.cjs';
 import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
 
 import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
@@ -22,6 +29,19 @@ function Shell() {
   const [route, setRoute] = useState(HOME);
   const [moreOpen, setMoreOpen] = useState(false);
   const [showHome, setShowHome] = useState(true);
+  const [showNews, setShowNews] = useState(false);
+  const [newsStarted, setNewsStarted] = useState(false);
+  const [story, setStory] = useState(null);
+  const [showScores, setShowScores] = useState(false);
+  const [scoresStarted, setScoresStarted] = useState(false);
+  const [scoreDetail, setScoreDetail] = useState(null);
+  const [showProps, setShowProps] = useState(false);
+  const [propsStarted, setPropsStarted] = useState(false);
+  const [showUfc, setShowUfc] = useState(false);
+  const [ufcStarted, setUfcStarted] = useState(false);
+  const [ufcRoute, setUfcRoute] = useState({ tab: 'predict' });
+  const [showBracket, setShowBracket] = useState(false);
+  const [bracketStarted, setBracketStarted] = useState(false);
   const [webStarted, setWebStarted] = useState(false);
   const [homeRefresh, setHomeRefresh] = useState(0);
   const [backAvailable, setBackAvailable] = useState(false);
@@ -42,7 +62,66 @@ function Shell() {
     setRoute(url);
   }, []);
 
-  const navigate = useCallback((path) => {
+  const navigate = useCallback((path, selectedStory = null) => {
+    // UFC picks and optimizer are native. Other UFC tabs still use the web.
+    const ufc = ufcTabFor(path);
+    setShowUfc(!!ufc);
+    const bracket = isNativeBracket(path);
+    setShowBracket(bracket);
+    if (bracket) {
+      setShowNews(false);
+      setShowScores(false);
+      setShowProps(false);
+      setShowUfc(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setBracketStarted(true);
+      return;
+    }
+    if (ufc) {
+      setShowNews(false);
+      setShowScores(false);
+      setShowProps(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setUfcStarted(true);
+      setUfcRoute({ tab: ufc });
+      return;
+    }
+    // Game rows open the native score detail, not the website game page.
+    if (/^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/.test(path)) {
+      setShowNews(false);
+      setShowProps(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setShowScores(true);
+      setScoresStarted(true);
+      setScoreDetail({ path, game: null });
+      return;
+    }
+    setShowScores(path === '/scores');
+    setShowProps(path === '/props');
+    if (path === '/props') {
+      setShowNews(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setPropsStarted(true);
+      return;
+    }
+    if (path === '/scores') {
+      setShowNews(false);
+      setMoreOpen(false);
+      setScoresStarted(true);
+      setScoreDetail(null);
+      return;
+    }
+    setShowNews(path === '/news');
+    if (path === '/news') {
+      setMoreOpen(false);
+      setNewsStarted(true);
+      setStory(selectedStory);
+      return;
+    }
     if (path === '/') { setMoreOpen(false); setShowHome(true); return; }
     const target = destination(path);
     if (!target) return;
@@ -74,13 +153,38 @@ function Shell() {
   }, [error, uri, webStarted]);
 
   const back = useCallback(() => {
+    if (showScores) {
+      if (scoreDetail) setScoreDetail(null);
+      else setShowScores(false);
+      return true;
+    }
+    if (showProps) {
+      setShowProps(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showUfc) {
+      setShowUfc(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showBracket) {
+      setShowBracket(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showNews) {
+      if (story) setStory(null);
+      else setShowNews(false);
+      return true;
+    }
     if (showHome) return false;
     if (!web.current || !backAvailable) { setShowHome(true); return true; }
     setError(false);
     if (canBack.current) web.current.goBack();
     else web.current.injectJavaScript('history.back();true;');
     return true;
-  }, [backAvailable, showHome]);
+  }, [backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showUfc, showBracket]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -95,13 +199,55 @@ function Shell() {
   }, []);
 
   const shouldStart = useCallback((request) => {
+    if (request.isTopFrame !== false && pathOf(request.url) === '/scores') {
+      navigate('/scores');
+      return false;
+    }
+    if (request.isTopFrame !== false && pathOf(request.url) === '/news') {
+      navigate('/news');
+      return false;
+    }
+    if (request.isTopFrame !== false && pathOf(request.url) === '/props') {
+      navigate('/props');
+      return false;
+    }
+    const ufcTab = ufcTabFor(request.url);
+    if (request.isTopFrame !== false && ufcTab) {
+      navigate('/leagues/ufc?tab=' + ufcTab);
+      return false;
+    }
+    if (request.isTopFrame !== false && isNativeBracket(request.url)) {
+      navigate('/brackets');
+      return false;
+    }
     const decision = classifyNavigation(request);
     if (decision === 'external') openExternal(request.url);
     return decision === 'allow';
-  }, [openExternal]);
+  }, [navigate, openExternal]);
 
   const openWindow = useCallback(({ nativeEvent }) => {
     const target = nativeEvent.targetUrl;
+    if (pathOf(target) === '/scores') {
+      navigate('/scores');
+      return;
+    }
+    if (pathOf(target) === '/news') {
+      navigate('/news');
+      return;
+    }
+    if (pathOf(target) === '/props') {
+      navigate('/props');
+      return;
+    }
+    const ufcTab = ufcTabFor(target);
+    if (ufcTab) {
+      navigate('/leagues/ufc?tab=' + ufcTab);
+      return;
+    }
+    if (isNativeBracket(target)) {
+      navigate('/brackets');
+      return;
+    }
     const kind = classifyUrl(target);
     if (kind === 'external') openExternal(target);
     if (kind === 'internal') {
@@ -116,7 +262,7 @@ function Shell() {
         setUri(target);
       }
     }
-  }, [openExternal, uri]);
+  }, [navigate, openExternal, uri]);
 
   const fail = useCallback(() => {
     ready.current = false;
@@ -142,7 +288,12 @@ function Shell() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" />
-      {!showHome && (
+      {(showNews || showScores || showProps || showUfc || showBracket) && <View style={styles.detailBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
+          <Text style={styles.backLabel}>‹ Back</Text>
+        </Pressable>
+      </View>}
+      {!showHome && !showNews && !showScores && !showProps && !showUfc && !showBracket && (
         <View style={styles.detailBar}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
             <Text style={styles.backLabel}>‹ Back</Text>
@@ -150,8 +301,27 @@ function Shell() {
           <Text style={styles.message}>Web tool</Text>
         </View>
       )}
-      <View style={[styles.content,!showHome && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
-      {webStarted && <View style={[styles.content,showHome && {display:'none'}]}>
+      <View style={[styles.content,(!showHome || showNews || showScores || showProps || showUfc) && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
+      {newsStarted && <View style={[styles.content, !showNews && {display:'none'}]}>
+        <NativeNews story={story} onStory={setStory} openExternal={openExternal} />
+      </View>}
+      {propsStarted && <View style={[styles.content, !showProps && {display:'none'}]}>
+        <NativeProps />
+      </View>}
+      {ufcStarted && <View style={[styles.content, !showUfc && {display:'none'}]}>
+        <NativeUfc route={ufcRoute} />
+      </View>}
+      {bracketStarted && <View style={[styles.content, !showBracket && {display:'none'}]}>
+        <NativeBracket />
+      </View>}
+      {scoresStarted && <View style={[styles.content, !showScores && {display:'none'}]}>
+        <View style={[styles.content, scoreDetail && {display:'none'}]}>
+          <NativeScores active={showScores && !scoreDetail}
+            openGame={(path, game) => setScoreDetail({ path, game })} />
+        </View>
+        {showScores && scoreDetail && <NativeScoreDetail key={scoreDetail.path} {...scoreDetail} />}
+      </View>}
+      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showUfc || showBracket) && {display:'none'}]}>
         <WebView
           key={attempt}
           ref={web}
@@ -221,7 +391,7 @@ function Shell() {
       </View>}
       <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map(tab => {
-          const selected = moreOpen ? tab.id === 'more' : (showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
+          const selected = moreOpen ? tab.id === 'more' : (showScores ? tab.id === 'scores' : showNews ? tab.id === 'news' : showProps ? tab.id === 'props' : (showUfc || showBracket) ? tab.id === 'home' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
           return (
             <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
               accessibilityState={{ selected }}
