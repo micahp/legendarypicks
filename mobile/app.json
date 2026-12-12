@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Legendary Picks",
+    "slug": "legendary-picks",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "ios": {
+      "bundleIdentifier": "xyz.legendarypicks.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "xyz.legendarypicks.mobile"
+    },
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f0f11"
+    }
+  }
+}
