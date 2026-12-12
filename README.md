@@ -25,7 +25,7 @@ Run the second block from the repository root after installing dependencies, ins
 
 On iPhone, scan the terminal QR code using the regular Camera app and open Expo Go. On Android, use Expo Go's QR scanner. Sign into the same Expo account in the CLI and on the phone. A remote server does not have to appear in the Expo Go project list; use the current session's launch link or QR code. Keep Metro running.
 
-No Mac, Xcode, EAS build, publishing step, or local web/backend server is needed for this physical-device preview. The current shell loads the deployed `https://legendarypicks.xyz/` site; local changes to Next.js/FastAPI do not appear until the web origin the shell consumes serves those changes.
+No Mac, Xcode, EAS build or publishing step is needed for this physical-device preview. Before starting Expo, create `mobile/.env.local` with `EXPO_PUBLIC_LP_WEB_ORIGIN` set to the **current, verified HTTPS development frontend origin** (not Metro and not the raw backend). Expo Go now requires an explicit origin to prevent accidentally viewing production. Set `https://legendarypicks.xyz` only if deliberately previewing production. See the mobile guide for details.
 
 See [mobile/README.md](mobile/README.md) for LAN/tunnel commands, dependency checks, connection troubleshooting and internal builds.
 

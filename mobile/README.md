@@ -2,11 +2,7 @@
 
 An Expo-managed iOS/Android **internal preview** of the existing deployed web app.
 Not the native consumer redesign in [MOBILE-ONBOARDING](../docs/specifications/MOBILE-ONBOARDING.md).
-The existing site owns all pages, API calls and content. The native shell owns primary navigation. The app opens
-https://legendarypicks.xyz/ over HTTPS; it does not package a Next.js server or
-access the FastAPI service directly. A network connection is required. Existing
-site changes appear without rebuilding this shell. Unreleased dev routes are not
-automatically included.
+The existing site owns all pages, API calls and content. The native shell owns primary navigation. The app opens a configured HTTPS Next.js frontend; it does not package a Next.js server or access FastAPI directly. A network connection is required. Expo Go requires an explicit frontend origin. Production builds without an override use https://legendarypicks.xyz/. Dev routes appear only when the configured frontend serves them.
 
 ## Run on a device
 
@@ -32,6 +28,16 @@ check and tests are development checks, not a physical-device smoke test.
 There is no committed mobile lockfile at the time of this documentation update;
 use npm install rather than npm ci for a fresh checkout. Do not alter root
 dependencies or restart the managed LP web/backend services.
+
+### Select the web environment (required for Expo Go)
+
+Create `mobile/.env.local` (ignored by Git) with:
+
+```dotenv
+EXPO_PUBLIC_LP_WEB_ORIGIN=https://YOUR-CURRENT-DEV-FRONTEND-HOST
+```
+
+Replace the example with the actual authorized, phone-accessible HTTPS frontend origin. Verify it serves the current dev frontend and proxies `/api/*` to the intended dev backend. Do not use a historical temporary tunnel URL, an Expo Metro URL, or a raw backend address. Use `https://legendarypicks.xyz` only for a deliberate production-site preview. No credentials belong in this public variable. Reload the app after changing it; if Metro did not pick up the environment, restart only your own Expo session. Missing or invalid development configuration displays an error instead of opening production.
 
 ### Start Metro
 
@@ -66,9 +72,7 @@ the chosen start command; reinstall dependencies only when needed.
   need not be listed under Development Servers or Projects.
 
 Once Metro and the phone are connected, native JS changes can use Fast Refresh.
-The current WebView loads the deployed LP website, not your local Next.js server.
-Web/backend edits require the origin the app consumes to serve the updated
-code; an Expo tunnel only exposes Metro, not the LP web/API stack.
+The WebView loads the configured frontend origin. Web/backend edits require that origin to serve the updated code; an Expo tunnel only exposes Metro, not the LP web/API stack.
 
 ### Troubleshooting
 
@@ -95,8 +99,7 @@ Props, Predict, Esports and Brackets plus refresh. Profile and Fantasy are not
 placeholder tabs. The initial WebView URL requests the explicit native-shell
 mode. The shared Next.js document stores that choice in origin local storage
 before the page renders, so client navigation and full-page reloads keep the
-compact layout. Expo loads the deployed site in its WebView, so frontend
-changes appear on the next WebView request after that site is deployed. No
+compact layout. Expo loads the configured frontend in its WebView, so frontend changes appear on the next WebView request after that origin serves the updated code. No
 production deployment is part of this mobile change. The shared layout keeps
 global player search and page-level tabs. Native tab navigation uses its named
 route links, with HTTPS navigation as fallback. One WebView shares cookies and

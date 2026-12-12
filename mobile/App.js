@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
+import { HOME, configError, classifyNavigation, classifyUrl } from './navigation.cjs';
 
 import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
 
@@ -249,7 +249,14 @@ function Shell() {
 }
 
 export default function App() {
-  return <SafeAreaProvider><Shell /></SafeAreaProvider>;
+  return <SafeAreaProvider>{configError ? (
+    <SafeAreaView style={styles.root}>
+      <View style={styles.error}>
+        <Text style={styles.heading}>Mobile development origin required</Text>
+        <Text style={styles.message}>{configError}</Text>
+      </View>
+    </SafeAreaView>
+  ) : <Shell />}</SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({

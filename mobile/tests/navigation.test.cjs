@@ -1,12 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { HOME, classifyUrl, classifyNavigation } = require('../navigation.cjs');
+const { HOME, ORIGIN, classifyUrl, classifyNavigation, resolveOrigin } = require('../navigation.cjs');
 
 test('first-party routes stay in the wrapper', () => {
   for (const path of ['', 'scores', 'props', 'leagues', 'news', 'esports', 'predict', 'brackets', 'player/123?league=ufc#stats']) {
     assert.equal(classifyUrl(HOME + path), 'internal');
   }
-  assert.equal(classifyUrl('https://www.legendarypicks.xyz/'), 'internal');
+  assert.equal(classifyUrl('https://www.legendarypicks.xyz/'), ORIGIN === 'https://legendarypicks.xyz' || ORIGIN === 'https://www.legendarypicks.xyz' ? 'internal' : 'external');
 });
 
 test('external hosts and insecure or nonstandard first-party origins stay outside', () => {
@@ -71,4 +71,55 @@ test('native startup requests the explicit persistent shell mode', () => {
   assert.match(SHELL_SCRIPT, /pushState/);
   assert.doesNotMatch(SHELL_SCRIPT, /#__next|:scope|lp-native-shell-css/);
   assert.match(navigationScript('/scores'), /\.lp-global-navigation/);
+});
+
+
+test('preview origin validation rejects unsafe or ambiguous values', () => {
+  assert.equal(resolveOrigin('https://preview.example.com/'), 'https://preview.example.com');
+  for (const value of ['http://preview.example.com', 'https://preview.example.com:8443',
+    'https://preview.example.com/path', 'https://preview.example.com?x=1',
+    'https://user@preview.example.com', 'https://preview..example.com',
+    'https://preview.example.com#fragment', 'https://preview.example.com\n']) {
+    assert.equal(resolveOrigin(value), null);
+  }
+});
+
+test('configured development origin owns startup, tabs, route reports and scripts', () => {
+  const { spawnSync } = require('node:child_process');
+  const script = [
+    "global.__DEV__=true;",
+    "const assert=require('node:assert/strict');",
+    "const n=require('./navigation.cjs'); const t=require('./tabs.cjs');",
+    "assert.equal(n.HOME,'https://preview.example.com/');",
+    "assert.equal(n.configError,null);",
+    "assert.equal(n.classifyUrl('https://legendarypicks.xyz/'),'external');",
+    "assert.equal(n.classifyUrl(n.HOME+'scores'),'internal');",
+    "assert.equal(t.nativeHome(),n.HOME+'?lpNativeShell=1');",
+    "assert.equal(t.destination('/scores'),n.HOME+'scores');",
+    "assert.equal(t.tabForUrl(n.HOME+'scores'),'scores');",
+    "assert.equal(t.readRouteMessage({url:n.HOME,data:JSON.stringify({type:'lp-route',url:n.HOME+'scores'})}),n.HOME+'scores');",
+    "const vm=require('node:vm'); const messages=[]; const window={addEventListener(){},ReactNativeWebView:{postMessage:x=>messages.push(x)}};window.top=window;",
+    "const ctx={window,location:{origin:n.ORIGIN,href:n.HOME,assign:x=>{window.assigned=x}},document:{addEventListener(){},querySelector(){return null}},history:{pushState(){},replaceState(){}}};",
+    "vm.runInNewContext(t.SHELL_SCRIPT,ctx);assert.equal(messages.length,1);",
+    "vm.runInNewContext(t.navigationScript('/scores'),ctx);assert.equal(window.assigned,n.HOME+'scores');",
+    "ctx.location.origin='https://legendarypicks.xyz';vm.runInNewContext(t.SHELL_SCRIPT,ctx);assert.equal(messages.length,1);",
+    "delete window.assigned;vm.runInNewContext(t.navigationScript('/scores'),ctx);assert.equal(window.assigned,undefined);",
+  ].join('\n');
+  const result = spawnSync(process.execPath, ['-e', script], {
+    cwd: require('node:path').join(__dirname, '..'),
+    env: {...process.env, EXPO_PUBLIC_LP_WEB_ORIGIN:'https://preview.example.com'},
+    encoding:'utf8',
+  });
+  assert.equal(result.status,0,result.stderr);
+});
+
+test('development without an origin reports a configuration error', () => {
+  const { spawnSync } = require('node:child_process');
+  const env = {...process.env};
+  delete env.EXPO_PUBLIC_LP_WEB_ORIGIN;
+  const result = spawnSync(process.execPath, ['-e',
+    "global.__DEV__=true; const n=require('./navigation.cjs'); require('node:assert/strict').ok(n.configError);"], {
+    cwd: require('node:path').join(__dirname,'..'), env, encoding:'utf8',
+  });
+  assert.equal(result.status,0,result.stderr);
 });

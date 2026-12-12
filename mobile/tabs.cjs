@@ -1,4 +1,4 @@
-const { HOME, classifyUrl } = require('./navigation.cjs');
+const { HOME, TRUSTED_ORIGINS, classifyUrl } = require('./navigation.cjs');
 
 const TABS = [
   { id: 'home', label: 'Home', icon: '⌂', path: '/' },
@@ -46,7 +46,7 @@ function destination(path) {
 // Later reloads read localStorage, and client-side navigation keeps the mode.
 // This bridge only reports SPA route changes to the native tabs.
 const SHELL_SCRIPT = String.raw`(function () {
-  if (window.top !== window || !/^https:\/\/(www\.)?legendarypicks\.xyz$/i.test(location.origin)) return;
+  if (window.top !== window || ${JSON.stringify(TRUSTED_ORIGINS)}.indexOf(location.origin) === -1) return;
   function report() {
     try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({type:'lp-route',url:location.href})); } catch (_) {}
   }
@@ -79,7 +79,7 @@ function readRouteMessage(event) {
 function navigationScript(path) {
   const target = destination(path);
   if (!target) return null;
-  return '(function(){if(window.top!==window||!/^https:\\/\\/(www\\.)?legendarypicks\\.xyz$/i.test(location.origin))return;' +
+  return '(function(){if(window.top!==window||' + JSON.stringify(TRUSTED_ORIGINS) + '.indexOf(location.origin)===-1)return;' +
     'var path=' + JSON.stringify(path) + ';var a=document.querySelector(".lp-global-navigation a[href="+JSON.stringify(path)+"]");' +
     'if(a){a.click();}else{location.assign(' + JSON.stringify(target) + ');}})();true;';
 }
