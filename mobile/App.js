@@ -11,6 +11,7 @@ import NativeScores from './NativeScores';
 import NativeScoreDetail from './NativeScoreDetail';
 import NativeProps from './NativeProps';
 import NativePredict from './NativePredict';
+import NativeEsports from './NativeEsports';
 import NativeUfc from './NativeUfc';
 import NativeBracket from './NativeBracket';
 import { ufcTabFor, isNativeBracket } from './nativeRoutes.cjs';
@@ -40,6 +41,8 @@ function Shell() {
   const [propsStarted, setPropsStarted] = useState(false);
   const [showPredict, setShowPredict] = useState(false);
   const [predictStarted, setPredictStarted] = useState(false);
+  const [showEsports, setShowEsports] = useState(false);
+  const [esportsStarted, setEsportsStarted] = useState(false);
   const [showUfc, setShowUfc] = useState(false);
   const [ufcStarted, setUfcStarted] = useState(false);
   const [ufcRoute, setUfcRoute] = useState({ tab: 'predict' });
@@ -74,7 +77,7 @@ function Shell() {
     if (bracket) {
       setShowNews(false);
       setShowScores(false);
-      setShowProps(false); setShowPredict(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
       setShowUfc(false);
       setMoreOpen(false);
       setShowHome(false);
@@ -84,7 +87,7 @@ function Shell() {
     if (ufc) {
       setShowNews(false);
       setShowScores(false);
-      setShowProps(false); setShowPredict(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
       setMoreOpen(false);
       setShowHome(false);
       setUfcStarted(true);
@@ -94,7 +97,7 @@ function Shell() {
     // Game rows open the native score detail, not the website game page.
     if (/^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/.test(path)) {
       setShowNews(false);
-      setShowProps(false); setShowPredict(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
       setMoreOpen(false);
       setShowHome(false);
       setShowScores(true);
@@ -105,6 +108,14 @@ function Shell() {
     setShowScores(path === '/scores');
     setShowProps(path === '/props');
     setShowPredict(path === '/predict');
+    setShowEsports(path === '/esports');
+    if (path === '/esports') {
+      setShowNews(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setEsportsStarted(true);
+      return;
+    }
     if (path === '/predict') {
       setShowNews(false);
       setMoreOpen(false);
@@ -169,13 +180,18 @@ function Shell() {
       else setShowScores(false);
       return true;
     }
+    if (showEsports) {
+      setShowEsports(false);
+      setShowHome(true);
+      return true;
+    }
     if (showPredict) {
-      setShowPredict(false);
+      setShowPredict(false); setShowEsports(false);
       setShowHome(true);
       return true;
     }
     if (showProps) {
-      setShowProps(false); setShowPredict(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
       setShowHome(true);
       return true;
     }
@@ -200,7 +216,7 @@ function Shell() {
     if (canBack.current) web.current.goBack();
     else web.current.injectJavaScript('history.back();true;');
     return true;
-  }, [backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showPredict, showUfc, showBracket]);
+  }, [backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showPredict, showEsports, showUfc, showBracket]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -304,12 +320,12 @@ function Shell() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" />
-      {(showNews || showScores || showProps || showPredict || showUfc || showBracket) && <View style={styles.detailBar}>
+      {(showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && <View style={styles.detailBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
           <Text style={styles.backLabel}>‹ Back</Text>
         </Pressable>
       </View>}
-      {!showHome && !showNews && !showScores && !showProps && !showPredict && !showUfc && !showBracket && (
+      {!showHome && !showNews && !showScores && !showProps && !showPredict && !showEsports && !showUfc && !showBracket && (
         <View style={styles.detailBar}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
             <Text style={styles.backLabel}>‹ Back</Text>
@@ -317,7 +333,7 @@ function Shell() {
           <Text style={styles.message}>Web tool</Text>
         </View>
       )}
-      <View style={[styles.content,(!showHome || showNews || showScores || showProps || showPredict || showUfc) && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
+      <View style={[styles.content,(!showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc) && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
       {newsStarted && <View style={[styles.content, !showNews && {display:'none'}]}>
         <NativeNews story={story} onStory={setStory} openExternal={openExternal} />
       </View>}
@@ -326,6 +342,9 @@ function Shell() {
       </View>}
       {predictStarted && <View style={[styles.content, !showPredict && {display:'none'}]}>
         <NativePredict navigate={navigate} />
+      </View>}
+      {esportsStarted && <View style={[styles.content, !showEsports && {display:'none'}]}>
+        <NativeEsports navigate={navigate} />
       </View>}
       {ufcStarted && <View style={[styles.content, !showUfc && {display:'none'}]}>
         <NativeUfc route={ufcRoute} />
@@ -340,7 +359,7 @@ function Shell() {
         </View>
         {showScores && scoreDetail && <NativeScoreDetail key={scoreDetail.path} {...scoreDetail} />}
       </View>}
-      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showPredict || showUfc || showBracket) && {display:'none'}]}>
+      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && {display:'none'}]}>
         <WebView
           key={attempt}
           ref={web}
@@ -410,7 +429,7 @@ function Shell() {
       </View>}
       <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map(tab => {
-          const selected = moreOpen ? tab.id === 'more' : (showScores ? tab.id === 'scores' : showNews ? tab.id === 'news' : showProps ? tab.id === 'props' : showPredict ? tab.id === 'more' : (showUfc || showBracket) ? tab.id === 'home' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
+          const selected = moreOpen ? tab.id === 'more' : (showScores ? tab.id === 'scores' : showNews ? tab.id === 'news' : showProps ? tab.id === 'props' : showEsports ? tab.id === 'more' : showPredict ? tab.id === 'more' : (showUfc || showBracket) ? tab.id === 'home' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
           return (
             <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
               accessibilityState={{ selected }}
