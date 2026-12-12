@@ -30,14 +30,17 @@ Do not alter root dependencies. Existing LP dev servers must remain untouched.
 
 Home, Scores, Explore (/leagues), News and More are native tabs. More contains
 Props, Predict, Esports and Brackets plus refresh. Profile and Fantasy are not
-placeholder tabs. The WebView compacts only the recognized LP global header,
-retains global player search and page-level tabs, and observes first-party SPA
-route changes. Unknown header markup retains the web navigation. Native tab
-navigation uses existing header links where available, with HTTPS navigation
-as fallback. One WebView shares cookies and storage; independent tab stacks and
-per-tab scroll restoration are not implemented. Detail routes show Back when
-the WebView reports history. Game details map to Scores and athlete profiles
-to Explore regardless of their entry point.
+placeholder tabs. The initial WebView URL requests the explicit native-shell
+mode. The shared Next.js document stores that choice in origin local storage
+before the page renders, so client navigation and full-page reloads keep the
+compact layout. Expo loads the deployed site in its WebView, so frontend
+changes appear on the next WebView request after that site is deployed. No
+production deployment is part of this mobile change. The shared layout keeps
+global player search and page-level tabs. Native tab navigation uses its named
+route links, with HTTPS navigation as fallback. One WebView shares cookies and
+storage; independent tab stacks and per-tab scroll restoration are not
+implemented. Detail routes show Back for WebView history. Game details map to
+Scores and athlete profiles to Explore regardless of their entry point.
 
 On device, check all native destinations, active tab after in-page links and
 system back, same-tab reselection, More dismissal, search, and that the web

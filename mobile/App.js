@@ -7,7 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
 
-import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
+import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
 
 const BG = '#0f0f11';
 const FG = '#e5e5e5';
@@ -21,7 +21,7 @@ function Shell() {
   const [route, setRoute] = useState(HOME);
   const [moreOpen, setMoreOpen] = useState(false);
   const [backAvailable, setBackAvailable] = useState(false);
-  const [uri, setUri] = useState(HOME);
+  const [uri, setUri] = useState(nativeHome());
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -29,6 +29,10 @@ function Shell() {
 
   const observeRoute = useCallback((url) => {
     if (classifyUrl(url) !== 'internal') return;
+    if (url !== current.current) {
+      canBack.current = true;
+      setBackAvailable(true);
+    }
     current.current = url;
     setRoute(url);
   }, []);
@@ -57,11 +61,12 @@ function Shell() {
   }, [error, uri]);
 
   const back = useCallback(() => {
-    if (!canBack.current || !web.current) return false;
+    if (!web.current || !backAvailable) return false;
     setError(false);
-    web.current.goBack();
+    if (canBack.current) web.current.goBack();
+    else web.current.injectJavaScript('history.back();true;');
     return true;
-  }, []);
+  }, [backAvailable]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;

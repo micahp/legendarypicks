@@ -30,7 +30,7 @@ test('external media subframes can load without opening a browser', () => {
   assert.equal(classifyNavigation({ url: 'https://example.com/' }), 'external');
 });
 
-const { TABS, MORE, pathOf, tabForUrl, isRoot, destination, readRouteMessage, navigationScript, SHELL_SCRIPT } = require('../tabs.cjs');
+const { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, readRouteMessage, navigationScript, SHELL_SCRIPT } = require('../tabs.cjs');
 test('all existing global web destinations are reachable from tabs or More', () => {
   assert.deepEqual([...TABS, ...MORE].map(t => t.path).filter(Boolean).sort(), ['/', '/brackets','/esports','/leagues','/news','/predict','/props','/scores']);
   for (const tab of TABS.filter(t => t.path)) assert.equal(tabForUrl(destination(tab.path)), tab.id);
@@ -64,4 +64,11 @@ test('injected scripts parse and reject arbitrary native destinations', () => {
     assert.doesNotThrow(() => new (require('node:vm').Script)(navigationScript(item.path)));
   }
   assert.equal(navigationScript('/bad'), null);
+});
+
+test('native startup requests the explicit persistent shell mode', () => {
+  assert.equal(nativeHome(), HOME + '?lpNativeShell=1');
+  assert.match(SHELL_SCRIPT, /pushState/);
+  assert.doesNotMatch(SHELL_SCRIPT, /#__next|:scope|lp-native-shell-css/);
+  assert.match(navigationScript('/scores'), /\.lp-global-navigation/);
 });
