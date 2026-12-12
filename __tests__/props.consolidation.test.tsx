@@ -50,3 +50,22 @@ it('filters market counts and player offers by game, preserves the player view, 
   await waitFor(() => expect(screen.getByRole('button', { name: /All games/ }).getAttribute('aria-pressed')).toBe('true'))
   await screen.findByRole('link', { name: 'First Player' })
 })
+
+
+it('fails closed if a backend returns another game instead of applying the selected fixture filter', async () => {
+  const goodFetch = global.fetch
+  global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost')
+    if (url.pathname === '/api/props' && url.searchParams.get('game_id') === '2') {
+      return json(Number(url.searchParams.get('offset')) > 0 ? [] : [offers[0]])
+    }
+    return goodFetch(input, init)
+  }) as any
+  render(<PropsPage />)
+  await screen.findByRole('link', { name: 'First Player' })
+  fireEvent.click(screen.getByRole('button', { name: /HOU @ DAL/ }))
+  await screen.findByText('The prop board could not be loaded. Try again in a moment.')
+  expect(screen.queryByRole('link', { name: 'First Player' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Second Player' })).toBeNull()
+  expect(screen.getByRole('button', { name: /HOU @ DAL/ }).getAttribute('aria-pressed')).toBe('true')
+})

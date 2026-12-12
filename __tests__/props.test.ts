@@ -157,7 +157,7 @@ describe('Props slate grouping', () => {
           start_time: '2026-08-27T00:30:00Z',
           league: 'lcup',
           prop_count: 8,
-          players: [],
+          players: [], markets: [],
         }]
       return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) })
     }) as any

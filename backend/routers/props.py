@@ -185,7 +185,7 @@ def _prop_fixture_ids(con, game_id):
     if selected and str(selected["league"]).lower() == "nba":
         return [row["id"] for row in con.execute(
             "SELECT id FROM prop_games WHERE LOWER(league)='nba' AND date=? "
-            "AND LOWER(home)=LOWER(?) AND LOWER(away)=LOWER(?)",
+            "AND LOWER(TRIM(home))=LOWER(TRIM(?)) AND LOWER(TRIM(away))=LOWER(TRIM(?))",
             (selected["date"], selected["home"], selected["away"]),
         ).fetchall()]
     return [game_id]
