@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import Head from 'next/head'
 import MarketSlateBoard from '../components/Props/MarketSlateBoard'
 import MatchForm from '../components/Props/MatchForm'
@@ -20,6 +20,8 @@ interface SlateGame {
   game_id: number; home: string; away: string; date: string; start_time?: string | null; league: string
   home_rank?: number | null; away_rank?: number | null
   prop_count: number
+  game_ids?: number[]
+  markets?: { market: string; count: number }[]
   players: { id: number; name: string; team: string; props: { market: string; line: number; side: string; source: string }[] }[]
 }
 
@@ -33,11 +35,10 @@ interface PerfRow {
   hit_rate_weighted: number; trend: string
 }
 
-type Tab = 'slate' | 'props' | 'performance' | 'matchups' | 'model'
+type Tab = 'props' | 'performance' | 'matchups' | 'model'
 type LeagueFilter = string
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'slate', label: 'Slate' },
   { key: 'props', label: 'Props' },
   { key: 'performance', label: 'Performance' },
   { key: 'matchups', label: 'Matchups' },
@@ -215,260 +216,159 @@ function Select({ value, onChange, options }: { value: string; onChange: (v: str
   )
 }
 
-// ── Tab: Slate (games) ───────────────────────────────────
-function SlateTab({ league, leagueOrder, filterLabel, onViewAll }: {
-  league: LeagueFilter
-  leagueOrder: string[]
-  filterLabel?: string
-  onViewAll: () => void
-}) {
-  const [slate, setSlate] = useState<SlateGame[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [expandedGame, setExpandedGame] = useState<number | null>(null)
-  // A game's props load only when it's opened — the summary list carries no props, so the tab paints
-  // instantly instead of pulling every game's book (the fully-nested slate is ~1.4MB / 15k props).
-  const [gameProps, setGameProps] = useState<Record<number, { loading: boolean; players: SlateGame['players'] }>>({})
-  // Same mechanism as GameProps.tsx's Props tab: one open chart at a time, keyed by
-  // player+market+side so re-clicking the same prop closes it instead of re-fetching.
+// Game-first browsing is an alternate presentation of the selected fixture,
+// not a second destination. Fetch only that game's player offers when requested.
+function GamePlayerProps({ game }: { game: SlateGame }) {
+  const [players, setPlayers] = useState<SlateGame['players'] | null>(null)
+  const [error, setError] = useState(false)
   const [openPropKey, setOpenPropKey] = useState<string | null>(null)
   const [propChart, setPropChart] = useState<PropHistory | null>(null)
   const [propChartLoading, setPropChartLoading] = useState(false)
-
-  const openPropChart = async (gameLeague: string, gameDate: string,
-    playerId: number, market: string, line: number, side: string) => {
-    const key = `${playerId}-${market}-${line}-${side}`
-    if (openPropKey === key) { setOpenPropKey(null); setPropChart(null); setPropChartLoading(false); return }
-    setOpenPropKey(key); setPropChart(null); setPropChartLoading(true)
-    try {
-      const params = new URLSearchParams({ player_id: String(playerId), market, line: String(line), side, league: gameLeague })
-      const season = gameLeague === 'nba' ? nbaSeasonEndYear(gameDate) : null
-      if (season !== null) params.set('season', String(season))
-      const r = await fetch(`/api/props/history?${params}`)
-      const d = await r.json()
-      setPropChart(d.games?.length ? d : null)
-    } catch {
-      setPropChart(null)
-    } finally {
-      setPropChartLoading(false)
-    }
-  }
-
-  const openGame = (gid: number) => {
-    const opening = expandedGame !== gid
-    setExpandedGame(opening ? gid : null)
-    setOpenPropKey(null); setPropChart(null); setPropChartLoading(false)
-    if (!opening || gid in gameProps) return
-    setGameProps(prev => ({ ...prev, [gid]: { loading: true, players: [] } }))
-    fetch(`/api/props/slate?game_id=${gid}`)
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((games: SlateGame[]) => {
-        const players = Array.isArray(games) && games[0] ? games[0].players : []
-        setGameProps(cur => ({ ...cur, [gid]: { loading: false, players } }))
-      })
-      .catch(() => setGameProps(cur => ({ ...cur, [gid]: { loading: false, players: [] } })))
-  }
+  const chartRequest = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams()
-    params.set('summary', '1')
-    addLeagueFilter(params, league)
-
-    setLoading(true)
-    setError(null)
-    setExpandedGame(null)
-    setGameProps({})
+    const params = new URLSearchParams({ game_id: String(game.game_id), date: game.date, league: game.league })
     fetch(`/api/props/slate?${params}`, { signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error(`Slate request failed (${response.status})`)
-        return response.json()
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+      .then((games: SlateGame[]) => {
+        if (controller.signal.aborted) return
+        if (!Array.isArray(games)) throw new Error('Invalid game props response')
+        const selected = games.find(item => item.game_id === game.game_id)
+        if (games.length && !selected) throw new Error('Unexpected fixture')
+        setPlayers(selected?.players ?? [])
       })
-      .then(data => {
-        if (!Array.isArray(data)) throw new Error('Slate response was not a list')
-        setSlate(data)
-        setLoading(false)
-      })
-      .catch(err => {
-        if (err.name === 'AbortError') return
-        setSlate([])
-        setError('The game slate could not be loaded. Try again in a moment.')
-        setLoading(false)
-      })
+      .catch(() => { if (!controller.signal.aborted) setError(true) })
+    return () => { controller.abort(); chartRequest.current?.abort() }
+  }, [game.game_id, game.date, game.league])
 
-    return () => controller.abort()
-  }, [league])
-
-  // Group by the same browser-local day shown next to each game time. The API's
-  // `date` is a UTC calendar date, so it would put an evening local game under
-  // the following day.
-  const groupDateForGame = (game: SlateGame) => {
-    if (!game.start_time) return game.date
-    const startTime = new Date(game.start_time)
-    if (Number.isNaN(startTime.getTime())) return game.date
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(startTime)
-    const year = parts.find(part => part.type === 'year')?.value
-    const month = parts.find(part => part.type === 'month')?.value
-    const day = parts.find(part => part.type === 'day')?.value
-    return year && month && day ? `${year}-${month}-${day}` : game.date
+  const openPropChart = async (playerId: number, market: string, line: number, side: string) => {
+    const key = `${playerId}-${market}-${line}-${side}`
+    chartRequest.current?.abort()
+    setPropChart(null)
+    if (openPropKey === key) { setOpenPropKey(null); setPropChartLoading(false); return }
+    const controller = new AbortController()
+    chartRequest.current = controller
+    setOpenPropKey(key)
+    setPropChartLoading(true)
+    try {
+      const params = new URLSearchParams({ player_id: String(playerId), market, line: String(line), side, league: game.league })
+      const season = game.league === 'nba' ? nbaSeasonEndYear(game.date) : null
+      if (season !== null) params.set('season', String(season))
+      const response = await fetch(`/api/props/history?${params}`, { signal: controller.signal })
+      if (!response.ok) throw new Error(String(response.status))
+      const data = await response.json()
+      if (!controller.signal.aborted) setPropChart(data.games?.length ? data : null)
+    } catch {
+      if (!controller.signal.aborted) setPropChart(null)
+    } finally {
+      if (!controller.signal.aborted) setPropChartLoading(false)
+    }
   }
 
-  // Day above league, with each label rendered once rather than repeated on
-  // every game card.
-  const leagueRank = (leagueKey: string) => {
-    const rank = leagueOrder.indexOf(leagueKey)
-    return rank === -1 ? leagueOrder.length : rank
-  }
-  const dateGroups = new Map<string, Map<string, SlateGame[]>>()
-  for (const game of slate) {
-    const gameDate = groupDateForGame(game)
-    const leagueKey = String(game.league || '').toLowerCase()
-    const byLeague = dateGroups.get(gameDate) || new Map<string, SlateGame[]>()
-    byLeague.set(leagueKey, [...(byLeague.get(leagueKey) || []), game])
-    dateGroups.set(gameDate, byLeague)
-  }
-  const groups = Array.from(dateGroups, ([gameDate, byLeague]) => ({
-    gameDate,
-    leagueGroups: Array.from(byLeague, ([leagueKey, games]) => ({ leagueKey, games }))
-      .sort((a, b) => leagueRank(a.leagueKey) - leagueRank(b.leagueKey) || a.leagueKey.localeCompare(b.leagueKey)),
-  })).sort((a, b) => a.gameDate.localeCompare(b.gameDate))
-
-  const formatDate = (gameDate: string) =>
-    new Date(gameDate + 'T12:00:00').toLocaleDateString(undefined, {
-      weekday: 'short', month: 'short', day: 'numeric',
-    })
-
+  if (error) return <p role="alert" className="py-4 text-sm text-red-300">The game props could not be loaded.</p>
+  if (players === null) return <Skeleton lines={5} />
+  if (!players.length) return <p className="py-4 text-sm text-zinc-500">No props for this game yet.</p>
   return (
-    <div className="space-y-5" aria-label="Upcoming game slate">
-      {error && (
-        <div className="rounded-lg border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-200">
-          {error}
-        </div>
-      )}
-      {loading ? <Skeleton lines={5} /> : groups.length === 0 ? (
-        <div className="py-16 text-center text-sm text-zinc-500">
-          <p>No upcoming games with props. Check back closer to game time.</p>
-          {filterLabel && (
-            <button
-              type="button"
-              onClick={onViewAll}
-              className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
-            >
-              View All Leagues
-            </button>
-          )}
-        </div>
-      ) : (
-        groups.map(({ gameDate, leagueGroups }) => (
-          <section key={gameDate} data-slate-date={gameDate} className="space-y-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="shrink-0 text-lg font-semibold text-zinc-100">
-                {formatDate(gameDate)}
-              </h2>
+    <section aria-label="Game props by player" className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      {players.map(player => {
+        const hasOpenProp = !!player.id && !!openPropKey?.startsWith(`${player.id}-`)
+        const chartContent = hasOpenProp ? (
+          propChartLoading ? <div className="h-24 animate-pulse rounded-lg bg-zinc-800/60" />
+            : propChart ? <PropChart data={propChart} />
+            : game.league === 'ligamx' || game.league === 'lcup'
+              ? <MatchForm playerId={player.id} player={player.name} />
+              : <div data-history-empty className="text-xs text-zinc-500">No history yet.</div>
+        ) : null
+        return (
+          <div key={player.id || `${player.team}-${player.name}`} data-slate-player={player.name} data-slate-player-id={player.id || undefined}>
+            <div className="mb-1.5 flex flex-wrap items-baseline gap-x-1.5 text-xs">
+              {player.id ? <a href={`/player/${player.id}`} className="font-bold text-zinc-300 hover:text-emerald-400">{player.name}</a>
+                : <span className="font-bold text-zinc-300">{player.name}</span>}
+              <span className="text-zinc-600">{player.team}</span>
             </div>
+            <SlatePlayerOffers playerId={player.id} playerName={player.name} props={player.props}
+              expandedKey={hasOpenProp ? openPropKey : null} expandedContent={chartContent}
+              onOpen={prop => openPropChart(player.id, prop.market, prop.line, prop.side)} />
+          </div>
+        )
+      })}
+    </section>
+  )
+}
 
-            {leagueGroups.map(({ leagueKey, games }) => {
-              const propCount = games.reduce((total, game) => total + game.prop_count, 0)
-              return (
-                <section key={leagueKey} data-slate-league={leagueKey} className="space-y-2 rounded-2xl bg-zinc-900 px-5 pt-4 pb-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h3 className="text-base font-semibold text-zinc-200">
-                      {leagueNavigationLabel(leagueKey)}
-                    </h3>
-                    <span className="truncate text-xs tabular-nums text-zinc-600">
-                      {games.length} game{games.length === 1 ? '' : 's'} · {propCount} props
-                    </span>
-                  </div>
-                  <div className="mt-1 grid grid-cols-1 gap-x-10 md:grid-cols-2 md:[&>*:nth-child(2)]:border-t-0">
-                    {games.map(game => {
-                      const expanded = expandedGame === game.game_id
-                      return (
-                        <article key={game.game_id} data-slate-game data-slate-game-id={game.game_id} className="-mx-5 min-w-0 border-t border-zinc-800 first:border-t-0 md:mx-0">
-                          <button
-                            type="button"
-                            onClick={() => openGame(game.game_id)}
-                            aria-expanded={expanded}
-                            className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-lg px-5 py-3 text-left transition-colors hover:bg-zinc-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/70 md:px-3"
-                          >
-                            <span className="min-w-0">
-                              <span className="block break-words text-sm font-semibold">
-                                {rankedTeamName(game.away, game.away_rank)} @ {rankedTeamName(game.home, game.home_rank)}
-                              </span>
-                              <span className="mt-0.5 block text-xs tabular-nums text-zinc-500">
-                                {game.start_time
-                                  ? `${new Date(game.start_time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · `
-                                  : ''}
-                                {game.prop_count} props
-                              </span>
-                            </span>
-                            <span aria-hidden="true" className="shrink-0 text-lg text-zinc-500">{expanded ? '▾' : '▸'}</span>
-                          </button>
+// One date-scoped summary drives the game rail AND market counts. Keeping the
+// rail outside the market board lets readers change games while a market loads.
+function ConsolidatedProps({ league, date, filterLabel, onViewAll }: {
+  league: LeagueFilter
+  date: string
+  filterLabel?: string
+  onViewAll: () => void
+}) {
+  const [games, setGames] = useState<SlateGame[] | null>(null)
+  const [error, setError] = useState(false)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [byPlayer, setByPlayer] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    const params = new URLSearchParams({ date, summary: '1' })
+    addLeagueFilter(params, league)
+    fetch(`/api/props/slate?${params}`, { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+      .then(data => {
+        if (controller.signal.aborted) return
+        if (!Array.isArray(data)) throw new Error('Invalid slate response')
+        setGames(data)
+      })
+      .catch(() => { if (!controller.signal.aborted) setError(true) })
+    return () => controller.abort()
+  }, [date, league])
+  const selected = games?.find(game => game.game_id === selectedId)
+  const marketGames = useMemo(() => selected ? [selected] : games ?? [], [selected, games])
+  const allowedGameIds = useMemo(() => selected ? selected.game_ids ?? [selected.game_id] : undefined, [selected])
 
-                          {expanded && (() => {
-                            const gp = gameProps[game.game_id]
-                            if (!gp || gp.loading) {
-                              return <div data-slate-props className="border-t border-zinc-800 px-5 py-3 md:px-3"><Skeleton lines={3} /></div>
-                            }
-                            if (!gp.players.length) {
-                              return <div data-slate-props className="border-t border-zinc-800 px-5 py-3 text-xs text-zinc-500 md:px-3">No props for this game yet.</div>
-                            }
-                            return (
-                              <div data-slate-props className="lp-scroll max-h-96 space-y-4 overflow-y-auto border-t border-zinc-800 px-5 py-3 md:px-3">
-                                {gp.players.map(player => {
-                                  const hasOpenProp = !!player.id && !!openPropKey?.startsWith(`${player.id}-`)
-                                  const chartContent = hasOpenProp ? (
-                                    propChartLoading ? (
-                                      <div className="h-24 animate-pulse rounded-lg bg-zinc-800/60" />
-                                    ) : propChart ? (
-                                      <PropChart data={propChart} />
-                                    ) : game.league === 'ligamx' || game.league === 'lcup' ? (
-                                      <MatchForm playerId={player.id} player={player.name} />
-                                    ) : (
-                                      <div data-history-empty className="text-xs text-zinc-500">No history yet.</div>
-                                    )
-                                  ) : null
-                                  return (
-                                    <div
-                                      key={`${player.team}-${player.name}`}
-                                      data-slate-player={player.name}
-                                      data-slate-player-id={player.id || undefined}
-                                    >
-                                      <div className="mb-1.5 flex flex-wrap items-baseline gap-x-1.5 text-xs">
-                                        {player.id ? (
-                                          <a href={`/player/${player.id}`} className="font-bold text-zinc-300 hover:text-emerald-400">{player.name}</a>
-                                        ) : (
-                                          <span className="font-bold text-zinc-300">{player.name}</span>
-                                        )}
-                                        <span className="text-zinc-600">{player.team}</span>
-                                      </div>
-                                      <SlatePlayerOffers
-                                        playerId={player.id}
-                                        playerName={player.name}
-                                        props={player.props}
-                                        expandedKey={hasOpenProp ? openPropKey : null}
-                                        expandedContent={chartContent}
-                                        onOpen={prop => openPropChart(
-                                          game.league, game.date, player.id, prop.market, prop.line, prop.side,
-                                        )}
-                                      />
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                            )
-                          })()}
-                        </article>
-                      )
-                    })}
-                  </div>
-                </section>
-              )
-            })}
-          </section>
-        ))
+  if (error) return <p role="alert" className="py-4 text-sm text-red-300">The game slate could not be loaded. Try again in a moment.</p>
+  if (!games) return <Skeleton lines={5} />
+  const chooseGame = (id: number | null) => { setSelectedId(id); setByPlayer(false) }
+  const tileClass = (active: boolean) => `shrink-0 min-w-[9rem] rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${active ? 'border-emerald-500/60 bg-emerald-950/70 text-emerald-300' : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700'}`
+  return (
+    <div className="min-w-0 space-y-4">
+      {games.length > 0 && (
+        <section className="min-w-0 space-y-2" aria-label="Game slate">
+          <h2 className="text-sm font-semibold text-zinc-200">Games</h2>
+          <HorizontalScrollRail className="min-w-0" label="Game filters"
+            previousLabel="Scroll games left" nextLabel="Scroll games right"
+            railClassName="flex gap-2 pb-1 overscroll-x-contain">
+            <button type="button" aria-pressed={!selected} onClick={() => chooseGame(null)} className={tileClass(!selected)}>
+              <span className="block text-sm font-semibold">All games</span>
+              <span className="block text-xs text-zinc-500">{games.length} games · {games.reduce((sum, game) => sum + (game.prop_count || 0), 0)} props</span>
+            </button>
+            {games.filter(game => Number.isInteger(game.game_id)).map(game => (
+              <button key={game.game_id} type="button" data-slate-game data-slate-game-id={game.game_id}
+                aria-pressed={selected?.game_id === game.game_id}
+                onClick={() => chooseGame(game.game_id)} className={tileClass(selected?.game_id === game.game_id)}>
+                <span className="block text-[10px] uppercase text-zinc-500">{leagueNavigationLabel(game.league)}</span>
+                <span className="block text-sm font-semibold whitespace-normal">{rankedTeamName(game.away, game.away_rank)} @ {rankedTeamName(game.home, game.home_rank)}</span>
+                <span className="block text-xs text-zinc-500">
+                  {game.start_time && !Number.isNaN(new Date(game.start_time).getTime()) ? `${new Date(game.start_time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ` : ''}
+                  {game.prop_count} props
+                </span>
+              </button>
+            ))}
+          </HorizontalScrollRail>
+        </section>
       )}
+      {selected && (
+        <div className="flex flex-wrap gap-2" aria-label="Game prop presentation">
+          <button type="button" aria-pressed={!byPlayer} onClick={() => setByPlayer(false)} className={`rounded-md px-3 py-2 text-xs ${!byPlayer ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-900 text-zinc-400'}`}>By market</button>
+          <button type="button" aria-pressed={byPlayer} onClick={() => setByPlayer(true)} className={`rounded-md px-3 py-2 text-xs ${byPlayer ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-900 text-zinc-400'}`}>By player</button>
+        </div>
+      )}
+      {selected && byPlayer
+        ? <GamePlayerProps key={selected.game_id} game={selected} />
+        : <MarketSlateBoard key={selected?.game_id ?? 'all'} league={league} date={date}
+            gameId={selected?.game_id} allowedGameIds={allowedGameIds} summaryGames={marketGames}
+            filterLabel={filterLabel} onViewAll={onViewAll} />}
     </div>
   )
 }
@@ -980,7 +880,7 @@ function StatBox({ label, value, desc }: { label: string; value: string | number
 
 // ── Page ───────────────────────────────────────────────────
 export default function PropsPage() {
-  const [tab, setTab] = useState<Tab>('slate')
+  const [tab, setTab] = useState<Tab>('props')
   const { groups: sportGroups, loading: navigationLoading, error: navigationError } = useSportNavigation('props')
   const [sportKey, setSportKey] = useState('all')
   const [competition, setCompetition] = useState('all')
@@ -991,7 +891,6 @@ export default function PropsPage() {
   const activeFilterLabel = competition !== 'all'
     ? leagueNavigationLabel(competition)
     : selectedSport?.label
-  const leagueOrder = sportGroups.flatMap(group => group.competitions.map(item => item.league))
 
   // Shared across Performance/Matchups/Model so switching tabs keeps the same
   // player instead of making you re-search each time.
@@ -1035,7 +934,8 @@ export default function PropsPage() {
     const q = params.get('date')
     if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) setDate(q)
     const t = params.get('tab')
-    if (t && TABS.some(x => x.key === t)) setTab(t as Tab)
+    if (t === 'slate') setTab('props') // Legacy bookmarks open the consolidated board.
+    else if (t && TABS.some(x => x.key === t)) setTab(t as Tab)
   }, [])
 
   // Land each league on today when it has props, otherwise its nearest upcoming slate. Re-run when
@@ -1050,15 +950,19 @@ export default function PropsPage() {
     // duplicated the full slate payload before either tab rendered it.
     params.set('summary', '1')
     addLeagueFilter(params, league)
-    fetch(`/api/props/slate?${params}`)
-      .then(r => r.json())
+    const controller = new AbortController()
+    setSlateDates([])
+    fetch(`/api/props/slate?${params}`, { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
       .then((games: SlateGame[]) => {
+        if (controller.signal.aborted || !Array.isArray(games)) return
         const dates = Array.from(new Set(games.map(g => g.date))).sort()
         setSlateDates(dates)
         if (deepLinked) return
         if (dates.length) setDate(dates.includes(today) ? today : dates[0])
       })
       .catch(() => {})
+    return () => controller.abort()
   }, [league, today])
 
   const showDateNav = tab === 'props'
@@ -1147,16 +1051,8 @@ export default function PropsPage() {
         )}
 
         {/* Tab content */}
-        {tab === 'slate' && (
-          <SlateTab
-            league={league}
-            leagueOrder={leagueOrder}
-            filterLabel={activeFilterLabel}
-            onViewAll={() => { setSportKey('all'); setCompetition('all') }}
-          />
-        )}
         {tab === 'props' && (
-          <MarketSlateBoard
+          <ConsolidatedProps key={`${league}:${date}`}
             league={league}
             date={date}
             filterLabel={activeFilterLabel}

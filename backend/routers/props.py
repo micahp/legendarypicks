@@ -177,6 +177,20 @@ def _nba_duplicate_slate_counts(con, game_ids):
         by_market[row["market"]] = by_market.get(row["market"], 0) + 1
     return prop_count, by_market
 
+def _prop_fixture_ids(con, game_id):
+    """Use the same duplicate-NBA fixture identity as the game slate."""
+    selected = con.execute(
+        "SELECT league,date,home,away FROM prop_games WHERE id=?", (game_id,)
+    ).fetchone()
+    if selected and str(selected["league"]).lower() == "nba":
+        return [row["id"] for row in con.execute(
+            "SELECT id FROM prop_games WHERE LOWER(league)='nba' AND date=? "
+            "AND LOWER(TRIM(home))=LOWER(TRIM(?)) AND LOWER(TRIM(away))=LOWER(TRIM(?))",
+            (selected["date"], selected["home"], selected["away"]),
+        ).fetchall()]
+    return [game_id]
+
+
 @router.get("/api/props")
 def list_props(player: Optional[str] = Query(None),
                market: Optional[str] = Query(None),
@@ -184,10 +198,11 @@ def list_props(player: Optional[str] = Query(None),
                leagues: Optional[str] = Query(None),
                date: Optional[str] = Query(None),
                limit: int = Query(50, ge=1, le=500),
-               offset: int = Query(0, ge=0)):
+               offset: int = Query(0, ge=0),
+               game_id: Optional[int] = None):
     sql = """SELECT p.id, p.market, p.line, p.side, p.source, p.captured_at,
                     p.odds,
-                    p.player_id,
+                    p.player_id, p.game_id,
                     pl.name AS player_name, pl.team AS player_team, pl.league,
                     pg.home AS game_home, pg.away AS game_away, pg.date AS game_date,
                     r.actual_value, r.hit, r.settled_at
@@ -218,13 +233,17 @@ def list_props(player: Optional[str] = Query(None),
     # `captured_at` is shared by every row in one ingest. The id tie-breaker is
     # required for deterministic offset pagination; without it, offers can move
     # between pages and an alternate line can be omitted or duplicated.
-    sql += " ORDER BY p.captured_at DESC, p.id DESC LIMIT ? OFFSET ?"
-    params.extend((limit, offset))
     with closing(_db()) as con:
+        if game_id is not None:
+            fixture_ids = _prop_fixture_ids(con, game_id)
+            sql += " AND pg.id IN ({})".format(",".join("?" for _ in fixture_ids))
+            params.extend(fixture_ids)
+        sql += " ORDER BY p.captured_at DESC, p.id DESC LIMIT ? OFFSET ?"
+        params.extend((limit, offset))
         rows = con.execute(sql, params).fetchall()
     return [{"id": r["id"], "market": r["market"], "line": r["line"], "side": r["side"],
              "source": r["source"], "captured_at": r["captured_at"], "odds": r["odds"],
-             "player_id": r["player_id"],
+             "player_id": r["player_id"], "game_id": r["game_id"],
              "player_name": r["player_name"], "player_team": r["player_team"],
              "league": r["league"], "game_home": r["game_home"],
              "game_away": r["game_away"], "game_date": r["game_date"],
@@ -959,6 +978,7 @@ def props_slate(league: Optional[str] = Query(None),
                 display = ncaaf_display.get(display_row["game_id"], {})
                 result.append({
                     "game_id": display_row["game_id"],
+                    "game_ids": game_ids,
                     "home": display.get("home", display_row["home"]),
                     "away": display.get("away", display_row["away"]),
                     "home_rank": display.get("home_rank"),
@@ -987,31 +1007,15 @@ def props_slate(league: Optional[str] = Query(None),
     league_sql, league_params = _league_sql("pg.league", league, leagues)
     sql += league_sql
     params.extend(league_params)
-    nba_game_ids = None
     if game_id is not None:
         with closing(_db()) as con:
-            selected = con.execute(
-                "SELECT league,date,home,away FROM prop_games WHERE id=?", (game_id,)
-            ).fetchone()
-            if selected and str(selected["league"]).lower() == "nba":
-                nba_game_ids = [row["id"] for row in con.execute(
-                    "SELECT id FROM prop_games WHERE LOWER(league)='nba' AND date=? "
-                    "AND LOWER(home)=LOWER(?) AND LOWER(away)=LOWER(?)",
-                    (selected["date"], selected["home"], selected["away"]),
-                ).fetchall()]
-        if nba_game_ids:
-            sql += " AND pg.id IN ({})".format(",".join("?" for _ in nba_game_ids))
-            params.extend(nba_game_ids)
-        else:
-            sql += " AND pg.id = ?"
-            params.append(game_id)
-    elif date:
+            fixture_ids = _prop_fixture_ids(con, game_id)
+        sql += " AND pg.id IN ({})".format(",".join("?" for _ in fixture_ids))
+        params.extend(fixture_ids)
+    if date:
         sql += " AND pg.date = ?"
         params.append(date)
-    else:
-        # No specific date → the UPCOMING slate: today forward only. This both drops stale past games
-        # (e.g. months-old MLB that never pruned) and lets the client show the whole slate grouped by
-        # date, Bovada-style. The exact-date path stays for deep links / the date navigator.
+    elif game_id is None:
         sql += " AND " + _UPCOMING
     sql += " ORDER BY " + _KICKOFF + ", pg.home, pg.away, pl.name, p.market, p.side"
     with closing(_db()) as con:
@@ -1052,7 +1056,7 @@ def props_slate(league: Optional[str] = Query(None),
         elif (str(r["game_league"]).lower() == "nba"
               and _canonical_nba_game_id(game_rows[identity]) == r["game_id"]):
             games[gkey]["game_id"] = r["game_id"]
-        pkey = r["player_name"]
+        pkey = r["player_id"]
         if pkey not in games[gkey]["players"]:
             games[gkey]["players"][pkey] = {
                 "id": r["player_id"],
