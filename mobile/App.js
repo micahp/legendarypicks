@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable,
-  StatusBar, StyleSheet, Text, View,
+  ActivityIndicator, Alert, BackHandler, Linking, Modal, Platform, Pressable,
+  ScrollView, StatusBar, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
+
+import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
 
 const BG = '#0f0f11';
 const FG = '#e5e5e5';
@@ -15,12 +17,44 @@ function Shell() {
   const web = useRef(null);
   const current = useRef(HOME);
   const canBack = useRef(false);
+  const ready = useRef(false);
+  const [route, setRoute] = useState(HOME);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [backAvailable, setBackAvailable] = useState(false);
   const [uri, setUri] = useState(HOME);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const source = useMemo(() => ({ uri }), [uri]);
+
+  const observeRoute = useCallback((url) => {
+    if (classifyUrl(url) !== 'internal') return;
+    current.current = url;
+    setRoute(url);
+  }, []);
+
+  const navigate = useCallback((path) => {
+    const target = destination(path);
+    if (!target) return;
+    setMoreOpen(false);
+    if (!error && ready.current && pathOf(current.current) === path && current.current.split(/[?#]/).length === 1) {
+      web.current?.injectJavaScript('window.scrollTo(0,0);true;');
+      return;
+    }
+    if (!error && ready.current && web.current) {
+      web.current.injectJavaScript(navigationScript(path));
+    } else {
+      ready.current = false;
+      setError(false);
+      setLoading(true);
+      setUri(target);
+      if (error || target === uri) {
+        canBack.current = false;
+        setBackAvailable(false);
+        setAttempt(n => n + 1);
+      }
+    }
+  }, [error, uri]);
 
   const back = useCallback(() => {
     if (!canBack.current || !web.current) return false;
@@ -66,12 +100,14 @@ function Shell() {
   }, [openExternal, uri]);
 
   const fail = useCallback(() => {
+    ready.current = false;
     setLoading(false);
     setError(true);
   }, []);
 
   const retry = useCallback(() => {
     if (error) {
+      ready.current = false;
       setUri(classifyUrl(current.current) === 'internal' ? current.current : HOME);
       canBack.current = false;
       setBackAvailable(false);
@@ -86,6 +122,13 @@ function Shell() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" />
+      {backAvailable && !isRoot(route) && (
+        <View style={styles.detailBar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
+            <Text style={styles.backLabel}>‹ Back</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={styles.content}>
         <WebView
           key={attempt}
@@ -110,15 +153,26 @@ function Shell() {
           pullToRefreshEnabled={Platform.OS === 'ios'}
           automaticallyAdjustContentInsets={false}
           contentInsetAdjustmentBehavior="never"
+          injectedJavaScriptBeforeContentLoaded={SHELL_SCRIPT}
+          injectedJavaScript={SHELL_SCRIPT}
+          onMessage={({ nativeEvent }) => {
+            const url = readRouteMessage(nativeEvent);
+            if (url) observeRoute(url);
+          }}
           onNavigationStateChange={state => {
-            if (classifyUrl(state.url) === 'internal') current.current = state.url;
+            observeRoute(state.url);
             canBack.current = state.canGoBack;
             setBackAvailable(state.canGoBack);
           }}
           onLoadStart={({ nativeEvent }) => {
-            if (classifyUrl(nativeEvent.url) === 'internal') current.current = nativeEvent.url;
+            ready.current = false;
+            observeRoute(nativeEvent.url);
             setLoading(true);
             setError(false);
+          }}
+          onLoad={({ nativeEvent }) => {
+            ready.current = true;
+            observeRoute(nativeEvent.url);
           }}
           onLoadEnd={() => setLoading(false)}
           onError={fail}
@@ -143,17 +197,48 @@ function Shell() {
           </View>
         )}
       </View>
-      <View style={styles.toolbar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back"
-          accessibilityState={{ disabled: !backAvailable }} disabled={!backAvailable}
-          onPress={back} style={styles.action}>
-          <Text style={[styles.label, !backAvailable && styles.disabled]}>‹ Back</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh page"
-          onPress={retry} style={styles.action}>
-          <Text style={styles.label}>Refresh ↻</Text>
-        </Pressable>
+      <View style={styles.tabBar} accessibilityRole="tablist">
+        {TABS.map(tab => {
+          const selected = moreOpen ? tab.id === 'more' : tabForUrl(route) === tab.id;
+          return (
+            <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
+              accessibilityState={{ selected }}
+              onPress={() => tab.path ? navigate(tab.path) : setMoreOpen(true)}
+              style={styles.tab}>
+              <Text accessible={false} style={[styles.tabIcon, selected && styles.selected]}>{tab.icon}</Text>
+              <Text style={[styles.tabLabel, selected && styles.selected]}>{tab.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
+      <Modal visible={moreOpen} animationType="slide" transparent onRequestClose={() => setMoreOpen(false)}>
+        <SafeAreaView style={styles.modalRoot} edges={['bottom', 'left', 'right']}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close More"
+            style={styles.scrim} onPress={() => setMoreOpen(false)} />
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>More</Text>
+              <Pressable accessibilityRole="button" onPress={() => setMoreOpen(false)} style={styles.backAction}>
+                <Text style={styles.backLabel}>Done</Text>
+              </Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+            {MORE.map(item => (
+              <Pressable key={item.path} accessibilityRole="button" onPress={() => navigate(item.path)} style={styles.menuRow}>
+                <View style={styles.menuCopy}>
+                  <Text style={styles.menuTitle}>{item.label}</Text>
+                  <Text style={styles.menuDescription}>{item.description}</Text>
+                </View>
+                <Text accessible={false} style={styles.chevron}>›</Text>
+              </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" onPress={() => { setMoreOpen(false); retry(); }} style={styles.menuRow}>
+              <Text style={styles.menuTitle}>Refresh page</Text>
+            </Pressable>
+            </ScrollView>
+          </View>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -175,9 +260,25 @@ const styles = StyleSheet.create({
   retry: { backgroundColor: ACCENT, paddingHorizontal: 24, minHeight: 48,
     justifyContent: 'center', borderRadius: 8 },
   retryText: { color: BG, fontWeight: '700', fontSize: 16 },
-  toolbar: { flexDirection: 'row', justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a', paddingHorizontal: 12 },
-  action: { minHeight: 44, minWidth: 70, justifyContent: 'center', alignItems: 'center' },
-  label: { color: FG, fontSize: 14, fontWeight: '600' },
-  disabled: { color: '#71717a' },
+  tabBar: { flexDirection: 'row', backgroundColor: BG, paddingTop: 5, paddingBottom: 3,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a' },
+  tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabIcon: { color: '#a1a1aa', fontSize: 24, lineHeight: 28, fontWeight: '600' },
+  tabLabel: { color: '#a1a1aa', fontSize: 11, fontWeight: '600' },
+  selected: { color: ACCENT },
+  detailBar: { minHeight: 40, alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: 12 },
+  backAction: { minHeight: 44, minWidth: 48, justifyContent: 'center', paddingHorizontal: 6 },
+  backLabel: { color: ACCENT, fontSize: 16, fontWeight: '600' },
+  modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
+  scrim: { flex: 1 },
+  sheet: { backgroundColor: '#18181b', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingHorizontal: 20, paddingBottom: 12, maxHeight: '85%' },
+  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8 },
+  sheetTitle: { color: FG, fontSize: 24, fontWeight: '700' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 64, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a' },
+  menuCopy: { flex: 1, gap: 4 },
+  menuTitle: { color: FG, fontSize: 17, fontWeight: '600' },
+  menuDescription: { color: '#a1a1aa', fontSize: 13 },
+  chevron: { color: '#a1a1aa', fontSize: 24, marginLeft: 12 },
 });
