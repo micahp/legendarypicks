@@ -1,3 +1,4 @@
+import Mobile from "./Mobile";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable,
@@ -11,12 +12,12 @@ const BG = '#0f0f11';
 const FG = '#e5e5e5';
 const ACCENT = '#22c55e';
 
-function Shell() {
+export function Shell({initial=HOME}) {
   const web = useRef(null);
-  const current = useRef(HOME);
+  const current = useRef(initial);
   const canBack = useRef(false);
   const [backAvailable, setBackAvailable] = useState(false);
-  const [uri, setUri] = useState(HOME);
+  const [uri, setUri] = useState(initial);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -159,7 +160,7 @@ function Shell() {
 }
 
 export default function App() {
-  return <SafeAreaProvider><Shell /></SafeAreaProvider>;
+  return <SafeAreaProvider><Mobile ShellComponent={Shell} /></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
