@@ -25,7 +25,7 @@ beforeEach(() => {
   ;(global as any).fetch = jest.fn((url: string) => {
     if (url.includes('/api/props/slate')) {
       return Promise.resolve(json(SLATE.map((g, i) => ({
-        id: i + 1, date: g.date, league: g.league,
+        game_id: i + 1, prop_count: 1, date: g.date, league: g.league,
         home: 'H', away: 'A', markets: [],
       }))))
     }
