@@ -17,6 +17,7 @@ Use this index to avoid repeating investigations. Dated reports, raw evidence, m
 | Playbook reuse | [Reuse audit](https://github.com/micahp/legendarypicks/blob/50c15508/docs/research/GRIDIRON-SLC-PLAYBOOK-REUSE-AUDIT-2026-11-23.md) |
 | Madden 64 validation and pace | [25-game validation and pace/efficiency report](https://github.com/micahp/legendarypicks/blob/9c9ee1ff/docs/research/MADDEN64-25-GAME-VALIDATION-AND-AI-INVESTIGATION-2026-11-26.md) |
 | Madden 64 | [Mechanics matrix (moving branch)](https://github.com/micahp/legendarypicks/blob/madden-on-main/docs/research/MADDEN64-MECHANICS-MATRIX.md); [Statistical study](https://github.com/micahp/legendarypicks/blob/922671ac/docs/research/MADDEN64-STATISTICAL-SIMULATION-STUDY.md) |
+| Simulated NFL injuries | [Madden precedents, NFL datasets, rates and architecture](NFL-INJURY-SIMULATION.md); [implementation specification](../specifications/NFL-INJURY-SIMULATION.md) |
 | V2 typed event expansion | [Reuse inventory](https://github.com/micahp/legendarypicks/blob/50c15508/docs/research/SLC-V2-EVENT-EXPANSION-INVENTORY-2026-11-24.md) |
 | Week 11 roster preflight and rerun | [Historical rerun report](week11-rerun-preflight-2026-11-23/REPORT.md); [original invalid-forecast evidence](week11-1k-batch-2026-11-22/REPORT.md) |
 | Thanksgiving Week 12 (retrospective) | [Run and grading report](week12-thanksgiving-blackfriday-slc-2026/REPORT.md); [archive checksums](week12-thanksgiving-blackfriday-slc-2026/raw-archive-checksums.json) |

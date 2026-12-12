@@ -53,3 +53,9 @@ flowchart TD
 For a fixed-layout, full-label alternative, see [model-family.svg](diagrams/model-family.svg). For spatial examples, see the [SVG schematic gallery](diagrams/README.md).
 
 ![Three NFL sequence execution strategies, with full labels](diagrams/model-family.svg)
+
+## Injury lifecycle (proposed)
+
+[Injury architecture and Madden/NFL research](../research/NFL-INJURY-SIMULATION.md) · [Implementation gates](../specifications/NFL-INJURY-SIMULATION.md) · [V1 Complete engine handoff](../model-cards/nfl/slc-v1-complete.md#engine-handoff). Reuse existing LP eligibility and participation; Gridiron supplies executed play facts, not a second medical state owner.
+
+![Proposed injury lifecycle](diagrams/injury-system.svg)

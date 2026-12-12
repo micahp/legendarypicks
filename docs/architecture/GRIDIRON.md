@@ -46,3 +46,7 @@ This diagram describes the intended execution architecture with the November 26 
 ![Side-view comparison of catch-height and ground-landing estimates](diagrams/catch-point.svg)
 
 The green path illustrates the candidate's observed catch-height estimate; the red path illustrates the earlier ground-landing estimate. Neither guarantees possession. See [candidate source](https://github.com/micahp/gridiron-physics/blob/61eac5b4/engine/autonomous/passing.js).
+
+## Injury handoff (proposed)
+
+[Injury-system evidence and architecture](../research/NFL-INJURY-SIMULATION.md) and [implementation gates](../specifications/NFL-INJURY-SIMULATION.md) define a future shared injury lifecycle. Gridiron may report attributable movement and contact facts; LP owns authoritative availability, substitution and recovery. Existing snap facts must not be rewritten because of a post-snap injury draw. See [V1 Complete engine handoff](../model-cards/nfl/slc-v1-complete.md#engine-handoff) for the newer inspected source checkpoint; the runtime above is historical.
