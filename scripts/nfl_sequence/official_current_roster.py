@@ -134,12 +134,13 @@ def _position_ok(stored, page):
     return stored_group is not None and stored_group in _groups(page)
 
 
-def _same_name_same_position(con, name, page_position, club_db):
+def _same_name_same_position(con, name, page_position, club_db, *, include_missing_nfl_id=False):
     """The single stored NFL player with this name and position group; a club match breaks a tie between two of them."""
     key = _name_only(name)
+    id_clause = '' if include_missing_nfl_id else ' AND nfl_gsis_id IS NOT NULL'
     candidates = [r for r in con.execute(
         "SELECT id, name, nfl_gsis_id, team, position FROM players "
-        "WHERE league='nfl' AND nfl_gsis_id IS NOT NULL")
+        "WHERE league='nfl'" + id_clause)
         if _name_only(r['name']) == key and _position_ok(r['position'], page_position)
         and (r['position'] or '').strip()]
     if len(candidates) > 1:
@@ -298,12 +299,24 @@ def resolve_identities(rows, con, club, register=None, overrides=None):
             if by_gsis is not None:
                 chosen, basis = by_gsis, ('owner_confirmed_override' if confirmed else 'nflverse_register')
             else:
-                chosen = _same_name_same_position(con, row['name'], page_position, club_db)
-                basis = 'name_and_position'
+                # Some current nflverse rows use a stable non-GSIS NFL key (for example
+                # HEN032810). Bind that key to an exact name/position spine row only when
+                # the unique club/register match already established the identity.
+                register_spine = (_same_name_same_position(
+                    con, row['name'], page_position, club_db, include_missing_nfl_id=True)
+                    if gsis else None)
+                if register_spine is not None and not register_spine['nfl_gsis_id']:
+                    chosen, basis = register_spine, 'nflverse_register_spine_name'
+                else:
+                    chosen = _same_name_same_position(con, row['name'], page_position, club_db)
+                    basis = 'name_and_position'
         if chosen is None:
             gaps.append(row)
             continue
-        out.append(dict(row, gsis_id=chosen['nfl_gsis_id'], identity_basis=basis,
+        identity_id = chosen['nfl_gsis_id']
+        if identity_id is None and basis == 'nflverse_register_spine_name':
+            identity_id = gsis
+        out.append(dict(row, gsis_id=identity_id, identity_basis=basis,
                         stored_team=chosen['team'], stored_position=chosen['position'], page_club=club_db))
     if gaps:
         raise ValueError('OFFICIAL_ROSTER_UNMATCHED: ' + '; '.join(r['name']+' '+r['status'] for r in gaps))
@@ -375,7 +388,8 @@ def attach(snapshot, captures, cutoff):
     # Raw club HTML proves membership, not the GSIS mapping. Verified bindings: an owner-confirmed override, a
     # unique nflverse-register GSIS, a spine match (our verified identity spine), and a spine match the register
     # confirms. Name-and-position matches stay unverified.
-    accepted = {'owner_confirmed_override', 'nflverse_register', 'spine_confirmed_by_register', 'identity_spine:high'}
+    accepted = {'owner_confirmed_override', 'nflverse_register', 'nflverse_register_spine_name',
+                'spine_confirmed_by_register', 'identity_spine:high'}
     reasons = []
     for side in ('away', 'home'):
         for player in snapshot['rosters'][side]['membership']['players']:
