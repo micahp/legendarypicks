@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Bar, SkeletonCard } from './Skeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   addableFighters, lineupFromPicks, lineupStorageKey, lineupSummary, picksToPool, readSavedLineup,
@@ -85,7 +86,7 @@ export default function NativeUfcLineup({ onOpenPicks, onOpenOptimizer, reloadKe
     }
   };
 
-  if (loading) return <View style={s.center}><ActivityIndicator color={C.green} /></View>;
+  if (loading) return <LineupSkeleton />;
 
   return (
     <ScrollView contentContainerStyle={s.page}>
@@ -181,6 +182,35 @@ export default function NativeUfcLineup({ onOpenPicks, onOpenOptimizer, reloadKe
   );
 }
 
+// Loading preview in the web's style: the lineup's own footprint, zinc-800 bars, no numbers.
+function LineupSkeleton() {
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <Text style={s.title}>Your lineup</Text>
+      <SkeletonCard label="Loading your lineup" style={s.skeleton}>
+        <View style={s.panel}>
+          <View style={s.rowBetween}><Bar width="45%" height={15} /><Bar width="22%" height={13} /></View>
+          <Bar height={6} radius={3} />
+          <Bar width="55%" height={12} style={s.skeletonFoot} />
+        </View>
+        <View style={s.panel}>
+          {Array.from({ length: UFC_DK_ROSTER_SIZE }).map((_, index) => (
+            <View key={index} style={[s.row, index > 0 && s.hairline]}>
+              <View style={s.rowText}><Bar width="55%" height={16} /><Bar width="75%" height={12} /></View>
+              <Bar width={64} height={14} />
+            </View>
+          ))}
+        </View>
+        <View style={s.actions}>
+          <Bar width={null} height={48} radius={12} style={s.flex1} />
+          <Bar width={null} height={48} radius={12} style={s.flex1} />
+        </View>
+      </SkeletonCard>
+      <UfcBoards />
+    </ScrollView>
+  );
+}
+
 // One lineup, several boards. No scoring or affiliations exist yet, so ranks show a dash.
 export function UfcBoards() {
   return (
@@ -238,7 +268,9 @@ function AddFighterSheet({ visible, onClose, ids, fighters, onAdd, metricLabel }
 
 const s = StyleSheet.create({
   page: { padding: 16, gap: 12, paddingBottom: 32 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  skeleton: { gap: 12 },
+  skeletonFoot: { marginBottom: 6 },
+  flex1: { flex: 1 },
   title: { color: C.text, fontSize: 24, fontWeight: '800' },
   heading: { color: C.text, fontSize: 20, fontWeight: '700' },
   panel: { backgroundColor: C.panel, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6, gap: 8 },
