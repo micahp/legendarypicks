@@ -85,9 +85,9 @@ Optional local simulators: `npm run ios` (macOS/Xcode) or
 
 ## Native Home and navigation
 
-Native Home renders from `NativeHome.js`. `homeData.cjs` defines API requests and selection rules. It reads UFC upcoming fights and the pool when eligible, CFP manifest, featured player, news conversations and a bounded five-league local-day score preview. Each source can fail independently. Pull to refresh. No picks or lineup submissions are performed by the native screen.
+Native Home (For You) renders from `NativeHome.js`. Its live block is the UFC main event: pick a winner (saved with `POST /api/ufc/picks`, same device ID as the picks screen) and see the real crowd split from `/api/ufc/crowd` once you've picked. The scope chips, Your people, Discover, Fan voices and the community boards are labeled samples from `previewContent.cjs`; there is no follow, community or poll API yet. Selection rules live in `forYou.cjs` (tested in `tests/forYou.test.cjs`). Pull to refresh.
 
-Home, Scores, Explore, News and More are native tabs. Except Home, the destinations currently open existing web tools on demand; the first request enables compact web layout. More includes Props, Predict, Esports, Brackets and refresh. These legacy tools are not yet native and their availability depends on the configured web site. Verify the physical device, actual API payloads, navigation and event-lock behavior before claiming completion.
+Tabs are Home, Scores, Play, Explore and Profile (`tabs.cjs`, icons in `TabIcon.js`). Play opens a sheet with UFC picks, UFC lineup, Bracket Challenge and Predict; Explore opens News, Props, Esports and refresh; Profile is a placeholder note. The UFC screen (`NativeUfc.js`) has Picks, Lineup and Leaderboards. Lineup (`NativeUfcLineup.js`) starts from your picked winners matched by name into the published DraftKings pool, can fill open spots with the existing optimizer, and saves on the phone only. Leaderboards show board names with no ranks until scoring exists. Other destinations still open existing web tools on demand. Verify the physical device, actual API payloads, navigation and event-lock behavior before claiming completion.
 
 ## Internal builds
 

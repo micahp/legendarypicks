@@ -1,125 +1,272 @@
-import React, {useEffect,useState} from 'react';
-import {ActivityIndicator,Pressable,RefreshControl,ScrollView,StyleSheet,Text,View} from 'react-native';
-import {API_BASE, HOME_PATHS, PREVIEW_LEAGUES, dayBuckets, readJson, eligibleFights, bracketAction, poolOpen, conversations, gamesForToday} from './homeData.cjs';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { API_BASE } from './apiClient.cjs';
+import { crowdShare, heroFight, pickProgress } from './forYou.cjs';
+import { SAMPLE_DISCOVER, SAMPLE_PEOPLE, SAMPLE_SCOPES } from './previewContent.cjs';
+import TabIcon from './TabIcon';
+import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 
-const green='#22c55e', muted='#a1a1aa';
-const dateText = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'}) : '';
-function Action({label,onPress,secondary=false}) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={[s.action,secondary&&s.secondary]}><Text style={[s.actionText,secondary&&s.link]}>{label}</Text></Pressable>;
+// For You. One live block (the UFC main event pick, with the real crowd split),
+// then the people, discovery and fan blocks, which are labeled previews until
+// follows, communities and polls have an API.
+const C = { bg: '#0f0f11', panel: '#18181b', line: '#27272a', text: '#e5e5e5', muted: '#9ca3af', faint: '#71717a', green: '#22c55e' };
+const lastName = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
+const kickerDay = (lockAt, now) => {
+  if (!Number.isFinite(lockAt)) return '';
+  const day = new Date(lockAt), today = new Date(now);
+  if (day.toDateString() === today.toDateString()) return 'Tonight';
+  return day.toLocaleDateString(undefined, { weekday: 'long' });
+};
+
+function Preview({ label = 'Preview' }) {
+  return <Text style={s.preview}>{label}</Text>;
 }
-function Section({title,link,onPress,children}) {
-  return <View style={s.section}><View style={s.row}><Text style={s.heading}>{title}</Text>{link&&<Pressable accessibilityRole="button" onPress={onPress} style={s.touch}><Text style={s.link}>{link}</Text></Pressable>}</View>{children}</View>;
-}
-export default function NativeHome({navigate,refreshToken=0}) {
-  const [refresh,setRefresh]=useState(0);
-  const [data,setData]=useState({});
-  const [failed,setFailed]=useState({});
-  const [busy,setBusy]=useState(true);
-  const [clock,setClock]=useState(Date.now());
-  useEffect(()=>{const id=setInterval(()=>setClock(Date.now()),30000);return()=>clearInterval(id);},[]);
-  useEffect(()=>{
-    let active=true;
-    const ctl=new AbortController(), date=new Date();
-    setBusy(true);setFailed({});setData({});
-    const run=async(key,load)=>{
-      try{const value=await load();if(active)setData(old=>({...old,[key]:value}));}
-      // 404 means the feature is not deployed yet; show that, not a generic failure (same as the bracket screen).
-      catch(e){if(active)setFailed(old=>({...old,[key]:e.status===404?'not_available':String(e.message||e)}));}
-    };
-    const jobs=Object.entries(HOME_PATHS).filter(([k])=>k!=='pool').map(([key,path])=>run(key,async()=>{
-      const value=await readJson(path,fetch,ctl.signal);
-      if(key==='fights' && eligibleFights(value,Date.now()).length) {
-        jobsPool=run('pool',()=>readJson(HOME_PATHS.pool,fetch,ctl.signal));
-      }
-      return value;
-    }));
-    let jobsPool=Promise.resolve();
-    // Only a limited preview of five leagues; full league coverage remains in Scores.
-    const scoreJobs=PREVIEW_LEAGUES.flatMap(league=>dayBuckets(date).map(bucket=>({league,bucket})));
-    jobs.push(run('games',async()=>{
-      const result=await Promise.allSettled(scoreJobs.map(async ({league,bucket})=>{
-        const games=await readJson('/'+league+'/games?date='+bucket,fetch,ctl.signal);
-        if(!Array.isArray(games))throw Error('Unexpected scoreboard response');
-        return {league,bucket,games};
-      }));
-      if(active && result.some(x=>x.status==='rejected'))setFailed(old=>({...old,games:'Some score sources unavailable'}));
-      return result.filter(x=>x.status==='fulfilled').map(x=>x.value);
-    }));
-    Promise.all(jobs).then(()=>jobsPool).finally(()=>{if(active)setBusy(false);});
-    return()=>{active=false;ctl.abort();};
-  },[refresh,refreshToken]);
-  const now=clock, date=new Date(now);
-  const fights=eligibleFights(data.fights,now), bracket=bracketAction(data.bracket);
-  const pool=poolOpen(data.pool,now), prop=data.featured?.prop;
-  const news=conversations(data.news), games=gamesForToday(data.games||[],date);
-  // The Bracket Challenge card always shows; it opens the native bracket screen even before data loads.
-  const hasCard=true;
-  return <ScrollView style={s.root} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={busy} onRefresh={()=>setRefresh(x=>x+1)} tintColor={green}/>}>
-    <View style={s.row}><Text style={s.brand}>Legendary Picks</Text></View>
-    <Text style={s.muted}>{date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</Text>
-    <Text style={s.title}>Today</Text>
-    {!API_BASE&&<Text style={s.warning}>Invalid API base. The app is running; configure a valid HTTPS API URL.</Text>}
-    {busy&&!hasCard&&<ActivityIndicator color={green}/>}
-    {hasCard&&<Section title="Get in the game">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
-        {fights.length>0&&<View style={s.card}>
-          <Text style={s.kicker}>UFC · FIGHT WEEK</Text><Text style={s.cardTitle}>{fights[0].event||'Upcoming UFC card'}</Text>
-          <Text style={s.muted}>{fights.length} upcoming eligible fights</Text>
-          <Action label="Make your picks" onPress={()=>navigate('/leagues/ufc?tab=predict')}/>
-          {pool&&<Action secondary label="Lineup optimizer" onPress={()=>navigate('/leagues/ufc?tab=optimizer')}/>}
-        </View>}
-        <View style={s.card}>
-          <Text style={s.kicker}>COLLEGE FOOTBALL</Text><Text style={s.cardTitle}>Bracket Challenge</Text>
-          <Text style={s.muted}>{failed.bracket==='not_available'?'The bracket challenge is not available in the app yet.':bracket?'Explore the playoff field and compare brackets.':'Bracket publishes when the CFP field is released.'}</Text>
-          <Action label={bracket||'Open bracket'} onPress={()=>navigate('/brackets')}/>
+
+export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0 }) {
+  const [refresh, setRefresh] = useState(0);
+  const [card, setCard] = useState(null);
+  const [cardError, setCardError] = useState(null);
+  const [poolReady, setPoolReady] = useState(false);
+  const [crowd, setCrowd] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [scope, setScope] = useState('today');
+  const [vote, setVote] = useState(null);
+  const [showWhy, setShowWhy] = useState(false);
+  const [clock, setClock] = useState(Date.now());
+
+  useEffect(() => { const id = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(id); }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setBusy(true); setCardError(null); setSaveError(null);
+    Promise.allSettled([
+      loadCard(controller.signal).then(value => { if (!controller.signal.aborted) setCard(value); }),
+      loadPool(controller.signal).then(slate => { if (!controller.signal.aborted) setPoolReady(!!slate); }),
+    ]).then(([cardResult]) => {
+      if (controller.signal.aborted) return;
+      if (cardResult.status === 'rejected') setCardError('The UFC card could not be loaded. Pull to refresh.');
+      setBusy(false);
+    });
+    return () => controller.abort();
+  }, [refresh, refreshToken]);
+
+  const hero = heroFight(card?.fights, clock);
+  const myPick = hero ? card.picks.find(p => p.fightKey === hero.fightKey) : null;
+  const progress = pickProgress(card?.fights, card?.picks);
+
+  const refreshCrowd = useCallback(fightKey => {
+    loadCrowd(fightKey).then(setCrowd).catch(() => setCrowd(null));
+  }, []);
+  useEffect(() => {
+    setCrowd(null);
+    if (hero && myPick) refreshCrowd(hero.fightKey);
+  }, [hero?.fightKey, myPick?.side, refreshCrowd]);
+
+  const pick = async side => {
+    if (!hero || saving || myPick?.side === side) return;
+    setSaving(true); setSaveError(null);
+    try {
+      // Same rule as the picks screen: a method already chosen stays with the pick.
+      await savePick(hero.fightKey, side, myPick?.method ?? null);
+      setCard(await loadCard());
+    } catch (error) {
+      setSaveError(error.message || 'Your pick could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const split = crowdShare(crowd);
+  const date = new Date(clock);
+  const scopeInfo = SAMPLE_SCOPES.find(item => item.id === scope);
+
+  return (
+    <ScrollView style={s.root} contentContainerStyle={s.content}
+      refreshControl={<RefreshControl refreshing={busy && !!card} onRefresh={() => setRefresh(x => x + 1)} tintColor={C.green} />}>
+      <View style={s.header}>
+        <View style={s.mark}><Text style={s.markText}>LP</Text></View>
+        <View style={s.headerActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Explore" onPress={() => openSheet('explore')} style={s.iconButton}>
+            <TabIcon name="search" color={C.text} size={22} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => openSheet('profile')} style={s.iconButton}>
+            <TabIcon name="profile" color={C.text} size={22} />
+          </Pressable>
         </View>
+      </View>
+      <Text style={s.date}>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+      <Text style={s.title}>For You</Text>
+      {!API_BASE && <Text style={s.warning}>Invalid API base. Configure a valid HTTPS API URL.</Text>}
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+        {SAMPLE_SCOPES.map(item => (
+          <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: scope === item.id }}
+            onPress={() => setScope(item.id)} style={[s.chip, scope === item.id && s.chipOn]}>
+            <Text style={[s.chipText, scope === item.id && s.chipTextOn]}>{item.label}</Text>
+          </Pressable>
+        ))}
       </ScrollView>
-    </Section>}
-    {(failed.fights||(failed.bracket&&failed.bracket!=='not_available'))&&<Text style={s.warning}>Some participation data could not be loaded.</Text>}
-    <Section title="Live & upcoming" link="All scores" onPress={()=>navigate('/scores')}>
-      <Text style={s.muted}>NBA, NFL, college football, NHL and UFC preview</Text>
-      {failed.games&&<Text style={s.warning}>{failed.games}</Text>}
-      {games.length===0&&<Text style={s.muted}>{!data.games&&busy?'Loading games…':failed.games?'Scores unavailable':'No eligible games in this preview today.'}</Text>}
-      {games.map(g=><Pressable accessibilityRole="button" key={g.league+':'+g.game_id} style={s.game} onPress={()=>navigate('/game/'+g.league+'/'+encodeURIComponent(String(g.game_id)))}>
-        <Text style={s.kicker}>{g.league.toUpperCase()} · {g.state==='in'?'LIVE':g.state==='post'?'FINAL':dateText(g.date)||'Scheduled'}</Text>
-        {[g.away,g.home].map((team,i)=><View key={i} style={s.row}><Text style={s.body}>{team.name}</Text>{g.state!=='pre'&&team.score!==null&&team.score!==undefined&&team.score!==''&&<Text style={s.body}>{String(team.score)}</Text>}</View>)}
-      </Pressable>)}
-    </Section>
-    {fights.length>0&&<Section title="Fighters to watch" link="Fight card" onPress={()=>navigate('/leagues/ufc?tab=predict')}>
-      {fights.slice(0,4).map(f=><Pressable accessibilityRole="button" key={f.fightKey} style={s.game} onPress={()=>navigate('/leagues/ufc?tab=predict')}><Text style={s.kicker}>{f.cardSegment||'Upcoming fight'}</Text><Text style={s.body}>{f.away.name} vs. {f.home.name}</Text></Pressable>)}
-    </Section>}
-    {prop?.player&&prop.player_id!=null&&<Section title="Featured player">
-      <Pressable accessibilityRole="button" style={s.game} onPress={()=>navigate('/player/'+encodeURIComponent(String(prop.player_id)))}>
-        <Text style={s.cardTitle}>{prop.player}</Text><Text style={s.muted}>{[prop.team,String(prop.market||'').replace(/_/g,' '),prop.line!=null?'Line '+prop.line:null].filter(Boolean).join(' · ')}</Text>
-        {Array.isArray(prop.games)&&prop.games.length>0&&<Text style={s.body}>Recent values: {prop.games.slice(-5).map(g=>g.value==null?'—':String(g.value)).join(' · ')}</Text>}
+      {scopeInfo && !scopeInfo.live && (
+        <Text style={s.muted}>{scopeInfo.label} feeds aren't built yet, so this shows the same as Today.</Text>
+      )}
+
+      {/* The one live block: pick the main event. */}
+      {busy && !card && <View style={s.panel}><ActivityIndicator color={C.green} /></View>}
+      {hero && (
+        <View style={s.panel}>
+          <Text style={s.kicker}>{[hero.event, kickerDay(hero.lockAt, clock)].filter(Boolean).join(' · ').toUpperCase()}</Text>
+          <Text style={s.heroTitle}>{/main/i.test(hero.cardSegment || '') ? 'Who takes the main event?' : 'Who wins this one?'}</Text>
+          <View style={s.sides}>
+            {[['home', hero.home], ['away', hero.away]].map(([side, fighter]) => {
+              const on = myPick?.side === side;
+              return (
+                <Pressable key={side} accessibilityRole="button" accessibilityLabel={fighter.name}
+                  accessibilityState={{ selected: on, disabled: saving }}
+                  disabled={saving} onPress={() => pick(side)} style={[s.side, on && s.sideOn, saving && s.dim]}>
+                  <Text style={[s.sideName, on && s.sideNameOn]} numberOfLines={1}>{lastName(fighter.name)}</Text>
+                  <Text style={s.muted}>{on ? 'Your pick ✓' : fighter.record || 'Record unavailable'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {saveError && <Text style={s.warning}>{saveError}</Text>}
+          {myPick && !split && <Text style={s.faint}>{crowd ? 'You are the first fan to pick this fight.' : 'Loading what other fans picked…'}</Text>}
+          {myPick && split && (
+            <View style={s.split}>
+              <View style={s.rowBetween}>
+                <Text style={s.muted}>{lastName(hero.home.name)} {split.home}%</Text>
+                <Text style={s.muted}>{split.away}% {lastName(hero.away.name)}</Text>
+              </View>
+              <View style={s.bar}>
+                <View style={[s.barHome, { flex: split.home }]} />
+                <View style={[s.barAway, { flex: split.away }]} />
+              </View>
+              <Text style={s.faint}>{split.total} {split.total === 1 ? 'fan has' : 'fans have'} picked</Text>
+            </View>
+          )}
+          <View style={s.hairline} />
+          <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=predict')} style={s.linkRow}>
+            <Text style={s.body}>Pick the rest of the card</Text>
+            <Text style={s.muted}>{progress.picked} of {progress.total} picked ›</Text>
+          </Pressable>
+          {poolReady && (
+            <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=lineup')} style={s.linkRow}>
+              <Text style={s.body}>Build a lineup from your picks</Text>
+              <Text style={s.link}>Lineup ›</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {!hero && card && !busy && (
+        <View style={s.panel}>
+          <Text style={s.kicker}>UFC</Text>
+          <Text style={s.body}>No UFC fights are open for picks this week.</Text>
+          <Pressable accessibilityRole="button" onPress={() => navigate('/brackets')} style={s.linkRow}>
+            <Text style={s.body}>College football Bracket Challenge</Text><Text style={s.link}>Open ›</Text>
+          </Pressable>
+        </View>
+      )}
+      {cardError && <Text style={s.warning}>{cardError}</Text>}
+
+      <View style={s.sectionHead}><Text style={s.heading}>Your people</Text><Preview label="Sample" /></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>
+        {SAMPLE_PEOPLE.map(person => (
+          <View key={person.id} style={s.person} accessible accessibilityLabel={person.name + ', sample'}>
+            <View style={s.avatar}><Text style={s.avatarText}>{person.initials}</Text></View>
+            <Text style={s.personName} numberOfLines={1}>{person.name}</Text>
+            <Text style={s.faint} numberOfLines={1}>{person.note}</Text>
+          </View>
+        ))}
+        <Pressable accessibilityRole="button" onPress={() => openSheet('explore')} style={s.person}>
+          <View style={[s.avatar, s.avatarAdd]}><Text style={s.addText}>+</Text></View>
+          <Text style={s.personName}>Find more</Text>
+        </Pressable>
+      </ScrollView>
+
+      <View style={s.panel}>
+        <View style={s.rowBetween}><Text style={s.kicker}>{SAMPLE_DISCOVER.reason.toUpperCase()}</Text><Preview label="Sample story" /></View>
+        <Text style={s.cardTitle}>{SAMPLE_DISCOVER.title}</Text>
+        <Pressable accessibilityRole="button" onPress={() => setShowWhy(x => !x)} style={s.touch}>
+          <Text style={s.link}>{showWhy ? 'Hide' : 'Why this?'}</Text>
+        </Pressable>
+        {showWhy && <Text style={s.muted}>{SAMPLE_DISCOVER.why}</Text>}
+      </View>
+
+      {hero && (
+        <View style={s.panel}>
+          <View style={s.rowBetween}><Text style={s.kicker}>FAN VOICES</Text><Preview label="Preview · not saved" /></View>
+          <Text style={s.body}>Does {lastName(hero.home.name)} vs. {lastName(hero.away.name)} go the distance?</Text>
+          <View style={s.sides}>
+            {['Yes', 'No'].map(answer => (
+              <Pressable key={answer} accessibilityRole="button" accessibilityState={{ selected: vote === answer }}
+                onPress={() => setVote(answer)} style={[s.vote, vote === answer && s.sideOn]}>
+                <Text style={[s.voteText, vote === answer && s.sideNameOn]}>{answer}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {vote && <Text style={s.faint}>Votes stay on this screen until polls have a server.</Text>}
+        </View>
+      )}
+
+      <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=boards')} style={s.panel}>
+        <Text style={s.cardTitle}>Play against people from home</Text>
+        <Text style={s.muted}>One lineup, scored on a board for everyone and for each place you choose to represent.</Text>
+        <Text style={s.link}>See the boards ›</Text>
       </Pressable>
-    </Section>}
-    <Section title="Conversations across leagues" link="News" onPress={()=>navigate('/news')}>
-      {failed.news&&<Text style={s.warning}>News unavailable. Pull to refresh.</Text>}
-      {!news.length&&!failed.news&&<Text style={s.muted}>{busy?'Loading conversations…':'No conversations available.'}</Text>}
-      {news.map(c=><Pressable accessibilityRole="button" key={c.conv_id} style={s.story} onPress={()=>navigate('/news', c)}>
-        <Text style={s.kicker}>{String(c.league||'Sports').toUpperCase()} · {new Date(c.story_time).toLocaleDateString()}</Text>
-        <Text style={s.body}>{c.title}</Text>
-        {typeof c.paragraph==='string'&&<Text numberOfLines={3} style={s.muted}>{c.paragraph}</Text>}
-        {Number.isFinite(c.source_count)&&<Text style={s.muted}>{c.source_count} sources · Open News</Text>}
-      </Pressable>)}
-    </Section>
-    <Text style={s.footer}>Native home · {API_BASE||'API not configured'}</Text>
-  </ScrollView>;
+    </ScrollView>
+  );
 }
-const s=StyleSheet.create({
- root:{flex:1,backgroundColor:'#0f0f11'},content:{padding:16,gap:12,paddingBottom:24},
- row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},
- brand:{fontSize:21,fontWeight:'800',color:'#f4f4f5'},title:{fontSize:32,fontWeight:'800',color:'#f4f4f5'},
- heading:{fontSize:18,fontWeight:'700',color:'#f4f4f5',flexShrink:1},section:{gap:10,marginTop:8},
- touch:{minHeight:44,justifyContent:'center'},link:{fontSize:14,color:green,fontWeight:'600'},
- muted:{color:muted,fontSize:13,lineHeight:19},rail:{gap:12,paddingRight:8},
- card:{width:285,padding:16,borderRadius:16,backgroundColor:'#202520',gap:10},
- kicker:{color:green,fontSize:11,fontWeight:'700',letterSpacing:.6},
- cardTitle:{color:'#f4f4f5',fontSize:21,fontWeight:'700'},body:{color:'#e5e7eb',fontSize:15,lineHeight:21,fontWeight:'500',flexShrink:1},
- action:{backgroundColor:green,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:9,padding:9},
- actionText:{fontSize:14,fontWeight:'700',color:'#0f0f11'},secondary:{backgroundColor:'transparent',borderWidth:1,borderColor:'#3f5343'},
- game:{padding:12,backgroundColor:'#18181b',borderRadius:10,gap:6},
- story:{paddingVertical:12,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:'#303036',gap:5},
- warning:{color:'#fbbf24',fontSize:13},footer:{color:muted,fontSize:10,marginTop:8}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.bg },
+  content: { padding: 20, gap: 14, paddingBottom: 32 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  mark: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+  markText: { color: C.bg, fontWeight: '900', fontSize: 14 },
+  headerActions: { flexDirection: 'row', gap: 4 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  date: { color: C.muted, fontSize: 14, marginTop: 4 },
+  title: { color: C.text, fontSize: 34, fontWeight: '800', marginTop: -8 },
+  chips: { gap: 8, paddingRight: 8 },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, justifyContent: 'center' },
+  chipOn: { backgroundColor: C.text, borderColor: C.text },
+  chipText: { color: C.muted, fontSize: 14, fontWeight: '600' },
+  chipTextOn: { color: C.bg },
+  panel: { backgroundColor: C.panel, borderRadius: 20, padding: 18, gap: 12 },
+  kicker: { color: C.green, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, flexShrink: 1 },
+  heroTitle: { color: C.text, fontSize: 24, fontWeight: '800' },
+  sides: { flexDirection: 'row', gap: 10 },
+  side: { flex: 1, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, gap: 4 },
+  sideOn: { borderColor: C.green, backgroundColor: '#12301d' },
+  sideName: { color: C.text, fontSize: 18, fontWeight: '700' },
+  sideNameOn: { color: '#bbf7d0' },
+  dim: { opacity: 0.6 },
+  split: { gap: 6 },
+  bar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: C.line },
+  barHome: { backgroundColor: C.green },
+  barAway: { backgroundColor: '#52525b' },
+  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: C.line },
+  linkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  heading: { color: C.text, fontSize: 20, fontWeight: '700' },
+  people: { gap: 16, paddingRight: 8 },
+  person: { width: 76, alignItems: 'center', gap: 4 },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#27272a', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: C.text, fontSize: 20, fontWeight: '700' },
+  avatarAdd: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line, borderStyle: 'dashed' },
+  addText: { color: C.muted, fontSize: 26 },
+  personName: { color: C.text, fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  cardTitle: { color: C.text, fontSize: 20, fontWeight: '700' },
+  vote: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  voteText: { color: C.text, fontSize: 15, fontWeight: '600' },
+  touch: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  body: { color: C.text, fontSize: 15, fontWeight: '500', flexShrink: 1 },
+  link: { color: C.green, fontSize: 14, fontWeight: '600' },
+  muted: { color: C.muted, fontSize: 13, lineHeight: 19 },
+  faint: { color: C.faint, fontSize: 12 },
+  preview: { color: C.faint, fontSize: 11, fontWeight: '600', borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  warning: { color: '#fbbf24', fontSize: 13 },
 });

@@ -10,12 +10,14 @@ function parseLp(url) {
   }
 }
 
-// '/leagues/ufc?tab=predict' -> 'predict', '/leagues/ufc?tab=optimizer' -> 'optimizer', else null.
+// '/leagues/ufc?tab=predict' -> 'predict' (also optimizer, lineup, boards), else null.
+// lineup and boards exist only in the app; the website ignores those tab names.
+const UFC_TABS = ['predict', 'lineup', 'boards', 'optimizer'];
 function ufcTabFor(url) {
   const parsed = parseLp(url);
   if (!parsed || parsed.pathname !== '/leagues/ufc') return null;
   const tab = parsed.searchParams.get('tab');
-  return tab === 'predict' || tab === 'optimizer' ? tab : null;
+  return UFC_TABS.includes(tab) ? tab : null;
 }
 
 // '/brackets' (the CFB Bracket Challenge hub). '/brackets/cfp-2026' and other paths stay on the web.
@@ -24,4 +26,4 @@ function isNativeBracket(url) {
   return !!parsed && parsed.pathname === '/brackets';
 }
 
-module.exports = { ufcTabFor, isNativeBracket };
+module.exports = { UFC_TABS, ufcTabFor, isNativeBracket };

@@ -22,7 +22,7 @@ const cardDate = value => {
     : date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 };
 
-export default function NativeUfcPicks() {
+export default function NativeUfcPicks({ onBuildLineup, reloadKey = 0 }) {
   const [fights, setFights] = useState([]);
   const [myPicks, setMyPicks] = useState([]);
   const [record, setRecord] = useState(EMPTY_RECORD);
@@ -60,7 +60,7 @@ export default function NativeUfcPicks() {
       }
     })();
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, reloadKey]);
 
   const fetchCrowd = async fightKey => {
     if (crowdInFlight.current.has(fightKey)) return;
@@ -127,6 +127,7 @@ export default function NativeUfcPicks() {
   };
 
   const picksByFight = new Map(myPicks.map(pick => [pick.fightKey, pick]));
+  const pickedCount = fights.filter(fight => picksByFight.has(fight.fightKey)).length;
   const currentKeys = new Set(fights.map(fight => fight.fightKey));
   const historyPicks = myPicks
     .filter(pick => !currentKeys.has(pick.fightKey))
@@ -169,6 +170,13 @@ export default function NativeUfcPicks() {
         <View style={styles.cardHeading}>
           <Text style={styles.heading}>{fights[0].event}</Text>
           <Text style={styles.message}>{cardDate(fights[0].date)}</Text>
+          <View style={styles.progressRow}>
+            <Text style={styles.message}>{pickedCount} of {fights.length} picked</Text>
+          </View>
+          <View style={styles.bar}>
+            <View style={[styles.barHome, { flex: pickedCount }]} />
+            <View style={{ flex: fights.length - pickedCount }} />
+          </View>
         </View>
       )}
 
@@ -221,6 +229,16 @@ export default function NativeUfcPicks() {
           })}
         </View>
       ))}
+
+      {!loading && !error && fights.length > 0 && onBuildLineup && (
+        <View style={styles.card}>
+          <Text style={styles.heading}>Turn your picks into a lineup</Text>
+          <Text style={styles.message}>Your winners start a six-fighter lineup under the salary cap. The optimizer can fill the rest.</Text>
+          <Pressable accessibilityRole="button" onPress={onBuildLineup} style={styles.cta}>
+            <Text style={styles.ctaText}>Build my lineup</Text>
+          </Pressable>
+        </View>
+      )}
 
       {!loading && historyPicks.length > 0 && (
         <View style={styles.segment}>
@@ -310,4 +328,7 @@ const styles = StyleSheet.create({
   streakLoss: { color: '#f87171', fontSize: 14, fontWeight: '700' },
   alert: { color: '#f87171', backgroundColor: '#2a1214', borderRadius: 10, padding: 12, fontSize: 14 },
   disabled: { opacity: 0.5 },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  cta: { minHeight: 48, borderRadius: 12, backgroundColor: '#22c55e', alignItems: 'center', justifyContent: 'center' },
+  ctaText: { color: '#0f0f11', fontSize: 15, fontWeight: '700' },
 });
