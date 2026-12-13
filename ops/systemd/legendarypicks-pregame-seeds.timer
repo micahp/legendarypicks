@@ -1,0 +1,11 @@
+# /etc/systemd/system/legendarypicks-pregame-seeds.timer
+[Unit]
+Description=Check for new NFL pregame snapshots every 15 minutes and run 10 seeds for each new attempt
+
+[Timer]
+OnCalendar=*-*-* *:05/15:00 America/Chicago
+Persistent=false
+Unit=legendarypicks-pregame-seeds.service
+
+[Install]
+WantedBy=timers.target

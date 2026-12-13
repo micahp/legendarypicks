@@ -14,6 +14,17 @@ ROOT = Path(__file__).resolve().parents[2]
 DB = Path('/root/legendarypicks/backend/data/picks.dev.db')
 OUTPUT = Path('/root/runs')
 API = 'http://127.0.0.1:8096/api/nfl/games?date='
+PLAYER_REGISTER_URL = 'https://github.com/nflverse/nflverse-data/releases/download/players/players.parquet'
+
+
+def fetch_player_register(attempt, now):
+    """Current nflverse player register, saved with the attempt. Club-page players match to GSIS ids through it; without
+    it the builder matches by name and stored position only, and refuses players whose stored position differs."""
+    path = attempt / 'sources' / f"players.{now.strftime('%Y%m%dT%H%M%SZ')}.parquet"
+    path.parent.mkdir(exist_ok=True)
+    with urllib.request.urlopen(PLAYER_REGISTER_URL, timeout=180) as response:
+        path.write_bytes(response.read())
+    return path
 
 
 def utc(value):
@@ -116,12 +127,14 @@ def main():
             raise ValueError('SNAPSHOT_RETRY_LIMIT:' + str(folder))
         attempt = folder / now.strftime('attempt-%Y%m%dT%H%M%S%fZ')
         attempt.mkdir()
+        register = fetch_player_register(attempt, now)
         evidence = [{'game_id': game_id, 'url': url, 'source': source, 'age_seconds': age,
                      'observed_utc': observed.isoformat(), 'event': event}
                     for game_id, _, url, source, age, event, observed in entries]
         (attempt / 'scoreboard-evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
         cmd = [sys.executable, str(ROOT / 'scripts/nfl_sequence/build_current_snapshots.py'), '--db', str(DB),
-               '--season', str(season), '--week', str(week), '--out', str(attempt), '--membership-source', 'official-current', '--games']
+               '--season', str(season), '--week', str(week), '--out', str(attempt), '--membership-source', 'official-current',
+               '--player-register', str(register), '--games']
         cmd.extend(row[0] for row in entries)
         env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
         result = subprocess.run(cmd, check=False, cwd=ROOT, env=env, timeout=600)
