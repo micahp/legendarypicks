@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   cardFights, heroFight, pickProgress, crowdShare, normalizeName, poolFighterFor, picksToPool,
-  lineupFromPicks, lineupSummary, addableFighters, lineupStorageKey, readSavedLineup,
+  lineupFromPicks, lineupSummary, addableFighters, lineupStorageKey, readSavedLineup, bracketLine,
 } = require('../forYou.cjs');
 
 const NOW = Date.UTC(2026, 11, 12, 18);
@@ -118,4 +118,14 @@ test('saved lineups are tied to their slate and drop fighters no longer in the p
   assert.deepEqual(readSavedLineup(JSON.stringify({ ids: ['rw:1', 'rw:99', 'rw:1', 'rw:3'] }), pool), ['rw:1', 'rw:3']);
   assert.equal(readSavedLineup('not json', pool), null);
   assert.equal(readSavedLineup(JSON.stringify({ ids: ['rw:99'] }), pool), null);
+});
+
+test('the bracket row says what the endpoint actually reports', () => {
+  assert.deepEqual(bracketLine(null, 404), { text: 'Not in the app yet', live: false });
+  assert.equal(bracketLine(null, 500).live, false);
+  assert.equal(bracketLine(null, undefined), null);
+  assert.match(bracketLine({ state: 'projected' }).text, /Projected/);
+  assert.match(bracketLine({ state: 'official', entriesOpen: true, writesEnabled: true }).text, /entries open$/);
+  assert.match(bracketLine({ state: 'official', entriesOpen: false }).text, /closed/);
+  assert.equal(bracketLine({ state: 'pending' }).live, false);
 });

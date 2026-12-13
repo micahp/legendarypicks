@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { API_BASE } from './apiClient.cjs';
-import { crowdShare, heroFight, pickProgress } from './forYou.cjs';
+import { API_BASE, getJson } from './apiClient.cjs';
+import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
 import { SAMPLE_DISCOVER, SAMPLE_PEOPLE, SAMPLE_SCOPES } from './previewContent.cjs';
 import TabIcon from './TabIcon';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
@@ -27,6 +27,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const [card, setCard] = useState(null);
   const [cardError, setCardError] = useState(null);
   const [poolReady, setPoolReady] = useState(false);
+  const [bracket, setBracket] = useState({ data: null, status: null });
   const [crowd, setCrowd] = useState(null);
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,6 +45,9 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
     Promise.allSettled([
       loadCard(controller.signal).then(value => { if (!controller.signal.aborted) setCard(value); }),
       loadPool(controller.signal).then(slate => { if (!controller.signal.aborted) setPoolReady(!!slate); }),
+      getJson('/brackets/cfp-2026', { signal: controller.signal })
+        .then(data => { if (!controller.signal.aborted) setBracket({ data, status: null }); })
+        .catch(error => { if (!controller.signal.aborted) setBracket({ data: null, status: error.status || 'error' }); }),
     ]).then(([cardResult]) => {
       if (controller.signal.aborted) return;
       if (cardResult.status === 'rejected') setCardError('The UFC card could not be loaded. Pull to refresh.');
@@ -79,6 +83,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   };
 
   const split = crowdShare(crowd);
+  const bracketInfo = bracketLine(bracket.data, bracket.status);
   const date = new Date(clock);
   const scopeInfo = SAMPLE_SCOPES.find(item => item.id === scope);
 
@@ -163,12 +168,22 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         <View style={s.panel}>
           <Text style={s.kicker}>UFC</Text>
           <Text style={s.body}>No UFC fights are open for picks this week.</Text>
-          <Pressable accessibilityRole="button" onPress={() => navigate('/brackets')} style={s.linkRow}>
-            <Text style={s.body}>College football Bracket Challenge</Text><Text style={s.link}>Open ›</Text>
-          </Pressable>
         </View>
       )}
       {cardError && <Text style={s.warning}>{cardError}</Text>}
+
+      {bracketInfo && (
+        <View style={s.panel}>
+          <Text style={s.kicker}>MORE TO PLAY</Text>
+          <Pressable accessibilityRole="button" onPress={() => navigate('/brackets')} style={s.linkRow}>
+            <View style={s.flexText}>
+              <Text style={s.body}>College football Bracket Challenge</Text>
+              <Text style={bracketInfo.live ? s.muted : s.faint}>{bracketInfo.text}</Text>
+            </View>
+            <Text style={s.link}>Open ›</Text>
+          </Pressable>
+        </View>
+      )}
 
       <View style={s.sectionHead}><Text style={s.heading}>Your people</Text><Preview label="Sample" /></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>
@@ -249,6 +264,7 @@ const s = StyleSheet.create({
   barAway: { backgroundColor: '#52525b' },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: C.line },
   linkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  flexText: { flex: 1, gap: 2 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   heading: { color: C.text, fontSize: 20, fontWeight: '700' },

@@ -146,7 +146,21 @@ function readSavedLineup(raw, poolFighters) {
   }
 }
 
+// One line for the Bracket Challenge row on Home, from /brackets/cfp-2026.
+// A 404 means the feature isn't deployed; any other failure says so plainly.
+function bracketLine(data, errorStatus) {
+  if (errorStatus === 404) return { text: 'Not in the app yet', live: false };
+  if (errorStatus) return { text: 'Bracket unavailable right now', live: false };
+  if (!data) return null;
+  if (data.state === 'projected') return { text: 'Projected field is up · entries not open yet', live: true };
+  if (data.state === 'official' && data.entriesOpen && data.writesEnabled) return { text: 'Official field · entries open', live: true };
+  if (data.state === 'official' && data.entriesOpen) return { text: 'Official field · entries open soon', live: true };
+  if (data.state === 'official') return { text: 'Entries closed · see the bracket and results', live: true };
+  return { text: 'The bracket publishes when the CFP field is released', live: false };
+}
+
 module.exports = {
+  bracketLine,
   cardFights, heroFight, pickProgress, crowdShare, normalizeName, poolFighterFor, picksToPool,
   lineupFromPicks, lineupSummary, addableFighters, lineupStorageKey, readSavedLineup,
 };
