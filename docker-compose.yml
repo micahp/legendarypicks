@@ -8,6 +8,9 @@ services:
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       LP_LLM_PROVIDERS: "openrouter,nous"
+      # CFP Bracket Challenge store (its own SQLite file on the data bind mount). Read-only on prod:
+      # LP_BRACKETS_ANONYMOUS_WRITES is not set, so entries stay closed.
+      LP_BRACKETS_DB: "/app/data/brackets-cfp-2026.db"
       # Esports slate sources (v0.3.0). Same host-shell pass-through as the DeepSeek key —
       # without these the esports board silently degrades: no PandaScore truth layer, no
       # GRID live scores, no YouTube stream resolution. Source /root/.hermes/.env before up.
