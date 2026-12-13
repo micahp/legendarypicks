@@ -6,6 +6,21 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-audio",
+      "expo-asset",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Suggest a city for your hometown. You choose whether to use it.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false,
+          "isIosReducedAccuracyByDefault": true
+        }
+      ]
+    ],
     "platforms": [
       "ios",
       "android"
@@ -21,10 +36,6 @@
       "image": "./assets/icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#0f0f11"
-    },
-    "plugins": [
-      "expo-audio",
-      "expo-asset"
-    ]
+    }
   }
 }

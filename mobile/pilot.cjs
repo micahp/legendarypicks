@@ -62,6 +62,8 @@ const stories = [
   tie,
 }));
 function matches(s, a) {
+  if (a.schoolId && a.schoolId !== "228778" && a.schoolId !== "0") return 0;
+  if (a.kind === "place" && a.state && a.state !== "TX") return 0;
   const key = a.name.trim().toLowerCase();
   if (a.kind === "place")
     return s.places.toLowerCase().split(" ").includes(key) && key ? 4 : 0;
@@ -138,7 +140,8 @@ function games(rows, league) {
         g.game_id &&
         g.home?.name &&
         g.away?.name &&
-        /(Z|[+-]\d\d:\d\d)$/.test(g.date) &&
+        (/(Z|[+-]\d\d:\d\d)$/.test(g.date) ||
+          (g.date_precision === "day" && /^\d{4}-\d\d-\d\d$/.test(g.date))) &&
         Number.isFinite(Date.parse(g.date)),
     )
     .map((g) => {
@@ -156,9 +159,15 @@ function games(rows, league) {
         [g.away, g.home].every((t) => Number.isFinite(t.score));
       return {
         id: league + "/" + g.game_id,
+        league,
+        detail: typeof g.status_detail === "string" ? g.status_detail : "",
+        scores: scores ? [g.away.score, g.home.score] : null,
+        dayOnly: g.date_precision === "day",
         teams,
         state,
-        time: Date.parse(g.date),
+        time: Date.parse(
+          g.date_precision === "day" ? g.date + "T12:00:00" : g.date,
+        ),
         title: [g.away, g.home]
           .map((t) => t.name + (scores ? " " + t.score : ""))
           .join(" at "),
