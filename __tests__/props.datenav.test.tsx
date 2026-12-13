@@ -24,10 +24,11 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/props?tab=props')
   ;(global as any).fetch = jest.fn((url: string) => {
     if (url.includes('/api/props/slate')) {
+      const date = new URLSearchParams(url.split('?')[1]).get('date')
       return Promise.resolve(json(SLATE.map((g, i) => ({
-        id: i + 1, date: g.date, league: g.league,
+        game_id: i + 1, prop_count: 1, date: g.date, league: g.league,
         home: 'H', away: 'A', markets: [],
-      }))))
+      })).filter(game => !date || game.date === date)))
     }
     if (url.includes('/api/props/history')) return Promise.resolve(json({ games: [] }))
     return Promise.resolve(json([]))

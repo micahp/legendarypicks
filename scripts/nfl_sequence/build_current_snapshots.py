@@ -458,6 +458,9 @@ def main(argv=None):
     ap.add_argument('--season', type=int, default=2026)
     ap.add_argument('--week', type=int, required=True)
     ap.add_argument('--games', nargs='*', help='game ids; default every game in the week that has not started')
+    ap.add_argument('--finalize-started', action='store_true',
+                    help=('also build games that already kicked off, from current data, as class post_kickoff_finalized; '
+                          'never a pregame snapshot'))
     ap.add_argument('--player-register', type=str,
                     help='nflverse players register (parquet); official-current uses it to match club-page players to GSIS ids')
     ap.add_argument('--retry-slate-manifest', type=Path,
@@ -573,11 +576,13 @@ def main(argv=None):
                 if game_id in kickoff_errors:
                     raise ValueError('KICKOFF_REFUSED: ' + kickoff_errors[game_id])
                 kickoff, url, kickoff_observed = kickoff_facts[game_id]
-                if kickoff.replace(tzinfo=timezone.utc) <= now:
+                started = kickoff.replace(tzinfo=timezone.utc) <= now
+                if started and not args.finalize_started:
                     raise ValueError(f'GAME_ALREADY_STARTED {game_id}')
                 snap = pregame_snapshot.build(args.db, game_id, cutoff, kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}',
                                               kickoff_source_url=url, archive_schedule=schedule, archive_depth=depth,
-                                              injury_report=injury, evaluation='prospective_forecast')
+                                              injury_report=injury,
+                                              evaluation='post_kickoff_finalized' if started else 'prospective_forecast')
                 frozen_schedule = snap['schedule']
                 oracle.check_captured_schedule(frozen_schedule, row)
                 frozen_schedule['kickoff_observed_utc'] = kickoff_observed.isoformat()
@@ -591,9 +596,10 @@ def main(argv=None):
                         'source_available_utc': depth_at.isoformat(), 'sha256': depth_sha}
                 provenance = pregame_snapshot.input_provenance(frozen_schedule, snap['rosters'],
                                                                pregame_snapshot.parse_as_of(cutoff))
-                snap['evaluation'] = {'class': 'prospective_forecast', 'verified': not provenance['unverified'],
+                snap['evaluation'] = {'class': 'post_kickoff_finalized' if started else 'prospective_forecast',
+                                      'verified': not provenance['unverified'] and not started,
                                       'unverified_inputs': provenance['unverified']}
-                if provenance['unverified']:
+                if provenance['unverified'] and not started:
                     raise ValueError('SNAPSHOT_INPUT_PROVENANCE_UNVERIFIED: ' + '; '.join(provenance['unverified']))
             except ValueError as exc:
                 refused.append(f'{game_id}: {exc}')

@@ -1,3 +1,54 @@
+## v10.4.1
+
+### NFL fantasy rankings
+
+- Team rosters come from site.web.api.espn.com. site.api.espn.com refuses this host.
+- A short first name matches its long form when the last names match (Drew and Andrew Ogletree).
+- An ESPN roster row that is not a current player is skipped by its ESPN id and recorded in the slate. One row so far: Billy Kilmer (born 1939) on WAS. Any other unknown id still stops the build.
+
+### CFP Bracket Challenge
+
+- The prod backend reads the bracket store (LP_BRACKETS_DB). Before this, /brackets showed "Bracket store not configured". Entries stay closed.
+
+## v10.4.0
+
+All work merged to dev since v10.3.0 (525 commits).
+
+### Props board
+
+- The game slate is now part of the Props board. There is one page for lines and games.
+- More props load by themselves when you scroll down.
+- Game details open on the Props tab.
+
+### College football
+
+- The NCAAF playoff tabs show the shared postseason view: field, results and bracket.
+- Verified CFP final scores and the official field records.
+- Team scouting articles for the CFP field, with editorial capsules and links to the evidence.
+- NCAAF radio links on game pages.
+- The CFP Bracket Challenge (/brackets) is in this build. It is still exploratory, so it is not in the top navigation. The CFP league page links to it.
+
+### NFL projections
+
+- Opportunity V1 weekly projections and the fantasy projection routes (/api/nfl/projections, /api/nfl/fantasy-projections).
+- The weekly forecast lifecycle checks the cutoff and the rank composition.
+
+### Tennis
+
+- The v1 and v2 tennis models each have their own route. v2 is active and v1 is kept.
+- v1 forecasts are stored, locked and graded next to v2.
+
+### Fixes
+
+- A UFC fighter no longer shows the stored opponent as their team.
+- Mobile shell navigation layout.
+
+### Runtime and research
+
+- The backend image runs Python 3.12.13 and installs from a hashed lock file.
+- NFL model work: V1 Complete candidate, V1.7 launch gate, official current rosters, cutoff elevations, the family runner and the Oracle snapshot builders.
+- Expo internal preview of the app (not deployed).
+
 ## v10.3.0
 
 ### NFL box score

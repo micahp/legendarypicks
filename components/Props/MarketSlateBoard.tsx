@@ -8,6 +8,7 @@ import { isPickem } from './odds'
 
 interface BoardProp {
   id: number
+  game_id?: number
   market: string
   line: number
   side: string
@@ -350,11 +351,14 @@ function EmptyBoard({ filterLabel, onViewAll }: {
   )
 }
 
-export default function MarketSlateBoard({ league, date, filterLabel, onViewAll }: {
+export default function MarketSlateBoard({ league, date, filterLabel, onViewAll, gameId, allowedGameIds, summaryGames }: {
   league: string
   date: string
   filterLabel?: string
   onViewAll?: () => void
+  gameId?: number
+  allowedGameIds?: number[]
+  summaryGames?: SlateMarketSummary[]
 }) {
   const [props, setProps] = useState<BoardProp[]>([])
   const [marketOptions, setMarketOptions] = useState<MarketOption[]>([])
@@ -368,6 +372,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
   // A partial board is a fact the reader must see, not a silent shortfall.
   const [truncated, setTruncated] = useState(false)
   const [rowLimit, setRowLimit] = useState(ROW_WINDOW)
+  const loadMoreRef = useRef<HTMLDivElement>(null)
   const [historyByRow, setHistoryByRow] = useState<Record<string, HistoryState>>({})
   const [selectedLineByRow, setSelectedLineByRow] = useState<Record<string, string>>({})
   const historyRequest = useRef(0)
@@ -407,9 +412,12 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
     setSelectedLineByRow({})
 
     const loadMarketSummary = async () => {
-      const response = await fetch(`/api/props/slate?${summaryParams}`, { signal: controller.signal })
-      if (!response.ok) throw new Error(`Market summary request failed (${response.status})`)
-      const games = await response.json()
+      const games = summaryGames ?? await (async () => {
+        const response = await fetch(`/api/props/slate?${summaryParams}`, { signal: controller.signal })
+        if (!response.ok) throw new Error(`Market summary request failed (${response.status})`)
+        return response.json()
+      })()
+      if (controller.signal.aborted) return
       if (!Array.isArray(games)) throw new Error('Market summary response was not a list')
 
       // New summaries carry counts only; one selected market is fetched below.
@@ -431,8 +439,11 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
 
       const fallbackParams = new URLSearchParams({ date })
       if (league !== 'All') fallbackParams.set(league.includes(',') ? 'leagues' : 'league', league)
+      if (gameId !== undefined) fallbackParams.set('game_id', String(gameId))
       const fallback = await fetchAllProps(fallbackParams, controller.signal)
+      if (controller.signal.aborted) return
       const fallbackProps = fallback.rows
+      if (gameId !== undefined && fallbackProps.some(prop => !allowedGameIds?.includes(prop.game_id ?? -1))) throw new Error('Unexpected game in prop response')
       setTruncated(fallback.truncated)
       const counts = new Map<string, number>()
       for (const row of groupProps(fallbackProps)) {
@@ -453,7 +464,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
     })
 
     return () => controller.abort()
-  }, [date, league])
+  }, [date, league, gameId, allowedGameIds, summaryGames])
 
   const allRows = useMemo(() => groupProps(props), [props])
   const activeRows = useMemo<ActiveBoardRow[]>(() => allRows.map(row => {
@@ -479,12 +490,15 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
     if (!activeMarket || loadedMarket === '*' || loadedMarket === activeMarket) return
     const controller = new AbortController()
     const params = new URLSearchParams({ date, market: activeMarket })
+    if (gameId !== undefined) params.set('game_id', String(gameId))
     if (league !== 'All') params.set(league.includes(',') ? 'leagues' : 'league', league)
 
     setLoading(true)
     setError(null)
     fetchAllProps(params, controller.signal)
       .then(result => {
+        if (controller.signal.aborted) return
+        if (gameId !== undefined && result.rows.some(prop => !allowedGameIds?.includes(prop.game_id ?? -1))) throw new Error('Unexpected game in prop response')
         setProps(result.rows)
         setTruncated(result.truncated)
         setLoadedMarket(activeMarket)
@@ -498,7 +512,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
       })
 
     return () => controller.abort()
-  }, [activeMarket, date, league, loadedMarket])
+  }, [activeMarket, date, league, loadedMarket, gameId, allowedGameIds])
 
   const marketRows = useMemo(
     () => activeRows.filter(row => row.market === activeMarket),
@@ -513,7 +527,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
   const windowRows = useMemo(() => marketRows.slice(0, rowLimit), [marketRows, rowLimit])
 
   // A different market or slate is a different list, so the window starts over.
-  useEffect(() => { setRowLimit(ROW_WINDOW) }, [activeMarket, date, league])
+  useEffect(() => { setRowLimit(ROW_WINDOW) }, [activeMarket, date, league, gameId])
 
   const marketLineCount = useMemo(
     () => marketRows.reduce((count, row) => count + row.lines.length, 0),
@@ -533,7 +547,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
       historyControllers.current.forEach((controller) => controller.abort())
       historyControllers.current.clear()
     }
-  }, [activeMarket, date, league])
+  }, [activeMarket, date, league, gameId])
 
 
   const sortedRows = useMemo(() => {
@@ -603,6 +617,18 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
 
   // `sortedRows` already covers only the window, so this is what renders.
   const visibleRows = sortedRows
+
+  useEffect(() => {
+    const target = loadMoreRef.current
+    if (!target || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setRowLimit(current => Math.min(current + ROW_WINDOW, marketRows.length))
+      }
+    }, { rootMargin: '400px' })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [marketRows.length, rowLimit, loading, error])
 
   // Driven by the stable window: the board opens at most `rowLimit` history
   // requests, however large the market is.
@@ -709,7 +735,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-zinc-200">Choose a market</h2>
-            <p className="text-xs text-zinc-500">Every available player line across this slate</p>
+            <p className="text-xs text-zinc-500">{gameId === undefined ? 'Every available player line across this slate' : 'Every available player line for this game'}</p>
           </div>
           <span className="shrink-0 text-xs text-zinc-500 tabular-nums">
             {marketRows.length} props{marketLineCount !== marketRows.length ? ` · ${marketLineCount} lines` : ''}
@@ -807,19 +833,6 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
           </span>
         </div>
       </div>
-
-      {marketRows.length > visibleRows.length && (
-        <div
-          role="status"
-          data-row-window
-          className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-xs text-zinc-400"
-        >
-          Showing <span className="tabular-nums text-zinc-200">{visibleRows.length}</span> of{' '}
-          <span className="tabular-nums text-zinc-200">{marketRows.length}</span> lines in this
-          market. Hit rate is loaded only for the lines shown, so this ranks the lines on
-          screen, not the whole market.
-        </div>
-      )}
 
       <div className="space-y-3">
         {visibleRows.map(row => {
@@ -981,14 +994,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
       </div>
 
       {marketRows.length > visibleRows.length && (
-        <button
-          type="button"
-          data-show-more-rows
-          onClick={() => setRowLimit(current => current + ROW_WINDOW)}
-          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
-        >
-          Show {Math.min(ROW_WINDOW, marketRows.length - visibleRows.length)} more
-        </button>
+        <div ref={loadMoreRef} role="status" className="py-3 text-center text-sm text-zinc-400">Loading more lines…</div>
       )}
     </section>
   )

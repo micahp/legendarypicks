@@ -72,6 +72,8 @@ export default function NativeProps() {
 
   return (
     <View style={styles.screen}>
+      {/* Page title, as on the web page's heading row. */}
+      <Text style={styles.pageTitle}>Props</Text>
       {/* Page tabs first; the sport and competition filters apply to whichever tab is open. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabRail} contentContainerStyle={styles.tabs}>
         {TABS.map(([key, label]) => (
@@ -148,6 +150,7 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: '#14532d' },
   chipText: { color: '#a1a1aa', fontSize: 13, fontWeight: '600' },
   chipTextOn: { color: '#bbf7d0' },
+  pageTitle: { color: '#fafafa', fontSize: 30, fontWeight: '800', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   tabRail: { flexGrow: 0, flexShrink: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#27272a' },
   tabs: { paddingHorizontal: 8 },
   tab: { paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },

@@ -5,6 +5,9 @@ Status: **Design / engineering specification only. Not implemented or approved f
 Proposed initial rollout: **NFL only, gated by source and forecast readiness.**  
 Canonical IA: [DECISION-forecast-first-leagues-market-first-props-2026-10-20.md](DECISION-forecast-first-leagues-market-first-props-2026-10-20.md).
 
+
+**Navigation amendment (2026-12-12):** The standalone Slate destination is superseded by the game rail on the default Props board. All games remains the default scope; choosing a fixture scopes market counts and offer queries by prop-game ID (including the existing NBA duplicate-fixture grouping). A selected fixture also supports the previous game-first, by-player view. `?tab=slate` remains a compatibility alias to the consolidated board and explicit `?date=` retains its meaning. This amendment affects navigation only; it does not authorize forecast-model publication or Model-tab retirement. Runtime rollout requires integration verification.
+
 ## 0. Decision
 
 Make the model's next-game player forecast **discoverable before a player search**, but **do not add a sixth Props tab or a separate Player Projections island**.

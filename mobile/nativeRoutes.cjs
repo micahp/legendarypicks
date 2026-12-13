@@ -24,4 +24,20 @@ function isNativeBracket(url) {
   return !!parsed && parsed.pathname === '/brackets';
 }
 
-module.exports = { ufcTabFor, isNativeBracket };
+// Website links that should open the native screen instead of the WebView. Returns the native
+// navigate() path, or null when the link stays on the web. Covers the same screens the tab bar and
+// More menu open, plus native game detail and the native UFC tabs.
+const NATIVE_PATHS = ['/scores', '/news', '/props', '/predict', '/esports', '/brackets'];
+const GAME_PATH = /^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/;
+
+function nativePathFor(url) {
+  const parsed = parseLp(url);
+  if (!parsed) return null;
+  const ufcTab = ufcTabFor(url);
+  if (ufcTab) return '/leagues/ufc?tab=' + ufcTab;
+  const path = parsed.pathname.replace(/\/+$/, '') || '/';
+  if (NATIVE_PATHS.includes(path) || GAME_PATH.test(path)) return path;
+  return null;
+}
+
+module.exports = { ufcTabFor, isNativeBracket, nativePathFor };

@@ -47,7 +47,7 @@ async function findAlternateExample(page) {
       for (const [market, offers] of markets) {
         if (offers.size > 1 && Array.from(offers.values()).some(sides =>
           sides.has('over') && sides.has('under'))) {
-          return { gameId: game.game_id, player: player.name, market, offerCount: offers.size }
+          return { gameId: game.game_id, date: game.date, player: player.name, market, offerCount: offers.size }
         }
       }
     }
@@ -99,13 +99,19 @@ async function findAlternateExample(page) {
     // Slate: discover a live multi-line player/market and prove it renders as
     // one row, one line dropdown, and one OVER/UNDER pair.
     await page.goto(`${BASE}/props`, { waitUntil: 'domcontentloaded', timeout: TIMEOUT })
-    await page.locator('[data-slate-game]').first().waitFor({ timeout: TIMEOUT })
+    await page.getByLabel('Next slate date').waitFor({ timeout: TIMEOUT })
     const example = await findAlternateExample(page)
     check(example, 'no current multi-line slate example was discoverable')
     if (example) {
+      await page.goto(`${BASE}/props?tab=slate&date=${example.date}`, { waitUntil: 'domcontentloaded', timeout: TIMEOUT })
       const game = page.locator(`[data-slate-game-id="${example.gameId}"]`)
-      await game.getByRole('button').first().click()
-      const player = game.locator(`[data-slate-player="${example.player.replace(/"/g, '\\"')}"]`)
+      await game.waitFor({ timeout: TIMEOUT })
+      check(await page.getByRole('button', { name: 'Slate', exact: true }).count() === 0,
+        'Standalone Slate tab is still present')
+      await game.click()
+      check(await game.getAttribute('aria-pressed') === 'true', 'Selected game is not active')
+      await page.getByRole('button', { name: 'By player', exact: true }).click()
+      const player = page.getByRole('region', { name: 'Game props by player' }).locator(`[data-slate-player="${example.player.replace(/"/g, '\\"')}"]`)
       await player.waitFor({ timeout: TIMEOUT })
       const row = player.locator(`[data-slate-market-row="${example.market}"]`)
       await row.waitFor({ timeout: TIMEOUT })
@@ -119,7 +125,10 @@ async function findAlternateExample(page) {
       check(await row.getByRole('button', { name: 'UNDER' }).count() === 1,
         'Slate did not collapse UNDER to one control')
       evidence.push(`slate=${example.player}/${example.market} ${example.offerCount} lines in 1 row`)
+      await page.getByRole('button', { name: /All games/ }).click()
+      check(await page.getByRole('button', { name: /All games/ }).getAttribute('aria-pressed') === 'true', 'All games did not reset the fixture filter')
     }
+    await page.goto(`${BASE}/props`, { waitUntil: 'domcontentloaded', timeout: TIMEOUT })
 
     // Props UFC: selecting a method market must open and request fight form
     // without a disclosure click.

@@ -2,7 +2,9 @@
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getJson } from './apiClient.cjs';
 
-export default function NativeScoreDetail({ path, game }) {
+// game is null when the detail is opened by a link (Home, web); the detail then loads from the path alone.
+export default function NativeScoreDetail({ path, game: gameProp }) {
+  const game = gameProp || {};
   const [, , league, id] = path.split('/');
   const cod = league === 'call-of-duty';
   const endpoint = cod ? '/cod/' + id + '/context' : '/' + league + '/game/' + id + '/detail';

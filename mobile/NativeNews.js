@@ -13,6 +13,8 @@ export default function NativeNews({ story, onStory, openExternal }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Pull-to-refresh spinner. Separate from `loading` so a first load shows one spinner, not two.
+  const [pulling, setPulling] = useState(false);
   const [revision, setRevision] = useState(0);
   const [league, setLeague] = useState('home');
   useEffect(() => {
@@ -24,7 +26,7 @@ export default function NativeNews({ story, onStory, openExternal }) {
     }).catch(() => {
       if (!controller.signal.aborted) setError(true);
     }).finally(() => {
-      if (!controller.signal.aborted) setLoading(false);
+      if (!controller.signal.aborted) { setLoading(false); setPulling(false); }
     });
     return () => controller.abort();
   }, [revision]);
@@ -47,7 +49,7 @@ export default function NativeNews({ story, onStory, openExternal }) {
     { title: selected === 'home' ? 'Conversations across leagues' : 'Conversations', kind: 'conversation', data: conversations },
     { title: 'More news', kind: 'article', data: articles },
   ].filter(section => section.data.length);
-  const refresh = () => setRevision(value => value + 1);
+  const refresh = () => { setPulling(true); setRevision(value => value + 1); };
 
   return (
     <View style={styles.root}>
@@ -63,11 +65,11 @@ export default function NativeNews({ story, onStory, openExternal }) {
             ))}
           </ScrollView>
         </View>
-        {error && <Pressable accessibilityRole="button" onPress={refresh} style={styles.row}>
+        {error && <Pressable accessibilityRole="button" onPress={() => setRevision(value => value + 1)} style={styles.row}>
           <Text style={styles.text}>Unable to load news. Try again.</Text>
         </Pressable>}
         <SectionList sections={sections} keyExtractor={item => String(item.conv_id ?? item.id)}
-          refreshing={loading} onRefresh={refresh} stickySectionHeadersEnabled={false}
+          refreshing={pulling} onRefresh={refresh} stickySectionHeadersEnabled={false}
           ListEmptyComponent={loading ? <ActivityIndicator color="#22c55e" /> : !error
             ? <Text style={styles.muted}>No news available for {label(selected)}.</Text> : null}
           renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={styles.section}>{section.title}</Text>}

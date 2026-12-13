@@ -63,7 +63,7 @@ def capture(season: int, out: Path, *, now: dt.datetime | None = None, fetch=Non
         rosters[team] = {"url": url, "path": str(path), "espn_timestamp": payload["timestamp"]}
     return {"season": season, "captured_stamp": stamp, "out": str(out),
             "files": 2 + len(teams), "espn_requests": len(teams),
-            "espn_host": "site.api.espn.com", "rosters": rosters}
+            "espn_host": "site.web.api.espn.com", "rosters": rosters}
 
 
 def main() -> None:

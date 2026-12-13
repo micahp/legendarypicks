@@ -107,7 +107,8 @@ def load_frozen_snapshot(path: str) -> dict:
             raise ValueError(f'frozen pregame snapshot has an invalid {side} roster')
     cutoff = parse_as_of(snapshot.get('as_of'))
     kickoff = schedule.get('scheduled_kickoff_utc')
-    if kickoff and cutoff >= parse_as_of(kickoff):
+    finalized = (snapshot.get('evaluation') or {}).get('class') == 'post_kickoff_finalized'
+    if kickoff and cutoff >= parse_as_of(kickoff) and not finalized:
         raise ValueError('frozen pregame snapshot cutoff is not before scheduled kickoff')
     frozen = snapshot.get('roster_resolution')
     if frozen is not None:
@@ -318,7 +319,8 @@ def build(db: str, game_id: str, as_of: str, kickoff_utc: str | None = None,
     scheduled_start = parse_as_of(kickoff_utc) if kickoff_utc else None
     if bool(scheduled_start) != bool(kickoff_source_url):
         raise ValueError('--kickoff-utc and --kickoff-source-url must be supplied together')
-    if scheduled_start and cutoff >= scheduled_start:
+    finalized = evaluation == 'post_kickoff_finalized'
+    if scheduled_start and cutoff >= scheduled_start and not finalized:
         raise ValueError('--as-of must precede the verified scheduled kickoff')
     con = sqlite3.connect(f'file:{db}?mode=ro', uri=True, timeout=10)
     con.row_factory = sqlite3.Row

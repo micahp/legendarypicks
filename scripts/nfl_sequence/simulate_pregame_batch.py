@@ -416,6 +416,8 @@ def run_batch(args):
             error = f'{type(exc).__name__}: {exc}'
             validation_error = record is not None
         outcome = _record_outcome(seed, record, error, validation_error)
+        if args.box_scores and record is not None:
+            outcome['box_score'] = record['stats']
         outcomes.append(outcome)
         if outcome['valid_full_game'] and record:
             games_with_player_stats += 1
@@ -558,6 +560,8 @@ def main(argv=None):
                     help='research try-policy ablation; unconditional remains the control/default')
     ap.add_argument('--no-safety-table', action='store_true',
                     help='control arm: disable observed safety free kicks and retain the old safety blocker')
+    ap.add_argument('--no-box-scores', dest='box_scores', action='store_false',
+                    help='leave each seed\'s team and player box score out of the output (on by default)')
     ap.add_argument('--progress-every', type=int, default=1000,
                     help='print a progress line every N games; use 0 to disable')
     ap.add_argument('--out', help='also write the payload to this path')
