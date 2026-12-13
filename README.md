@@ -4,6 +4,31 @@ Legendary Picks is a sports data and prediction product for following live games
 
 This repository began as an FCL / NBA Top Shot experiment. NBA Top Shot moved into the core product space, so Legendary Picks pivoted away from that dependency and became an independent, data-first sports product. The old Flow setup is historical scaffolding, not the product architecture or a supported development path.
 
+## Run the mobile app (iOS / Android)
+
+The Expo SDK 58 app lives in `mobile/`. Install Node.js 22.13+ and a compatible Expo Go app on your phone. From the repository root:
+
+```bash
+cd mobile
+npm install
+npx expo start --go
+```
+
+For a phone on a different network (including cellular), use the ngrok tunnel that worked in the December 12 device session:
+
+```bash
+cd mobile
+npx expo start --go --tunnel ngrok
+```
+
+Run the second block from the repository root after installing dependencies, instead of the first block's start command. If Expo requests `@expo/ngrok`, allow it to install; see the [mobile setup guide](mobile/README.md) for manual setup and troubleshooting.
+
+On iPhone, scan the terminal QR code using the regular Camera app and open Expo Go. On Android, use Expo Go's QR scanner. Sign into the same Expo account in the CLI and on the phone. A remote server does not have to appear in the Expo Go project list; use the current session's launch link or QR code. Keep Metro running.
+
+No Mac, Xcode, EAS build, publishing step or Next.js server is needed to launch native Home. It is rendered from `mobile/NativeHome.js` and reads JSON from the existing public `https://legendarypicks.xyz/api` by default. Optional `EXPO_PUBLIC_LP_API_BASE` overrides the API; optional `EXPO_PUBLIC_LP_WEB_ORIGIN` selects a frontend only for legacy web tools opened on demand. Native Home changes appear through Metro, not a web deployment.
+
+See [mobile/README.md](mobile/README.md) for LAN/tunnel commands, dependency checks, connection troubleshooting and internal builds.
+
 ## Consumer mobile direction
 
 [Mobile experience and onboarding](docs/specifications/MOBILE-ONBOARDING.md) describes the proposed shift toward discovering athletes through hometowns, schools and shared history, the first Houston walkthrough and how to measure return visits.
@@ -36,6 +61,7 @@ The browser request path is database-backed. It must not scrape ESPN, load large
 
 | Location | Responsibility |
 | --- | --- |
+| `mobile/` | Expo iOS/Android app, native Home and navigation, direct API reads and legacy web tools. |
 | `pages/` | Next.js routes: scores, game detail, leagues, players, props, esports, and NFL tools. |
 | `components/` | Reusable UI, including score cards, game-detail tabs, league desks, props, and mock draft. |
 | `services/sports.ts` | Frontend client for the FastAPI contract. |

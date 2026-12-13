@@ -1,22 +1,93 @@
-# Legendary Picks mobile — Phase 1 pilot
+# Legendary Picks mobile — native Home
 
-Expo opens native onboarding and a device-local feed. SQLite stores guest choices. Account sync is unavailable. The Houston collection uses dated team and school sources. LP player IDs 29436 and 10093 resolve Allen and Hills. Only Allen has a connected performance row. Scores, game details, profiles and research use the deployed LP site.
+Home and navigation are React Native code in this directory. Native Home launches without a web frontend and reads the existing API directly. Other tabs and deeper tools are temporarily WebView-based and open only when selected. No personalized onboarding or native contest submission is implemented here.
 
 ## Run on a device
 
-Use Node 22.13+ and npm in mobile/.
+Prerequisites: Node.js 22.13+, npm and Expo Go compatible with SDK 58.
+Use a terminal in `mobile/`, not the repository root, for all Expo commands.
+Windows PowerShell, macOS and Linux can run the development server; a Mac is
+not required to preview on a physical iPhone.
 
-```sh
+### First-time setup
+
+From the repository root:
+
+```bash
 cd mobile
-npm ci
+npm install
 npm run check:deps
 npm test
-npx expo start --tunnel ngrok
+npx expo login
 ```
 
-Scan the QR code with a compatible Expo Go installation (SDK 58), or use
-`npm run ios` / `npm run android` with the appropriate local simulator.
-Do not alter root dependencies. Existing LP dev servers must remain untouched.
+Sign in to the same Expo account in Expo Go on your phone. The dependency
+check and tests are development checks, not a physical-device smoke test.
+There is no committed mobile lockfile at the time of this documentation update;
+use npm install rather than npm ci for a fresh checkout. Do not alter root
+dependencies or restart the managed LP web/backend services.
+
+### Optional environment overrides
+
+No environment file is required. Native Home reads `https://legendarypicks.xyz/api` by default, using GET requests. To use a different authorized HTTPS API, set `EXPO_PUBLIC_LP_API_BASE` in `mobile/.env.local`. The optional `EXPO_PUBLIC_LP_WEB_ORIGIN` affects legacy web tools only (defaults to the public site). These are independent settings; neither is a secret. Expo's Metro tunnel is not an API or frontend tunnel.
+
+### Start Metro
+
+Run **one** of the following from `mobile/`:
+
+| Connection | Command |
+| --- | --- |
+| Phone and computer on the same network | `npx expo start --go` |
+| Remote phone / cellular (ngrok; used in the December 12 session) | `npx expo start --go --tunnel ngrok` |
+| Remote phone / cellular (SDK 58 default Expo tunnel) | `npx expo start --go --tunnel` |
+
+If the ngrok dependency is missing and the CLI cannot install it automatically,
+install it from `mobile/` without changing the project manifest or lockfile:
+
+```bash
+npm install --no-save --package-lock=false @expo/ngrok
+npx expo start --go --tunnel ngrok
+```
+
+If the CLI specifically requires a global install, use `npm install -g @expo/ngrok`.
+Keep the Expo terminal running. For a later session, return to `mobile/` and run
+the chosen start command; reinstall dependencies only when needed.
+
+### Open on your phone
+
+- iOS: scan the current terminal QR code with the iPhone Camera app and tap
+  Open in Expo Go.
+- Android: scan the QR code in Expo Go.
+- If using a launch URL instead, open the current CLI-generated Expo Go link
+  on the phone. Do not reuse an old tunnel host, substitute the website URL,
+  or guess a scheme/port from a successful HTTPS request. The remote server
+  need not be listed under Development Servers or Projects.
+
+Once Metro and the phone are connected, edit `NativeHome.js` or `App.js` and reload/Fast Refresh. No Next.js deployment is needed for native changes. Only explicitly opened legacy web tools depend on a web frontend deployment.
+
+### Troubleshooting
+
+- On LAN, check iOS Local Network permission for Expo Go and the computer's
+  firewall. On cellular, use a tunnel rather than a private LAN IP.
+- If the default SDK 58 tunnel fails, use the explicit ngrok command above.
+  Both modes are documented in [Expo connection troubleshooting](https://docs.expo.dev/troubleshooting/development-server-connection/).
+- If the QR/link is missing, run Expo in an interactive terminal and obtain
+  the actual launch link from the current CLI session. Check the manifest,
+  its launch asset URL, and whether Metro receives the phone's bundle request.
+  A successful manifest HTTP response alone does not prove phone connectivity.
+- Do not publish the project or change SDK versions merely to make a
+  development server appear in Expo Go.
+- To clear the Metro cache when needed, append `--clear` to the selected
+  start command. Do not start a duplicate Metro session on the same port.
+
+Optional local simulators: `npm run ios` (macOS/Xcode) or
+`npm run android` (configured Android emulator).
+
+## Native Home and navigation
+
+Native Home renders from `NativeHome.js`. `homeData.cjs` defines API requests and selection rules. It reads UFC upcoming fights and the pool when eligible, CFP manifest, featured player, news conversations and a bounded five-league local-day score preview. Each source can fail independently. Pull to refresh. No picks or lineup submissions are performed by the native screen.
+
+Home, Scores, Explore, News and More are native tabs. Except Home, the destinations currently open existing web tools on demand; the first request enables compact web layout. More includes Props, Predict, Esports, Brackets and refresh. These legacy tools are not yet native and their availability depends on the configured web site. Verify the physical device, actual API payloads, navigation and event-lock behavior before claiming completion.
 
 ## Internal builds
 
@@ -58,3 +129,10 @@ generated assets and supply store-quality artwork before submission.
   Verify cookies, site storage and any supported sign-in flow across relaunch.
 - Record actual content and errors, not just HTTP status or a green unit test.
   Compare startup and interactions with mobile Safari/Chrome.
+
+This wrapper preserves the current dark web palette; it does not implement
+light mode, personalized onboarding/feed, native fantasy, notifications or
+new backend services. It is not an App Store-ready release. Apple guideline
+4.2 requires functionality beyond a repackaged website; review odds/contest
+features, privacy, content rights, age ratings, and store rules before a
+public submission. No production deployment or model changes are needed.

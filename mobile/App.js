@@ -1,34 +1,222 @@
-import Mobile from "./Mobile";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable,
-  StatusBar, StyleSheet, Text, View,
+  ActivityIndicator, Alert, BackHandler, Linking, Modal, Platform, Pressable,
+  ScrollView, StatusBar, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
+import NativeHome from './NativeHome';
+import NativeNews from './NativeNews';
+import NativeScores from './NativeScores';
+import NativeScoreDetail from './NativeScoreDetail';
+import NativeProps from './NativeProps';
+import NativePredict from './NativePredict';
+import NativeEsports from './NativeEsports';
+import NativeUfc from './NativeUfc';
+import NativeBracket from './NativeBracket';
+import { ufcTabFor, isNativeBracket } from './nativeRoutes.cjs';
 import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
+
+import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
 
 const BG = '#0f0f11';
 const FG = '#e5e5e5';
 const ACCENT = '#22c55e';
 
-export function Shell({initial=HOME}) {
+function Shell() {
   const web = useRef(null);
-  const current = useRef(initial);
+  const current = useRef(HOME);
   const canBack = useRef(false);
+  const ready = useRef(false);
+  const [route, setRoute] = useState(HOME);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [showHome, setShowHome] = useState(true);
+  const [showNews, setShowNews] = useState(false);
+  const [newsStarted, setNewsStarted] = useState(false);
+  const [story, setStory] = useState(null);
+  const [showScores, setShowScores] = useState(false);
+  const [scoresStarted, setScoresStarted] = useState(false);
+  const [scoreDetail, setScoreDetail] = useState(null);
+  const [showProps, setShowProps] = useState(false);
+  const [propsStarted, setPropsStarted] = useState(false);
+  const [showPredict, setShowPredict] = useState(false);
+  const [predictStarted, setPredictStarted] = useState(false);
+  const [showEsports, setShowEsports] = useState(false);
+  const [esportsStarted, setEsportsStarted] = useState(false);
+  const [showUfc, setShowUfc] = useState(false);
+  const [ufcStarted, setUfcStarted] = useState(false);
+  const [ufcRoute, setUfcRoute] = useState({ tab: 'predict' });
+  const [showBracket, setShowBracket] = useState(false);
+  const [bracketStarted, setBracketStarted] = useState(false);
+  const [webStarted, setWebStarted] = useState(false);
+  const [homeRefresh, setHomeRefresh] = useState(0);
   const [backAvailable, setBackAvailable] = useState(false);
-  const [uri, setUri] = useState(initial);
+  const [uri, setUri] = useState(nativeHome());
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const source = useMemo(() => ({ uri }), [uri]);
 
-  const back = useCallback(() => {
-    if (!canBack.current || !web.current) return false;
-    setError(false);
-    web.current.goBack();
-    return true;
+  const observeRoute = useCallback((url) => {
+    if (classifyUrl(url) !== 'internal') return;
+    if (pathOf(url) === '/') setShowHome(true);
+    if (url !== current.current) {
+      canBack.current = true;
+      setBackAvailable(true);
+    }
+    current.current = url;
+    setRoute(url);
   }, []);
+
+  const navigate = useCallback((path, selectedStory = null) => {
+    // UFC picks and optimizer are native. Other UFC tabs still use the web.
+    const ufc = ufcTabFor(path);
+    setShowUfc(!!ufc);
+    const bracket = isNativeBracket(path);
+    setShowBracket(bracket);
+    if (bracket) {
+      setShowNews(false);
+      setShowScores(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
+      setShowUfc(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setBracketStarted(true);
+      return;
+    }
+    if (ufc) {
+      setShowNews(false);
+      setShowScores(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setUfcStarted(true);
+      setUfcRoute({ tab: ufc });
+      return;
+    }
+    // Game rows open the native score detail, not the website game page.
+    if (/^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/.test(path)) {
+      setShowNews(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setShowScores(true);
+      setScoresStarted(true);
+      setScoreDetail({ path, game: null });
+      return;
+    }
+    setShowScores(path === '/scores');
+    setShowProps(path === '/props');
+    setShowPredict(path === '/predict');
+    setShowEsports(path === '/esports');
+    if (path === '/esports') {
+      setShowNews(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setEsportsStarted(true);
+      return;
+    }
+    if (path === '/predict') {
+      setShowNews(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setPredictStarted(true);
+      return;
+    }
+    if (path === '/props') {
+      setShowNews(false);
+      setMoreOpen(false);
+      setShowHome(false);
+      setPropsStarted(true);
+      return;
+    }
+    if (path === '/scores') {
+      setShowNews(false);
+      setMoreOpen(false);
+      setScoresStarted(true);
+      setScoreDetail(null);
+      return;
+    }
+    setShowNews(path === '/news');
+    if (path === '/news') {
+      setMoreOpen(false);
+      setNewsStarted(true);
+      setStory(selectedStory);
+      return;
+    }
+    if (path === '/') { setMoreOpen(false); setShowHome(true); return; }
+    const target = destination(path);
+    if (!target) return;
+    setMoreOpen(false);
+    setShowHome(false);
+    if (!webStarted) {
+      ready.current = false;
+      setUri(target + (target.includes('?') ? '&' : '?') + 'lpNativeShell=1');
+      setWebStarted(true);
+      return;
+    }
+    if (!error && ready.current && pathOf(current.current) === path && current.current.split(/[?#]/).length === 1) {
+      web.current?.injectJavaScript('window.scrollTo(0,0);true;');
+      return;
+    }
+    if (!error && ready.current && web.current) {
+      web.current.injectJavaScript(navigationScript(path));
+    } else {
+      ready.current = false;
+      setError(false);
+      setLoading(true);
+      setUri(target);
+      if (error || target === uri) {
+        canBack.current = false;
+        setBackAvailable(false);
+        setAttempt(n => n + 1);
+      }
+    }
+  }, [error, uri, webStarted]);
+
+  const back = useCallback(() => {
+    if (showScores) {
+      if (scoreDetail) setScoreDetail(null);
+      else setShowScores(false);
+      return true;
+    }
+    if (showEsports) {
+      setShowEsports(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showPredict) {
+      setShowPredict(false); setShowEsports(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showProps) {
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showUfc) {
+      setShowUfc(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showBracket) {
+      setShowBracket(false);
+      setShowHome(true);
+      return true;
+    }
+    if (showNews) {
+      if (story) setStory(null);
+      else setShowNews(false);
+      return true;
+    }
+    if (showHome) return false;
+    if (!web.current || !backAvailable) { setShowHome(true); return true; }
+    setError(false);
+    if (canBack.current) web.current.goBack();
+    else web.current.injectJavaScript('history.back();true;');
+    return true;
+  }, [backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showPredict, showEsports, showUfc, showBracket]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -43,13 +231,55 @@ export function Shell({initial=HOME}) {
   }, []);
 
   const shouldStart = useCallback((request) => {
+    if (request.isTopFrame !== false && pathOf(request.url) === '/scores') {
+      navigate('/scores');
+      return false;
+    }
+    if (request.isTopFrame !== false && pathOf(request.url) === '/news') {
+      navigate('/news');
+      return false;
+    }
+    if (request.isTopFrame !== false && pathOf(request.url) === '/props') {
+      navigate('/props');
+      return false;
+    }
+    const ufcTab = ufcTabFor(request.url);
+    if (request.isTopFrame !== false && ufcTab) {
+      navigate('/leagues/ufc?tab=' + ufcTab);
+      return false;
+    }
+    if (request.isTopFrame !== false && isNativeBracket(request.url)) {
+      navigate('/brackets');
+      return false;
+    }
     const decision = classifyNavigation(request);
     if (decision === 'external') openExternal(request.url);
     return decision === 'allow';
-  }, [openExternal]);
+  }, [navigate, openExternal]);
 
   const openWindow = useCallback(({ nativeEvent }) => {
     const target = nativeEvent.targetUrl;
+    if (pathOf(target) === '/scores') {
+      navigate('/scores');
+      return;
+    }
+    if (pathOf(target) === '/news') {
+      navigate('/news');
+      return;
+    }
+    if (pathOf(target) === '/props') {
+      navigate('/props');
+      return;
+    }
+    const ufcTab = ufcTabFor(target);
+    if (ufcTab) {
+      navigate('/leagues/ufc?tab=' + ufcTab);
+      return;
+    }
+    if (isNativeBracket(target)) {
+      navigate('/brackets');
+      return;
+    }
     const kind = classifyUrl(target);
     if (kind === 'external') openExternal(target);
     if (kind === 'internal') {
@@ -64,15 +294,18 @@ export function Shell({initial=HOME}) {
         setUri(target);
       }
     }
-  }, [openExternal, uri]);
+  }, [navigate, openExternal, uri]);
 
   const fail = useCallback(() => {
+    ready.current = false;
     setLoading(false);
     setError(true);
   }, []);
 
   const retry = useCallback(() => {
+    if (showHome) { setHomeRefresh(x=>x+1); return; }
     if (error) {
+      ready.current = false;
       setUri(classifyUrl(current.current) === 'internal' ? current.current : HOME);
       canBack.current = false;
       setBackAvailable(false);
@@ -82,12 +315,51 @@ export function Shell({initial=HOME}) {
     } else {
       web.current?.reload();
     }
-  }, [error]);
+  }, [error, showHome]);
 
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" />
-      <View style={styles.content}>
+      {(showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && <View style={styles.detailBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
+          <Text style={styles.backLabel}>‹ Back</Text>
+        </Pressable>
+      </View>}
+      {!showHome && !showNews && !showScores && !showProps && !showPredict && !showEsports && !showUfc && !showBracket && (
+        <View style={styles.detailBar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
+            <Text style={styles.backLabel}>‹ Back</Text>
+          </Pressable>
+          <Text style={styles.message}>Web tool</Text>
+        </View>
+      )}
+      <View style={[styles.content,(!showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc) && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
+      {newsStarted && <View style={[styles.content, !showNews && {display:'none'}]}>
+        <NativeNews story={story} onStory={setStory} openExternal={openExternal} />
+      </View>}
+      {propsStarted && <View style={[styles.content, !showProps && {display:'none'}]}>
+        <NativeProps />
+      </View>}
+      {predictStarted && <View style={[styles.content, !showPredict && {display:'none'}]}>
+        <NativePredict navigate={navigate} />
+      </View>}
+      {esportsStarted && <View style={[styles.content, !showEsports && {display:'none'}]}>
+        <NativeEsports navigate={navigate} />
+      </View>}
+      {ufcStarted && <View style={[styles.content, !showUfc && {display:'none'}]}>
+        <NativeUfc route={ufcRoute} />
+      </View>}
+      {bracketStarted && <View style={[styles.content, !showBracket && {display:'none'}]}>
+        <NativeBracket />
+      </View>}
+      {scoresStarted && <View style={[styles.content, !showScores && {display:'none'}]}>
+        <View style={[styles.content, scoreDetail && {display:'none'}]}>
+          <NativeScores active={showScores && !scoreDetail}
+            openGame={(path, game) => setScoreDetail({ path, game })} />
+        </View>
+        {showScores && scoreDetail && <NativeScoreDetail key={scoreDetail.path} {...scoreDetail} />}
+      </View>}
+      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && {display:'none'}]}>
         <WebView
           key={attempt}
           ref={web}
@@ -111,15 +383,26 @@ export function Shell({initial=HOME}) {
           pullToRefreshEnabled={Platform.OS === 'ios'}
           automaticallyAdjustContentInsets={false}
           contentInsetAdjustmentBehavior="never"
+          injectedJavaScriptBeforeContentLoaded={SHELL_SCRIPT}
+          injectedJavaScript={SHELL_SCRIPT}
+          onMessage={({ nativeEvent }) => {
+            const url = readRouteMessage(nativeEvent);
+            if (url) observeRoute(url);
+          }}
           onNavigationStateChange={state => {
-            if (classifyUrl(state.url) === 'internal') current.current = state.url;
+            observeRoute(state.url);
             canBack.current = state.canGoBack;
             setBackAvailable(state.canGoBack);
           }}
           onLoadStart={({ nativeEvent }) => {
-            if (classifyUrl(nativeEvent.url) === 'internal') current.current = nativeEvent.url;
+            ready.current = false;
+            observeRoute(nativeEvent.url);
             setLoading(true);
             setError(false);
+          }}
+          onLoad={({ nativeEvent }) => {
+            ready.current = true;
+            observeRoute(nativeEvent.url);
           }}
           onLoadEnd={() => setLoading(false)}
           onError={fail}
@@ -143,24 +426,55 @@ export function Shell({initial=HOME}) {
             </Pressable>
           </View>
         )}
+      </View>}
+      <View style={styles.tabBar} accessibilityRole="tablist">
+        {TABS.map(tab => {
+          const selected = moreOpen ? tab.id === 'more' : (showScores ? tab.id === 'scores' : showNews ? tab.id === 'news' : showProps ? tab.id === 'props' : showEsports ? tab.id === 'more' : showPredict ? tab.id === 'more' : (showUfc || showBracket) ? tab.id === 'home' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
+          return (
+            <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
+              accessibilityState={{ selected }}
+              onPress={() => tab.path ? navigate(tab.path) : setMoreOpen(true)}
+              style={styles.tab}>
+              <Text accessible={false} style={[styles.tabIcon, selected && styles.selected]}>{tab.icon}</Text>
+              <Text style={[styles.tabLabel, selected && styles.selected]}>{tab.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
-      <View style={styles.toolbar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back"
-          accessibilityState={{ disabled: !backAvailable }} disabled={!backAvailable}
-          onPress={back} style={styles.action}>
-          <Text style={[styles.label, !backAvailable && styles.disabled]}>‹ Back</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh page"
-          onPress={retry} style={styles.action}>
-          <Text style={styles.label}>Refresh ↻</Text>
-        </Pressable>
-      </View>
+      <Modal visible={moreOpen} animationType="slide" transparent onRequestClose={() => setMoreOpen(false)}>
+        <SafeAreaView style={styles.modalRoot} edges={['bottom', 'left', 'right']}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close More"
+            style={styles.scrim} onPress={() => setMoreOpen(false)} />
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>More</Text>
+              <Pressable accessibilityRole="button" onPress={() => setMoreOpen(false)} style={styles.backAction}>
+                <Text style={styles.backLabel}>Done</Text>
+              </Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+            {MORE.map(item => (
+              <Pressable key={item.path} accessibilityRole="button" onPress={() => navigate(item.path)} style={styles.menuRow}>
+                <View style={styles.menuCopy}>
+                  <Text style={styles.menuTitle}>{item.label}</Text>
+                  <Text style={styles.menuDescription}>{item.description}</Text>
+                </View>
+                <Text accessible={false} style={styles.chevron}>›</Text>
+              </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" onPress={() => { setMoreOpen(false); retry(); }} style={styles.menuRow}>
+              <Text style={styles.menuTitle}>Refresh page</Text>
+            </Pressable>
+            </ScrollView>
+          </View>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 export default function App() {
-  return <SafeAreaProvider><Mobile ShellComponent={Shell} /></SafeAreaProvider>;
+  return <SafeAreaProvider><Shell /></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
@@ -176,9 +490,25 @@ const styles = StyleSheet.create({
   retry: { backgroundColor: ACCENT, paddingHorizontal: 24, minHeight: 48,
     justifyContent: 'center', borderRadius: 8 },
   retryText: { color: BG, fontWeight: '700', fontSize: 16 },
-  toolbar: { flexDirection: 'row', justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a', paddingHorizontal: 12 },
-  action: { minHeight: 44, minWidth: 70, justifyContent: 'center', alignItems: 'center' },
-  label: { color: FG, fontSize: 14, fontWeight: '600' },
-  disabled: { color: '#71717a' },
+  tabBar: { flexDirection: 'row', backgroundColor: BG, paddingTop: 5, paddingBottom: 3,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a' },
+  tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabIcon: { color: '#a1a1aa', fontSize: 24, lineHeight: 28, fontWeight: '600' },
+  tabLabel: { color: '#a1a1aa', fontSize: 11, fontWeight: '600' },
+  selected: { color: ACCENT },
+  detailBar: { minHeight: 40, flexDirection:'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
+  backAction: { minHeight: 44, minWidth: 48, justifyContent: 'center', paddingHorizontal: 6 },
+  backLabel: { color: ACCENT, fontSize: 16, fontWeight: '600' },
+  modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
+  scrim: { flex: 1 },
+  sheet: { backgroundColor: '#18181b', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingHorizontal: 20, paddingBottom: 12, maxHeight: '85%' },
+  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8 },
+  sheetTitle: { color: FG, fontSize: 24, fontWeight: '700' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 64, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a' },
+  menuCopy: { flex: 1, gap: 4 },
+  menuTitle: { color: FG, fontSize: 17, fontWeight: '600' },
+  menuDescription: { color: '#a1a1aa', fontSize: 13 },
+  chevron: { color: '#a1a1aa', fontSize: 24, marginLeft: 12 },
 });
