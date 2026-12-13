@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
 import { SAMPLE_DISCOVER, SAMPLE_PEOPLE, SAMPLE_SCOPES } from './previewContent.cjs';
 import TabIcon from './TabIcon';
+import { Bar, SkeletonCard } from './Skeleton';
+import { sectionState } from './skeletonSpec.cjs';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 
 // For You. One live block (the UFC main event pick, with the real crowd split),
@@ -22,13 +24,68 @@ function Preview({ label = 'Preview' }) {
   return <Text style={s.preview}>{label}</Text>;
 }
 
+// Loading previews: same footprint as the card they stand in for, bars only,
+// the way the web's QuietCard and skeletons do it. They never show a number.
+function HeroSkeleton() {
+  return (
+    <SkeletonCard label="Loading the main event pick" style={s.panel}>
+      <Bar width="45%" height={11} />
+      <Bar width="75%" height={24} radius={6} />
+      <View style={s.sides}>
+        {[0, 1].map(i => (
+          <View key={i} style={[s.side, s.sideSkeleton]}>
+            <Bar width="70%" height={18} />
+            <Bar width="45%" height={13} />
+          </View>
+        ))}
+      </View>
+      <View style={s.hairline} />
+      <View style={s.linkRow}><Bar width="50%" height={15} /><Bar width="25%" height={13} /></View>
+    </SkeletonCard>
+  );
+}
+
+function LinkRowSkeleton({ label }) {
+  return (
+    <SkeletonCard label={label} style={s.linkRow}>
+      <Bar width="55%" height={15} />
+      <Bar width="18%" height={14} />
+    </SkeletonCard>
+  );
+}
+
+function BracketSkeleton() {
+  return (
+    <SkeletonCard label="Loading the Bracket Challenge" style={s.panel}>
+      <Bar width="32%" height={11} />
+      <View style={s.linkRow}>
+        <View style={s.flexText}>
+          <Bar width="80%" height={15} />
+          <Bar width="60%" height={12} style={s.barGap} />
+        </View>
+        <Bar width={44} height={14} />
+      </View>
+    </SkeletonCard>
+  );
+}
+
+function CrowdSkeleton() {
+  return (
+    <SkeletonCard label="Loading what other fans picked" style={s.split}>
+      <View style={s.rowBetween}><Bar width="30%" height={13} /><Bar width="30%" height={13} /></View>
+      <Bar height={6} radius={3} />
+      <Bar width="35%" height={12} />
+    </SkeletonCard>
+  );
+}
+
 export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0 }) {
   const [refresh, setRefresh] = useState(0);
   const [card, setCard] = useState(null);
   const [cardError, setCardError] = useState(null);
-  const [poolReady, setPoolReady] = useState(false);
-  const [bracket, setBracket] = useState({ data: null, status: null });
-  const [crowd, setCrowd] = useState(null);
+  const [pool, setPool] = useState({ ready: false, pending: true, failed: false });
+  const [bracket, setBracket] = useState({ data: null, status: null, pending: true });
+  const [crowd, setCrowd] = useState({ data: null, pending: false, failed: false });
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -42,12 +99,16 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true); setCardError(null); setSaveError(null);
+    setPool(prev => ({ ...prev, pending: true }));
+    setBracket(prev => ({ ...prev, pending: true }));
     Promise.allSettled([
       loadCard(controller.signal).then(value => { if (!controller.signal.aborted) setCard(value); }),
-      loadPool(controller.signal).then(slate => { if (!controller.signal.aborted) setPoolReady(!!slate); }),
+      loadPool(controller.signal)
+        .then(slate => { if (!controller.signal.aborted) setPool({ ready: !!slate, pending: false, failed: false }); })
+        .catch(() => { if (!controller.signal.aborted) setPool(prev => ({ ...prev, pending: false, failed: !prev.ready })); }),
       getJson('/brackets/cfp-2026', { signal: controller.signal })
-        .then(data => { if (!controller.signal.aborted) setBracket({ data, status: null }); })
-        .catch(error => { if (!controller.signal.aborted) setBracket({ data: null, status: error.status || 'error' }); }),
+        .then(data => { if (!controller.signal.aborted) setBracket({ data, status: null, pending: false }); })
+        .catch(error => { if (!controller.signal.aborted) setBracket({ data: null, status: error.status || 'error', pending: false }); }),
     ]).then(([cardResult]) => {
       if (controller.signal.aborted) return;
       if (cardResult.status === 'rejected') setCardError('The UFC card could not be loaded. Pull to refresh.');
@@ -61,10 +122,13 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const progress = pickProgress(card?.fights, card?.picks);
 
   const refreshCrowd = useCallback(fightKey => {
-    loadCrowd(fightKey).then(setCrowd).catch(() => setCrowd(null));
+    setCrowd(prev => ({ ...prev, pending: true, failed: false }));
+    loadCrowd(fightKey)
+      .then(data => setCrowd({ data, pending: false, failed: false }))
+      .catch(() => setCrowd({ data: null, pending: false, failed: true }));
   }, []);
   useEffect(() => {
-    setCrowd(null);
+    setCrowd({ data: null, pending: false, failed: false });
     if (hero && myPick) refreshCrowd(hero.fightKey);
   }, [hero?.fightKey, myPick?.side, refreshCrowd]);
 
@@ -82,8 +146,10 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
     }
   };
 
-  const split = crowdShare(crowd);
+  const split = crowdShare(crowd.data);
   const bracketInfo = bracketLine(bracket.data, bracket.status);
+  const heroState = sectionState({ hasData: !!card, pending: busy, failed: !!cardError });
+  const bracketState = sectionState({ hasData: !!bracketInfo, pending: bracket.pending, failed: false });
   const date = new Date(clock);
   const scopeInfo = SAMPLE_SCOPES.find(item => item.id === scope);
 
@@ -118,7 +184,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       )}
 
       {/* The one live block: pick the main event. */}
-      {busy && !card && <View style={s.panel}><ActivityIndicator color={C.green} /></View>}
+      {heroState === 'loading' && <HeroSkeleton />}
       {hero && (
         <View style={s.panel}>
           <Text style={s.kicker}>{[hero.event, kickerDay(hero.lockAt, clock)].filter(Boolean).join(' · ').toUpperCase()}</Text>
@@ -137,7 +203,9 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
             })}
           </View>
           {saveError && <Text style={s.warning}>{saveError}</Text>}
-          {myPick && !split && <Text style={s.faint}>{crowd ? 'You are the first fan to pick this fight.' : 'Loading what other fans picked…'}</Text>}
+          {myPick && !split && (crowd.pending || (!crowd.data && !crowd.failed)) && <CrowdSkeleton />}
+          {myPick && !split && crowd.failed && <Text style={s.faint}>What other fans picked isn't available right now.</Text>}
+          {myPick && !split && crowd.data && !crowd.pending && <Text style={s.faint}>You are the first fan to pick this fight.</Text>}
           {myPick && split && (
             <View style={s.split}>
               <View style={s.rowBetween}>
@@ -156,7 +224,8 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
             <Text style={s.body}>Pick the rest of the card</Text>
             <Text style={s.muted}>{progress.picked} of {progress.total} picked ›</Text>
           </Pressable>
-          {poolReady && (
+          {pool.pending && !pool.ready && <LinkRowSkeleton label="Checking for a lineup slate" />}
+          {pool.ready && (
             <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=lineup')} style={s.linkRow}>
               <Text style={s.body}>Build a lineup from your picks</Text>
               <Text style={s.link}>Lineup ›</Text>
@@ -172,6 +241,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       )}
       {cardError && <Text style={s.warning}>{cardError}</Text>}
 
+      {bracketState === 'loading' && <BracketSkeleton />}
       {bracketInfo && (
         <View style={s.panel}>
           <Text style={s.kicker}>MORE TO PLAY</Text>
@@ -254,6 +324,8 @@ const s = StyleSheet.create({
   heroTitle: { color: C.text, fontSize: 24, fontWeight: '800' },
   sides: { flexDirection: 'row', gap: 10 },
   side: { flex: 1, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, gap: 4 },
+  sideSkeleton: { gap: 8 },
+  barGap: { marginTop: 4 },
   sideOn: { borderColor: C.green, backgroundColor: '#12301d' },
   sideName: { color: C.text, fontSize: 18, fontWeight: '700' },
   sideNameOn: { color: '#bbf7d0' },
