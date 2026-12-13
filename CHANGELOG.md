@@ -1,3 +1,15 @@
+## v10.4.1
+
+### NFL fantasy rankings
+
+- Team rosters come from site.web.api.espn.com. site.api.espn.com refuses this host.
+- A short first name matches its long form when the last names match (Drew and Andrew Ogletree).
+- An ESPN roster row that is not a current player is skipped by its ESPN id and recorded in the slate. One row so far: Billy Kilmer (born 1939) on WAS. Any other unknown id still stops the build.
+
+### CFP Bracket Challenge
+
+- The prod backend reads the bracket store (LP_BRACKETS_DB). Before this, /brackets showed "Bracket store not configured". Entries stay closed.
+
 ## v10.4.0
 
 All work merged to dev since v10.3.0 (525 commits).
