@@ -1,0 +1,43 @@
+// Which website URLs the app should draw with its own screens instead of the WebView.
+const LP_ORIGIN = 'https://legendarypicks.xyz';
+
+function parseLp(url) {
+  try {
+    const parsed = new URL(url, LP_ORIGIN);
+    return parsed.origin === LP_ORIGIN ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// '/leagues/ufc?tab=predict' -> 'predict', '/leagues/ufc?tab=optimizer' -> 'optimizer', else null.
+function ufcTabFor(url) {
+  const parsed = parseLp(url);
+  if (!parsed || parsed.pathname !== '/leagues/ufc') return null;
+  const tab = parsed.searchParams.get('tab');
+  return tab === 'predict' || tab === 'optimizer' ? tab : null;
+}
+
+// '/brackets' (the CFB Bracket Challenge hub). '/brackets/cfp-2026' and other paths stay on the web.
+function isNativeBracket(url) {
+  const parsed = parseLp(url);
+  return !!parsed && parsed.pathname === '/brackets';
+}
+
+// Website links that should open the native screen instead of the WebView. Returns the native
+// navigate() path, or null when the link stays on the web. Covers the same screens the tab bar and
+// More menu open, plus native game detail and the native UFC tabs.
+const NATIVE_PATHS = ['/scores', '/news', '/props', '/predict', '/esports', '/brackets'];
+const GAME_PATH = /^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/;
+
+function nativePathFor(url) {
+  const parsed = parseLp(url);
+  if (!parsed) return null;
+  const ufcTab = ufcTabFor(url);
+  if (ufcTab) return '/leagues/ufc?tab=' + ufcTab;
+  const path = parsed.pathname.replace(/\/+$/, '') || '/';
+  if (NATIVE_PATHS.includes(path) || GAME_PATH.test(path)) return path;
+  return null;
+}
+
+module.exports = { ufcTabFor, isNativeBracket, nativePathFor };

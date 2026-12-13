@@ -3,13 +3,12 @@ const { HOME, TRUSTED_ORIGINS, classifyUrl } = require('./navigation.cjs');
 const TABS = [
   { id: 'home', label: 'Home', icon: '⌂', path: '/' },
   { id: 'scores', label: 'Scores', icon: '▥', path: '/scores' },
-  { id: 'explore', label: 'Explore', icon: '◎', path: '/leagues' },
+  { id: 'props', label: 'Props', icon: '◎', path: '/props' },
   { id: 'news', label: 'News', icon: '▤', path: '/news' },
   { id: 'more', label: 'More', icon: '•••' },
 ];
 
 const MORE = [
-  { label: 'Props', description: 'Player props and historical results', path: '/props' },
   { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
   { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
   { label: 'Brackets', description: 'Tournament and playoff brackets', path: '/brackets' },
@@ -27,6 +26,7 @@ function tabForUrl(url) {
   if (path === '/') return 'home';
   if (/^\/(scores|game)(\/|$)/.test(path)) return 'scores';
   if (/^\/news(\/|$)/.test(path)) return 'news';
+  if (/^\/props(\/|$)/.test(path)) return 'props';
   if (MORE.some(item => path === item.path || path.startsWith(item.path + '/'))) return 'more';
   return 'explore';
 }

@@ -1,0 +1,1312 @@
+{
+ "_meta": {
+  "built": "2026-10-07",
+  "rule": "Every href opens the publisher's own player (TuneIn or iHeart station page, or a Varsity Network school event page). Legendary Picks never proxies or re-hosts the audio (docs/PLAYBOOK-radio-directory.md section 1).",
+  "nhl": "TuneIn's dedicated team station for each club (station title == the team's full name); it carries that team's games. Page answered 200.",
+  "mlb": "Flagship = the team's most-listed English AM/FM station in MLB StatsAPI hydrate=broadcasts, 2026-09-01..10-07. Matched to a TuneIn or iHeart station whose own call sign AND frequency equal the published ones; page answered 200.",
+  "nba": "Flagship from data/radio-team-sports.json (2026-08-06 list) plus four teams checked against team sites 10-07 (MEM, OKC, CHI, POR). Same call sign + frequency match. The NBA schedule feed (cdn.nba.com) answers 403 to the server, so this is not refreshed from a league feed yet. IND corrected 10-07: the list's WIBC main signal is news/talk; the Pacers are on WFNI 1070 / 107.5 The Fan (heard: WIBC was airing a political talk show during the game).",
+  "missing": "No verified player: MLB BAL, KC, MIL, TOR; NBA CHA, DEN, MIL, SAC, TOR. These teams render no listen link.",
+  "stream": "Each `stream` is the publisher's own direct HTTPS audio, played in the page by a plain <audio> element like the World Cup player (ListenLive WC_STREAM); nothing is relayed through LP. Taken from the same station's iHeart API streams or TuneIn Tune.ashx list, MP3 preferred, session parameters dropped, and kept only when ffprobe read an audio stream from it (2026-10-07). `href` stays as the publisher page it came from.",
+  "mls": "Seven direct MLS station streams verified with ffprobe on 2026-10-13; marked-verified feeds that timed out or resolved only as HLS playlists are omitted from this plain audio player.",
+  "ncaaf": "Varsity Network game-audio event feeds keyed by ESPN scoreboard team code. 72 FBS team entries have direct URLs verified by ffprobe and a three-second ffmpeg decode on 2026-10-13: 52 feeds scheduled Oct 16-18, 15 additional later-dated or unlinked game feeds, two further Missouri/Purdue feeds, and three retained Iowa/Iowa State/Utah State feeds from the Oct 10 snapshot. Five discovered event URLs failed and are omitted: Charlotte, Texas State, South Alabama, Liberty and North Texas. An older Purdue URL also returned 502; Purdue’s later IM8901 feed passed. Varsity direct feeds are event-driven and can change between games, so this inventory needs refresh against the published schedule."
+ },
+ "nhl": {
+  "ANA": {
+   "label": "Ducks audio",
+   "station": "Anaheim Ducks",
+   "href": "https://tunein.com/radio/Anaheim-Ducks-s137347/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4458_96.mp3",
+   "codec": "mp3"
+  },
+  "BOS": {
+   "label": "Bruins audio",
+   "station": "Boston Bruins",
+   "href": "https://tunein.com/radio/Boston-Bruins-s137387/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4485_96.mp3",
+   "codec": "mp3"
+  },
+  "BUF": {
+   "label": "Sabres audio",
+   "station": "Buffalo Sabres",
+   "href": "https://tunein.com/radio/Buffalo-Sabres-s137345/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4484_96.mp3",
+   "codec": "mp3"
+  },
+  "CAR": {
+   "label": "Hurricanes audio",
+   "station": "Carolina Hurricanes",
+   "href": "https://tunein.com/radio/Carolina-Hurricanes-s149882/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4482_96.mp3",
+   "codec": "mp3"
+  },
+  "CBJ": {
+   "label": "Jackets audio",
+   "station": "Columbus Blue Jackets",
+   "href": "https://tunein.com/radio/Columbus-Blue-Jackets-s149869/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4479_96.mp3",
+   "codec": "mp3"
+  },
+  "CGY": {
+   "label": "Flames audio",
+   "station": "Calgary Flames",
+   "href": "https://tunein.com/radio/Calgary-Flames-s149880/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4483_96.mp3",
+   "codec": "mp3"
+  },
+  "CHI": {
+   "label": "Blackhawks audio",
+   "station": "Chicago Blackhawks",
+   "href": "https://tunein.com/radio/Chicago-Blackhawks-s137388/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4481_96.mp3",
+   "codec": "mp3"
+  },
+  "COL": {
+   "label": "Avalanche audio",
+   "station": "Colorado Avalanche",
+   "href": "https://tunein.com/radio/Colorado-Avalanche-s149866/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4480_96.mp3",
+   "codec": "mp3"
+  },
+  "DAL": {
+   "label": "Stars audio",
+   "station": "Dallas Stars",
+   "href": "https://tunein.com/radio/Dallas-Stars-s149881/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4478_96.mp3",
+   "codec": "mp3"
+  },
+  "DET": {
+   "label": "Wings audio",
+   "station": "Detroit Red Wings",
+   "href": "https://tunein.com/radio/Detroit-Red-Wings-s137351/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4440_96.mp3",
+   "codec": "mp3"
+  },
+  "EDM": {
+   "label": "Oilers audio",
+   "station": "Edmonton Oilers",
+   "href": "https://tunein.com/radio/Edmonton-Oilers-s149877/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4477_96.mp3",
+   "codec": "mp3"
+  },
+  "FLA": {
+   "label": "Panthers audio",
+   "station": "Florida Panthers",
+   "href": "https://tunein.com/radio/Florida-Panthers-s149873/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4476_96.mp3",
+   "codec": "mp3"
+  },
+  "LA": {
+   "label": "Kings audio",
+   "station": "Los Angeles Kings",
+   "href": "https://tunein.com/radio/Los-Angeles-Kings-s137394/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4475_96.mp3",
+   "codec": "mp3"
+  },
+  "MIN": {
+   "label": "Wild audio",
+   "station": "Minnesota Wild",
+   "href": "https://tunein.com/radio/Minnesota-Wild-s149867/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4474_96.mp3",
+   "codec": "mp3"
+  },
+  "MTL": {
+   "label": "Canadiens audio",
+   "station": "Montreal Canadiens",
+   "href": "https://tunein.com/radio/Montreal-Canadiens-s137385/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4473_96.mp3",
+   "codec": "mp3"
+  },
+  "NJ": {
+   "label": "Devils audio",
+   "station": "New Jersey Devils",
+   "href": "https://tunein.com/radio/New-Jersey-Devils-s149887/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4471_96.mp3",
+   "codec": "mp3"
+  },
+  "NSH": {
+   "label": "Predators audio",
+   "station": "Nashville Predators",
+   "href": "https://tunein.com/radio/Nashville-Predators-s137348/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4472_96.mp3",
+   "codec": "mp3"
+  },
+  "NYI": {
+   "label": "Islanders audio",
+   "station": "New York Islanders",
+   "href": "https://tunein.com/radio/New-York-Islanders-s149875/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4470_96.mp3",
+   "codec": "mp3"
+  },
+  "NYR": {
+   "label": "Rangers audio",
+   "station": "New York Rangers",
+   "href": "https://tunein.com/radio/New-York-Rangers-s137341/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4469_96.mp3",
+   "codec": "mp3"
+  },
+  "OTT": {
+   "label": "Senators audio",
+   "station": "Ottawa Senators",
+   "href": "https://tunein.com/radio/Ottawa-Senators-s149879/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4468_96.mp3",
+   "codec": "mp3"
+  },
+  "PHI": {
+   "label": "Flyers audio",
+   "station": "Philadelphia Flyers",
+   "href": "https://tunein.com/radio/Philadelphia-Flyers-s137344/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4467_96.mp3",
+   "codec": "mp3"
+  },
+  "PIT": {
+   "label": "Penguins audio",
+   "station": "Pittsburgh Penguins",
+   "href": "https://tunein.com/radio/Pittsburgh-Penguins-s137342/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4466_96.mp3",
+   "codec": "mp3"
+  },
+  "SEA": {
+   "label": "Kraken audio",
+   "station": "Seattle Kraken",
+   "href": "https://tunein.com/radio/Seattle-Kraken-s310026/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4465_96.mp3",
+   "codec": "mp3"
+  },
+  "SJ": {
+   "label": "Sharks audio",
+   "station": "San Jose Sharks",
+   "href": "https://tunein.com/radio/San-Jose-Sharks-s137393/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4064_96.mp3",
+   "codec": "mp3"
+  },
+  "STL": {
+   "label": "Blues audio",
+   "station": "St. Louis Blues",
+   "href": "https://tunein.com/radio/St-Louis-Blues-s149872/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4464_96.mp3",
+   "codec": "mp3"
+  },
+  "TB": {
+   "label": "Lightning audio",
+   "station": "Tampa Bay Lightning",
+   "href": "https://tunein.com/radio/Tampa-Bay-Lightning-s137343/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4463_96.mp3",
+   "codec": "mp3"
+  },
+  "TOR": {
+   "label": "Leafs audio",
+   "station": "Toronto Maple Leafs",
+   "href": "https://tunein.com/radio/Toronto-Maple-Leafs-s149876/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4462_96.mp3",
+   "codec": "mp3"
+  },
+  "UTA": {
+   "label": "Mammoth audio",
+   "station": "Utah Mammoth",
+   "href": "https://tunein.com/radio/Utah-Mammoth-s137352/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4486_96.mp3",
+   "codec": "mp3"
+  },
+  "VAN": {
+   "label": "Canucks audio",
+   "station": "Vancouver Canucks",
+   "href": "https://tunein.com/radio/Vancouver-Canucks-s137392/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4461_96.mp3",
+   "codec": "mp3"
+  },
+  "VGK": {
+   "label": "Knights audio",
+   "station": "Vegas Golden Knights",
+   "href": "https://tunein.com/radio/Vegas-Golden-Knights-s296301/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4460_96.mp3",
+   "codec": "mp3"
+  },
+  "WPG": {
+   "label": "Jets audio",
+   "station": "Winnipeg Jets",
+   "href": "https://tunein.com/radio/Winnipeg-Jets-s257147/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4459_96.mp3",
+   "codec": "mp3"
+  },
+  "WSH": {
+   "label": "Capitals audio",
+   "station": "Washington Capitals",
+   "href": "https://tunein.com/radio/Washington-Capitals-s137340/",
+   "provider": "TuneIn",
+   "stream": "https://tunein-live-f.cdnstream1.com/4439_96.mp3",
+   "codec": "mp3"
+  }
+ },
+ "mlb": {
+  "ATH": {
+   "label": "KSTE 650",
+   "station": "Talk 650 KSTE",
+   "href": "https://www.iheart.com/live/talk-650-kste-229/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc229",
+   "codec": "aac"
+  },
+  "ATL": {
+   "label": "WCNN 680",
+   "station": "680 The Fan - WCNN",
+   "href": "https://tunein.com/radio/680-The-Fan---WCNN-s27965/",
+   "provider": "TuneIn",
+   "stream": "https://tunein.cdnstream1.com/4066_96.mp3",
+   "codec": "mp3"
+  },
+  "ARI": {
+   "label": "KMVP 98.7",
+   "station": "Arizona Sports 98.7",
+   "href": "https://www.iheart.com/live/arizona-sports-987-11724/",
+   "provider": "iHeart",
+   "stream": "https://bonneville.cdnstream1.com/2699_48.aac",
+   "codec": "aac"
+  },
+  "BOS": {
+   "label": "WEEI 93.7",
+   "station": "WEEI 93.7",
+   "href": "https://www.iheart.com/live/weei-937-10790/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-weeifmmp3-imc",
+   "codec": "mp3"
+  },
+  "CHC": {
+   "label": "WSCR 104.3",
+   "station": "104.3 The Score",
+   "href": "https://tunein.com/radio/1043-The-Score-s22732/",
+   "provider": "TuneIn",
+   "stream": "https://live.amperwave.net/direct/audacy-wscrfmmp3-imc",
+   "codec": "mp3"
+  },
+  "CIN": {
+   "label": "WLW 700",
+   "station": "NewsRadio 700 WLW",
+   "href": "https://www.iheart.com/live/newsradio-700-wlw-1713/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc1713",
+   "codec": "aac"
+  },
+  "CLE": {
+   "label": "WTAM 1100",
+   "station": "NewsRadio WTAM 1100",
+   "href": "https://www.iheart.com/live/newsradio-wtam-1100-1749/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc1749",
+   "codec": "aac"
+  },
+  "COL": {
+   "label": "KOA 850",
+   "station": "850 / 94.1 KOA",
+   "href": "https://www.iheart.com/live/850-941-koa-389/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc389",
+   "codec": "aac"
+  },
+  "CHW": {
+   "label": "WMVP 1000",
+   "station": "ESPN 1000",
+   "href": "https://www.iheart.com/live/espn-1000-7907/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/goodkarma-wmvpammp3-ibc1",
+   "codec": "mp3"
+  },
+  "DET": {
+   "label": "WXYT 97.1",
+   "station": "97.1 The Ticket",
+   "href": "https://www.iheart.com/live/971-the-ticket-10827/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wxytfmmp3-imc",
+   "codec": "mp3"
+  },
+  "HOU": {
+   "label": "KBME 790",
+   "station": "SportsTalk 790",
+   "href": "https://www.iheart.com/live/sportstalk-790-2257/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc2257",
+   "codec": "aac"
+  },
+  "LAA": {
+   "label": "KLAA 830",
+   "station": "AM830 KLAA",
+   "href": "https://tunein.com/radio/AM830-KLAA-s34679/",
+   "provider": "TuneIn",
+   "stream": "https://klaa.streamguys1.com/live",
+   "codec": "mp3"
+  },
+  "LAD": {
+   "label": "KLAC 570",
+   "station": "570 KLAC",
+   "href": "https://www.iheart.com/live/570-klac-189/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc189",
+   "codec": "aac"
+  },
+  "MIA": {
+   "label": "WQAM 560",
+   "station": "FM 104.3 WQAM",
+   "href": "https://tunein.com/radio/FM-1043-WQAM-560-s22112/",
+   "provider": "TuneIn",
+   "stream": "https://live.amperwave.net/direct/audacy-wqamfmmp3-imc",
+   "codec": "mp3"
+  },
+  "MIN": {
+   "label": "WCCO 830",
+   "station": "830 WCCO",
+   "href": "https://tunein.com/radio/830-WCCO-s27781/",
+   "provider": "TuneIn",
+   "stream": "https://live.amperwave.net/direct/audacy-wccoammp3-imc",
+   "codec": "mp3"
+  },
+  "NYM": {
+   "label": "WHSQ 880",
+   "station": "Mets Radio",
+   "href": "https://www.iheart.com/live/mets-radio-11097/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-metsradiomp3-imc",
+   "codec": "mp3"
+  },
+  "NYY": {
+   "label": "WFAN 660",
+   "station": "SportsRadio 101.9 / 66 WFAN",
+   "href": "https://www.iheart.com/live/sportsradio-1019-66-wfan-10930/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wfanammp3-imc",
+   "codec": "mp3"
+  },
+  "PHI": {
+   "label": "WIP 94.1",
+   "station": "SportsRadio 94WIP",
+   "href": "https://www.iheart.com/live/sportsradio-94wip-10934/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wipfmmp3-imc",
+   "codec": "mp3"
+  },
+  "PIT": {
+   "label": "KDKA 93.7",
+   "station": "93.7 The Fan",
+   "href": "https://www.iheart.com/live/937-the-fan-10956/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-kdkafmmp3-imc",
+   "codec": "mp3"
+  },
+  "SD": {
+   "label": "KWFN 97.3",
+   "station": "97.3 The Fan",
+   "href": "https://tunein.com/radio/973-The-Fan-s26670/",
+   "provider": "TuneIn",
+   "stream": "https://live.amperwave.net/direct/audacy-kwfnfmmp3-imc",
+   "codec": "mp3"
+  },
+  "SEA": {
+   "label": "KIRO 710",
+   "station": "Seattle Sports 710",
+   "href": "https://www.iheart.com/live/seattle-sports-710-11726/",
+   "provider": "iHeart",
+   "stream": "https://bonneville.cdnstream1.com/2642_48.aac",
+   "codec": "aac"
+  },
+  "SF": {
+   "label": "KNBR 680",
+   "station": "680 / 104.5 KNBR",
+   "href": "https://www.iheart.com/live/680-1045-knbr-5530/",
+   "provider": "iHeart",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KNBRAM.mp3",
+   "codec": "mp3"
+  },
+  "STL": {
+   "label": "KMOX 1120",
+   "station": "104.1 KMOX",
+   "href": "https://www.iheart.com/live/1041-kmox-11121/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-kmoxfmmp3-imc",
+   "codec": "mp3"
+  },
+  "TB": {
+   "label": "WDAE 95.7",
+   "station": "95.7 WDAE",
+   "href": "https://www.iheart.com/live/957-wdae-673/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc673",
+   "codec": "aac"
+  },
+  "TEX": {
+   "label": "KRLD 105.3",
+   "station": "105.3 The Fan",
+   "href": "https://www.iheart.com/live/1053-the-fan-10840/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-krldfmmp3-imc",
+   "codec": "mp3"
+  },
+  "WSH": {
+   "label": "WJFK 106.7",
+   "station": "106.7 The Fan",
+   "href": "https://www.iheart.com/live/1067-the-fan-11153/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wjfkfmmp3-imc",
+   "codec": "mp3"
+  }
+ },
+ "nba": {
+  "ATL": {
+   "label": "WZGC 92.9",
+   "station": "92-9 The Game",
+   "href": "https://www.iheart.com/live/92-9-the-game-10795/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wzgcfmmp3-imc",
+   "codec": "mp3"
+  },
+  "BKN": {
+   "label": "WFAN 660",
+   "station": "SportsRadio 101.9 / 66 WFAN",
+   "href": "https://www.iheart.com/live/sportsradio-1019-66-wfan-10930/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wfanammp3-imc",
+   "codec": "mp3"
+  },
+  "BOS": {
+   "label": "WBZ 98.5",
+   "station": "98.5 The Sports Hub",
+   "href": "https://www.iheart.com/live/985-the-sports-hub-8808/",
+   "provider": "iHeart",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WBZFM.mp3",
+   "codec": "mp3"
+  },
+  "CHI": {
+   "label": "WSCR 104.3",
+   "station": "104.3 The Score",
+   "href": "https://tunein.com/radio/1043-The-Score-s22732/",
+   "provider": "TuneIn",
+   "stream": "https://live.amperwave.net/direct/audacy-wscrfmmp3-imc",
+   "codec": "mp3"
+  },
+  "CLE": {
+   "label": "WTAM 1100",
+   "station": "NewsRadio WTAM 1100",
+   "href": "https://www.iheart.com/live/newsradio-wtam-1100-1749/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc1749",
+   "codec": "aac"
+  },
+  "DAL": {
+   "label": "KEGL 97.1",
+   "station": "97.1 The Eagle",
+   "href": "https://www.iheart.com/live/971-the-eagle-2241/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc2241",
+   "codec": "aac"
+  },
+  "DET": {
+   "label": "WXYT 97.1",
+   "station": "97.1 The Ticket",
+   "href": "https://www.iheart.com/live/971-the-ticket-10827/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wxytfmmp3-imc",
+   "codec": "mp3"
+  },
+  "GS": {
+   "label": "KGMZ 95.7",
+   "station": "95.7 The Game",
+   "href": "https://www.iheart.com/live/957-the-game-11116/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-kgmzfmmp3-imc",
+   "codec": "mp3"
+  },
+  "HOU": {
+   "label": "KBME 790",
+   "station": "SportsTalk 790",
+   "href": "https://www.iheart.com/live/sportstalk-790-2257/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc2257",
+   "codec": "aac"
+  },
+  "IND": {
+   "label": "WFNI 1070",
+   "station": "107.5 The Fan",
+   "href": "https://www.iheart.com/live/1075-the-fan-6056/",
+   "provider": "iHeart",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WIBCHD2.mp3",
+   "codec": "mp3"
+  },
+  "LAC": {
+   "label": "KLAC 570",
+   "station": "570 KLAC",
+   "href": "https://www.iheart.com/live/570-klac-189/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc189",
+   "codec": "aac"
+  },
+  "LAL": {
+   "label": "KSPN 710",
+   "station": "710 ESPN LA",
+   "href": "https://www.iheart.com/live/710-espn-la-7906/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/goodkarma-kspnammp3-ibc",
+   "codec": "mp3"
+  },
+  "MEM": {
+   "label": "WMFS 92.9",
+   "station": "ESPN 92.9",
+   "href": "https://www.iheart.com/live/espn-929-10914/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wmfsfmmp3-imc",
+   "codec": "mp3"
+  },
+  "MIA": {
+   "label": "WQAM 560",
+   "station": "FM 104.3 WQAM",
+   "href": "https://tunein.com/radio/FM-1043-WQAM-560-s22112/",
+   "provider": "TuneIn",
+   "stream": "https://live.amperwave.net/direct/audacy-wqamfmmp3-imc",
+   "codec": "mp3"
+  },
+  "MIN": {
+   "label": "KFXN 100.3",
+   "station": "KFAN FM 100.3",
+   "href": "https://www.iheart.com/live/kfan-fm-1003-1209/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc1209",
+   "codec": "aac"
+  },
+  "NO": {
+   "label": "WWL 870",
+   "station": "870 / 105.3 WWL",
+   "href": "https://www.iheart.com/live/870-1053-wwl-10981/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wwlammp3-imc",
+   "codec": "mp3"
+  },
+  "NY": {
+   "label": "WHSQ 880",
+   "station": "Mets Radio",
+   "href": "https://www.iheart.com/live/mets-radio-11097/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-metsradiomp3-imc",
+   "codec": "mp3"
+  },
+  "OKC": {
+   "label": "WWLS 98.1",
+   "station": "98.1 The Sports Animal",
+   "href": "https://www.iheart.com/live/981-the-sports-animal-5511/",
+   "provider": "iHeart",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WWLSAM.mp3",
+   "codec": "mp3"
+  },
+  "ORL": {
+   "label": "WYGM 740",
+   "station": "96.9 The Game",
+   "href": "https://www.iheart.com/live/969-the-game-601/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc601",
+   "codec": "aac"
+  },
+  "PHI": {
+   "label": "WPEN 97.5",
+   "station": "97.5 The Fanatic",
+   "href": "https://www.iheart.com/live/975-the-fanatic-5295/",
+   "provider": "iHeart",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WPENFMAAC.aac",
+   "codec": "aac"
+  },
+  "PHX": {
+   "label": "KTAR 620",
+   "station": "ESPN 620",
+   "href": "https://www.iheart.com/live/espn-620-11714/",
+   "provider": "iHeart",
+   "stream": "https://bonneville.cdnstream1.com/2697_48.aac",
+   "codec": "aac"
+  },
+  "POR": {
+   "label": "KPOJ 620",
+   "station": "Rip City Radio",
+   "href": "https://www.iheart.com/live/rip-city-radio-1965/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc1965",
+   "codec": "aac"
+  },
+  "SA": {
+   "label": "WOAI 1200",
+   "station": "NewsRadio 1200 WOAI",
+   "href": "https://www.iheart.com/live/newsradio-1200-woai-2361/",
+   "provider": "iHeart",
+   "stream": "https://stream.revma.ihrhls.com/zc2361?icy=true",
+   "codec": "aac"
+  },
+  "UTAH": {
+   "label": "KSL 1160",
+   "station": "KSL NewsRadio 102.7",
+   "href": "https://www.iheart.com/live/ksl-newsradio-1027-11706/",
+   "provider": "iHeart",
+   "stream": "https://bonneville.cdnstream1.com/2704_48.aac",
+   "codec": "aac"
+  },
+  "WSH": {
+   "label": "WTEM 980",
+   "station": "The Team 980 / 95.9",
+   "href": "https://www.iheart.com/live/the-team-980-959-11147/",
+   "provider": "iHeart",
+   "stream": "https://live.amperwave.net/direct/audacy-wtemammp3-imc",
+   "codec": "mp3"
+  }
+ },
+ "mls": {
+  "CLT": {
+   "label": "Sports Radio WFNZ",
+   "station": "Sports Radio WFNZ (WFNZ-AM 92.7 FM)",
+   "provider": "StreamTheWorld",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WFNZAMAAC.aac",
+   "codec": "aac"
+  },
+  "COL": {
+   "label": "Altitude Sports Radio",
+   "station": "Altitude Sports Radio (KKSE-FM 94.9)",
+   "provider": "StreamTheWorld",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KKSEFMAAC.aac",
+   "codec": "aac"
+  },
+  "MTL": {
+   "label": "TSN 690",
+   "station": "TSN 690 (CKGM-AM)",
+   "provider": "StreamTheWorld",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/CKGMAMAAC.aac",
+   "codec": "aac"
+  },
+  "NE": {
+   "label": "98.5 The Sports Hub",
+   "station": "98.5 The Sports Hub (WBZ-FM)",
+   "provider": "StreamTheWorld",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WBZFMAAC.aac",
+   "codec": "aac"
+  },
+  "NSH": {
+   "label": "104.5 The Zone",
+   "station": "104.5 The Zone (WGFX-FM)",
+   "provider": "StreamTheWorld",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WGFXFMAAC.aac",
+   "codec": "aac"
+  },
+  "PHI": {
+   "label": "97.5 The Fanatic",
+   "station": "97.5 The Fanatic (WPEN-FM)",
+   "provider": "StreamTheWorld",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/WPENFMAAC.aac",
+   "codec": "aac"
+  },
+  "SJ": {
+   "label": "KSFO 810 AM",
+   "station": "KSFO 810 AM",
+   "provider": "StreamTheWorld",
+   "stream": "https://playerservices.streamtheworld.com/api/livestream-redirect/KSFOAMAAC.aac",
+   "codec": "aac"
+  }
+ },
+ "ncaaf": {
+  "AFA": {
+   "label": "Air Force football radio",
+   "station": "Air Force",
+   "href": "https://goairforcefalcons.com/watch/?Live=1020",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM2601-MP3",
+   "codec": "mp3"
+  },
+  "ALA": {
+   "label": "Alabama football radio",
+   "station": "University of Alabama",
+   "href": "https://rolltide.com/watch/?Live=10228",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7001-MP3",
+   "codec": "mp3"
+  },
+  "ARK": {
+   "label": "Arkansas football radio",
+   "station": "University of Arkansas",
+   "href": "https://uark.sidearmstreaming.com/watch/?Live=894",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM1201-MP3",
+   "codec": "mp3"
+  },
+  "ARMY": {
+   "label": "Army football radio",
+   "station": "Army",
+   "href": "https://goarmywestpoint.com/watch/?Live=3427",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8601-MP3",
+   "codec": "aac"
+  },
+  "BGSU": {
+   "label": "Bowling Green football radio",
+   "station": "Bowling Green",
+   "href": "https://bgsufalcons.com/watch/?Live=417",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF0601-MP3",
+   "codec": "aac"
+  },
+  "BOIS": {
+   "label": "Boise State football radio",
+   "station": "Boise State University",
+   "href": "https://broncosports.com/watch/?Live=849",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF0401-MP3",
+   "codec": "aac"
+  },
+  "BUFF": {
+   "label": "Buffalo football radio",
+   "station": "University at Buffalo",
+   "href": "https://ubbulls.com/watch/?Live=414",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF0801-MP3",
+   "codec": "aac"
+  },
+  "CAL": {
+   "label": "California football radio",
+   "station": "University of California",
+   "href": "https://calbears.com/watch/?Live=516",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF1001-MP3",
+   "codec": "aac"
+  },
+  "COLO": {
+   "label": "Colorado football radio",
+   "station": "University of Colorado",
+   "href": "https://cubuffs.com/watch/?Live=3185",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7101-MP3",
+   "codec": "mp3"
+  },
+  "CONN": {
+   "label": "UConn football radio",
+   "station": "University of Connecticut",
+   "href": "https://uconnhuskies.com/watch/?Live=7363",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM3401-MP3",
+   "codec": "mp3"
+  },
+  "CSU": {
+   "label": "Colorado State football radio",
+   "station": "Colorado State University",
+   "href": "https://csurams.com/watch/?Live=6954",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF1701-MP3",
+   "codec": "aac"
+  },
+  "DUKE": {
+   "label": "Duke football radio",
+   "station": "Duke University",
+   "href": "https://goduke.com/watch/?Live=1525",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM3501-MP3",
+   "codec": "mp3"
+  },
+  "EMU": {
+   "label": "Eastern Michigan football radio",
+   "station": "Eastern Michigan",
+   "href": "https://emueagles.com/watch/?Live=1395",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM6001-MP3",
+   "codec": "mp3"
+  },
+  "FLA": {
+   "label": "Florida football radio",
+   "station": "University of Florida",
+   "href": "https://floridagators.com/watch/?Live=6037",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM3601-MP3",
+   "codec": "mp3"
+  },
+  "GASO": {
+   "label": "Georgia Southern football radio",
+   "station": "Georgia Southern University",
+   "href": "https://gseagles.com/watch/?Live=2926",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF2401-MP3",
+   "codec": "mp3"
+  },
+  "HOU": {
+   "label": "Houston football radio",
+   "station": "University of Houston",
+   "href": "https://uhcougars.com/watch/?Live=1385",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM1501-MP3",
+   "codec": "mp3"
+  },
+  "ILL": {
+   "label": "Illinois football radio",
+   "station": "University of Illinois",
+   "href": "https://fightingillini.com/watch/?Live=7065",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7401-MP3",
+   "codec": "mp3"
+  },
+  "IOWA": {
+   "label": "Iowa football radio",
+   "station": "University of Iowa",
+   "href": "https://uiowa.sidearmstreaming.com/watch/?Live=1013",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7601-MP3",
+   "codec": "mp3"
+  },
+  "ISU": {
+   "label": "Iowa State football radio",
+   "station": "Iowa State",
+   "href": "https://cyclones.com/watch/?Live=5977",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7901-MP3",
+   "codec": "mp3"
+  },
+  "IU": {
+   "label": "Indiana football radio",
+   "station": "Indiana University",
+   "href": "https://iuhoosiers.com/watch/?Live=5109",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7301-MP3",
+   "codec": "mp3"
+  },
+  "JMU": {
+   "label": "James Madison football radio",
+   "station": "James Madison University",
+   "href": "https://jmusports.com/watch/?Live=627",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF7101-MP3",
+   "codec": "mp3"
+  },
+  "KSU": {
+   "label": "Kansas State football radio",
+   "station": "Kansas State University",
+   "href": "https://kstatesports.com/watch/?Live=6233",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8001-MP3",
+   "codec": "mp3"
+  },
+  "KU": {
+   "label": "Kansas football radio",
+   "station": "University of Kansas",
+   "href": "https://kuathletics.com/watch/?Live=468",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM0101-MP3",
+   "codec": "mp3"
+  },
+  "LOU": {
+   "label": "Louisville football radio",
+   "station": "University of Louisville",
+   "href": "https://gocards.com/watch/?Live=12178",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7501-MP3",
+   "codec": "mp3"
+  },
+  "LT": {
+   "label": "Louisiana Tech football radio",
+   "station": "Louisiana Tech",
+   "href": "https://latechsports.com/watch/?Live=11287",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF2701-MP3",
+   "codec": "aac"
+  },
+  "MASS": {
+   "label": "UMass football radio",
+   "station": "University of Massachusetts",
+   "href": "https://umassathletics.com/watch/?Live=5229",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF6101-MP3",
+   "codec": "aac"
+  },
+  "MEM": {
+   "label": "Memphis football radio",
+   "station": "University of Memphis",
+   "href": "https://gotigersgo.com/watch/?Live=8876",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF3101-MP3",
+   "codec": "aac"
+  },
+  "MICH": {
+   "label": "Michigan football radio",
+   "station": "University of Michigan",
+   "href": "https://mgoblue.com/watch/?Live=2828",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM4001-MP3",
+   "codec": "mp3"
+  },
+  "MINN": {
+   "label": "Minnesota football radio",
+   "station": "University of Minnesota",
+   "href": "https://gophersports.com/watch/?Live=5867",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8401-MP3",
+   "codec": "mp3"
+  },
+  "MISS": {
+   "label": "Ole Miss football radio",
+   "station": "University of Mississippi",
+   "href": "https://olemisssports.com/watch/?Live=1366",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM4101-MP3",
+   "codec": "mp3"
+  },
+  "MIZ": {
+   "label": "Missouri football radio",
+   "station": "University of Missouri Streaming",
+   "href": "https://mizzou.sidearmstreaming.com/watch/?Live=4980",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8801-MP3",
+   "codec": "mp3"
+  },
+  "MOST": {
+   "label": "Missouri State football radio",
+   "station": "Missouri State University",
+   "href": "https://missouristatebears.com/watch/?Live=950",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF3601-MP3",
+   "codec": "aac"
+  },
+  "MRSH": {
+   "label": "Marshall football radio",
+   "station": "Marshall University",
+   "href": "https://herdzone.com/watch/?Live=561",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM1601-MP3",
+   "codec": "mp3"
+  },
+  "MSST": {
+   "label": "Mississippi State football radio",
+   "station": "Mississippi State University",
+   "href": "https://hailstate.com/watch/?Live=7980",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8301-MP3",
+   "codec": "mp3"
+  },
+  "NCSU": {
+   "label": "NC State football radio",
+   "station": "NC State University",
+   "href": "https://gopack.com/watch/?Live=11275",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM9301-MP3",
+   "codec": "mp3"
+  },
+  "NDSU": {
+   "label": "North Dakota State football radio",
+   "station": "North Dakota State University",
+   "href": "https://gobison.com/watch/?Live=4831",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF7501-MP3",
+   "codec": "aac"
+  },
+  "NEV": {
+   "label": "Nevada football radio",
+   "station": "University of Nevada",
+   "href": "https://nevadawolfpack.com/watch/?Live=4858",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF4001-MP3",
+   "codec": "aac"
+  },
+  "OHIO": {
+   "label": "Ohio football radio",
+   "station": "Ohio University",
+   "href": "https://ohiobobcats.com/watch/?Live=457",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM4301-MP3",
+   "codec": "mp3"
+  },
+  "OKST": {
+   "label": "Oklahoma State football radio",
+   "station": "Oklahoma State",
+   "href": "https://okstate.com/watch/?Live=6855",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM9101-MP3",
+   "codec": "mp3"
+  },
+  "ORE": {
+   "label": "Oregon football radio",
+   "station": "University of Oregon",
+   "href": "https://goducks.com/watch/?Live=18925",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM0801-MP3",
+   "codec": "mp3"
+  },
+  "ORST": {
+   "label": "Oregon State football radio",
+   "station": "Oregon State University",
+   "href": "https://osubeavers.com/watch/?Live=11610",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM7201-MP3",
+   "codec": "mp3"
+  },
+  "OSU": {
+   "label": "Ohio State football radio",
+   "station": "Ohio State University",
+   "href": "https://ohiostatebuckeyes.com/watch/?Live=931",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM5801-MP3",
+   "codec": "mp3"
+  },
+  "OU": {
+   "label": "Oklahoma football radio",
+   "station": "University of Oklahoma",
+   "href": "https://soonersports.com/watch/?Live=2497",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM9001-MP3",
+   "codec": "mp3"
+  },
+  "PUR": {
+   "label": "Purdue football radio",
+   "station": "Purdue University Streaming",
+   "href": "https://purduestream.sidearmsports.com/watch/?Live=188",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8901-MP3",
+   "codec": "mp3"
+  },
+  "RICE": {
+   "label": "Rice football radio",
+   "station": "Rice University",
+   "href": "https://riceowls.com/watch/?Live=6782",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM4501-MP3",
+   "codec": "mp3"
+  },
+  "RUTG": {
+   "label": "Rutgers football radio",
+   "station": "Rutgers University",
+   "href": "https://scarletknights.com/watch/?Live=1857",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM4601-MP3",
+   "codec": "mp3"
+  },
+  "SC": {
+   "label": "South Carolina football radio",
+   "station": "University of South Carolina",
+   "href": "https://unisouthcarolinastream.sidearmstreaming.com/watch/?Live=744",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM1701-MP3",
+   "codec": "mp3"
+  },
+  "SMU": {
+   "label": "SMU football radio",
+   "station": "SMU",
+   "href": "https://smumustangs.com/watch/?Live=5380",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF5401-MP3",
+   "codec": "aac"
+  },
+  "SYR": {
+   "label": "Syracuse football radio",
+   "station": "Syracuse University",
+   "href": "https://cuse.com/watch/?Live=8507",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM4801-MP3",
+   "codec": "mp3"
+  },
+  "TCU": {
+   "label": "TCU football radio",
+   "station": "Texas Christian University",
+   "href": "https://gofrogs.com/watch/?Live=1240",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM4901-MP3",
+   "codec": "mp3"
+  },
+  "TENN": {
+   "label": "Tennessee football radio",
+   "station": "University of Tennessee",
+   "href": "https://utsports.com/watch/?Live=5632",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM1901-MP3",
+   "codec": "mp3"
+  },
+  "TEX": {
+   "label": "Texas football radio",
+   "station": "University of Texas",
+   "href": "https://texaslonghorns.com/watch/?Live=921",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM0201-MP3",
+   "codec": "mp3"
+  },
+  "TLSA": {
+   "label": "Tulsa football radio",
+   "station": "University of Tulsa",
+   "href": "https://tulsahurricane.com/watch/?Live=6371",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF6001-MP3",
+   "codec": "aac"
+  },
+  "TOL": {
+   "label": "Toledo football radio",
+   "station": "University of Toledo",
+   "href": "https://utrockets.com/watch/?Live=1198",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF5901-MP3",
+   "codec": "aac"
+  },
+  "TROY": {
+   "label": "Troy football radio",
+   "station": "Troy University",
+   "href": "https://troytrojans.com/watch/?Live=5803",
+   "provider": "Varsity Network",
+   "stream": "https://ice6.securenetsystems.net/WTXK",
+   "codec": "aac"
+  },
+  "TTU": {
+   "label": "Texas Tech football radio",
+   "station": "Texas Tech University",
+   "href": "https://texastech.com/watch/?Live=8143",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8101-MP3",
+   "codec": "mp3"
+  },
+  "TULN": {
+   "label": "Tulane football radio",
+   "station": "Tulane University",
+   "href": "https://tulanegreenwave.com/watch/?Live=10477",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM5701-MP3",
+   "codec": "mp3"
+  },
+  "UAB": {
+   "label": "UAB football radio",
+   "station": "UAB",
+   "href": "https://uabsports.com/watch/?Live=4794",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM2001-MP3",
+   "codec": "aac"
+  },
+  "UGA": {
+   "label": "Georgia football radio",
+   "station": "University of Georgia",
+   "href": "https://georgiadogs.com/watch/?Live=5093",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM5001-MP3",
+   "codec": "mp3"
+  },
+  "UL": {
+   "label": "Louisiana football radio",
+   "station": "University of Louisiana",
+   "href": "https://ragincajuns.com/watch/?Live=2778",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF2801-MP3",
+   "codec": "aac"
+  },
+  "UNC": {
+   "label": "North Carolina football radio",
+   "station": "University of North Carolina",
+   "href": "https://goheels.com/watch/?Live=5680",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM9201-MP3",
+   "codec": "mp3"
+  },
+  "UNLV": {
+   "label": "UNLV football radio",
+   "station": "UNLV",
+   "href": "https://unlvrebels.com/watch/?Live=390",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM2101-MP3",
+   "codec": "aac"
+  },
+  "USC": {
+   "label": "USC football radio",
+   "station": "University of Southern California",
+   "href": "https://usctrojans.com/watch/?Live=1466",
+   "provider": "Varsity Network",
+   "stream": "https://live.amperwave.net/manifest/goodkarma-kspnuscaac-hlsc.m3u8",
+   "codec": "aac"
+  },
+  "USM": {
+   "label": "Southern Miss football radio",
+   "station": "University of Southern Mississippi",
+   "href": "https://southernmiss.com/watch/?Live=7438",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM1801-MP3",
+   "codec": "mp3"
+  },
+  "USU": {
+   "label": "Utah State football radio",
+   "station": "Utah State University",
+   "href": "https://utahstateaggies.com/watch/?Live=497",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/LF6301-MP3",
+   "codec": "aac"
+  },
+  "VAN": {
+   "label": "Vanderbilt football radio",
+   "station": "Vanderbilt University",
+   "href": "https://vandy.sidearmstreaming.com/watch/?Live=934",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM2301-MP3",
+   "codec": "mp3"
+  },
+  "WAKE": {
+   "label": "Wake Forest football radio",
+   "station": "Wake Forest University",
+   "href": "https://godeacs.com/watch/?Live=1527",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM2401-MP3",
+   "codec": "mp3"
+  },
+  "WASH": {
+   "label": "Washington football radio",
+   "station": "University of Washington",
+   "href": "https://gohuskies.com/watch/?Live=1597",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM1001-MP3",
+   "codec": "mp3"
+  },
+  "WIS": {
+   "label": "Wisconsin football radio",
+   "station": "University of Wisconsin",
+   "href": "https://uwbadgers.com/watch/?Live=802",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8501-MP3",
+   "codec": "mp3"
+  },
+  "WKU": {
+   "label": "Western Kentucky football radio",
+   "station": "Western Kentucky University",
+   "href": "https://wkusports.com/watch/?Live=3737",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM2501-MP3",
+   "codec": "mp3"
+  },
+  "WVU": {
+   "label": "West Virginia football radio",
+   "station": "West Virginia University",
+   "href": "https://wvusports.com/watch/?Live=5950",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM0301-MP3",
+   "codec": "mp3"
+  },
+  "WYO": {
+   "label": "Wyoming football radio",
+   "station": "University of Wyoming",
+   "href": "https://gowyo.com/watch/?Live=2961",
+   "provider": "Varsity Network",
+   "stream": "https://img.leanstream.co/IM8201-MP3",
+   "codec": "mp3"
+  }
+ }
+}

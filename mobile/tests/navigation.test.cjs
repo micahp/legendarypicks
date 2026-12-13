@@ -32,7 +32,7 @@ test('external media subframes can load without opening a browser', () => {
 
 const { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, readRouteMessage, navigationScript, SHELL_SCRIPT } = require('../tabs.cjs');
 test('all existing global web destinations are reachable from tabs or More', () => {
-  assert.deepEqual([...TABS, ...MORE].map(t => t.path).filter(Boolean).sort(), ['/', '/brackets','/esports','/leagues','/news','/predict','/props','/scores']);
+  assert.deepEqual([...TABS, ...MORE].map(t => t.path).filter(Boolean).sort(), ['/', '/brackets','/esports','/news','/predict','/props','/scores']);
   for (const tab of TABS.filter(t => t.path)) assert.equal(tabForUrl(destination(tab.path)), tab.id);
   for (const item of MORE) assert.equal(tabForUrl(destination(item.path)), 'more');
   assert.equal(destination('/profile'), null);

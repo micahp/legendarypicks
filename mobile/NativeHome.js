@@ -23,7 +23,8 @@ export default function NativeHome({navigate,refreshToken=0}) {
     setBusy(true);setFailed({});setData({});
     const run=async(key,load)=>{
       try{const value=await load();if(active)setData(old=>({...old,[key]:value}));}
-      catch(e){if(active)setFailed(old=>({...old,[key]:String(e.message||e)}));}
+      // 404 means the feature is not deployed yet; show that, not a generic failure (same as the bracket screen).
+      catch(e){if(active)setFailed(old=>({...old,[key]:e.status===404?'not_available':String(e.message||e)}));}
     };
     const jobs=Object.entries(HOME_PATHS).filter(([k])=>k!=='pool').map(([key,path])=>run(key,async()=>{
       const value=await readJson(path,fetch,ctl.signal);
@@ -51,9 +52,10 @@ export default function NativeHome({navigate,refreshToken=0}) {
   const fights=eligibleFights(data.fights,now), bracket=bracketAction(data.bracket);
   const pool=poolOpen(data.pool,now), prop=data.featured?.prop;
   const news=conversations(data.news), games=gamesForToday(data.games||[],date);
-  const hasCard=fights.length>0||!!bracket;
+  // The Bracket Challenge card always shows; it opens the native bracket screen even before data loads.
+  const hasCard=true;
   return <ScrollView style={s.root} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={busy} onRefresh={()=>setRefresh(x=>x+1)} tintColor={green}/>}>
-    <View style={s.row}><Text style={s.brand}>Legendary Picks</Text><Pressable accessibilityRole="button" accessibilityLabel="Explore athletes" onPress={()=>navigate('/leagues')} style={s.touch}><Text style={s.link}>Explore</Text></Pressable></View>
+    <View style={s.row}><Text style={s.brand}>Legendary Picks</Text></View>
     <Text style={s.muted}>{date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</Text>
     <Text style={s.title}>Today</Text>
     {!API_BASE&&<Text style={s.warning}>Invalid API base. The app is running; configure a valid HTTPS API URL.</Text>}
@@ -66,15 +68,14 @@ export default function NativeHome({navigate,refreshToken=0}) {
           <Action label="Make your picks" onPress={()=>navigate('/leagues/ufc?tab=predict')}/>
           {pool&&<Action secondary label="Lineup optimizer" onPress={()=>navigate('/leagues/ufc?tab=optimizer')}/>}
         </View>}
-        {!!bracket&&<View style={s.card}>
+        <View style={s.card}>
           <Text style={s.kicker}>COLLEGE FOOTBALL</Text><Text style={s.cardTitle}>Bracket Challenge</Text>
-          <Text style={s.muted}>Explore the playoff field and compare brackets.</Text>
-          <Action label={bracket} onPress={()=>navigate('/brackets')}/>
-        </View>}
+          <Text style={s.muted}>{failed.bracket==='not_available'?'The bracket challenge is not available in the app yet.':bracket?'Explore the playoff field and compare brackets.':'Bracket publishes when the CFP field is released.'}</Text>
+          <Action label={bracket||'Open bracket'} onPress={()=>navigate('/brackets')}/>
+        </View>
       </ScrollView>
     </Section>}
-    {(failed.fights||failed.bracket)&&<Text style={s.warning}>Some participation data could not be loaded.</Text>}
-    {!busy&&!hasCard&&!failed.fights&&!failed.bracket&&<Text style={s.muted}>No eligible challenges right now.</Text>}
+    {(failed.fights||(failed.bracket&&failed.bracket!=='not_available'))&&<Text style={s.warning}>Some participation data could not be loaded.</Text>}
     <Section title="Live & upcoming" link="All scores" onPress={()=>navigate('/scores')}>
       <Text style={s.muted}>NBA, NFL, college football, NHL and UFC preview</Text>
       {failed.games&&<Text style={s.warning}>{failed.games}</Text>}
@@ -96,7 +97,7 @@ export default function NativeHome({navigate,refreshToken=0}) {
     <Section title="Conversations across leagues" link="News" onPress={()=>navigate('/news')}>
       {failed.news&&<Text style={s.warning}>News unavailable. Pull to refresh.</Text>}
       {!news.length&&!failed.news&&<Text style={s.muted}>{busy?'Loading conversations…':'No conversations available.'}</Text>}
-      {news.map(c=><Pressable accessibilityRole="button" key={c.conv_id} style={s.story} onPress={()=>navigate('/news')}>
+      {news.map(c=><Pressable accessibilityRole="button" key={c.conv_id} style={s.story} onPress={()=>navigate('/news', c)}>
         <Text style={s.kicker}>{String(c.league||'Sports').toUpperCase()} · {new Date(c.story_time).toLocaleDateString()}</Text>
         <Text style={s.body}>{c.title}</Text>
         {typeof c.paragraph==='string'&&<Text numberOfLines={3} style={s.muted}>{c.paragraph}</Text>}
