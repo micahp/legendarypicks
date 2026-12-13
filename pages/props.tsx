@@ -299,11 +299,12 @@ function GamePlayerProps({ game }: { game: SlateGame }) {
 
 // One date-scoped summary drives the game rail AND market counts. Keeping the
 // rail outside the market board lets readers change games while a market loads.
-function ConsolidatedProps({ league, date, filterLabel, onViewAll }: {
+function ConsolidatedProps({ league, date, filterLabel, onViewAll, showGames }: {
   league: LeagueFilter
   date: string
   filterLabel?: string
   onViewAll: () => void
+  showGames: boolean
 }) {
   const [games, setGames] = useState<SlateGame[] | null>(null)
   const [error, setError] = useState(false)
@@ -333,7 +334,7 @@ function ConsolidatedProps({ league, date, filterLabel, onViewAll }: {
   const tileClass = (active: boolean) => `shrink-0 min-w-[9rem] rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${active ? 'border-emerald-500/60 bg-emerald-950/70 text-emerald-300' : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700'}`
   return (
     <div className="min-w-0 space-y-4">
-      {games.length > 0 && (
+      {showGames && games.length > 0 && (
         <section className="min-w-0 space-y-2" aria-label="Game slate">
           <h2 className="text-sm font-semibold text-zinc-200">Games</h2>
           <HorizontalScrollRail className="min-w-0" label="Game filters"
@@ -1052,9 +1053,10 @@ export default function PropsPage() {
 
         {/* Tab content */}
         {tab === 'props' && (
-          <ConsolidatedProps key={`${league}:${date}`}
+          <ConsolidatedProps key={`${sportKey}:${league}:${date}`}
             league={league}
             date={date}
+            showGames={sportKey !== 'all'}
             filterLabel={activeFilterLabel}
             onViewAll={() => { setSportKey('all'); setCompetition('all') }}
           />
