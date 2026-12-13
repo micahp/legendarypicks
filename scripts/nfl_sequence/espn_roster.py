@@ -16,7 +16,7 @@ CACHE_SECONDS = 1800  # one roster request per team per 30 minutes, to stay clea
 
 
 def roster_url(team_code):
-    return f'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/{ESPN_TEAM_IDS[team_code]}/roster'
+    return f'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/teams/{ESPN_TEAM_IDS[team_code]}/roster'
 
 
 def nfl_scope_espn_ids(register):
