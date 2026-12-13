@@ -31,6 +31,11 @@ import nfl_team_codes  # noqa: E402
 
 SKILL = {"QB", "RB", "FB", "WR", "TE"}
 INCLUDED_GROUPS = {"offense", "injuredReserveOrOut", "suspended"}
+# ESPN roster rows that are not current players. Keyed on the ESPN athlete id, never on a name. Each is
+# skipped, and recorded in the slate under sources.excluded_roster_rows. Any other unknown id still refuses.
+EXCLUDED_ESPN_ROSTER_IDS = {
+    "2548591": "Billy Kilmer, born 1939, listed as a WAS RB on ESPN's roster from 2026-12-13; not a current player",
+}
 FORMAT = "%Y%m%dT%H%M%SZ"
 
 
@@ -67,8 +72,12 @@ def compatible_name(left: str, right: str) -> bool:
             words.pop()
         return words
     a, b = tokens(left), tokens(right)
-    first_matches = bool(a and b and a[0][:3] == b[0][:3])
-    return bool(first_matches and a[-1] == b[-1])
+    if not (a and b and a[-1] == b[-1]):
+        return False
+    # Same last name. First names agree on a prefix (Irv/Irvin) or one is a short form inside the
+    # other (Drew/Andrew). The ESPN id match is the identity; this only catches a wrong person.
+    x, y = sorted((a[0], b[0]), key=len)
+    return x[:3] == y[:3] or (len(x) >= 4 and y.endswith(x))
 
 
 def availability(group: str, athlete: dict, source_time_utc: dt.datetime) -> tuple[str, str | None]:
@@ -170,7 +179,7 @@ def build(db_path: str, sources_dir: str, season: int, week: int, *, now=None) -
             for item in rows:
                 chart_rank[(nfl_team_codes.to_nflverse(team), item["gsis_id"])] = item["pos_rank"]
 
-        roster_docs, roster_caps = {}, {}
+        roster_docs, roster_caps, excluded_rows = {}, {}, []
         for team, path in roster_paths.items():
             payload = json.loads(path.read_text(encoding="utf-8"))
             api_team = nfl_team_codes.to_nflverse(payload["team"]["abbreviation"])
@@ -181,7 +190,7 @@ def build(db_path: str, sources_dir: str, season: int, week: int, *, now=None) -
                 raise ValueError(f"invalid ESPN roster capture time: {team}")
             roster_caps[team] = {"captured_at": captured.isoformat(), "sha256": sha256(path),
                                  "path": str(path),
-                                 "url": f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/{payload['team']['id']}/roster"}
+                                 "url": f"https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/teams/{payload['team']['id']}/roster"}
             rows = []
             seen_ids = set()
             for group in payload.get("athletes", []):
@@ -192,6 +201,10 @@ def build(db_path: str, sources_dir: str, season: int, week: int, *, now=None) -
                     espn_id = str(athlete.get("id", ""))
                     position = (athlete.get("position") or {}).get("abbreviation")
                     if position not in SKILL:
+                        continue
+                    if espn_id in EXCLUDED_ESPN_ROSTER_IDS:
+                        excluded_rows.append({"team": team, "espn_id": espn_id, "name": athlete.get("fullName"),
+                                              "reason": EXCLUDED_ESPN_ROSTER_IDS[espn_id]})
                         continue
                     matches = ids.get(espn_id, [])
                     if len(matches) != 1:
@@ -256,7 +269,8 @@ def build(db_path: str, sources_dir: str, season: int, week: int, *, now=None) -
                                              "captured_at": depth_capture.isoformat(),
                                              "url": snapshot_builder.DEPTH_URL.format(season=season),
                                              "selected_chart_times": chart_times},
-                             "espn_rosters": roster_caps},
+                             "espn_rosters": roster_caps,
+                             "excluded_roster_rows": excluded_rows},
                  "games": games}
     model.validate_slate(slate)
     with sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True) as con:

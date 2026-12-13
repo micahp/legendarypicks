@@ -30,6 +30,10 @@ class OpportunitySlateInputTest(unittest.TestCase):
         self.assertTrue(compatible_name("Jalen Cropper", "Jalen Moreno-Cropper"))
         self.assertTrue(compatible_name("Irv Charles", "Irvin Charles"))
         self.assertFalse(compatible_name("John Smith", "John Jones"))
+        self.assertTrue(compatible_name("Andrew Ogletree", "Drew Ogletree"))
+        self.assertFalse(compatible_name("Andrew Smith", "Drew Jones"))
+        self.assertFalse(compatible_name("Andrew Smith", "Matthew Smith"))
+        self.assertFalse(compatible_name("Brian Smith", "Ian Smith"))
 
 
 if __name__ == "__main__":
