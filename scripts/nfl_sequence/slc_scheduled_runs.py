@@ -310,12 +310,14 @@ def evaluate_game(folder, status, snap):
             continue
         source = json.loads((run / ("manifest." + model + ".json")).read_text())
         for job, chunk in zip(json.loads(jobs_path.read_text()), source["chunks"]):
-            report = json.loads(Path(job["out"]).read_text())
+            if chunk.get("accepted") is not True or chunk.get("out") != job["out"]:
+                raise ValueError("SOURCE_CHUNK_NOT_ACCEPTED: " + job["out"])
             manifest["planned_jobs"].append([model, game, plan["snapshot"], job["seed_start"], job["games"]])
             manifest["results"].append({"status": "completed", "model": model, "game_id": game,
                                         "seed_start": job["seed_start"], "games": job["games"], "out": job["out"],
                                         "report_sha256": chunk["report_sha256"],
-                                        "valid_games": report["simulation"]["valid_games"]})
+                                        # A strict source chunk is accepted only when every seed is a valid game.
+                                        "valid_games": job["games"]})
     manifest["job_count"] = len(manifest["planned_jobs"])
     manifest["status"] = "complete" if not manifest["failures"] else "partial"
     manifest_path = folder / "family-manifest.json"
