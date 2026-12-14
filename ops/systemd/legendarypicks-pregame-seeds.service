@@ -6,8 +6,8 @@ OnFailure=legendarypicks-ops-alert@%N.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/root/lp-pregame-seeds
-ExecStart=/root/envs/lp-py312/bin/python /root/lp-pregame-seeds/scripts/nfl_sequence/run_pregame_seed_batches.py --db /root/legendarypicks/backend/data/picks.dev.db --seeds 10
+WorkingDirectory=/root/legendarypicks
+ExecStart=/root/envs/lp-py312/bin/python /root/legendarypicks/scripts/nfl_sequence/run_pregame_seed_batches.py --db /root/legendarypicks/backend/data/picks.dev.db --seeds 10
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7
