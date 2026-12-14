@@ -1,9 +1,10 @@
 [Unit]
-Description=Check for finalized NFL snapshots and run eligible SLC models
+Description=Check for verified NFL cutoff snapshots and run every current SLC model
 
 [Timer]
-OnBootSec=30s
-OnUnitInactiveSec=60s
+# Calendar, not monotonic: a monotonic timer can report enabled and active while it never fires again.
+OnCalendar=*:0/2
+Persistent=false
 Unit=legendarypicks-slc-automation.service
 
 [Install]
