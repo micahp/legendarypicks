@@ -57,7 +57,8 @@ def ready_markers(root, *, clock, include_past=False):
             as_of = stamp(snap["as_of"])
             kickoff = stamp(snap["schedule"]["scheduled_kickoff_utc"])
             if (as_of != stamp(record["as_of"]) or cutoff != kickoff - timedelta(minutes=90)
-                    or not cutoff - timedelta(minutes=5) <= as_of <= cutoff):
+                    # The cutoff snapshot timer captures in T-105..T-90 (run_cutoff_snapshots.py); accept that window.
+                    or not cutoff - timedelta(minutes=15) <= as_of <= cutoff):
                 raise ValueError("READY_CAPTURE_NOT_FINAL_WINDOW")
             if clock < cutoff or (clock >= kickoff and not include_past):
                 continue
