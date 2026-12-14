@@ -271,6 +271,54 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None)
     return status
 
 
+def evaluate_game(folder, status, snap):
+    """Write the family manifest and the evaluate_runs artifacts once every model of a game has finished.
+
+    Each model's source batch manifest becomes one block of results in the family format that evaluate_runs reads.
+    A model that failed keeps its planned seeds and is listed as a failure; its missing seeds are not zero."""
+    terminal = ("completed", "failed_batch", "interrupted_batch", "blocked_input")
+    rows = status["models"]
+    if (folder / "evaluation-status.json").exists() or any(r.get("status") not in terminal for r in rows.values()):
+        return None
+    game = snap["schedule"]["game_id"]
+    plan = status["plan"]
+    manifest = {"schema": "lp-slc-scheduled-family-1", "game_id": game,
+                "models": [{"name": m, "commit": c} for m, c in plan["models"].items()],
+                "snapshot_pins": {game: {"snapshot_sha256": snap["snapshot_sha256"],
+                                         "snapshot_file_sha256": plan["snapshot_sha256"]}},
+                "planned_jobs": [], "results": [], "failures": []}
+    for model in plan["models"]:
+        row = rows[model]
+        run = folder / "results" / model
+        jobs_path = run / "jobs.json"
+        if row.get("status") != "completed" or not jobs_path.is_file():
+            start, count = plan["seed_start"], plan["seeds"]
+            manifest["planned_jobs"].append([model, game, plan["snapshot"], start, count])
+            manifest["failures"].append({"model": model, "status": row.get("status"),
+                                         "error": row.get("error") or row.get("returncode")})
+            continue
+        source = json.loads((run / ("manifest." + model + ".json")).read_text())
+        for job, chunk in zip(json.loads(jobs_path.read_text()), source["chunks"]):
+            report = json.loads(Path(job["out"]).read_text())
+            manifest["planned_jobs"].append([model, game, plan["snapshot"], job["seed_start"], job["games"]])
+            manifest["results"].append({"status": "completed", "model": model, "game_id": game,
+                                        "seed_start": job["seed_start"], "games": job["games"], "out": job["out"],
+                                        "report_sha256": chunk["report_sha256"],
+                                        "valid_games": report["simulation"]["valid_games"]})
+    manifest["job_count"] = len(manifest["planned_jobs"])
+    manifest["status"] = "complete" if not manifest["failures"] else "partial"
+    manifest_path = folder / "family-manifest.json"
+    atomic_json(manifest_path, manifest)
+    import evaluate_runs
+    try:
+        evaluate_runs.main(["--manifest", str(manifest_path), "--out", str(folder / "evaluation")])
+        result = {"status": "complete", "path": str(folder / "evaluation"), "family_status": manifest["status"]}
+    except Exception as exc:
+        result = {"status": "failed", "error": repr(exc), "family_status": manifest["status"]}
+    atomic_json(folder / "evaluation-status.json", result)
+    return result
+
+
 def main(argv=None):
     import runtime_provenance
     runtime_provenance.enforce()
@@ -338,6 +386,14 @@ def main(argv=None):
                     results[game] = process_game(args, snapshot, snap, only_models=[model])
                 except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
                     errors.append({"game": game, "model": model, "error": str(exc)})
+        for snapshot, snap in admitted:
+            game = snap["schedule"]["game_id"]
+            try:
+                evaluation = evaluate_game(args.out / game / sha256(snapshot), results[game], snap)
+                if evaluation and evaluation["status"] != "complete":
+                    errors.append({"game": game, "evaluation": evaluation})
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                errors.append({"game": game, "evaluation_error": str(exc)})
         incomplete = any(any(v.get("status") != "completed" for v in result["models"].values())
                          for result in results.values())
         atomic_json(args.out / "latest-status.json", {"checked_at": now().isoformat(), "games": results, "errors": errors})
