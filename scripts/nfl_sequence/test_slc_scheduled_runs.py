@@ -37,7 +37,7 @@ class ScheduledRuns(unittest.TestCase):
             out = root / "out"
             args = SimpleNamespace(out=out, db=db, models=["v1-reconciled", "v1.5-reconciled"],
                                    seeds=100, seed_start=300001, workers=1)
-            snap = {"schedule": {"game_id": "g"}, "snapshot_sha256": "sealed-g"}
+            snap = {"schedule": {"game_id": "g", "gameday": "2026-12-14"}, "snapshot_sha256": "sealed-g"}
             calls = []
             def execute(cmd, env, log):
                 calls.append(cmd)

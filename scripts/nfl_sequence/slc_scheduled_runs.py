@@ -216,7 +216,17 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None)
     state = status["models"]
     if all(state.get(m, {}).get("status") == "completed" for m in models):
         return status
-    db = freeze_db(args.db, folder)
+    # One frozen copy per slate day, made at the first game's run. Every later game that day has a later cutoff,
+    # so the copy holds nothing after its own cutoff; a copy per game would take 5 GB each.
+    day = snap["schedule"]["gameday"]  # the published slate date
+    shared = args.out / "frozen-db" / day
+    shared.mkdir(parents=True, exist_ok=True)
+    with (shared / ".freeze.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        db = freeze_db(args.db, shared)
+    if not (folder / "database.json").is_file():
+        atomic_json(folder / "database.json", {"shared_frozen_db": str(db),
+                                               **json.loads((shared / "database.json").read_text())})
     env = dict(os.environ, SLC_SOURCE_DB=str(db), OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
     # Do not inherit stale artifact overrides from a previous week's shell.
     for model in models:
