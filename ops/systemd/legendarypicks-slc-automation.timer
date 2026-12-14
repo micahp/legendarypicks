@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for finalized NFL snapshots and run eligible SLC models
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+Unit=legendarypicks-slc-automation.service
+
+[Install]
+WantedBy=timers.target

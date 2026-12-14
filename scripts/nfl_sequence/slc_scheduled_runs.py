@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Consume cutoff READY markers; prepare inputs separately and run installed sources.
+
+One host-local invocation, protected by flock. A timer can invoke it repeatedly.
+No service activation, production writes, replacement seeds or forecast promotion.
+"""
+import argparse
+from datetime import datetime, timezone, timedelta
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+from slc_model_registry import CURRENT_MODELS, MODELS
+from slc_score_sources import sha256, stamp, acquire_named
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def atomic_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
+        json.dump(value, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+        tmp = Path(handle.name)
+    os.replace(tmp, path)
+
+
+def ready_markers(root, *, clock, include_past=False):
+    """Choose newest verified READY per game; never treat a slate preview as final."""
+    selected = {}
+    errors = []
+    for marker in sorted(root.glob("week-*/snapshots/automatic/*/attempt-*/READY-*.json")):
+        try:
+            if marker.parent.parent.name.startswith("slate-"):
+                continue
+            record = json.loads(marker.read_text())
+            if record.get("snapshot_verified") is not True or record.get("membership_source") != "official-current":
+                raise ValueError("UNVERIFIED_READY_MARKER")
+            path = Path(record["snapshot"]).resolve(strict=True)
+            game = record["game_id"]
+            if path.parent != marker.parent.resolve() or path.name != game + ".json" or marker.name != "READY-" + game + ".json":
+                raise ValueError("READY_MARKER_PATH_MISMATCH")
+            from pregame_snapshot import load_frozen_snapshot
+            snap = load_frozen_snapshot(str(path))
+            if snap["schedule"]["game_id"] != game or (snap.get("evaluation") or {}).get("verified") is not True:
+                raise ValueError("READY_SNAPSHOT_IDENTITY_MISMATCH")
+            cutoff = stamp(record["target_cutoff_utc"])
+            as_of = stamp(snap["as_of"])
+            kickoff = stamp(snap["schedule"]["scheduled_kickoff_utc"])
+            if (as_of != stamp(record["as_of"]) or cutoff != kickoff - timedelta(minutes=90)
+                    or not cutoff - timedelta(minutes=5) <= as_of <= cutoff):
+                raise ValueError("READY_CAPTURE_NOT_FINAL_WINDOW")
+            if clock < cutoff or (clock >= kickoff and not include_past):
+                continue
+            manifest = json.loads((path.parent / "manifest.json").read_text())
+            if not any(g["game_id"] == game and g["snapshot_sha256"] == snap["snapshot_sha256"] for g in manifest["games"]):
+                raise ValueError("READY_SNAPSHOT_MANIFEST_MISMATCH")
+            old = selected.get(game)
+            if old is None or stamp(old[1]["as_of"]) < as_of:
+                selected[game] = (path, snap)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            errors.append({"marker": str(marker), "error": str(exc)})
+    return sorted(selected.values(), key=lambda item: item[1]["schedule"]["scheduled_kickoff_utc"]), errors
+
+
+def freeze_db(source, folder):
+    """One consistent read-only SQLite backup; never silently replace a frozen DB."""
+    path = folder / "source.sqlite"
+    pin = folder / "database.json"
+    if pin.is_file():
+        evidence = json.loads(pin.read_text())
+        if str(source.resolve()) != evidence["source"] or sha256(path) != evidence["sha256"]:
+            raise ValueError("SCHEDULED_DB_IDENTITY_MISMATCH")
+        return path
+    if path.exists():
+        raise ValueError("UNREGISTERED_FROZEN_DB")
+    started = now().isoformat()
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        candidate = Path(tmp) / "source.sqlite"
+        with sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True) as src:
+            with sqlite3.connect(candidate) as dst:
+                src.backup(dst)
+                if dst.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                    raise ValueError("FROZEN_DB_CORRUPT")
+        digest = sha256(candidate)
+        os.link(candidate, path)
+    atomic_json(pin, {"source": str(source.resolve()), "sha256": digest,
+                      "capture_started_utc": started, "capture_finished_utc": now().isoformat()})
+    return path
+
+
+def kicker_input(snapshot, snap):
+    game = snap["schedule"]["game_id"]
+    path = snapshot.parent / (game + ".kicker-table.json")
+    data = json.loads(path.read_text())
+    built = data["built_for_snapshot"]
+    if (game not in built["game_ids"] or int(built["season"]) != int(snap["schedule"]["season"])
+            or int(built["week"]) != int(snap["schedule"]["week"])):
+        raise ValueError("KICKER_TABLE_TARGET_MISMATCH")
+    return path
+
+
+def snap_counts_input(snap, folder, cache):
+    """Acquire publisher Parquets once per digest and derive previous-week inputs using existing loader."""
+    from matchup_inputs import assert_snap_counts_match
+    import snap_update
+    import pyarrow.parquet as pq
+    season, week = int(snap["schedule"]["season"]), int(snap["schedule"]["week"])
+    path = folder / f"participation-snap-counts-{season}-through-{week-1}.json"
+    if path.exists():
+        assert_snap_counts_match(path, snap)
+        return path
+    releases = []
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        raw = Path(temp)
+        for tag, name in (("weekly_rosters", f"roster_weekly_{season}.parquet"),
+                          ("snap_counts", f"snap_counts_{season}.parquet")):
+            source, meta = acquire_named(tag, name, cache)
+            releases.append(meta)
+            out = raw / tag / name
+            out.parent.mkdir()
+            # Filter before the existing loader builds identity mappings.
+            pq.write_table(pq.read_table(source, filters=[("week", "<", week)]), out)
+        players, meta = acquire_named("players", "players.csv", cache)
+        releases.append(meta)
+        data = snap_update.load_published(raw, season, players)
+    data["through_week"] = week - 1
+    data["source_releases"] = releases
+    data["source_scope"] = ("retrospective_source_revision" if any(
+        stamp(item["available_at_utc"]) > stamp(snap["as_of"]) for item in releases) else "cutoff_available")
+    # Check before publishing; wrong week, missing teams or bye gaps remain visible.
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        candidate = Path(temp) / path.name
+        atomic_json(candidate, data)
+        assert_snap_counts_match(candidate, snap)
+        os.link(candidate, path)
+    return path
+
+
+def execute(cmd, env, log):
+    with log.open("a") as stream:
+        stream.write("\n" + now().isoformat() + " " + json.dumps(cmd) + "\n")
+        stream.flush()
+        return subprocess.run(cmd, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                              cwd=HERE.parents[1]).returncode
+
+
+def admit_game(args, snapshot, snap):
+    game = snap["schedule"]["game_id"]
+    folder = args.out / game / sha256(snapshot)
+    folder.mkdir(parents=True, exist_ok=True)
+    status_path = folder / "status.json"
+    plan = {"execution": "source-v1", "snapshot": str(snapshot), "snapshot_sha256": sha256(snapshot),
+            "models": {m: MODELS[m]["code_commit"] for m in args.models},
+            "seeds": args.seeds, "seed_start": args.seed_start, "workers": args.workers}
+    if status_path.is_file():
+        status = json.loads(status_path.read_text())
+        if status["plan"] != plan:
+            raise ValueError("SCHEDULED_PLAN_CHANGED: use separate campaign output")
+    else:
+        status = {"plan": plan, "models": {m: {"status": "queued"} for m in args.models},
+                  "admitted_utc": now().isoformat()}
+        atomic_json(status_path, status)
+    return folder, status
+
+
+def source_run_completed(path, inputs, model, snap, args):
+    """Only accept an exact complete source run, including crash recovery."""
+    try:
+        manifest = json.loads(path.read_text())
+        if (manifest.get("schema") != "lp-slc-source-batch-1"
+                or manifest.get("status") != "completed" or manifest.get("model") != model
+                or manifest.get("code_commit") != MODELS[model]["code_commit"]
+                or manifest.get("game_id") != snap["schedule"]["game_id"]
+                or manifest.get("snapshot_sha256") != snap["snapshot_sha256"]
+                or manifest.get("seed_start") != args.seed_start
+                or manifest.get("requested_seeds") != args.seeds or manifest.get("valid_seeds") != args.seeds
+                or manifest.get("inputs") != str(inputs.resolve()) or manifest.get("inputs_sha256") != sha256(inputs)
+                or manifest.get("forecast_eligible") is not False):
+            return False
+        jobs = json.loads((path.parent / "jobs.json").read_text())
+        chunks = manifest["chunks"]
+        if not jobs or len(jobs) != len(chunks) or jobs[0]["games"] != 1:
+            return False
+        next_seed = args.seed_start
+        for job, chunk in zip(jobs, chunks):
+            report = Path(job["out"])
+            if (job["seed_start"] != next_seed or type(job["games"]) is not int or not 1 <= job["games"] <= 25
+                    or report.parent.resolve() != path.parent.resolve() or chunk.get("out") != str(report)
+                    or chunk.get("accepted") is not True or chunk.get("exit_code") != 0
+                    or chunk.get("report_sha256") != sha256(report)
+                    or chunk.get("boxscores_sha256") != sha256(report.with_suffix(".boxscores.jsonl"))
+                    or chunk.get("ledger_sha256") != sha256(report.with_suffix(".seeds.jsonl"))):
+                return False
+            next_seed += job["games"]
+        return next_seed == args.seed_start + args.seeds
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        return False
+
+
+def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None):
+    game = snap["schedule"]["game_id"]
+    folder, status = admit_game(args, snapshot, snap)
+    status_path = folder / "status.json"
+    models = args.models if only_models is None else only_models
+    state = status["models"]
+    if all(state.get(m, {}).get("status") == "completed" for m in models):
+        return status
+    db = freeze_db(args.db, folder)
+    env = dict(os.environ, SLC_SOURCE_DB=str(db), OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
+    # Do not inherit stale artifact overrides from a previous week's shell.
+    for model in models:
+        for item in MODELS[model]["build_inputs"]:
+            env.pop(item["env"], None)
+    cache = args.out / "cache"
+    cache.mkdir(exist_ok=True)
+    sources = cache / "model-sources"
+    for model in models:
+        row = state.setdefault(model, {})
+        if row.get("status") in ("completed", "failed_batch", "interrupted_batch"):
+            continue
+        run = folder / "results" / model
+        inputs = folder / "inputs" / (model + ".json")
+        manifest = run / f"manifest.{model}.json"
+        if manifest.is_file() or row.get("status") == "running" or run.exists():
+            # Never rerun seeds automatically after execution may have started.
+            row["status"] = ("completed" if source_run_completed(manifest, inputs, model, snap, args)
+                             else "interrupted_batch")
+            atomic_json(status_path, status)
+            continue
+        local_env = dict(env)
+        try:
+            if MODELS[model]["family"] == "v2":
+                counts = snap_counts_input(snap, folder, cache / "nflverse")
+                local_env.update(SLC_V2_SNAP_COUNTS=str(counts), SLC_V2_SNAP_COUNTS_SHA256=sha256(counts))
+            cmd = [sys.executable, str(HERE / "slc_cli.py"), "prepare", "--model", model,
+                   "--models-dir", str(sources), "--snapshot", str(snapshot), "--db", str(db),
+                   "--cache-dir", str(cache), "--artifact-dir", str(snapshot.parent), "--out", str(inputs)]
+            row.update(status="preparing_inputs", prepare_attempts=row.get("prepare_attempts", 0) + 1)
+            atomic_json(status_path, status)
+            rc = execute_cmd(cmd, local_env, folder / (model + ".inputs.log"))
+            if rc:
+                row.update(status="blocked_input", returncode=rc)
+                atomic_json(status_path, status)
+                continue
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            row.update(status="blocked_input", error=str(exc))
+            atomic_json(status_path, status)
+            continue
+        cmd = [sys.executable, str(HERE / "slc_cli.py"), "run",
+               "--models-dir", str(sources), "--inputs", str(inputs),
+               "--seeds", str(args.seeds), "--seed-start", str(args.seed_start), "--out", str(run)]
+        row.update(status="running", started_utc=now().isoformat())
+        atomic_json(status_path, status)
+        rc = execute_cmd(cmd, local_env, folder / (model + ".run.log"))
+        finished = now()
+        row.update(status="completed" if rc == 0 and source_run_completed(manifest, inputs, model, snap, args)
+                   else "failed_batch", returncode=rc, manifest=str(manifest), finished_utc=finished.isoformat(),
+                   completed_before_kickoff=(finished < stamp(snap["schedule"]["scheduled_kickoff_utc"])
+                                             if "scheduled_kickoff_utc" in snap["schedule"] else False))
+        atomic_json(status_path, status)
+    return status
+
+
+def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--runs", type=Path, required=True, help="existing cutoff capture root")
+    ap.add_argument("--db", type=Path, required=True, help="authorized data-host SQLite source")
+    ap.add_argument("--out", type=Path, required=True, help="durable automation results")
+    ap.add_argument("--seeds", type=int, required=True)
+    ap.add_argument("--seed-start", type=int, default=300001)
+    ap.add_argument("--workers", type=int, default=1, help="source driver currently supports one worker")
+    ap.add_argument("--models", nargs="+", choices=CURRENT_MODELS, default=list(CURRENT_MODELS))
+    ap.add_argument("--include-past", action="store_true", help="explicitly process past verified captures as replay")
+    args = ap.parse_args(argv)
+    if args.seeds < 1 or args.workers < 1 or args.seed_start < 0 or len(set(args.models)) != len(args.models):
+        ap.error("positive seeds/workers, nonnegative start and unique models required")
+    if args.workers != 1:
+        ap.error("source driver currently supports --workers 1; no silent fallback to package builds")
+    if not args.runs.is_dir() or not args.db.is_file():
+        ap.error("capture root and source database must exist")
+    args.out = args.out.resolve()
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / ".lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("SLC_SCHEDULER_ALREADY_RUNNING")
+            return 0
+        clock = now()
+        matches, errors = ready_markers(args.runs, clock=clock, include_past=True)
+        results, admitted = {}, []
+        for snapshot, snap in matches:
+            game = snap["schedule"]["game_id"]
+            status_path = args.out / game / sha256(snapshot) / "status.json"
+            if stamp(snap["schedule"]["scheduled_kickoff_utc"]) <= clock and not (args.include_past or status_path.is_file()):
+                continue
+            try:
+                _, results[game] = admit_game(args, snapshot, snap)
+                admitted.append((snapshot, snap))
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                errors.append({"game": game, "error": str(exc)})
+        # Admit every ready matchup first, then interleave by model so a slow
+        # family does not starve the rest of the slate. Already-admitted games
+        # continue after kickoff, with actual execution timing recorded.
+        installed_commits = set()
+        sources = args.out / "cache" / "model-sources"
+        sources.mkdir(parents=True, exist_ok=True)
+        for model in args.models:
+            if not any(results[snap["schedule"]["game_id"]]["models"][model]["status"]
+                       not in ("completed", "failed_batch", "interrupted_batch") for _, snap in admitted):
+                continue
+            commit = MODELS[model]["code_commit"]
+            if commit not in installed_commits:
+                cmd = [sys.executable, str(HERE / "slc_cli.py"), "install", "--model", model,
+                       "--models-dir", str(sources), "--source-repo", str(HERE.parents[1])]
+                try:
+                    if execute(cmd, dict(os.environ), sources / (commit + ".install.log")):
+                        raise RuntimeError("MODEL_INSTALL_FAILED")
+                    installed_commits.add(commit)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    errors.append({"model": model, "error": str(exc)})
+                    continue
+            for snapshot, snap in admitted:
+                game = snap["schedule"]["game_id"]
+                try:
+                    results[game] = process_game(args, snapshot, snap, only_models=[model])
+                except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                    errors.append({"game": game, "model": model, "error": str(exc)})
+        incomplete = any(any(v.get("status") != "completed" for v in result["models"].values())
+                         for result in results.values())
+        atomic_json(args.out / "latest-status.json", {"checked_at": now().isoformat(), "games": results, "errors": errors})
+        return int(bool(errors) or incomplete)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

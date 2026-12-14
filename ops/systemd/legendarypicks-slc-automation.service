@@ -1,0 +1,11 @@
+[Unit]
+Description=Legendary Picks automatic SLC simulation dispatch from verified cutoff snapshots
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks
+EnvironmentFile=/etc/legendarypicks/slc-automation.env
+ExecStart=/usr/bin/env lp-python scripts/nfl_sequence/slc_scheduled_runs.py --runs ${SLC_CAPTURE_ROOT} --db ${SLC_DATA_DB} --out ${SLC_AUTOMATION_OUT} --seeds ${SLC_AUTOMATION_SEEDS} --workers ${SLC_AUTOMATION_WORKERS}
+TimeoutStartSec=infinity
