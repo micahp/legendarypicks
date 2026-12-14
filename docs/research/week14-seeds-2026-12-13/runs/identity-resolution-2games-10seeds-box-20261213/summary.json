@@ -1,0 +1,33 @@
+{
+ "seeds_per_game": 10,
+ "games": 2,
+ "games_with_all_seeds_valid": 2,
+ "rows": [
+  {
+   "game": "2026_14_DEN_NYJ",
+   "snapshot": "/root/runs/week-14/snapshots/identity-resolution-nflverse-20261213/2026_14_DEN_NYJ.json",
+   "out": "/root/runs/week-14/seeds/identity-resolution-2games-10seeds-box-20261213/2026_14_DEN_NYJ.json",
+   "log": "/root/runs/week-14/seeds/identity-resolution-2games-10seeds-box-20261213/2026_14_DEN_NYJ.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_TB_BAL",
+   "snapshot": "/root/runs/week-14/snapshots/identity-resolution-nflverse-20261213/2026_14_TB_BAL.json",
+   "out": "/root/runs/week-14/seeds/identity-resolution-2games-10seeds-box-20261213/2026_14_TB_BAL.json",
+   "log": "/root/runs/week-14/seeds/identity-resolution-2games-10seeds-box-20261213/2026_14_TB_BAL.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  }
+ ]
+}

@@ -1,0 +1,1085 @@
+{
+ "games": [
+  {
+   "actual": {
+    "away": 40,
+    "home": 37
+   },
+   "game_id": "2026_14_BUF_GB",
+   "lines": {
+    "away_moneyline": -151,
+    "home_moneyline": 128,
+    "spread_line": -2.5,
+    "total_line": 51.5
+   },
+   "margin_abs_error": 1.1,
+   "market_p_home_win": 0.4217,
+   "result": {
+    "home_covered": 0,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "attempt-20261213T233602520313Z",
+   "sim_mean": {
+    "away": 23.6,
+    "home": 21.7
+   },
+   "sim_p": {
+    "home_cover": 0.4,
+    "home_win": 0.4,
+    "over": 0.4
+   },
+   "total_abs_error": 31.7,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 24,
+    "home": 22
+   },
+   "game_id": "2026_14_DEN_NYJ",
+   "lines": {
+    "away_moneyline": -185,
+    "home_moneyline": 155,
+    "spread_line": -3.0,
+    "total_line": 43.5
+   },
+   "margin_abs_error": 3.6,
+   "market_p_home_win": 0.3766,
+   "result": {
+    "home_covered": 1,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "identity-resolution-2games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 21.6,
+    "home": 16.0
+   },
+   "sim_p": {
+    "home_cover": 0.5,
+    "home_win": 0.4,
+    "over": 0.4
+   },
+   "total_abs_error": 8.4,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 33,
+    "home": 32
+   },
+   "game_id": "2026_14_TB_BAL",
+   "lines": {
+    "away_moneyline": 114,
+    "home_moneyline": -135,
+    "spread_line": 2.5,
+    "total_line": 43.5
+   },
+   "margin_abs_error": 2.1,
+   "market_p_home_win": 0.5514,
+   "result": {
+    "home_covered": 0,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "identity-resolution-2games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 23.5,
+    "home": 20.4
+   },
+   "sim_p": {
+    "home_cover": 0.3,
+    "home_win": 0.3,
+    "over": 0.5
+   },
+   "total_abs_error": 21.1,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 13,
+    "home": 27
+   },
+   "game_id": "2026_14_ATL_CLE",
+   "lines": {
+    "away_moneyline": 158,
+    "home_moneyline": -188,
+    "spread_line": 3.5,
+    "total_line": 37.5
+   },
+   "margin_abs_error": 16.6,
+   "market_p_home_win": 0.6274,
+   "result": {
+    "home_covered": 1,
+    "home_won": 1,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 23.1,
+    "home": 20.5
+   },
+   "sim_p": {
+    "home_cover": 0.3,
+    "home_win": 0.4,
+    "over": 0.8
+   },
+   "total_abs_error": 3.6,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 40,
+    "home": 37
+   },
+   "game_id": "2026_14_BUF_GB",
+   "lines": {
+    "away_moneyline": -151,
+    "home_moneyline": 128,
+    "spread_line": -2.5,
+    "total_line": 51.5
+   },
+   "margin_abs_error": 0.56,
+   "market_p_home_win": 0.4217,
+   "result": {
+    "home_covered": 0,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 21.44,
+    "home": 17.89
+   },
+   "sim_p": {
+    "home_cover": 0.4444444444444444,
+    "home_win": 0.4444444444444444,
+    "over": 0.0
+   },
+   "total_abs_error": 37.67,
+   "valid_seeds": 9
+  },
+  {
+   "actual": {
+    "away": 29,
+    "home": 23
+   },
+   "game_id": "2026_14_CHI_MIA",
+   "lines": {
+    "away_moneyline": -1580,
+    "home_moneyline": 900,
+    "spread_line": -16.5,
+    "total_line": 39.5
+   },
+   "margin_abs_error": 0.2,
+   "market_p_home_win": 0.0961,
+   "result": {
+    "home_covered": 1,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 22.1,
+    "home": 15.9
+   },
+   "sim_p": {
+    "home_cover": 0.7,
+    "home_win": 0.3,
+    "over": 0.3
+   },
+   "total_abs_error": 14.0,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 19,
+    "home": 22
+   },
+   "game_id": "2026_14_HOU_WAS",
+   "lines": {
+    "away_moneyline": -163,
+    "home_moneyline": 137,
+    "spread_line": -3.0,
+    "total_line": 44.5
+   },
+   "margin_abs_error": 0.3,
+   "market_p_home_win": 0.405,
+   "result": {
+    "home_covered": 1,
+    "home_won": 1,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 0
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 23.4,
+    "home": 26.1
+   },
+   "sim_p": {
+    "home_cover": 0.4,
+    "home_win": 0.4,
+    "over": 0.6
+   },
+   "total_abs_error": 8.5,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 27,
+    "home": 0
+   },
+   "game_id": "2026_14_IND_PHI",
+   "lines": {
+    "away_moneyline": 132,
+    "home_moneyline": -157,
+    "spread_line": 3.0,
+    "total_line": 41.5
+   },
+   "margin_abs_error": 25.8,
+   "market_p_home_win": 0.5863,
+   "result": {
+    "home_covered": 0,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 0
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 23.2,
+    "home": 22.0
+   },
+   "sim_p": {
+    "home_cover": 0.5,
+    "home_win": 0.6,
+    "over": 0.6
+   },
+   "total_abs_error": 18.2,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 20,
+    "home": 30
+   },
+   "game_id": "2026_14_KC_CIN",
+   "lines": {
+    "away_moneyline": -131,
+    "home_moneyline": 111,
+    "spread_line": -2.5,
+    "total_line": 49.5
+   },
+   "margin_abs_error": 7.11,
+   "market_p_home_win": 0.4553,
+   "result": {
+    "home_covered": 1,
+    "home_won": 1,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 20.56,
+    "home": 23.44
+   },
+   "sim_p": {
+    "home_cover": 0.5555555555555556,
+    "home_win": 0.5555555555555556,
+    "over": 0.5555555555555556
+   },
+   "total_abs_error": 6.0,
+   "valid_seeds": 9
+  },
+  {
+   "actual": {
+    "away": 41,
+    "home": 18
+   },
+   "game_id": "2026_14_LAC_LV",
+   "lines": {
+    "away_moneyline": 139,
+    "home_moneyline": -165,
+    "spread_line": 3.0,
+    "total_line": 43.5
+   },
+   "margin_abs_error": 20.3,
+   "market_p_home_win": 0.5981,
+   "result": {
+    "home_covered": 0,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 22.6,
+    "home": 19.9
+   },
+   "sim_p": {
+    "home_cover": 0.3,
+    "home_win": 0.4,
+    "over": 0.4
+   },
+   "total_abs_error": 16.5,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 12,
+    "home": 27
+   },
+   "game_id": "2026_14_LA_SF",
+   "lines": {
+    "away_moneyline": 200,
+    "home_moneyline": -241,
+    "spread_line": 4.5,
+    "total_line": 46.5
+   },
+   "margin_abs_error": 13.5,
+   "market_p_home_win": 0.6795,
+   "result": {
+    "home_covered": 1,
+    "home_won": 1,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 0
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 16.2,
+    "home": 17.7
+   },
+   "sim_p": {
+    "home_cover": 0.4,
+    "home_win": 0.4,
+    "over": 0.1
+   },
+   "total_abs_error": 5.1,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 10,
+    "home": 9
+   },
+   "game_id": "2026_14_MIN_NE",
+   "lines": {
+    "away_moneyline": -235,
+    "home_moneyline": 195,
+    "spread_line": -4.5,
+    "total_line": 39.5
+   },
+   "margin_abs_error": 4.6,
+   "market_p_home_win": 0.3258,
+   "result": {
+    "home_covered": 1,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 0
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 20.2,
+    "home": 23.8
+   },
+   "sim_p": {
+    "home_cover": 0.7,
+    "home_win": 0.5,
+    "over": 0.6
+   },
+   "total_abs_error": 25.0,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 35,
+    "home": 52
+   },
+   "game_id": "2026_14_NO_CAR",
+   "lines": {
+    "away_moneyline": 229,
+    "home_moneyline": -280,
+    "spread_line": 6.0,
+    "total_line": 45.5
+   },
+   "margin_abs_error": 8.9,
+   "market_p_home_win": 0.708,
+   "result": {
+    "home_covered": 1,
+    "home_won": 1,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 19.1,
+    "home": 27.2
+   },
+   "sim_p": {
+    "home_cover": 0.6,
+    "home_win": 0.8,
+    "over": 0.4
+   },
+   "total_abs_error": 40.7,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 10,
+    "home": 38
+   },
+   "game_id": "2026_14_NYG_SEA",
+   "lines": {
+    "away_moneyline": 363,
+    "home_moneyline": -469,
+    "spread_line": 9.5,
+    "total_line": 39.5
+   },
+   "margin_abs_error": 25.1,
+   "market_p_home_win": 0.7924,
+   "result": {
+    "home_covered": 1,
+    "home_won": 1,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 18.1,
+    "home": 21.0
+   },
+   "sim_p": {
+    "home_cover": 0.4,
+    "home_win": 0.4,
+    "over": 0.4
+   },
+   "total_abs_error": 8.9,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 24,
+    "home": 31
+   },
+   "game_id": "2026_14_TEN_DET",
+   "lines": {
+    "away_moneyline": 404,
+    "home_moneyline": -531,
+    "spread_line": 9.5,
+    "total_line": 53.5
+   },
+   "margin_abs_error": 4.6,
+   "market_p_home_win": 0.8092,
+   "result": {
+    "home_covered": 0,
+    "home_won": 1,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-13games-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 17.7,
+    "home": 20.1
+   },
+   "sim_p": {
+    "home_cover": 0.3,
+    "home_win": 0.5,
+    "over": 0.2
+   },
+   "total_abs_error": 17.2,
+   "valid_seeds": 10
+  },
+  {
+   "actual": {
+    "away": 24,
+    "home": 22
+   },
+   "game_id": "2026_14_DEN_NYJ",
+   "lines": {
+    "away_moneyline": -185,
+    "home_moneyline": 155,
+    "spread_line": -3.0,
+    "total_line": 43.5
+   },
+   "margin_abs_error": 0.1,
+   "market_p_home_win": 0.3766,
+   "result": {
+    "home_covered": 1,
+    "home_won": 0,
+    "push_spread": false,
+    "push_total": false,
+    "went_over": 1
+   },
+   "run": "week14-den-nyj-10seeds-box-20261213",
+   "sim_mean": {
+    "away": 20.7,
+    "home": 18.6
+   },
+   "sim_p": {
+    "home_cover": 0.4,
+    "home_win": 0.4,
+    "over": 0.3
+   },
+   "total_abs_error": 6.7,
+   "valid_seeds": 10
+  }
+ ],
+ "graded_from": {
+  "db": "backend/data/picks.dev.db",
+  "run_files_sha256": {
+   "/root/runs/week-14/seeds/20261214T012000Z/attempt-20261213T233602520313Z/2026_14_BUF_GB.json": "91812e2f7430d69cea1a5e1c5eedebf7eface7898575add311a9cc329cfd9860",
+   "/root/runs/week-14/seeds/identity-resolution-2games-10seeds-box-20261213/2026_14_DEN_NYJ.json": "ebef643ed0569223b5323eb3f0c4a51354ea780f289f6906736b9253101b574a",
+   "/root/runs/week-14/seeds/identity-resolution-2games-10seeds-box-20261213/2026_14_TB_BAL.json": "c14014f866db99bbcb4bf3e54ebe556a9a9da5da6600298cbd7ed3eb07b9113c",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_ATL_CLE.json": "8bd6b57ac2798fb224960f9b6acdc394a7552efd2b41f8b65ac880bc8b87eecc",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_BUF_GB.json": "3ebfd8c322cbd462c661b7ee2a3dff23f80480e8de649edb1ce1a0e0354a504d",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_CHI_MIA.json": "425368fda1be62ad282d210664cac3ca8da85a5325cc2496510b5b4c610b347d",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_HOU_WAS.json": "27ef12b246db1cb38c91a8ea5e7bb801337b8ac29d7288cf8a507365c2f83226",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_IND_PHI.json": "f9517e269a93b61bafe733d482e572bf3d469aed699010758c01da8c12f032c3",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_KC_CIN.json": "0fe645cd00f79148ea53c5836a76423bd45c27e75e7555ca6c5562648bde9eca",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_LAC_LV.json": "7c292a4fb2d32268142371872f276ba028244e8cbac193d88f0a29e94d7c98a8",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_LA_SF.json": "80b4c6ad0f271177333fc7fd35f736534d0a6f83c087801d1346737c9552efee",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_MIN_NE.json": "e73acc7edec4462f64e5bbee84bb8f06fe185007a1e49b32ed371dd2bc74e522",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_NO_CAR.json": "3668621531f953d10a6b2d8fe5fa548d79be9a035b63728d2cb06e7e6a3052dc",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_NYG_SEA.json": "ad6736a2d67ed97621cf27ee71b5e6226c9155195f59cdd4543e3691ee6d8c6d",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_PIT_JAX.json": "95a7b1c4288cc211c2e8ffb908e18341edeeb9993b3777cdcbbfba841db88ca1",
+   "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_TEN_DET.json": "4b1e2a81195bd5fa870f97f6a253ec305bdeeb949d7aa7090793fe43e0be75b2",
+   "/root/runs/week-14/seeds/week14-den-nyj-10seeds-box-20261213/2026_14_DEN_NYJ.json": "cdf8e12f1bb404c309a47020e72dcc0b1df69a4593cc66bb01294b199dfbd55e"
+  }
+ },
+ "prop_collect_skipped": {
+  "one_side": 2,
+  "quote_after_forecast_cutoff": 0,
+  "quote_after_kickoff": 54745,
+  "quote_time_unknown": 0,
+  "quotes_unpaired_clock": 5,
+  "schedule_time_unknown": 0,
+  "whole_line": 1
+ },
+ "props_rows": "full per-line rows: /root/runs/week-14/summary/week14-seed-grades.json",
+ "props_unresolved": {
+  "did_not_play": 852,
+  "not_in_sim": 203
+ },
+ "summary": {
+  "attempt-20261213T233602520313Z": {
+   "brier_cover_sim": 0.16,
+   "brier_home_win_market": 0.1778,
+   "brier_home_win_sim": 0.16,
+   "brier_over_sim": 0.36,
+   "games_graded": 1,
+   "mean_margin_abs_error": 1.1,
+   "mean_total_abs_error": 31.7,
+   "props": {
+    "brier_market": 0.2443,
+    "brier_sim": 0.3227,
+    "graded": 984,
+    "side_hit_rate": 0.4878,
+    "sides_picked": 943
+   },
+   "props_by_market": {
+    "interceptions_thrown": {
+     "brier_market": 0.2612,
+     "brier_sim": 0.17,
+     "graded": 10,
+     "side_hit_rate": 1.0,
+     "sides_picked": 10
+    },
+    "pass_attempts": {
+     "brier_market": 0.2535,
+     "brier_sim": 0.1782,
+     "graded": 11,
+     "side_hit_rate": 0.6364,
+     "sides_picked": 11
+    },
+    "pass_completions": {
+     "brier_market": 0.2418,
+     "brier_sim": 0.0953,
+     "graded": 15,
+     "side_hit_rate": 0.9286,
+     "sides_picked": 14
+    },
+    "passing_rushing_yards": {
+     "brier_market": 0.25,
+     "brier_sim": 0.1882,
+     "graded": 67,
+     "side_hit_rate": 0.8571,
+     "sides_picked": 56
+    },
+    "passing_touchdowns": {
+     "brier_market": 0.24,
+     "brier_sim": 0.25,
+     "graded": 12,
+     "side_hit_rate": 0.5,
+     "sides_picked": 12
+    },
+    "passing_yards": {
+     "brier_market": 0.2347,
+     "brier_sim": 0.146,
+     "graded": 163,
+     "side_hit_rate": 0.7785,
+     "sides_picked": 149
+    },
+    "receiving_yards": {
+     "brier_market": 0.2463,
+     "brier_sim": 0.3104,
+     "graded": 349,
+     "side_hit_rate": 0.4227,
+     "sides_picked": 343
+    },
+    "receptions": {
+     "brier_market": 0.2568,
+     "brier_sim": 0.2431,
+     "graded": 74,
+     "side_hit_rate": 0.5946,
+     "sides_picked": 74
+    },
+    "rush_attempts": {
+     "brier_market": 0.2505,
+     "brier_sim": 0.45,
+     "graded": 18,
+     "side_hit_rate": 0.4444,
+     "sides_picked": 18
+    },
+    "rushing_receiving_yards": {
+     "brier_market": 0.2495,
+     "brier_sim": 0.505,
+     "graded": 66,
+     "side_hit_rate": 0.1053,
+     "sides_picked": 57
+    },
+    "rushing_yards": {
+     "brier_market": 0.2383,
+     "brier_sim": 0.5513,
+     "graded": 187,
+     "side_hit_rate": 0.2567,
+     "sides_picked": 187
+    },
+    "total_completions": {
+     "brier_market": 0.2327,
+     "brier_sim": 0.09,
+     "graded": 4,
+     "side_hit_rate": 0.75,
+     "sides_picked": 4
+    },
+    "total_interceptions_thrown": {
+     "brier_market": 0.2608,
+     "brier_sim": 0.17,
+     "graded": 2,
+     "side_hit_rate": 1.0,
+     "sides_picked": 2
+    },
+    "total_passing_attempts": {
+     "brier_market": 0.2469,
+     "brier_sim": 0.1633,
+     "graded": 3,
+     "side_hit_rate": 0.6667,
+     "sides_picked": 3
+    },
+    "total_passing_touchdowns": {
+     "brier_market": 0.3173,
+     "brier_sim": 0.25,
+     "graded": 1,
+     "side_hit_rate": 1.0,
+     "sides_picked": 1
+    },
+    "total_rush_attempts": {
+     "brier_market": 0.245,
+     "brier_sim": 0.405,
+     "graded": 2,
+     "side_hit_rate": 0.5,
+     "sides_picked": 2
+    }
+   }
+  },
+  "identity-resolution-2games-10seeds-box-20261213": {
+   "brier_cover_sim": 0.17,
+   "brier_home_win_market": 0.2229,
+   "brier_home_win_sim": 0.125,
+   "brier_over_sim": 0.305,
+   "games_graded": 2,
+   "mean_margin_abs_error": 2.85,
+   "mean_total_abs_error": 14.75,
+   "props": {
+    "brier_market": 0.2489,
+    "brier_sim": 0.285,
+    "graded": 1896,
+    "side_hit_rate": 0.5594,
+    "sides_picked": 1843
+   },
+   "props_by_market": {
+    "interceptions_thrown": {
+     "brier_market": 0.2649,
+     "brier_sim": 0.165,
+     "graded": 20,
+     "side_hit_rate": 1.0,
+     "sides_picked": 20
+    },
+    "pass_attempts": {
+     "brier_market": 0.2527,
+     "brier_sim": 0.2926,
+     "graded": 31,
+     "side_hit_rate": 0.6774,
+     "sides_picked": 31
+    },
+    "pass_completions": {
+     "brier_market": 0.2499,
+     "brier_sim": 0.2524,
+     "graded": 34,
+     "side_hit_rate": 0.6765,
+     "sides_picked": 34
+    },
+    "passing_rushing_yards": {
+     "brier_market": 0.2498,
+     "brier_sim": 0.2143,
+     "graded": 107,
+     "side_hit_rate": 0.7757,
+     "sides_picked": 107
+    },
+    "passing_touchdowns": {
+     "brier_market": 0.2659,
+     "brier_sim": 0.1428,
+     "graded": 25,
+     "side_hit_rate": 1.0,
+     "sides_picked": 25
+    },
+    "passing_yards": {
+     "brier_market": 0.2524,
+     "brier_sim": 0.2155,
+     "graded": 255,
+     "side_hit_rate": 0.7371,
+     "sides_picked": 251
+    },
+    "receiving_yards": {
+     "brier_market": 0.2482,
+     "brier_sim": 0.2918,
+     "graded": 686,
+     "side_hit_rate": 0.4409,
+     "sides_picked": 660
+    },
+    "receptions": {
+     "brier_market": 0.2408,
+     "brier_sim": 0.3542,
+     "graded": 166,
+     "side_hit_rate": 0.4277,
+     "sides_picked": 166
+    },
+    "rush_attempts": {
+     "brier_market": 0.2421,
+     "brier_sim": 0.3606,
+     "graded": 51,
+     "side_hit_rate": 0.549,
+     "sides_picked": 51
+    },
+    "rushing_receiving_yards": {
+     "brier_market": 0.2494,
+     "brier_sim": 0.3916,
+     "graded": 205,
+     "side_hit_rate": 0.3737,
+     "sides_picked": 190
+    },
+    "rushing_yards": {
+     "brier_market": 0.2499,
+     "brier_sim": 0.2522,
+     "graded": 305,
+     "side_hit_rate": 0.6936,
+     "sides_picked": 297
+    },
+    "total_completions": {
+     "brier_market": 0.2343,
+     "brier_sim": 0.276,
+     "graded": 5,
+     "side_hit_rate": 0.6,
+     "sides_picked": 5
+    },
+    "total_passing_attempts": {
+     "brier_market": 0.2507,
+     "brier_sim": 0.4575,
+     "graded": 4,
+     "side_hit_rate": 0.5,
+     "sides_picked": 4
+    },
+    "total_rush_attempts": {
+     "brier_market": 0.1889,
+     "brier_sim": 0.09,
+     "graded": 2,
+     "side_hit_rate": 1.0,
+     "sides_picked": 2
+    }
+   }
+  },
+  "week14-13games-10seeds-box-20261213": {
+   "brier_cover_sim": 0.2279,
+   "brier_home_win_market": 0.171,
+   "brier_home_win_sim": 0.2488,
+   "brier_over_sim": 0.3781,
+   "games_graded": 12,
+   "mean_margin_abs_error": 10.63,
+   "mean_total_abs_error": 16.78,
+   "props": {
+    "brier_market": 0.2426,
+    "brier_sim": 0.3033,
+    "graded": 11354,
+    "side_hit_rate": 0.5106,
+    "sides_picked": 11001
+   },
+   "props_by_market": {
+    "interceptions_thrown": {
+     "brier_market": 0.2359,
+     "brier_sim": 0.2629,
+     "graded": 116,
+     "side_hit_rate": 0.4783,
+     "sides_picked": 115
+    },
+    "pass_attempts": {
+     "brier_market": 0.2485,
+     "brier_sim": 0.3226,
+     "graded": 204,
+     "side_hit_rate": 0.4828,
+     "sides_picked": 203
+    },
+    "pass_completions": {
+     "brier_market": 0.2471,
+     "brier_sim": 0.3442,
+     "graded": 160,
+     "side_hit_rate": 0.4375,
+     "sides_picked": 160
+    },
+    "passing_rushing_yards": {
+     "brier_market": 0.2496,
+     "brier_sim": 0.2754,
+     "graded": 669,
+     "side_hit_rate": 0.4535,
+     "sides_picked": 613
+    },
+    "passing_touchdowns": {
+     "brier_market": 0.2195,
+     "brier_sim": 0.2956,
+     "graded": 143,
+     "side_hit_rate": 0.5385,
+     "sides_picked": 143
+    },
+    "passing_yards": {
+     "brier_market": 0.2344,
+     "brier_sim": 0.2657,
+     "graded": 1675,
+     "side_hit_rate": 0.4937,
+     "sides_picked": 1584
+    },
+    "receiving_yards": {
+     "brier_market": 0.245,
+     "brier_sim": 0.2893,
+     "graded": 4020,
+     "side_hit_rate": 0.5224,
+     "sides_picked": 3911
+    },
+    "receptions": {
+     "brier_market": 0.2323,
+     "brier_sim": 0.2969,
+     "graded": 921,
+     "side_hit_rate": 0.5342,
+     "sides_picked": 921
+    },
+    "rush_attempts": {
+     "brier_market": 0.244,
+     "brier_sim": 0.3382,
+     "graded": 306,
+     "side_hit_rate": 0.6,
+     "sides_picked": 305
+    },
+    "rushing_receiving_yards": {
+     "brier_market": 0.2501,
+     "brier_sim": 0.3586,
+     "graded": 868,
+     "side_hit_rate": 0.4641,
+     "sides_picked": 808
+    },
+    "rushing_yards": {
+     "brier_market": 0.2447,
+     "brier_sim": 0.3395,
+     "graded": 2152,
+     "side_hit_rate": 0.5203,
+     "sides_picked": 2118
+    },
+    "total_completions": {
+     "brier_market": 0.2422,
+     "brier_sim": 0.337,
+     "graded": 33,
+     "side_hit_rate": 0.4545,
+     "sides_picked": 33
+    },
+    "total_interceptions_thrown": {
+     "brier_market": 0.2114,
+     "brier_sim": 0.2565,
+     "graded": 9,
+     "side_hit_rate": 0.4444,
+     "sides_picked": 9
+    },
+    "total_passing_attempts": {
+     "brier_market": 0.2496,
+     "brier_sim": 0.2819,
+     "graded": 41,
+     "side_hit_rate": 0.5366,
+     "sides_picked": 41
+    },
+    "total_passing_touchdowns": {
+     "brier_market": 0.354,
+     "brier_sim": 0.4022,
+     "graded": 2,
+     "side_hit_rate": 0.5,
+     "sides_picked": 2
+    },
+    "total_rush_attempts": {
+     "brier_market": 0.2301,
+     "brier_sim": 0.3594,
+     "graded": 35,
+     "side_hit_rate": 0.5714,
+     "sides_picked": 35
+    }
+   }
+  },
+  "week14-den-nyj-10seeds-box-20261213": {
+   "brier_cover_sim": 0.36,
+   "brier_home_win_market": 0.1418,
+   "brier_home_win_sim": 0.16,
+   "brier_over_sim": 0.49,
+   "games_graded": 1,
+   "mean_margin_abs_error": 0.1,
+   "mean_total_abs_error": 6.7,
+   "props": {
+    "brier_market": 0.2464,
+    "brier_sim": 0.2969,
+    "graded": 990,
+    "side_hit_rate": 0.516,
+    "sides_picked": 936
+   },
+   "props_by_market": {
+    "interceptions_thrown": {
+     "brier_market": 0.2725,
+     "brier_sim": 0.125,
+     "graded": 10,
+     "side_hit_rate": 1.0,
+     "sides_picked": 10
+    },
+    "pass_attempts": {
+     "brier_market": 0.2536,
+     "brier_sim": 0.0656,
+     "graded": 16,
+     "side_hit_rate": 1.0,
+     "sides_picked": 16
+    },
+    "pass_completions": {
+     "brier_market": 0.2533,
+     "brier_sim": 0.0512,
+     "graded": 16,
+     "side_hit_rate": 1.0,
+     "sides_picked": 16
+    },
+    "passing_rushing_yards": {
+     "brier_market": 0.2496,
+     "brier_sim": 0.1184,
+     "graded": 56,
+     "side_hit_rate": 0.7447,
+     "sides_picked": 47
+    },
+    "passing_touchdowns": {
+     "brier_market": 0.1591,
+     "brier_sim": 0.1638,
+     "graded": 13,
+     "side_hit_rate": 0.5385,
+     "sides_picked": 13
+    },
+    "passing_yards": {
+     "brier_market": 0.2499,
+     "brier_sim": 0.151,
+     "graded": 133,
+     "side_hit_rate": 0.6991,
+     "sides_picked": 113
+    },
+    "receiving_yards": {
+     "brier_market": 0.249,
+     "brier_sim": 0.2815,
+     "graded": 341,
+     "side_hit_rate": 0.5046,
+     "sides_picked": 323
+    },
+    "receptions": {
+     "brier_market": 0.2278,
+     "brier_sim": 0.2642,
+     "graded": 73,
+     "side_hit_rate": 0.5205,
+     "sides_picked": 73
+    },
+    "rush_attempts": {
+     "brier_market": 0.2467,
+     "brier_sim": 0.4169,
+     "graded": 32,
+     "side_hit_rate": 0.5,
+     "sides_picked": 32
+    },
+    "rushing_receiving_yards": {
+     "brier_market": 0.249,
+     "brier_sim": 0.4919,
+     "graded": 123,
+     "side_hit_rate": 0.2241,
+     "sides_picked": 116
+    },
+    "rushing_yards": {
+     "brier_market": 0.2479,
+     "brier_sim": 0.4222,
+     "graded": 171,
+     "side_hit_rate": 0.4211,
+     "sides_picked": 171
+    },
+    "total_completions": {
+     "brier_market": 0.2455,
+     "brier_sim": 0.1,
+     "graded": 2,
+     "side_hit_rate": 1.0,
+     "sides_picked": 2
+    },
+    "total_passing_attempts": {
+     "brier_market": 0.2455,
+     "brier_sim": 0.1,
+     "graded": 2,
+     "side_hit_rate": 1.0,
+     "sides_picked": 2
+    },
+    "total_rush_attempts": {
+     "brier_market": 0.1889,
+     "brier_sim": 0.125,
+     "graded": 2,
+     "side_hit_rate": 0.5,
+     "sides_picked": 2
+    }
+   }
+  }
+ },
+ "ungraded_games": [
+  {
+   "game_id": "2026_14_PIT_JAX",
+   "reason": "no_final_score",
+   "run": "week14-13games-10seeds-box-20261213"
+  }
+ ]
+}
