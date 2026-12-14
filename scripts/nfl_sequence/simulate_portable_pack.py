@@ -379,6 +379,21 @@ def _open_jsonl(stack, destination):
     return stack.enter_context(path.open("x"))
 
 
+def _bind_game_kickers(sampler, snapshot, slc_engine):
+    """Resolve this game's field-goal kickers from the pack's league kicker table.
+
+    The table holds every team's active kicker for the week, so the kicker map follows the game being run,
+    not the game the pack was built from. A team missing from the table raises here, before any seed runs.
+    """
+    fg = getattr(sampler, "fg_kicker", None)
+    if fg is None:
+        return
+    schedule = snapshot["schedule"]
+    season, week = int(schedule["season"]), int(schedule["week"])
+    fg["kickers"] = {label: fg["table"].kicker(season, week, team)
+                     for label, team in slc_engine.side_teams(snapshot).items()}
+
+
 def _run(args, engine_dir):
     model = get_model(args.model)
     if not model.get("runtime_supported", False):
@@ -472,6 +487,7 @@ def _run(args, engine_dir):
         slc_engine = None
     if slc_engine is not None and slc_engine.is_slc(reference):
         reference.contextual_sampler.side_teams = slc_engine.side_teams(snapshot)
+        _bind_game_kickers(reference.contextual_sampler, snapshot, slc_engine)
     if "current_streak_context" in manifest.get("enabled_layers", []):
         sampler = getattr(reference, "contextual_sampler", None)
         if sampler is None or not hasattr(sampler, "current_streak"):
