@@ -400,6 +400,7 @@ def attach(snapshot, captures, cutoff):
         'accepted_identity_bases': sorted(accepted), 'unaccepted_identities': len(reasons)}
     if reasons:
         snapshot['evaluation']['verified'] = False
-        snapshot['evaluation']['class'] = 'official_current_roster_research'
+        if snapshot['evaluation'].get('class') != 'post_kickoff_finalized':  # a finalized class is already unverified
+            snapshot['evaluation']['class'] = 'official_current_roster_research'
         snapshot['evaluation'].setdefault('unverified_inputs', []).extend(reasons)
     return snapshot
