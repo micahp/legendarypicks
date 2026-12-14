@@ -1,13 +1,5 @@
-// The native application reads JSON, not HTML. All Home requests are GETs.
-const DEFAULT_API_BASE = 'https://legendarypicks.xyz/api';
-function resolveApiBase(value) {
-  if (value === undefined || value === '') return DEFAULT_API_BASE;
-  if (typeof value !== 'string') return null;
-  const match = /^https:\/\/([a-z0-9.-]+)(?:\/api)?\/?$/i.exec(value);
-  if (!match || match[0] !== value || !match[1].includes('.') || match[1].split('.').some(x => !x || x.startsWith('-') || x.endsWith('-'))) return null;
-  return 'https://' + match[1].toLowerCase() + '/api';
-}
-const API_BASE = resolveApiBase(process.env.EXPO_PUBLIC_LP_API_BASE);
+const { API_BASE, resolveApiBase, readJson } = require('./apiClient.cjs');
+
 const HOME_PATHS = Object.freeze({
   fights: '/ufc/upcoming',
   pool: '/ufc/draftkings-pool',
@@ -23,24 +15,6 @@ function dayBuckets(date) {
   const local = new Date(date.getFullYear(),date.getMonth(),date.getDate());
   const end = new Date(date.getFullYear(),date.getMonth(),date.getDate()+1);
   return [...new Set([local.toISOString().slice(0,10),new Date(end.getTime()-1).toISOString().slice(0,10)])];
-}
-async function readJson(path, fetcher = fetch, parentSignal) {
-  if (!API_BASE) throw new Error('Invalid API base. Set EXPO_PUBLIC_LP_API_BASE to an HTTPS /api URL.');
-  if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Invalid API path');
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (parentSignal?.aborted) abort();
-  else parentSignal?.addEventListener('abort', abort, {once:true});
-  const timer = setTimeout(abort, 12000);
-  try {
-    const response = await fetcher(API_BASE + path, {method:'GET',headers:{Accept:'application/json'},signal:controller.signal});
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    if (response.headers?.get('x-lp-data-source') === 'unavailable') throw new Error('Source unavailable');
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-    parentSignal?.removeEventListener('abort',abort);
-  }
 }
 function eligibleFights(data, now) {
   return (Array.isArray(data?.fights) ? data.fights : []).filter(f =>
