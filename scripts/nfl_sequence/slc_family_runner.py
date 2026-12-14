@@ -62,14 +62,24 @@ def check_pins(cfg):
 
 
 def games_in_kickoff_order(snapshot_dir, game_glob):
-    """[(kickoff key, game id, snapshot path)] for every game folder that has a prospective snapshot."""
+    """[(kickoff key, game id, snapshot path)] for every game with a snapshot.
+
+    Two layouts: a folder per game holding prospective-*.json, or the flat layout the snapshot timer writes
+    (<game id>.json next to <game id>.streak.json, the schedule under pregame_snapshot)."""
     out = []
-    for d in sorted(Path(snapshot_dir).glob(game_glob)):
-        files = sorted(d.glob("prospective-*.json"))
-        if not files:
+    for p in sorted(Path(snapshot_dir).glob(game_glob)):
+        if p.is_dir():
+            files = sorted(p.glob("prospective-*.json"))
+            if not files:
+                continue
+            game, path = p.name, files[0]
+        elif p.suffix == ".json" and not p.name.endswith(".streak.json"):
+            game, path = p.stem, p
+        else:
             continue
-        sched = json.loads(files[0].read_text())["schedule"]
-        out.append(((sched["gameday"], sched["gametime"]), d.name, files[0]))
+        data = json.loads(path.read_text())
+        sched = (data.get("pregame_snapshot") or data)["schedule"]
+        out.append(((sched["gameday"], sched["gametime"]), game, path))
     return sorted(out)
 
 
@@ -112,7 +122,11 @@ def ensure_runtime(cfg, model):
     if not (metadata / "HEAD").is_file():
         subprocess.run(["git", "init", "--bare", "-q", str(metadata)], check=True)
         (metadata / "objects/info").mkdir(parents=True, exist_ok=True)
-        (metadata / "objects/info/alternates").write_text(str(Path(source) / ".git/objects") + "\n")
+        # The source may be a linked worktree, whose .git is a file; its objects live in the common dir.
+        common = Path(subprocess.check_output(["git", "-C", source, "rev-parse", "--git-common-dir"],
+                                              text=True).strip())
+        common = common if common.is_absolute() else Path(source) / common
+        (metadata / "objects/info/alternates").write_text(str(common.resolve() / "objects") + "\n")
         commit = subprocess.check_output(["git", "-C", source, "rev-parse", model["ref"]], text=True).strip()
         ref = "refs/heads/" + model["name"]
         subprocess.run(["git", "--git-dir=" + str(metadata), "update-ref", ref, commit], check=True)
