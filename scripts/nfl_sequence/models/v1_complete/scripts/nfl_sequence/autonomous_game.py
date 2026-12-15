@@ -425,12 +425,15 @@ class AutonomousGameExecution:
                  coaching_profiles=None, participation_snap_counts=None, participation_entry_current=True,
                  allow_unverified_snapshot=False, exact_legal_placement=False,
                  research_play_policy=False, expanded_pass_policy=False, expanded_run_policy=False,
-                 unified_engine_commit=None):
+                 unified_engine_commit=None, ordinary_exact_placement=False):
         self.unified_engine_commit = unified_engine_commit
-        self.exact_legal_placement = bool(exact_legal_placement)
+        self.ordinary_exact_placement = bool(ordinary_exact_placement)
+        self.exact_legal_placement = bool(exact_legal_placement or ordinary_exact_placement)
         self.research_play_policy = bool(research_play_policy)
         self.expanded_pass_policy = bool(expanded_pass_policy)
         self.expanded_run_policy = bool(expanded_run_policy)
+        if self.research_play_policy and self.ordinary_exact_placement:
+            raise ValueError('ordinary_exact_candidate_forbids_research_play_policy')
         if self.research_play_policy and not self.exact_legal_placement:
             raise ValueError('research_play_policy_requires_exact_placement')
         if self.expanded_pass_policy and (not self.exact_legal_placement or unified_engine_commit is None):
@@ -464,7 +467,8 @@ class AutonomousGameExecution:
         self.preflight_report = self.preflight_inputs()
         self.session = gridiron_bridge.GridironSession(self.engine_root, player_evaluation_mode='shared_snapshot',
             exact_legal_placement=self.exact_legal_placement, unified=unified_engine_commit is not None,
-            unified_engine_commit=unified_engine_commit)
+            unified_engine_commit=unified_engine_commit,
+            ordinary_exact_placement=self.ordinary_exact_placement)
         try:
             # Exercise the actual server protocol without simulating or consuming a seed.
             self.session.request('example_run_assignments', direction='right')
@@ -494,6 +498,9 @@ class AutonomousGameExecution:
         if self.exact_legal_placement:
             self.event_manifest_sha256 = hashlib.sha256(
                 (self.event_manifest_sha256 + ':exact-legal-placement-v1').encode()).hexdigest()
+        if self.ordinary_exact_placement:
+            self.event_manifest_sha256 = hashlib.sha256(
+                (self.event_manifest_sha256 + ':ordinary-exact-candidate').encode()).hexdigest()
         if self.research_play_policy or self.expanded_pass_policy:
             self.event_manifest_sha256 = hashlib.sha256(
                 (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_PASS_POLICY + ':' +
@@ -516,7 +523,8 @@ class AutonomousGameExecution:
         """
         engine_commit = (gridiron_bridge._check_unified_engine(self.engine_root,self.unified_engine_commit)
             if self.unified_engine_commit else gridiron_bridge._check_engine(self.engine_root,
-                exact_legal_placement=getattr(self, 'exact_legal_placement', False)))
+                exact_legal_placement=getattr(self, 'exact_legal_placement', False),
+                ordinary_exact_placement=getattr(self, 'ordinary_exact_placement', False)))
         rating_path = self._rating_profile_path()
         if not Path(rating_path).is_file():
             raise ValueError('AUTONOMOUS_RATINGS_FILE_MISSING: ' + rating_path)
@@ -574,6 +582,7 @@ class AutonomousGameExecution:
                 'research_play_policy': self.research_play_policy,
                 'expanded_pass_policy': self.expanded_pass_policy,
                 'expanded_run_policy': self.expanded_run_policy,
+                'ordinary_exact_placement': self.ordinary_exact_placement,
                 'research_mode': bool(self.allow_unverified_snapshot or self.exact_legal_placement)}
 
     def close(self):
@@ -1517,6 +1526,7 @@ class AutonomousGameExecution:
                 gridiron_bridge.ENGINE_COMMIT,
                 gridiron_bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
                 gridiron_bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT,
+                gridiron_bridge.ORDINARY_EXACT_CANDIDATE_ENGINE_COMMIT,
             }
             contact_events = ([e for e in events if e.get('type') in
                                ('tackle_contact', 'tackle_attempt', 'broken_tackle')]
@@ -1534,6 +1544,7 @@ class AutonomousGameExecution:
                 gridiron_bridge.ENGINE_COMMIT,
                 gridiron_bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
                 gridiron_bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT,
+                gridiron_bridge.ORDINARY_EXACT_CANDIDATE_ENGINE_COMMIT,
             } and isinstance(events, list) and len(roles) == 22)
         if fumble:
             fumbler_side = defense if event == 'interception' else side
@@ -1988,6 +1999,7 @@ class AutonomousGameExecution:
                 gridiron_bridge.ENGINE_COMMIT,
                 gridiron_bridge.EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT,
                 gridiron_bridge.EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT,
+                gridiron_bridge.ORDINARY_EXACT_CANDIDATE_ENGINE_COMMIT,
             } and isinstance(result.get('events'), list))
         execution = {'schema_version': result['schema_version'], 'call': call, 'result': result,
                      'timing': timing, 'rating_provenance': rating_provenance,
@@ -2191,7 +2203,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
                          participation_entry_current=True, allow_unverified_snapshot=False,
                          exact_legal_placement=False, research_play_policy=False,
                          expanded_pass_policy=False, expanded_run_policy=False,
-                         unified_engine_commit=None, **game_kwargs):
+                         unified_engine_commit=None, ordinary_exact_placement=False, **game_kwargs):
     """Run one complete SLC game whose snaps are generated by Gridiron agents."""
     source = AutonomousGameExecution(
         seed=seed, snapshot_path=snapshot_path, participation_path=participation_path,
@@ -2202,7 +2214,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
         allow_unverified_snapshot=allow_unverified_snapshot, exact_legal_placement=exact_legal_placement,
         research_play_policy=research_play_policy,expanded_pass_policy=expanded_pass_policy,
         expanded_run_policy=expanded_run_policy,
-        unified_engine_commit=unified_engine_commit)
+        unified_engine_commit=unified_engine_commit, ordinary_exact_placement=ordinary_exact_placement)
     try:
         original_event_source = source.event_source
         def event_source(state, context):

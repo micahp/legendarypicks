@@ -63,7 +63,8 @@ def prepare(args):
         participation_snap_counts=(snap_path, snap_hash) if snap_path else None,
         participation_entry_current=entry_current,
         allow_unverified_snapshot=getattr(args, 'allow_unverified_snapshot', False),
-        exact_legal_placement=getattr(args,'exact_legal_placement',False),
+        exact_legal_placement=bool(getattr(args,'exact_legal_placement',False) or getattr(args,'ordinary_exact_placement',False)),
+        ordinary_exact_placement=getattr(args,'ordinary_exact_placement',False),
         research_play_policy=getattr(args,'research_play_policy',False),
         expanded_pass_policy=getattr(args,'expanded_pass_policy',False),
         expanded_run_policy=getattr(args,'expanded_run_policy',False),
@@ -119,6 +120,14 @@ def runtime_provenance_block(args, reference, execution_args, verified_engine_co
                                          inputs=inputs)
 
 
+def _play_counts(record):
+    """Separate credited offensive plays from every recorded drive event."""
+    return {
+        'scrimmage_plays': sum(line.get('plays', 0) for line in record['stats']['team'].values()),
+        'drive_event_count': sum(len(d['plays']) for d in record['drives']),
+    }
+
+
 def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, seed, output):
     if output.exists():
         raise FileExistsError(f'refusing to overwrite autonomous output: {output}')
@@ -156,11 +165,13 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'research_play_policy': execution_args.get('research_play_policy', False),
             'expanded_pass_policy': execution_args.get('expanded_pass_policy', False),
             'expanded_run_policy': execution_args.get('expanded_run_policy', False),
+            'ordinary_exact_placement': execution_args.get('ordinary_exact_placement', False),
             'gridiron_engine_commit': (
                 gridiron_bridge._check_unified_engine(str(args.engine_root),execution_args['unified_engine_commit'])
                 if execution_args.get('unified_engine_commit') else
                 gridiron_bridge._check_engine(str(args.engine_root),
-                    exact_legal_placement=execution_args.get('exact_legal_placement',False))),
+                    exact_legal_placement=execution_args.get('exact_legal_placement',False),
+                    ordinary_exact_placement=execution_args.get('ordinary_exact_placement',False))),
             'e2_reference_model_inputs': reference.model_inputs,
         },
         'excluded_kickoffs': excluded_kickoffs,
@@ -183,7 +194,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'home_points': record['points']['A'],
             'away_points': record['points']['B'],
             'drives': len(record['drives']),
-            'scrimmage_plays': sum(len(d['plays']) for d in record['drives']),
+            **_play_counts(record),
             'kickoff_events': len(record['kickoffs']),
             'unsupported_rules': record['unsupported_rules'],
         },
@@ -314,6 +325,8 @@ def main(argv=None):
                         help='explicit opt-in to quarantined exact-placement research only; '
                              'ordinary frozen engine is the default')
     parser.add_argument('--unified-engine-commit', help='exact clean Gridiron commit for unified-only restricted integration')
+    parser.add_argument('--ordinary-exact-placement', action='store_true',
+                        help='isolated ordinary-engine legal-state repair candidate; research only, no new play policy')
     parser.add_argument('--research-play-policy', action='store_true',
                         help='opt into experimental pass breadth, fourth-down and try-selection policies; '
                              'otherwise preserve ordinary coaching decisions with exact legal placement')
@@ -323,6 +336,8 @@ def main(argv=None):
                         help='select among implemented assigned run concepts; requires exact unified execution')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.ordinary_exact_placement and (args.exact_legal_placement or args.research_play_policy):
+        parser.error('--ordinary-exact-placement cannot be combined with experimental engine or play policy')
     if args.research_play_policy and not args.exact_legal_placement:
         parser.error('--research-play-policy requires exact legal placement')
     if args.unified_engine_commit and (not args.exact_legal_placement or args.research_play_policy):
