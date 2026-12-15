@@ -755,11 +755,21 @@ def _run(args, engine_dir):
                                   separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         experimental_configuration["config_sha256"] = hashlib.sha256(config_bytes).hexdigest()
     playcall_description = slc_engine.describe(reference) if slc_engine is not None else None
+    runtime_profile = config.get("model_profile")
+    resolution = config.get("profile_resolution")
+    if resolution:
+        # As the source batch does after loading: this game's profile manifest, from the model's own builder.
+        runtime_profile = importlib.import_module("slc_config").build_manifest(
+            resolution["resolved"], playcall_description, snapshot,
+            {"mode": "prospective_snapshot", "snapshot_sha256": snapshot["snapshot_sha256"],
+             "recorded_cutoff_utc": snapshot["as_of"], "snapshot_evaluation": snapshot.get("evaluation"),
+             "archive_validation": None})
+        runtime_profile.update(resolution["extra"])
     args.boxscore_profile = None
     if getattr(args, "export_boxscores", False):
-        if slc_engine is None or not slc_engine.is_slc(reference) or not config.get("model_profile"):
+        if slc_engine is None or not slc_engine.is_slc(reference) or not runtime_profile:
             raise ModelPackError("BOXSCORE_EXPORT_NEEDS_SLC_PROFILE")
-        args.boxscore_profile = config["model_profile"]
+        args.boxscore_profile = runtime_profile
     # The source batch keys RNG v2 streams on the engine's own pregame-state hash (simulation inputs without the
     # content seal, build time or model reference), not on the seal; use the same function so seeds match source.
     state_hash = getattr(rng_protocol, "pregame_state_sha256", None)
@@ -869,6 +879,7 @@ def _run(args, engine_dir):
         # The fingerprint after this game's overlays; the source batch records the same value as observed_reference.
         "runtime_reference_sha256": (getattr(reference, "model_inputs", None) or {}).get("sha256"),
         "runtime_reference": getattr(reference, "model_inputs", None),
+        "runtime_configuration_hash": (runtime_profile or {}).get("configuration_hash"),
         # The source batch reports this as contextual_pool_manifest; it is part of the fingerprint.
         "runtime_contextual_pool_manifest": getattr(reference, "contextual_pool_manifest", None),
         "game_inputs": {name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
