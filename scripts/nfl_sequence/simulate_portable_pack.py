@@ -220,7 +220,7 @@ def _forbid_source_table_reads(allowed=()):
 
 
 def _run_seed(seed, reference, snapshot, gs, slc_engine=None, rng_plan=None, decisions_out=None,
-              diagnostics_out=None):
+              diagnostics_out=None, playcall_out=None):
     if slc_engine is not None and slc_engine.is_slc(reference):
         play = slc_engine.play
         kwargs = {"paired_randomness": rng_plan.paired, "rng_plan": rng_plan}
@@ -231,6 +231,8 @@ def _run_seed(seed, reference, snapshot, gs, slc_engine=None, rng_plan=None, dec
         record, decisions = play(seed, reference, copy.deepcopy(snapshot), **kwargs)
         if decisions_out is not None:
             decisions_out.extend(decisions)
+        if playcall_out is not None:  # the source batch's outcome['playcall'], before any diagnostic normalization
+            playcall_out["summary"] = slc_engine.summary(decisions, record)
         if diagnostics_out is not None:
             _normalize_conditioning_candidate_counts(decisions)
             summary = slc_engine.summary(decisions, record)
@@ -348,10 +350,12 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
     record_error = None
     seed_decisions = []
     seed_diagnostics = {}
+    playcall = {} if getattr(args, "boxscore_profile", None) is not None else None
     try:
         record = _run_seed(seed, reference, snapshot, gs, slc_engine, rng_plan,
                            seed_decisions if getattr(args, "decisions_out", None) else None,
-                           seed_diagnostics if (args.experimental_profile or getattr(getattr(reference, "contextual_sampler", None), "row_conditioning_method", "legacy") != "legacy") else None)
+                           seed_diagnostics if (args.experimental_profile or getattr(getattr(reference, "contextual_sampler", None), "row_conditioning_method", "legacy") != "legacy") else None,
+                           playcall)
         status = record.get("status", "unknown")
         blocker = record.get("blocker")
         valid = record.get("valid_full_game") is True and record.get("complete_game") is True
@@ -395,6 +399,14 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
                              if getattr(args, "model", None) else None)
         if valid and configured_method and not ((seed_diagnostics.get("row_conditioning") or {}).get("method_counts") or {}).get(configured_method):
             raise ModelPackError("RUN_ROW_CONDITIONING_NOT_EXERCISED")
+        if valid and playcall is not None:
+            # The model's own schema-6 box score, built as the source batch builds it for --export-boxscores.
+            outcome = dict(row, playcall=playcall.get("summary"))
+            box = importlib.import_module("slc_outputs").build_boxscore(
+                seed, outcome, record, snapshot, args.boxscore_profile, None)
+            if box["reconciliation"]["status"] != "passed":
+                raise ModelPackError(f"STAT_ACCOUNTING: seed={seed}: {box['reconciliation']}")
+            row["boxscore"] = box
         if args.with_player_lines:
             stats = record.get("stats") or {}
             detail = {"seed": seed, "players": stats.get("player", []),
@@ -739,6 +751,11 @@ def _run(args, engine_dir):
                                   separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         experimental_configuration["config_sha256"] = hashlib.sha256(config_bytes).hexdigest()
     playcall_description = slc_engine.describe(reference) if slc_engine is not None else None
+    args.boxscore_profile = None
+    if getattr(args, "export_boxscores", False):
+        if slc_engine is None or not slc_engine.is_slc(reference) or not config.get("model_profile"):
+            raise ModelPackError("BOXSCORE_EXPORT_NEEDS_SLC_PROFILE")
+        args.boxscore_profile = config["model_profile"]
     # The source batch keys RNG v2 streams on the engine's own pregame-state hash (simulation inputs without the
     # content seal, build time or model reference), not on the seal; use the same function so seeds match source.
     state_hash = getattr(rng_protocol, "pregame_state_sha256", None)
@@ -904,6 +921,8 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--with-player-lines", dest="with_player_lines", action="store_true", default=True,
                     help="retain player box stats for each seed in output (the default)")
+    ap.add_argument("--export-boxscores", action="store_true",
+                    help="embed the model's schema-6 box score in each valid outcome, as the source batch does")
     ap.add_argument("--no-player-lines", dest="with_player_lines", action="store_false",
                     help="leave player box stats out of the output")
     ap.add_argument("--records-out", type=Path,

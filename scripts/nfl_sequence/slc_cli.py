@@ -1067,6 +1067,8 @@ def simulate(args):
     if args.records_out:
         run_args += ["--records-out", str(args.records_out.resolve())]
     run_args += _pack_game_input_args(args, snapshot)
+    if getattr(args, "export_boxscores", False):
+        run_args.append("--export-boxscores")
     return simulate_portable_pack.main(run_args)
 
 
@@ -1256,6 +1258,8 @@ def main(argv=None):
                          help="write full per-seed records for exact legacy parity comparison")
     sim_cmd.add_argument("--inputs", type=Path,
                          help="prepared source inputs for this game; a game-independent pack reads its game inputs from them")
+    sim_cmd.add_argument("--export-boxscores", action="store_true",
+                         help="embed the model's schema-6 box score per valid seed, as source runs do")
     sim_cmd.add_argument("--season-data", type=Path,
                          help="current-season export (export_season_data.py) for a game-independent pack")
     sim_cmd.set_defaults(func=simulate)
