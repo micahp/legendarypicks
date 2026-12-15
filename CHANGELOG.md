@@ -1,3 +1,25 @@
+## v10.5.0
+
+### College football model
+
+- The model refits each week. A Monday job downloads the season's newest SportsDataverse files, rebuilds the play coverage table, checks the fit and runs parity before it uses them.
+- The 2026-10-17 schedule pin is gone. The model now trains through the latest published week.
+- The slate comes from site.web.api.espn.com. site.api.espn.com has refused this host since 2026-12-02, which stopped every forecast and lock for two weeks.
+- Bowl and CFP games get forecasts and T-90 locks again.
+
+### News
+
+- Player pages show ESPN news again. Player search, league news and MLB team schedules read site.web.api.espn.com.
+
+### CFP Bracket Challenge
+
+- The bracket never shows a raw game id such as R1-0.
+
+### Timers
+
+- League timers stop by themselves when a league is out of season. The season dates come from the league_activity table, not from dates in code.
+- The NFL lock timers run Thursday to Monday, 06:00 to 20:55 Central. The NBA and NHL lock timers run 07:00 to 23:59 Central.
+
 ## v10.4.1
 
 ### NFL fantasy rankings
