@@ -347,7 +347,10 @@ def run_pack(args, model, snapshot, snap, inputs, data, run, env, execute_cmd, l
         if run_host:
             rc = execute_cmd(["ssh", "-o", "BatchMode=yes", run_host, "mkdir -p " + str(run)], env, log)
             rc = rc or execute_cmd(remote_command(args, cmd, env), env, log)
-            rc = rc or execute_cmd(["rsync", "-a", f"{run_host}:{out}", str(out)], env, log)
+            # Copy the report back even when the run failed: a chunk with an invalid seed still writes one,
+            # and its evidence belongs here. The chunk is judged below from what came back.
+            pulled = execute_cmd(["rsync", "-a", f"{run_host}:{out}", str(out)], env, log)
+            rc = rc or pulled
         else:
             rc = execute_cmd(cmd, env, log)
         chunk = {"seed_start": start, "games": count, "out": str(out), "exit_code": rc, "accepted": False}
