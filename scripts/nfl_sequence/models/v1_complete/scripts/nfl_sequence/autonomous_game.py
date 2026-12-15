@@ -165,52 +165,8 @@ def _sigmoid(value):
     return 1 / (1 + math.exp(-_clamp(value, -30, 30)))
 
 
-def _executed_rpo_branch(call, result):
-    """Validate the live mesh evidence, not merely the executor's family label.
-
-    The original assigned pass call remains unchanged for replay. Only an
-    observed QB-to-RB give can become a designed rushing attempt. Unresolved
-    mesh plays fail closed until their own ruling is implemented.
-    """
-    outcome = result.get('result') or {}
-    events = result.get('events') or []
-    offense = call.get('offense') or {}
-    assignment = ((call.get('assignments') or {}).get('offense') or {}).get('QB') or {}
-    rpo = assignment.get('rpo_read')
-    actual = outcome.get('actual_family')
-    reads = [(i, e) for i, e in enumerate(events) if e.get('type') == 'rpo_read']
-    gives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'handoff'
-             and e.get('kind') == 'rpo_give']
-    if rpo is None and actual is None and not reads and not gives:
-        return None
-    if (not isinstance(rpo, dict) or call.get('research_playbook_version') != 'playbook-lab-v1'
-            or (offense.get('call') or {}).get('family') != 'pass'
-            or actual not in ('run', 'pass')):
-        raise ValueError('gridiron_rpo_contract_mismatch')
-    qb, rb = (offense.get('lineup') or {}).get('QB'), (offense.get('lineup') or {}).get('RB')
-    defender = ((call.get('defense') or {}).get('lineup') or {}).get(rpo.get('defender_slot'))
-    receives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'snap_receive']
-    if (not qb or not rb or qb == rb or not defender or len(receives) != 1
-            or receives[0][1].get('quarterback_id') != qb or len(reads) != 1):
-        raise ValueError('gridiron_rpo_mesh_evidence_missing')
-    i, read = reads[0]
-    if (i <= receives[0][0] or read.get('player_id') != qb or read.get('defender_id') != defender
-            or read.get('choice') != ('give' if actual == 'run' else 'pass')):
-        raise ValueError('gridiron_rpo_read_mismatch')
-    passing_events = [(j, e) for j, e in enumerate(events)
-                      if e.get('type') in ('throw', 'catch', 'interception', 'pass_interference')]
-    if actual == 'run':
-        original_actor = ((outcome.get('fumble') or {}).get('fumbler_id')
-                          or (outcome.get('loose_ball_ruling') or {}).get('fumbler_id')
-                          or outcome.get('carrier_id'))
-        if (len(gives) != 1 or gives[0][0] <= i or gives[0][1].get('from') != qb
-                or gives[0][1].get('to') != rb or original_actor != rb or passing_events
-                or (result.get('participants') or {}).get('sackers')
-                or outcome.get('event') in ('incomplete', 'sack', 'touchback')):
-            raise ValueError('gridiron_rpo_give_evidence_mismatch')
-    elif gives or any(j <= i for j, _ in passing_events):
-        raise ValueError('gridiron_rpo_pass_evidence_mismatch')
-    return actual
+# Use the same live-evidence validation at transport and game mapping boundaries.
+_executed_rpo_branch = gridiron_bridge.executed_rpo_branch
 
 
 def classify_live_scrimmage_result(call, result):
