@@ -1,6 +1,6 @@
 [Unit]
 Description=Capture Bovada MLB prop odds every 5 minutes
-# legendarypicks-mlb-season-gate.timer starts and stops this timer from the league_activity season window.
+# legendarypicks-season-gate.timer starts and stops this timer from the league_activity season window.
 
 [Timer]
 OnCalendar=*-*-* *:02/5:00

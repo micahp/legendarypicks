@@ -1,5 +1,6 @@
 [Unit]
 Description=Check the NBA research lock window every minute
+# legendarypicks-season-gate.timer starts and stops this timer from the league_activity season window.
 
 [Timer]
 # T-90 locks for the 2026-27 schedules fall between 08:00 and 21:30 Central.

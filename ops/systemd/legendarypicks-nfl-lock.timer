@@ -1,5 +1,6 @@
 [Unit]
 Description=Check every 5 minutes for NFL games that kick off within 90 minutes and are not locked by every model
+# legendarypicks-season-gate.timer starts and stops this timer from the league_activity season window.
 
 [Timer]
 # Wall-clock, not monotonic. A tick with nothing due exits at once without fitting or writing.

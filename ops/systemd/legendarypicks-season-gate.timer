@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the league season windows each day so league timers run only in season
+
+[Timer]
+OnCalendar=*-*-* 05:40:00 America/Chicago
+Persistent=true
+Unit=legendarypicks-season-gate.service
+
+[Install]
+WantedBy=timers.target
