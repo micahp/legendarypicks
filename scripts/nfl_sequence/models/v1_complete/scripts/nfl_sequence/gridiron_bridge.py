@@ -102,7 +102,11 @@ def assign_research_run(session, call, concept):
         'pitch': 'example_pitch_assignments',
     }
     action['concept'] = concept
-    call['assignments'] = session.request(operations[concept], direction=action['direction'])['value']
+    coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(call['defense']['call']['coverage'])
+    if coverage is None:
+        raise ValueError('gridiron_research_run_coverage_unsupported')
+    call['assignments'] = session.request(operations[concept], direction=action['direction'],
+                                          coverage=coverage)['value']
 
 COMMON_LIVE_RATINGS = ('SPD', 'ACC', 'AGI', 'STR', 'AWR')
 OFFENSE_LIVE_RATINGS = {
