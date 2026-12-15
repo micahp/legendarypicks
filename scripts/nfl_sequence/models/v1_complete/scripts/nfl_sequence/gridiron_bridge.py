@@ -656,10 +656,9 @@ class GridironSession:
         return response
 
     def play(self, call):
-        # The playbook lab uses a research wire and may produce new live-ball
-        # terminal/attribution types. The pinned game reducer cannot consume it.
-        if call.get('research_playbook_version') is not None:
-            raise ValueError('gridiron_lab_call_not_admitted_to_game')
+        # Validate the football facts at the existing result boundary. A
+        # playbook marker is not itself evidence of an unsupported ruling.
+        # Engine revision checks and _validate_result still fail closed.
         if call.get('offense', {}).get('call', {}).get('family') == 'run' and 'assignments' not in call:
             direction = call['offense']['call']['direction']
             call['assignments'] = self.request('example_run_assignments', direction=direction)['value']
