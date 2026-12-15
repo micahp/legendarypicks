@@ -623,6 +623,11 @@ def _run(args, engine_dir):
         team_codes = importlib.import_module("nfl_team_codes")
         sampler.current_streak = current_streaks_for_snapshot(
             snapshot, team_codes, streak_splits, runtime_model_inputs)
+        if hasattr(sampler, "current_streak_as_published"):
+            # Engines with this attribute (slc_engine.current_streaks) look streaks up through TeamKeyed and describe()
+            # the table as published; that description keys the v2 random streams, so it must be this game's table.
+            sampler.current_streak_as_published = dict(sampler.current_streak)
+            sampler.current_streak = team_codes.TeamKeyed(sampler.current_streak_as_published.items())
         streak_context = snapshot["model_reference"]["current_streak_context"]
         optional_hashes = getattr(sampler, "optional_input_sha256", None)
         if not isinstance(optional_hashes, dict) or not streak_context.get("source_sha256"):
