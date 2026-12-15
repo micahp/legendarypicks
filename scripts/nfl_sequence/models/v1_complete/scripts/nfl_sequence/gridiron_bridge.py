@@ -325,6 +325,22 @@ def _check_engine(root, *, exact_legal_placement=False, ordinary_exact_placement
     return commit
 
 
+# The unified kernel can run with more than one QB release mechanism under the
+# same kernel name, so the kernel name alone does not prove the configuration.
+UNIFIED_KERNEL = 'unified-local-possession-v1'
+UNIFIED_QB_RELEASE_MODE = 'timed_control'
+
+
+def _check_unified_configuration(result):
+    diagnostics = result.get('diagnostics') or {}
+    if diagnostics.get('scrimmage_kernel') != UNIFIED_KERNEL:
+        raise ValueError('gridiron_unified_kernel_required')
+    mode = diagnostics.get('qb_release_mode')
+    if mode != UNIFIED_QB_RELEASE_MODE:
+        raise ValueError('gridiron_qb_release_mode_mismatch:' + str(mode))
+    return {'scrimmage_kernel': UNIFIED_KERNEL, 'qb_release_mode': mode}
+
+
 def _check_unified_engine(root, expected_commit):
     if not isinstance(expected_commit, str) or not re.fullmatch(r'[0-9a-f]{40}', expected_commit):
         raise ValueError('gridiron_unified_requires_explicit_exact_engine_commit')
@@ -840,11 +856,11 @@ class GridironSession:
         unified = getattr(self, 'unified', False)
         response = self.request('play', call=call, **({'executor': 'unified'} if unified else {}))
         result = _validate_result(call, response['value'])
-        if unified and result.get('diagnostics', {}).get('scrimmage_kernel') != 'unified-local-possession-v1':
-            raise ValueError('gridiron_unified_kernel_required')
+        configuration = _check_unified_configuration(result) if unified else None
         if mode is not None and result.get('diagnostics', {}).get('player_evaluation_mode') != mode:
             raise ValueError('gridiron_player_evaluation_mode_mismatch')
         return result, {'engine_commit': self.commit,
+                **({'engine_configuration': configuration} if configuration else {}),
                 'elapsed_wall_seconds': time.monotonic() - start, 'engine_ms': response['engine_ms']}
 
     def special_teams(self, call):

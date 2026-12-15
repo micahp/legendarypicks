@@ -170,6 +170,20 @@ def _sigmoid(value):
 _executed_rpo_branch = gridiron_bridge.executed_rpo_branch
 
 
+def _fumble_recovery_touchback(result):
+    """A defender gained an opponent's loose ball in his own end zone and died there.
+
+    Requires the engine's own ruling event; never inferred from a goal-line spot.
+    """
+    outcome = result.get('result') or {}
+    if outcome.get('event') != 'touchback' or (outcome.get('fumble') or {}).get('recovery_side') != 'D':
+        return False
+    rulings = [event for event in result.get('events') or [] if event.get('type') == 'own_end_zone_ruling']
+    if len(rulings) != 1 or rulings[0].get('ruling') != 'touchback' or rulings[0].get('team') != 'D':
+        raise ValueError('gridiron_fumble_touchback_evidence_invalid')
+    return True
+
+
 def classify_live_scrimmage_result(call, result):
     """Separate snap action, possession history, score facts and dead-ball cause."""
     outcome = result.get('result') or {}
@@ -190,7 +204,7 @@ def classify_live_scrimmage_result(call, result):
     if family not in ('run', 'pass'):
         raise ValueError('gridiron_original_offensive_action_unsupported:' + str(family))
     rpo_branch = _executed_rpo_branch(call, result)
-    if reason == 'touchback' and not interceptions:
+    if reason == 'touchback' and not interceptions and not _fumble_recovery_touchback(result):
         raise ValueError('gridiron_touchback_missing_defensive_possession')
     if interceptions:
         snap_event = 'interception'
@@ -1127,6 +1141,9 @@ class AutonomousGameExecution:
     @staticmethod
     def _ceg_play_v3_turnover_chain(base, result, interception, direction):
         facts = result['result'].get('fumble') or {}
+        if result['result'].get('event') == 'touchback':
+            # The ordered turnover chain has no restart field. Stop, never guess.
+            raise ValueError('gridiron_turnover_chain_touchback_unsupported')
         interceptor_id = (result.get('participants') or {}).get('interceptor') or result['result'].get('interception_id')
         fumbler_id, recoverer_id = facts.get('fumbler_id'), facts.get('recoverer_id')
         recovery_role = {'O': 'offense', 'D': 'defense'}.get(facts.get('recovery_side'))
@@ -1291,6 +1308,9 @@ class AutonomousGameExecution:
             # dead at the offense's own goal line is nevertheless a defensive
             # touchdown; carry that rules fact into the reducer explicitly.
             touchdown = touchdown or (recovery_side == 'D' and dead_y == 100)
+            fumble_touchback = reason == 'touchback' and _fumble_recovery_touchback(result)
+            if fumble_touchback and (dead_y != 0 or recovery_y != 0 or touchdown):
+                raise ValueError('gridiron_fumble_touchback_spot_mismatch')
             if recovery_side == 'O':
                 possession = ceg_contract.PossessionV2(
                     team='offense', how='kept', recovery_spot_yardline_100=recovery_y,
@@ -1306,7 +1326,9 @@ class AutonomousGameExecution:
                     return_yards=fumble_geometry['return_yards'],
                     recovered_by=ceg_contract.PlayerRoleV2.named(recoverer_id),
                     returner=ceg_contract.PlayerRoleV2.named(returner_id),
-                    fumble_spot_yardline_100=fumble_y)
+                    fumble_spot_yardline_100=fumble_y,
+                    touchback=fumble_touchback,
+                    next_yardline_100=80 if fumble_touchback else None)
             if touchdown:
                 scoring = ceg_contract.ScoringV2('touchdown', fumble_role)
             elif reason == 'safety':
