@@ -6,6 +6,7 @@ looked up in historical play outcomes.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import math
 import random
@@ -355,13 +356,65 @@ def require_snapshot_for_launch(snapshot, *, allow_unverified_snapshot=False):
     checks, resolved = roster_preflight.check(snapshot)
     checks.append(roster_preflight.exclusions_applied(snapshot, resolved))
     frozen = snapshot.get('roster_resolution')
-    if not isinstance(frozen, dict) or frozen.get('content_hash') != resolved['content_hash']:
+    if (not isinstance(frozen, dict)
+            or (frozen.get('content_hash') != resolved['content_hash']
+                and not _same_resolution_after_inactive_annotation_migration(frozen, resolved))):
         raise ValueError('AUTONOMOUS_SNAPSHOT_ROSTER_RESOLUTION_MISSING_OR_MISMATCH')
     failed = roster_preflight.failed(checks)
     if failed:
         raise ValueError('AUTONOMOUS_ROSTER_PREFLIGHT_FAILED: ' + '; '.join(
             f'{name}: {detail}' for name, _, detail in failed))
     return resolved
+
+
+def _same_resolution_after_inactive_annotation_migration(frozen, resolved):
+    """Allow the known legacy annotation change while preserving the frozen roster pin.
+
+    LP's current resolver quarantines game-unbound INACTIVE news. Older frozen
+    Week 13 snapshots included ``previous_game_out_no_current_report`` as an
+    informational player flag. Accept that versioned metadata difference only
+    when the frozen resolution is self-hashed and every player field, role,
+    assignment, and eligibility bit otherwise matches current resolution.
+    """
+    if not isinstance(frozen, dict) or not isinstance(resolved, dict):
+        return False
+    hash_basis = {key: (value.get('content_hash') if isinstance(value, dict) else value)
+                  for key, value in frozen.items() if key != 'content_hash'}
+    if frozen.get('content_hash') != roster_preflight._digest(hash_basis):
+        return False
+    frozen_body = {key: value for key, value in frozen.items() if key != 'content_hash'}
+    if set(frozen_body) != {key for key in resolved if key != 'content_hash'}:
+        return False
+    legacy = copy.deepcopy(frozen_body)
+    changed = 0
+    for side in ('home', 'away'):
+        old_side = legacy.get(side)
+        new_side = resolved.get(side)
+        if not isinstance(old_side, dict) or not isinstance(new_side, dict):
+            return False
+        old_players = old_side.get('players')
+        new_players = new_side.get('players')
+        if not isinstance(old_players, list) or not isinstance(new_players, list) or len(old_players) != len(new_players):
+            return False
+        side_changed = 0
+        for old_player, new_player in zip(old_players, new_players):
+            if (old_player.get('flags') == ['previous_game_out_no_current_report']
+                    and new_player.get('flags') == []):
+                old_player['flags'] = []
+                changed += 1
+                side_changed += 1
+        if old_side.get('roles') != new_side.get('roles'):
+            return False
+        if side_changed:
+            # These are digests of the side's source and resolved rows; the
+            # explicitly allowlisted marker participates in both digests.
+            # All rows and roles were compared above, so only their expected
+            # digest values may follow the marker normalization.
+            for key in ('content_hash', 'input_fingerprint'):
+                if not isinstance(old_side.get(key), str) or not isinstance(new_side.get(key), str):
+                    return False
+                old_side[key] = new_side[key]
+    return changed > 0 and legacy == {key: value for key, value in resolved.items() if key != 'content_hash'}
 
 
 class AutonomousGameExecution:

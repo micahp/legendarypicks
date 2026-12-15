@@ -51,6 +51,10 @@ DEFENSE_POSITION_FALLBACKS = {
     'LDT': ('LDE', 'RDE', 'DE', 'EDGE'),
     'RDT': ('LDE', 'RDE', 'DE', 'EDGE'),
 }
+OFFENSE_PERSONNEL_POSITIONS = {
+    'QB': 'QB', 'RB': 'RB', 'LT': 'OL', 'LG': 'OL', 'C': 'OL', 'RG': 'OL', 'RT': 'OL',
+    'TE': 'TE', 'WR': 'WR', 'WR1': 'WR', 'WR2': 'WR', 'WR3': 'WR',
+}
 GENERIC_DEFENSE_POSITIONS = {
     'LEDGE': ('DL',), 'REDGE': ('DL',), 'LDT': ('DL',), 'RDT': ('DL',),
     'MLB': ('LB',), 'WLB': ('LB',), 'NB': ('DB',), 'LCB': ('DB',),
@@ -472,6 +476,8 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
         player_profiles[pid] = {'ratings': ratings,
                                  'physics': ({'mass': record['physics']['mass']}
                                              if record.get('physics', {}).get('mass') else {})}
+        if role in OFFENSE_PERSONNEL_POSITIONS:
+            player_profiles[pid]['personnel_position'] = OFFENSE_PERSONNEL_POSITIONS[role]
         rating_ids[pid] = rating_source
     call = {'schema_version': 'gridiron.autonomous-play.v1', 'mode': 'autonomous_from_snap',
             'play_id': f"{snapshot['schedule']['game_id']}:{offense_team}:{family}:{seed}", 'seed': str(seed),
