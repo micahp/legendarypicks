@@ -66,6 +66,7 @@ def prepare(args):
         exact_legal_placement=getattr(args,'exact_legal_placement',False),
         research_play_policy=getattr(args,'research_play_policy',False),
         expanded_pass_policy=getattr(args,'expanded_pass_policy',False),
+        expanded_run_policy=getattr(args,'expanded_run_policy',False),
         unified_engine_commit=getattr(args,'unified_engine_commit',None),
     )
     args.score_reference = score_quality.load_context(args.db, snapshot)
@@ -154,6 +155,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'legal_placement_mode': 'exact' if execution_args.get('exact_legal_placement') else 'legacy_integer',
             'research_play_policy': execution_args.get('research_play_policy', False),
             'expanded_pass_policy': execution_args.get('expanded_pass_policy', False),
+            'expanded_run_policy': execution_args.get('expanded_run_policy', False),
             'gridiron_engine_commit': (
                 gridiron_bridge._check_unified_engine(str(args.engine_root),execution_args['unified_engine_commit'])
                 if execution_args.get('unified_engine_commit') else
@@ -317,6 +319,8 @@ def main(argv=None):
                              'otherwise preserve ordinary coaching decisions with exact legal placement')
     parser.add_argument('--expanded-pass-policy', action='store_true',
                         help='select among the existing authored pass concepts; requires exact unified execution')
+    parser.add_argument('--expanded-run-policy', action='store_true',
+                        help='select among implemented assigned run concepts; requires exact unified execution')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
     if args.research_play_policy and not args.exact_legal_placement:
@@ -326,6 +330,9 @@ def main(argv=None):
     if args.expanded_pass_policy and (not args.exact_legal_placement or
             not args.unified_engine_commit or args.research_play_policy):
         parser.error('--expanded-pass-policy requires exact unified execution and excludes the broader research policy')
+    if args.expanded_run_policy and (not args.exact_legal_placement or
+            not args.unified_engine_commit or args.research_play_policy):
+        parser.error('--expanded-run-policy requires exact unified execution and excludes the broader research policy')
     if args.games < 1 or args.seed < 0 or (args.preflight_only and args.games != 1):
         parser.error('positive games, nonnegative seed; --preflight-only is not a batch')
     result = run(args)

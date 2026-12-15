@@ -65,6 +65,8 @@ MIN_COVERAGE_ASSIGNMENTS = {'cover_1': ('man', 1), 'cover_3': ('zone', 3)}
 # Authored concepts supported by the pinned assigned executor, not team frequencies.
 RESEARCH_PASS_CONCEPTS = ('slant_flat', 'flat_first', 'curls', 'four_verticals')
 RESEARCH_PASS_POLICY = 'uniform_authored_pass_breadth_v1'
+RESEARCH_RUN_CONCEPTS = ('inside_zone', 'power_o', 'jet_sweep', 'pitch')
+RESEARCH_RUN_POLICY = 'uniform_implemented_run_breadth_v1'
 
 
 def assign_research_pass(session, call, concept):
@@ -84,6 +86,27 @@ def assign_research_pass(session, call, concept):
         assignments['offense']['QB']['read_order'] = ['WR3', 'WR2', 'WR1', 'RB']
     call['assignments'] = assignments
     _validate_coverage_assignments(call)
+
+
+def assign_research_run(session, call, concept):
+    """Attach an existing validated run assignment set to the selected call."""
+    if concept not in RESEARCH_RUN_CONCEPTS:
+        raise ValueError('gridiron_research_run_concept_unsupported:' + str(concept))
+    action = call['offense']['call']
+    if action['family'] != 'run' or 'assignments' in call:
+        raise ValueError('gridiron_research_run_call_invalid')
+    operations = {
+        'inside_zone': 'example_run_assignments',
+        'power_o': 'example_power_assignments',
+        'jet_sweep': 'example_jet_assignments',
+        'pitch': 'example_pitch_assignments',
+    }
+    action['concept'] = concept
+    coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(call['defense']['call']['coverage'])
+    if coverage is None:
+        raise ValueError('gridiron_research_run_coverage_unsupported')
+    call['assignments'] = session.request(operations[concept], direction=action['direction'],
+                                          coverage=coverage)['value']
 
 COMMON_LIVE_RATINGS = ('SPD', 'ACC', 'AGI', 'STR', 'AWR')
 OFFENSE_LIVE_RATINGS = {
@@ -559,7 +582,7 @@ def _validate_result(call, result):
         raise ValueError('gridiron_reconciliation_failed')
     payload = result.get('result') or {}
     if 'backward_pass' in payload:
-        raise ValueError('gridiron_backward_pass_ruling_unsupported')
+        _validate_backward_pass_result(call, result)
     executed_rpo_branch(call, result)
     if result['diagnostics'].get('outcome_inputs') != [] or result.get('seed') != str(call['seed']):
         raise ValueError('gridiron_outcome_or_seed_mismatch')
@@ -571,6 +594,57 @@ def _validate_result(call, result):
             or result['call']['concept'] != call['offense']['call']['concept']):
         raise ValueError('gridiron_result_call_mismatch')
     return result
+
+
+def _validate_backward_pass_result(call, result):
+    """Validate the observed live backward-pass resolution before game mapping."""
+    payload = result.get('result') or {}
+    fact = payload.get('backward_pass')
+    events = result.get('events') or []
+    releases = [event for event in events if event.get('type') == 'pitch_release']
+    if not isinstance(fact, dict) or len(releases) != 1:
+        raise ValueError('gridiron_backward_pass_release_evidence_invalid')
+    release = releases[0]
+    direction = call['situation']['offense_direction']
+    if (release.get('from') != fact.get('passer_id') or not isinstance(release.get('release'), dict)
+            or not isinstance(release.get('aim'), dict)
+            or (release['aim'].get('x', 0) - release['release'].get('x', 0)) * direction >= 0):
+        raise ValueError('gridiron_backward_pass_direction_or_passer_invalid')
+    recovery, boundary = fact.get('recovery'), fact.get('boundary')
+    if (recovery is None) == (boundary is None):
+        raise ValueError('gridiron_backward_pass_must_resolve_once')
+    if recovery is not None:
+        if not isinstance(recovery, dict):
+            raise ValueError('gridiron_backward_pass_recovery_actor_invalid')
+        row = next((event for event in events if event.get('type') in
+                    ('pitch_acquisition', 'backward_pass_recovery')
+                    and (event.get('player_id') or event.get('recoverer_id')) == recovery['player_id']), None)
+        if row is None:
+            raise ValueError('gridiron_backward_pass_recovery_event_missing')
+        recovery_team = recovery.get('team')
+        if recovery_team not in ('O', 'D'):
+            raise ValueError('gridiron_backward_pass_recovery_team_invalid')
+        final_carrier = payload.get('carrier_id')
+        final_team = recovery_team
+        if final_carrier != recovery.get('player_id'):
+            # A later fumble may change the carrier and possession after the
+            # pitch itself was legally acquired. Validate that second event
+            # against the final carrier instead of conflating the two actors.
+            fumble = payload.get('fumble') or {}
+            if (fumble.get('fumbler_id') != recovery.get('player_id')
+                    or fumble.get('recoverer_id') != final_carrier
+                    or fumble.get('recovery_side') not in ('O', 'D')):
+                raise ValueError('gridiron_backward_pass_recovery_actor_invalid')
+            final_team = fumble['recovery_side']
+            if payload.get('turnover') is not (final_team != recovery_team):
+                raise ValueError('gridiron_backward_pass_followup_fumble_turnover_mismatch')
+        expected_team = call['offense']['team'] if final_team == 'O' else call['defense']['team']
+        if result['result'].get('possession_team') != expected_team:
+            raise ValueError('gridiron_backward_pass_possession_mismatch')
+    else:
+        rows = [event for event in events if event.get('type') == 'backward_pass_boundary_ruling']
+        if len(rows) != 1 or rows[0].get('reason') != boundary.get('reason'):
+            raise ValueError('gridiron_backward_pass_boundary_evidence_invalid')
 
 
 def _validate_special_teams_result(call, result):
