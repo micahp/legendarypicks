@@ -424,16 +424,19 @@ class AutonomousGameExecution:
                  playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                  coaching_profiles=None, participation_snap_counts=None, participation_entry_current=True,
                  allow_unverified_snapshot=False, exact_legal_placement=False,
-                 research_play_policy=False, expanded_pass_policy=False,
+                 research_play_policy=False, expanded_pass_policy=False, expanded_run_policy=False,
                  unified_engine_commit=None):
         self.unified_engine_commit = unified_engine_commit
         self.exact_legal_placement = bool(exact_legal_placement)
         self.research_play_policy = bool(research_play_policy)
         self.expanded_pass_policy = bool(expanded_pass_policy)
+        self.expanded_run_policy = bool(expanded_run_policy)
         if self.research_play_policy and not self.exact_legal_placement:
             raise ValueError('research_play_policy_requires_exact_placement')
         if self.expanded_pass_policy and (not self.exact_legal_placement or unified_engine_commit is None):
             raise ValueError('expanded_pass_policy_requires_exact_unified_execution')
+        if self.expanded_run_policy and (not self.exact_legal_placement or unified_engine_commit is None):
+            raise ValueError('expanded_run_policy_requires_exact_unified_execution')
         self.seed = int(seed)
         self.snapshot_path = str(snapshot_path)
         self.snapshot = pregame_snapshot.load_frozen_snapshot(self.snapshot_path)
@@ -474,6 +477,11 @@ class AutonomousGameExecution:
                                                          'direction': direction}},
                                     'defense': {'call': {'coverage': coverage}}}
                             gridiron_bridge.assign_research_pass(self.session, call, concept)
+            if self.expanded_run_policy:
+                for concept in gridiron_bridge.RESEARCH_RUN_CONCEPTS:
+                    call = {'offense': {'call': {'family': 'run', 'concept': concept, 'direction': 'right'}},
+                            'defense': {'call': {'coverage': 'cover_1'}}}
+                    gridiron_bridge.assign_research_run(self.session, call, concept)
         except Exception:
             self.session.close()
             raise
@@ -490,6 +498,10 @@ class AutonomousGameExecution:
             self.event_manifest_sha256 = hashlib.sha256(
                 (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_PASS_POLICY + ':' +
                  ','.join(gridiron_bridge.RESEARCH_PASS_CONCEPTS)).encode()).hexdigest()
+        if self.expanded_run_policy:
+            self.event_manifest_sha256 = hashlib.sha256(
+                (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_RUN_POLICY + ':' +
+                 ','.join(gridiron_bridge.RESEARCH_RUN_CONCEPTS)).encode()).hexdigest()
         self.play_index = 0
         self.last_generated_play = None
         self.last_failed_transition = None
@@ -561,6 +573,7 @@ class AutonomousGameExecution:
                 'legal_placement_mode': 'exact' if self.exact_legal_placement else 'legacy_integer',
                 'research_play_policy': self.research_play_policy,
                 'expanded_pass_policy': self.expanded_pass_policy,
+                'expanded_run_policy': self.expanded_run_policy,
                 'research_mode': bool(self.allow_unverified_snapshot or self.exact_legal_placement)}
 
     def close(self):
@@ -722,6 +735,10 @@ class AutonomousGameExecution:
         return random.Random(self._decision_seed(play_index, 'research_pass_concept_v1')).choice(
             gridiron_bridge.RESEARCH_PASS_CONCEPTS)
 
+    def _choose_research_run_concept(self, play_index):
+        return random.Random(self._decision_seed(play_index, 'research_run_concept_v1')).choice(
+            gridiron_bridge.RESEARCH_RUN_CONCEPTS)
+
     def event_source(self, state, context):
         self.play_index = int(context['play_index'])
         self.current_score_diff = int(context.get('score_diff', 0))
@@ -754,6 +771,17 @@ class AutonomousGameExecution:
                 decision_note = {**(decision_note or {}), 'pass_concept_selection': selection}
                 self.last_generated_play = {'call': call, 'state': dict(state), 'provenance': provenance}
                 gridiron_bridge.assign_research_pass(self.session, call, concept)
+            elif family == 'run' and self.expanded_run_policy:
+                concept = self._choose_research_run_concept(self.play_index)
+                selection = {'policy': gridiron_bridge.RESEARCH_RUN_POLICY,
+                             'selected_concept': concept,
+                             'eligible_concepts': list(gridiron_bridge.RESEARCH_RUN_CONCEPTS),
+                             'selection_seed': self._decision_seed(self.play_index, 'research_run_concept_v1'),
+                             'calibration_status': 'not_calibrated'}
+                provenance['run_concept_selection'] = selection
+                decision_note = {**(decision_note or {}), 'run_concept_selection': selection}
+                self.last_generated_play = {'call': call, 'state': dict(state), 'provenance': provenance}
+                gridiron_bridge.assign_research_run(self.session, call, concept)
             result, timing = self.session.play(call)
             self._commit_scrimmage_participation(prepared, result)
             return self._map_scrimmage_result(call, result, timing, provenance, state, context,
@@ -771,14 +799,22 @@ class AutonomousGameExecution:
 
     def _map_scrimmage_result(self, call, result, timing, provenance, state, context,
                               decision_note, family):
+        engine_result = result
+        backward = (result.get('result') or {}).get('backward_pass')
+        if backward and backward.get('recovery') and (
+                backward['recovery'].get('kind') == 'ground_recovery'
+                or backward['recovery'].get('team') == 'D'):
+            result = self._backward_pass_fumble_result(call, result, context['direction'])
         outcome = result['result']
         self.last_generated_play = {
             'call': call,
-            'gridiron_result': {'result': outcome, 'participants': result.get('participants'),
-                                'events': result.get('events')},
+            'gridiron_result': {'result': engine_result['result'], 'participants': engine_result.get('participants'),
+                                'events': engine_result.get('events')},
             'state': dict(state),
             **({'pass_concept_selection': provenance['pass_concept_selection']}
                if 'pass_concept_selection' in provenance else {}),
+            **({'run_concept_selection': provenance['run_concept_selection']}
+               if 'run_concept_selection' in provenance else {}),
         }
         if (not all(isinstance(outcome.get(key), (int, float)) and math.isfinite(outcome[key])
                     for key in ('yards_gained', 'elapsed_seconds'))
@@ -962,20 +998,62 @@ class AutonomousGameExecution:
                                     'executable_concept': call['offense']['call']['concept']}
         runoff = elapsed + dead
         execution = {'schema_version': result['schema_version'], 'call': call,
-                     'result': result, 'provenance': provenance, 'timing': timing,
+                     'result': result, 'engine_result': engine_result,
+                     'provenance': provenance, 'timing': timing,
                      'classification': classification,
                      'ceg_event': asdict(event_record),
                      'viewer': 'gridiron_result.trajectory.frames'}
         self.last_generated_play = {
             **self.last_generated_play,
             'call': call,
-            'gridiron_result': {'result': outcome, 'participants': result.get('participants'),
-                                'events': events},
+            'gridiron_result': {'result': engine_result['result'],
+                                'participants': engine_result.get('participants'),
+                                'events': engine_result.get('events')},
             'state': dict(state),
             'event_record': asdict(event_record),
         }
         return {'event': event, 'row': row, 'clock_runoff_seconds': runoff, 'spot': spot,
                 'execution': execution, 'event_record': event_record}
+
+    @staticmethod
+    def _backward_pass_fumble_result(call, result, direction):
+        """Project a loose backward pass into the existing live fumble facts."""
+        backward = result['result']['backward_pass']
+        recovery = backward['recovery']
+        release = next((event for event in result.get('events', ())
+                        if event.get('type') == 'pitch_release'), None)
+        if release is None:
+            raise ValueError('gridiron_backward_pass_fumble_release_missing')
+        side = recovery['team']
+        recovery_spot = recovery.get('spot')
+        dead_ball_spot = result['result'].get('final_ball_spot')
+        fumble_spot = release.get('release')
+        if (not isinstance(fumble_spot, dict) or not isinstance(fumble_spot.get('x'), (int, float))
+                or not isinstance(recovery_spot, dict) or not isinstance(recovery_spot.get('x'), (int, float))
+                or not isinstance(dead_ball_spot, dict)
+                or not isinstance(dead_ball_spot.get('x_yards'), (int, float))):
+            raise ValueError('gridiron_backward_pass_fumble_geometry_missing')
+        recovery_y = _physical_stat_spot(recovery_spot['x'], direction)
+        dead_y = _physical_stat_spot(dead_ball_spot['x_yards'], direction)
+        return_yards = (dead_y - recovery_y) * (-1 if side == 'O' else 1)
+        if int(return_yards) != return_yards:
+            raise ValueError('gridiron_backward_pass_fumble_return_not_whole_yard')
+        displacement = ((dead_ball_spot['x_yards'] - recovery_spot['x'])
+                        * (direction if side == 'O' else -direction))
+        outcome = dict(result['result'])
+        outcome['fumble'] = {
+            'fumbler_id': backward['passer_id'],
+            'recoverer_id': recovery['player_id'],
+            'returner_id': recovery['player_id'],
+            'recovery_side': side,
+            'fumble_spot': {'x': fumble_spot['x'], 'y': fumble_spot.get('y')},
+            'recovery_spot': dict(recovery_spot),
+            'dead_ball_spot': {'x': dead_ball_spot['x_yards'], 'y': dead_ball_spot.get('y_yards')},
+            'return_yards': int(return_yards),
+            'return_displacement_yards': displacement,
+        }
+        outcome['turnover'] = side == 'D'
+        return {**result, 'result': outcome}
 
     def _map_loose_fumble(self,call,result,timing,provenance,state,context,decision_note,family):
         from dataclasses import replace
@@ -2112,7 +2190,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
                          coaching_profiles=None, participation_snap_counts=None,
                          participation_entry_current=True, allow_unverified_snapshot=False,
                          exact_legal_placement=False, research_play_policy=False,
-                         expanded_pass_policy=False,
+                         expanded_pass_policy=False, expanded_run_policy=False,
                          unified_engine_commit=None, **game_kwargs):
     """Run one complete SLC game whose snaps are generated by Gridiron agents."""
     source = AutonomousGameExecution(
@@ -2123,6 +2201,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
         participation_entry_current=participation_entry_current,
         allow_unverified_snapshot=allow_unverified_snapshot, exact_legal_placement=exact_legal_placement,
         research_play_policy=research_play_policy,expanded_pass_policy=expanded_pass_policy,
+        expanded_run_policy=expanded_run_policy,
         unified_engine_commit=unified_engine_commit)
     try:
         original_event_source = source.event_source
