@@ -278,9 +278,59 @@ def ensure_pack(args, model, snapshot, snap, env, execute_cmd, log):
         return rc if rc else (0 if registered() else 1)
 
 
+def remote_files(args, model, snapshot, inputs, data):
+    """Every file a pack run reads, at its own absolute path; the run host keeps the same paths."""
+    pinned = json.loads(inputs.read_text())["artifacts"]
+    files = [snapshot, inputs, data, Path(str(data) + ".json"), args.packs / "registry.json"]
+    files += [Path(pinned[flag]["path"]) for flag in ("--participation-snap-counts", "--playcall-fg-kicker",
+                                                      "--season-score-file") if flag in pinned]
+    for entry in json.loads((args.packs / "registry.json").read_text())["packages"]:
+        if entry["model_id"] == model:
+            files += [args.packs / entry["package"], args.packs / (entry["package"] + ".sha256")]
+    return files
+
+
+def remote_command(args, cmd, env):
+    """The same slc_cli command, run over SSH from the run host's checkout with its own interpreter."""
+    import shlex
+    remote_cli = args.remote_repo + "/scripts/nfl_sequence/slc_cli.py"
+    names = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+    line = " ".join(f"{name}={shlex.quote(env[name])}" for name in names if name in env)
+    line += " " + shlex.join([args.remote_python, remote_cli, *cmd[2:]])
+    return ["ssh", "-o", "BatchMode=yes", args.run_host, "cd " + shlex.quote(args.remote_repo) + " && " + line]
+
+
+def check_run_host(args):
+    """Refuse a run host whose checkout is not this exact commit with no local changes."""
+    local = subprocess.check_output(["git", "-C", str(HERE.parents[1]), "rev-parse", "HEAD"], text=True).strip()
+    remote = subprocess.check_output(
+        ["ssh", "-o", "BatchMode=yes", args.run_host,
+         f"git -C {args.remote_repo} rev-parse HEAD && git -C {args.remote_repo} status --porcelain"],
+        text=True).split("\n")
+    if remote[0] != local or any(line.strip() for line in remote[1:]):
+        raise RuntimeError(f"RUN_HOST_CODE_MISMATCH: local {local} run host {remote[0]}")
+
+
 def run_pack(args, model, snapshot, snap, inputs, data, run, env, execute_cmd, log):
-    """Smoke seed first, then the chunks; stop at the first chunk that is not fully valid."""
+    """Smoke seed first, then the chunks; stop at the first chunk that is not fully valid.
+
+    With --run-host the chunks run there: the inputs are copied to the same absolute paths first,
+    and each chunk's report is copied back before it is checked."""
     run.mkdir(parents=True)
+    run_host = getattr(args, "run_host", None)
+    if run_host:
+        if not getattr(args, "run_host_checked", False):  # once per invocation, before anything is copied
+            try:
+                check_run_host(args)
+            except (OSError, subprocess.CalledProcessError, RuntimeError) as exc:
+                with log.open("a") as stream:
+                    stream.write(str(exc) + "\n")
+                return 1
+            args.run_host_checked = True
+        rc = execute_cmd(["rsync", "-aR", *map(str, remote_files(args, model, snapshot, inputs, data)),
+                          run_host + ":/"], env, log)
+        if rc:
+            return rc
     manifest_path = run / f"manifest.{model}.json"
     manifest = {"schema": "lp-slc-pack-batch-1", "model": model, "game_id": snap["schedule"]["game_id"],
                 "code_commit": MODELS[model]["code_commit"], "snapshot_sha256": snap["snapshot_sha256"],
@@ -294,7 +344,12 @@ def run_pack(args, model, snapshot, snap, inputs, data, run, env, execute_cmd, l
                "--game", snap["schedule"]["game_id"], "--snapshot", str(snapshot),
                "--seeds", str(count), "--seed-start", str(start), "--models-dir", str(args.packs),
                "--inputs", str(inputs), "--season-data", str(data), "--export-boxscores", "--out", str(out)]
-        rc = execute_cmd(cmd, env, log)
+        if run_host:
+            rc = execute_cmd(["ssh", "-o", "BatchMode=yes", run_host, "mkdir -p " + str(run)], env, log)
+            rc = rc or execute_cmd(remote_command(args, cmd, env), env, log)
+            rc = rc or execute_cmd(["rsync", "-a", f"{run_host}:{out}", str(out)], env, log)
+        else:
+            rc = execute_cmd(cmd, env, log)
         chunk = {"seed_start": start, "games": count, "out": str(out), "exit_code": rc, "accepted": False}
         if rc == 0 and out.is_file():
             report = json.loads(out.read_text())
@@ -474,6 +529,10 @@ def main(argv=None):
     ap.add_argument("--engine", choices=("pack", "source"), default="pack",
                     help="pack (default): game-independent packs, no database at run time; source: the model commit on the DB")
     ap.add_argument("--packs", type=Path, help="pack registry folder; default <out>/packs")
+    ap.add_argument("--run-host", help="SSH host that runs the packs (no database there); default this host")
+    ap.add_argument("--remote-repo", default="/root/lp-slc-runner",
+                    help="run host checkout; must be this exact commit with no local changes")
+    ap.add_argument("--remote-python", default="/root/envs/lp-py312/bin/python")
     args = ap.parse_args(argv)
     if args.seeds < 1 or args.workers < 1 or args.seed_start < 0 or len(set(args.models)) != len(args.models):
         ap.error("positive seeds/workers, nonnegative start and unique models required")
@@ -484,6 +543,8 @@ def main(argv=None):
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     args.packs = (args.packs or args.out / "packs").resolve()
+    if args.run_host and args.engine != "pack":
+        ap.error("--run-host runs packs; the source engine needs the database on this host")
     with (args.out / ".lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

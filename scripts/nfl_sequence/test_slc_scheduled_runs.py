@@ -131,6 +131,47 @@ class ScheduledRuns(unittest.TestCase):
             self.assertFalse(scheduler.pack_run_completed(run / "manifest.v1-reconciled.json", root / "inputs.json",
                                                           "v1-reconciled", snap, args))
 
+    def test_pack_chunks_run_on_the_run_host_with_the_same_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            packs = root / "packs"
+            packs.mkdir()
+            (packs / "registry.json").write_text(json.dumps({"packages": [
+                {"model_id": "v1-reconciled", "package": "v1.slcpkg"}, {"model_id": "v2", "package": "v2.slcpkg"}]}))
+            kicker = root / "kicker.json"
+            inputs = root / "inputs.json"
+            inputs.write_text(json.dumps({"artifacts": {"--playcall-fg-kicker": {"path": str(kicker)},
+                                                        "--playcall-artifact": {"path": "/not/a/game/input"}}}))
+            data, snapshot = root / "season.sqlite", root / "g.json"
+            for path in (data, snapshot):
+                path.write_text("{}")
+            args = SimpleNamespace(seeds=1, seed_start=300001, packs=packs, run_host="fast",
+                                   remote_repo="/root/lp-slc-runner", remote_python="/py")
+            snap = {"schedule": {"game_id": "g"}, "snapshot_sha256": "sealed-g"}
+            calls = []
+
+            def execute(cmd, env, log):
+                calls.append(cmd)
+                if cmd[0] == "rsync" and cmd[-1] != "fast:/":
+                    Path(cmd[-1]).write_text(json.dumps({"run_status": "complete",
+                                                         "summary": {"valid_full_games": 1}}))
+                return 0
+            run = root / "results" / "v1-reconciled"
+            with patch.object(scheduler, "check_run_host") as checked:
+                rc = scheduler.run_pack(args, "v1-reconciled", snapshot, snap, inputs, data, run,
+                                        {"OMP_NUM_THREADS": "1"}, execute, root / "run.log")
+            self.assertEqual(rc, 0)
+            checked.assert_called_once()
+            push, mkdir, remote, pull = calls
+            self.assertEqual(push[-1], "fast:/")
+            self.assertEqual(set(push[2:-1]), {str(p) for p in (snapshot, inputs, data, Path(str(data) + ".json"),
+                                                                 packs / "registry.json", kicker, packs / "v1.slcpkg",
+                                                                 packs / "v1.slcpkg.sha256")})
+            self.assertEqual(remote[:4], ["ssh", "-o", "BatchMode=yes", "fast"])
+            self.assertIn("OMP_NUM_THREADS=1 /py /root/lp-slc-runner/scripts/nfl_sequence/slc_cli.py simulate", remote[4])
+            out = str(run / "seed-300001-300001.json")
+            self.assertEqual(pull[-2:], ["fast:" + out, out])
+
     def test_kicker_uses_exact_snapshot_sibling(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
