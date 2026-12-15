@@ -28,6 +28,7 @@ import pytz
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fbs_game_winner_baseline as base  # noqa: E402
+import paced_http  # noqa: E402
 import fbs_model_service as service  # noqa: E402
 import fbs_model_store as store  # noqa: E402
 import fbs_lifecycle as life  # noqa: E402
@@ -41,8 +42,15 @@ RESEARCH = {
     ("walk-forward 2023-2025", "g2h"): 0.19459583502356598,
 }
 PARITY_LEDGER = os.environ.get("FBS_PARITY_LEDGER", "/root/fbs-data/parity/wf_research.csv")
-ESPN_SCOREBOARD = ("https://site.api.espn.com/apis/site/v2/sports/football/"
+# site.api.espn.com has refused every request from this box since 2026-12-02 18:05 UTC while site.web.api serves
+# the same path; the scoreboard ingest already reads it there.
+ESPN_SCOREBOARD = ("https://site.web.api.espn.com/apis/site/v2/sports/football/"
                    "college-football/scoreboard?groups=80&limit=400&dates=%s")
+# Its own paced client, not espn_client's: that one serves a stale copy on a refusal, which is right for a page and
+# wrong for a slate. No disk cache, so every run reads the board as published now (a date read twice in one run is
+# reused for 60s); a refusal raises.
+_ESPN_FETCH = paced_http.Fetcher(min_interval=1.0, retry_waits=(5.0, 20.0), headers={"User-Agent": "Mozilla/5.0"},
+                                 timeout=20, cache_dir="", on_exhausted="sleep")
 MODEL_ORDER = ("g2", "c2", "g2h")
 CERTIFICATE_NAME = "fbs-parity-certificate.json"
 LIVE_DB = os.environ.get("FBS_LIVE_DB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "picks.dev.db"))
@@ -215,10 +223,8 @@ class GradeSourceUnavailable(service.FBSModelError):
 
 def read_scoreboard(date: str) -> dict:
     """One scoreboard date. An unreadable or malformed board raises; it is never an empty day."""
-    import urllib.request
     try:
-        with urllib.request.urlopen(ESPN_SCOREBOARD % date, timeout=20) as response:
-            payload = json.load(response)
+        payload = _ESPN_FETCH.json(ESPN_SCOREBOARD % date, ttl=60)
     except Exception as exc:
         raise SlateUnavailable("ESPN scoreboard %s unreadable (%s)" % (date, exc))
     if not isinstance(payload, dict) or not isinstance(payload.get("events"), list):
