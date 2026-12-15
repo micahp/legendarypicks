@@ -1066,7 +1066,39 @@ def simulate(args):
     run_args.append("--with-player-lines" if args.with_player_lines else "--no-player-lines")
     if args.records_out:
         run_args += ["--records-out", str(args.records_out.resolve())]
+    run_args += _pack_game_input_args(args, snapshot)
     return simulate_portable_pack.main(run_args)
+
+
+# Prepared source-input artifacts a game-independent pack reads per game, by runtime option.
+PACK_GAME_INPUT_ARTIFACTS = {
+    "--participation-snap-counts": "--participation-snap-counts",
+    "--playcall-fg-kicker": "--playcall-fg-kicker",
+    "--season-score-file": "--season-score-file",
+}
+
+
+def _pack_game_input_args(args, snapshot):
+    """Forward this game's prepared inputs and the season export to a game-independent pack."""
+    result = []
+    if getattr(args, "inputs", None):
+        data = json.loads(args.inputs.read_text())
+        if data.get("schema") != "lp-slc-source-inputs-1":
+            raise ValueError("SOURCE_INPUT_SCHEMA_MISMATCH")
+        if data["model"] != args.model or data["game_id"] != args.game:
+            raise ValueError("PACK_GAME_INPUTS_IDENTITY_MISMATCH")
+        if data["snapshot"]["sha256"] != _file_sha256(snapshot):
+            raise ValueError("PACK_GAME_INPUTS_SNAPSHOT_MISMATCH")
+        for flag, option in PACK_GAME_INPUT_ARTIFACTS.items():
+            artifact = data["artifacts"].get(flag)
+            if artifact is not None:
+                result += [option, artifact["path"], option + "-sha256", artifact["sha256"]]
+    if getattr(args, "season_data", None):
+        manifest = json.loads(Path(str(args.season_data) + ".json").read_text())
+        if manifest.get("schema") != "lp-slc-season-data-1" or manifest["season"] != _snapshot_season(snapshot):
+            raise ValueError("SEASON_DATA_MISMATCH")
+        result += ["--season-data", str(args.season_data.resolve()), "--season-data-sha256", manifest["sha256"]]
+    return result
 
 
 @contextmanager
@@ -1222,6 +1254,10 @@ def main(argv=None):
     sim_cmd.add_argument("--no-player-lines", dest="with_player_lines", action="store_false")
     sim_cmd.add_argument("--records-out", type=Path,
                          help="write full per-seed records for exact legacy parity comparison")
+    sim_cmd.add_argument("--inputs", type=Path,
+                         help="prepared source inputs for this game; a game-independent pack reads its game inputs from them")
+    sim_cmd.add_argument("--season-data", type=Path,
+                         help="current-season export (export_season_data.py) for a game-independent pack")
     sim_cmd.set_defaults(func=simulate)
     auto_cmd = commands.add_parser("autonomous", help="run a pinned autonomous model from source")
     auto_cmd.add_argument("--model", choices=tuple(AUTONOMOUS_MODELS), default="v1-complete")
