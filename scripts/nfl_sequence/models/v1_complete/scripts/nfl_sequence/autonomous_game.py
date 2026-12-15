@@ -6,6 +6,7 @@ looked up in historical play outcomes.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import math
 import random
@@ -165,52 +166,8 @@ def _sigmoid(value):
     return 1 / (1 + math.exp(-_clamp(value, -30, 30)))
 
 
-def _executed_rpo_branch(call, result):
-    """Validate the live mesh evidence, not merely the executor's family label.
-
-    The original assigned pass call remains unchanged for replay. Only an
-    observed QB-to-RB give can become a designed rushing attempt. Unresolved
-    mesh plays fail closed until their own ruling is implemented.
-    """
-    outcome = result.get('result') or {}
-    events = result.get('events') or []
-    offense = call.get('offense') or {}
-    assignment = ((call.get('assignments') or {}).get('offense') or {}).get('QB') or {}
-    rpo = assignment.get('rpo_read')
-    actual = outcome.get('actual_family')
-    reads = [(i, e) for i, e in enumerate(events) if e.get('type') == 'rpo_read']
-    gives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'handoff'
-             and e.get('kind') == 'rpo_give']
-    if rpo is None and actual is None and not reads and not gives:
-        return None
-    if (not isinstance(rpo, dict) or call.get('research_playbook_version') != 'playbook-lab-v1'
-            or (offense.get('call') or {}).get('family') != 'pass'
-            or actual not in ('run', 'pass')):
-        raise ValueError('gridiron_rpo_contract_mismatch')
-    qb, rb = (offense.get('lineup') or {}).get('QB'), (offense.get('lineup') or {}).get('RB')
-    defender = ((call.get('defense') or {}).get('lineup') or {}).get(rpo.get('defender_slot'))
-    receives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'snap_receive']
-    if (not qb or not rb or qb == rb or not defender or len(receives) != 1
-            or receives[0][1].get('quarterback_id') != qb or len(reads) != 1):
-        raise ValueError('gridiron_rpo_mesh_evidence_missing')
-    i, read = reads[0]
-    if (i <= receives[0][0] or read.get('player_id') != qb or read.get('defender_id') != defender
-            or read.get('choice') != ('give' if actual == 'run' else 'pass')):
-        raise ValueError('gridiron_rpo_read_mismatch')
-    passing_events = [(j, e) for j, e in enumerate(events)
-                      if e.get('type') in ('throw', 'catch', 'interception', 'pass_interference')]
-    if actual == 'run':
-        original_actor = ((outcome.get('fumble') or {}).get('fumbler_id')
-                          or (outcome.get('loose_ball_ruling') or {}).get('fumbler_id')
-                          or outcome.get('carrier_id'))
-        if (len(gives) != 1 or gives[0][0] <= i or gives[0][1].get('from') != qb
-                or gives[0][1].get('to') != rb or original_actor != rb or passing_events
-                or (result.get('participants') or {}).get('sackers')
-                or outcome.get('event') in ('incomplete', 'sack', 'touchback')):
-            raise ValueError('gridiron_rpo_give_evidence_mismatch')
-    elif gives or any(j <= i for j, _ in passing_events):
-        raise ValueError('gridiron_rpo_pass_evidence_mismatch')
-    return actual
+# Use the same live-evidence validation at transport and game mapping boundaries.
+_executed_rpo_branch = gridiron_bridge.executed_rpo_branch
 
 
 def classify_live_scrimmage_result(call, result):
@@ -399,13 +356,65 @@ def require_snapshot_for_launch(snapshot, *, allow_unverified_snapshot=False):
     checks, resolved = roster_preflight.check(snapshot)
     checks.append(roster_preflight.exclusions_applied(snapshot, resolved))
     frozen = snapshot.get('roster_resolution')
-    if not isinstance(frozen, dict) or frozen.get('content_hash') != resolved['content_hash']:
+    if (not isinstance(frozen, dict)
+            or (frozen.get('content_hash') != resolved['content_hash']
+                and not _same_resolution_after_inactive_annotation_migration(frozen, resolved))):
         raise ValueError('AUTONOMOUS_SNAPSHOT_ROSTER_RESOLUTION_MISSING_OR_MISMATCH')
     failed = roster_preflight.failed(checks)
     if failed:
         raise ValueError('AUTONOMOUS_ROSTER_PREFLIGHT_FAILED: ' + '; '.join(
             f'{name}: {detail}' for name, _, detail in failed))
     return resolved
+
+
+def _same_resolution_after_inactive_annotation_migration(frozen, resolved):
+    """Allow the known legacy annotation change while preserving the frozen roster pin.
+
+    LP's current resolver quarantines game-unbound INACTIVE news. Older frozen
+    Week 13 snapshots included ``previous_game_out_no_current_report`` as an
+    informational player flag. Accept that versioned metadata difference only
+    when the frozen resolution is self-hashed and every player field, role,
+    assignment, and eligibility bit otherwise matches current resolution.
+    """
+    if not isinstance(frozen, dict) or not isinstance(resolved, dict):
+        return False
+    hash_basis = {key: (value.get('content_hash') if isinstance(value, dict) else value)
+                  for key, value in frozen.items() if key != 'content_hash'}
+    if frozen.get('content_hash') != roster_preflight._digest(hash_basis):
+        return False
+    frozen_body = {key: value for key, value in frozen.items() if key != 'content_hash'}
+    if set(frozen_body) != {key for key in resolved if key != 'content_hash'}:
+        return False
+    legacy = copy.deepcopy(frozen_body)
+    changed = 0
+    for side in ('home', 'away'):
+        old_side = legacy.get(side)
+        new_side = resolved.get(side)
+        if not isinstance(old_side, dict) or not isinstance(new_side, dict):
+            return False
+        old_players = old_side.get('players')
+        new_players = new_side.get('players')
+        if not isinstance(old_players, list) or not isinstance(new_players, list) or len(old_players) != len(new_players):
+            return False
+        side_changed = 0
+        for old_player, new_player in zip(old_players, new_players):
+            if (old_player.get('flags') == ['previous_game_out_no_current_report']
+                    and new_player.get('flags') == []):
+                old_player['flags'] = []
+                changed += 1
+                side_changed += 1
+        if old_side.get('roles') != new_side.get('roles'):
+            return False
+        if side_changed:
+            # These are digests of the side's source and resolved rows; the
+            # explicitly allowlisted marker participates in both digests.
+            # All rows and roles were compared above, so only their expected
+            # digest values may follow the marker normalization.
+            for key in ('content_hash', 'input_fingerprint'):
+                if not isinstance(old_side.get(key), str) or not isinstance(new_side.get(key), str):
+                    return False
+                old_side[key] = new_side[key]
+    return changed > 0 and legacy == {key: value for key, value in resolved.items() if key != 'content_hash'}
 
 
 class AutonomousGameExecution:
@@ -415,7 +424,8 @@ class AutonomousGameExecution:
                  playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                  coaching_profiles=None, participation_snap_counts=None, participation_entry_current=True,
                  allow_unverified_snapshot=False, exact_legal_placement=False,
-                 research_play_policy=False):
+                 research_play_policy=False, unified_engine_commit=None):
+        self.unified_engine_commit = unified_engine_commit
         self.exact_legal_placement = bool(exact_legal_placement)
         self.research_play_policy = bool(research_play_policy)
         if self.research_play_policy and not self.exact_legal_placement:
@@ -446,7 +456,8 @@ class AutonomousGameExecution:
         self._play_prior_cache = {}
         self.preflight_report = self.preflight_inputs()
         self.session = gridiron_bridge.GridironSession(self.engine_root, player_evaluation_mode='shared_snapshot',
-            exact_legal_placement=self.exact_legal_placement)
+            exact_legal_placement=self.exact_legal_placement, unified=unified_engine_commit is not None,
+            unified_engine_commit=unified_engine_commit)
         try:
             # Exercise the actual server protocol without simulating or consuming a seed.
             self.session.request('example_run_assignments', direction='right')
@@ -487,8 +498,9 @@ class AutonomousGameExecution:
         This tests executable role coverage, not just the generic snapshot schema.
         No play is executed and no participation state is committed.
         """
-        engine_commit = gridiron_bridge._check_engine(self.engine_root,
-            exact_legal_placement=getattr(self, 'exact_legal_placement', False))
+        engine_commit = (gridiron_bridge._check_unified_engine(self.engine_root,self.unified_engine_commit)
+            if self.unified_engine_commit else gridiron_bridge._check_engine(self.engine_root,
+                exact_legal_placement=getattr(self, 'exact_legal_placement', False)))
         rating_path = self._rating_profile_path()
         if not Path(rating_path).is_file():
             raise ValueError('AUTONOMOUS_RATINGS_FILE_MISSING: ' + rating_path)
@@ -2094,7 +2106,8 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
                          playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                          coaching_profiles=None, participation_snap_counts=None,
                          participation_entry_current=True, allow_unverified_snapshot=False,
-                         exact_legal_placement=False, research_play_policy=False, **game_kwargs):
+                         exact_legal_placement=False, research_play_policy=False,
+                         unified_engine_commit=None, **game_kwargs):
     """Run one complete SLC game whose snaps are generated by Gridiron agents."""
     source = AutonomousGameExecution(
         seed=seed, snapshot_path=snapshot_path, participation_path=participation_path,
@@ -2103,7 +2116,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
         coaching_profiles=coaching_profiles, participation_snap_counts=participation_snap_counts,
         participation_entry_current=participation_entry_current,
         allow_unverified_snapshot=allow_unverified_snapshot, exact_legal_placement=exact_legal_placement,
-        research_play_policy=research_play_policy)
+        research_play_policy=research_play_policy,unified_engine_commit=unified_engine_commit)
     try:
         original_event_source = source.event_source
         def event_source(state, context):
