@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -290,6 +291,17 @@ def _check_engine(root, *, exact_legal_placement=False):
                                 '--untracked-files=all', '--', 'engine'], text=True).strip():
         raise ValueError('gridiron_engine_modified')
     return commit
+
+
+def _check_unified_engine(root, expected_commit):
+    if not isinstance(expected_commit, str) or not re.fullmatch(r'[0-9a-f]{40}', expected_commit):
+        raise ValueError('gridiron_unified_requires_explicit_exact_engine_commit')
+    actual = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
+    if actual != expected_commit:
+        raise ValueError('gridiron_engine_commit_mismatch:' + actual)
+    if subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain', '--untracked-files=all', '--', 'engine'], text=True).strip():
+        raise ValueError('gridiron_engine_modified')
+    return actual
 
 
 def _check_ceg_contract_v3():
@@ -677,11 +689,20 @@ def _execution_failure_message(prefix, call, result, operation):
 class GridironSession:
     """One persistent, sequential engine process for many independent plays."""
 
-    def __init__(self, engine_root, player_evaluation_mode=None, *, exact_legal_placement=False):
+    def __init__(self, engine_root, player_evaluation_mode=None, *, exact_legal_placement=False,
+                 unified=False, unified_engine_commit=None):
         if player_evaluation_mode not in (None, 'legacy_sequential', 'shared_snapshot'):
             raise ValueError('gridiron_player_evaluation_mode_unsupported')
         self.player_evaluation_mode = player_evaluation_mode
-        self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement)
+        self.unified = unified
+        if unified:
+            if not exact_legal_placement:
+                raise ValueError('gridiron_unified_requires_exact_placement')
+            self.commit = _check_unified_engine(engine_root, unified_engine_commit)
+        else:
+            if unified_engine_commit is not None:
+                raise ValueError('gridiron_unified_commit_without_unified')
+            self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement)
         self.proc = subprocess.Popen(['node', str(Path(engine_root) / 'engine/autonomous/slc-server.js')],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.next_id = 0
@@ -710,7 +731,9 @@ class GridironSession:
         # Engine revision checks and _validate_result still fail closed.
         if call.get('offense', {}).get('call', {}).get('family') == 'run' and 'assignments' not in call:
             direction = call['offense']['call']['direction']
-            call['assignments'] = self.request('example_run_assignments', direction=direction)['value']
+            coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(call.get('defense',{}).get('call',{}).get('coverage')) if self.unified else None
+            call['assignments'] = self.request('example_run_assignments', direction=direction,
+                **({'coverage':coverage} if coverage else {}))['value']
         elif call.get('offense', {}).get('call', {}).get('concept') == 'assigned' and 'assignments' not in call:
             coverage = call.get('defense', {}).get('call', {}).get('coverage')
             assignment_coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(coverage)
@@ -723,9 +746,14 @@ class GridironSession:
         mode = getattr(self, 'player_evaluation_mode', None)
         if mode is not None:
             call['player_evaluation_mode'] = mode
+        if self.unified and call.get('research_playbook_version') is None:
+            call['research_playbook_version'] = 'playbook-lab-v1'
         start = time.monotonic()
-        response = self.request('play', call=call)
+        unified = getattr(self, 'unified', False)
+        response = self.request('play', call=call, **({'executor': 'unified'} if unified else {}))
         result = _validate_result(call, response['value'])
+        if unified and result.get('diagnostics', {}).get('scrimmage_kernel') != 'unified-local-possession-v1':
+            raise ValueError('gridiron_unified_kernel_required')
         if mode is not None and result.get('diagnostics', {}).get('player_evaluation_mode') != mode:
             raise ValueError('gridiron_player_evaluation_mode_mismatch')
         return result, {'engine_commit': self.commit,
