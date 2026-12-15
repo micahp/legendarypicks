@@ -65,6 +65,7 @@ def prepare(args):
         allow_unverified_snapshot=getattr(args, 'allow_unverified_snapshot', False),
         exact_legal_placement=getattr(args,'exact_legal_placement',False),
         research_play_policy=getattr(args,'research_play_policy',False),
+        expanded_pass_policy=getattr(args,'expanded_pass_policy',False),
         unified_engine_commit=getattr(args,'unified_engine_commit',None),
     )
     args.score_reference = score_quality.load_context(args.db, snapshot)
@@ -152,6 +153,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
             'ratings_profile_sha256': _sha(execution_args['ratings_path']),
             'legal_placement_mode': 'exact' if execution_args.get('exact_legal_placement') else 'legacy_integer',
             'research_play_policy': execution_args.get('research_play_policy', False),
+            'expanded_pass_policy': execution_args.get('expanded_pass_policy', False),
             'gridiron_engine_commit': (
                 gridiron_bridge._check_unified_engine(str(args.engine_root),execution_args['unified_engine_commit'])
                 if execution_args.get('unified_engine_commit') else
@@ -313,12 +315,17 @@ def main(argv=None):
     parser.add_argument('--research-play-policy', action='store_true',
                         help='opt into experimental pass breadth, fourth-down and try-selection policies; '
                              'otherwise preserve ordinary coaching decisions with exact legal placement')
+    parser.add_argument('--expanded-pass-policy', action='store_true',
+                        help='select among the existing authored pass concepts; requires exact unified execution')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
     if args.research_play_policy and not args.exact_legal_placement:
         parser.error('--research-play-policy requires exact legal placement')
     if args.unified_engine_commit and (not args.exact_legal_placement or args.research_play_policy):
         parser.error('--unified-engine-commit requires exact placement and restricted play policy')
+    if args.expanded_pass_policy and (not args.exact_legal_placement or
+            not args.unified_engine_commit or args.research_play_policy):
+        parser.error('--expanded-pass-policy requires exact unified execution and excludes the broader research policy')
     if args.games < 1 or args.seed < 0 or (args.preflight_only and args.games != 1):
         parser.error('positive games, nonnegative seed; --preflight-only is not a batch')
     result = run(args)
