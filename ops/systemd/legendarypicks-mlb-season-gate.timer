@@ -1,5 +1,5 @@
 [Unit]
-Description=Check the MLB schedule each day so the capture runs only in season
+Description=Check the MLB season window each day so the capture runs only in season
 
 [Timer]
 OnCalendar=*-*-* 05:40:00 America/Chicago
