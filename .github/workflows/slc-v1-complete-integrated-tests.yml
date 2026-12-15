@@ -1,0 +1,34 @@
+name: SLC integrated v1-complete model
+on:
+  push:
+    paths:
+      - 'scripts/nfl_sequence/models/v1_complete/**'
+      - 'scripts/nfl_sequence/slc_model_registry.py'
+      - 'scripts/nfl_sequence/test_integrated_autonomous_source.py'
+      - '.github/workflows/slc-v1-complete-integrated-tests.yml'
+  pull_request:
+    paths:
+      - 'scripts/nfl_sequence/models/v1_complete/**'
+      - 'scripts/nfl_sequence/slc_model_registry.py'
+      - 'scripts/nfl_sequence/test_integrated_autonomous_source.py'
+      - '.github/workflows/slc-v1-complete-integrated-tests.yml'
+permissions:
+  contents: read
+jobs:
+  integrated-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+      - name: Install scientific runtime
+        run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
+      - name: Model contracts, rosters, possession and goal-line rulings
+        working-directory: scripts/nfl_sequence/models/v1_complete
+        env:
+          PYTHONPATH: .:scripts/nfl_sequence
+        run: python -m pytest -q scripts/nfl_sequence
+      - name: Integrated source selection
+        working-directory: scripts/nfl_sequence
+        run: python -m pytest -q test_integrated_autonomous_source.py
