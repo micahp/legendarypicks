@@ -20,6 +20,10 @@ from datetime import datetime, timedelta
 
 import roster_resolution
 
+# Commits whose source ledger does not record participation_field.entry_current. HE is still on: their
+# --participation-entry-current-season defaults on and the registry passes it, which the gate then requires.
+HE_UNREPORTED_COMMITS = {"fa8c2ff9d531941616142ae6072119961500d381"}  # v2-frozen-tnf
+
 MAX_DEPTH_AGE = timedelta(hours=24)
 # Roles every team must fill. One group per role family, so one player never fills two slots of the same family.
 ROLES = [
@@ -383,7 +387,9 @@ def source_postflight(snapshot_path, report_path, model, start, count):
         with report_path.with_suffix(".seeds.jsonl").open() as ledger:
             header = json.loads(next(ledger))["header"]
         field = (header.get("research_integration") or {}).get("participation_field") or {}
-        if field.get("entry_current") is not True:
+        unreported = ("entry_current" not in field and spec["code_commit"] in HE_UNREPORTED_COMMITS
+                      and "--participation-entry-current-season" in spec.get("build_args", []))
+        if field.get("entry_current") is not True and not unreported:
             raise ValueError("SOURCE_HE_NOT_ENABLED")
     checks, resolved = check(snap, validated_priced_qbs(snap))
     checks.append(exclusions_applied(snap, resolved))
