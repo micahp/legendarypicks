@@ -63,12 +63,6 @@ def truthy(value):
 
 
 def season_schedule_path(data_dir, season):
-    if season == 2026:
-        snapshot = os.path.join(
-            data_dir, "cfb_schedules_2026_snapshot_20261017.parquet"
-        )
-        if os.path.exists(snapshot):
-            return snapshot
     return os.path.join(data_dir, "cfb_schedules_%d.parquet" % season)
 
 
