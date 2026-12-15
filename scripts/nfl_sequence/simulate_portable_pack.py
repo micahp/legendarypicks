@@ -630,11 +630,15 @@ def _run(args, engine_dir):
     # The source loader blends the season after every table and the streaks are bound.
     _apply_game_overlays(reference, snapshot, overlays, args.game_inputs, "season", applied_overlays)
     if slc_engine is not None and slc_engine.is_slc(reference):
-        # The legacy loader builds this manifest after binding the matchup to
-        # the play-call sampler. A pack carries the build game's manifest, so
-        # refresh its matchup-specific metadata before resealing the snapshot.
+        # The source loader records this manifest once, in e2_reference.load right after it binds the matchup,
+        # before the SLC layers attach; the fingerprint then hashes that early manifest. Of it, only the matchup
+        # differs between games (side_teams), so keep the packed manifest and rebind that field. A full describe()
+        # here would add the later layers' blocks, change the fingerprint and, through the reseal, the v1 seeds.
         describe_sampler = getattr(reference.contextual_sampler, "describe", None)
-        if callable(describe_sampler):
+        packed_manifest = getattr(reference, "contextual_pool_manifest", None)
+        if isinstance(packed_manifest, dict) and "side_teams" in packed_manifest and callable(describe_sampler):
+            reference.contextual_pool_manifest = dict(packed_manifest, side_teams=describe_sampler()["side_teams"])
+        elif callable(describe_sampler):
             reference.contextual_pool_manifest = describe_sampler()
     # Legacy loading fingerprints the fully resolved reference after attaching
     # matchup context, then binds that fingerprint into the frozen snapshot.
