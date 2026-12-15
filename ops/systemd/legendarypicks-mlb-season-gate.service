@@ -1,0 +1,8 @@
+[Unit]
+Description=Start or stop the Bovada MLB capture timer from the MLB schedule
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lp-mlb-season-gate

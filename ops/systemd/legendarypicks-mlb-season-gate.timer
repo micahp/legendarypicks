@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the MLB schedule each day so the capture runs only in season
+
+[Timer]
+OnCalendar=*-*-* 05:40:00 America/Chicago
+Persistent=true
+Unit=legendarypicks-mlb-season-gate.service
+
+[Install]
+WantedBy=timers.target
