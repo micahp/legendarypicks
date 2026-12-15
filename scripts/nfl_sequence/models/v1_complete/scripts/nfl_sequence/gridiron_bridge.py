@@ -610,18 +610,33 @@ def _validate_backward_pass_result(call, result):
     if (recovery is None) == (boundary is None):
         raise ValueError('gridiron_backward_pass_must_resolve_once')
     if recovery is not None:
-        if not isinstance(recovery, dict) or recovery.get('player_id') != payload.get('carrier_id'):
+        if not isinstance(recovery, dict):
             raise ValueError('gridiron_backward_pass_recovery_actor_invalid')
         row = next((event for event in events if event.get('type') in
                     ('pitch_acquisition', 'backward_pass_recovery')
                     and (event.get('player_id') or event.get('recoverer_id')) == recovery['player_id']), None)
         if row is None:
             raise ValueError('gridiron_backward_pass_recovery_event_missing')
-        expected_team = call['offense']['team'] if recovery.get('team') == 'O' else call['defense']['team']
+        recovery_team = recovery.get('team')
+        if recovery_team not in ('O', 'D'):
+            raise ValueError('gridiron_backward_pass_recovery_team_invalid')
+        final_carrier = payload.get('carrier_id')
+        final_team = recovery_team
+        if final_carrier != recovery.get('player_id'):
+            # A later fumble may change the carrier and possession after the
+            # pitch itself was legally acquired. Validate that second event
+            # against the final carrier instead of conflating the two actors.
+            fumble = payload.get('fumble') or {}
+            if (fumble.get('fumbler_id') != recovery.get('player_id')
+                    or fumble.get('recoverer_id') != final_carrier
+                    or fumble.get('recovery_side') not in ('O', 'D')):
+                raise ValueError('gridiron_backward_pass_recovery_actor_invalid')
+            final_team = fumble['recovery_side']
+            if payload.get('turnover') is not (final_team != recovery_team):
+                raise ValueError('gridiron_backward_pass_followup_fumble_turnover_mismatch')
+        expected_team = call['offense']['team'] if final_team == 'O' else call['defense']['team']
         if result['result'].get('possession_team') != expected_team:
             raise ValueError('gridiron_backward_pass_possession_mismatch')
-        if recovery.get('team') not in ('O', 'D'):
-            raise ValueError('gridiron_backward_pass_recovery_team_invalid')
     else:
         rows = [event for event in events if event.get('type') == 'backward_pass_boundary_ruling']
         if len(rows) != 1 or rows[0].get('reason') != boundary.get('reason'):
