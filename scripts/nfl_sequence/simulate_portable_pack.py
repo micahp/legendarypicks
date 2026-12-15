@@ -865,6 +865,8 @@ def _run(args, engine_dir):
         # The fingerprint after this game's overlays; the source batch records the same value as observed_reference.
         "runtime_reference_sha256": (getattr(reference, "model_inputs", None) or {}).get("sha256"),
         "runtime_reference": getattr(reference, "model_inputs", None),
+        # The source batch reports this as contextual_pool_manifest; it is part of the fingerprint.
+        "runtime_contextual_pool_manifest": getattr(reference, "contextual_pool_manifest", None),
         "game_inputs": {name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
                         for name, path in args.game_inputs.items()},
         "forecast_eligible": bool(snapshot_verified and not research and not research_penalties and not revised_scores),
