@@ -2,7 +2,8 @@
 Description=Check the NBA research lock window every minute
 
 [Timer]
-OnCalendar=*-*-* *:*:00
+# T-90 locks for the 2026-27 schedules fall between 08:00 and 21:30 Central.
+OnCalendar=*-*-* 07..23:*:00 America/Chicago
 Unit=legendarypicks-nba-model-lock.service
 
 [Install]
