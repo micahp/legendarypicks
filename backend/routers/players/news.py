@@ -60,7 +60,7 @@ def player_news(player_id: int,
     # current player stories. Its search API is the player page's durable news
     # surface, including the ESPN athlete result and matching articles.
     search_name = re.sub(r"\s+(?:Jr\.?|Sr\.?|II|III|IV|V)$", "", p["name"], flags=re.I)
-    url = "https://site.api.espn.com/apis/search/v2?" + urllib.parse.urlencode(
+    url = "https://site.web.api.espn.com/apis/search/v2?" + urllib.parse.urlencode(
         {"query": search_name, "limit": max(limit, 20)}
     )
     try:
