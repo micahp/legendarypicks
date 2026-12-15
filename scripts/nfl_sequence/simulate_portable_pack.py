@@ -880,6 +880,9 @@ def _run(args, engine_dir):
         "runtime_reference_sha256": (getattr(reference, "model_inputs", None) or {}).get("sha256"),
         "runtime_reference": getattr(reference, "model_inputs", None),
         "runtime_configuration_hash": (runtime_profile or {}).get("configuration_hash"),
+        # Per-game state the fingerprint does not cover; the source batch reports both under playcall_layer.
+        "runtime_season_blend": getattr(getattr(reference, "contextual_sampler", None), "season_blend_manifest", None),
+        "runtime_current_streak": getattr(getattr(reference, "contextual_sampler", None), "current_streak", None),
         # The source batch reports this as contextual_pool_manifest; it is part of the fingerprint.
         "runtime_contextual_pool_manifest": getattr(reference, "contextual_pool_manifest", None),
         "game_inputs": {name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
