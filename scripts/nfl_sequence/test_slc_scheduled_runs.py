@@ -36,7 +36,7 @@ class ScheduledRuns(unittest.TestCase):
                 con.execute("CREATE TABLE plays (x)")
             out = root / "out"
             args = SimpleNamespace(out=out, db=db, models=["v1-reconciled", "v1.5-reconciled"],
-                                   seeds=100, seed_start=300001, workers=1)
+                                   seeds=100, seed_start=300001, workers=1, engine="source", packs=out / "packs")
             snap = {"schedule": {"game_id": "g", "gameday": "2026-12-14"}, "snapshot_sha256": "sealed-g"}
             calls = []
             def execute(cmd, env, log):
@@ -55,6 +55,81 @@ class ScheduledRuns(unittest.TestCase):
             self.assertEqual(len(calls), 4)
             self.assertEqual(calls[-1][calls[-1].index("--model")+1], "v1-reconciled")
             self.assertTrue(all("pack" not in cmd and "compile_portable_pack.py" not in cmd for cmd in calls))
+
+    def test_pack_engine_builds_once_runs_smoke_then_chunks_and_evaluates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshot = root / "g.json"
+            snapshot.write_text("{}")
+            db = root / "live.sqlite"
+            with sqlite3.connect(db) as con:
+                con.execute("CREATE TABLE plays (x)")
+            out = root / "out"
+            args = SimpleNamespace(out=out, db=db, models=["v1-reconciled"], seeds=30, seed_start=300001, workers=1,
+                                   engine="pack", packs=out / "packs")
+            snap = {"schedule": {"game_id": "g", "gameday": "2026-12-14", "season": 2026},
+                    "snapshot_sha256": "sealed-g"}
+            calls = []
+
+            def execute(cmd, env, log):
+                calls.append(cmd)
+                if "prepare" in cmd:
+                    target = Path(cmd[cmd.index("--out") + 1])
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text("{}")
+                elif "build" in cmd:
+                    registry = Path(cmd[cmd.index("--out-dir") + 1]) / "registry.json"
+                    registry.write_text(json.dumps({"packages": [{"model_id": "v1-reconciled",
+                                                                  "training_season": 2026}]}))
+                elif "simulate" in cmd:
+                    self.assertIn("--export-boxscores", cmd)
+                    self.assertEqual(cmd[cmd.index("--season-data") + 1],
+                                     str(out / "frozen-db" / "2026-12-14" / "season-2026.sqlite"))
+                    count = int(cmd[cmd.index("--seeds") + 1])
+                    Path(cmd[cmd.index("--out") + 1]).write_text(json.dumps(
+                        {"run_status": "complete", "run_class": "cutoff_filtered_reconstruction",
+                         "summary": {"valid_full_games": count, "outcomes": []}}))
+                return 0
+
+            def export(source, season, path):
+                path.write_text("season rows")
+            with patch("export_season_data.export", side_effect=export), \
+                    patch("evaluate_runs.main", return_value=0):
+                status = scheduler.process_game(args, snapshot, snap, execute_cmd=execute)
+                self.assertEqual(status["models"]["v1-reconciled"]["status"], "completed")
+                self.assertEqual(scheduler.evaluate_game(out / "g" / scheduler.sha256(snapshot), status, snap)["status"],
+                                 "complete")
+            simulated = [(int(c[c.index("--seed-start") + 1]), int(c[c.index("--seeds") + 1]))
+                         for c in calls if "simulate" in c]
+            self.assertEqual(simulated, [(300001, 1), (300002, 25), (300027, 4)])
+            self.assertEqual(sum("build" in c for c in calls), 1)
+            self.assertFalse(any("run" == c[2] for c in calls))
+            family = json.loads((out / "g" / scheduler.sha256(snapshot) / "family-manifest.json").read_text())
+            self.assertEqual([r["games"] for r in family["results"]], [1, 25, 4])
+
+    def test_pack_batch_stops_at_the_first_chunk_that_is_not_fully_valid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("inputs.json", "season.sqlite", "g.json"):
+                (root / name).write_text("{}")
+            args = SimpleNamespace(seeds=30, seed_start=300001, packs=root / "packs")
+            snap = {"schedule": {"game_id": "g"}, "snapshot_sha256": "sealed-g"}
+            calls = []
+
+            def execute(cmd, env, log):
+                calls.append(cmd)
+                Path(cmd[cmd.index("--out") + 1]).write_text(json.dumps(
+                    {"run_status": "incomplete", "summary": {"valid_full_games": 0}}))
+                return 0
+            run = root / "results" / "v1-reconciled"
+            rc = scheduler.run_pack(args, "v1-reconciled", root / "g.json", snap, root / "inputs.json",
+                                    root / "season.sqlite", run, {}, execute, root / "run.log")
+            self.assertEqual(rc, 1)
+            self.assertEqual(len(calls), 1)
+            manifest = json.loads((run / "manifest.v1-reconciled.json").read_text())
+            self.assertEqual(manifest["status"], "failed")
+            self.assertFalse(scheduler.pack_run_completed(run / "manifest.v1-reconciled.json", root / "inputs.json",
+                                                          "v1-reconciled", snap, args))
 
     def test_kicker_uses_exact_snapshot_sibling(self):
         with tempfile.TemporaryDirectory() as tmp:

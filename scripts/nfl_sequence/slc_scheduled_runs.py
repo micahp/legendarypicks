@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Consume cutoff READY markers; prepare inputs separately and run installed sources.
+"""Consume cutoff READY markers; prepare inputs separately and run each model.
+
+The default engine runs one game-independent pack per model and season, which reads no database: the data host
+exports the current season once per slate day and prepares each game's input files. --engine source runs the
+installed model commit against the frozen database instead.
 
 One host-local invocation, protected by flock. A timer can invoke it repeatedly.
 No service activation, production writes, replacement seeds or forecast promotion.
@@ -160,7 +164,7 @@ def admit_game(args, snapshot, snap):
     folder = args.out / game / sha256(snapshot)
     folder.mkdir(parents=True, exist_ok=True)
     status_path = folder / "status.json"
-    plan = {"execution": "source-v1", "snapshot": str(snapshot), "snapshot_sha256": sha256(snapshot),
+    plan = {"execution": "source-v1" if args.engine == "source" else "pack-v1", "snapshot": str(snapshot), "snapshot_sha256": sha256(snapshot),
             "models": {m: MODELS[m]["code_commit"] for m in args.models},
             "seeds": args.seeds, "seed_start": args.seed_start, "workers": args.workers}
     if status_path.is_file():
@@ -208,6 +212,106 @@ def source_run_completed(path, inputs, model, snap, args):
         return False
 
 
+PACK_CHUNK = 25
+
+
+def pack_jobs(args):
+    """The first seed is the smoke; the rest run in chunks of at most PACK_CHUNK, as the source batch does."""
+    plan = [(args.seed_start, 1)]
+    end = args.seed_start + args.seeds
+    plan += [(start, min(PACK_CHUNK, end - start)) for start in range(args.seed_start + 1, end, PACK_CHUNK)]
+    return plan
+
+
+def pack_run_completed(path, inputs, model, snap, args):
+    """Only accept an exact complete pack batch: every planned chunk present, hashed and fully valid."""
+    try:
+        manifest = json.loads(path.read_text())
+        if (manifest.get("schema") != "lp-slc-pack-batch-1" or manifest.get("status") != "completed"
+                or manifest.get("model") != model or manifest.get("game_id") != snap["schedule"]["game_id"]
+                or manifest.get("snapshot_sha256") != snap["snapshot_sha256"]
+                or manifest.get("inputs_sha256") != sha256(inputs)
+                or [(c["seed_start"], c["games"]) for c in manifest["chunks"]] != pack_jobs(args)):
+            return False
+        for chunk in manifest["chunks"]:
+            report = Path(chunk["out"])
+            if (report.parent.resolve() != path.parent.resolve() or chunk.get("accepted") is not True
+                    or chunk.get("report_sha256") != sha256(report)):
+                return False
+        return True
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        return False
+
+
+def season_data(shared, db, season):
+    """One current-season export per slate day, next to that day's frozen database."""
+    import export_season_data
+    path = shared / f"season-{int(season)}.sqlite"
+    with (shared / ".freeze.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not path.is_file():
+            export_season_data.export(db, season, path)
+    return path
+
+
+def ensure_pack(args, model, snapshot, snap, env, execute_cmd, log):
+    """Build the model's pack for this season once; every later game of the season reuses it."""
+    packs = args.packs
+    packs.mkdir(parents=True, exist_ok=True)
+    season = int(snap["schedule"]["season"])
+
+    def registered():
+        index = packs / "registry.json"
+        if not index.is_file():
+            return False
+        return any(e["model_id"] == model and int(e["training_season"]) == season
+                   for e in json.loads(index.read_text())["packages"])
+    with (packs / ".build.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if registered():
+            return 0
+        cmd = [sys.executable, str(HERE / "slc_cli.py"), "pack", "build", "--current", "--current-model", model,
+               "--snapshot", str(snapshot), "--source-repo", str(HERE.parents[1]),
+               "--artifact-dir", str(snapshot.parent), "--cache-dir", str(args.out / "cache"),
+               "--score-source-policy", "latest", "--out-dir", str(packs)]
+        rc = execute_cmd(cmd, env, log)
+        return rc if rc else (0 if registered() else 1)
+
+
+def run_pack(args, model, snapshot, snap, inputs, data, run, env, execute_cmd, log):
+    """Smoke seed first, then the chunks; stop at the first chunk that is not fully valid."""
+    run.mkdir(parents=True)
+    manifest_path = run / f"manifest.{model}.json"
+    manifest = {"schema": "lp-slc-pack-batch-1", "model": model, "game_id": snap["schedule"]["game_id"],
+                "code_commit": MODELS[model]["code_commit"], "snapshot_sha256": snap["snapshot_sha256"],
+                "inputs": str(inputs), "inputs_sha256": sha256(inputs), "season_data": str(data),
+                "season_data_sha256": sha256(data), "seed_start": args.seed_start, "requested_seeds": args.seeds,
+                "forecast_eligible": False, "status": "running", "chunks": []}
+    atomic_json(manifest_path, manifest)
+    for start, count in pack_jobs(args):
+        out = run / ("seed-%06d-%06d.json" % (start, start + count - 1))
+        cmd = [sys.executable, str(HERE / "slc_cli.py"), "simulate", "--model", model,
+               "--game", snap["schedule"]["game_id"], "--snapshot", str(snapshot),
+               "--seeds", str(count), "--seed-start", str(start), "--models-dir", str(args.packs),
+               "--inputs", str(inputs), "--season-data", str(data), "--export-boxscores", "--out", str(out)]
+        rc = execute_cmd(cmd, env, log)
+        chunk = {"seed_start": start, "games": count, "out": str(out), "exit_code": rc, "accepted": False}
+        if rc == 0 and out.is_file():
+            report = json.loads(out.read_text())
+            valid = report["summary"]["valid_full_games"]
+            chunk.update(report_sha256=sha256(out), valid_games=valid, run_class=report.get("run_class"),
+                         accepted=report.get("run_status") == "complete" and valid == count)
+        manifest["chunks"].append(chunk)
+        atomic_json(manifest_path, manifest)
+        if not chunk["accepted"]:
+            manifest["status"] = "failed"
+            atomic_json(manifest_path, manifest)
+            return 1
+    manifest["status"] = "completed"
+    atomic_json(manifest_path, manifest)
+    return 0
+
+
 def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None):
     game = snap["schedule"]["game_id"]
     folder, status = admit_game(args, snapshot, snap)
@@ -242,9 +346,10 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None)
         run = folder / "results" / model
         inputs = folder / "inputs" / (model + ".json")
         manifest = run / f"manifest.{model}.json"
+        completed = source_run_completed if args.engine == "source" else pack_run_completed
         if manifest.is_file() or row.get("status") == "running" or run.exists():
             # Never rerun seeds automatically after execution may have started.
-            row["status"] = ("completed" if source_run_completed(manifest, inputs, model, snap, args)
+            row["status"] = ("completed" if completed(manifest, inputs, model, snap, args)
                              else "interrupted_batch")
             atomic_json(status_path, status)
             continue
@@ -267,14 +372,32 @@ def process_game(args, snapshot, snap, *, execute_cmd=execute, only_models=None)
             row.update(status="blocked_input", error=str(exc))
             atomic_json(status_path, status)
             continue
-        cmd = [sys.executable, str(HERE / "slc_cli.py"), "run",
-               "--models-dir", str(sources), "--inputs", str(inputs),
-               "--seeds", str(args.seeds), "--seed-start", str(args.seed_start), "--out", str(run)]
+        if args.engine == "pack":
+            try:
+                data = season_data(shared, db, snap["schedule"]["season"])
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                row.update(status="blocked_input", error="SEASON_DATA_EXPORT_FAILED: " + str(exc))
+                atomic_json(status_path, status)
+                continue
+            row.update(status="building_pack")
+            atomic_json(status_path, status)
+            rc = ensure_pack(args, model, snapshot, snap, local_env, execute_cmd, folder / (model + ".pack-build.log"))
+            if rc:
+                row.update(status="blocked_input", error="PACK_BUILD_FAILED", returncode=rc)
+                atomic_json(status_path, status)
+                continue
         row.update(status="running", started_utc=now().isoformat())
         atomic_json(status_path, status)
-        rc = execute_cmd(cmd, local_env, folder / (model + ".run.log"))
+        if args.engine == "source":
+            cmd = [sys.executable, str(HERE / "slc_cli.py"), "run",
+                   "--models-dir", str(sources), "--inputs", str(inputs),
+                   "--seeds", str(args.seeds), "--seed-start", str(args.seed_start), "--out", str(run)]
+            rc = execute_cmd(cmd, local_env, folder / (model + ".run.log"))
+        else:
+            rc = run_pack(args, model, snapshot, snap, inputs, data, run, local_env, execute_cmd,
+                          folder / (model + ".run.log"))
         finished = now()
-        row.update(status="completed" if rc == 0 and source_run_completed(manifest, inputs, model, snap, args)
+        row.update(status="completed" if rc == 0 and completed(manifest, inputs, model, snap, args)
                    else "failed_batch", returncode=rc, manifest=str(manifest), finished_utc=finished.isoformat(),
                    completed_before_kickoff=(finished < stamp(snap["schedule"]["scheduled_kickoff_utc"])
                                              if "scheduled_kickoff_utc" in snap["schedule"] else False))
@@ -302,14 +425,18 @@ def evaluate_game(folder, status, snap):
         row = rows[model]
         run = folder / "results" / model
         jobs_path = run / "jobs.json"
-        if row.get("status") != "completed" or not jobs_path.is_file():
+        batch_path = run / ("manifest." + model + ".json")
+        pack = batch_path.is_file() and json.loads(batch_path.read_text()).get("schema") == "lp-slc-pack-batch-1"
+        if row.get("status") != "completed" or not (pack or jobs_path.is_file()):
             start, count = plan["seed_start"], plan["seeds"]
             manifest["planned_jobs"].append([model, game, plan["snapshot"], start, count])
             manifest["failures"].append({"model": model, "status": row.get("status"),
                                          "error": row.get("error") or row.get("returncode")})
             continue
-        source = json.loads((run / ("manifest." + model + ".json")).read_text())
-        for job, chunk in zip(json.loads(jobs_path.read_text()), source["chunks"]):
+        source = json.loads(batch_path.read_text())
+        # A pack batch records each chunk's plan in the chunk itself; a source batch keeps it in jobs.json.
+        jobs = source["chunks"] if pack else json.loads(jobs_path.read_text())
+        for job, chunk in zip(jobs, source["chunks"]):
             if chunk.get("accepted") is not True or chunk.get("out") != job["out"]:
                 raise ValueError("SOURCE_CHUNK_NOT_ACCEPTED: " + job["out"])
             manifest["planned_jobs"].append([model, game, plan["snapshot"], job["seed_start"], job["games"]])
@@ -344,6 +471,9 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=1, help="source driver currently supports one worker")
     ap.add_argument("--models", nargs="+", choices=CURRENT_MODELS, default=list(CURRENT_MODELS))
     ap.add_argument("--include-past", action="store_true", help="explicitly process past verified captures as replay")
+    ap.add_argument("--engine", choices=("pack", "source"), default="pack",
+                    help="pack (default): game-independent packs, no database at run time; source: the model commit on the DB")
+    ap.add_argument("--packs", type=Path, help="pack registry folder; default <out>/packs")
     args = ap.parse_args(argv)
     if args.seeds < 1 or args.workers < 1 or args.seed_start < 0 or len(set(args.models)) != len(args.models):
         ap.error("positive seeds/workers, nonnegative start and unique models required")
@@ -353,6 +483,7 @@ def main(argv=None):
         ap.error("capture root and source database must exist")
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
+    args.packs = (args.packs or args.out / "packs").resolve()
     with (args.out / ".lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
