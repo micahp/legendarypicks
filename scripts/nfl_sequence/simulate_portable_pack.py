@@ -623,7 +623,11 @@ def _run(args, engine_dir):
                                   separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         experimental_configuration["config_sha256"] = hashlib.sha256(config_bytes).hexdigest()
     playcall_description = slc_engine.describe(reference) if slc_engine is not None else None
-    rng_plan = rng_protocol.plan(scheme, pregame_state_sha256, reference,
+    # The source batch keys RNG v2 streams on the engine's own pregame-state hash (simulation inputs without the
+    # content seal, build time or model reference), not on the seal; use the same function so seeds match source.
+    state_hash = getattr(rng_protocol, "pregame_state_sha256", None)
+    rng_pregame_sha256 = state_hash(snapshot) if callable(state_hash) else pregame_state_sha256
+    rng_plan = rng_protocol.plan(scheme, rng_pregame_sha256, reference,
                                  playcall_description)
     rng_manifest = rng_plan.manifest()
     if (args.expected_stream_root_sha256 is not None
