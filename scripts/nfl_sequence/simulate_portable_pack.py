@@ -598,6 +598,7 @@ def _run(args, engine_dir):
         raise ModelPackError("RUNTIME_SNAPSHOT_TRAINING_SEASON_MISMATCH")
     if int(runtime_schedule["week"]) < int(eligible_before[1]):
         raise ModelPackError("RUNTIME_SNAPSHOT_BEFORE_TRAINING_CUTOFF")
+    packed_model_reference = (snapshot or {}).get("model_reference") or {}
     snapshot = runtime_snapshot
     # The model implementation is imported only from the extracted package tree.
     gs = importlib.import_module("game_state")
@@ -649,6 +650,10 @@ def _run(args, engine_dir):
         reference.model_inputs = _fingerprint_frozen_reference(reference, reference_loader)
         snapshot["model_reference"]["observed_reference"] = reference.model_inputs
         snapshot["model_reference"]["pool_scope"] = reference.pool_scope
+        if "geometry_filter" in packed_model_reference:
+            # Some engines (v1.6) record their turnover geometry policy here before the reseal. It is the
+            # engine's constant, so the build snapshot's value holds for every game, and the seal depends on it.
+            snapshot["model_reference"]["geometry_filter"] = packed_model_reference["geometry_filter"]
         snapshot_loader.reseal(snapshot)
     try:
         rng_protocol = importlib.import_module("rng_protocol")
