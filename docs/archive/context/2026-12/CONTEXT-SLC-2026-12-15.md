@@ -19,3 +19,11 @@ Reported Gridiron approval audit found QB gate regression, throw power disconnec
 ## Next checks
 
 Reconcile branch/commit inventory before claiming recovery, smoke each family on exported artifacts without DB access, compare against pinned source-backed execution, prove full-family scheduling and grading, then run bounded matched full games with accounting and realism gates. Week 14 market benchmark remains the baseline. Keep consumer football game PRs independent of LP production dependencies. No runtime changes or simulations made for this documentation update.
+
+## Related visual context
+
+![Database host and database-free simulation host](../diagrams/chat-portable-runtime.svg)
+
+*Reconstructed from the chat's diagram description; original inline SVG bytes were not available. Owner-directed target; scheduler and full-family offline parity were still open.*
+
+[Unified/split execution (Gridiron companion)](https://github.com/micahp/gridiron-physics/blob/dev/docs/research/context/diagrams/chat-executor-routing.svg)
