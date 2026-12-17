@@ -19,3 +19,5 @@ Historical dated handoffs. December 2–12 reconstructed retrospectively. Distin
 | Dec 13 | [Context](CONTEXT-SLC-2026-12-13.md) |
 | Dec 14 | [Context](CONTEXT-SLC-2026-12-14.md) |
 | Dec 15 | [Context](CONTEXT-SLC-2026-12-15.md) |
+| Dec 16 | [Context](CONTEXT-SLC-2026-12-16.md) |
+| Dec 17 | [Context](CONTEXT-SLC-2026-12-17.md) |
