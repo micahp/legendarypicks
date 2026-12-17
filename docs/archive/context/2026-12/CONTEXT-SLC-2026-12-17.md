@@ -38,3 +38,30 @@ Gridiron [PR #47](https://github.com/micahp/gridiron-physics/pull/47) merged int
 
 ## Next
 Audit clock consumption/drive terminations and 4th-down selection before new tuning; saved legacy games report 651/813 go choices below best estimated alternative, 97 FG attempts 60+ yards in 100 games. Explicitly distinguish intended softmax exploration from malformed EV. Restore team-specific play calling using existing playbook inputs and admitted combinations; retain exact legal gate, original witnesses, stable inputs, and full-game balance criteria. Reassess release timing by concept and pressure only after integration. No new batch, branch merge or repin authorized by these notes.
+
+## Late-afternoon statistical family checkpoint (16:54 CT)
+
+Source: [SLC-FAMILY-100-SEEDS.md at 564c5e73](https://github.com/micahp/legendarypicks/blob/564c5e73/docs/evaluation/week-14-engine-compare/SLC-FAMILY-100-SEEDS.md), branch `docs/week14-gridiron-engine-compare`; [bye-week fix eb1a24e6](https://github.com/micahp/legendarypicks/commit/eb1a24e6), branch `feat/slc-replay-finalized-snapshots-2026-12-17`. Both branches remain separate from dev at this checkpoint. [Visual](../diagrams/dec17-week14-two-tracks.svg).
+
+- 32/120 model-matchup jobs passed, 5/15 matchups have any results, only 3/15 have all eight models. 100 seeds/job, 300001–300100. Most snapshots are finalized post-kickoff replays; BUF–GB has a verified pre-kickoff snapshot, but the report classifies no result as a forecast. No model ranking from 3–5 matchups.
+- Original common-game panel (ATL–CLE, BUF–GB, CHI–MIA):
+
+| Model | Brier | Margin error | Total error | Points/team | Blocked/300 |
+|---|---:|---:|---:|---:|---:|
+| V1 reconciled | .268 | 7.3 | 9.5 | 23.4 | 10 |
+| V1.5 reconciled | .178 | 6.3 | 9.2 | 23.6 | 7 |
+| V1.6 reconciled | .190 | 9.5 | 16.8 | 19.8 | 0 |
+| V1.7 reconciled | .131 | 7.9 | 19.0 | 18.7 | 2 |
+| V2 frozen TNF | .130 | 6.3 | 16.3 | 20.0 | 0 |
+| V2 simplified | .182 | 7.1 | 14.5 | 20.9 | 0 |
+| V2 soft conditioning | .160 | 6.1 | 15.7 | 20.3 | 0 |
+| V2 support aware | .163 | 6.1 | 19.7 | 18.3 | 0 |
+| V1 Complete c7c2005 (10 seeds/game) | .720 | 29.6 | 77.4 | 66.9 | n/a |
+| Market | .109 | 7.2 | 13.5 | 28.2 implied | n/a |
+
+- Six non-held variants share four games; V2 frozen .157 Brier, market .170, legacy V1 Complete .542. Sample too small for a selection decision.
+- All 17 blocked V1/V1.5 seeds now complete on rebuilt packs (screenshot was 3/17). Five blocker repairs alter already-valid seed outcomes, so the 17 replays stay separate; V1 and V1.5 held pending full rerun decision. V1.7 still has 3/500 blocked (`no_supported_outcome_for_intent`).
+- Week 13 byes BAL/IND/LV/NYJ caused snap-count gate to reject legitimate last-played-week data. IND–PHI preparation passed after fix; LAC–LV also covered by intended logic. DEN–NYJ still fails weak player identity; TB–BAL lacks official roster evidence. Do not weaken either snapshot gate.
+- Player box scores reported saved per seed; prop grading absent. Remote grader `grade_slc.py` and raw seed outputs not independently inspected.
+- **Source-review blocker:** [slc_cli.py at eb1a24e6](https://github.com/micahp/legendarypicks/blob/eb1a24e6/scripts/nfl_sequence/slc_cli.py#L886-L945) enables the schedule DB only in `prepare_source_inputs` (940–941). A separate fresh-process `run_source` calls `_read_source_inputs` (984), which revalidates counts (916–919) but does not initialize the schedule context despite verifying the pinned DB (895). [matchup_inputs.py](https://github.com/micahp/legendarypicks/blob/eb1a24e6/scripts/nfl_sequence/matchup_inputs.py#L28-L58) falls back to week-1 without that context. Therefore prepare passing does not establish fresh-process run passing. Also a missing schedule row can appear as a bye when earlier rows exist; require a complete authoritative schedule or explicit bye evidence. Reproduce prepare → independent CLI run on bye and non-bye games, verify true stale and incomplete schedule rejection, and ensure immutable pack/cutoff evidence before resuming at scale. Source inspection only; no runtime test, code fix or branch merge performed.
+- Preserve the two distinct efforts: legacy physics calibration and statistical predictive evaluation on matched games. PR #47's 20/20 Week 12 legality panel is not a Week 14 predictive result. Grade the statistical family and eventually the corrected unified physics configuration on common admitted snapshots and seeds; use actual and market baselines with prospective cutoff integrity.
