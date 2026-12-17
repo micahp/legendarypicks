@@ -151,6 +151,21 @@ class ReplayFlag(unittest.TestCase):
     def test_flag_with_clean_finalized_forwards_research_mode(self):
         self.assertEqual(slc_cli._replay_run_args(self._file(FINALIZED), True), ["--allow-invalid-research"])
 
+    def test_checking_a_snapshot_does_not_leave_pregame_snapshot_loaded(self):
+        # a pack's bundled engine must keep its own pregame_snapshot, not this checkout's
+        import subprocess
+        import sys
+        code = ("import json,sys,tempfile\n"
+                "import slc_cli\n"
+                "f=tempfile.NamedTemporaryFile('w',suffix='.json',delete=False)\n"
+                "json.dump({'pregame_snapshot':{'evaluation':%r}},f);f.close()\n"
+                "slc_cli._replay_run_args(f.name, True)\n"
+                "print('pregame_snapshot' in sys.modules)\n") % (FINALIZED,)
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                             cwd=str(Path(__file__).resolve().parent))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), "False")
+
     def test_flag_with_prospective_is_refused(self):
         with self.assertRaisesRegex(ValueError, "REPLAY_SNAPSHOT_NOT_ADMISSIBLE"):
             slc_cli._replay_run_args(self._file(PROSPECTIVE), True)

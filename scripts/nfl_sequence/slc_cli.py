@@ -1044,11 +1044,15 @@ def _replay_run_args(snapshot, replay):
     """
     if not replay:
         return []
-    sys.path.insert(1, str(HERE.parents[1]))
-    import pregame_snapshot
+    # Load under a private name. A plain import would leave this checkout's pregame_snapshot in sys.modules, and the
+    # pack's bundled engine would then use it in place of its own pinned copy.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("slc_cli_replay_pregame_snapshot", str(HERE / "pregame_snapshot.py"))
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
     payload = json.loads(Path(snapshot).read_text())
     snap = payload.get("pregame_snapshot", payload) if isinstance(payload, dict) else {}
-    reasons = pregame_snapshot.replay_admission_errors(snap)
+    reasons = checker.replay_admission_errors(snap)
     if reasons:
         raise ValueError("REPLAY_SNAPSHOT_NOT_ADMISSIBLE: " + "; ".join(reasons))
     return ["--allow-invalid-research"]
