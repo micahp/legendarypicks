@@ -67,6 +67,72 @@ def test_score_source_update_uses_model_checker_and_pins_source(tmp_path):
     with pytest.raises(ValueError, match='SCORE_SOURCE_AFTER_CUTOFF'):
         oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model', score_manifest)
 
+
+def _score_source_fixture(tmp_path, evaluation):
+    oracle._nfl_sequence_modules()
+    import pregame_snapshot
+    model = tmp_path / 'model' / 'scripts' / 'nfl_sequence'
+    model.mkdir(parents=True)
+    (model / 'season_layers.py').write_text(
+        'import hashlib\nfrom datetime import timedelta\n'
+        'class Evidence:\n'
+        '    @classmethod\n'
+        '    def for_target(cls, db, season, game_id, kickoff):\n'
+        '        obj = cls(); obj.cutoff = kickoff - timedelta(minutes=90); obj.game_ids = ("prior",); return obj\n'
+        'def check_score_source(db, evidence, path, expected_sha256):\n'
+        '    actual = hashlib.sha256(open(path, "rb").read()).hexdigest()\n'
+        '    return {"path": str(path), "sha256": actual, "games_checked": 3}\n')
+    snapshot = {
+        'schema': pregame_snapshot.SCHEMA, 'as_of': '2026-11-27T20:30:00Z',  # after the 20:00 kickoff
+        'schedule': {'game_id': '2026_12_DEN_PIT', 'season': 2026, 'week': 12, 'game_type': 'REG',
+                     'home_team': 'PIT', 'away_team': 'DEN', 'scheduled_kickoff_utc': '2026-11-27T20:00:00Z'},
+        'model_reference': {}, 'rosters': {'home': {'team': 'PIT', 'players': []},
+                                           'away': {'team': 'DEN', 'players': []}}}
+    if evaluation is not None:
+        snapshot['evaluation'] = evaluation
+    snapshot = pregame_snapshot.reseal(snapshot)
+    snapshot_file = tmp_path / 'snapshot.json'
+    snapshot_file.write_text(json.dumps(snapshot))
+    score_file = tmp_path / 'scores.parquet'
+    score_file.write_bytes(b'fixture')
+    manifest = tmp_path / 'source.json'
+    manifest.write_text(json.dumps({'path': score_file.name, 'sha256': hashlib.sha256(score_file.read_bytes()).hexdigest(),
+                                    'available_at_utc': '2026-11-27T21:00:00Z'}))
+    return snapshot_file, manifest
+
+
+# Copied from the real Week 14 finalized snapshot 2026_14_ATL_CLE.
+CLEAN_FINALIZED = {'class': 'post_kickoff_finalized', 'verified': False, 'unverified_inputs': [],
+                   'official_current_evidence': {'accepted_identity_bases': ['identity_spine:high'],
+                                                 'captures': {'away': 'a' * 64, 'home': 'b' * 64},
+                                                 'unaccepted_identities': 0}}
+
+
+def test_score_source_accepts_a_clean_finalized_snapshot_cut_off_after_kickoff(tmp_path):
+    snapshot_file, manifest = _score_source_fixture(tmp_path, CLEAN_FINALIZED)
+    result = oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model', manifest,
+                                        allow_revised=True)
+    # the history cutoff still comes from the kickoff, not from the later snapshot time
+    assert result['model_cutoff_utc'] == '2026-11-27T18:30:00+00:00'
+    assert result['eligible_game_ids'] == ['prior']
+
+
+@pytest.mark.parametrize('evaluation, message', [
+    (None, 'not before scheduled kickoff'),
+    ({'class': 'prospective_forecast', 'verified': True, 'unverified_inputs': []}, 'not before scheduled kickoff'),
+    (dict(CLEAN_FINALIZED, **{'class': 'official_current_roster_research'}), 'not before scheduled kickoff'),
+    # the loader accepts a finalized class, so only this guard stops a dirty one
+    (dict(CLEAN_FINALIZED, unverified_inputs=['depth_chart']), 'SCORE_SOURCE_SNAPSHOT_NOT_PREGAME'),
+    (dict(CLEAN_FINALIZED, official_current_evidence={'captures': {'away': 'a' * 64, 'home': 'b' * 64},
+                                                      'unaccepted_identities': 3}), 'SCORE_SOURCE_SNAPSHOT_NOT_PREGAME'),
+])
+def test_score_source_still_refuses_other_snapshots_cut_off_after_kickoff(tmp_path, evaluation, message):
+    snapshot_file, manifest = _score_source_fixture(tmp_path, evaluation)
+    with pytest.raises(ValueError, match=message):
+        oracle.update_score_source(tmp_path / 'db.sqlite', snapshot_file, tmp_path / 'model', manifest,
+                                   allow_revised=True)
+
+
 SCHEMA = """
 CREATE TABLE nfl_schedule (game_id TEXT, season INTEGER, game_type TEXT, week INTEGER, gameday TEXT, gametime TEXT,
     away_team TEXT, home_team TEXT, away_score INTEGER, home_score INTEGER, source TEXT, ingested_at TEXT,
