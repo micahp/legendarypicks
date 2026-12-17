@@ -838,7 +838,11 @@ def _source_snapshot(path):
     from prop_identity import validated_priced_qbs
     snapshot = pregame_snapshot.load_frozen_snapshot(str(path))
     if (snapshot.get("evaluation") or {}).get("verified") is not True:
-        raise ValueError("UNVERIFIED_SOURCE_SNAPSHOT")
+        # A clean post-kickoff finalized snapshot may drive a labeled replay. It stays unverified, so no
+        # forecast is ever built from it; every roster and identity check below still applies.
+        reasons = pregame_snapshot.replay_admission_errors(snapshot)
+        if reasons:
+            raise ValueError("UNVERIFIED_SOURCE_SNAPSHOT: " + "; ".join(reasons))
     checks, resolved = roster_preflight.check(snapshot, validated_priced_qbs(snapshot))
     checks.append(roster_preflight.exclusions_applied(snapshot, resolved))
     if (snapshot.get("roster_resolution") or {}).get("content_hash") != resolved["content_hash"]:
@@ -957,7 +961,8 @@ def prepare_source_inputs(args):
     data = {"schema": "lp-slc-source-inputs-1", "model": args.model,
             "code_commit": spec["code_commit"], "model_identity_sha256": _source_identity(spec),
             "game_id": snap["schedule"]["game_id"], "snapshot_sha256": snap["snapshot_sha256"],
-            "snapshot": snapshot_pin, "database": database_pin, "artifacts": artifacts,
+            "snapshot": snapshot_pin, "snapshot_class": (snap.get("evaluation") or {}).get("class"),
+            "database": database_pin, "artifacts": artifacts,
             "score_policy": args.score_source_policy}
     # Validate before publishing; input preparation never launches the engine.
     output.parent.mkdir(parents=True, exist_ok=True)

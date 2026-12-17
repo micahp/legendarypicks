@@ -35,11 +35,37 @@ from batch_launch_gate import accepted_full_game_row
 from slc_pregame_context import current_streaks_for_snapshot
 
 
+def replay_admission_errors(snapshot):
+    """Why a post-kickoff finalized snapshot may not drive a labeled replay; empty means admissible.
+
+    Kept in this file because a pack runs its own bundled engine files, which predate pregame_snapshot's copy.
+    test_replay_snapshot_admission checks that the two copies agree.
+    """
+    evaluation = snapshot.get("evaluation") or {}
+    errors = []
+    if evaluation.get("class") != "post_kickoff_finalized":
+        errors.append("class is %r, not post_kickoff_finalized" % (evaluation.get("class"),))
+    if evaluation.get("verified") is not False:
+        errors.append("a finalized snapshot must carry verified=false")
+    if evaluation.get("unverified_inputs") != []:
+        errors.append("unverified_inputs is not an empty list")
+    evidence = evaluation.get("official_current_evidence") or {}
+    if evidence.get("unaccepted_identities") != 0:
+        errors.append("unaccepted_identities is not 0")
+    captures = evidence.get("captures") or {}
+    if not (captures.get("home") and captures.get("away")):
+        errors.append("official current-roster captures missing for a side")
+    return errors
+
+
 def require_verified_snapshot(snapshot, allow_invalid_research=False):
     """Forecast evidence and legal game completion are independent gates."""
     verified = (snapshot.get("evaluation") or {}).get("verified") is True
     if not verified and not allow_invalid_research:
-        raise ModelPackError("RUNTIME_SNAPSHOT_UNVERIFIED: rebuild from cutoff evidence or explicitly use --allow-invalid-research")
+        # A clean post-kickoff finalized snapshot is a labeled replay input. It stays unverified, so the
+        # output is not forecast eligible, and the full-game acceptance gate still applies to every seed.
+        if replay_admission_errors(snapshot):
+            raise ModelPackError("RUNTIME_SNAPSHOT_UNVERIFIED: rebuild from cutoff evidence or explicitly use --allow-invalid-research")
     return verified
 
 
@@ -881,6 +907,7 @@ def _run(args, engine_dir):
         "snapshot_sha256": pregame_state_sha256,
         "runtime_snapshot_sha256": snapshot["snapshot_sha256"],
         "snapshot_verified": snapshot_verified,
+        "snapshot_class": (runtime_snapshot.get("evaluation") or {}).get("class"),
         "run_class": ("research" if research else "cutoff_filtered_reconstruction"
                       if revised_scores else "verified_snapshot_research_batch"
                       if research_penalties else "verified_snapshot_batch"),
