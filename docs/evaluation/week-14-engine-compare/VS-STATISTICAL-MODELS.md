@@ -1,6 +1,6 @@
 # Week 14: V1 Complete vs the statistical models (2026-12-17)
 
-[Evaluation](../README.md) · [Engine comparison](ENGINE-COMPARISON.md) · [Versus statistical models](VS-STATISTICAL-MODELS.md) · [Pace stats](PACE-STATS.md)
+[Evaluation](../README.md) · [Engine comparison](ENGINE-COMPARISON.md) · [Versus statistical models](VS-STATISTICAL-MODELS.md) · [Pace stats](PACE-STATS.md) · [Versus SLC family](VS-SLC-FAMILY.md)
 
 ## Result first
 
