@@ -67,6 +67,30 @@ class ByeWeek(unittest.TestCase):
             mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14))
         folder.cleanup()
 
+    def test_recorded_bye_evidence_is_enough_in_a_process_with_no_schedule_database(self):
+        folder, path = counts(2026, rows_through('IND', 12) + rows_through('LA', 13))
+        db_folder, db = schedule_db(self.games(False))
+        mi.use_schedule_db(db)
+        evidence = mi.snap_count_expectations(snapshot(home='LA', away='IND', week=14))
+        self.assertEqual(evidence, {'IND': 12})
+        mi.use_schedule_db(None)  # a fresh process, as the run command is
+        mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14), expected_last=evidence)
+        with self.assertRaisesRegex(mi.MatchupInputError, 'IND ends at week 12'):
+            mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14))
+        folder.cleanup(); db_folder.cleanup()
+
+    def test_recorded_evidence_cannot_name_a_week_that_is_not_before_the_game(self):
+        folder, path = counts(2026, rows_through('IND', 14) + rows_through('LA', 13))
+        with self.assertRaisesRegex(mi.MatchupInputError, 'SNAP_COUNTS_BYE_EVIDENCE_INVALID'):
+            mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14), expected_last={'IND': 14})
+        folder.cleanup()
+
+    def test_a_game_with_no_bye_records_no_evidence(self):
+        db_folder, db = schedule_db(self.games(True))
+        mi.use_schedule_db(db)
+        self.assertEqual(mi.snap_count_expectations(snapshot(home='LA', away='IND', week=14)), {})
+        db_folder.cleanup()
+
     def test_a_file_that_stops_before_the_last_game_is_still_refused(self):
         folder, path = counts(2026, rows_through('IND', 11) + rows_through('LA', 13))
         db_folder, db = schedule_db(self.games(False))

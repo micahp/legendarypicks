@@ -56,11 +56,30 @@ def _expected_last_week(team, season, week):
     return max(played) if played else week - 1
 
 
-def assert_snap_counts_match(path, snapshot):
+def snap_count_expectations(snapshot):
+    """{team: week its snap counts must end on} for each team of this game that was on a bye the week before.
+
+    Empty when no schedule database is named, or when neither team had a bye. A prepared input records this, so a
+    later process (for example the run command, on another host) checks the same thing without the database."""
+    if _SCHEDULE_DB is None:
+        return {}
+    schedule = snapshot["schedule"]
+    season, week = int(schedule["season"]), int(schedule["week"])
+    found = {}
+    for key in ("home_team", "away_team"):
+        team = nfl_team_codes.to_pbp_team_code(schedule[key])
+        expected = _expected_last_week(team, season, week)
+        if expected != week - 1:
+            found[team] = expected
+    return found
+
+
+def assert_snap_counts_match(path, snapshot, expected_last=None):
     """Refuse a snap-count file that does not end the week before this game, for both of its teams.
 
-    A team on a bye the week before is expected to end on its last game, and only when a schedule database
-    was named with use_schedule_db and shows that bye. A missing week without that evidence still fails."""
+    A team on a bye the week before is expected to end on its last game, and only when the schedule shows that
+    bye: from a database named with use_schedule_db, or from expected_last, the evidence a prepared input recorded.
+    A missing week without that evidence still fails."""
     schedule = snapshot["schedule"]
     season, week = int(schedule["season"]), int(schedule["week"])
     payload, last = snap_counts_weeks(path)
@@ -68,7 +87,11 @@ def assert_snap_counts_match(path, snapshot):
         raise MatchupInputError(f"SNAP_COUNTS_SEASON_MISMATCH: {path}: file {payload.get('season')}, game {season}")
     for key in ("home_team", "away_team"):
         team = nfl_team_codes.to_pbp_team_code(schedule[key])
-        expected = _expected_last_week(team, season, week)
+        expected = (expected_last or {}).get(team)
+        if expected is None:
+            expected = _expected_last_week(team, season, week)
+        elif not 1 <= int(expected) <= week - 1:
+            raise MatchupInputError(f"SNAP_COUNTS_BYE_EVIDENCE_INVALID: {team} expected week {expected}, game week {week}")
         if last.get(team) != expected:
             raise MatchupInputError(
                 f"SNAP_COUNTS_WEEK_MISMATCH: {path}: {team} ends at week {last.get(team)}, "

@@ -536,10 +536,13 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                 if flag == "--playcall-fg-kicker" and score_cache is not None:
                     _kicker_match(path, snap)
                 if flag == "--participation-snap-counts":
-                    from matchup_inputs import assert_snap_counts_match
+                    from matchup_inputs import assert_snap_counts_match, snap_count_expectations
                     assert_snap_counts_match(path, snap)
+                    bye_evidence = snap_count_expectations(snap)
                 artifacts[flag] = {"path": value, "sha256": digest,
                                    "matched_saved_pin": bool(value in pins or saved_pin == digest)}
+                if flag == "--participation-snap-counts" and bye_evidence:
+                    artifacts[flag]["expected_last_week"] = bye_evidence
                 if source_owned:
                     artifacts[flag]["source_relative_path"] = str(path.relative_to(source_root.resolve()))
                     artifacts[flag]["source_commit"] = spec.get("code_commit")
@@ -916,7 +919,7 @@ def _read_source_inputs(path, models_dir):
     counts = artifacts.get("--participation-snap-counts")
     if counts is not None:
         from matchup_inputs import assert_snap_counts_match
-        assert_snap_counts_match(counts["path"], snap)
+        assert_snap_counts_match(counts["path"], snap, expected_last=counts.get("expected_last_week"))
         count_evidence = json.loads(Path(counts["path"]).read_text())
         # Unknown release evidence is not a prospective forecast.
         revised = revised or count_evidence.get("source_scope") != "cutoff_available"
