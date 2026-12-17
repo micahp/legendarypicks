@@ -937,6 +937,8 @@ def prepare_source_inputs(args):
     database_pin = _pin_file(args.db)
     snapshot = Path(snapshot_pin["path"])
     database = Path(database_pin["path"])
+    from matchup_inputs import use_schedule_db
+    use_schedule_db(database)  # a team on a bye ends its snap counts on its last game, per the schedule in this database
     snap = _source_snapshot(snapshot)
     output = args.out.resolve()
     if output.exists():

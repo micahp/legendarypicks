@@ -25,6 +25,57 @@ def rows_through(team, last_week):
     return [[team, week, 60.0] for week in range(1, last_week + 1)]
 
 
+def schedule_db(games):
+    import sqlite3
+    folder = tempfile.TemporaryDirectory()
+    path = Path(folder.name) / 'schedule.sqlite'
+    conn = sqlite3.connect(path)
+    conn.execute('CREATE TABLE nfl_schedule (season INT, week INT, game_type TEXT, home_team TEXT, away_team TEXT)')
+    conn.executemany('INSERT INTO nfl_schedule VALUES (2026, ?, ?, ?, ?)', games)
+    conn.commit()
+    conn.close()
+    return folder, path
+
+
+class ByeWeek(unittest.TestCase):
+    def tearDown(self):
+        mi.use_schedule_db(None)
+
+    def games(self, ind_plays_13):
+        games = [(w, 'REG', 'IND', 'KC') for w in range(1, 13)] + [(w, 'REG', 'LA', 'PHI') for w in range(1, 14)]
+        games += [(13, 'REG', 'IND', 'KC')] if ind_plays_13 else []
+        return games
+
+    def test_a_team_on_a_bye_ends_on_its_last_game_when_the_schedule_shows_the_bye(self):
+        folder, path = counts(2026, rows_through('IND', 12) + rows_through('LA', 13))
+        db_folder, db = schedule_db(self.games(False))
+        mi.use_schedule_db(db)
+        mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14))
+        folder.cleanup(); db_folder.cleanup()
+
+    def test_a_missing_week_is_refused_when_the_schedule_says_the_team_played(self):
+        folder, path = counts(2026, rows_through('IND', 12) + rows_through('LA', 13))
+        db_folder, db = schedule_db(self.games(True))
+        mi.use_schedule_db(db)
+        with self.assertRaisesRegex(mi.MatchupInputError, 'IND ends at week 12, this game needs week 13'):
+            mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14))
+        folder.cleanup(); db_folder.cleanup()
+
+    def test_a_bye_is_not_assumed_without_a_schedule_database(self):
+        folder, path = counts(2026, rows_through('IND', 12) + rows_through('LA', 13))
+        with self.assertRaisesRegex(mi.MatchupInputError, 'IND ends at week 12'):
+            mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14))
+        folder.cleanup()
+
+    def test_a_file_that_stops_before_the_last_game_is_still_refused(self):
+        folder, path = counts(2026, rows_through('IND', 11) + rows_through('LA', 13))
+        db_folder, db = schedule_db(self.games(False))
+        mi.use_schedule_db(db)
+        with self.assertRaisesRegex(mi.MatchupInputError, 'IND ends at week 11, this game needs week 12'):
+            mi.assert_snap_counts_match(path, snapshot(home='LA', away='IND', week=14))
+        folder.cleanup(); db_folder.cleanup()
+
+
 class SnapCounts(unittest.TestCase):
     def test_a_file_ending_the_week_before_for_both_teams_matches(self):
         folder, path = counts(2026, rows_through('LA', 12) + rows_through('KC', 12))
