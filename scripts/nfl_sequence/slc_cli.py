@@ -1095,6 +1095,8 @@ def simulate(args):
         run_args += ["--records-out", str(args.records_out.resolve())]
     run_args += _pack_game_input_args(args, snapshot)
     run_args += _replay_run_args(snapshot, getattr(args, "replay", False))
+    if getattr(args, "allow_blocked_seeds", False) and "--allow-invalid-research" not in run_args:
+        run_args.append("--allow-invalid-research")
     if getattr(args, "export_boxscores", False):
         run_args.append("--export-boxscores")
     return simulate_portable_pack.main(run_args)
@@ -1286,6 +1288,8 @@ def main(argv=None):
                          help="write full per-seed records for exact legacy parity comparison")
     sim_cmd.add_argument("--inputs", type=Path,
                          help="prepared source inputs for this game; a game-independent pack reads its game inputs from them")
+    sim_cmd.add_argument("--allow-blocked-seeds", action="store_true",
+                         help="keep running after a seed blocks on a missing source row; the output is research, not a forecast")
     sim_cmd.add_argument("--replay", action="store_true",
                          help="run a clean post-kickoff finalized snapshot as a labeled replay; the output is not a forecast")
     sim_cmd.add_argument("--export-boxscores", action="store_true",
