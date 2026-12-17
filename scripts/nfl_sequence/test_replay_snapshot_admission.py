@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pregame_snapshot
 import simulate_portable_pack
+import slc_cli
 from portable_model_pack import ModelPackError
 
 FINALIZED = {"class": "post_kickoff_finalized",
@@ -134,6 +135,30 @@ class LoaderFallback(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hash does not match"):
             simulate_portable_pack.load_snapshot_for_run(
                 _Bundled("frozen pregame snapshot hash does not match its content"), self._file(FINALIZED), _Runner)
+
+
+class ReplayFlag(unittest.TestCase):
+    def _file(self, evaluation):
+        handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+        json.dump({"pregame_snapshot": {"evaluation": evaluation}}, handle)
+        handle.close()
+        self.addCleanup(Path(handle.name).unlink)
+        return handle.name
+
+    def test_no_flag_adds_nothing(self):
+        self.assertEqual(slc_cli._replay_run_args(self._file(FINALIZED), False), [])
+
+    def test_flag_with_clean_finalized_forwards_research_mode(self):
+        self.assertEqual(slc_cli._replay_run_args(self._file(FINALIZED), True), ["--allow-invalid-research"])
+
+    def test_flag_with_prospective_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "REPLAY_SNAPSHOT_NOT_ADMISSIBLE"):
+            slc_cli._replay_run_args(self._file(PROSPECTIVE), True)
+
+    def test_flag_with_dirty_finalized_is_refused(self):
+        bad = dict(FINALIZED, unverified_inputs=["depth_chart"])
+        with self.assertRaisesRegex(ValueError, "REPLAY_SNAPSHOT_NOT_ADMISSIBLE"):
+            slc_cli._replay_run_args(self._file(bad), True)
 
 
 if __name__ == "__main__":

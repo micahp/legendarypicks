@@ -1036,6 +1036,24 @@ def run_source(args):
         raise
 
 
+def _replay_run_args(snapshot, replay):
+    """--replay runs a clean post-kickoff finalized snapshot as a labeled, non-forecast replay.
+
+    It forwards the runner's explicit research mode, which keeps the run unverified and not forecast eligible. A snapshot
+    that fails replay admission is refused, so --replay can never carry an unverified or dirty snapshot into a run.
+    """
+    if not replay:
+        return []
+    sys.path.insert(1, str(HERE.parents[1]))
+    import pregame_snapshot
+    payload = json.loads(Path(snapshot).read_text())
+    snap = payload.get("pregame_snapshot", payload) if isinstance(payload, dict) else {}
+    reasons = pregame_snapshot.replay_admission_errors(snap)
+    if reasons:
+        raise ValueError("REPLAY_SNAPSHOT_NOT_ADMISSIBLE: " + "; ".join(reasons))
+    return ["--allow-invalid-research"]
+
+
 def simulate(args):
     import simulate_portable_pack
     models_dir = args.models_dir.resolve()
@@ -1072,6 +1090,7 @@ def simulate(args):
     if args.records_out:
         run_args += ["--records-out", str(args.records_out.resolve())]
     run_args += _pack_game_input_args(args, snapshot)
+    run_args += _replay_run_args(snapshot, getattr(args, "replay", False))
     if getattr(args, "export_boxscores", False):
         run_args.append("--export-boxscores")
     return simulate_portable_pack.main(run_args)
@@ -1263,6 +1282,8 @@ def main(argv=None):
                          help="write full per-seed records for exact legacy parity comparison")
     sim_cmd.add_argument("--inputs", type=Path,
                          help="prepared source inputs for this game; a game-independent pack reads its game inputs from them")
+    sim_cmd.add_argument("--replay", action="store_true",
+                         help="run a clean post-kickoff finalized snapshot as a labeled replay; the output is not a forecast")
     sim_cmd.add_argument("--export-boxscores", action="store_true",
                          help="embed the model's schema-6 box score per valid seed, as source runs do")
     sim_cmd.add_argument("--season-data", type=Path,
