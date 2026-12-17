@@ -4,7 +4,10 @@ The evaluation blocks below are copied from real Week 14 snapshots (2026_14_ATL_
 2026_14_BUF_GB prospective), not invented.
 """
 import copy
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import pregame_snapshot
 import simulate_portable_pack
@@ -90,6 +93,47 @@ class RuntimeGate(unittest.TestCase):
     def test_research_flag_still_overrides(self):
         bad = dict(FINALIZED, unverified_inputs=["depth_chart"])
         self.assertIs(simulate_portable_pack.require_verified_snapshot(snap(bad), True), False)
+
+
+class _Bundled:
+    """Stands in for a pack's old loader: refuses any snapshot cut off at or after kickoff."""
+    def __init__(self, message="frozen pregame snapshot cutoff is not before scheduled kickoff"):
+        self.message = message
+
+    def load_frozen_snapshot(self, path):
+        raise ValueError(self.message)
+
+
+class _Runner:
+    def load_frozen_snapshot(self, path):
+        return {"loaded_by": "runner"}
+
+
+class LoaderFallback(unittest.TestCase):
+    def _file(self, evaluation):
+        handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+        json.dump({"pregame_snapshot": {"evaluation": evaluation}}, handle)
+        handle.close()
+        self.addCleanup(Path(handle.name).unlink)
+        return handle.name
+
+    def test_clean_finalized_falls_back_to_the_runner_loader(self):
+        got = simulate_portable_pack.load_snapshot_for_run(_Bundled(), self._file(FINALIZED), _Runner)
+        self.assertEqual(got, {"loaded_by": "runner"})
+
+    def test_prospective_past_kickoff_is_still_refused(self):
+        with self.assertRaisesRegex(ValueError, "not before scheduled kickoff"):
+            simulate_portable_pack.load_snapshot_for_run(_Bundled(), self._file(PROSPECTIVE), _Runner)
+
+    def test_dirty_finalized_is_still_refused(self):
+        bad = dict(FINALIZED, unverified_inputs=["depth_chart"])
+        with self.assertRaisesRegex(ValueError, "not before scheduled kickoff"):
+            simulate_portable_pack.load_snapshot_for_run(_Bundled(), self._file(bad), _Runner)
+
+    def test_other_errors_are_not_retried(self):
+        with self.assertRaisesRegex(ValueError, "hash does not match"):
+            simulate_portable_pack.load_snapshot_for_run(
+                _Bundled("frozen pregame snapshot hash does not match its content"), self._file(FINALIZED), _Runner)
 
 
 if __name__ == "__main__":

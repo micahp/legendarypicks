@@ -58,6 +58,41 @@ def replay_admission_errors(snapshot):
     return errors
 
 
+_PAST_KICKOFF_REFUSAL = "cutoff is not before scheduled kickoff"
+
+
+def _runner_snapshot_loader():
+    """This checkout's pregame_snapshot, which knows the post_kickoff_finalized class (the pack's copy may not)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("runner_pregame_snapshot",
+                                                  str(Path(__file__).resolve().parent / "pregame_snapshot.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_snapshot_for_run(bundled_loader, path, runner_loader=_runner_snapshot_loader):
+    """Load with the pack's loader; fall back to the runner's only for a clean post-kickoff finalized snapshot.
+
+    The pack's bundled loader predates the finalized class and refuses any snapshot cut off at or after kickoff.
+    Only that one refusal, and only for a snapshot that replay_admission_errors accepts, is retried. Every other
+    error, and every other class, propagates unchanged.
+    """
+    try:
+        return bundled_loader.load_frozen_snapshot(path)
+    except ValueError as exc:
+        if _PAST_KICKOFF_REFUSAL not in str(exc):
+            raise
+        try:
+            payload = json.loads(Path(path).read_text())
+        except (OSError, json.JSONDecodeError):
+            raise exc
+        candidate = payload.get("pregame_snapshot", payload) if isinstance(payload, dict) else None
+        if not isinstance(candidate, dict) or replay_admission_errors(candidate):
+            raise exc
+        return runner_loader().load_frozen_snapshot(path)
+
+
 def require_verified_snapshot(snapshot, allow_invalid_research=False):
     """Forecast evidence and legal game completion are independent gates."""
     verified = (snapshot.get("evaluation") or {}).get("verified") is True
@@ -602,7 +637,7 @@ def _run(args, engine_dir):
         raise ModelPackError("RUNTIME_SNAPSHOT_UNREADABLE: " + str(exc)) from exc
     runtime_model_inputs = (snapshot_payload.get("runtime_model_inputs")
                             if isinstance(snapshot_payload, dict) else None)
-    runtime_snapshot = snapshot_loader.load_frozen_snapshot(args.snapshot)
+    runtime_snapshot = load_snapshot_for_run(snapshot_loader, args.snapshot)
     if (flags.get("matchup_bound") and not game_independent
             and runtime_snapshot.get("snapshot_sha256") != config.get("build_source_snapshot_sha256")):
         raise ModelPackError("MATCHUP_BOUND_PACK_SNAPSHOT_MISMATCH")
