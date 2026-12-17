@@ -1,6 +1,6 @@
 # Week 14 SLC model family, 100 seeds per game: graded report
 
-Updated 2026-12-17 22:43 UTC. This report is rebuilt from the saved outputs each time the run advances. It is a partial result.
+Updated 2026-12-17 22:54 UTC. This report is rebuilt from the saved outputs each time the run advances. It is a partial result.
 
 ## Status
 
@@ -77,6 +77,20 @@ Only the seeds that blocked were rerun, on packs rebuilt with the fixes on. This
 | ATL_CLE | v1 | 300016 | complete | 21 | 38 |
 | ATL_CLE | v1 | 300045 | complete | 37 | 30 |
 | ATL_CLE | v1.5 | 300004 | complete | 17 | 9 |
+| ATL_CLE | v1.5 | 300091 | complete | 14 | 23 |
+| BUF_GB | v1 | 300040 | complete | 27 | 23 |
+| BUF_GB | v1 | 300052 | complete | 16 | 37 |
+| BUF_GB | v1 | 300053 | complete | 33 | 38 |
+| BUF_GB | v1 | 300059 | complete | 10 | 31 |
+| BUF_GB | v1 | 300088 | complete | 31 | 24 |
+| BUF_GB | v1.5 | 300047 | complete | 37 | 20 |
+| BUF_GB | v1.5 | 300078 | complete | 23 | 37 |
+| BUF_GB | v1.5 | 300081 | complete | 13 | 49 |
+| CHI_MIA | v1 | 300003 | complete | 10 | 36 |
+| CHI_MIA | v1 | 300029 | complete | 30 | 20 |
+| CHI_MIA | v1 | 300040 | complete | 3 | 27 |
+| CHI_MIA | v1.5 | 300012 | complete | 38 | 23 |
+| CHI_MIA | v1.5 | 300089 | complete | 13 | 24 |
 
 ## Open items
 
