@@ -42,6 +42,36 @@ def start(quarter, clock, yl=75, down=1, togo=10, dir_=1):
 
 
 class QuarterTransitions(unittest.TestCase):
+    def test_a_block_records_the_state_the_cell_and_the_error_stack(self):
+        class Refusing:
+            def sample(self, rng, cell, offense, defense):
+                raise e1.SamplingUnavailable("no_supported_outcome_for_intent:run:(3, '1-3', '1-9')")
+
+        context = {}
+        plays, reason = e1.simulate(start(2, 500, yl=95, down=3, togo=2), 1, FakePool(('run', 4, 10, None)),
+                                    'e1-halt-context', sampling_policy=Refusing(), halt_context=context)
+        self.assertIsNone(plays)
+        self.assertEqual(context['reason'], reason)
+        self.assertEqual(context['state_at_stop']['down'], 3)
+        self.assertEqual(context['state_at_stop']['yl'], 95)
+        self.assertEqual(context['state_at_stop']['clock'], 500)
+        self.assertEqual(context['cell_key'][0], 3)
+        self.assertEqual(context['error_type'], 'SamplingUnavailable')
+        self.assertIn('Traceback', context['stack'])
+        self.assertIn('SamplingUnavailable', context['stack'])
+        json.dumps(context)
+
+    def test_a_block_without_a_context_dict_still_returns_the_reason(self):
+        class Refusing:
+            def sample(self, rng, cell, offense, defense):
+                raise e1.SamplingUnavailable('no_supported_outcome_for_intent:run:x')
+
+        plays, reason = e1.simulate(start(2, 500), 1, FakePool(('run', 4, 10, None)), 'e1-no-context',
+                                    sampling_policy=Refusing())
+        self.assertIsNone(plays)
+        self.assertEqual(reason, 'no_supported_outcome_for_intent:run:x')
+
+
     def test_contextual_sampler_receives_the_current_offense_and_defense(self):
         class Sampler:
             def __init__(self):

@@ -280,6 +280,18 @@ def _forbid_source_table_reads(allowed=()):
     os.open = checked_os_open
 
 
+def _blocked_context(attempt, last_plays=6):
+    """What a block saved: the drive, the game state at the stop, the error stack and the last plays.
+    Plays keep only plain values, so the result is safe to write as JSON."""
+    plain = (str, int, float, bool, type(None))
+    plays = [{k: v for k, v in play.items() if isinstance(v, plain)}
+             for play in (attempt.get("plays_before_block") or [])[-last_plays:] if isinstance(play, dict)]
+    return {"drive_index": attempt.get("drive_index"), "offense_team": attempt.get("offense_team"),
+            "quarter_start": attempt.get("quarter_start"), "clock_start": attempt.get("clock_start"),
+            "plays_before_block_count": len(attempt.get("plays_before_block") or []),
+            "halt_context": attempt.get("halt_context") or {}, "last_plays": plays}
+
+
 def _run_seed(seed, reference, snapshot, gs, slc_engine=None, rng_plan=None, decisions_out=None,
               diagnostics_out=None, playcall_out=None):
     if slc_engine is not None and slc_engine.is_slc(reference):
@@ -456,6 +468,8 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
             row["research_only_penalty_model"] = penalty_research
         if seed_diagnostics:
             row["execution_diagnostics"] = seed_diagnostics
+        if record.get("blocked_attempt"):
+            row["blocked_context"] = _blocked_context(record["blocked_attempt"])
         configured_method = (get_model(args.model).get("experimental_flags", {}).get("row_conditioning_method")
                              if getattr(args, "model", None) else None)
         if valid and configured_method and not ((seed_diagnostics.get("row_conditioning") or {}).get("method_counts") or {}).get(configured_method):
