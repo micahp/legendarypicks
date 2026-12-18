@@ -521,6 +521,97 @@
       "training_cutoff": "before_game_week",
       "training_cutoff_scope": "before_game_week",
       "use_playcall_frame_cache": true
+    },
+    "v1.7-goal-line-repaired": {
+      "build_args": [
+        "--playcall-pass-label-mode",
+        "conditional",
+        "--slc-penalty-ruling-policy",
+        "research"
+      ],
+      "build_inputs": [
+        {
+          "env": "SLC_V1_7_PLAYCALL_ARTIFACT",
+          "flag": "--playcall-artifact"
+        },
+        {
+          "env": "SLC_V1_7_STREAK_FILE",
+          "flag": "--playcall-streak-file"
+        },
+        {
+          "env": "SLC_V1_7_MATERIALIZED_HISTORY",
+          "flag": "--slc-materialized-history"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_MODEL",
+          "flag": "--slc-penalty-model"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_MANIFEST",
+          "flag": "--slc-penalty-manifest"
+        },
+        {
+          "env": "SLC_V1_7_PENALTY_SOURCE_MANIFEST",
+          "flag": "--slc-penalty-source-manifest"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_FILE",
+          "flag": "--season-score-file"
+        },
+        {
+          "env": "SLC_V2_SEASON_SCORE_SHA256",
+          "flag": "--season-score-file-sha256",
+          "kind": "value"
+        }
+      ],
+      "build_supported": true,
+      "code_commit": "c112ef24da219b25d62a91f57d94ffc216066aad",
+      "enabled_layers": [
+        "score_clock_playcalling",
+        "team_offense_defense_outcomes",
+        "formation_personnel_outcomes",
+        "dirichlet_player_target_carry_shares",
+        "qb_decisions",
+        "player_conditioned_outcomes",
+        "target_role_priors",
+        "decision_labels",
+        "decision_row_filter",
+        "playbook_priors",
+        "point_splits",
+        "team_streak_splits",
+        "league_streak_splits",
+        "exact_yardline_outcomes",
+        "current_streak_context",
+        "season_adaptation",
+        "exact_distance_yardage_outcomes",
+        "conditional_pass_labels",
+        "penalty_proposal_and_enforcement"
+      ],
+      "experimental_flags": {
+        "penalty_layer": "candidate",
+        "penalty_ruling_policy": "research",
+        "research_only_penalties": true,
+        "research_candidate": true,
+        "goal_line_scramble_repair": true
+      },
+      "family": "v1.7",
+      "minimum_python": [
+        3,
+        10
+      ],
+      "profile": "v1_7_candidate",
+      "profile_model_id": "SLC_v1_7_candidate",
+      "required_components": [
+        "v1_6_candidate",
+        "penalty_fit",
+        "research_ruling_policy"
+      ],
+      "rules_policy": "nfl-2026-e2-successor-v1.7-penalty-transitions",
+      "runtime_supported": true,
+      "source_root_env": "SLC_V1_7_GOAL_LINE_REPAIRED_SOURCE_ROOT",
+      "training_cutoff": "before_game_week",
+      "training_cutoff_scope": "before_game_week",
+      "use_playcall_frame_cache": true
     }
   },
   "note": "V1 family. Each entry is the full registry spec. Export builds from the pinned code_commit, not from this folder."

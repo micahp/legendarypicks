@@ -5,7 +5,7 @@ import subprocess
 from unittest.mock import patch
 from pathlib import Path
 
-from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, CURRENT_AUTONOMOUS_MODELS, get_model
+from slc_model_registry import MODELS, CURRENT_MODELS, SOURCE_EXECUTION_MODELS, AUTONOMOUS_MODELS, CURRENT_AUTONOMOUS_MODELS, get_model
 import slc_cli
 
 
@@ -47,7 +47,7 @@ class Registry(unittest.TestCase):
                           for model_id, entry in MODELS.items() if model_id in expected}, expected)
 
     def test_model_variants_have_pinned_source_and_policy(self):
-        self.assertEqual(set(MODELS), {"v1", "v1.5", "v1.6", "v1.7", "v2", "pbv1", "pbv1-off", "v2-frozen-tnf", "v2-simplified", "v2-support-aware", "v2-soft-conditioning"} | set(CURRENT_MODELS))
+        self.assertEqual(set(MODELS), {"v1", "v1.5", "v1.6", "v1.7", "v2", "pbv1", "pbv1-off", "v2-frozen-tnf", "v2-simplified", "v2-support-aware", "v2-soft-conditioning", "v1.7-goal-line-repaired"} | set(CURRENT_MODELS))
         for model_id, entry in MODELS.items():
             with self.subTest(model=model_id):
                 self.assertRegex(entry["code_commit"], r"^[0-9a-f]{40}$")
@@ -56,6 +56,21 @@ class Registry(unittest.TestCase):
                 self.assertIn("training_cutoff", entry)
                 self.assertIn("experimental_flags", entry)
                 self.assertTrue(entry["runtime_supported"])
+
+    def test_goal_line_repair_is_explicit_and_does_not_repin_campaign(self):
+        name = "v1.7-goal-line-repaired"
+        original = get_model("v1.7-reconciled")
+        candidate = get_model(name)
+        self.assertEqual(original["code_commit"], "60980da1224c035cc2f9d631db2de262c92f0451")
+        self.assertEqual(candidate["code_commit"], "c112ef24da219b25d62a91f57d94ffc216066aad")
+        self.assertNotIn(name, CURRENT_MODELS)
+        self.assertIn(name, SOURCE_EXECUTION_MODELS)
+        for key in ("build_args", "build_inputs", "family", "profile", "profile_model_id",
+                    "rules_policy", "enabled_layers", "training_cutoff", "required_components"):
+            self.assertEqual(candidate[key], original[key], key)
+        self.assertTrue(candidate["experimental_flags"]["research_only_penalties"])
+        self.assertNotEqual(candidate["source_root_env"], original["source_root_env"])
+        self.assertNotEqual(slc_cli._source_identity(candidate), slc_cli._source_identity(original))
 
     def test_v15_and_v16_use_registered_batch_loader_inputs(self):
         for model_id in ("v1.5", "v1.6"):

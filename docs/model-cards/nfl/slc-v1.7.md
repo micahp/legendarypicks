@@ -12,3 +12,4 @@
 
 **Evidence:** [16-type penalty enforcement](https://github.com/micahp/legendarypicks/blob/575d97f1/docs/research/SLC-V1.7-PENALTY-16-TYPE-ENFORCEMENT-2026-11-12.md).
 
+**December 17 goal-line scramble candidate:** `v1.7-goal-line-repaired`, source [`c112ef24`](https://github.com/micahp/legendarypicks/commit/c112ef24da219b25d62a91f57d94ffc216066aad), registered separately in the [V1 setup](../../../scripts/nfl_sequence/models/v1/setup.json). It uses the same inputs and penalty research settings as `v1.7-reconciled` but allows clean scoring scrambles to reuse exact goal-line credit before sampling. See the [repair evidence](../../research/SLC-V17-GOAL-LINE-SCRAMBLE-REPAIR-2026-12-17.md). The original campaign pin remains unchanged. Explicitly select the repaired identity for replay; the five original blocked full-game seeds still need verification.

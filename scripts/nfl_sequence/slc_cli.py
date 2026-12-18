@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(1, str(HERE.parents[1]))  # matchup_inputs imports the `scripts` package
 
-from slc_model_registry import MODELS, CURRENT_MODELS, AUTONOMOUS_MODELS, get_model, PARTICIPATION_FIELD_ASSET
+from slc_model_registry import MODELS, CURRENT_MODELS, SOURCE_EXECUTION_MODELS, AUTONOMOUS_MODELS, get_model, PARTICIPATION_FIELD_ASSET
 
 
 def _env_path(name, *, required=True):
@@ -891,7 +891,7 @@ def _read_source_inputs(path, models_dir):
     if data.get("schema") != "lp-slc-source-inputs-1":
         raise ValueError("SOURCE_INPUT_SCHEMA_MISMATCH")
     spec = get_model(data["model"])
-    if data["model"] not in CURRENT_MODELS or data.get("code_commit") != spec["code_commit"] or data.get("model_identity_sha256") != _source_identity(spec):
+    if data["model"] not in SOURCE_EXECUTION_MODELS or data.get("code_commit") != spec["code_commit"] or data.get("model_identity_sha256") != _source_identity(spec):
         raise ValueError("SOURCE_INPUT_MODEL_IDENTITY_MISMATCH")
     root = _installed_source(spec, models_dir)
     snapshot_path = _verify_file_pin(data["snapshot"])
@@ -1217,12 +1217,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="slc")
     commands = parser.add_subparsers(dest="command", required=True)
     install_cmd = commands.add_parser("install", help="install immutable statistical model source once")
-    install_cmd.add_argument("--model", required=True, choices=CURRENT_MODELS)
+    install_cmd.add_argument("--model", required=True, choices=SOURCE_EXECUTION_MODELS)
     install_cmd.add_argument("--models-dir", required=True, type=Path)
     install_cmd.add_argument("--source-repo", type=Path, default=HERE.parents[1])
     install_cmd.set_defaults(func=install_source)
     prepare_cmd = commands.add_parser("prepare", help="prepare immutable matchup inputs, no model execution")
-    prepare_cmd.add_argument("--model", required=True, choices=CURRENT_MODELS)
+    prepare_cmd.add_argument("--model", required=True, choices=SOURCE_EXECUTION_MODELS)
     prepare_cmd.add_argument("--models-dir", required=True, type=Path)
     prepare_cmd.add_argument("--snapshot", required=True, type=Path)
     prepare_cmd.add_argument("--db", required=True, type=Path)

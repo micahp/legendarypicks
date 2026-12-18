@@ -35,6 +35,26 @@ class SourceExecution(unittest.TestCase):
         self.assertNotEqual(slc_cli._source_identity(spec),
                             slc_cli._source_identity(dict(spec, profile="wrong")))
 
+    def test_repaired_candidate_manifest_admits_only_its_exact_source_identity(self):
+        name = "v1.7-goal-line-repaired"
+        spec = get_model(name)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "inputs.json"
+            data = {"schema": "lp-slc-source-inputs-1", "model": name,
+                    "code_commit": spec["code_commit"],
+                    "model_identity_sha256": slc_cli._source_identity(spec)}
+            path.write_text(json.dumps(data))
+            # Source checkout is the next gate; stop at it in this contract test.
+            with patch.object(slc_cli, "_installed_source", side_effect=RuntimeError("checkout reached")):
+                with self.assertRaisesRegex(RuntimeError, "checkout reached"):
+                    slc_cli._read_source_inputs(path, Path(tmp))
+            data["code_commit"] = get_model("v1.7-reconciled")["code_commit"]
+            path.write_text(json.dumps(data))
+            with patch.object(slc_cli, "_installed_source") as checkout:
+                with self.assertRaisesRegex(ValueError, "SOURCE_INPUT_MODEL_IDENTITY_MISMATCH"):
+                    slc_cli._read_source_inputs(path, Path(tmp))
+                checkout.assert_not_called()
+
     def test_prepared_manifest_cannot_select_another_model_pin(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "inputs.json"
