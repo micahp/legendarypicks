@@ -1,11 +1,11 @@
 # Week 14 SLC model family, 100 seeds per game: graded report
 
-Updated 2026-12-17 22:54 UTC. This report is rebuilt from the saved outputs each time the run advances. It is a partial result.
+Updated 2026-12-18 01:02 UTC. This report is rebuilt from the saved outputs each time the run advances. It is a partial result.
 
 ## Status
 
-- Games with at least one finished job: 5 of 15 (14_ATL_CLE, 14_BUF_GB, 14_CHI_MIA, 14_HOU_WAS, 14_IND_PHI).
-- Jobs passed: 32 of 120.
+- Games with at least one finished job: 9 of 15 (14_ATL_CLE, 14_BUF_GB, 14_CHI_MIA, 14_HOU_WAS, 14_IND_PHI, 14_KC_CIN, 14_LAC_LV, 14_LA_SF, 14_MIN_NE).
+- Jobs passed: 55 of 120.
 - Not run yet: DEN at NYJ and TB at BAL (no snapshot passes the replay gate; see Open items). The other games run in order.
 - V1 and V1.5 are held. Their existing results used packs built without the five blocker fixes. A rebuilt pack with the fixes is ready, and a full rerun is waiting for a decision (see Blocked seeds).
 - Snapshots are post-kickoff finalized replays, except BUF at GB, which has a verified pre-kickoff snapshot. No result here is a forecast.
@@ -30,18 +30,18 @@ Updated 2026-12-17 22:54 UTC. This report is rebuilt from the saved outputs each
 | V1 Complete (c7c2005, 10 seeds) | 3 | 0.720 | 29.6 | 77.4 | 1/3 | 1/3 | 3/3 | 66.9 | 0/0 |
 | Market | 3 | 0.109 | 7.2 | 13.5 | 3/3 | n/a | n/a | 28.2 | 0/0 |
 
-## The 6 models that are not held, 4 games
+## The 6 models that are not held, 8 games
 
 | Model | Games | Brier | Margin error | Total error | Win right | Cover right | Over right | Points per team | Blocked seeds |
 |---|---|---|---|---|---|---|---|---|---|
-| v1.6-reconciled | 4 | 0.203 | 8.0 | 13.2 | 3/4 | 2/4 | 1/4 | 20.3 | 0/400 |
-| v1.7-reconciled | 4 | 0.176 | 6.8 | 14.4 | 2/4 | 2/4 | 1/4 | 19.2 | 3/400 |
-| v2-frozen-tnf | 4 | 0.157 | 5.3 | 12.9 | 3/4 | 3/4 | 2/4 | 20.5 | 0/400 |
-| v2-simplified-reconciled | 4 | 0.192 | 5.9 | 11.5 | 3/4 | 3/4 | 3/4 | 21.2 | 0/400 |
-| v2-soft-conditioning-reconciled | 4 | 0.185 | 5.3 | 12.1 | 2/4 | 3/4 | 1/4 | 20.6 | 0/400 |
-| v2-support-aware-reconciled | 4 | 0.198 | 5.6 | 15.9 | 2/4 | 3/4 | 1/4 | 18.3 | 0/400 |
-| V1 Complete (c7c2005, 10 seeds) | 4 | 0.542 | 25.6 | 75.0 | 2/4 | 2/4 | 3/4 | 63.8 | 0/0 |
-| Market | 4 | 0.170 | 6.9 | 11.0 | 3/4 | n/a | n/a | 26.2 | 0/0 |
+| v1.6-reconciled | 8 | 0.258 | 14.3 | 13.1 | 3/8 | 3/8 | 3/8 | 21.3 | 0/800 |
+| v1.7-reconciled | 8 | 0.221 | 13.0 | 13.8 | 2/7 | 5/8 | 3/8 | 20.6 | 5/800 |
+| v2-frozen-tnf | 8 | 0.210 | 11.9 | 11.8 | 4/8 | 6/8 | 3/8 | 21.1 | 0/800 |
+| v2-simplified-reconciled | 8 | 0.205 | 11.6 | 12.3 | 6/8 | 6/8 | 4/8 | 22.0 | 0/800 |
+| v2-soft-conditioning-reconciled | 8 | 0.216 | 12.0 | 12.5 | 4/8 | 6/8 | 1/8 | 21.2 | 0/800 |
+| v2-support-aware-reconciled | 8 | 0.226 | 11.8 | 14.2 | 4/7 | 5/8 | 3/8 | 19.0 | 0/800 |
+| V1 Complete (c7c2005, 10 seeds) | 8 | 0.436 | 23.7 | 73.9 | 4/8 | 4/8 | 5/8 | 61.0 | 0/0 |
+| Market | 8 | 0.223 | 13.3 | 10.2 | 4/8 | n/a | n/a | 24.1 | 0/0 |
 
 ## By game (simulated mean score against actual)
 
@@ -51,7 +51,11 @@ Updated 2026-12-17 22:54 UTC. This report is rebuilt from the saved outputs each
 | BUF_GB | 40-37 | -2.5 | 51.5 | 28-26 (0.45) | 27-26 (0.49) | 20-25 (0.63) | 20-21 (0.53) | 22-22 (0.53) | 24-22 (0.41) | 25-21 (0.38) | 21-18 (0.37) |
 | CHI_MIA | 29-23 | -16.5 | 39.5 | 25-22 (0.38) | 28-20 (0.30) | 28-10 (0.08) | 28-11 (0.08) | 27-14 (0.14) | 26-14 (0.15) | 24-15 (0.24) | 23-13 (0.21) |
 | HOU_WAS | 19-22 | -3.0 | 44.5 | n/a | n/a | 22-22 (0.51) | 21-20 (0.44) | 21-22 (0.51) | 21-22 (0.53) | 21-21 (0.49) | 19-18 (0.45) |
-| IND_PHI | 27-0 | 3.0 | 41.5 | n/a | n/a | 18-22 (0.63) | 20-19 (0.52) | n/a | n/a | n/a | n/a |
+| IND_PHI | 27-0 | 3.0 | 41.5 | n/a | n/a | 18-22 (0.63) | 20-19 (0.52) | 18-21 (0.60) | 20-23 (0.61) | 20-22 (0.53) | 18-21 (0.69) |
+| KC_CIN | 20-30 | -2.5 | 49.5 | n/a | n/a | 26-26 (0.48) | 26-25 (0.47) | 25-24 (0.47) | 25-26 (0.58) | 23-24 (0.55) | 22-21 (0.50) |
+| LAC_LV | 41-18 | 3.0 | 43.5 | n/a | n/a | 15-19 (0.55) | 16-17 (0.52) | 19-19 (0.52) | 19-18 (0.46) | 18-18 (0.49) | 18-14 (0.37) |
+| LA_SF | 12-27 | 4.5 | 46.5 | n/a | n/a | 26-26 (0.47) | 27-26 (0.50) | 22-25 (0.62) | 23-29 (0.66) | 24-25 (0.49) | 20-23 (0.61) |
+| MIN_NE | 10-9 | -4.5 | 39.5 | n/a | n/a | 24-19 (0.31) | n/a | n/a | n/a | n/a | n/a |
 
 The number in brackets is the share of seeds the home team won.
 
@@ -61,12 +65,12 @@ The number in brackets is the share of seeds the home team won.
 |---|---|---|---|
 | v1-reconciled | 10 | 300 | qb_scramble_source_rows_missing x7, non_scramble_run_source_rows_missing x1, blocked_kick_outcome_unresolved x1, playcall_no_run_outcomes_in_cell x1 |
 | v1.5-reconciled | 7 | 300 | qb_scramble_source_rows_missing x3, blocked_kick_outcome_unresolved x2, safety_free_kick_not_modelled x1, playcall_no_run_outcomes_in_cell x1 |
-| v1.6-reconciled | 0 | 500 | none |
-| v1.7-reconciled | 3 | 500 | no_supported_outcome_for_intent x3 |
-| v2-frozen-tnf | 0 | 400 | none |
-| v2-simplified-reconciled | 0 | 400 | none |
-| v2-soft-conditioning-reconciled | 0 | 400 | none |
-| v2-support-aware-reconciled | 0 | 400 | none |
+| v1.6-reconciled | 0 | 900 | none |
+| v1.7-reconciled | 5 | 800 | no_supported_outcome_for_intent x5 |
+| v2-frozen-tnf | 0 | 800 | none |
+| v2-simplified-reconciled | 0 | 800 | none |
+| v2-soft-conditioning-reconciled | 0 | 800 | none |
+| v2-support-aware-reconciled | 0 | 800 | none |
 
 ### Blocked V1 and V1.5 seeds rerun with the five blocker fixes
 
