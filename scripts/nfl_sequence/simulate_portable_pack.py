@@ -35,11 +35,72 @@ from batch_launch_gate import accepted_full_game_row
 from slc_pregame_context import current_streaks_for_snapshot
 
 
+def replay_admission_errors(snapshot):
+    """Why a post-kickoff finalized snapshot may not drive a labeled replay; empty means admissible.
+
+    Kept in this file because a pack runs its own bundled engine files, which predate pregame_snapshot's copy.
+    test_replay_snapshot_admission checks that the two copies agree.
+    """
+    evaluation = snapshot.get("evaluation") or {}
+    errors = []
+    if evaluation.get("class") != "post_kickoff_finalized":
+        errors.append("class is %r, not post_kickoff_finalized" % (evaluation.get("class"),))
+    if evaluation.get("verified") is not False:
+        errors.append("a finalized snapshot must carry verified=false")
+    if evaluation.get("unverified_inputs") != []:
+        errors.append("unverified_inputs is not an empty list")
+    evidence = evaluation.get("official_current_evidence") or {}
+    if evidence.get("unaccepted_identities") != 0:
+        errors.append("unaccepted_identities is not 0")
+    captures = evidence.get("captures") or {}
+    if not (captures.get("home") and captures.get("away")):
+        errors.append("official current-roster captures missing for a side")
+    return errors
+
+
+_PAST_KICKOFF_REFUSAL = "cutoff is not before scheduled kickoff"
+
+
+def _runner_snapshot_loader():
+    """This checkout's pregame_snapshot, which knows the post_kickoff_finalized class (the pack's copy may not)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("runner_pregame_snapshot",
+                                                  str(Path(__file__).resolve().parent / "pregame_snapshot.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_snapshot_for_run(bundled_loader, path, runner_loader=_runner_snapshot_loader):
+    """Load with the pack's loader; fall back to the runner's only for a clean post-kickoff finalized snapshot.
+
+    The pack's bundled loader predates the finalized class and refuses any snapshot cut off at or after kickoff.
+    Only that one refusal, and only for a snapshot that replay_admission_errors accepts, is retried. Every other
+    error, and every other class, propagates unchanged.
+    """
+    try:
+        return bundled_loader.load_frozen_snapshot(path)
+    except ValueError as exc:
+        if _PAST_KICKOFF_REFUSAL not in str(exc):
+            raise
+        try:
+            payload = json.loads(Path(path).read_text())
+        except (OSError, json.JSONDecodeError):
+            raise exc
+        candidate = payload.get("pregame_snapshot", payload) if isinstance(payload, dict) else None
+        if not isinstance(candidate, dict) or replay_admission_errors(candidate):
+            raise exc
+        return runner_loader().load_frozen_snapshot(path)
+
+
 def require_verified_snapshot(snapshot, allow_invalid_research=False):
     """Forecast evidence and legal game completion are independent gates."""
     verified = (snapshot.get("evaluation") or {}).get("verified") is True
     if not verified and not allow_invalid_research:
-        raise ModelPackError("RUNTIME_SNAPSHOT_UNVERIFIED: rebuild from cutoff evidence or explicitly use --allow-invalid-research")
+        # A clean post-kickoff finalized snapshot is a labeled replay input. It stays unverified, so the
+        # output is not forecast eligible, and the full-game acceptance gate still applies to every seed.
+        if replay_admission_errors(snapshot):
+            raise ModelPackError("RUNTIME_SNAPSHOT_UNVERIFIED: rebuild from cutoff evidence or explicitly use --allow-invalid-research")
     return verified
 
 
@@ -219,6 +280,18 @@ def _forbid_source_table_reads(allowed=()):
     os.open = checked_os_open
 
 
+def _blocked_context(attempt, last_plays=6):
+    """What a block saved: the drive, the game state at the stop, the error stack and the last plays.
+    Plays keep only plain values, so the result is safe to write as JSON."""
+    plain = (str, int, float, bool, type(None))
+    plays = [{k: v for k, v in play.items() if isinstance(v, plain)}
+             for play in (attempt.get("plays_before_block") or [])[-last_plays:] if isinstance(play, dict)]
+    return {"drive_index": attempt.get("drive_index"), "offense_team": attempt.get("offense_team"),
+            "quarter_start": attempt.get("quarter_start"), "clock_start": attempt.get("clock_start"),
+            "plays_before_block_count": len(attempt.get("plays_before_block") or []),
+            "halt_context": attempt.get("halt_context") or {}, "last_plays": plays}
+
+
 def _run_seed(seed, reference, snapshot, gs, slc_engine=None, rng_plan=None, decisions_out=None,
               diagnostics_out=None, playcall_out=None):
     if slc_engine is not None and slc_engine.is_slc(reference):
@@ -395,6 +468,8 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
             row["research_only_penalty_model"] = penalty_research
         if seed_diagnostics:
             row["execution_diagnostics"] = seed_diagnostics
+        if record.get("blocked_attempt"):
+            row["blocked_context"] = _blocked_context(record["blocked_attempt"])
         configured_method = (get_model(args.model).get("experimental_flags", {}).get("row_conditioning_method")
                              if getattr(args, "model", None) else None)
         if valid and configured_method and not ((seed_diagnostics.get("row_conditioning") or {}).get("method_counts") or {}).get(configured_method):
@@ -576,7 +651,7 @@ def _run(args, engine_dir):
         raise ModelPackError("RUNTIME_SNAPSHOT_UNREADABLE: " + str(exc)) from exc
     runtime_model_inputs = (snapshot_payload.get("runtime_model_inputs")
                             if isinstance(snapshot_payload, dict) else None)
-    runtime_snapshot = snapshot_loader.load_frozen_snapshot(args.snapshot)
+    runtime_snapshot = load_snapshot_for_run(snapshot_loader, args.snapshot)
     if (flags.get("matchup_bound") and not game_independent
             and runtime_snapshot.get("snapshot_sha256") != config.get("build_source_snapshot_sha256")):
         raise ModelPackError("MATCHUP_BOUND_PACK_SNAPSHOT_MISMATCH")
@@ -881,6 +956,7 @@ def _run(args, engine_dir):
         "snapshot_sha256": pregame_state_sha256,
         "runtime_snapshot_sha256": snapshot["snapshot_sha256"],
         "snapshot_verified": snapshot_verified,
+        "snapshot_class": (runtime_snapshot.get("evaluation") or {}).get("class"),
         "run_class": ("research" if research else "cutoff_filtered_reconstruction"
                       if revised_scores else "verified_snapshot_research_batch"
                       if research_penalties else "verified_snapshot_batch"),

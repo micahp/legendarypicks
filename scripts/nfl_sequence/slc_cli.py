@@ -536,10 +536,13 @@ def _resolve_export_inputs(model_id, spec, snapshot, *, family_models=None, pins
                 if flag == "--playcall-fg-kicker" and score_cache is not None:
                     _kicker_match(path, snap)
                 if flag == "--participation-snap-counts":
-                    from matchup_inputs import assert_snap_counts_match
+                    from matchup_inputs import assert_snap_counts_match, snap_count_expectations
                     assert_snap_counts_match(path, snap)
+                    bye_evidence = snap_count_expectations(snap)
                 artifacts[flag] = {"path": value, "sha256": digest,
                                    "matched_saved_pin": bool(value in pins or saved_pin == digest)}
+                if flag == "--participation-snap-counts" and bye_evidence:
+                    artifacts[flag]["expected_last_week"] = bye_evidence
                 if source_owned:
                     artifacts[flag]["source_relative_path"] = str(path.relative_to(source_root.resolve()))
                     artifacts[flag]["source_commit"] = spec.get("code_commit")
@@ -838,7 +841,11 @@ def _source_snapshot(path):
     from prop_identity import validated_priced_qbs
     snapshot = pregame_snapshot.load_frozen_snapshot(str(path))
     if (snapshot.get("evaluation") or {}).get("verified") is not True:
-        raise ValueError("UNVERIFIED_SOURCE_SNAPSHOT")
+        # A clean post-kickoff finalized snapshot may drive a labeled replay. It stays unverified, so no
+        # forecast is ever built from it; every roster and identity check below still applies.
+        reasons = pregame_snapshot.replay_admission_errors(snapshot)
+        if reasons:
+            raise ValueError("UNVERIFIED_SOURCE_SNAPSHOT: " + "; ".join(reasons))
     checks, resolved = roster_preflight.check(snapshot, validated_priced_qbs(snapshot))
     checks.append(roster_preflight.exclusions_applied(snapshot, resolved))
     if (snapshot.get("roster_resolution") or {}).get("content_hash") != resolved["content_hash"]:
@@ -912,7 +919,7 @@ def _read_source_inputs(path, models_dir):
     counts = artifacts.get("--participation-snap-counts")
     if counts is not None:
         from matchup_inputs import assert_snap_counts_match
-        assert_snap_counts_match(counts["path"], snap)
+        assert_snap_counts_match(counts["path"], snap, expected_last=counts.get("expected_last_week"))
         count_evidence = json.loads(Path(counts["path"]).read_text())
         # Unknown release evidence is not a prospective forecast.
         revised = revised or count_evidence.get("source_scope") != "cutoff_available"
@@ -933,6 +940,8 @@ def prepare_source_inputs(args):
     database_pin = _pin_file(args.db)
     snapshot = Path(snapshot_pin["path"])
     database = Path(database_pin["path"])
+    from matchup_inputs import use_schedule_db
+    use_schedule_db(database)  # a team on a bye ends its snap counts on its last game, per the schedule in this database
     snap = _source_snapshot(snapshot)
     output = args.out.resolve()
     if output.exists():
@@ -957,7 +966,8 @@ def prepare_source_inputs(args):
     data = {"schema": "lp-slc-source-inputs-1", "model": args.model,
             "code_commit": spec["code_commit"], "model_identity_sha256": _source_identity(spec),
             "game_id": snap["schedule"]["game_id"], "snapshot_sha256": snap["snapshot_sha256"],
-            "snapshot": snapshot_pin, "database": database_pin, "artifacts": artifacts,
+            "snapshot": snapshot_pin, "snapshot_class": (snap.get("evaluation") or {}).get("class"),
+            "database": database_pin, "artifacts": artifacts,
             "score_policy": args.score_source_policy}
     # Validate before publishing; input preparation never launches the engine.
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -1031,6 +1041,28 @@ def run_source(args):
         raise
 
 
+def _replay_run_args(snapshot, replay):
+    """--replay runs a clean post-kickoff finalized snapshot as a labeled, non-forecast replay.
+
+    It forwards the runner's explicit research mode, which keeps the run unverified and not forecast eligible. A snapshot
+    that fails replay admission is refused, so --replay can never carry an unverified or dirty snapshot into a run.
+    """
+    if not replay:
+        return []
+    # Load under a private name. A plain import would leave this checkout's pregame_snapshot in sys.modules, and the
+    # pack's bundled engine would then use it in place of its own pinned copy.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("slc_cli_replay_pregame_snapshot", str(HERE / "pregame_snapshot.py"))
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    payload = json.loads(Path(snapshot).read_text())
+    snap = payload.get("pregame_snapshot", payload) if isinstance(payload, dict) else {}
+    reasons = checker.replay_admission_errors(snap)
+    if reasons:
+        raise ValueError("REPLAY_SNAPSHOT_NOT_ADMISSIBLE: " + "; ".join(reasons))
+    return ["--allow-invalid-research"]
+
+
 def simulate(args):
     import simulate_portable_pack
     models_dir = args.models_dir.resolve()
@@ -1067,6 +1099,9 @@ def simulate(args):
     if args.records_out:
         run_args += ["--records-out", str(args.records_out.resolve())]
     run_args += _pack_game_input_args(args, snapshot)
+    run_args += _replay_run_args(snapshot, getattr(args, "replay", False))
+    if getattr(args, "allow_blocked_seeds", False) and "--allow-invalid-research" not in run_args:
+        run_args.append("--allow-invalid-research")
     if getattr(args, "export_boxscores", False):
         run_args.append("--export-boxscores")
     return simulate_portable_pack.main(run_args)
@@ -1258,6 +1293,10 @@ def main(argv=None):
                          help="write full per-seed records for exact legacy parity comparison")
     sim_cmd.add_argument("--inputs", type=Path,
                          help="prepared source inputs for this game; a game-independent pack reads its game inputs from them")
+    sim_cmd.add_argument("--allow-blocked-seeds", action="store_true",
+                         help="keep running after a seed blocks on a missing source row; the output is research, not a forecast")
+    sim_cmd.add_argument("--replay", action="store_true",
+                         help="run a clean post-kickoff finalized snapshot as a labeled replay; the output is not a forecast")
     sim_cmd.add_argument("--export-boxscores", action="store_true",
                          help="embed the model's schema-6 box score per valid seed, as source runs do")
     sim_cmd.add_argument("--season-data", type=Path,

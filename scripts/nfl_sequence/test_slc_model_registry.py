@@ -24,6 +24,14 @@ class ModelFolderSetup(unittest.TestCase):
             self.assertIn(name, data["models"])
 
 
+_BLOCKER_FIX_BUILD_ARGS = [
+    "--slc-blocker-fix", "run_scramble_backoff",
+    "--slc-blocker-fix", "long_field_goal_feasibility",
+    "--slc-blocker-fix", "blocked_kick_source_audit",
+    "--slc-blocker-fix", "blocked_kick_geometry",
+    "--slc-blocker-fix", "safety_free_kick_boundaries",
+]
+
 class Registry(unittest.TestCase):
     def test_registry_pins_overtime_required_family_releases(self):
         expected = {
@@ -114,6 +122,11 @@ class Registry(unittest.TestCase):
             self.assertEqual(MODELS[name]["code_commit"], pin)
             self.assertNotEqual(MODELS[old]["code_commit"], pin)
             for key in ("build_args", "profile", "profile_model_id", "rules_policy", "enabled_layers"):
+                if key == "build_args" and old in ("v1", "v1.5"):
+                    # Rebuilt with the five blocker fixes on. With empty build arguments the fixes stay off and
+                    # seeds block on source cells with no rows (week 11: v1 lost 56, v1.5 lost 41 of 1300).
+                    self.assertEqual(MODELS[name][key], MODELS[old][key] + _BLOCKER_FIX_BUILD_ARGS)
+                    continue
                 self.assertEqual(MODELS[name][key], MODELS[old][key])
             expected_inputs = list(MODELS[old]["build_inputs"])
             if old in ("v1.6", "v1.7"):

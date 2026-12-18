@@ -1243,7 +1243,9 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
             raise ValueError(f'model source has no season_layers.check_score_source: {module_path}')
         schedule = snapshot['schedule']
         kickoff = pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc'])
-        if cutoff >= kickoff:
+        if cutoff >= kickoff and pregame_snapshot.replay_admission_errors(snapshot):
+            # A clean post-kickoff finalized snapshot is a labeled replay input. The history cutoff below comes from
+            # the kickoff, not from the snapshot time, so no game after kickoff enters the season blend.
             raise ValueError('SCORE_SOURCE_SNAPSHOT_NOT_PREGAME')
         evidence = module.Evidence.for_target(
             str(db_path), int(schedule['season']), schedule['game_id'], kickoff)

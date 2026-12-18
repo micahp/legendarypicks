@@ -54,7 +54,18 @@
       "use_playcall_frame_cache": true
     },
     "v1-reconciled": {
-      "build_args": [],
+      "build_args": [
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries"
+      ],
       "build_inputs": [
         {
           "env": "SLC_V1_PLAYCALL_ARTIFACT",
@@ -153,7 +164,18 @@
       "use_playcall_frame_cache": true
     },
     "v1.5-reconciled": {
-      "build_args": [],
+      "build_args": [
+        "--slc-blocker-fix",
+        "run_scramble_backoff",
+        "--slc-blocker-fix",
+        "long_field_goal_feasibility",
+        "--slc-blocker-fix",
+        "blocked_kick_source_audit",
+        "--slc-blocker-fix",
+        "blocked_kick_geometry",
+        "--slc-blocker-fix",
+        "safety_free_kick_boundaries"
+      ],
       "build_inputs": [
         {
           "env": "SLC_V1_5_PLAYCALL_ARTIFACT",

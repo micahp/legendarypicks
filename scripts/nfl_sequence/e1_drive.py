@@ -21,6 +21,7 @@ import json
 import random
 import sqlite3
 import sys
+import traceback
 from collections import Counter
 from pathlib import Path
 
@@ -183,10 +184,13 @@ def flips_between(start_quarter, quarter):
     return sum(1 for b in FLIP_AFTER if start_quarter <= b < quarter)
 
 
-def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, partial=None, sampling_policy=None):
+def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, partial=None, sampling_policy=None,
+             halt_context=None):
     """`clock` is an optional research clock (clock_d.BoundaryClock). None keeps the E2 runoff from the pool.
     `partial`, when given, receives the plays made before a block, so a blocked drive keeps its evidence.
-    `sampling_policy`, when given, samples events and source plays using the current simulated teams' context."""
+    `sampling_policy`, when given, samples events and source plays using the current simulated teams' context.
+    `halt_context`, when given, is filled on a block with the game state at the stop, the reason and the stack
+    of the error that caused it. It never changes a draw."""
     rng = random.Random(seed)
     start_offense, start_defense = start['offense'], start['defense']
     start_quarter, start_dir = start['quarter'], start['dir']
@@ -203,6 +207,16 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
     def halt(reason):
         if partial is not None:
             partial.extend(plays)
+        if halt_context is not None:
+            error = sys.exc_info()[1]
+            halt_context.update({
+                'reason': reason, 'plays_made_in_drive': len(plays),
+                'state_at_stop': dict(st),
+                'cell_key': [st['down'], e0.ydstogo_bucket(st['togo']), e0.yardline_bucket(st['yl'])],
+                'error_type': type(error).__name__ if error is not None else None,
+                'stack': ''.join(traceback.format_exception(type(error), error, error.__traceback__))
+                if error is not None else None,
+            })
         return None, reason
     while terminal is None:
         if len(plays) >= MAX_PLAYS:
