@@ -76,9 +76,30 @@ The number in brackets is the share of seeds the home team won.
 | v2-soft-conditioning-reconciled | 0 | 1100 | none |
 | v2-support-aware-reconciled | 0 | 1100 | none |
 
-## Props (11 games, same games as the tables above)
+## Props
 
-Props are graded like the Week 14 engine compare. Each prop row is one player line. The model over-probability is the share of seeds where the player stat is strictly greater than the line. Brier scores that probability against the actual result (over = 1, under = 0). A side is taken when the model probability is on the other side of the market probability. Side right counts the taken sides that matched the actual result.
+### The three NFL props engines (Week 14, matched rows)
+
+These are the Legendary Picks NFL player-prop systems. Marcel-lite is the live player baseline. Spec B v2 is the raw stat generator. Spec B v2 + Forward Platt is a research candidate. It is not promoted.
+
+Grader: `grade_nfl_prop_baseline.py` (Marcel-lite) and `grade_nfl_prop_probabilities.py` (v2) for 2026, and `nfl_prop_forward_platt_candidate.py` (Forward Platt), run on the dev database against settled 2026 props. Week 14 covers 15 games. The matched set is the 3,272 prop lines that all three engines priced.
+
+| Engine | Brier (matched) | Market Brier (matched) | Sides taken | Side right |
+|---|---|---|---|---|
+| Marcel-lite | 0.2412 | 0.2370 | 3,195 | 56.0% |
+| Spec B v2 raw | 0.2447 | 0.2370 | 3,272 | 49.0% |
+| Spec B v2 + Forward Platt | 0.2282 | 0.2373 | 3,272 | 47.5% |
+
+Lower Brier is better. The market row is the price on the same lines. These are one week and a small sample, so treat differences as tentative.
+
+Season-wide (weeks 3 to 15, 83,409 items), from the candidate script's own paired test:
+- Forward Platt vs raw v2: Brier better by 0.0155 (interval excludes zero).
+- Forward Platt vs market: Brier worse by 0.0015 (interval includes zero, not established).
+- The script lists three reasons it is not promoted: pre-kickoff projection and injury inputs are not independently verified, the played-only subset has selection, and no independent market increment is claimed.
+
+### SLC family props (separate set, not the NFL engines above)
+
+Props for the 8 SLC models, graded from the saved box scores on the 11 games above. This is a separate system from the three NFL engines.
 
 | Model | Props graded | Brier | Market Brier | Sides taken | Side right |
 |---|---|---|---|---|---|
