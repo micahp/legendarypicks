@@ -1,61 +1,65 @@
 # Week 14 SLC model family, 100 seeds per game: graded report
 
-Updated 2026-12-18 01:02 UTC. This report is rebuilt from the saved outputs each time the run advances. It is a partial result.
+Updated 2026-12-18 20:13 UTC. This report is rebuilt from the saved outputs each time the run advances. It is a partial result.
 
 ## Status
 
-- Games with at least one finished job: 9 of 15 (14_ATL_CLE, 14_BUF_GB, 14_CHI_MIA, 14_HOU_WAS, 14_IND_PHI, 14_KC_CIN, 14_LAC_LV, 14_LA_SF, 14_MIN_NE).
-- Jobs passed: 55 of 120.
-- Not run yet: DEN at NYJ and TB at BAL (no snapshot passes the replay gate; see Open items). The other games run in order.
-- V1 and V1.5 are held. Their existing results used packs built without the five blocker fixes. A rebuilt pack with the fixes is ready, and a full rerun is waiting for a decision (see Blocked seeds).
-- Snapshots are post-kickoff finalized replays, except BUF at GB, which has a verified pre-kickoff snapshot. No result here is a forecast.
+- Games complete, all 8 models: 11 of 15 (14_ATL_CLE, 14_BUF_GB, 14_CHI_MIA, 14_HOU_WAS, 14_IND_PHI, 14_KC_CIN, 14_LAC_LV, 14_LA_SF, 14_MIN_NE, 14_NYG_SEA, 14_TEN_DET).
+- Jobs passed: 88 of 88 (11 games x 8 models).
+- Not run: DEN at NYJ, TB at BAL, PIT at JAX, NO at CAR. Reasons are in Open items.
+- V1 and V1.5 run on packs rebuilt with the five blocker fixes, for all 11 games. V1.7 runs on the pack without the goal-line repair.
+- Snapshot classes: 7 games are finalized replays (run with --replay). 4 games are prospective forecasts: BUF at GB, LAC at LV, LA at SF, NYG at SEA. Those run as normal forecasts, not replays.
 - Seeds 300001 to 300100, 100 per game and model. A blocked seed is a seed that stopped on a source cell with no rows. It is counted and left out of the averages.
 - Actual scores come from the Week 14 schedule table, the same source as the V1 Complete report. I checked IND at PHI (27-0) and CHI at MIA against player touchdown totals.
-- With 3 to 5 games, a difference of one game right or wrong is noise. Do not rank models from this version.
+- With 11 games, a few results change the picture. Treat small gaps as noise.
 - V1 Complete is the Gridiron engine from the earlier comparison. Its scores are about 67 points per team in that run, so its error columns are not a fair match for a statistical model.
 - Scores are graded against the final game result, as in the V1 Complete report. "Cover" uses the market spread and "Over" uses the market total. Market and V1 Complete rows use the same games.
 
-## All 8 models, same 3 games (14_ATL_CLE, 14_BUF_GB, 14_CHI_MIA)
+## All 8 models, same 11 games (14_ATL_CLE, 14_BUF_GB, 14_CHI_MIA, 14_HOU_WAS, 14_IND_PHI, 14_KC_CIN, 14_LAC_LV, 14_LA_SF, 14_MIN_NE, 14_NYG_SEA, 14_TEN_DET)
 
 | Model | Games | Brier | Margin error | Total error | Win right | Cover right | Over right | Points per team | Blocked seeds |
 |---|---|---|---|---|---|---|---|---|---|
-| v1-reconciled | 3 | 0.268 | 7.3 | 9.5 | 2/3 | 1/3 | 3/3 | 23.4 | 10/300 |
-| v1.5-reconciled | 3 | 0.178 | 6.3 | 9.2 | 3/3 | 1/3 | 3/3 | 23.6 | 7/300 |
-| v1.6-reconciled | 3 | 0.190 | 9.5 | 16.8 | 2/3 | 1/3 | 0/3 | 19.8 | 0/300 |
-| v1.7-reconciled | 3 | 0.131 | 7.9 | 19.0 | 2/3 | 1/3 | 0/3 | 18.7 | 2/300 |
-| v2-frozen-tnf | 3 | 0.130 | 6.3 | 16.3 | 2/3 | 2/3 | 1/3 | 20.0 | 0/300 |
-| v2-simplified-reconciled | 3 | 0.182 | 7.1 | 14.5 | 2/3 | 2/3 | 2/3 | 20.9 | 0/300 |
-| v2-soft-conditioning-reconciled | 3 | 0.160 | 6.1 | 15.7 | 2/3 | 2/3 | 0/3 | 20.3 | 0/300 |
-| v2-support-aware-reconciled | 3 | 0.163 | 6.1 | 19.7 | 2/3 | 2/3 | 0/3 | 18.3 | 0/300 |
-| V1 Complete (c7c2005, 10 seeds) | 3 | 0.720 | 29.6 | 77.4 | 1/3 | 1/3 | 3/3 | 66.9 | 0/0 |
-| Market | 3 | 0.109 | 7.2 | 13.5 | 3/3 | n/a | n/a | 28.2 | 0/0 |
+| v1-reconciled | 11 | 0.196 | 11.3 | 12.6 | 7/11 | 5/11 | 5/11 | 23.6 | 0/1100 |
+| v1.5-reconciled | 11 | 0.217 | 11.4 | 11.6 | 8/11 | 5/11 | 6/11 | 23.6 | 0/1100 |
+| v1.6-reconciled | 11 | 0.209 | 12.9 | 13.3 | 6/11 | 4/11 | 4/11 | 21.3 | 0/1100 |
+| v1.7-reconciled | 11 | 0.189 | 12.1 | 13.2 | 5/10 | 6/11 | 5/11 | 20.6 | 5/1100 |
+| v2-frozen-tnf | 11 | 0.194 | 11.2 | 12.3 | 6/11 | 8/11 | 4/11 | 21.1 | 0/1100 |
+| v2-simplified-reconciled | 11 | 0.184 | 10.7 | 12.5 | 9/11 | 8/11 | 5/11 | 22.1 | 0/1100 |
+| v2-soft-conditioning-reconciled | 11 | 0.192 | 11.0 | 12.6 | 7/11 | 8/11 | 2/11 | 21.2 | 0/1100 |
+| v2-support-aware-reconciled | 11 | 0.201 | 10.7 | 14.5 | 7/10 | 7/11 | 3/11 | 19.2 | 0/1100 |
+| V1 Complete (c7c2005, 10 seeds) | 11 | 0.395 | 22.8 | 80.7 | 5/11 | 5/11 | 7/11 | 63.4 | 0/0 |
+| Market | 11 | 0.179 | 11.9 | 10.2 | 7/11 | n/a | n/a | 23.0 | 0/0 |
 
-## The 6 models that are not held, 8 games
+## The 6 models that are not held, 11 games
 
 | Model | Games | Brier | Margin error | Total error | Win right | Cover right | Over right | Points per team | Blocked seeds |
 |---|---|---|---|---|---|---|---|---|---|
-| v1.6-reconciled | 8 | 0.258 | 14.3 | 13.1 | 3/8 | 3/8 | 3/8 | 21.3 | 0/800 |
-| v1.7-reconciled | 8 | 0.221 | 13.0 | 13.8 | 2/7 | 5/8 | 3/8 | 20.6 | 5/800 |
-| v2-frozen-tnf | 8 | 0.210 | 11.9 | 11.8 | 4/8 | 6/8 | 3/8 | 21.1 | 0/800 |
-| v2-simplified-reconciled | 8 | 0.205 | 11.6 | 12.3 | 6/8 | 6/8 | 4/8 | 22.0 | 0/800 |
-| v2-soft-conditioning-reconciled | 8 | 0.216 | 12.0 | 12.5 | 4/8 | 6/8 | 1/8 | 21.2 | 0/800 |
-| v2-support-aware-reconciled | 8 | 0.226 | 11.8 | 14.2 | 4/7 | 5/8 | 3/8 | 19.0 | 0/800 |
-| V1 Complete (c7c2005, 10 seeds) | 8 | 0.436 | 23.7 | 73.9 | 4/8 | 4/8 | 5/8 | 61.0 | 0/0 |
-| Market | 8 | 0.223 | 13.3 | 10.2 | 4/8 | n/a | n/a | 24.1 | 0/0 |
+| v1-reconciled | 11 | 0.196 | 11.3 | 12.6 | 7/11 | 5/11 | 5/11 | 23.6 | 0/1100 |
+| v1.5-reconciled | 11 | 0.217 | 11.4 | 11.6 | 8/11 | 5/11 | 6/11 | 23.6 | 0/1100 |
+| v1.6-reconciled | 11 | 0.209 | 12.9 | 13.3 | 6/11 | 4/11 | 4/11 | 21.3 | 0/1100 |
+| v1.7-reconciled | 11 | 0.189 | 12.1 | 13.2 | 5/10 | 6/11 | 5/11 | 20.6 | 5/1100 |
+| v2-frozen-tnf | 11 | 0.194 | 11.2 | 12.3 | 6/11 | 8/11 | 4/11 | 21.1 | 0/1100 |
+| v2-simplified-reconciled | 11 | 0.184 | 10.7 | 12.5 | 9/11 | 8/11 | 5/11 | 22.1 | 0/1100 |
+| v2-soft-conditioning-reconciled | 11 | 0.192 | 11.0 | 12.6 | 7/11 | 8/11 | 2/11 | 21.2 | 0/1100 |
+| v2-support-aware-reconciled | 11 | 0.201 | 10.7 | 14.5 | 7/10 | 7/11 | 3/11 | 19.2 | 0/1100 |
+| V1 Complete (c7c2005, 10 seeds) | 11 | 0.395 | 22.8 | 80.7 | 5/11 | 5/11 | 7/11 | 63.4 | 0/0 |
+| Market | 11 | 0.179 | 11.9 | 10.2 | 7/11 | n/a | n/a | 23.0 | 0/0 |
 
 ## By game (simulated mean score against actual)
 
 | Game | Actual (away-home) | Market spread | Market total | v1 | v1.5 | v1.6 | v1.7 | v2-frozen-tnf | v2-simplified | v2-soft-conditioning | v2-support-aware |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| ATL_CLE | 13-27 | 3.5 | 37.5 | 22-18 (0.33) | 20-20 (0.55) | 15-20 (0.59) | 14-19 (0.67) | 15-20 (0.69) | 20-19 (0.40) | 19-18 (0.47) | 18-17 (0.45) |
-| BUF_GB | 40-37 | -2.5 | 51.5 | 28-26 (0.45) | 27-26 (0.49) | 20-25 (0.63) | 20-21 (0.53) | 22-22 (0.53) | 24-22 (0.41) | 25-21 (0.38) | 21-18 (0.37) |
-| CHI_MIA | 29-23 | -16.5 | 39.5 | 25-22 (0.38) | 28-20 (0.30) | 28-10 (0.08) | 28-11 (0.08) | 27-14 (0.14) | 26-14 (0.15) | 24-15 (0.24) | 23-13 (0.21) |
-| HOU_WAS | 19-22 | -3.0 | 44.5 | n/a | n/a | 22-22 (0.51) | 21-20 (0.44) | 21-22 (0.51) | 21-22 (0.53) | 21-21 (0.49) | 19-18 (0.45) |
-| IND_PHI | 27-0 | 3.0 | 41.5 | n/a | n/a | 18-22 (0.63) | 20-19 (0.52) | 18-21 (0.60) | 20-23 (0.61) | 20-22 (0.53) | 18-21 (0.69) |
-| KC_CIN | 20-30 | -2.5 | 49.5 | n/a | n/a | 26-26 (0.48) | 26-25 (0.47) | 25-24 (0.47) | 25-26 (0.58) | 23-24 (0.55) | 22-21 (0.50) |
-| LAC_LV | 41-18 | 3.0 | 43.5 | n/a | n/a | 15-19 (0.55) | 16-17 (0.52) | 19-19 (0.52) | 19-18 (0.46) | 18-18 (0.49) | 18-14 (0.37) |
-| LA_SF | 12-27 | 4.5 | 46.5 | n/a | n/a | 26-26 (0.47) | 27-26 (0.50) | 22-25 (0.62) | 23-29 (0.66) | 24-25 (0.49) | 20-23 (0.61) |
-| MIN_NE | 10-9 | -4.5 | 39.5 | n/a | n/a | 24-19 (0.31) | n/a | n/a | n/a | n/a | n/a |
+| ATL_CLE | 13-27 | 3.5 | 37.5 | 19-19 (0.46) | 21-19 (0.42) | 15-20 (0.59) | 14-19 (0.67) | 15-20 (0.69) | 20-19 (0.40) | 19-18 (0.47) | 18-17 (0.45) |
+| BUF_GB | 40-37 | -2.5 | 51.5 | 26-24 (0.37) | 26-24 (0.47) | 20-25 (0.63) | 20-21 (0.53) | 22-22 (0.53) | 24-22 (0.41) | 25-21 (0.38) | 21-18 (0.37) |
+| CHI_MIA | 29-23 | -16.5 | 39.5 | 25-20 (0.33) | 25-21 (0.37) | 28-10 (0.08) | 28-11 (0.08) | 27-14 (0.14) | 26-14 (0.15) | 24-15 (0.24) | 23-13 (0.21) |
+| HOU_WAS | 19-22 | -3.0 | 44.5 | 22-24 (0.57) | 22-22 (0.46) | 22-22 (0.51) | 21-20 (0.44) | 21-22 (0.51) | 21-22 (0.53) | 21-21 (0.49) | 19-18 (0.45) |
+| IND_PHI | 27-0 | 3.0 | 41.5 | 20-29 (0.76) | 21-29 (0.80) | 18-22 (0.63) | 20-19 (0.52) | 18-21 (0.60) | 20-23 (0.61) | 20-22 (0.53) | 18-21 (0.69) |
+| KC_CIN | 20-30 | -2.5 | 49.5 | 27-27 (0.47) | 26-27 (0.58) | 26-26 (0.48) | 26-25 (0.47) | 25-24 (0.47) | 25-26 (0.58) | 23-24 (0.55) | 22-21 (0.50) |
+| LAC_LV | 41-18 | 3.0 | 43.5 | 26-19 (0.28) | 27-19 (0.20) | 15-19 (0.55) | 16-17 (0.52) | 19-19 (0.52) | 19-18 (0.46) | 18-18 (0.49) | 18-14 (0.37) |
+| LA_SF | 12-27 | 4.5 | 46.5 | 27-26 (0.47) | 24-25 (0.54) | 26-26 (0.47) | 27-26 (0.50) | 22-25 (0.62) | 23-29 (0.66) | 24-25 (0.49) | 20-23 (0.61) |
+| MIN_NE | 10-9 | -4.5 | 39.5 | 26-24 (0.37) | 26-24 (0.46) | 24-19 (0.31) | 21-16 (0.34) | 21-21 (0.51) | 23-22 (0.46) | 22-19 (0.45) | 20-20 (0.48) |
+| NYG_SEA | 10-38 | 9.5 | 39.5 | 20-25 (0.73) | 21-26 (0.68) | 17-23 (0.69) | 18-22 (0.63) | 19-22 (0.64) | 19-23 (0.65) | 18-23 (0.69) | 15-22 (0.72) |
+| TEN_DET | 24-31 | 9.5 | 53.5 | 17-28 (0.90) | 16-28 (0.86) | 18-27 (0.77) | 19-27 (0.76) | 19-25 (0.76) | 20-27 (0.76) | 19-26 (0.71) | 16-24 (0.69) |
 
 The number in brackets is the share of seeds the home team won.
 
@@ -63,42 +67,38 @@ The number in brackets is the share of seeds the home team won.
 
 | Model | Blocked | Seeds | Reasons |
 |---|---|---|---|
-| v1-reconciled | 10 | 300 | qb_scramble_source_rows_missing x7, non_scramble_run_source_rows_missing x1, blocked_kick_outcome_unresolved x1, playcall_no_run_outcomes_in_cell x1 |
-| v1.5-reconciled | 7 | 300 | qb_scramble_source_rows_missing x3, blocked_kick_outcome_unresolved x2, safety_free_kick_not_modelled x1, playcall_no_run_outcomes_in_cell x1 |
-| v1.6-reconciled | 0 | 900 | none |
-| v1.7-reconciled | 5 | 800 | no_supported_outcome_for_intent x5 |
-| v2-frozen-tnf | 0 | 800 | none |
-| v2-simplified-reconciled | 0 | 800 | none |
-| v2-soft-conditioning-reconciled | 0 | 800 | none |
-| v2-support-aware-reconciled | 0 | 800 | none |
+| v1-reconciled | 0 | 1100 | none |
+| v1.5-reconciled | 0 | 1100 | none |
+| v1.6-reconciled | 0 | 1100 | none |
+| v1.7-reconciled | 5 | 1100 | no_supported_outcome_for_intent x5 |
+| v2-frozen-tnf | 0 | 1100 | none |
+| v2-simplified-reconciled | 0 | 1100 | none |
+| v2-soft-conditioning-reconciled | 0 | 1100 | none |
+| v2-support-aware-reconciled | 0 | 1100 | none |
 
-### Blocked V1 and V1.5 seeds rerun with the five blocker fixes
+## Props (11 games, same games as the tables above)
 
-Only the seeds that blocked were rerun, on packs rebuilt with the fixes on. This is a separate table. A test on seeds that had finished showed that the fixes change every seed, so these results must not be mixed into the tables above.
+Props are graded like the Week 14 engine compare. Each prop row is one player line. The model over-probability is the share of seeds where the player stat is strictly greater than the line. Brier scores that probability against the actual result (over = 1, under = 0). A side is taken when the model probability is on the other side of the market probability. Side right counts the taken sides that matched the actual result.
 
-| Game | Model | Seed | Result with fixes | Home | Away |
+| Model | Props graded | Brier | Market Brier | Sides taken | Side right |
 |---|---|---|---|---|---|
-| ATL_CLE | v1 | 300016 | complete | 21 | 38 |
-| ATL_CLE | v1 | 300045 | complete | 37 | 30 |
-| ATL_CLE | v1.5 | 300004 | complete | 17 | 9 |
-| ATL_CLE | v1.5 | 300091 | complete | 14 | 23 |
-| BUF_GB | v1 | 300040 | complete | 27 | 23 |
-| BUF_GB | v1 | 300052 | complete | 16 | 37 |
-| BUF_GB | v1 | 300053 | complete | 33 | 38 |
-| BUF_GB | v1 | 300059 | complete | 10 | 31 |
-| BUF_GB | v1 | 300088 | complete | 31 | 24 |
-| BUF_GB | v1.5 | 300047 | complete | 37 | 20 |
-| BUF_GB | v1.5 | 300078 | complete | 23 | 37 |
-| BUF_GB | v1.5 | 300081 | complete | 13 | 49 |
-| CHI_MIA | v1 | 300003 | complete | 10 | 36 |
-| CHI_MIA | v1 | 300029 | complete | 30 | 20 |
-| CHI_MIA | v1 | 300040 | complete | 3 | 27 |
-| CHI_MIA | v1.5 | 300012 | complete | 38 | 23 |
-| CHI_MIA | v1.5 | 300089 | complete | 13 | 24 |
+| v1-reconciled | 11630 | 0.288 | 0.243 | 11601 | 55.1% |
+| v1.5-reconciled | 11630 | 0.286 | 0.243 | 11573 | 57.0% |
+| v1.6-reconciled | 11630 | 0.277 | 0.243 | 11566 | 48.4% |
+| v1.7-reconciled | 11630 | 0.288 | 0.243 | 11593 | 46.1% |
+| v2-frozen-tnf | 11630 | 0.272 | 0.243 | 11587 | 52.1% |
+| v2-simplified-reconciled | 11630 | 0.267 | 0.243 | 11586 | 54.2% |
+| v2-soft-conditioning-reconciled | 11630 | 0.271 | 0.243 | 11583 | 54.9% |
+| v2-support-aware-reconciled | 11630 | 0.277 | 0.243 | 11585 | 54.3% |
+| V1 Complete (c7c2005), 14 games | 15224 | 0.434 | 0.244 | 15145 | 52.3% |
+
+The V1 Complete row comes from the engine compare, on its 14-game prop set (DEN at NYJ, NO at CAR and TB at BAL are included there, PIT at JAX is not). It is not the same 11 games, so compare it with care. The market Brier for the 11 games is 0.243.
 
 ## Open items
 
-- The run stopped at IND at PHI because the snap-count check refused teams on a Week 13 bye (BAL, IND, LV, NYJ). The schedule confirms the bye. The fix is committed (eb1a24e6) and the IND at PHI prepare now passes. The run restarts after the blocked-seed rerun.
+- NO at CAR: excluded. The snapshot lists Tyler Shough as QB1. The market QB is Spencer Rattler. V1.6 and V1.7 fail the QB1 check (QB1_NOT_MARKET_QB).
+- PIT at JAX: excluded. The prospective snapshot is refused by the season-history guard (SCORE_SOURCE_ELIGIBLE_HISTORY_EXPANDS).
+- Week 13 bye snap-count check: fixed (eb1a24e6). IND at PHI ran in this batch.
 - DEN at NYJ: the only post-kickoff snapshot has one weak player identity match, so the gate refuses it. TB at BAL has no official roster evidence in its snapshot.
 - V1.7 blocked seeds have a different cause that the five fixes do not cover.
-- Player box scores are saved for every seed. Prop grading is not in this version of the report.
+- Player box scores are saved for every seed. Prop grading is in the Props section.
