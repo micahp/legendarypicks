@@ -140,6 +140,78 @@ class RunScrambleBackoff(unittest.TestCase):
             {'offense': 'AAA', 'defense': 'BBB', 'down': 1, 'togo': 10, 'yl': 50}, event, row['yards_gained'])
         self.assertEqual(after, {'offense': 'AAA', 'defense': 'BBB', 'down': 2, 'togo': 7, 'yl': 47})
 
+    def test_fractional_goal_line_scramble_completes_drive_with_exact_touchdown_credit(self):
+        for down in (2, 3):
+            for distance in (0.25, 0.5):
+                for exact in (False, True):
+                    with self.subTest(down=down, distance=distance, exact=exact):
+                        target = key_for(down, distance, distance)
+                        start = dict(STATE, offense='A', defense='B', dir=1,
+                                     down=down, togo=distance, yl=distance)
+                        scrambles = [sample('run', index=i, down=down,
+                                            togo=1 if exact else 5, yl=1, yards=1,
+                                            qb_scramble=1) for i in range(25)]
+                        current = [sample('pass_complete', index=900, down=down,
+                                          togo=1, yl=1)]
+                        if exact:
+                            current += scrambles
+                        source = {target: current}
+                        if not exact:
+                            source[key_for(down, 5, 1)] = scrambles
+                        sampler = slc.PlayCallSampler(layer(100.0),
+                                                     side_teams={'A': 'AAA', 'B': 'BBB'})
+                        sampler.source_pool = source
+                        sampler.outcome_backoff_enabled = True
+                        sampler.allow_sparse_cells = True
+                        sampler.scramble_backoff_enabled = True
+                        sampler.scramble_bounds = {'max_gain_yards': 30, 'max_loss_yards': 15}
+                        sampler.participant_chooser = lambda *_: {
+                            'qb_decision': {'action': 'scramble', 'scramble_probability': 1.0}}
+                        plays, terminal = e1.simulate(
+                            start, 5, source, 'fractional-scramble',
+                            sampling_policy=sampler, score_diff=0, geometry_filter=True)
+                        self.assertEqual(terminal, 'touchdown')
+                        self.assertEqual(len(plays), 1)
+                        outcome = plays[0]['outcome']
+                        self.assertTrue(outcome['touchdown'])
+                        self.assertEqual(outcome['yards_gained'], distance)
+                        self.assertEqual(outcome['sampled_yards_gained'], 1)
+                        self.assertEqual(outcome['yardage_boundary_adjustment']['boundary'],
+                                         'opponent_goal_line')
+                        self.assertEqual(sampler.decisions[-1]['outcome_class'], 'qb_scramble')
+                        self.assertEqual(sampler.decisions[-1]['outcome_intent'], 'run')
+                        self.assertFalse(outcome['turnover'])
+                        self.assertTrue(all(row[1]['yards_gained'] == 1 for row in scrambles))
+
+    def test_exact_scramble_draw_cannot_reintroduce_rejected_source_rows(self):
+        state = dict(STATE, down=2, yl=0.5, togo=0.5)
+        current = [sample('run', index=i, down=2, yl=1, togo=1,
+                          yards=1, qb_scramble=1) for i in range(10)]
+        current.append(sample('run', index=100, down=2, yl=1, togo=1,
+                              yards=31, qb_scramble=1))
+        sampler = slc.PlayCallSampler(layer(100.0), side_teams={'A': 'AAA', 'B': 'BBB'})
+        sampler.source_pool = {key_for(2, 1, 1): current}
+        sampler.outcome_backoff_enabled = True
+        sampler.scramble_bounds = {'max_gain_yards': 30, 'max_loss_yards': 15}
+        sampler.participant_chooser = lambda *_: {
+            'qb_decision': {'action': 'scramble', 'scramble_probability': 1.0}}
+        for seed in range(100):
+            event, row, _, _ = sampler.sample(random.Random(seed), current, 'A', 'B', state=state)
+            self.assertEqual(event, 'run')
+            self.assertEqual(row['yards_gained'], 1)
+
+    def test_goal_line_scramble_filter_does_not_admit_cross_goal_turnovers(self):
+        sampler = slc.PlayCallSampler(layer(100.0))
+        sampler.scramble_bounds = {'max_gain_yards': 30, 'max_loss_yards': 15}
+        scoring_run = sample('run', yards=1, qb_scramble=1)
+        turnover = sample('fumble_lost', yards=1, qb_scramble=1)
+        excessive = sample('run', yards=31, qb_scramble=1)
+        for distance in (0.25, 0.5):
+            eligible, rejected = sampler._legal_scramble_rows(
+                [scoring_run, turnover, excessive], {'yl': distance})
+            self.assertEqual(eligible, [scoring_run])
+            self.assertEqual(rejected, 2)
+
     def test_qb_scramble_decision_uses_supported_context_backoff(self):
         cell = qbd.cell_of(1, 10, 50)
         down_field = (cell[0], cell[2])

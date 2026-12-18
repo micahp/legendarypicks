@@ -334,7 +334,14 @@ class PlayCallSampler:
                 rejected += 1
                 continue
             yards = int(yards)
-            resulting_yardline = float(state['yl']) - yards
+            yardline = float(state['yl'])
+            # A normal rushing gain crossing the opponent's goal is a legal
+            # touchdown. E1 credits only the distance to the goal line and
+            # records the uncapped source gain. Do not apply that rule to
+            # turnovers or loosen the existing own-goal / raw support bounds.
+            credited_yards = (e1._credit_field_boundary_yards(sample[0], yards, yardline)[0]
+                              if sample[0] == 'run' and yards > yardline else yards)
+            resulting_yardline = yardline - credited_yards
             if ((max_gain is not None and yards > max_gain)
                     or (max_loss is not None and yards < -max_loss)
                     or resulting_yardline < 0 or resulting_yardline > 100):
@@ -680,6 +687,11 @@ class PlayCallSampler:
         else:
             pass_label_conditioning_applied = False
         candidates = fallback_by_key[key] if fallback_by_key is not None else entry['by_key'][key]
+        if scramble and fallback_by_key is None and exact_outcome_rows is not None:
+            # The event draw used the state-legal scramble rows. Keep that
+            # same support for the final row draw instead of reopening the cell.
+            candidates = sorted((candidate for candidate in exact_outcome_rows if candidate[0] == key[1]),
+                                key=lambda sample: (sample[1]['game_id'], sample[1]['play_id']))
         if self.qb_decision_table is not None:
             if scramble and fallback_by_key is None:
                 candidates = [c for c in candidates if c[1].get('qb_scramble') == 1]

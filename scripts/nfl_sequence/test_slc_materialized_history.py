@@ -107,6 +107,29 @@ class MaterializedClassificationParity(unittest.TestCase):
         self.assertIsNone(new._backoff_index)
         self.assertIsNotNone(new._source_support_lookup)
 
+    def test_materialized_scramble_backoff_retains_goal_line_scoring_rows(self):
+        _, pool, _, _ = history.load_pools(
+            self.db, self.artifact, eligible_before=(2025, 8),
+            include_qb_scrambles=True, separate_sack_fumbles=True)
+        for distance in (0.25, 0.5):
+            state = {'down': 1, 'togo': 10, 'yl': distance}
+            old = slc.PlayCallSampler(slc.PlayCallLayer(slc_fixtures.blank_artifact(0.0)))
+            old.source_pool = pool
+            new = slc.PlayCallSampler(slc.PlayCallLayer(slc_fixtures.blank_artifact(0.0)))
+            new.source_pool = pool
+            new.source_support_artifact = str(self.artifact)
+            new.source_support_variant = '11'
+            # The fixture contains one historical scramble; production support
+            # thresholds remain unchanged. Exercise real SQLite support IDs.
+            with mock.patch.dict(slc.OUTCOME_BACKOFF_MIN_SUPPORT, {'down_distance': 1}):
+                control, control_level = old._backoff_candidates(state, 'dropback', True)
+                optimized, optimized_level = new._backoff_candidates(state, 'dropback', True)
+            self.assertEqual(control_level, 'down_distance')
+            self.assertEqual(optimized_level, control_level)
+            self.assertEqual(optimized, control)
+            self.assertEqual(len(optimized), 1)
+            self.assertEqual(optimized[0][1]['yards_gained'], 8)
+
     def test_source_database_mutation_invalidates_materialized_data(self):
         with sqlite3.connect(self.db) as con:
             con.execute('UPDATE nfl_pbp SET yards_gained = 100 WHERE play_id = 1 AND season = 2024')
