@@ -2,8 +2,8 @@
 """Generate NHL forecasts for upcoming games using the frozen research model.
 
 Reads the NHL schedule API, identifies games without complete forecast sets,
-runs the existing pipeline logic from run_pipeline.py, and appends to
-forecasts.jsonl. Idempotent and safe to run on a schedule.
+runs the existing pipeline logic from run_pipeline.py, and appends to the
+forecast ledger (run_pipeline.LEDGER, outside git). Idempotent and safe to run on a schedule.
 
 Defaults to dry-run. Use --apply to write to the ledger.
 """

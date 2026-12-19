@@ -47,8 +47,10 @@ SETTLEMENT_BASIS = "official_final_score"
 PICK_MARKETS = frozenset(("spread", "ml", "total"))
 PICK_PROVENANCE = frozenset(("lock", "backfill"))
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "nhl-model.dev.sqlite3")
-DEFAULT_FEED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "research", "nhl", "prospective-2026-27", "forecasts.jsonl")
+# Same path as run_pipeline.LEDGER: the forecast ledger lives outside git.
+DEFAULT_FEED = os.environ.get("NHL_FORECAST_LEDGER", "/root/nhl-data/prospective-2026-27/forecasts.jsonl")
+SCORE_DISTRIBUTIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   "research", "nhl", "prospective-2026-27", "score_distributions.jsonl")
 MODEL_KEYS = frozenset(("B3_elo", "B5_xg_poisson", "B7_elo_xg_poisson"))
 EPS = 1e-15
 
@@ -946,7 +948,10 @@ def _feed_from_jsonl(path: str) -> dict:
     records = _read_jsonl_locked(path)
     if not records:
         raise NHLModelError("forecast ledger is empty")
+    # The ledger lives outside git; the frozen score-distribution ledger stays in the research folder.
     distribution_path = os.path.join(os.path.dirname(path), "score_distributions.jsonl")
+    if not os.path.exists(distribution_path):
+        distribution_path = SCORE_DISTRIBUTIONS
     distributions = _read_jsonl_locked(distribution_path)
     distributions_by_id = {}
     for distribution in distributions:

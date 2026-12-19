@@ -29,7 +29,9 @@ CANONICAL = AUDIT / "canonical_games_v1_7cd2fc9a6e84470c.csv"
 FEATURES = AUDIT / "pregame_rolling_features_v1_62dcceb77085bc59.csv"
 BASELINE_PATH = AUDIT / "run_baseline_ladder.py"
 MODEL_PATH = HERE / "frozen_models_2026-27_v1.json"
-LEDGER = HERE / "forecasts.jsonl"
+# The forecast ledger lives outside git. A tracked copy was reset by tree cleanups three times
+# (2026-11-16, 2026-11-17, 2026-12-09) and lost forecast rows each time.
+LEDGER = Path(os.environ.get("NHL_FORECAST_LEDGER", "/root/nhl-data/prospective-2026-27/forecasts.jsonl"))
 MARKETS_LEDGER = HERE / "market_quotes.jsonl"
 RESULTS_LEDGER = HERE / "official_results.jsonl"
 SCORE_DISTRIBUTIONS = HERE / "score_distributions.jsonl"
@@ -89,7 +91,8 @@ def append_jsonl(path: Path, rows: list[dict]) -> None:
 
 def append_forecasts(rows: list[dict]) -> None:
     """Serialize writers and enforce one complete frozen model set per game."""
-    lock_path = HERE / ".forecast-ledger.lock"
+    LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = LEDGER.parent / ".forecast-ledger.lock"
     lock_path.touch(exist_ok=True)
     with lock_path.open("r+") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)

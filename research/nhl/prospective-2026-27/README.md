@@ -119,7 +119,8 @@ not alter the forecast rows or use market/game outcomes.
 - `training_environment.json`: interpreter and numerical-library versions plus the frozen model
   and input hashes.
 - `prospective_session.json`: one-time start timestamp and model hash.
-- `forecasts.jsonl`: immutable forecasts and embedded feature snapshots.
+- `forecasts.jsonl`: immutable forecasts and embedded feature snapshots. It is not in git. It lives at
+  `/root/nhl-data/prospective-2026-27/forecasts.jsonl` (set `NHL_FORECAST_LEDGER` to change it).
 - `market_quotes.jsonl`: separate append-only Kalshi captures or explicit coverage failures.
 - `official_results.jsonl`: official result and distinct scoring target records.
 - `score_distributions.jsonl`: deterministic full-PMF supplements for early forecasts that predate
