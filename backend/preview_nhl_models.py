@@ -31,7 +31,7 @@ def main(argv=None) -> int:
     _assert_standalone(args.db)
     now = parse_time(args.now) if args.now else dt.datetime.now(dt.timezone.utc)
     try:
-        feed = read_feed(args.feed)
+        feed = read_feed(args.feed, args.db)
         # A dry run validates the feed against an empty database, so it cannot see existing locks.
         con = open_db(args.db if args.apply else ":memory:")
         try:

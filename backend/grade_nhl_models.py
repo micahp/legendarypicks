@@ -100,7 +100,7 @@ def _dry_grade_count(con, game_id: str) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", default=os.environ.get("NHL_MODEL_DB_PATH", DEFAULT_DB))
-    parser.add_argument("--feed", default=DEFAULT_FEED, help="forecast feed the daily previews are built from")
+    parser.add_argument("--feed", default=DEFAULT_FEED, help="forecast feed the daily previews are built from (default: the nhl_forecasts table)")
     parser.add_argument("--now", help="timezone-qualified ISO time, for deterministic checks")
     parser.add_argument("--apply", action="store_true", help="write immutable grade rows and refresh previews")
     args = parser.parse_args(argv)
@@ -117,7 +117,7 @@ def main(argv=None) -> int:
             report = grade_due(con, now, args.apply)
             # Previews are rebuilt from the feed on every applied run, so the grade timer is the daily refresh.
             if args.apply:
-                preview = preview_feed(con, read_feed(args.feed), now)
+                preview = preview_feed(con, read_feed(args.feed, args.db), now)
                 standings = write_standings(con, fetch_standings(), iso_utc(now))
         finally:
             con.close()

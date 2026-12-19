@@ -47,10 +47,12 @@ SETTLEMENT_BASIS = "official_final_score"
 PICK_MARKETS = frozenset(("spread", "ml", "total"))
 PICK_PROVENANCE = frozenset(("lock", "backfill"))
 DEFAULT_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "nhl-model.dev.sqlite3")
-# Same path as run_pipeline.LEDGER: the forecast ledger lives outside git.
-DEFAULT_FEED = os.environ.get("NHL_FORECAST_LEDGER", "/root/nhl-data/prospective-2026-27/forecasts.jsonl")
-SCORE_DISTRIBUTIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                   "research", "nhl", "prospective-2026-27", "score_distributions.jsonl")
+# The forecast job writes straight to the nhl_forecasts table. DEFAULT_FEED names that table;
+# any other value is read as a file path (tests and one-off checks).
+DB_FEED = "db"
+DEFAULT_FEED = DB_FEED
+RESEARCH_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "research", "nhl", "prospective-2026-27")
 MODEL_KEYS = frozenset(("B3_elo", "B5_xg_poisson", "B7_elo_xg_poisson"))
 EPS = 1e-15
 
@@ -694,6 +696,29 @@ def ensure_schema(con: sqlite3.Connection) -> None:
         away_moneyline INTEGER,
         PRIMARY KEY (game_id, source, captured_at_utc)
     );
+    -- Every forecast the research model generated, one immutable row per game, model and version.
+    -- The forecast job inserts here; lock, preview, grade and line capture read from here.
+    CREATE TABLE IF NOT EXISTS nhl_forecasts (
+        forecast_id TEXT PRIMARY KEY,
+        game_id TEXT NOT NULL,
+        model_name TEXT NOT NULL,
+        model_version TEXT NOT NULL,
+        game_date TEXT NOT NULL,
+        scheduled_start_utc TEXT NOT NULL,
+        forecasted_at_utc TEXT NOT NULL,
+        inserted_at_utc TEXT NOT NULL,
+        record_json TEXT NOT NULL,
+        record_sha256 TEXT NOT NULL,
+        UNIQUE (game_id, model_name, model_version)
+    );
+    CREATE TRIGGER IF NOT EXISTS nhl_forecast_immutable_update
+        BEFORE UPDATE ON nhl_forecasts BEGIN
+            SELECT RAISE(ABORT, 'NHL forecasts are immutable');
+        END;
+    CREATE TRIGGER IF NOT EXISTS nhl_forecast_immutable_delete
+        BEFORE DELETE ON nhl_forecasts BEGIN
+            SELECT RAISE(ABORT, 'NHL forecasts are immutable');
+        END;
     -- Display-only previews for unlocked games. Replaced on every run; never graded or locked.
     CREATE TABLE IF NOT EXISTS nhl_game_previews (
         game_id TEXT NOT NULL,
@@ -917,10 +942,77 @@ def ensure_schema(con: sqlite3.Connection) -> None:
     con.commit()
 
 
-def read_feed(path: str = DEFAULT_FEED) -> dict:
+def _record_bytes(row: dict) -> bytes:
+    return (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def forecast_keys(con: sqlite3.Connection) -> set:
+    """(game_id, model_name) pairs that already have a forecast."""
+    return {(int(r[0]), str(r[1])) for r in con.execute("SELECT game_id, model_name FROM nhl_forecasts")}
+
+
+def insert_forecasts(con: sqlite3.Connection, rows: list[dict], now: dt.datetime | None = None) -> int:
+    """Insert one complete model set per game in one transaction. A repeat is refused, never skipped."""
+    if not rows:
+        return 0
+    inserted_at = iso_utc(now or dt.datetime.now(UTC))
+    by_game: dict[str, set] = {}
+    for row in rows:
+        gid, model = str(row.get("game_id") or ""), str(row.get("model_name") or "")
+        if not gid or model not in MODEL_KEYS or not row.get("model_version") or not row.get("forecast_id"):
+            raise NHLModelError("forecast row has no game/model identity")
+        by_game.setdefault(gid, set()).add(model)
+    for gid, models in by_game.items():
+        if models != MODEL_KEYS:
+            raise NHLModelError("forecast insert has a partial model set for game %s" % gid)
+    con.execute("BEGIN IMMEDIATE")
     try:
-        if path.endswith(".jsonl"):
-            payload = _feed_from_jsonl(path)
+        for row in rows:
+            body = _record_bytes(row)
+            try:
+                con.execute("""INSERT INTO nhl_forecasts (forecast_id, game_id, model_name, model_version,
+                    game_date, scheduled_start_utc, forecasted_at_utc, inserted_at_utc, record_json, record_sha256)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                            (str(row["forecast_id"]), str(row["game_id"]), str(row["model_name"]),
+                             str(row["model_version"]), str(row["game_date"]), str(row["scheduled_start_utc"]),
+                             str(row["forecasted_at_utc"]), inserted_at, body.decode("utf-8").rstrip("\n"),
+                             hashlib.sha256(body).hexdigest()))
+            except sqlite3.IntegrityError as exc:
+                raise NHLModelError("forecast for %s/%s already exists; forecasts are immutable (%s)"
+                                    % (row["game_id"], row["model_name"], exc)) from exc
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
+    return len(rows)
+
+
+def forecast_records(con: sqlite3.Connection) -> list[dict]:
+    rows = con.execute("SELECT record_json, record_sha256 FROM nhl_forecasts "
+                       "ORDER BY forecasted_at_utc, rowid").fetchall()
+    records = []
+    for body, digest in rows:
+        record = json.loads(body)
+        if hashlib.sha256(_record_bytes(record)).hexdigest() != digest:
+            raise NHLModelError("stored forecast %s does not match its hash" % record.get("forecast_id"))
+        records.append(record)
+    return records
+
+
+def read_feed(path: str = DEFAULT_FEED, db_path: str | None = None) -> dict:
+    try:
+        if path == DB_FEED:
+            con = open_db(db_path or os.environ.get("NHL_MODEL_DB_PATH", DEFAULT_DB), readonly=True)
+            try:
+                records = forecast_records(con)
+            except sqlite3.OperationalError as exc:
+                raise NHLModelError("cannot read nhl_forecasts: %s" % exc) from exc
+            finally:
+                con.close()
+            payload = _feed_from_records(records, RESEARCH_DIR, "nhl_forecasts table")
+        elif path.endswith(".jsonl"):
+            payload = _feed_from_records(_read_jsonl_locked(path), os.path.dirname(path),
+                                         "NHL prospective forecast ledger")
         else:
             with open(path, "r", encoding="utf-8") as handle:
                 payload = json.load(handle)
@@ -943,15 +1035,11 @@ def _read_jsonl_locked(path: str) -> list[dict]:
     return rows
 
 
-def _feed_from_jsonl(path: str) -> dict:
-    # The research writer appends the complete three-model set while holding this ledger lock.
-    records = _read_jsonl_locked(path)
+def _feed_from_records(records: list[dict], sibling_dir: str, source: str) -> dict:
+    # sibling_dir holds the frozen score-distribution, market-quote and model files.
     if not records:
         raise NHLModelError("forecast ledger is empty")
-    # The ledger lives outside git; the frozen score-distribution ledger stays in the research folder.
-    distribution_path = os.path.join(os.path.dirname(path), "score_distributions.jsonl")
-    if not os.path.exists(distribution_path):
-        distribution_path = SCORE_DISTRIBUTIONS
+    distribution_path = os.path.join(sibling_dir, "score_distributions.jsonl")
     distributions = _read_jsonl_locked(distribution_path)
     distributions_by_id = {}
     for distribution in distributions:
@@ -1021,7 +1109,7 @@ def _feed_from_jsonl(path: str) -> dict:
         raise NHLModelError("forecast ledger mixes model versions")
     model_version = versions.pop()
 
-    market_path = os.path.join(os.path.dirname(path), "market_quotes.jsonl")
+    market_path = os.path.join(sibling_dir, "market_quotes.jsonl")
     market_records = _read_jsonl_locked(market_path)
     latest_by_game_batch: dict[str, tuple[str, list[dict]]] = {}
     candidates: dict[str, dict[str, list[dict]]] = {}
@@ -1053,12 +1141,12 @@ def _feed_from_jsonl(path: str) -> dict:
                                 side["quote_quality"] == "two_sided_spread_at_most_20c" for side in sides),
                             "sides": sides}
     frozen_at = None
-    model_path = os.path.join(os.path.dirname(path), "frozen_models_2026-27_v1.json")
+    model_path = os.path.join(sibling_dir, "frozen_models_2026-27_v1.json")
     if os.path.exists(model_path):
         with open(model_path, "r", encoding="utf-8") as handle:
             frozen_at = json.load(handle).get("frozen_at_utc")
     return {"model_version": model_version, "frozen_at_utc": frozen_at,
-            "source": "NHL prospective forecast ledger", "games": games}
+            "source": source, "games": games}
 
 
 def _finite_number(container: dict, key: str, context: str) -> float:

@@ -29,8 +29,9 @@ CANONICAL = AUDIT / "canonical_games_v1_7cd2fc9a6e84470c.csv"
 FEATURES = AUDIT / "pregame_rolling_features_v1_62dcceb77085bc59.csv"
 BASELINE_PATH = AUDIT / "run_baseline_ladder.py"
 MODEL_PATH = HERE / "frozen_models_2026-27_v1.json"
-# The forecast ledger lives outside git. A tracked copy was reset by tree cleanups three times
-# (2026-11-16, 2026-11-17, 2026-12-09) and lost forecast rows each time.
+# Research-only JSONL ledger. The scheduled job (backend/generate_nhl_forecasts.py) writes to the
+# nhl_forecasts table in the NHL model DB instead. Kept outside git: a tracked copy was reset by
+# tree cleanups three times (2026-11-16, 2026-11-17, 2026-12-09) and lost rows each time.
 LEDGER = Path(os.environ.get("NHL_FORECAST_LEDGER", "/root/nhl-data/prospective-2026-27/forecasts.jsonl"))
 MARKETS_LEDGER = HERE / "market_quotes.jsonl"
 RESULTS_LEDGER = HERE / "official_results.jsonl"
@@ -454,7 +455,13 @@ def score_markets(home_mu: float, away_mu: float, tie_home: float) -> dict:
     return result
 
 
-def forecast(horizon_hours: float) -> list[dict]:
+def forecast(horizon_hours: float, done: set | None = None, sink=None) -> list[dict]:
+    """Forecast unforecast games in the horizon.
+
+    done and sink let the scheduled job use the NHL model DB: done is the set of
+    (game_id, model_name) already stored, sink stores the new rows. Without them this
+    research command uses the JSONL ledger.
+    """
     model = json.loads(MODEL_PATH.read_text())
     if model.get("model_version") != "nhl-prospective-2026-27-v1" or model.get("model_sha256") != sha_bytes(json_bytes({k: v for k, v in model.items() if k != "model_sha256"})):
         raise RuntimeError("Frozen model integrity check failed")
@@ -466,8 +473,8 @@ def forecast(horizon_hours: float) -> list[dict]:
     if asof <= session_started:
         raise RuntimeError("Forecast timestamp must be later than prospective session start")
     games, schedule_meta = live_schedule(asof, horizon_hours)
-    existing = read_jsonl(LEDGER)
-    done = {(int(x["game_id"]), x["model_name"]) for x in existing}
+    if done is None:
+        done = {(int(x["game_id"]), x["model_name"]) for x in read_jsonl(LEDGER)}
     for game in games:
         present = {m for m in MODELS if (game["game_id"], m) in done}
         if present and present != set(MODELS):
@@ -482,7 +489,7 @@ def forecast(horizon_hours: float) -> list[dict]:
     if forecast_time <= session_started:
         raise RuntimeError("Forecast timestamp must follow the frozen prospective session start")
     append_rows = build_forecasts(games, forecast_time, model, context, schedule_meta)
-    append_forecasts(append_rows)
+    (sink or append_forecasts)(append_rows)
     return append_rows
 
 

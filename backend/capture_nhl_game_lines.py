@@ -175,7 +175,7 @@ def refresh_lines(db_path: str, feed_path: str, fetch, now: dt.datetime, log=pri
     except Exception as exc:  # noqa: BLE001 - reported, so the caller can judge the fallback
         return {"refreshed": False, "reason": "fetch_failed", "error": str(exc)[:200],
                 "latest_captured_at_utc": latest}
-    rows = match_rows(events, read_feed(feed_path)["games"], now_iso, log=log)
+    rows = match_rows(events, read_feed(feed_path, db_path)["games"], now_iso, log=log)
     if not rows:
         return {"refreshed": False, "reason": "no_matches", "latest_captured_at_utc": latest}
     write_rows(db_path, rows)
@@ -192,7 +192,7 @@ def main(argv) -> int:
     now_iso = iso_utc(dt.datetime.now(dt.timezone.utc))
     events = fetch_events("hockey", "nhl")
     print("bovada nhl events: %d" % len(events))
-    rows = match_rows(events, read_feed(args.feed)["games"], now_iso)
+    rows = match_rows(events, read_feed(args.feed, args.db)["games"], now_iso)
     if not args.write:
         print("dry run: %d rows would be written. Pass --write to append." % len(rows))
         return 0

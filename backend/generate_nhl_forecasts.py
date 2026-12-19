@@ -2,8 +2,8 @@
 """Generate NHL forecasts for upcoming games using the frozen research model.
 
 Reads the NHL schedule API, identifies games without complete forecast sets,
-runs the existing pipeline logic from run_pipeline.py, and appends to the
-forecast ledger (run_pipeline.LEDGER, outside git). Idempotent and safe to run on a schedule.
+runs the existing pipeline logic from run_pipeline.py, and inserts the rows
+into the nhl_forecasts table of the NHL model DB. Idempotent and safe to run on a schedule.
 
 Defaults to dry-run. Use --apply to write to the ledger.
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import importlib.util
+import os
 import sys
 import types
 from pathlib import Path
@@ -42,14 +43,15 @@ sys.modules.setdefault("sklearn.linear_model", _lm_stub)
 # ---------------------------------------------------------------------------
 # Import run_pipeline from the research directory.
 # ---------------------------------------------------------------------------
-RESEARCH_DIR = Path(
-    "/root/legendarypicks/research/nhl/prospective-2026-27"
-)
+RESEARCH_DIR = Path(__file__).resolve().parent.parent / "research" / "nhl" / "prospective-2026-27"
 _spec = importlib.util.spec_from_file_location(
     "run_pipeline", RESEARCH_DIR / "run_pipeline.py"
 )
 run_pipeline = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(run_pipeline)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nhl_model_store  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -77,8 +79,16 @@ def main(argv=None) -> int:
         print("ERROR: Failed to fetch NHL schedule: %s" % exc, file=sys.stderr)
         return 1
 
-    existing = run_pipeline.read_jsonl(run_pipeline.LEDGER)
-    done = {(int(r["game_id"]), r["model_name"]) for r in existing}
+    db_path = os.environ.get("NHL_MODEL_DB_PATH", nhl_model_store.DEFAULT_DB)
+    if os.path.basename(os.path.realpath(db_path)) in {"picks.db", "picks.dev.db"}:
+        print("ERROR: refusing Legendary Picks database path: %s" % db_path, file=sys.stderr)
+        return 1
+    con = nhl_model_store.open_db(db_path)
+    try:
+        nhl_model_store.ensure_schema(con)
+        done = nhl_model_store.forecast_keys(con)
+    finally:
+        con.close()
 
     new_games = []
     for game in games:
@@ -110,12 +120,19 @@ def main(argv=None) -> int:
 
     # --- Apply: run the full pipeline ---
     try:
-        rows = run_pipeline.forecast(args.horizon_hours)
+        def store(new_rows):
+            con = nhl_model_store.open_db(db_path)
+            try:
+                nhl_model_store.insert_forecasts(con, new_rows)
+            finally:
+                con.close()
+
+        rows = run_pipeline.forecast(args.horizon_hours, done=done, sink=store)
     except Exception as exc:
         print("ERROR: Forecast generation failed: %s" % exc, file=sys.stderr)
         return 1
 
-    print("Applied: %d forecast rows appended to %s" % (len(rows), run_pipeline.LEDGER))
+    print("Applied: %d forecast rows inserted into %s (nhl_forecasts)" % (len(rows), db_path))
     for r in rows:
         print(
             "  %s @ %s | %s | home_win=%.3f | goals=%.2f-%.2f"
