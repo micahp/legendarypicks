@@ -299,7 +299,7 @@ def _check_engine(root, *, exact_legal_placement=False, ordinary_exact_placement
     manifest_path = root / 'slc-gridiron-manifest.json'
     if manifest_path.is_file() and not (root / '.git').exists():
         manifest = json.loads(manifest_path.read_text())
-        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') != expected_commit:
+        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') not in (expected_commit, *research_commits):
             raise ValueError('gridiron_engine_manifest_mismatch')
         expected = manifest.get('files')
         if not isinstance(expected, dict) or not expected:
@@ -317,7 +317,7 @@ def _check_engine(root, *, exact_legal_placement=False, ordinary_exact_placement
         actual['package.json'] = _sha(package)
         if actual != expected:
             raise ValueError('gridiron_engine_integrity_mismatch')
-        return expected_commit
+        return manifest['commit']
     commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
     admitted = ((expected_commit, EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT)
                 if exact_legal_placement and not ordinary_exact_placement else (expected_commit, *research_commits))
