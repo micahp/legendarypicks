@@ -286,9 +286,13 @@ def _sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _check_engine(root, *, exact_legal_placement=False, ordinary_exact_placement=False):
+def _check_engine(root, *, exact_legal_placement=False, ordinary_exact_placement=False, research_commits=()):
     if ordinary_exact_placement and not exact_legal_placement:
         raise ValueError('ordinary_exact_candidate_requires_exact_placement')
+    if research_commits and (exact_legal_placement or ordinary_exact_placement):
+        raise ValueError('research_commits_require_ordinary_placement')
+    if any(not isinstance(c, str) or not re.fullmatch(r'[0-9a-f]{40}', c) for c in research_commits):
+        raise ValueError('research_commits_must_be_exact_40_hex')
     expected_commit = (ORDINARY_EXACT_CANDIDATE_ENGINE_COMMIT if ordinary_exact_placement else
                        EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT)
     root = Path(root)
@@ -316,7 +320,7 @@ def _check_engine(root, *, exact_legal_placement=False, ordinary_exact_placement
         return expected_commit
     commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
     admitted = ((expected_commit, EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT)
-                if exact_legal_placement and not ordinary_exact_placement else (expected_commit,))
+                if exact_legal_placement and not ordinary_exact_placement else (expected_commit, *research_commits))
     if commit not in admitted:
         raise ValueError('gridiron_engine_commit_mismatch:' + commit)
     if subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain',
@@ -791,7 +795,8 @@ class GridironSession:
     """One persistent, sequential engine process for many independent plays."""
 
     def __init__(self, engine_root, player_evaluation_mode=None, *, exact_legal_placement=False,
-                 unified=False, unified_engine_commit=None, ordinary_exact_placement=False):
+                 unified=False, unified_engine_commit=None, ordinary_exact_placement=False,
+                 research_commits=()):
         if player_evaluation_mode not in (None, 'legacy_sequential', 'shared_snapshot'):
             raise ValueError('gridiron_player_evaluation_mode_unsupported')
         self.player_evaluation_mode = player_evaluation_mode
@@ -801,12 +806,15 @@ class GridironSession:
                 raise ValueError('gridiron_unified_requires_exact_placement')
             if ordinary_exact_placement:
                 raise ValueError('gridiron_unified_forbids_ordinary_exact_placement')
+            if research_commits:
+                raise ValueError('gridiron_unified_forbids_research_commits')
             self.commit = _check_unified_engine(engine_root, unified_engine_commit)
         else:
             if unified_engine_commit is not None:
                 raise ValueError('gridiron_unified_commit_without_unified')
             self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement,
-                                        ordinary_exact_placement=ordinary_exact_placement)
+                                        ordinary_exact_placement=ordinary_exact_placement,
+                                        research_commits=tuple(research_commits))
         self.proc = subprocess.Popen(['node', str(Path(engine_root) / 'engine/autonomous/slc-server.js')],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.next_id = 0
