@@ -69,6 +69,7 @@ def prepare(args):
         expanded_pass_policy=getattr(args,'expanded_pass_policy',False),
         expanded_run_policy=getattr(args,'expanded_run_policy',False),
         unified_engine_commit=getattr(args,'unified_engine_commit',None),
+        research_commits=tuple(getattr(args,'research_commits',())),
     )
     args.score_reference = score_quality.load_context(args.db, snapshot)
     return snapshot, reference, excluded_kickoffs, execution_args
@@ -171,7 +172,8 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
                 if execution_args.get('unified_engine_commit') else
                 gridiron_bridge._check_engine(str(args.engine_root),
                     exact_legal_placement=execution_args.get('exact_legal_placement',False),
-                    ordinary_exact_placement=execution_args.get('ordinary_exact_placement',False))),
+                    ordinary_exact_placement=execution_args.get('ordinary_exact_placement',False),
+                    research_commits=execution_args.get('research_commits',()))),
             'e2_reference_model_inputs': reference.model_inputs,
         },
         'excluded_kickoffs': excluded_kickoffs,
