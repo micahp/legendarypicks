@@ -1,5 +1,5 @@
 """Shared cutoff-aware NFL QB market evidence; never substitute a conflicting event ID."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sqlite3
@@ -7,6 +7,7 @@ from contextlib import closing
 from scripts import nfl_team_codes
 
 ROOT = Path(__file__).resolve().parents[2]
+MAX_QB_PROP_AGE = timedelta(hours=24)
 
 
 def resolve_market_qbs(props_db, game_id, gameday, espn_event_id, as_of):
@@ -56,11 +57,13 @@ def resolve_market_qbs(props_db, game_id, gameday, espn_event_id, as_of):
                     'matched_espn_event_id': event_id(selected) if selected else None,
                     'quotes': []}
         if selected is not None:
+            fresh_since = (datetime.fromisoformat(cutoff.replace('Z', '+00:00')) - MAX_QB_PROP_AGE).isoformat()
             rows = con.execute(
                 "SELECT pl.team, pl.nfl_gsis_id, p.captured_at FROM props p "
                 "JOIN players pl ON pl.id=p.player_id WHERE p.game_id=? AND p.market='passing_yards' "
                 "AND length(p.captured_at)>=19 AND julianday(p.captured_at)<=julianday(?) "
-                "ORDER BY pl.team, pl.nfl_gsis_id, p.captured_at", (selected[0], cutoff)).fetchall()
+                "AND julianday(p.captured_at)>=julianday(?) "
+                "ORDER BY pl.team, pl.nfl_gsis_id, p.captured_at", (selected[0], cutoff, fresh_since)).fetchall()
             for team, gsis, captured in rows:
                 team = canonical(team)
                 if team not in (away, home) or not gsis:
@@ -99,12 +102,16 @@ def validated_priced_qbs(snapshot):
     quotes = evidence.get('quotes')
     if not isinstance(quotes, list):
         raise ValueError('SNAPSHOT_MARKET_QB_QUOTES_INVALID')
+    current_quotes = []
     for quote in quotes:
         if not isinstance(quote, dict) or quote.get('team') not in (away, home) or not quote.get('gsis_id'):
             raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_IDENTITY_INVALID')
         captured = datetime.fromisoformat(str(quote.get('captured_at')).replace('Z', '+00:00'))
         if captured.tzinfo is None:
-            captured = captured.replace(tzinfo=timezone.utc)
+            raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_TIMEZONE_MISSING')
         if captured > cutoff:
             raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_AFTER_CUTOFF')
-    return priced_qbs(evidence)
+        if captured < cutoff - MAX_QB_PROP_AGE:
+            continue
+        current_quotes.append(quote)
+    return priced_qbs({'quotes': current_quotes})

@@ -250,6 +250,49 @@ def excluded(resolved_team):
     return {p['gsis_id']: (p['name'], p['exclusion_reason']) for p in resolved_team['players'] if not p['official_eligible']}
 
 
+MAX_MARKET_QUOTE_AGE = timedelta(hours=24)
+
+
+def _market_qbs_from_evidence(snapshot):
+    """Validate and extract the cutoff-fresh QB market evidence sealed into a snapshot."""
+    snap = unwrap(snapshot)
+    evidence = snap.get('market_qb_evidence')
+    if not isinstance(evidence, dict):
+        raise ValueError('SNAPSHOT_MARKET_QB_EVIDENCE_MISSING')
+    cutoff = _utc(snap['as_of'])
+    as_of = _utc(str(evidence.get('as_of', '')).replace('Z', '+00:00'))
+    schedule = snap['schedule']
+    if (cutoff.tzinfo is None or as_of.tzinfo is None or as_of != cutoff
+            or evidence.get('game_id') != schedule.get('game_id')):
+        raise ValueError('SNAPSHOT_MARKET_QB_EVIDENCE_MISMATCH')
+    method = evidence.get('method')
+    expected, matched = evidence.get('expected_espn_event_id'), evidence.get('matched_espn_event_id')
+    if (method not in ('espn_event_id', 'team_date') or evidence.get('prop_game_id') is None
+            or (method == 'espn_event_id' and (not expected or matched != expected))
+            or (expected and matched not in (None, expected))
+            or (schedule.get('espn') and expected != str(schedule['espn']).strip())):
+        raise ValueError('SNAPSHOT_MARKET_QB_EVENT_UNRESOLVED')
+    quotes = evidence.get('quotes')
+    if not isinstance(quotes, list):
+        raise ValueError('SNAPSHOT_MARKET_QB_QUOTES_INVALID')
+    teams = {snap['rosters'][side]['team'] for side in ('away', 'home')}
+    priced = {}
+    for quote in quotes:
+        if (not isinstance(quote, dict) or quote.get('team') not in teams
+                or not isinstance(quote.get('gsis_id'), str) or not quote['gsis_id']):
+            raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_IDENTITY_INVALID')
+        captured_text = str(quote.get('captured_at', '')).replace('Z', '+00:00')
+        captured = datetime.fromisoformat(captured_text)
+        if captured.tzinfo is None:
+            raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_TIMEZONE_MISSING')
+        if captured > cutoff:
+            raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_AFTER_CUTOFF')
+        if captured < cutoff - MAX_MARKET_QUOTE_AGE:
+            continue
+        priced.setdefault(quote['team'], set()).add(quote['gsis_id'])
+    return priced
+
+
 def check(snapshot, market_qbs=None):
     """(rows, resolved): rows are (check, PASS/FAIL, detail). market_qbs is {team: {gsis ids with a passing-yards prop}}
     or None when no market is checked."""
@@ -257,6 +300,16 @@ def check(snapshot, market_qbs=None):
     resolved = resolve(snapshot)
     cutoff = _utc(snap['as_of'])
     rows = []
+    evidence = snap.get('market_qb_evidence')
+    evaluation_class = (snap.get('evaluation') or {}).get('class')
+    if evidence is not None:
+        evidence_qbs = _market_qbs_from_evidence(snap)
+        if market_qbs is None:
+            market_qbs = evidence_qbs
+        elif {team: set(ids) for team, ids in market_qbs.items()} != evidence_qbs:
+            raise ValueError('SNAPSHOT_MARKET_QB_EVIDENCE_CONTENT_MISMATCH')
+    elif evaluation_class in ('prospective_forecast', 'post_kickoff_finalized'):
+        rows.append(('current QB market evidence available', 'FAIL', 'sealed cutoff-aware evidence is missing'))
     for side in ('away', 'home'):
         roster, res = snap['rosters'][side], resolved[side]
         team = roster['team']
@@ -284,8 +337,16 @@ def check(snapshot, market_qbs=None):
         rows.append((f'{team} resolved eligible QB1', 'PASS' if qb and role['status'] == 'ASSIGNED' else 'FAIL', detail))
         if market_qbs is not None:
             priced = market_qbs.get(team, set())
-            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'FAIL',
-                         f"priced: {sorted(names.get(g, g) for g in priced) or 'none'}"))
+            if qb in priced:
+                market_status = 'PASS'
+                market_detail = f"priced: {sorted(names.get(g, g) for g in priced)}"
+            elif priced:
+                market_status = 'FAIL'
+                market_detail = f"resolved QB1 is unpriced; market prices: {sorted(names.get(g, g) for g in priced)}"
+            else:
+                market_status = 'WARN'
+                market_detail = 'no current passing-yards prop'
+            rows.append((f'{team} resolved QB1 has a passing-yards prop', market_status, market_detail))
         rows.append((f'{team} unresolved required roles', 'PASS' if not res['blocks'] else 'FAIL',
                      ', '.join(res['blocks']) or '0'))
     rows.append(('conflicting player-team memberships', 'PASS' if not resolved['matchup_blocks'] else 'FAIL',
@@ -341,4 +402,4 @@ def render(title, rows):
 
 
 def failed(rows):
-    return [r for r in rows if r[1] != 'PASS']
+    return [r for r in rows if r[1] == 'FAIL']

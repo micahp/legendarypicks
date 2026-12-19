@@ -48,6 +48,27 @@ import try_policy as try_policy_module  # noqa: E402
 import simulate_pregame_game as game_cli  # noqa: E402
 
 SCHEMA = 'lp-statistical-game-batch-1'
+def validate_snapshot_preflight(snapshot):
+    """Block new forecast/replay snapshots with missing, inconsistent or contradictory QB evidence."""
+    evaluation_class = (snapshot.get('evaluation') or {}).get('class')
+    if evaluation_class not in ('prospective_forecast', 'post_kickoff_finalized'):
+        return None
+    from prop_identity import validated_priced_qbs
+    import roster_preflight
+    priced = validated_priced_qbs(snapshot)
+    rows, resolved = roster_preflight.check(snapshot, priced)
+    frozen = snapshot.get('roster_resolution')
+    rows.append(('frozen roster resolution matches',
+                 'PASS' if frozen and frozen.get('content_hash') == resolved['content_hash'] else 'FAIL',
+                 resolved['content_hash'][:12]))
+    rows.append(roster_preflight.exclusions_applied(snapshot, resolved))
+    bad = roster_preflight.failed(rows)
+    if bad:
+        raise ValueError('PREGAME_SNAPSHOT_PREFLIGHT_FAILED: ' + '; '.join(
+            f'{name}: {detail}' for name, _, detail in bad))
+    return rows
+
+
 PLAYER_CATEGORIES = {
     'passing': ('att', 'comp', 'yds', 'td', 'int', 'sacked', 'sack_yds'),
     'rushing': ('att', 'yds', 'td'),
@@ -351,6 +372,7 @@ def run_batch(args):
         snapshot = pregame_snapshot.build(
             args.db, args.game_id, args.as_of, args.kickoff_utc, args.kickoff_source_url,
             allow_unverified_current_schedule_exploratory=args.allow_unverified_current_schedule_exploratory)
+    validate_snapshot_preflight(snapshot)
     source_snapshot_sha256 = snapshot['snapshot_sha256']
     if bool(args.roster_snapshot) != bool(args.roster_provenance):
         raise ValueError('--roster-snapshot and --roster-provenance must be supplied together')

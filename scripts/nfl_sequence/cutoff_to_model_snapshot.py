@@ -169,7 +169,8 @@ def main(argv=None):
                 continue
             if out.with_suffix('.streak.json').exists():
                 raise ValueError('ORPHAN_STREAK_FILE: preserve and inspect before rebuilding')
-            injury, _ = oracle.rotowire_injury_report(args.db, cutoff)
+            injury, _ = oracle.rotowire_injury_report(
+                args.db, cutoff, season=int(game_id.split('_', 1)[0]), target_game_id=game_id)
             snap = pregame_snapshot.build(args.db, game_id, capture['cutoff_utc'],
                                           kickoff_utc=utc(capture['kickoff_utc']).strftime('%Y-%m-%dT%H:%M:%SZ'),
                                           kickoff_source_url=KICKOFF_SOURCE, archive_schedule=archive,
