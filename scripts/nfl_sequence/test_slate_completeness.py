@@ -107,7 +107,7 @@ class BuilderFailureIsolation(unittest.TestCase):
         kickoff = datetime.now(timezone.utc) + timedelta(days=1)
         schedule = {
             game: [(None, {'away_team': game.split('_')[2], 'home_team': game.split('_')[3],
-                           'gameday': kickoff.date().isoformat(), 'espn': 'fixture'})]
+                           'gameday': kickoff.date().isoformat(), 'gametime': kickoff.strftime('%H:%M'), 'espn': 'fixture'})]
             for game in GAMES
         }
 
