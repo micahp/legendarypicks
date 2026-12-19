@@ -1,13 +1,14 @@
 # Week 14, all runs (2026-12-19)
 
-[SLC family, 11 games](SLC-FAMILY-100-SEEDS.md) · [Engine comparison (checked seeds only)](ENGINE-COMPARISON.md)
+[SLC family, 11 games](SLC-FAMILY-100-SEEDS.md) · [Engine comparison](ENGINE-COMPARISON.md)
 
 ## Result first
 
 - Every run in this report has finished. Nothing is still running.
 - The score-quality check was removed when the runs were graded. Its flags are kept and counted below. No seed was dropped because of a score flag.
 - NO at CAR now has results for all 8 SLC models (100 seeds each, all pass) and for V1 Complete (100 seeds).
-- With the check removed, V1 Complete scores far more points than the real game on six of the eight Gridiron engines. Its win, margin and yardage numbers in the engine comparison were computed from the checked seeds only. Those numbers are out of date until they are recomputed.
+- The engine comparison tables (win, margin, total, yardage) already use every finished seed. The score check only affected the "Seeds that passed the score check" row. So removing the check does not change those tables.
+- On those tables, seven of the eight Gridiron engines score far more points than the real game. 2e8b5a5 is the exception: it scores below the real game.
 - The 8 SLC models score about 15 to 22 points per team on NO at CAR. The real game was 35 to 52.
 
 ## What "score check removed" means here
@@ -82,8 +83,7 @@ Real 15-game mean: Away 23.1, Home 26.3. Seeds are 150 per engine (15 games, 10 
 
 ## Open items
 
-- The win, margin, total and yardage tables in `ENGINE-COMPARISON.md` and `VS-*.md` use only the checked seeds. They are not recomputed in this report. They need to be redone with every finished seed.
-- The V1 Complete row in the 11-game table of `SLC-FAMILY-100-SEEDS.md` (Brier 0.395, 10 seeds) also comes from checked seeds. It is not recomputed.
+- The "Seeds that passed the score check" row in `ENGINE-COMPARISON.md` still uses the check. Every other row uses all seeds.
 - The score check is still in the V1 Complete model code. Removing it there changes a pinned model file and needs its own commit. Not done.
 - NO at CAR props are not graded in this report.
 - Two Saints practice squad players who played a few snaps are still excluded: Jalen Moreno-Cropper and Jayden Price. The same was true before the injury fix.

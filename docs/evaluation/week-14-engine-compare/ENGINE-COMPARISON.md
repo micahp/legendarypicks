@@ -1,7 +1,5 @@
 # Week 14 engine comparison, final report (2026-12-17)
 
-> Note (2026-12-19): this report used only the seeds that passed the score check. Those numbers are out of date. All finished seeds, with the check removed, are in [ALL-RUNS.md](ALL-RUNS.md). The tables here were not recomputed.
-
 [Evaluation](../README.md) · [Versus statistical models](VS-STATISTICAL-MODELS.md) · [Pace stats](PACE-STATS.md) · [Versus SLC family](VS-SLC-FAMILY.md)
 
 ## Result first
