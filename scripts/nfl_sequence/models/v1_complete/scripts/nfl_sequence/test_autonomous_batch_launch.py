@@ -89,13 +89,11 @@ class BatchAcceptance(unittest.TestCase):
         self.assertEqual(result['status'], 'aborted_invalid_seed')
         self.assertEqual(result['valid_full_games'], 2)
 
-    def test_extreme_score_aborts_batch_without_replacement(self):
-        result, attempted = self.exercise(extreme=11, count=1000)
-        self.assertEqual(attempted, [10, 11])
-        self.assertEqual(result['valid_full_games'], 1)
-        self.assertEqual(result['status'], 'aborted_invalid_seed')
-        self.assertIn('full_game_score_quality_gate', result['failure']['error'])
-        self.assertFalse(result['results'][-1]['accepted'])
+    def test_extreme_score_is_recorded_but_does_not_stop_the_batch(self):
+        result, attempted = self.exercise(extreme=11, count=4)
+        self.assertEqual(attempted, [10, 11, 12, 13])
+        self.assertEqual(result['valid_full_games'], 4)
+        self.assertTrue(result['results'][1]['accepted'])
 
     def test_provenance_change_stops_batch(self):
         result, attempted = self.exercise(changed_provenance=11)

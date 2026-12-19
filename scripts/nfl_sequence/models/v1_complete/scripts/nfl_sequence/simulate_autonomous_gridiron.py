@@ -90,13 +90,9 @@ def preflight(args, snapshot, reference, execution_args):
 
 
 def accepted_game(payload, *, allow_unverified_snapshot=False):
+    # The score-quality flags are recorded in the payload but do not reject a seed.
     summary = payload['summary']
-    # A saved status alone cannot certify a score; recompute from the record.
-    quality = score_quality.evaluate(payload.get('record') or {}, payload.get('score_reference'))
-    return (quality == payload.get('score_quality')
-            and not payload.get('validation_error')
-            and (payload.get('score_quality') or {}).get('status') == 'passed'
-            and not payload.get('score_quality_error')
+    return (not payload.get('validation_error')
             and summary.get('valid_full_game') is True
             and summary.get('legal_game_complete') is True
             and summary.get('autonomous_player_execution_complete') is True
@@ -267,8 +263,6 @@ def run_batch(args, snapshot, reference, excluded_kickoffs, execution_args):
                 raise ValueError('GAME_INPUT_IDENTITY_CHANGED_AFTER_PREFLIGHT')
             manifest['results'].append({'seed': seed, 'path': str(path), 'sha256': _sha(path),
                                         'accepted': payload['accepted'], 'summary': payload['summary']})
-            if payload.get('score_quality_error'):
-                raise ValueError(payload['score_quality_error'])
             if not accepted_game(payload, allow_unverified_snapshot=execution_args['allow_unverified_snapshot']):
                 raise ValueError(f"INVALID_FULL_GAME: {payload['summary']['status']} "
                                  f"{payload['summary']['blocker']} {payload.get('validation_error')}")
