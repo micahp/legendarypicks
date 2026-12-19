@@ -1,3 +1,4 @@
+import * as Notifications from 'expo-notifications';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, BackHandler, Linking, Modal, Platform, Pressable,
@@ -14,6 +15,7 @@ import NativePredict from './NativePredict';
 import NativeEsports from './NativeEsports';
 import NativeUfc from './NativeUfc';
 import NativeBracket from './NativeBracket';
+import NativePwhl from './NativePwhl';
 import { ufcTabFor, isNativeBracket } from './nativeRoutes.cjs';
 import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
 
@@ -46,6 +48,7 @@ function Shell() {
   const [showUfc, setShowUfc] = useState(false);
   const [ufcStarted, setUfcStarted] = useState(false);
   const [ufcRoute, setUfcRoute] = useState({ tab: 'predict' });
+  const [showPwhl, setShowPwhl] = useState(false);
   const [showBracket, setShowBracket] = useState(false);
   const [bracketStarted, setBracketStarted] = useState(false);
   const [webStarted, setWebStarted] = useState(false);
@@ -70,6 +73,14 @@ function Shell() {
 
   const navigate = useCallback((path, selectedStory = null) => {
     // UFC picks and optimizer are native. Other UFC tabs still use the web.
+    const pwhl = path === '/leagues/pwhl';
+    setShowPwhl(pwhl);
+    if (pwhl) {
+      setShowHome(false); setShowNews(false); setShowScores(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
+      setShowUfc(false); setShowBracket(false); setMoreOpen(false);
+      return;
+    }
     const ufc = ufcTabFor(path);
     setShowUfc(!!ufc);
     const bracket = isNativeBracket(path);
@@ -174,6 +185,19 @@ function Shell() {
     }
   }, [error, uri, webStarted]);
 
+  const lastNotification = useRef(null);
+  useEffect(() => {
+    const open = response => {
+      const id = response?.notification?.request?.identifier;
+      if (!id || lastNotification.current === id) return;
+      lastNotification.current = id;
+      if (response?.notification?.request?.content?.data?.screen === 'brackets') navigate('/brackets');
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    return () => sub.remove();
+  }, [navigate]);
+
   const back = useCallback(() => {
     if (showScores) {
       if (scoreDetail) setScoreDetail(null);
@@ -200,6 +224,7 @@ function Shell() {
       setShowHome(true);
       return true;
     }
+    if (showPwhl) { setShowPwhl(false); setShowHome(true); return true; }
     if (showBracket) {
       setShowBracket(false);
       setShowHome(true);
@@ -216,7 +241,7 @@ function Shell() {
     if (canBack.current) web.current.goBack();
     else web.current.injectJavaScript('history.back();true;');
     return true;
-  }, [backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showPredict, showEsports, showUfc, showBracket]);
+  }, [backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showPredict, showEsports, showUfc, showBracket, showPwhl]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -248,6 +273,7 @@ function Shell() {
       navigate('/leagues/ufc?tab=' + ufcTab);
       return false;
     }
+    if (request.isTopFrame !== false && pathOf(request.url) === '/leagues/pwhl') { navigate('/leagues/pwhl'); return false; }
     if (request.isTopFrame !== false && isNativeBracket(request.url)) {
       navigate('/brackets');
       return false;
@@ -320,12 +346,12 @@ function Shell() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" />
-      {(showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && <View style={styles.detailBar}>
+      {(showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket || showPwhl) && <View style={styles.detailBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
           <Text style={styles.backLabel}>‹ Back</Text>
         </Pressable>
       </View>}
-      {!showHome && !showNews && !showScores && !showProps && !showPredict && !showEsports && !showUfc && !showBracket && (
+      {!showHome && !showNews && !showScores && !showProps && !showPredict && !showEsports && !showUfc && !showBracket && !showPwhl && (
         <View style={styles.detailBar}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
             <Text style={styles.backLabel}>‹ Back</Text>
@@ -349,6 +375,7 @@ function Shell() {
       {ufcStarted && <View style={[styles.content, !showUfc && {display:'none'}]}>
         <NativeUfc route={ufcRoute} />
       </View>}
+      {showPwhl && <View style={styles.content}><NativePwhl /></View>}
       {bracketStarted && <View style={[styles.content, !showBracket && {display:'none'}]}>
         <NativeBracket />
       </View>}
@@ -359,7 +386,7 @@ function Shell() {
         </View>
         {showScores && scoreDetail && <NativeScoreDetail key={scoreDetail.path} {...scoreDetail} />}
       </View>}
-      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && {display:'none'}]}>
+      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket || showPwhl) && {display:'none'}]}>
         <WebView
           key={attempt}
           ref={web}
@@ -429,7 +456,7 @@ function Shell() {
       </View>}
       <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map(tab => {
-          const selected = moreOpen ? tab.id === 'more' : (showScores ? tab.id === 'scores' : showNews ? tab.id === 'news' : showProps ? tab.id === 'props' : showEsports ? tab.id === 'more' : showPredict ? tab.id === 'more' : (showUfc || showBracket) ? tab.id === 'home' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
+          const selected = moreOpen ? tab.id === 'more' : (showScores ? tab.id === 'scores' : showNews ? tab.id === 'news' : showProps ? tab.id === 'props' : showEsports ? tab.id === 'more' : showPredict ? tab.id === 'more' : (showUfc || showBracket || showPwhl) ? tab.id === 'home' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
           return (
             <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
               accessibilityState={{ selected }}

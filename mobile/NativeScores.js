@@ -5,12 +5,12 @@ import { dayBuckets, dayKey } from './homeData.cjs';
 import stations from './radio-listen.json';
 import NativeRadioButton from './NativeRadioButton';
 
-const leagues = ['nba', 'mlb', 'nhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'atp', 'wta', 'cod', 'ufc', 'wc'];
+const leagues = ['nba', 'mlb', 'nhl', 'pwhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'atp', 'wta', 'cod', 'ufc', 'wc'];
 const sports = {
   All: leagues,
   Basketball: ['nba'],
   Baseball: ['mlb'],
-  Hockey: ['nhl'],
+  Hockey: ['nhl', 'pwhl'],
   Football: ['nfl', 'ncaaf'],
   Soccer: ['unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'wc'],
   Tennis: ['atp', 'wta'],
@@ -18,7 +18,7 @@ const sports = {
   Esports: ['cod'],
 };
 const detailLeagues = new Set(['nba', 'nhl', 'mlb', 'nfl', 'wc', 'lcup', 'mls']);
-const leaguePriority = ['nba', 'mlb', 'nhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'cod', 'wc', 'atp', 'wta', 'ufc'];
+const leaguePriority = ['nba', 'mlb', 'nhl', 'pwhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'cod', 'wc', 'atp', 'wta', 'ufc'];
 const soccerLeagues = new Set(sports.Soccer);
 const finishLabels = { Submission: 'SUB', Decision: 'DEC', Draw: 'DRAW', 'No Contest': 'NC' };
 
@@ -144,7 +144,7 @@ function groupGames(games) {
   }
   return groups;
 }
-const labels = { all: 'All leagues', wc: 'World Cup', lcup: 'Leagues Cup', cod: 'Call of Duty', friendlies: 'Friendlies' };
+const labels = { all: 'All leagues', pwhl: 'PWHL', wc: 'World Cup', lcup: 'Leagues Cup', cod: 'Call of Duty', friendlies: 'Friendlies' };
 const label = name => labels[name] || name.toUpperCase();
 const states = { in: 0, pre: 1, post: 2 };
 const localDay = value => {

@@ -24,7 +24,7 @@ function eligibleFights(data, now) {
 function bracketAction(data) {
   if (data?.state === 'projected') return 'Practice your bracket';
   if (data?.state !== 'official') return null;
-  if (data.entriesOpen && data.writesEnabled) return 'Enter bracket challenge';
+  if (data.entriesOpen) return 'Enter bracket challenge';
   if (data.entriesOpen) return 'Explore the bracket';
   return 'View bracket & results';
 }

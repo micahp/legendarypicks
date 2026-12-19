@@ -11,6 +11,7 @@ const TABS = [
 const MORE = [
   { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
   { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
+  { label: 'PWHL', description: 'Standings and team rosters', path: '/leagues/pwhl' },
   { label: 'Brackets', description: 'Tournament and playoff brackets', path: '/brackets' },
 ];
 
