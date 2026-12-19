@@ -173,7 +173,7 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
                 gridiron_bridge._check_engine(str(args.engine_root),
                     exact_legal_placement=execution_args.get('exact_legal_placement',False),
                     ordinary_exact_placement=execution_args.get('ordinary_exact_placement',False),
-                    research_commits=execution_args.get('research_commits',())))),
+                    research_commits=execution_args.get('research_commits',()))),
             'e2_reference_model_inputs': reference.model_inputs,
         },
         'excluded_kickoffs': excluded_kickoffs,
