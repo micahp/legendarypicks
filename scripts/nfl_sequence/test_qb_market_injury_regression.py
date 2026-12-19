@@ -226,6 +226,59 @@ class InjuryCarryForward(unittest.TestCase):
         self.assertEqual(report['players'], [])
         self.assertEqual(report['played_after_status_cleared'], 1)
 
+    def _report(self):
+        return oracle.rotowire_injury_report(
+            self.db, datetime.fromisoformat(CUTOFF.replace('Z', '+00:00')),
+            season=2026, target_game_id=GAME_ID)[0]
+
+    def _news(self, status, published, first_seen=None):
+        with sqlite3.connect(self.db) as con:
+            con.execute("INSERT INTO nfl_player_news_updates VALUES (77, 1, 'NO', 'QB', 'Tyler', 'Shough', ?, ?, ?)",
+                        (status, published, first_seen or published))
+
+    def _game_log(self, game_id, ingested_at, snaps=30):
+        with sqlite3.connect(self.db) as con:
+            con.execute("CREATE TABLE IF NOT EXISTS player_game_logs(league TEXT, game_id TEXT, player_id INTEGER, "
+                        "stats TEXT, ingested_at TEXT)")
+            con.execute("INSERT INTO player_game_logs VALUES ('nfl', ?, 1, ?, ?)",
+                        (game_id, '{"off_snaps": %d, "def_snaps": 0, "st_snaps": 0}' % snaps, ingested_at))
+
+    def test_newer_item_without_status_clears_out_and_reserve(self):
+        # "Activated from IR" and "Good to go" items carry no status: the player has no designation.
+        self._news('IR-R', '2026-12-03T18:00:00+00:00')
+        self._news('', '2026-12-04T18:00:00+00:00')
+        report = self._report()
+        self.assertEqual(report['players'], [])
+        self.assertEqual(report['cleared_by_newer_news_without_status'], 1)
+
+    def test_item_without_status_at_the_same_time_does_not_clear(self):
+        self._news('', '2026-12-02T21:37:00+00:00')
+        self.assertEqual([p['gsis_id'] for p in self._report()['players']], [NO_QB1])
+
+    def test_item_without_status_before_the_out_does_not_clear(self):
+        self._news('', '2026-12-01T10:00:00+00:00')
+        self.assertEqual([p['gsis_id'] for p in self._report()['players']], [NO_QB1])
+
+    def test_item_without_status_published_after_the_cutoff_does_not_clear(self):
+        self._news('', '2026-12-14T10:00:00+00:00')
+        self.assertEqual([p['gsis_id'] for p in self._report()['players']], [NO_QB1])
+
+    def test_game_log_ingested_before_the_cutoff_clears_old_out(self):
+        # player_game_availability is rebuilt whole, so its built_at says nothing about when a game became known.
+        self._game_log('2026_13_NO_CAR', '2026-12-07 10:10:46')
+        report = self._report()
+        self.assertEqual(report['players'], [])
+        self.assertEqual(report['played_after_status_cleared'], 1)
+
+    def test_game_log_ingested_after_the_cutoff_or_without_snaps_does_not_clear(self):
+        self._game_log('2026_13_NO_CAR', '2026-12-15 15:30:57')
+        self._game_log('2026_13_NO_CAR', '2026-12-07 10:10:46', snaps=0)
+        self.assertEqual([p['gsis_id'] for p in self._report()['players']], [NO_QB1])
+
+    def test_target_game_log_cannot_clear_the_out(self):
+        self._game_log(GAME_ID, '2026-12-13 20:50:00')
+        self.assertEqual([p['gsis_id'] for p in self._report()['players']], [NO_QB1])
+
 
 if __name__ == '__main__':
     unittest.main()

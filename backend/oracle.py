@@ -746,14 +746,15 @@ def _played_after_injury(conn, latest, cutoff, target_game_id=None):
     The target game is excluded so post-kickoff participation cannot be used to rewrite
     that game's pregame roster. Unknown or incomplete availability evidence never clears an injury.
     """
+    played = _played_in_ingested_game_logs(conn, latest, cutoff, target_game_id)
     tables = {row['name'] for row in conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='player_game_availability'")}
     if not tables:
-        return set()
+        return played
     columns = {row['name'] for row in conn.execute("PRAGMA table_info(player_game_availability)")}
     required = {'league', 'game_id', 'player_id', 'played', 'built_at'}
     if not required.issubset(columns):
-        return set()
+        return played
     rows = conn.execute(
         "SELECT p.nfl_gsis_id, a.game_id, a.built_at, s.gameday, s.gametime "
         "FROM player_game_availability a JOIN players p ON p.id=a.player_id "
@@ -762,7 +763,6 @@ def _played_after_injury(conn, latest, cutoff, target_game_id=None):
         "AND p.nfl_gsis_id IS NOT NULL AND a.built_at IS NOT NULL "
         "AND julianday(a.built_at)<=julianday(?)",
         (cutoff.isoformat(),)).fetchall()
-    played = set()
     for row in rows:
         gsis, game_id = row['nfl_gsis_id'], row['game_id']
         if game_id == target_game_id or gsis not in latest:
@@ -779,11 +779,44 @@ def _played_after_injury(conn, latest, cutoff, target_game_id=None):
     return played
 
 
+def _played_in_ingested_game_logs(conn, latest, cutoff, target_game_id=None):
+    """GSIS IDs with a game log row (any snap) ingested at or before the cutoff, for a game that kicked off after their
+    latest injury status. player_game_availability is rebuilt whole, so its built_at is the last rebuild, not when the
+    appearance became known; the game log's own ingested_at is. The target game is excluded."""
+    tables = {row['name'] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='player_game_logs'")}
+    if not tables:
+        return set()
+    rows = conn.execute(
+        "SELECT p.nfl_gsis_id, l.game_id, s.gameday, s.gametime FROM player_game_logs l "
+        "JOIN players p ON p.id=l.player_id JOIN nfl_schedule s ON s.game_id=l.game_id "
+        "WHERE l.league='nfl' AND p.nfl_gsis_id IS NOT NULL AND l.ingested_at IS NOT NULL "
+        "AND julianday(l.ingested_at)<=julianday(?) "
+        "AND coalesce(json_extract(l.stats,'$.off_snaps'),0)+coalesce(json_extract(l.stats,'$.def_snaps'),0)"
+        "+coalesce(json_extract(l.stats,'$.st_snaps'),0) > 0",
+        (cutoff.strftime('%Y-%m-%d %H:%M:%S'),)).fetchall()
+    played = set()
+    for row in rows:
+        gsis, game_id = row['nfl_gsis_id'], row['game_id']
+        if game_id == target_game_id or gsis not in latest:
+            continue
+        published = datetime.fromisoformat(str(latest[gsis][1]).replace('Z', '+00:00'))
+        try:
+            kickoff = _et_to_utc(row['gameday'], row['gametime']).replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        if published < kickoff <= cutoff:
+            played.add(gsis)
+    return played
+
+
 def rotowire_injury_report(db_path, cutoff, window_days=10, *, season=None, target_game_id=None):
     """Resolve cutoff-visible injury state for the target NFL season.
 
     RotoWire OUT statuses persist across weeks and seasons until superseded by a newer status
     or cleared by a recorded later appearance. Other designations remain game-specific.
+    A newer item with no status means no designation and clears an earlier OUT or reserve status.
+    A game log ingested at or before the cutoff for a later game also clears it.
     The legacy window_days argument remains accepted but no longer limits source history.
     Availability rows count as clearance only when their own build time is at or before the
     cutoff; target-game participation is excluded. Identities remain GSIS-linked only."""
@@ -818,12 +851,13 @@ def rotowire_injury_report(db_path, cutoff, window_days=10, *, season=None, targ
             links.setdefault(key, set()).add(pid)
         rows = conn.execute(
             "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc "
-            "FROM nfl_player_news_updates n WHERE n.injury_status <> '' AND julianday(n.published_utc) <= julianday(?) "
+            "FROM nfl_player_news_updates n WHERE julianday(n.published_utc) <= julianday(?) "
             "AND n.first_seen_utc IS NOT NULL AND julianday(n.first_seen_utc) <= julianday(?) "
             "ORDER BY julianday(n.published_utc), n.rowid",
             (cutoff.strftime(fmt), cutoff.isoformat())).fetchall()
-        start = datetime.fromisoformat(str(rows[0]['published_utc']).replace('Z', '+00:00')) if rows else cutoff
-        if not rows:
+        status_rows = [r for r in rows if r['injury_status']]
+        start = datetime.fromisoformat(str(status_rows[0]['published_utc']).replace('Z', '+00:00')) if status_rows else cutoff
+        if not status_rows:
             raise ValueError(f'no cutoff-visible RotoWire injury status exists before {cutoff.isoformat()}')
         latest, unmatched = {}, []
         for r in rows:
@@ -835,11 +869,22 @@ def rotowire_injury_report(db_path, cutoff, window_days=10, *, season=None, targ
                 if resolved['player_id'] is not None:
                     player_ids = {resolved['player_id']}
             gsis_ids = {ids[pid] for pid in player_ids if pid in ids and counts.get(ids[pid]) == 1}
+            if not r['injury_status'] and len(gsis_ids) != 1:
+                continue  # an unlinked item with no status changes nothing and is not an unmatched status
             if len(gsis_ids) != 1:
                 unmatched.append({'team': r['team'], 'name': f"{r['first_name']} {r['last_name']}", 'status': r['injury_status'],
                                   'rotowire_player_id': r['rotowire_player_id'], 'published_utc': r['published_utc']})
                 continue
-            latest[gsis_ids.pop()] = (r['injury_status'], r['published_utc'], r['team'])
+            gsis = gsis_ids.pop()
+            prior = latest.get(gsis)
+            # RotoWire attaches the player's current status to every item, so a newer item with no status means no
+            # designation: it clears an earlier OUT or reserve status ("Activated from IR", "Good to go for Week 14").
+            # Two items at the same publish time keep the one with a status.
+            if not r['injury_status'] and prior is not None and prior[0] and prior[1] == r['published_utc']:
+                continue
+            latest[gsis] = (r['injury_status'], r['published_utc'], r['team'])
+        cleared_by_news = {g for g, v in latest.items() if not v[0]}
+        latest = {g: v for g, v in latest.items() if v[0]}
         last_kickoff = _last_kickoffs(conn, cutoff)
         next_kickoff = _next_kickoffs(conn, cutoff)
         played_after = _played_after_injury(conn, latest, cutoff, target_game_id)
@@ -847,7 +892,8 @@ def rotowire_injury_report(db_path, cutoff, window_days=10, *, season=None, targ
         conn.close()
     players, obsolete = split_obsolete(latest, last_kickoff, played_after=played_after)
     players, unscoped = split_unscoped_inactives(players, next_kickoff)
-    return {'players': players, 'listed': len(players), 'rows': len(rows), 'window_days': None,
+    return {'players': players, 'listed': len(players), 'rows': len(status_rows), 'window_days': None,
+            'cleared_by_newer_news_without_status': len(cleared_by_news),
             'history_scope': 'all_cutoff_visible_history', 'injury_state_season': season,
             'state_since_utc': start.isoformat().replace('+00:00', 'Z'),
             'played_after_status_cleared': len(played_after),
