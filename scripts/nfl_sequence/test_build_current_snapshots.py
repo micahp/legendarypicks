@@ -144,14 +144,16 @@ class MarketQuarterbacks(unittest.TestCase):
         self.assertEqual(builder.market_qbs(self.db, '2026_12_DEN_PIT', '2026-11-27', '401873083',
                                             as_of='2026-11-27T18:30:00Z'), {'PIT': {'00-0034771'}})
 
-    def test_stale_quote_in_a_sealed_snapshot_is_rejected(self):
+    def test_stale_quotes_in_a_sealed_snapshot_do_not_count_as_current(self):
         snapshot = {'as_of': '2026-11-27T18:30:00Z', 'schedule': {
             'game_id': '2026_12_DEN_PIT', 'espn': '401873083'}}
         snapshot['market_qb_evidence'] = resolve_market_qbs(
             self.db, '2026_12_DEN_PIT', '2026-11-27', '401873083', snapshot['as_of'])
-        snapshot['market_qb_evidence']['quotes'][0]['captured_at'] = '2026-11-26T18:29:59Z'
-        with self.assertRaisesRegex(ValueError, 'QUOTE_STALE'):
-            validated_priced_qbs(snapshot)
+        quotes = snapshot['market_qb_evidence']['quotes']
+        quotes[:] = [quote for quote in quotes if quote['team'] != 'DEN']
+        quotes.append({'team': 'DEN', 'gsis_id': '00-0039732',
+                       'captured_at': '2026-11-26T18:29:59Z'})
+        self.assertEqual(validated_priced_qbs(snapshot), {'PIT': {'00-0034771'}})
 
     def test_missing_event_and_matchup_returns_empty(self):
         self.assertEqual(builder.market_qbs(self.db, '2026_12_KC_BUF', '2026-11-27', '999999999',

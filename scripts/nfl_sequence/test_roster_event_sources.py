@@ -204,8 +204,12 @@ class BuilderParity(unittest.TestCase):
                  patch.object(oracle, 'scoreboard_kickoff',
                               return_value=(datetime(2026, 11, 22, 18, tzinfo=timezone.utc), 'source')), \
                  patch.object(pregame_snapshot, 'build', side_effect=lambda *a, **k: copy.deepcopy(base)), \
-                 patch('prop_identity.resolve_market_qbs', return_value={'quotes': [
-                     {'team': 'ARI', 'gsis_id': JOHNSON}, {'team': 'KC', 'gsis_id': '00-0033873'}]}), \
+                 patch('prop_identity.resolve_market_qbs', return_value={
+                     'game_id': '2026_11_ARI_KC', 'as_of': CUTOFF,
+                     'expected_espn_event_id': '123', 'matched_espn_event_id': '123',
+                     'method': 'espn_event_id', 'prop_game_id': 32927,
+                     'quotes': [{'team': 'ARI', 'gsis_id': JOHNSON, 'captured_at': CUTOFF},
+                                {'team': 'KC', 'gsis_id': '00-0033873', 'captured_at': CUTOFF}]}), \
                  patch.object(pd, 'read_parquet', return_value=pd.DataFrame(weekly)):
                 built = oracle.build_snapshot(str(db), '2026_11_ARI_KC', CUTOFF, fetch=object(),
                                               weekly_roster=roster, weekly_roster_available_at=CUTOFF,

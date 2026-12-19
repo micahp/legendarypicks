@@ -150,8 +150,6 @@ class BuilderFailureIsolation(unittest.TestCase):
                 ('write_runner_file', {'side_effect': write}),
             ):
                 stack.enter_context(mock.patch.object(b, target, **kwargs))
-            stack.enter_context(mock.patch.object(b.official_weekly_injury_report, 'fetch', return_value={'available_utc': kickoff.isoformat()}))
-            stack.enter_context(mock.patch.object(b.official_weekly_injury_report, 'apply'))
             stack.enter_context(mock.patch.object(b.oracle, 'scoreboard_kickoff', return_value=(kickoff, 'fixture')))
             stack.enter_context(mock.patch.object(b.oracle, 'rotowire_injury_report', return_value=(
                 {'players': [{'published_utc': kickoff.isoformat()}], 'listed': 1, 'obsolete': []}, [])))
