@@ -27,6 +27,7 @@
 | 2 | Engine comparison, V1 Complete on 8 Gridiron engines ([report](ENGINE-COMPARISON.md)) | 12-16 to 12-17 | 15 | 10 each | 1,200 of 1,200 games finished. 8 engines, 150 seeds each. |
 | 3 | NO at CAR, 8 SLC models, injury fix applied | 12-19 | 1 | 100 each | 8 of 8 pass. Snapshot: Dec 13 finalized build, injury list redone with the fix. |
 | 4 | NO at CAR, V1 Complete on Gridiron main `ade7ba6` | 12-19 | 1 | 100 | 100 of 100 finished. Snapshot: Dec 9 pregame build, injury list redone with the fix. |
+| 5 | NO at CAR, props for runs 3 and 4 | 12-19 | 1 | 100 each | 708 prop lines graded for all 9 models. |
 
 ### Runs that did not count (listed so nothing is hidden)
 
@@ -81,10 +82,30 @@ Real 15-game mean: Away 23.1, Home 26.3. Seeds are 150 per engine (15 games, 10 
 - The twin pairs from the engine comparison (469ff1d and c7c2005, 523823a and 79af483, 9eb885f and bc8b58a) give the same means here too.
 - 2e8b5a5 is the only engine with no score flags. Its means are below the real game.
 
+### C. NO at CAR, player props
+
+Props are graded against the Week 14 prop lines (708 lines for this game). Each model's sims are scored with the same grader as the SLC props section. Lower Brier is better. A coin flip is 0.250.
+
+| Model | Brier | Side right | Lines graded |
+|---|---|---|---|
+| Market (book line) | 0.244 | n/a | 708 |
+| v1-reconciled | 0.276 | 52.9% | 708 |
+| v1.5-reconciled | 0.280 | 52.7% | 708 |
+| v1.6-reconciled | 0.264 | 55.2% | 708 |
+| v1.7-reconciled | 0.279 | 50.9% | 708 |
+| v2-frozen-tnf | 0.222 | 64.6% | 708 |
+| v2-simplified-reconciled | 0.216 | 66.1% | 708 |
+| v2-soft-conditioning-reconciled | 0.205 | 65.0% | 708 |
+| v2-support-aware-reconciled | 0.242 | 61.0% | 708 |
+| V1 Complete, Gridiron main `ade7ba6` | 0.451 | 48.6% | 708 |
+
+- All four V2 models beat the market Brier on NO at CAR props (0.205 to 0.242 against 0.244). The V1 models do not beat it (0.264 to 0.280). V1 Complete is far worse (0.451).
+- This is one game, so the sample is small. Treat the ranking as a first read.
+- Grader output: `/root/runs/week-14/no-car-rerun-20261219/props/no-car-props-graded.json` on the fast host.
+
 ## Open items
 
 - The "Seeds that passed the score check" row in `ENGINE-COMPARISON.md` still uses the check. Every other row uses all seeds.
-- The score check is still in the V1 Complete model code. Removing it there changes a pinned model file and needs its own commit. Not done.
-- NO at CAR props are not graded in this report.
+- The score check is still in the V1 Complete model code on dev. It is removed on branch `feat/v1c-remove-score-check-2026-12-19` (commit c94593aa), not yet merged. Removing it there changes a pinned model file and needs its own commit. Not done.
 - Two Saints practice squad players who played a few snaps are still excluded: Jalen Moreno-Cropper and Jayden Price. The same was true before the injury fix.
 - The injury fix (`0c49871d`) is on dev. Snapshots built before the fix used the old injury rule.
