@@ -117,7 +117,7 @@ The V1 Complete row comes from the engine compare, on its 14-game prop set (DEN 
 
 ## Open items
 
-- NO at CAR: excluded. The snapshot lists Tyler Shough as QB1. The market QB is Spencer Rattler. V1.6 and V1.7 fail the QB1 check (QB1_NOT_MARKET_QB).
+- NO at CAR: not in the 11-game table. The first snapshot listed Tyler Shough as QB1, but Spencer Rattler was the market QB and played. After the injury fix, all 8 models ran 100 seeds on NO at CAR and pass. See [ALL-RUNS.md](ALL-RUNS.md).
 - PIT at JAX: excluded. The prospective snapshot is refused by the season-history guard (SCORE_SOURCE_ELIGIBLE_HISTORY_EXPANDS).
 - Week 13 bye snap-count check: fixed (eb1a24e6). IND at PHI ran in this batch.
 - DEN at NYJ: the only post-kickoff snapshot has one weak player identity match, so the gate refuses it. TB at BAL has no official roster evidence in its snapshot.
