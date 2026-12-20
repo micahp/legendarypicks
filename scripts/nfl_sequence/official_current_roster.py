@@ -85,8 +85,11 @@ def parse_roster(page):
     counts = Counter(r['status'] for r in result)
     # In-season conservative guard: no silent partial active table.
     # A legitimate short roster needs explicit investigation, not a guessed fill.
-    if 'active' not in sections or 'practice squad' not in sections or not 45 <= counts['ACT'] <= 55 or not 1 <= counts['DEV'] <= 18:
-        # 16 practice squad plus up to 2 international players; injured practice squad players are DEV_INJ.
+    if 'active' not in sections or 'practice squad' not in sections or not 45 <= counts['ACT'] <= 55 or not 1 <= counts['DEV'] <= 22:
+        # The rule is 16 practice squad plus up to 2 international players; injured practice squad players are DEV_INJ.
+        # A club page can list one or two extra while a signing and its matching release are both shown
+        # (BAL 2026-12-20 listed 19). Practice squad players do not play unless elevated, so a small
+        # overage must not refuse the game. The cap of 22 still catches a wrong table.
         raise ValueError(f'OFFICIAL_ROSTER_SECTION_OR_COUNT_INVALID {dict(counts)}')
     keys = [tr.name_key(r['name']) for r in result]
     if len(keys) != len(set(keys)):

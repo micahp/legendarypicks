@@ -67,6 +67,13 @@ class OfficialCurrent(unittest.TestCase):
             current.parse_roster(table('Active',[('Only Player','K')]))
         with self.assertRaisesRegex(ValueError,'UNKNOWN_OR_DUPLICATE_SECTION'):
             current.parse_roster(page+table('Unknown status',[('New Player','K')]))
+        active = [('Act Player '+str(i),'WR') for i in range(49)]
+        practice19 = [('Ps Player '+str(i),'WR') for i in range(19)]
+        parsed = current.parse_roster(table('Active',active)+table('Practice Squad',practice19))
+        self.assertEqual(19, sum(r['status'] == 'DEV' for r in parsed))  # BAL 2026-12-20: 19 listed, accepted
+        practice23 = [('Ps Player '+str(i),'WR') for i in range(23)]
+        with self.assertRaisesRegex(ValueError,'COUNT_INVALID'):
+            current.parse_roster(table('Active',active)+table('Practice Squad',practice23))
         rows = current.parse_roster(page)
         with sqlite3.connect(':memory:') as empty:
             empty.row_factory = sqlite3.Row
