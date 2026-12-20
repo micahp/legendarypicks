@@ -1,5 +1,7 @@
 """Current-state field-goal distance and the pinned historical eligibility ceiling."""
 
+from reducer import legal_spot
+
 SNAP_TO_KICK_OFFSET_YARDS = 17  # holder placement (7) plus the 10-yard end zone
 MAX_HISTORICAL_KICK_DISTANCE_YARDS = 70
 REFERENCE_FILE = 'docs/fixtures/e2/kick_results_2022_2025.csv'
@@ -30,7 +32,7 @@ def evaluate(snap_yardline_100, rule=None):
     70); RECORD_RULE is the research rule, and the result then names it."""
     if rule not in RULES:
         raise ValueError(f'unknown field-goal feasibility rule {rule!r}')
-    if type(snap_yardline_100) is not int or not 1 <= snap_yardline_100 <= 99:
+    if not legal_spot(snap_yardline_100):
         raise ValueError(f'field-goal snap spot must be on the field (got {snap_yardline_100!r})')
     offset, ceiling = RULES[rule]
     distance = snap_yardline_100 + offset

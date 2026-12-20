@@ -11,6 +11,17 @@ Decisions:
 - A field-goal attempt is a terminal with no result. Made or missed is not in the published columns.
 """
 
+import math
+
+
+def finite_yards(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def legal_spot(value):
+    return finite_yards(value) and 0 < value < 100
+
+
 TURNOVER_EVENTS = ('interception', 'fumble_lost')
 DOWN_EVENTS = ('run', 'pass_complete', 'pass_incomplete', 'sack')
 EVENT_VOCABULARY = DOWN_EVENTS + TURNOVER_EVENTS + (
@@ -33,10 +44,10 @@ def _validate_state(st):
         raise ValueError('play state needs two distinct teams')
     if type(down) is not int or not 1 <= down <= 4:
         raise ValueError(f'play state down must be 1 through 4 (got {down!r})')
-    if type(yardline) is not int or not 1 <= yardline <= 99:
-        raise ValueError(f'play state yardline must be 1 through 99 (got {yardline!r})')
-    if type(togo) is not int or not 1 <= togo <= yardline:
-        raise ValueError(f'play state distance must be 1 through the distance to goal (got {togo!r})')
+    if not legal_spot(yardline):
+        raise ValueError(f'play state yardline must be strictly between goal lines (got {yardline!r})')
+    if not finite_yards(togo) or not 0 < togo <= yardline:
+        raise ValueError(f'play state distance must be positive and no greater than distance to goal (got {togo!r})')
 
 
 def _validate_transition_output(before, after, event):
@@ -87,8 +98,8 @@ def _apply_play_unchecked(st, event, yards, spot=None, kick_outcome=None):
         raise ValueError(f'unknown event {event!r}; the reducer refuses to guess')
     _validate_state(st)
     if event in ('run', 'pass_complete', 'pass_incomplete', 'sack'):
-        if type(yards) is not int:
-            raise ValueError(f'{event} needs an integer yards-gained result (got {yards!r})')
+        if not finite_yards(yards):
+            raise ValueError(f'{event} needs a finite yards-gained result (got {yards!r})')
         if event == 'pass_incomplete' and yards != 0:
             raise ValueError(f'an incomplete pass must have zero yards gained (got {yards})')
         if event in ('run', 'pass_complete', 'sack'):
@@ -105,13 +116,13 @@ def _apply_play_unchecked(st, event, yards, spot=None, kick_outcome=None):
     if event in ('blocked_punt', 'blocked_field_goal'):
         return apply_blocked_kick(st, event, kick_outcome)
     if event == 'punt':
-        if spot is None or not 1 <= spot <= 99:
+        if not legal_spot(spot):
             raise ValueError('punt needs the receiving team\'s published spot')
         flags['punt'] = True
         return {'offense': st['defense'], 'defense': st['offense'], 'down': 1,
                 'togo': min(10, spot), 'yl': spot}, 'punt', flags
     if event in TURNOVER_EVENTS:
-        if spot is None or not 1 <= spot <= 99:
+        if not legal_spot(spot):
             raise ValueError(f'{event} needs the new offense\'s published spot')
         flags['turnover'] = True
         return {'offense': st['defense'], 'defense': st['offense'], 'down': 1,
@@ -179,8 +190,8 @@ def _apply_blocked_kick_unchecked(st, event, outcome):
             raise ValueError('next-snap blocked kick needs a classified possession role')
         yardline, down, togo = (outcome.get('next_snap_yardline_100'), outcome.get('next_snap_down'),
                                 outcome.get('next_snap_ydstogo'))
-        if (not all(type(v) is int for v in (yardline, down, togo)) or not 1 <= yardline <= 99
-                or not 1 <= down <= 4 or not 1 <= togo <= yardline):
+        if (not legal_spot(yardline) or type(down) is not int or not 1 <= down <= 4
+                or not finite_yards(togo) or not 0 < togo <= yardline):
             raise ValueError('next-snap blocked kick needs a legal observed start spot, down and distance')
         if role == 'receiving_team':
             flags['turnover'] = True
@@ -210,10 +221,10 @@ def _apply_blocked_kick_unchecked(st, event, outcome):
     recovery_role = outcome.get('recovery_role')
     endpoint_delta = outcome.get('return_endpoint_yards_from_los')
     if recovery_role == 'receiving_team':
-        if not isinstance(endpoint_delta, int):
+        if not finite_yards(endpoint_delta):
             raise ValueError('receiving-team recovery needs a kick-relative return endpoint')
         endpoint = 100 - st['yl'] + endpoint_delta
-        if not 1 <= endpoint <= 99:
+        if not legal_spot(endpoint):
             raise UnmodelledOutcome('blocked_kick_receiving_return_outside_field')
         flags['turnover'] = True
         return {'offense': st['defense'], 'defense': st['offense'], 'down': 1,
@@ -221,10 +232,10 @@ def _apply_blocked_kick_unchecked(st, event, outcome):
 
     if recovery_role == 'kicking_team':
         recovery_delta = outcome.get('recovery_yards_from_los')
-        if not isinstance(recovery_delta, int) or not isinstance(endpoint_delta, int):
+        if not finite_yards(recovery_delta) or not finite_yards(endpoint_delta):
             raise ValueError('kicking-team recovery needs kick-relative recovery and return spots')
         recovery_spot = st['yl'] - recovery_delta
-        if not 1 <= recovery_spot <= 99:
+        if not legal_spot(recovery_spot):
             raise UnmodelledOutcome('blocked_kick_kicking_recovery_outside_field')
         crossed_line = recovery_delta > 0
         if crossed_line:
@@ -268,10 +279,10 @@ def _apply_blocked_kick_unchecked(st, event, outcome):
 
     if outcome.get('classification_status') == 'classified_dead_ball_spot':
         dead_delta = outcome.get('dead_ball_yards_from_los')
-        if (outcome.get('possession_after_role') != 'receiving_team' or not isinstance(dead_delta, int)):
+        if (outcome.get('possession_after_role') != 'receiving_team' or not finite_yards(dead_delta)):
             raise ValueError('described dead-ball spot needs receiving possession and a kick-relative spot')
         endpoint = 100 - st['yl'] + dead_delta
-        if not 1 <= endpoint <= 99:
+        if not legal_spot(endpoint):
             raise UnmodelledOutcome('blocked_kick_dead_ball_outside_field')
         flags['turnover'] = True
         return {'offense': st['defense'], 'defense': st['offense'], 'down': 1,
@@ -284,20 +295,20 @@ def project_blocked_kick_next_snap(outcome, st):
     """Reproject an audited next snap from its source kick line onto the simulated kick line."""
     role = outcome.get('possession_after_role')
     delta = outcome.get('next_snap_yards_from_los')
-    if (not isinstance(delta, int) and role in ('receiving_team', 'kicking_team')
-            and isinstance(outcome.get('yardline_100'), int)
-            and isinstance(outcome.get('next_snap_yardline_100'), int)):
+    if (not finite_yards(delta) and role in ('receiving_team', 'kicking_team')
+            and finite_yards(outcome.get('yardline_100'))
+            and finite_yards(outcome.get('next_snap_yardline_100'))):
         source_los = outcome['yardline_100']
         source_next = outcome['next_snap_yardline_100']
         delta = (source_next - (100 - source_los) if role == 'receiving_team' else source_los - source_next)
-    if role not in ('receiving_team', 'kicking_team') or not isinstance(delta, int):
+    if role not in ('receiving_team', 'kicking_team') or not finite_yards(delta):
         raise ValueError('geometry projection needs an audited possession role and source-line displacement')
-    yardline = 100 - int(st['yl']) + delta if role == 'receiving_team' else int(st['yl']) - delta
-    if not 1 <= yardline <= 99:
+    yardline = 100 - st['yl'] + delta if role == 'receiving_team' else st['yl'] - delta
+    if not legal_spot(yardline):
         raise UnmodelledOutcome(f'blocked_kick_next_snap_outside_field:{role}')
     projected = dict(outcome)
     source_togo = outcome.get('next_snap_ydstogo')
-    if type(source_togo) is int:
+    if finite_yards(source_togo):
         if role == 'receiving_team' or outcome.get('next_snap_down') == 1:
             # A projected new series gets its OWN line to gain. This includes
             # a kicking-team recovery that earns a first down, not just a handover.
@@ -308,5 +319,5 @@ def project_blocked_kick_next_snap(outcome, st):
             projected['next_snap_ydstogo'] = min(source_togo, yardline)
     projected.update(next_snap_yardline_100=yardline, geometry_projected=True,
                      projected_from_source_yardline_100=outcome.get('yardline_100'),
-                     projected_kick_yardline_100=int(st['yl']))
+                     projected_kick_yardline_100=st['yl'])
     return projected

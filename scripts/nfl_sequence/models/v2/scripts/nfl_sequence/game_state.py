@@ -898,7 +898,7 @@ class _Game:
             bucket_pool = [sample for samples in self.ref.missed_field_goal_pool.values() for sample in samples]
             pool_name = 'all_kick_spots'
         eligible = [sample for sample in bucket_pool
-                    if 1 <= base_spot + sample['spot_adjustment_yards'] <= 99]
+                    if 0 < base_spot + sample['spot_adjustment_yards'] < 100]
         if not eligible:
             self.block('missed_field_goal_return_pool_unavailable')
             return None
@@ -1862,8 +1862,8 @@ def _validate_game_impl(record):
         adjustment = result.get('spot_adjustment_yards')
         source = result.get('source')
         if (result.get('status') != 'sampled_historical_next_drive_spot'
-                or not isinstance(spot, int) or not 1 <= spot <= 99
-                or not isinstance(adjustment, int) or spot != baseline + adjustment
+                or not reducer.legal_spot(spot)
+                or not reducer.finite_yards(adjustment) or spot != baseline + adjustment
                 or not isinstance(source, dict) or not source.get('game_id')
                 or not isinstance(source.get('play_id'), int) or not isinstance(source.get('next_play_id'), int)):
             raise AssertionError(f"missed field goal in drive {drive['index']} has an invalid sampled spot")

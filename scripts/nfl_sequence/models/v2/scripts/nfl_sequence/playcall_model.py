@@ -52,6 +52,10 @@ GROUP_SIZES = {'down_dist': DOWN_COUNT * len(DISTANCE_BUCKETS), 'field': len(FIE
 
 
 def distance_bucket(ydstogo):
+    # Quantize only the feature, never the live state. Positive fractional distance belongs to the next whole-yard bucket.
+    if 0 < ydstogo < 100:
+        import math
+        ydstogo = min(99, math.ceil(ydstogo))
     for low, high, label in DISTANCE_BUCKETS:
         if low <= ydstogo <= high:
             return DISTANCE_BUCKETS.index((low, high, label))

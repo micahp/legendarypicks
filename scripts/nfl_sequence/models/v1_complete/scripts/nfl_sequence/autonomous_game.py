@@ -489,7 +489,7 @@ class AutonomousGameExecution:
             self.session.request('example_run_assignments', direction='right')
             self.session.request('example_assignments', concept='slant_flat', coverage='man', direction='right')
             if self.research_play_policy or self.expanded_pass_policy:
-                for concept in gridiron_bridge.RESEARCH_PASS_CONCEPTS:
+                for concept in self._pass_catalog()[0]:
                     for coverage in ('cover_1', 'cover_3'):
                         for direction in ('left', 'right'):
                             call = {'offense': {'call': {'family': 'pass', 'concept': 'assigned',
@@ -518,8 +518,8 @@ class AutonomousGameExecution:
                 (self.event_manifest_sha256 + ':ordinary-exact-candidate').encode()).hexdigest()
         if self.research_play_policy or self.expanded_pass_policy:
             self.event_manifest_sha256 = hashlib.sha256(
-                (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_PASS_POLICY + ':' +
-                 ','.join(gridiron_bridge.RESEARCH_PASS_CONCEPTS)).encode()).hexdigest()
+                (self.event_manifest_sha256 + ':' + self._pass_catalog()[1] + ':' +
+                 ','.join(self._pass_catalog()[0])).encode()).hexdigest()
         if self.expanded_run_policy:
             self.event_manifest_sha256 = hashlib.sha256(
                 (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_RUN_POLICY + ':' +
@@ -754,11 +754,14 @@ class AutonomousGameExecution:
         if any(event.get('type') == 'snap' for event in result.get('events', ())):
             self.participation.commit(prepared)
 
+    def _pass_catalog(self):
+        return gridiron_bridge.pass_catalog(getattr(self, 'expanded_pass_policy', False))
+
     def _choose_research_pass_concept(self, play_index):
         # Independent pre-snap RNG domain. Equal support is a diagnostic control,
         # not an estimated NFL call distribution or a promise of equal outcomes.
-        return random.Random(self._decision_seed(play_index, 'research_pass_concept_v1')).choice(
-            gridiron_bridge.RESEARCH_PASS_CONCEPTS)
+        concepts, _, domain = self._pass_catalog()
+        return random.Random(self._decision_seed(play_index, domain)).choice(concepts)
 
     def _choose_research_run_concept(self, play_index):
         return random.Random(self._decision_seed(play_index, 'research_run_concept_v1')).choice(
@@ -787,10 +790,11 @@ class AutonomousGameExecution:
             family = call['offense']['call']['family']
             if family == 'pass' and (self.research_play_policy or self.expanded_pass_policy):
                 concept = self._choose_research_pass_concept(self.play_index)
-                selection = {'policy': gridiron_bridge.RESEARCH_PASS_POLICY,
+                concepts, policy, domain = self._pass_catalog()
+                selection = {'policy': policy,
                              'selected_concept': concept,
-                             'eligible_concepts': list(gridiron_bridge.RESEARCH_PASS_CONCEPTS),
-                             'selection_seed': self._decision_seed(self.play_index, 'research_pass_concept_v1'),
+                             'eligible_concepts': list(concepts),
+                             'selection_seed': self._decision_seed(self.play_index, domain),
                              'calibration_status': 'not_calibrated'}
                 provenance['pass_concept_selection'] = selection
                 decision_note = {**(decision_note or {}), 'pass_concept_selection': selection}

@@ -320,7 +320,7 @@ def row_weight(table, event, row, participants, state=None, enabled_roles=None):
             continue
         transition_yards = row.get('yards_gained')
         if state is not None and event in ('run', 'pass_complete') and transition_yards is not None:
-            touchdown = int(transition_yards) >= int(state['yl'])
+            touchdown = transition_yards >= state['yl']
         elif source_metrics is not None:
             td_field = 'pass_touchdown' if role == 'qb' else 'rush_touchdown' if role == 'rusher' else 'touchdown'
             touchdown = bool(source_metrics.get(td_field))

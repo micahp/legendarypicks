@@ -66,13 +66,22 @@ MIN_COVERAGE_ASSIGNMENTS = {'cover_1': ('man', 1), 'cover_3': ('zone', 3)}
 # Authored concepts supported by the pinned assigned executor, not team frequencies.
 RESEARCH_PASS_CONCEPTS = ('slant_flat', 'flat_first', 'curls', 'four_verticals')
 RESEARCH_PASS_POLICY = 'uniform_authored_pass_breadth_v1'
+EXPANDED_PASS_CONCEPTS = ('slant_flat', 'curls', 'four_verticals', 'flood', 'smash',
+                          'mesh', 'stick', 'dagger', 'play_action')
+EXPANDED_PASS_POLICY = 'uniform_authored_pass_breadth_v2'
+
+
+def pass_catalog(expanded=False):
+    if expanded:
+        return EXPANDED_PASS_CONCEPTS, EXPANDED_PASS_POLICY, 'research_pass_concept_v2'
+    return RESEARCH_PASS_CONCEPTS, RESEARCH_PASS_POLICY, 'research_pass_concept_v1'
 RESEARCH_RUN_CONCEPTS = ('inside_zone', 'power_o', 'jet_sweep', 'pitch')
 RESEARCH_RUN_POLICY = 'uniform_implemented_run_breadth_v1'
 
 
 def assign_research_pass(session, call, concept):
     """Attach an existing executable diagram; never supply a target or result."""
-    if concept not in RESEARCH_PASS_CONCEPTS:
+    if concept not in RESEARCH_PASS_CONCEPTS + EXPANDED_PASS_CONCEPTS:
         raise ValueError('gridiron_research_pass_concept_unsupported:' + str(concept))
     action = call['offense']['call']
     if action['family'] != 'pass' or action['concept'] != 'assigned' or 'assignments' in call:

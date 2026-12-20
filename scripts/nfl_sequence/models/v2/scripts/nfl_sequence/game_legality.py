@@ -4,6 +4,7 @@ Every check reads the record only. A state the game could not reach raises ILLEG
 that break the rule. Nothing here repairs a record: a violation is the finding.
 """
 from football_assertions import FootballAssertionError
+from reducer import legal_spot, finite_yards
 
 # Terminals after which the other team has the ball on the next drive, unless a kickoff follows.
 POSSESSION_ENDS = ('punt', 'turnover', 'turnover_on_downs', 'field_goal_attempt', 'touchdown')
@@ -68,9 +69,9 @@ def _state_domain(drive, play):
             continue
         if s['down'] not in (1, 2, 3, 4):
             _fail(f'{where}: down {s["down"]} is not 1 to 4')
-        if not 1 <= s['yards_to_go'] <= 99:
+        if not finite_yards(s['yards_to_go']) or not 0 < s['yards_to_go'] <= s['yardline_100']:
             _fail(f'{where}: yards to go {s["yards_to_go"]} is outside 1..99')
-        if not 1 <= s['yardline_100'] <= 99:
+        if not legal_spot(s['yardline_100']):
             _fail(f'{where}: yardline_100 {s["yardline_100"]} is outside 1..99')
 
 
