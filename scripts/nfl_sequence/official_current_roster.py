@@ -28,6 +28,8 @@ SECTIONS = {'active': 'ACT', 'practice squad': 'DEV', 'reserve/injured': 'RES',
             'reserve/suspended by club': 'RES', 'practice squad/injured': 'DEV_INJ', 'practice squad/international': 'DEV',
             # Waived with no recall: off the club, so not on the roster for any game.
             'waivers/no recall': 'CUT',
+            # Traded away, observed on the MIN page 2026-12-20 (Josh Ross): off the club, so not on the roster for any game.
+            'trd': 'TRD',
             'commissioner exempt': 'EXE'}
 
 

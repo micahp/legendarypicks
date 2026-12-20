@@ -74,6 +74,8 @@ class OfficialCurrent(unittest.TestCase):
         practice23 = [('Ps Player '+str(i),'WR') for i in range(23)]
         with self.assertRaisesRegex(ValueError,'COUNT_INVALID'):
             current.parse_roster(table('Active',active)+table('Practice Squad',practice23))
+        traded = current.parse_roster(page+table('TRD',[('Traded Player','LB')]))
+        self.assertEqual(['TRD'], [r['status'] for r in traded if r['name'] == 'Traded Player'])  # MIN 2026-12-20
         rows = current.parse_roster(page)
         with sqlite3.connect(':memory:') as empty:
             empty.row_factory = sqlite3.Row
