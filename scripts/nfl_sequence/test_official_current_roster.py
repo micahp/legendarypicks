@@ -108,6 +108,15 @@ class OfficialIdentityEvidence(unittest.TestCase):
         self.assertEqual('00-0035665', out[0]['gsis_id'])
         self.assertEqual('name_and_position', out[0]['identity_basis'])
 
+    def test_override_wins_over_a_name_match_to_a_different_player(self):
+        # BAL 2026-12-20: the name match chose the father; the override names the son's GSIS.
+        con = self.memory_db()
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('Lardarius Webb','00-0027060','nfl','BAL','CB')")
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('Ladarius Webb Jr.','00-0040993','nfl','BAL','DB')")
+        row = [{'name': 'Lardarius Webb Jr.', 'status': 'DEV', 'position': 'CB'}]
+        out = current.resolve_identities(row, con, 'BAL', overrides={('BAL', 'Lardarius Webb Jr.'): '00-0040993'})
+        self.assertEqual(('00-0040993', 'owner_confirmed_override'), (out[0]['gsis_id'], out[0]['identity_basis']))
+
     def test_name_with_no_position_match_refuses(self):
         con = self.memory_db()
         con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('David Long Jr.','00-0035292','nfl','DET','ILB')")

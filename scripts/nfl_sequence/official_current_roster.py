@@ -288,6 +288,9 @@ def resolve_identities(rows, con, club, register=None, overrides=None):
         page_position = (row.get('position') or '').strip().upper()
         pid, confidence = _core._resolve_player_for_ingest(con, row['name'], club_db, 'nfl', source='official_current')
         stored = con.execute("SELECT id, nfl_gsis_id, team, league, position FROM players WHERE id=?", (pid,)).fetchone() if pid else None
+        override = (overrides or {}).get((club_db, row['name']))
+        if override and stored is not None and stored['nfl_gsis_id'] != override:
+            stored = None  # an owner-confirmed GSIS wins over a name match to a different player (BAL Webb Jr. 2026-12-20)
         if stored is not None and stored['league'] == 'nfl' and stored['nfl_gsis_id'] and _position_ok(stored['position'], page_position):
             chosen, basis = stored, f'identity_spine:{confidence}'
             if (overrides or {}).get((club_db, row['name'])) == stored['nfl_gsis_id']:
