@@ -318,6 +318,7 @@ def _normalize_team_events(events):
                 "name": team.get("displayName"),
                 "nickname": team.get("name"),
                 "score": _num(competitor.get("score")),
+                "winner": competitor.get("winner"),
                 # Published on the same scoreboard response (2026-10-03: NEB overall 4-0, home
                 # 3-0, conf 1-0). curatedRank 99 is ESPN's "unranked", stored as None.
                 "record": records.get("total"),
@@ -863,6 +864,7 @@ def _games_from_payload(league, date, d):
                 "game_id": e.get("id"),
                 "date": e.get("date"),
                 "state": state,
+                "completed": st.get("completed") is True,
                 "status": status_display,
                 "period": status.get("period"),
                 "clock": status.get("displayClock"),
