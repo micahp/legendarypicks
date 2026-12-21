@@ -462,6 +462,31 @@ def test_inactive_window_preserves_current_and_reserve_labels():
     assert {p["gsis_id"] for p in unknown} == {"old", "current"}
 
 
+def test_inactive_with_return_date_after_next_game_counts_as_out():
+    """Week 15 2026: Henley (LAC, return 12-27) was posted 24h44m before the
+    Thursday kickoff and Maye (NE, return 2027-01-03) eight days before his game.
+    Both were out, and both were kept as active by the 24-hour window alone."""
+    from datetime import datetime, timezone
+    kickoff = datetime(2026, 12, 18, 1, 15, tzinfo=timezone.utc)  # Thu 12-17 20:15 ET
+    def row(pid, date, ret=None):
+        r = {"gsis_id": pid, "team": "LAC", "rotowire_status": "INACTIVE",
+             "report_status": "Out", "published_utc": date}
+        if ret:
+            r["return_date"] = ret
+        return r
+    rows = [row("henley", "2026-12-17T00:31:23+00:00", "2026-12-27"),
+            row("long", "2026-12-09T00:00:00+00:00", "2027-01-03"),
+            row("back_for_game", "2026-12-09T00:00:00+00:00", "2026-12-17"),
+            row("no_date", "2026-12-09T00:00:00+00:00")]
+    keep, unknown = oracle.split_unscoped_inactives(rows, {"LAC": kickoff})
+    assert {p["gsis_id"] for p in keep} == {"henley", "long"}
+    assert all(p["scope"] == "return_date_after_next_game" for p in keep)
+    assert {p["gsis_id"] for p in unknown} == {"back_for_game", "no_date"}
+    # No known next game: a return date cannot scope the label.
+    keep, unknown = oracle.split_unscoped_inactives(rows, {})
+    assert not keep
+
+
 def test_saved_fantasy_grade_distinguishes_missing_zero_and_inactive():
     from grade_nfl_opportunity_fantasy import saved_run_grade
     con = sqlite3.connect(":memory:")

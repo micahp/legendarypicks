@@ -850,7 +850,7 @@ def rotowire_injury_report(db_path, cutoff, window_days=10, *, season=None, targ
                                      "WHERE source = 'rotowire' AND league = 'nfl'"):
             links.setdefault(key, set()).add(pid)
         rows = conn.execute(
-            "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc "
+            "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc, n.return_date "
             "FROM nfl_player_news_updates n WHERE julianday(n.published_utc) <= julianday(?) "
             "AND n.first_seen_utc IS NOT NULL AND julianday(n.first_seen_utc) <= julianday(?) "
             "ORDER BY julianday(n.published_utc), n.rowid",
@@ -882,7 +882,12 @@ def rotowire_injury_report(db_path, cutoff, window_days=10, *, season=None, targ
             # Two items at the same publish time keep the one with a status.
             if not r['injury_status'] and prior is not None and prior[0] and prior[1] == r['published_utc']:
                 continue
-            latest[gsis] = (r['injury_status'], r['published_utc'], r['team'])
+            return_date = (r['return_date'] or '').strip() or None
+            # Duplicate items at one publish time can differ only in return date; keep the latest stated date.
+            if (prior is not None and prior[0] == r['injury_status'] and prior[1] == r['published_utc']
+                    and prior[3] and (return_date is None or return_date < prior[3])):
+                return_date = prior[3]
+            latest[gsis] = (r['injury_status'], r['published_utc'], r['team'], return_date)
         cleared_by_news = {g for g, v in latest.items() if not v[0]}
         latest = {g: v for g, v in latest.items() if v[0]}
         last_kickoff = _last_kickoffs(conn, cutoff)
@@ -914,9 +919,11 @@ def split_obsolete(latest, last_kickoff, *, played_after=()):
     fmt = '%Y-%m-%dT%H:%M:%S+00:00'
     played_after = set(played_after)
     players, obsolete = [], []
-    for gsis, (raw, published, team) in sorted(latest.items()):
+    for gsis, (raw, published, team, *rest) in sorted(latest.items()):
         row = {'gsis_id': gsis, 'report_status': ROTOWIRE_TO_ENGINE[raw], 'rotowire_status': raw,
                'published_utc': published, 'team': team}
+        if rest and rest[0]:
+            row['return_date'] = rest[0]
         previous = last_kickoff.get(_db_team(team))
         if raw in PERSISTENT_INJURY_STATUSES:
             if gsis in played_after:
@@ -931,11 +938,26 @@ def split_obsolete(latest, last_kickoff, *, played_after=()):
     return players, obsolete
 
 
+def _returns_after(return_date, kickoff):
+    """True when a stated YYYY-MM-DD return date falls after the kickoff's US Eastern date."""
+    if not return_date:
+        return False
+    from zoneinfo import ZoneInfo
+    try:
+        day = datetime.strptime(str(return_date)[:10], '%Y-%m-%d').date()
+    except ValueError:
+        raise ValueError(f'unparseable RotoWire return date: {return_date!r}')
+    return day > kickoff.astimezone(ZoneInfo('America/New_York')).date()
+
+
 def split_unscoped_inactives(players, next_kickoff):
     """Do not promote a delayed, game-unbound INACTIVE news label to current Out.
 
-    RotoWire provides publication time, not the effective game ID. Only allow
-    an INACTIVE label in the 24-hour pregame window of the next scheduled game.
+    RotoWire provides publication time, not the effective game ID. An INACTIVE
+    label applies to the next scheduled game when its stated return date is
+    after that game's date (US Eastern), since RotoWire posts a new item when
+    the player returns early. Without such a date, only allow an INACTIVE
+    label in the 24-hour pregame window of the next scheduled game.
     This is a conservative candidate time-scope rule, not proof of an official
     inactive announcement. Keep the discarded facts for diagnostics. OUT,
     QUESTIONABLE, DOUBTFUL and persistent reserve statuses are unchanged.
@@ -949,7 +971,9 @@ def split_unscoped_inactives(players, next_kickoff):
         published = datetime.fromisoformat(row['published_utc'].replace('Z', '+00:00'))
         if published.tzinfo is None:
             raise ValueError('inactive publication timestamp is not offset-aware')
-        if upcoming is not None and upcoming - timedelta(hours=24) <= published < upcoming:
+        if upcoming is not None and _returns_after(row.get('return_date'), upcoming):
+            current.append(dict(row, scope='return_date_after_next_game'))
+        elif upcoming is not None and upcoming - timedelta(hours=24) <= published < upcoming:
             current.append(row)
         else:
             unscoped.append(dict(row, reason='inactive_not_in_next_game_window',
