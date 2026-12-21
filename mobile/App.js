@@ -361,7 +361,7 @@ function Shell() {
       )}
       <View style={[styles.content,(!showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc) && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
       {newsStarted && <View style={[styles.content, !showNews && {display:'none'}]}>
-        <NativeNews story={story} onStory={setStory} openExternal={openExternal} />
+        <NativeNews story={story} onStory={setStory} openExternal={openExternal} navigate={navigate} active={showNews} />
       </View>}
       {propsStarted && <View style={[styles.content, !showProps && {display:'none'}]}>
         <NativeProps />

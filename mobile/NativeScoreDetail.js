@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { getJson } from './apiClient.cjs';
 
 export default function NativeScoreDetail({ path, game }) {
+  game = game || {};
   const [, , league, id] = path.split('/');
   const cod = league === 'call-of-duty';
   const endpoint = cod ? '/cod/' + id + '/context' : '/' + league + '/game/' + id + '/detail';

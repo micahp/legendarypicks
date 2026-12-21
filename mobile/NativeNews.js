@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { getJson } from './apiClient.cjs';
+import { gameStories, gameStoryLabel, gameStoryPath, feedKey, mergeFeed } from './gameStoryFeed.cjs';
 
 const leagueOrder = ['nfl', 'mlb', 'nba', 'nhl', 'mls', 'ncaaf', 'ufc', 'tennis', 'esports'];
 const label = key => ({ home: 'All leagues', tennis: 'Tennis', esports: 'Esports', wc: 'FIFA World Cup' }[key] || key?.toUpperCase());
@@ -9,13 +10,51 @@ const time = value => Date.parse(value) || 0;
 const dateLabel = value => time(value) ? new Date(value).toLocaleDateString() : null;
 const unique = (rows, field) => rows.filter((row, index) => rows.findIndex(candidate => candidate[field] === row[field]) === index);
 
-export default function NativeNews({ story, onStory, openExternal }) {
+function GameStoryDetail({ story, navigate }) {
+  const [article, setArticle] = useState(null);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setArticle(null); setError(false);
+    getJson(gameStoryPath(story), {signal:controller.signal}).then(value => {
+      if (value?.id !== story.id || typeof value.body !== 'string' || !value.body.trim()) throw Error('Story unavailable');
+      if (!controller.signal.aborted) setArticle(value);
+    }).catch(() => {if (!controller.signal.aborted) setError(true);});
+    return () => controller.abort();
+  }, [story.id, revision]);
+  return <ScrollView contentContainerStyle={styles.detail}>
+    <Text style={styles.muted}>{label(story.league)} · {gameStoryLabel(story)}</Text>
+    <Text accessibilityRole="header" style={styles.articleTitle}>{article?.title || story.title}</Text>
+    <Text style={styles.muted}>Legendary Picks · {dateLabel(article?.story_time || story.story_time)}</Text>
+    {article ? <Text style={styles.articleBody}>{article.body}</Text> : error ?
+      <Pressable accessibilityRole="button" onPress={()=>setRevision(n=>n+1)}><Text style={styles.link}>Story no longer available or failed to load. Try again.</Text></Pressable> :
+      <ActivityIndicator color="#22c55e" />}
+    <Pressable accessibilityRole="button" style={styles.gameLink}
+      onPress={()=>navigate('/game/'+encodeURIComponent(story.league)+'/'+encodeURIComponent(story.game_id))}>
+      <Text style={styles.link}>View matchup & scores</Text>
+    </Pressable>
+  </ScrollView>;
+}
+
+export default function NativeNews({ story, onStory, openExternal, navigate, active=true }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [league, setLeague] = useState('home');
+  const [gameData, setGameData] = useState({});
+  const [gameError, setGameError] = useState(false);
+  const [gameLoading, setGameLoading] = useState(false);
+  const [clock, setClock] = useState(Date.now());
   useEffect(() => {
+    if (!active) return;
+    setClock(Date.now());
+    const timer=setInterval(()=>setClock(Date.now()),30000);
+    return ()=>clearInterval(timer);
+  }, [active]);
+  useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     setLoading(true);
     setError(false);
@@ -27,10 +66,25 @@ export default function NativeNews({ story, onStory, openExternal }) {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, active]);
 
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    setGameError(false); setGameLoading(true);
+    const query = league === 'home' ? [''] : league === 'tennis' ? ['atp','wta'] : [league];
+    Promise.all(query.map(key=>getJson('/news/game-stories?limit=20'+(key?'&league='+encodeURIComponent(key):''),{signal:controller.signal})))
+      .then(results=>{
+        if (results.some(result=>!Array.isArray(result?.stories))) throw Error('Invalid game feed');
+        if (!controller.signal.aborted) setGameData(old=>({...old,[league]:{
+          stories:results.flatMap(result=>result.stories), leagues:results.flatMap(result=>list(result.leagues))
+        }}));
+      }).catch(()=>{if (!controller.signal.aborted) {setGameError(true);setGameData(old=>({...old,[league]:null}));}})
+      .finally(()=>{if (!controller.signal.aborted) setGameLoading(false);});
+    return ()=>controller.abort();
+  }, [league, revision, active]);
   const leagues = data?.leagues || {};
-  const allKeys = [...new Set(Object.keys(leagues).filter(key => key !== 'unclassified')
+  const allKeys = [...new Set([...Object.keys(leagues), ...list(gameData.home?.leagues), ...list(gameData[league]?.leagues), ...(league==='home'?[]:[league])].filter(key => key !== 'unclassified')
     .map(key => ['atp', 'wta'].includes(key) ? 'tennis' : key))];
   const tabs = ['home', ...leagueOrder.filter(key => allKeys.includes(key)),
     ...allKeys.filter(key => !leagueOrder.includes(key)).sort()];
@@ -43,8 +97,10 @@ export default function NativeNews({ story, onStory, openExternal }) {
   const articles = unique(feeds.flatMap(feed => [...list(feed?.narratives), ...list(feed?.granular)])
     .filter(row => row?.id != null && (selected !== 'home' || row.league !== 'esports')), 'id')
     .sort((a, b) => time(b.published) - time(a.published));
+  const gameCards = gameStories(gameData[selected],clock);
+  const featured = mergeFeed(conversations, gameCards);
   const sections = [
-    { title: selected === 'home' ? 'Conversations across leagues' : 'Conversations', kind: 'conversation', data: conversations },
+    { title: 'News & analysis', kind: 'conversation', data: featured },
     { title: 'More news', kind: 'article', data: articles },
   ].filter(section => section.data.length);
   const refresh = () => setRevision(value => value + 1);
@@ -66,9 +122,10 @@ export default function NativeNews({ story, onStory, openExternal }) {
         {error && <Pressable accessibilityRole="button" onPress={refresh} style={styles.row}>
           <Text style={styles.text}>Unable to load news. Try again.</Text>
         </Pressable>}
-        <SectionList sections={sections} keyExtractor={item => String(item.conv_id ?? item.id)}
-          refreshing={loading} onRefresh={refresh} stickySectionHeadersEnabled={false}
-          ListEmptyComponent={loading ? <ActivityIndicator color="#22c55e" /> : !error
+        {gameError && <Pressable accessibilityRole="button" onPress={refresh} style={styles.row}><Text style={styles.muted}>Game stories unavailable. Try again.</Text></Pressable>}
+        <SectionList sections={sections} keyExtractor={item => item.conv_id || item.kind ? feedKey(item) : 'article:'+item.id}
+          refreshing={loading || gameLoading} onRefresh={refresh} stickySectionHeadersEnabled={false}
+          ListEmptyComponent={loading || gameLoading ? <ActivityIndicator color="#22c55e" /> : !error
             ? <Text style={styles.muted}>No news available for {label(selected)}.</Text> : null}
           renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={styles.section}>{section.title}</Text>}
           renderItem={({ item, section }) => {
@@ -76,15 +133,17 @@ export default function NativeNews({ story, onStory, openExternal }) {
             return (
               <Pressable accessibilityRole={conversation ? 'button' : 'link'} style={styles.row}
                 onPress={() => conversation ? onStory(item) : openExternal(item.url)}>
-                <Text style={styles.muted}>{[label(item.league), item.source, dateLabel(item.story_time || item.published)].filter(Boolean).join(' · ')}</Text>
+                <Text style={styles.muted}>{[label(item.league), item.kind ? gameStoryLabel(item) : item.source, dateLabel(item.story_time || item.published)].filter(Boolean).join(' · ')}</Text>
                 <Text style={styles.text}>{item.title || item.headline}</Text>
-                {conversation && !!item.narrative && <Text numberOfLines={2} style={styles.muted}>{item.narrative}</Text>}
+                {conversation && !!(item.excerpt || item.narrative || item.paragraph) && <Text numberOfLines={3} style={styles.muted}>{item.excerpt || item.narrative || item.paragraph}</Text>}
+                {!!item.kind && <Text style={styles.link}>Legendary Picks</Text>}
                 {!conversation && !!item.key_player && <Text style={styles.link}>{item.key_player}</Text>}
               </Pressable>
             );
           }} />
       </View>
-      {story && <ScrollView key={story.conv_id} contentContainerStyle={styles.detail}>
+      {story?.kind && <GameStoryDetail key={story.id} story={story} navigate={navigate} />}
+      {story && !story.kind && <ScrollView key={story.conv_id} contentContainerStyle={styles.detail}>
         <Text style={styles.muted}>{[label(story.league), dateLabel(story.story_time || story.generated_at)].filter(Boolean).join(' · ')}</Text>
         <Text accessibilityRole="header" style={styles.heading}>{story.title}</Text>
         {!!story.narrative && <Text style={styles.text}>{story.narrative}</Text>}
@@ -111,5 +170,8 @@ const styles = StyleSheet.create({
   text: { color: '#e5e5e5', fontSize: 16, fontWeight: '600' },
   muted: { color: '#9ca3af', fontSize: 14, lineHeight: 21 },
   detail: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
+  articleTitle: {fontSize: 28, fontWeight:'800', color:'#e5e5e5', lineHeight:34},
+  articleBody: {fontSize:17, color:'#e5e5e5', lineHeight:26},
+  gameLink: {minHeight:44, justifyContent:'center', borderTopWidth:StyleSheet.hairlineWidth, borderTopColor:'#303036', marginTop:12},
   link: { color: '#4ade80', fontSize: 15 },
 });
