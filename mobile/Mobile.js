@@ -9,6 +9,7 @@ import {
   BackHandler,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Storage from "expo-sqlite/kv-store";
@@ -42,7 +43,15 @@ import NativePredict from "./NativePredict";
 import NativeEsports from "./NativeEsports";
 import NativeUfc from "./NativeUfc";
 import NativeBracket from "./NativeBracket";
-import NativeNews from "./NativeNews";
+import NativeNews, { GameStoryDetail, ConversationDetail } from "./NativeNews";
+import NativeScoreDetail from "./NativeScoreDetail";
+import { classifyUrl } from "./navigation.cjs";
+
+function openExternal(url) {
+  if (typeof url !== "string" || classifyUrl(url) === "block") return Alert.alert("Link unavailable");
+  Linking.openURL(url).catch(() => Alert.alert("Link unavailable"));
+}
+const fullHeightScreens = new Set(["News", "Game article", "News article", "Matchup"]);
 
 const key = "pilot.v1";
 const tabs = ["Home", "Scores", "Props", "Play", "Profile"];
@@ -174,7 +183,11 @@ function Experience({ p, save }) {
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {[{ type: tab }, ...stack].map((screen, i) => (
+        {[{ type: tab }, ...stack].map((screen, i) => fullHeightScreens.has(screen.type) ? (
+          <View key={i + screen.type} style={{ flex: 1, display: i === stack.length ? "flex" : "none" }}>
+            <Screen screen={screen} {...shared} active={i === stack.length} />
+          </View>
+        ) : (
           <ScrollView
             key={i + screen.type}
             style={{ display: i === stack.length ? "flex" : "none" }}
@@ -264,7 +277,15 @@ function Screen({ screen, ...props }) {
     case "Bracket":
       return <NativeBracket />;
     case "News":
-      return <NativeNews onStory={()=>{}} />;
+      return <NativeNews active={props.active} openExternal={openExternal}
+        onStory={story=>open({type:story.kind ? "Game article" : "News article", story})} />;
+    case "Game article":
+      return <GameStoryDetail story={screen.story}
+        navigate={path=>open({type:"Matchup", path})} />;
+    case "News article":
+      return <ConversationDetail story={screen.story} openExternal={openExternal} />;
+    case "Matchup":
+      return <NativeScoreDetail path={screen.path} />;
   }
 }
 function Discovery({ p, open }) {

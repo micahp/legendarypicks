@@ -2,6 +2,8 @@ import React, {useEffect,useState} from 'react';
 import {ActivityIndicator,Pressable,RefreshControl,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {API_BASE, HOME_PATHS, PREVIEW_LEAGUES, dayBuckets, readJson, eligibleFights, bracketAction, poolOpen, conversations, gamesForToday} from './homeData.cjs';
 
+import {gameStories,gameStoryLabel,feedKey,homeFeed} from './gameStoryFeed.cjs';
+
 const green='#22c55e', muted='#a1a1aa';
 const dateText = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'}) : '';
 function Action({label,onPress,secondary=false}) {
@@ -51,7 +53,7 @@ export default function NativeHome({navigate,refreshToken=0}) {
   const now=clock, date=new Date(now);
   const fights=eligibleFights(data.fights,now), bracket=bracketAction(data.bracket);
   const pool=poolOpen(data.pool,now), prop=data.featured?.prop;
-  const news=conversations(data.news), games=gamesForToday(data.games||[],date);
+  const news=homeFeed(conversations(data.news),gameStories(data.gameStories,now)), games=gamesForToday(data.games||[],date);
   // The Bracket Challenge card always shows; it opens the native bracket screen even before data loads.
   const hasCard=true;
   return <ScrollView style={s.root} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={busy} onRefresh={()=>setRefresh(x=>x+1)} tintColor={green}/>}>
@@ -94,13 +96,15 @@ export default function NativeHome({navigate,refreshToken=0}) {
         {Array.isArray(prop.games)&&prop.games.length>0&&<Text style={s.body}>Recent values: {prop.games.slice(-5).map(g=>g.value==null?'—':String(g.value)).join(' · ')}</Text>}
       </Pressable>
     </Section>}
-    <Section title="Conversations across leagues" link="News" onPress={()=>navigate('/news')}>
-      {failed.news&&<Text style={s.warning}>News unavailable. Pull to refresh.</Text>}
-      {!news.length&&!failed.news&&<Text style={s.muted}>{busy?'Loading conversations…':'No conversations available.'}</Text>}
-      {news.map(c=><Pressable accessibilityRole="button" key={c.conv_id} style={s.story} onPress={()=>navigate('/news', c)}>
-        <Text style={s.kicker}>{String(c.league||'Sports').toUpperCase()} · {new Date(c.story_time).toLocaleDateString()}</Text>
+    <Section title="News & analysis" link="News" onPress={()=>navigate('/news')}>
+      {failed.news&&<Text style={s.warning}>Conversations unavailable. Pull to refresh.</Text>}
+      {failed.gameStories&&<Text style={s.warning}>Game stories unavailable. Pull to refresh.</Text>}
+      {!news.length&&!failed.news&&<Text style={s.muted}>{busy?'Loading news…':'No stories available.'}</Text>}
+      {news.map(c=><Pressable accessibilityRole="button" key={feedKey(c)} style={s.story} onPress={()=>navigate('/news', c)}>
+        <Text style={s.kicker}>{String(c.league||'Sports').toUpperCase()} · {c.kind ? gameStoryLabel(c)+' · ' : ''}{new Date(c.story_time).toLocaleDateString()}</Text>
         <Text style={s.body}>{c.title}</Text>
-        {typeof c.paragraph==='string'&&<Text numberOfLines={3} style={s.muted}>{c.paragraph}</Text>}
+        {typeof (c.excerpt||c.paragraph)==='string'&&<Text numberOfLines={3} style={s.muted}>{c.excerpt||c.paragraph}</Text>}
+        {!!c.kind&&<Text style={s.link}>Legendary Picks</Text>}
         {Number.isFinite(c.source_count)&&<Text style={s.muted}>{c.source_count} sources · Open News</Text>}
       </Pressable>)}
     </Section>

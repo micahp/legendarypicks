@@ -568,16 +568,20 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
         if "deterministic" not in cols:
             con.execute("ALTER TABLE game_story ADD COLUMN deterministic INTEGER DEFAULT 0")
             con.commit()
+        if "story_phase" not in cols:
+            con.execute("ALTER TABLE game_story ADD COLUMN story_phase TEXT")
+            con.commit()
         if not refresh:
             cached = con.execute(
-                "SELECT story, has_form, has_stakes, form_suppressed, generated_at, facts_as_of, deterministic "
+                "SELECT story, has_form, has_stakes, form_suppressed, generated_at, facts_as_of, deterministic, story_phase "
                 "FROM game_story WHERE league=? AND game_id=?", (lg, game_id)).fetchone()
             if cached and cached["deterministic"]:
                 # Final: the result cannot change, and fetching the game again on every sweep is the
                 # ESPN spend the fallback exists to stop.
                 return {"league": lg, "game_id": game_id, "story": cached["story"], "cached": True}
             stale_preview = cached and (
-                _story_is_stale_preview(cached["generated_at"], state, start_time)
+                ((state or "").lower() == "post" and cached["story_phase"] == "preview")
+                or _story_is_stale_preview(cached["generated_at"], state, start_time)
                 or ((state or "").lower() != "post"
                     and _preview_written_too_early(cached["generated_at"], start_time)))
             if cached and cached["has_form"] and not cached["form_suppressed"] and not stale_preview:
@@ -990,10 +994,10 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
     if story:
         with closing(_db()) as con:
             con.execute("INSERT OR REPLACE INTO game_story(league, game_id, story, generated_at, has_form, has_stakes, "
-                        "form_suppressed, facts_as_of, deterministic) VALUES (?,?,?,datetime('now'),?,?,?,?,?)",
+                        "form_suppressed, facts_as_of, deterministic, story_phase) VALUES (?,?,?,datetime('now'),?,?,?,?,?,?)",
                         (lg, game_id, story, 1 if (form_lines or context_lines) else 0,
                          1 if stakes_lines else 0, 1 if logs_stale else 0, facts_as_of,
-                         1 if deterministic else 0))
+                         1 if deterministic else 0, "recap" if finished else "preview"))
             con.commit()
     elif cached:
         # generation failed this time — keep the previous story rather than blanking it
@@ -1025,6 +1029,7 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
     if not ids:
         return
     gid_list = [i[0] for i in ids]
+    legacy_preview = set()
     deterministic_cached = {}
     deterministic_checked = {}
     deterministic_failure_checked = {}
@@ -1037,6 +1042,10 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
             cached = {r[0]: r[1] for r in con.execute(
                 f"SELECT game_id, generated_at FROM game_story WHERE league=? AND game_id IN ({qs})",
                 [lg] + gid_list)}
+            if "story_phase" in {r[1] for r in con.execute("PRAGMA table_info(game_story)")}:
+                legacy_preview = {r[0] for r in con.execute(
+                    f"SELECT game_id FROM game_story WHERE league=? AND game_id IN ({qs}) AND story_phase='preview'",
+                    [lg] + gid_list)}
             if lg in _DETERMINISTIC_PREVIEW_LEAGUES:
                 try:
                     columns = {r[1] for r in con.execute(
@@ -1095,6 +1104,7 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
         else:
             cached_at = cached.get(gid)
         cache_is_current = (cached_at
+                            and not (state_key == "post" and gid in legacy_preview)
                             and not _story_is_stale_preview(cached_at, state, start_time)
                             and not (state_key != "post"
                                      and _preview_written_too_early(cached_at, start_time)))

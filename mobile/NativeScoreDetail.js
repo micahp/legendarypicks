@@ -1,9 +1,11 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState, useContext } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Theme } from './ui';
 import { getJson } from './apiClient.cjs';
 
 // game is null when the detail is opened by a link (Home, web); the detail then loads from the path alone.
 export default function NativeScoreDetail({ path, game: gameProp }) {
+  const c = useContext(Theme), s = makeStyles(c);
   const game = gameProp || {};
   const [, , league, id] = path.split('/');
   const cod = league === 'call-of-duty';
@@ -41,7 +43,7 @@ export default function NativeScoreDetail({ path, game: gameProp }) {
   const context = detail?.context;
   const venue = [context?.venue_name, context?.venue_city].filter(Boolean).join(' · ');
   return <ScrollView style={s.root} contentContainerStyle={s.content}
-    refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor="#22c55e" />}>
+    refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.action} />}>
     <Text accessibilityRole="header" style={s.title}>Matchup</Text>
     {!!status && <Text style={s.muted}>{status}</Text>}
     <View style={s.group}>
@@ -58,14 +60,14 @@ export default function NativeScoreDetail({ path, game: gameProp }) {
   </ScrollView>;
 }
 
-const s = StyleSheet.create({
+const makeStyles = c => StyleSheet.create({
   root: { flex: 1 },
   content: { padding: 16, gap: 12 },
-  title: { fontSize: 27, fontWeight: '800', color: '#e5e5e5' },
-  group: { padding: 14, borderRadius: 12, backgroundColor: '#18181b', gap: 10 },
+  title: { fontSize: 27, fontWeight: '800', color: c.fg },
+  group: { padding: 14, borderRadius: 12, backgroundColor: c.surface, gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 30, gap: 12 },
-  team: { flex: 1, fontSize: 17, fontWeight: '600', color: '#e5e5e5' },
-  score: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'], color: '#e5e5e5' },
-  muted: { color: '#9ca3af' },
-  retry: { color: '#4ade80', paddingVertical: 10 },
+  team: { flex: 1, fontSize: 17, fontWeight: '600', color: c.fg },
+  score: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.fg },
+  muted: { color: c.muted },
+  retry: { color: c.action, paddingVertical: 10 },
 });

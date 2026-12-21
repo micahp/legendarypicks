@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from "react";
+import React, { useContext, useMemo, useState, useEffect } from "react";
 import { View, Pressable, Linking, Alert } from "react-native";
 import {
   T,
@@ -16,6 +16,9 @@ import { sports, colleges, fold } from "./directory.cjs";
 import { useResource, useScores } from "./data";
 import { classifyUrl } from "./navigation.cjs";
 import { stories } from "./pilot.cjs";
+import { getJson } from "./apiClient.cjs";
+import { conversations } from "./homeData.cjs";
+import { gameStories, gameStoryLabel, feedKey, homeFeed } from "./gameStoryFeed.cjs";
 
 const localLeagues = ["nfl", "nba", "ncaaf", "nhl", "mlb", "mls"];
 const time = (d) =>
@@ -267,6 +270,45 @@ function Section({ p, area, board, open }) {
     </View>
   );
 }
+function EditorialFeed({open, active}) {
+  const c = useContext(Theme);
+  const [data, setData] = useState({});
+  const [failed, setFailed] = useState([]);
+  const [busy, setBusy] = useState(true);
+  const [revision, setRevision] = useState(0);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(()=>{
+    if (!active) return;
+    const controller = new AbortController();
+    const refresh=()=>{
+      setClock(Date.now());
+      setBusy(true);
+      Promise.allSettled(['/news','/news/game-stories?limit=5'].map(path=>getJson(path,{signal:controller.signal})))
+        .then(results=>{
+          if (controller.signal.aborted) return;
+          const [news, games] = results;
+          setData({news:news.value, games:games.value});
+          setFailed(results.flatMap((r,i)=>r.status==='rejected' || (i===1 && !Array.isArray(r.value?.stories)) ? [i] : []));
+          setBusy(false);
+        });
+    };
+    refresh();
+    const timer=setInterval(()=>setClock(Date.now()),30000);
+    return ()=>{ controller.abort(); clearInterval(timer); };
+  },[active,revision]);
+  const items=homeFeed(conversations(data.news),gameStories(data.games,clock));
+  return <View style={{gap:10}}>
+    <View style={[horizontal,{justifyContent:'space-between'}]}>
+      <T size={23} bold>News & analysis</T>
+      <Button label="All news" plain onPress={()=>open({type:"News"})}/>
+    </View>
+    {!!failed.length && <Button plain label="Some news unavailable · Retry" onPress={()=>setRevision(x=>x+1)} />}
+    {!items.length && <T color={c.muted}>{busy?"Loading news…":failed.length?"No news loaded.":"No recent stories."}</T>}
+    {items.map(story=><Item key={feedKey(story)} title={story.title}
+      subtitle={[story.league?.toUpperCase(),story.kind?gameStoryLabel(story):"Legendary Picks",story.excerpt||story.paragraph||story.narrative].filter(Boolean).join(" · ")}
+      onPress={()=>open({type:story.kind?"Game article":"News article",story})}/>)}
+  </View>;
+}
 export function Home({ p, open, edit, jump, discovery, active }) {
   const c = useContext(Theme);
   const chosen = p.inputs.filter((a) => a.kind === "school");
@@ -380,6 +422,7 @@ export function Home({ p, open, edit, jump, discovery, active }) {
         </View>
       )}
       {discovery}
+      <EditorialFeed {...{open, active}} />
       <View>
         <T size={23} bold style={{ marginBottom: 12 }}>
           Your activity

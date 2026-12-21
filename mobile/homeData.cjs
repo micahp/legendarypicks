@@ -6,6 +6,7 @@ const HOME_PATHS = Object.freeze({
   bracket: '/brackets/cfp-2026',
   featured: '/home/featured',
   news: '/news',
+  gameStories: '/news/game-stories?limit=5',
 });
 const PREVIEW_LEAGUES = ['nba','nfl','ncaaf','nhl','ufc'];
 function dayKey(date) {

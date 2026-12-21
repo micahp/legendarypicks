@@ -61,8 +61,16 @@ def _validate_schema(connection: sqlite3.Connection, label: str) -> None:
         )
 
 
-def _record(row: sqlite3.Row) -> dict:
-    return {column: row[column] for column in REQUIRED_COLUMNS}
+OPTIONAL_COLUMNS = ("story_phase", "deterministic")
+
+
+def _record(row: sqlite3.Row, columns=REQUIRED_COLUMNS) -> dict:
+    return {column: row[column] for column in columns}
+
+
+def _select_columns(con, columns):
+    held = {row[1] for row in con.execute("PRAGMA table_info(game_story)")}
+    return ",".join(column if column in held else f"NULL AS {column}" for column in columns)
 
 
 def plan(
@@ -70,10 +78,12 @@ def plan(
 ) -> dict:
     _validate_schema(source, "source")
     _validate_schema(target, "target")
+    columns = REQUIRED_COLUMNS + tuple(c for c in OPTIONAL_COLUMNS if any(
+        c in {r[1] for r in con.execute("PRAGMA table_info(game_story)")} for con in (source, target)))
     source_rows = [
-        _record(row)
+        _record(row, columns)
         for row in source.execute(
-            f"SELECT {','.join(REQUIRED_COLUMNS)} FROM game_story "
+            f"SELECT {_select_columns(source, columns)} FROM game_story "
             "WHERE league=? ORDER BY game_id",
             (league,),
         )
@@ -91,9 +101,9 @@ def plan(
         )
 
     target_rows = {
-        str(row["game_id"]): _record(row)
+        str(row["game_id"]): _record(row, columns)
         for row in target.execute(
-            f"SELECT {','.join(REQUIRED_COLUMNS)} FROM game_story WHERE league=?",
+            f"SELECT {_select_columns(target, columns)} FROM game_story WHERE league=?",
             (league,),
         )
     }
@@ -120,6 +130,7 @@ def plan(
         )
     return {
         "league": league,
+        "columns": columns,
         "source_rows": len(source_rows),
         "target_rows_before": len(target_rows),
         "insert": inserts,
@@ -131,28 +142,34 @@ def plan(
 
 def apply(target: sqlite3.Connection, computed: dict) -> int:
     rows = computed["insert"] + computed["update"]
+    columns = computed.get("columns", REQUIRED_COLUMNS)
     target.execute("PRAGMA foreign_keys=ON")
     target.execute("BEGIN IMMEDIATE")
     try:
+        held = {r[1] for r in target.execute("PRAGMA table_info(game_story)")}
+        for column in OPTIONAL_COLUMNS:
+            if column in columns and column not in held:
+                target.execute(f"ALTER TABLE game_story ADD COLUMN {column} " + ("TEXT" if column == "story_phase" else "INTEGER"))
         for row in rows:
             target.execute(
-                f"""INSERT INTO game_story({','.join(REQUIRED_COLUMNS)})
-                    VALUES({','.join('?' for _ in REQUIRED_COLUMNS)})
+                f"""INSERT INTO game_story({','.join(columns)})
+                    VALUES({','.join('?' for _ in columns)})
                     ON CONFLICT(league, game_id) DO UPDATE SET
                       story=excluded.story,
                       generated_at=excluded.generated_at,
                       has_form=excluded.has_form,
                       has_stakes=excluded.has_stakes,
-                      form_suppressed=excluded.form_suppressed""",
-                [row[column] for column in REQUIRED_COLUMNS],
+                      form_suppressed=excluded.form_suppressed
+                      {''.join(',' + c + '=excluded.' + c for c in OPTIONAL_COLUMNS if c in columns)}""",
+                [row[column] for column in columns],
             )
         for row in rows:
             held = target.execute(
-                f"SELECT {','.join(REQUIRED_COLUMNS)} FROM game_story "
+                f"SELECT {','.join(columns)} FROM game_story "
                 "WHERE league=? AND game_id=?",
                 (row["league"], row["game_id"]),
             ).fetchone()
-            if held is None or _record(held) != row:
+            if held is None or _record(held, columns) != row:
                 raise StoryPromotionError(
                     f"post-write verification failed for game {row['game_id']}"
                 )
