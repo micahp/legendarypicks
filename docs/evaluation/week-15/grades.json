@@ -1,0 +1,1299 @@
+{
+ "actual": {
+  "2026_15_SF_LAC": [
+   31,
+   21
+  ],
+  "2026_15_SEA_PHI": [
+   25,
+   17
+  ],
+  "2026_15_CHI_BUF": [
+   28,
+   34
+  ],
+  "2026_15_CIN_CAR": [
+   20,
+   45
+  ],
+  "2026_15_MIA_GB": [
+   7,
+   28
+  ],
+  "2026_15_JAX_HOU": [
+   16,
+   10
+  ],
+  "2026_15_CLE_NYG": [
+   13,
+   21
+  ],
+  "2026_15_BAL_PIT": [
+   13,
+   13
+  ],
+  "2026_15_NO_TB": [
+   32,
+   20
+  ],
+  "2026_15_IND_TEN": [
+   14,
+   20
+  ],
+  "2026_15_ATL_WAS": [
+   22,
+   21
+  ],
+  "2026_15_NYJ_ARI": [
+   35,
+   14
+  ],
+  "2026_15_DAL_LA": [
+   23,
+   30
+  ],
+  "2026_15_DEN_LV": [
+   31,
+   30
+  ]
+ },
+ "market": {
+  "2026_15_SF_LAC": [
+   -9.5,
+   50.5
+  ],
+  "2026_15_SEA_PHI": [
+   -11.5,
+   40.5
+  ],
+  "2026_15_CHI_BUF": [
+   3.0,
+   56.5
+  ],
+  "2026_15_CIN_CAR": [
+   -3.5,
+   56.5
+  ],
+  "2026_15_MIA_GB": [
+   13.5,
+   45.5
+  ],
+  "2026_15_JAX_HOU": [
+   3.5,
+   40.5
+  ],
+  "2026_15_CLE_NYG": [
+   2.5,
+   40.5
+  ],
+  "2026_15_BAL_PIT": [
+   2.5,
+   39.5
+  ],
+  "2026_15_NO_TB": [
+   6.5,
+   43.5
+  ],
+  "2026_15_IND_TEN": [
+   1.5,
+   47.5
+  ],
+  "2026_15_ATL_WAS": [
+   5.5,
+   43.5
+  ],
+  "2026_15_NYJ_ARI": [
+   -4.5,
+   43.5
+  ],
+  "2026_15_DAL_LA": [
+   4.5,
+   51.5
+  ],
+  "2026_15_DEN_LV": [
+   -6.5,
+   44.5
+  ],
+  "2026_15_DET_MIN": [
+   4.5,
+   46.5
+  ],
+  "2026_15_NE_KC": [
+   10.5,
+   37.5
+  ]
+ },
+ "models": {
+  "v1.5-reconciled": [
+   {
+    "game": "2026_15_ATL_WAS",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 19.6,
+    "home_mean": 23.9,
+    "p_home": 0.7,
+    "actual": [
+     22,
+     21
+    ],
+    "spread": 5.5,
+    "total": 43.5,
+    "brier": 0.49,
+    "margin_err": 5.3,
+    "total_err": 0.5,
+    "win_right": 0,
+    "cover_right": 1,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_BAL_PIT",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 19.9,
+    "home_mean": 24.3,
+    "p_home": 0.64,
+    "actual": [
+     13,
+     13
+    ],
+    "spread": 2.5,
+    "total": 39.5,
+    "brier": 0.0196,
+    "margin_err": 4.4,
+    "total_err": 18.2,
+    "win_right": null,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "post_kickoff_finalized",
+    "run_class": "research",
+    "score_scope": "regulation_end_only"
+   },
+   {
+    "game": "2026_15_CHI_BUF",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 24.5,
+    "home_mean": 25.2,
+    "p_home": 0.5,
+    "actual": [
+     28,
+     34
+    ],
+    "spread": 3.0,
+    "total": 56.5,
+    "brier": 0.25,
+    "margin_err": 5.3,
+    "total_err": 12.2,
+    "win_right": null,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_CIN_CAR",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 26.9,
+    "home_mean": 19.1,
+    "p_home": 0.22,
+    "actual": [
+     20,
+     45
+    ],
+    "spread": -3.5,
+    "total": 56.5,
+    "brier": 0.6084,
+    "margin_err": 32.7,
+    "total_err": 19.0,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_CLE_NYG",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 19.5,
+    "home_mean": 17.2,
+    "p_home": 0.36,
+    "actual": [
+     13,
+     21
+    ],
+    "spread": 2.5,
+    "total": 40.5,
+    "brier": 0.4096,
+    "margin_err": 10.2,
+    "total_err": 2.8,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_DAL_LA",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 22.7,
+    "home_mean": 21.0,
+    "p_home": 0.38,
+    "actual": [
+     23,
+     30
+    ],
+    "spread": 4.5,
+    "total": 51.5,
+    "brier": 0.3844,
+    "margin_err": 8.7,
+    "total_err": 9.3,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_DEN_LV",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 25.8,
+    "home_mean": 18.4,
+    "p_home": 0.22,
+    "actual": [
+     31,
+     30
+    ],
+    "spread": -6.5,
+    "total": 44.5,
+    "brier": 0.0484,
+    "margin_err": 6.4,
+    "total_err": 16.8,
+    "win_right": 1,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_IND_TEN",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 23.6,
+    "home_mean": 19.2,
+    "p_home": 0.33,
+    "actual": [
+     14,
+     20
+    ],
+    "spread": 1.5,
+    "total": 47.5,
+    "brier": 0.4489,
+    "margin_err": 10.4,
+    "total_err": 8.8,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_JAX_HOU",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 21.6,
+    "home_mean": 21.3,
+    "p_home": 0.39,
+    "actual": [
+     16,
+     10
+    ],
+    "spread": 3.5,
+    "total": 40.5,
+    "brier": 0.1521,
+    "margin_err": 5.7,
+    "total_err": 16.9,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_MIA_GB",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 21.0,
+    "home_mean": 25.5,
+    "p_home": 0.695,
+    "actual": [
+     7,
+     28
+    ],
+    "spread": 13.5,
+    "total": 45.5,
+    "brier": 0.093,
+    "margin_err": 16.5,
+    "total_err": 11.6,
+    "win_right": 1,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_NO_TB",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 19.1,
+    "home_mean": 21.5,
+    "p_home": 0.63,
+    "actual": [
+     32,
+     20
+    ],
+    "spread": 6.5,
+    "total": 43.5,
+    "brier": 0.3969,
+    "margin_err": 14.4,
+    "total_err": 11.4,
+    "win_right": 0,
+    "cover_right": 1,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_NYJ_ARI",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 22.1,
+    "home_mean": 21.3,
+    "p_home": 0.46,
+    "actual": [
+     35,
+     14
+    ],
+    "spread": -4.5,
+    "total": 43.5,
+    "brier": 0.2116,
+    "margin_err": 20.2,
+    "total_err": 5.6,
+    "win_right": 1,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_SEA_PHI",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 24.4,
+    "home_mean": 23.7,
+    "p_home": 0.44,
+    "actual": [
+     25,
+     17
+    ],
+    "spread": -11.5,
+    "total": 40.5,
+    "brier": 0.1936,
+    "margin_err": 7.3,
+    "total_err": 6.1,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_SF_LAC",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 23.6,
+    "home_mean": 24.6,
+    "p_home": 0.54,
+    "actual": [
+     31,
+     21
+    ],
+    "spread": -9.5,
+    "total": 50.5,
+    "brier": 0.2916,
+    "margin_err": 11.0,
+    "total_err": 3.8,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   }
+  ],
+  "v2-simplified-reconciled": [
+   {
+    "game": "2026_15_ATL_WAS",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 19.2,
+    "home_mean": 21.9,
+    "p_home": 0.58,
+    "actual": [
+     22,
+     21
+    ],
+    "spread": 5.5,
+    "total": 43.5,
+    "brier": 0.3364,
+    "margin_err": 3.7,
+    "total_err": 1.9,
+    "win_right": 0,
+    "cover_right": 1,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_BAL_PIT",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 21.3,
+    "home_mean": 20.0,
+    "p_home": 0.475,
+    "actual": [
+     13,
+     13
+    ],
+    "spread": 2.5,
+    "total": 39.5,
+    "brier": 0.0006,
+    "margin_err": 1.3,
+    "total_err": 15.3,
+    "win_right": null,
+    "cover_right": 1,
+    "over_right": 0,
+    "snapshot_class": "post_kickoff_finalized",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_CHI_BUF",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 24.4,
+    "home_mean": 24.7,
+    "p_home": 0.51,
+    "actual": [
+     28,
+     34
+    ],
+    "spread": 3.0,
+    "total": 56.5,
+    "brier": 0.2401,
+    "margin_err": 5.6,
+    "total_err": 12.9,
+    "win_right": 1,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_CIN_CAR",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 26.9,
+    "home_mean": 20.3,
+    "p_home": 0.285,
+    "actual": [
+     20,
+     45
+    ],
+    "spread": -3.5,
+    "total": 56.5,
+    "brier": 0.5112,
+    "margin_err": 31.6,
+    "total_err": 17.9,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_CLE_NYG",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 20.4,
+    "home_mean": 16.9,
+    "p_home": 0.375,
+    "actual": [
+     13,
+     21
+    ],
+    "spread": 2.5,
+    "total": 40.5,
+    "brier": 0.3906,
+    "margin_err": 11.5,
+    "total_err": 3.4,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_DAL_LA",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 23.1,
+    "home_mean": 22.9,
+    "p_home": 0.46,
+    "actual": [
+     23,
+     30
+    ],
+    "spread": 4.5,
+    "total": 51.5,
+    "brier": 0.2916,
+    "margin_err": 7.2,
+    "total_err": 7.0,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_DEN_LV",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 20.8,
+    "home_mean": 14.9,
+    "p_home": 0.32,
+    "actual": [
+     31,
+     30
+    ],
+    "spread": -6.5,
+    "total": 44.5,
+    "brier": 0.1024,
+    "margin_err": 4.8,
+    "total_err": 25.3,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_IND_TEN",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 20.6,
+    "home_mean": 19.5,
+    "p_home": 0.425,
+    "actual": [
+     14,
+     20
+    ],
+    "spread": 1.5,
+    "total": 47.5,
+    "brier": 0.3306,
+    "margin_err": 7.1,
+    "total_err": 6.0,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_JAX_HOU",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 20.8,
+    "home_mean": 21.3,
+    "p_home": 0.515,
+    "actual": [
+     16,
+     10
+    ],
+    "spread": 3.5,
+    "total": 40.5,
+    "brier": 0.2652,
+    "margin_err": 6.5,
+    "total_err": 16.1,
+    "win_right": 0,
+    "cover_right": 1,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_MIA_GB",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 18.0,
+    "home_mean": 23.9,
+    "p_home": 0.7,
+    "actual": [
+     7,
+     28
+    ],
+    "spread": 13.5,
+    "total": 45.5,
+    "brier": 0.09,
+    "margin_err": 15.2,
+    "total_err": 6.9,
+    "win_right": 1,
+    "cover_right": 0,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_NO_TB",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 20.2,
+    "home_mean": 21.2,
+    "p_home": 0.55,
+    "actual": [
+     32,
+     20
+    ],
+    "spread": 6.5,
+    "total": 43.5,
+    "brier": 0.3025,
+    "margin_err": 13.0,
+    "total_err": 10.6,
+    "win_right": 0,
+    "cover_right": 1,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_NYJ_ARI",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 19.0,
+    "home_mean": 17.6,
+    "p_home": 0.405,
+    "actual": [
+     35,
+     14
+    ],
+    "spread": -4.5,
+    "total": 43.5,
+    "brier": 0.164,
+    "margin_err": 19.6,
+    "total_err": 12.4,
+    "win_right": 1,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_SEA_PHI",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 22.7,
+    "home_mean": 19.5,
+    "p_home": 0.345,
+    "actual": [
+     25,
+     17
+    ],
+    "spread": -11.5,
+    "total": 40.5,
+    "brier": 0.119,
+    "margin_err": 4.8,
+    "total_err": 0.2,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 1,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   },
+   {
+    "game": "2026_15_SF_LAC",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 26.0,
+    "home_mean": 18.7,
+    "p_home": 0.27,
+    "actual": [
+     31,
+     21
+    ],
+    "spread": -9.5,
+    "total": 50.5,
+    "brier": 0.0729,
+    "margin_err": 2.8,
+    "total_err": 7.3,
+    "win_right": 1,
+    "cover_right": 0,
+    "over_right": 0,
+    "snapshot_class": "prospective_forecast",
+    "run_class": "research"
+   }
+  ],
+  "V1 Complete main (split, ade7ba6)": [
+   {
+    "game": "2026_15_ATL_WAS",
+    "n": 99,
+    "blocked": 1,
+    "away_mean": 41.5,
+    "home_mean": 53.7,
+    "p_home": 0.702,
+    "actual": [
+     22,
+     21
+    ],
+    "spread": 5.5,
+    "total": 43.5,
+    "brier": 0.4928,
+    "margin_err": 13.2,
+    "total_err": 52.2,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 41,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_CIN_CAR",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 84.4,
+    "home_mean": 121.6,
+    "p_home": 0.97,
+    "actual": [
+     20,
+     45
+    ],
+    "spread": -3.5,
+    "total": 56.5,
+    "brier": 0.0009,
+    "margin_err": 12.2,
+    "total_err": 141.0,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 1,
+    "score_check_passed": 0,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_CLE_NYG",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 100.8,
+    "home_mean": 51.4,
+    "p_home": 0.02,
+    "actual": [
+     13,
+     21
+    ],
+    "spread": 2.5,
+    "total": 40.5,
+    "brier": 0.9604,
+    "margin_err": 57.4,
+    "total_err": 118.2,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 0,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_IND_TEN",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 71.7,
+    "home_mean": 43.0,
+    "p_home": 0.1,
+    "actual": [
+     14,
+     20
+    ],
+    "spread": 1.5,
+    "total": 47.5,
+    "brier": 0.81,
+    "margin_err": 34.7,
+    "total_err": 80.7,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 9,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_JAX_HOU",
+    "n": 100,
+    "blocked": 0,
+    "away_mean": 48.0,
+    "home_mean": 53.0,
+    "p_home": 0.6,
+    "actual": [
+     16,
+     10
+    ],
+    "spread": 3.5,
+    "total": 40.5,
+    "brier": 0.36,
+    "margin_err": 11.0,
+    "total_err": 75.0,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 44,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_MIA_GB",
+    "n": 85,
+    "blocked": 0,
+    "away_mean": 57.2,
+    "home_mean": 53.9,
+    "p_home": 0.447,
+    "actual": [
+     7,
+     28
+    ],
+    "spread": 13.5,
+    "total": 45.5,
+    "brier": 0.3057,
+    "margin_err": 24.3,
+    "total_err": 76.1,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 19,
+    "seeds_attempted": 85
+   }
+  ],
+  "V1 Complete dev (unified, dcc4112)": [
+   {
+    "game": "2026_15_ATL_WAS",
+    "n": 98,
+    "blocked": 2,
+    "away_mean": 106.2,
+    "home_mean": 121.5,
+    "p_home": 0.673,
+    "actual": [
+     22,
+     21
+    ],
+    "spread": 5.5,
+    "total": 43.5,
+    "brier": 0.4536,
+    "margin_err": 16.3,
+    "total_err": 184.8,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 0,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_CIN_CAR",
+    "n": 99,
+    "blocked": 1,
+    "away_mean": 77.8,
+    "home_mean": 120.6,
+    "p_home": 0.919,
+    "actual": [
+     20,
+     45
+    ],
+    "spread": -3.5,
+    "total": 56.5,
+    "brier": 0.0065,
+    "margin_err": 17.8,
+    "total_err": 133.4,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 1,
+    "score_check_passed": 0,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_CLE_NYG",
+    "n": 95,
+    "blocked": 5,
+    "away_mean": 52.2,
+    "home_mean": 71.1,
+    "p_home": 0.758,
+    "actual": [
+     13,
+     21
+    ],
+    "spread": 2.5,
+    "total": 40.5,
+    "brier": 0.0586,
+    "margin_err": 10.9,
+    "total_err": 89.2,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 0,
+    "score_check_passed": 7,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_IND_TEN",
+    "n": 97,
+    "blocked": 3,
+    "away_mean": 119.4,
+    "home_mean": 67.9,
+    "p_home": 0.031,
+    "actual": [
+     14,
+     20
+    ],
+    "spread": 1.5,
+    "total": 47.5,
+    "brier": 0.9391,
+    "margin_err": 57.5,
+    "total_err": 153.3,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 0,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_JAX_HOU",
+    "n": 99,
+    "blocked": 1,
+    "away_mean": 107.1,
+    "home_mean": 101.3,
+    "p_home": 0.343,
+    "actual": [
+     16,
+     10
+    ],
+    "spread": 3.5,
+    "total": 40.5,
+    "brier": 0.1179,
+    "margin_err": 0.2,
+    "total_err": 182.4,
+    "win_right": 1,
+    "cover_right": 1,
+    "over_right": 0,
+    "score_check_passed": 0,
+    "seeds_attempted": 100
+   },
+   {
+    "game": "2026_15_MIA_GB",
+    "n": 13,
+    "blocked": 0,
+    "away_mean": 103.0,
+    "home_mean": 81.2,
+    "p_home": 0.077,
+    "actual": [
+     7,
+     28
+    ],
+    "spread": 13.5,
+    "total": 45.5,
+    "brier": 0.8521,
+    "margin_err": 42.8,
+    "total_err": 149.2,
+    "win_right": 0,
+    "cover_right": 0,
+    "over_right": 0,
+    "score_check_passed": 0,
+    "seeds_attempted": 13
+   }
+  ],
+  "Market (closing line)": [
+   {
+    "game": "2026_15_ATL_WAS",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 19.0,
+    "home_mean": 24.5,
+    "p_home": 0.5,
+    "actual": [
+     22,
+     21
+    ],
+    "spread": 5.5,
+    "total": 43.5,
+    "brier": 0.25,
+    "margin_err": 6.5,
+    "total_err": 0.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_BAL_PIT",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 18.5,
+    "home_mean": 21.0,
+    "p_home": 0.5,
+    "actual": [
+     13,
+     13
+    ],
+    "spread": 2.5,
+    "total": 39.5,
+    "brier": 0.0,
+    "margin_err": 2.5,
+    "total_err": 13.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_CHI_BUF",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 26.8,
+    "home_mean": 29.8,
+    "p_home": 0.5,
+    "actual": [
+     28,
+     34
+    ],
+    "spread": 3.0,
+    "total": 56.5,
+    "brier": 0.25,
+    "margin_err": 3.0,
+    "total_err": 5.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_CIN_CAR",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 30.0,
+    "home_mean": 26.5,
+    "p_home": 0.5,
+    "actual": [
+     20,
+     45
+    ],
+    "spread": -3.5,
+    "total": 56.5,
+    "brier": 0.25,
+    "margin_err": 28.5,
+    "total_err": 8.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_CLE_NYG",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 19.0,
+    "home_mean": 21.5,
+    "p_home": 0.5,
+    "actual": [
+     13,
+     21
+    ],
+    "spread": 2.5,
+    "total": 40.5,
+    "brier": 0.25,
+    "margin_err": 5.5,
+    "total_err": 6.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_DAL_LA",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 23.5,
+    "home_mean": 28.0,
+    "p_home": 0.5,
+    "actual": [
+     23,
+     30
+    ],
+    "spread": 4.5,
+    "total": 51.5,
+    "brier": 0.25,
+    "margin_err": 2.5,
+    "total_err": 1.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_DEN_LV",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 25.5,
+    "home_mean": 19.0,
+    "p_home": 0.5,
+    "actual": [
+     31,
+     30
+    ],
+    "spread": -6.5,
+    "total": 44.5,
+    "brier": 0.25,
+    "margin_err": 5.5,
+    "total_err": 16.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_IND_TEN",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 23.0,
+    "home_mean": 24.5,
+    "p_home": 0.5,
+    "actual": [
+     14,
+     20
+    ],
+    "spread": 1.5,
+    "total": 47.5,
+    "brier": 0.25,
+    "margin_err": 4.5,
+    "total_err": 13.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_JAX_HOU",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 18.5,
+    "home_mean": 22.0,
+    "p_home": 0.5,
+    "actual": [
+     16,
+     10
+    ],
+    "spread": 3.5,
+    "total": 40.5,
+    "brier": 0.25,
+    "margin_err": 9.5,
+    "total_err": 14.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_MIA_GB",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 16.0,
+    "home_mean": 29.5,
+    "p_home": 0.5,
+    "actual": [
+     7,
+     28
+    ],
+    "spread": 13.5,
+    "total": 45.5,
+    "brier": 0.25,
+    "margin_err": 7.5,
+    "total_err": 10.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_NO_TB",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 18.5,
+    "home_mean": 25.0,
+    "p_home": 0.5,
+    "actual": [
+     32,
+     20
+    ],
+    "spread": 6.5,
+    "total": 43.5,
+    "brier": 0.25,
+    "margin_err": 18.5,
+    "total_err": 8.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_NYJ_ARI",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 24.0,
+    "home_mean": 19.5,
+    "p_home": 0.5,
+    "actual": [
+     35,
+     14
+    ],
+    "spread": -4.5,
+    "total": 43.5,
+    "brier": 0.25,
+    "margin_err": 16.5,
+    "total_err": 5.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_SEA_PHI",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 26.0,
+    "home_mean": 14.5,
+    "p_home": 0.5,
+    "actual": [
+     25,
+     17
+    ],
+    "spread": -11.5,
+    "total": 40.5,
+    "brier": 0.25,
+    "margin_err": 3.5,
+    "total_err": 1.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   },
+   {
+    "game": "2026_15_SF_LAC",
+    "n": 0,
+    "blocked": 0,
+    "away_mean": 30.0,
+    "home_mean": 20.5,
+    "p_home": 0.5,
+    "actual": [
+     31,
+     21
+    ],
+    "spread": -9.5,
+    "total": 50.5,
+    "brier": 0.25,
+    "margin_err": 0.5,
+    "total_err": 1.5,
+    "win_right": null,
+    "cover_right": null,
+    "over_right": null
+   }
+  ]
+ }
+}
