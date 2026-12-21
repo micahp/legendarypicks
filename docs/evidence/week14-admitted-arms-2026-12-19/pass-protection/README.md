@@ -7,6 +7,18 @@ No new simulations. Only the tracked games already saved.
 
 ## Inputs
 
+| Arm | Engine commit | Executor and plays |
+|---|---|---|
+| Old main, split | 79af4837ca87d6108dc4268afc3ee55f20aa587f | split, ordinary placement |
+| Current main, split | c7c20056363d4637bd8f594980a157253d558652 | split, ordinary placement |
+| Current main, unified fixed | c7c20056363d4637bd8f594980a157253d558652 | unified, exact placement, fixed plays |
+| Current main, unified pass | c7c20056363d4637bd8f594980a157253d558652 | unified, exact, `expanded_pass_policy` |
+| Current main, unified pass and run | c7c20056363d4637bd8f594980a157253d558652 | unified, exact, pass and run policies |
+| Dev, unified | 31635ea2216d9f61b6fd2982f5e9081eb83351fd | unified, exact placement, fixed plays |
+
+LP code: 3ac0f638 plus `gridiron_bridge.py`, `autonomous_game.py` and `simulate_autonomous_gridiron.py`
+from 1533a5ee. Launcher: `../launcher/runner_arms.py`.
+
 - **Simulated:** the 60 tracked games of the local quick run, 10 Week 14 games x 6 arms, seed 300001
   (the same seed and the same results as the fast-host full run). 6,722 dropback snaps.
   Every simulated pass snap uses one call: shotgun, nickel over, cover 1, a 4-man rush
