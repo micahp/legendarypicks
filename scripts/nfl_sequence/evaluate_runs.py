@@ -201,6 +201,113 @@ def error_metrics(errors):
             "bias":statistics.fmean(errors) if errors else None,
             "rmse":math.sqrt(statistics.fmean(x*x for x in errors)) if errors else None}
 
+def load_report_dir(root):
+    """Adapter: slc_cli simulate reports laid out as <root>/<game dir>/<model>.json.gz (no family manifest).
+    Smoke files are skipped. Identity is checked against each report; there are no manifest hashes."""
+    facts=[];chunks=[]
+    for f in sorted(Path(root).glob("*/*.json.gz")):
+        if f.name.endswith(".smoke.json.gz"):
+            continue
+        raw=gzip.open(f).read(); r=json.loads(raw)
+        model=f.name[:-len(".json.gz")]
+        game=r["game_id"]
+        if r.get("pack",{}).get("model_id") not in (None,model):
+            raise ValueError(f"report/model mismatch: {f}")
+        rows=r["summary"]["outcomes"]
+        if len({x["seed"] for x in rows})!=len(rows):
+            raise ValueError(f"duplicate seed: {f}")
+        for row in rows:
+            facts.append(seed_fact(row,game,model))
+        chunks.append({"model":model,"game_id":game,"seeds":len(rows),"report":str(f),"report_sha256":sha(raw),
+                       "snapshot_class":r.get("snapshot_class"),"run_class":r.get("run_class"),
+                       "snapshot_sha256":r.get("snapshot_sha256")})
+    return facts,{"manifest":f"report-dir:{root}","adapter":"slc-report-dir","sha256":None,"status":"adapter",
+                  "models":{},"failures":[],"job_count":len(chunks),"completed_chunks":len(chunks),"chunks":chunks,
+                  "planned_jobs":None}
+
+def v1c_valid(s, row):
+    return (row.get("validation_error") is None and not row.get("error") and s.get("legal_game_complete") is True
+            and s.get("autonomous_player_execution_complete") is True and s.get("blocker") is None
+            and not s.get("unsupported_rules") and s.get("status") in ("complete_regulation","complete_overtime")
+            and s.get("valid_full_game",True) is True and s.get("snapshot_verified",True) is True
+            and all(type(s.get(k)) is int and s[k]>=0 for k in ("home_points","away_points")))
+
+def load_v1c_rows(spec):
+    """Adapter: V1 Complete rows.jsonl, given as LABEL=PATH. A seed is valid when the game completed;
+    the score-quality check is not applied (its pass flag is kept as score_check_passed). No player facts."""
+    label,path=spec.split("=",1)
+    facts=[];seen=set();failures=[]
+    raw=Path(path).read_bytes()
+    for line in raw.decode().splitlines():
+        r=json.loads(line); s=r.get("summary") or {}
+        if r.get("seed") is None:  # a game-level failure before any seed ran (e.g. no verified snapshot)
+            failures.append({"game_id":r["game"],"error":str(r.get("error") or r.get("validation_error"))[:300]})
+            continue
+        key=(r["game"],r["seed"])
+        if key in seen:
+            raise ValueError(f"duplicate V1 Complete seed {key}")
+        seen.add(key)
+        facts.append({"game_id":r["game"],"model":label,"seed":r["seed"],"valid":v1c_valid(s,r),
+                      "status":s.get("status"),"score_scope":"v1c_complete_no_score_check",
+                      "blocker":s.get("blocker"),"error":r.get("error") or r.get("validation_error"),
+                      "home_points":s.get("home_points"),"away_points":s.get("away_points"),
+                      "score_check_passed":bool(r.get("accepted")),"teams":None,"players":None})
+    return facts,{"manifest":f"v1c-rows:{path}","adapter":"v1c-rows","sha256":sha(raw),"status":"adapter",
+                  "models":{label:None},"failures":failures,"job_count":None,"completed_chunks":None,"chunks":[],
+                  "planned_jobs":None}
+
+def actuals_from_games_csv(path, season, week):
+    """Final scores and closing lines from the nflverse games file. Games without a final score are left out."""
+    import csv
+    raw=Path(path).read_bytes(); out={}; lines={}
+    for r in csv.DictReader(raw.decode().splitlines()):
+        if r["season"]!=str(season) or r["week"]!=str(week):
+            continue
+        lines[r["game_id"]]={"spread":float(r["spread_line"]),"total":float(r["total_line"])}
+        if r["away_score"]!="":
+            out[r["game_id"]]={"source":f"nflverse games.csv sha256 {sha(raw)}","home_points":int(r["home_score"]),
+                               "away_points":int(r["away_score"]),"players":{}}
+    return out,lines
+
+def game_scoreboard(reports, actual, lines):
+    """Model-level game grades over final games: Brier (half tie), margin/total MAE, win/cover/over hit rates."""
+    by=defaultdict(list)
+    for r in reports:
+        g=r.get("game_grade")
+        if g:
+            by[r["model"]].append(r)
+    rows=[]
+    for model,rs in by.items():
+        k=len(rs); win=[0,0]; cov=[0,0]; ovr=[0,0]
+        for r in rs:
+            a=actual[r["game_id"]]; am=a["home_points"]-a["away_points"]; at=a["home_points"]+a["away_points"]
+            p=r["home_win_or_half_tie_probability"]; m=r["margin"]["mean"]; t=r["total"]["mean"]
+            if am!=0 and p!=0.5:
+                win[1]+=1; win[0]+=(p>0.5)==(am>0)
+            ln=lines.get(r["game_id"])
+            if ln:
+                if am!=ln["spread"] and m!=ln["spread"]:
+                    cov[1]+=1; cov[0]+=(m>ln["spread"])==(am>ln["spread"])
+                if at!=ln["total"] and t!=ln["total"]:
+                    ovr[1]+=1; ovr[0]+=(t>ln["total"])==(at>ln["total"])
+        rows.append({"model":model,"games":k,"game_ids":sorted(r["game_id"] for r in rs),
+                     "brier":statistics.fmean(r["game_grade"]["home_win_half_tie_brier"] for r in rs),
+                     "margin_mae":statistics.fmean(abs(r["game_grade"]["margin_error"]) for r in rs),
+                     "total_mae":statistics.fmean(abs(r["game_grade"]["total_error"]) for r in rs),
+                     "points_per_team":statistics.fmean((r["home_points"]["mean"]+r["away_points"]["mean"])/2 for r in rs),
+                     "win_right":win,"cover_right":cov,"over_right":ovr,
+                     "valid_seeds":sum(r["valid_seeds"] for r in rs),"observed_seeds":sum(r["observed_seeds"] for r in rs)})
+    if lines:
+        rs=[g for g in actual if g in lines]
+        if rs:
+            def err(g,f): a=actual[g]; return abs(f(lines[g])-f({"spread":a["home_points"]-a["away_points"],"total":a["home_points"]+a["away_points"]}))
+            rows.append({"model":"market (closing line)","games":len(rs),"game_ids":sorted(rs),"brier":None,
+                         "margin_mae":statistics.fmean(err(g,lambda x:x["spread"]) for g in rs),
+                         "total_mae":statistics.fmean(err(g,lambda x:x["total"]) for g in rs),
+                         "points_per_team":statistics.fmean(lines[g]["total"]/2 for g in rs),
+                         "win_right":None,"cover_right":None,"over_right":None,"valid_seeds":None,"observed_seeds":None})
+    return rows
+
 def summarize(facts, actual=None, markets=()):
     valid=[f for f in facts if f["valid"]]
     n=len(valid)
@@ -325,15 +432,27 @@ def compare_runs(groups):
 
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
-    inputs=p.add_mutually_exclusive_group(required=True)
-    inputs.add_argument("--manifest",action="append")
-    inputs.add_argument("--facts-from",help="prior evaluation directory; regrade compact facts without raw reports")
+    p.add_argument("--manifest",action="append",default=[])
+    p.add_argument("--facts-from",help="prior evaluation directory; regrade compact facts without raw reports")
+    p.add_argument("--report-dir",action="append",default=[],help="slc_cli reports as <dir>/<game>/<model>.json.gz (adapter, no manifest)")
+    p.add_argument("--v1c-rows",action="append",default=[],help="LABEL=PATH to a V1 Complete rows.jsonl (adapter)")
+    p.add_argument("--games-csv",help="nflverse games.csv: final scores and closing lines; needs --season and --week")
+    p.add_argument("--season",type=int);p.add_argument("--week",type=int)
     p.add_argument("--root",action="append",default=[])
     p.add_argument("--archive",action="append",default=[])
     p.add_argument("--actuals");p.add_argument("--markets")
     p.add_argument("--out",required=True)
     args=p.parse_args(argv)
+    if bool(args.facts_from)==bool(args.manifest or args.report_dir or args.v1c_rows):
+        p.error("give --facts-from, or one or more of --manifest/--report-dir/--v1c-rows")
     actual=json.loads(Path(args.actuals).read_bytes()) if args.actuals else {}
+    lines={}
+    if args.games_csv:
+        if args.season is None or args.week is None:
+            p.error("--games-csv needs --season and --week")
+        csv_actual,lines=actuals_from_games_csv(args.games_csv,args.season,args.week)
+        for g,a in csv_actual.items():
+            actual.setdefault(g,a)
     market=json.loads(Path(args.markets).read_bytes()) if args.markets else {}
     out=Path(args.out)
     if out.exists():
@@ -354,6 +473,13 @@ def main(argv=None):
             for i,path in enumerate(args.manifest):
                 facts,provenance=load_manifest(path,artifacts)
                 manifests.append(provenance)
+                for f in facts:
+                    f["manifest_index"]=i
+                    all_facts.append(f)
+        for loader,specs in ((load_report_dir,args.report_dir),(load_v1c_rows,args.v1c_rows)):
+            for spec in specs:
+                facts,provenance=loader(spec)
+                i=len(manifests); manifests.append(provenance)
                 for f in facts:
                     f["manifest_index"]=i
                     all_facts.append(f)
@@ -381,31 +507,43 @@ def main(argv=None):
         reports.append({"manifest_index":i,"model":model,"game_id":game,
                         "planned_seeds":len(plan) if plan is not None else None,
                         "missing_planned_seeds":missing,
+                        "score_check_passed":sum(1 for f in facts if f.get("score_check_passed")) if any("score_check_passed" in f for f in facts) else None,
                         **summarize(facts,a,quotes)})
+    scoreboard=game_scoreboard(reports,actual,lines)
     out.mkdir(parents=True,exist_ok=False)
     with gzip.open(out/"seed-facts.jsonl.gz","wt",encoding="utf-8") as f:
         for row in all_facts:
             f.write(json.dumps(row,sort_keys=True,allow_nan=False)+"\n")
     result={"schema":"lp-nfl-run-evaluation-1","manifests":manifests,"reports":reports,
-            "common_seed_comparisons":compare_runs(groups),
+            "common_seed_comparisons":compare_runs(groups),"game_scoreboard":scoreboard,"closing_lines":lines,
+            "games_csv_sha256":sha(Path(args.games_csv).read_bytes()) if args.games_csv else None,
             "actuals_sha256":sha(Path(args.actuals).read_bytes()) if args.actuals else None,
             "markets_sha256":sha(Path(args.markets).read_bytes()) if args.markets else None,
             "seed_facts_sha256":sha((out/"seed-facts.jsonl.gz").read_bytes())}
     (out/"summary.json").write_text(json.dumps(result,indent=2,sort_keys=True,allow_nan=False)+"\n")
-    lines=["# SLC run evaluation","","| Model | Game | Valid / observed | Boxscores | Mean home | Mean away | PPR MAE | Prop Brier |",
+    md=["# SLC run evaluation","","| Model | Game | Valid / observed | Boxscores | Mean home | Mean away | PPR MAE | Prop Brier |",
            "|---|---|---:|---:|---:|---:|---:|---:|"]
     def display(x):
         return f"{x:.3f}" if number(x) else "unavailable"
     for r in reports:
-        lines.append("| "+" | ".join([r["model"],r["game_id"],f'{r["valid_seeds"]}/{r["observed_seeds"]}',
+        md.append("| "+" | ".join([r["model"],r["game_id"],f'{r["valid_seeds"]}/{r["observed_seeds"]}',
                      str(r["boxscore_seeds"]),display(r.get("home_points",{}).get("mean")),
                      display(r.get("away_points",{}).get("mean")),
                      display(r.get("fantasy_grades",{}).get("ppr",{}).get("metrics",{}).get("mae")),
                      display(r.get("prop_brier",{}).get("mean"))])+" |")
+    if scoreboard:
+        md+=["","## Game grades (final games only)","",
+             "| Model | Games | Brier | Margin MAE | Total MAE | Win right | Cover right | Over right | Points per team | Valid / observed seeds |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        def frac(x): return f"{x[0]}/{x[1]}" if x else "n/a"
+        for r in scoreboard:
+            md.append("| "+" | ".join([r["model"],str(r["games"]),display(r["brier"]),f'{r["margin_mae"]:.1f}',f'{r["total_mae"]:.1f}',
+                      frac(r["win_right"]),frac(r["cover_right"]),frac(r["over_right"]),f'{r["points_per_team"]:.1f}',
+                      f'{r["valid_seeds"]}/{r["observed_seeds"]}' if r["valid_seeds"] is not None else "n/a"])+" |")
     for m in manifests:
-        lines.append(f'\nManifest {m["manifest"]}: {m["status"]}; {m["completed_chunks"]}/{m["job_count"]} completed chunks; {len(m["failures"])} failures.')
-    lines.append("\nMissing facts are not zero. Observed seeds exclude unavailable failed chunks; manifest failure records are preserved. Retrospective runs are not prospective forecasts.")
-    (out/"REPORT.md").write_text("\n".join(lines)+"\n")
+        md.append(f'\nInput {m["manifest"]}: {m["status"]}; {m["completed_chunks"]}/{m["job_count"]} completed chunks; {len(m["failures"])} failures.')
+    md.append("\nMissing facts are not zero. Observed seeds exclude unavailable failed chunks; manifest failure records are preserved. Retrospective runs are not prospective forecasts.")
+    (out/"REPORT.md").write_text("\n".join(md)+"\n")
     print(out/"REPORT.md")
     return 0
 

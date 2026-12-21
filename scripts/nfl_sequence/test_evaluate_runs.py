@@ -97,5 +97,37 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"score/side"):
             seed_fact(a,GAME,"v1.7")
 
+    def test_report_dir_v1c_rows_and_games_csv(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); out=root/"out"/"13_KC_LA"; out.mkdir(parents=True)
+            rep={"game_id":GAME,"pack":{"model_id":"m1"},"summary":{"outcomes":[outcome(1,24,17,50,6),outcome(2,17,24,40,6)]}}
+            with gzip.open(out/"m1.json.gz","wt") as fh: json.dump(rep,fh)
+            with gzip.open(out/"m1.smoke.json.gz","wt") as fh: json.dump(rep,fh)
+            ok={"legal_game_complete":True,"autonomous_player_execution_complete":True,"blocker":None,
+                "status":"complete_regulation","home_points":60,"away_points":50}
+            rows=[{"game":GAME,"seed":1,"accepted":True,"summary":ok},
+                  {"game":GAME,"seed":2,"accepted":False,"summary":dict(ok,home_points=40,away_points=70)},
+                  {"game":GAME,"seed":3,"accepted":False,"error":"boom","summary":{}},
+                  {"game":"2026_13_X_Y","seed":None,"error":"no verified snapshot"}]
+            (root/"rows.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+            (root/"games.csv").write_text("game_id,season,week,away_score,home_score,spread_line,total_line\n"
+                                          f"{GAME},2026,13,20,27,3.0,44.5\n2026_13_A_B,2026,13,,,1.0,40.0\n")
+            main(["--report-dir",str(root/"out"),"--v1c-rows",f"V1C={root/'rows.jsonl'}",
+                  "--games-csv",str(root/"games.csv"),"--season","2026","--week","13","--out",str(root/"eval")])
+            s=json.loads((root/"eval"/"summary.json").read_text())
+            by={r["model"]:r for r in s["reports"]}
+            self.assertEqual(by["m1"]["valid_seeds"],2)           # smoke file skipped
+            self.assertEqual(by["V1C"]["observed_seeds"],3)       # seedless failure row is not a seed
+            self.assertEqual(by["V1C"]["valid_seeds"],2)          # crash excluded, score check not applied
+            self.assertEqual(by["V1C"]["score_check_passed"],1)
+            self.assertEqual(s["manifests"][1]["failures"][0]["game_id"],"2026_13_X_Y")
+            sb={r["model"]:r for r in s["game_scoreboard"]}
+            self.assertAlmostEqual(sb["m1"]["brier"],0.25)        # home share 0.5, home won
+            self.assertEqual(sb["m1"]["cover_right"],[0,1])       # mean margin 0 < spread 3, actual 7 > 3: wrong
+            self.assertEqual(sb["V1C"]["games"],1)
+            self.assertAlmostEqual(sb["market (closing line)"]["margin_mae"],4.0)
+            self.assertNotIn("2026_13_A_B",sb["market (closing line)"]["game_ids"])  # not final
+
 if __name__=="__main__":
     unittest.main()

@@ -86,6 +86,24 @@ settlements. Win Brier uses half a tie for both forecast and actual; labels dist
 strict win probability. Fantasy uses Opportunity V1's scoring basis (no returns or
 two-point scores). Individual missing fields never become manufactured zeroes.
 
+### Weekly runs without a family manifest (V1.5, V2 Simplified, V1 Complete)
+
+One command grades every finished game of a week. Run it on the fast host, where the outputs are:
+
+```sh
+python3 scripts/nfl_sequence/evaluate_runs.py \
+  --report-dir /root/runs/week-NN/slc-family-100-<date>/out \
+  --v1c-rows "V1 Complete main (<sha>)=/root/runs/week-NN/v1c/out/<sha>/rows.jsonl" \
+  --v1c-rows "V1 Complete dev (<sha>)=/root/runs/week-NN/v1c/out/<sha>/rows.jsonl" \
+  --games-csv games.csv --season 2026 --week NN --out /root/runs/week-NN/report/eval-<date>
+```
+
+- `games.csv` is the nflverse games file (github.com/nflverse/nfldata, data/games.csv). It gives final scores and closing lines. Games with no final score are left out.
+- `--report-dir` reads `<game>/<model>.json.gz` and skips smoke files.
+- `--v1c-rows` counts a V1 Complete seed when the game completed. The score-quality check is not applied. The number of seeds that passed it is kept.
+- REPORT.md gets a "Game grades" table: Brier, margin and total error, win, cover and over, and the market row.
+- Do not write a new per-week grader. Rerun this command when more games finish.
+
 Current support: the manifest-driven SLC family runner and embedded boxscore-3/6
 formats of the five Week 13 statistical models. Existing V1 Complete, CEG, other
 portable runs and historical summary-only artifacts require explicit verified adapters.
