@@ -33,7 +33,7 @@ def _score(value):
         return None
 
 
-def _headline(game, phase):
+def _headline(game, phase, league):
     away, home = game.get("away"), game.get("home")
     if not isinstance(away, dict) or not isinstance(home, dict):
         return None
@@ -46,6 +46,15 @@ def _headline(game, phase):
         winner, loser = away, home
     elif home.get("winner") is True and away.get("winner") is not True:
         winner, loser = home, away
+    elif league in {"nba", "nfl", "ncaaf", "nhl", "mlb", "wnba", "ncaab"} and (
+        away.get("winner") is not True and home.get("winner") is not True
+    ):
+        # The historic normalized team scoreboard omitted the publisher's winner
+        # flag. For these sports, a completed unequal final score is decisive.
+        a_score, h_score = _score(away.get("score")), _score(home.get("score"))
+        if a_score is None or h_score is None or a_score == h_score:
+            return f"{a} vs. {h}: Game recap"
+        winner, loser = (away, home) if int(a_score) > int(h_score) else (home, away)
     else:
         return f"{a} vs. {h}: Game recap"
     ws, ls = _score(winner.get("score")), _score(loser.get("score"))
@@ -95,7 +104,7 @@ def _card(row, now):
             return None
     if not phase or not written or written > now or not isinstance(text, str) or not text.strip():
         return None
-    headline = _headline(game, phase)
+    headline = _headline(game, phase, row['league'])
     if not headline:
         return None
     text = text.strip()

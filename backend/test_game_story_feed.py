@@ -57,6 +57,15 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(card["kind"], "recap")
         self.assertNotIn("body", list_cards(self.con, now=NOW)["stories"][0])
 
+    def test_nba_normalized_legacy_payload_did_not_have_winner_flag(self):
+        self.final("1")
+        self.legacy("1", "NBA recap", phase="recap")
+        payload = json.loads(self.con.execute("SELECT payload FROM scoreboard_snapshots").fetchone()[0])
+        for side in ("home", "away"):
+            del payload[side]["winner"]
+        self.con.execute("UPDATE scoreboard_snapshots SET payload=?", (json.dumps(payload),))
+        self.assertEqual(self.cards()[0]["title"], "Home defeats Away, 102-98")
+
     def test_midgame_preview_and_unverified_final_are_not_recaps(self):
         self.final("1")
         self.legacy("1", "Written during play", "2026-12-21 13:00:00", "preview")
