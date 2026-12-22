@@ -1,3 +1,9 @@
+## v10.5.2
+
+### Game Info
+
+- Game Info shows the bowl name. ESPN's game summary puts it in header.gameNote, not in the competition notes that v10.5.1 read.
+
 ## v10.5.1
 
 ### Mobile news feed
