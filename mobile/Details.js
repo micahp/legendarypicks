@@ -6,6 +6,7 @@ import { athletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
 import { useResource } from "./data";
 import { stories } from "./pilot.cjs";
+import { route as nbaPreviewRoute } from "./nbaWeeklyPreview.cjs";
 
 export function Research({ p, open, explore = false, follow }) {
   const c = useContext(Theme),
@@ -271,7 +272,7 @@ export function Game({ game, p, save, open, follow }) {
     </>
   );
 }
-export function Play({ p, jump, open }) {
+export function Play({ p, jump, open, nbaPreviewEnabled = false }) {
   const c = useContext(Theme);
   const picks = Object.values(p.picks || {}).sort(
     (a, b) => b.game.time - a.game.time,
@@ -281,6 +282,7 @@ export function Play({ p, jump, open }) {
       <T bold size={34}>
         Play
       </T>
+      {nbaPreviewEnabled && <Item title="NBA weekly lineup" subtitle="Offline example · Create, review and simulate live scoring" onPress={()=>open(nbaPreviewRoute())} />}
       <T bold size={22}>
         My picks
       </T>
