@@ -1,0 +1,20 @@
+{
+ "seeds_per_game": 10,
+ "games": 1,
+ "games_with_all_seeds_valid": 1,
+ "rows": [
+  {
+   "game": "2026_14_DEN_NYJ",
+   "snapshot": "/root/runs/week-14/snapshots/den-nyj-input/2026_14_DEN_NYJ.json",
+   "out": "/root/runs/week-14/seeds/week14-den-nyj-10seeds-box-20261213/2026_14_DEN_NYJ.json",
+   "log": "/root/runs/week-14/seeds/week14-den-nyj-10seeds-box-20261213/2026_14_DEN_NYJ.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  }
+ ]
+}

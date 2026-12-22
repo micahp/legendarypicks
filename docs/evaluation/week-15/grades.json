@@ -1,0 +1,1438 @@
+{
+ "closing_lines": {
+  "2026_15_ATL_WAS": {
+   "spread": 5.5,
+   "total": 43.5
+  },
+  "2026_15_BAL_PIT": {
+   "spread": 2.5,
+   "total": 39.5
+  },
+  "2026_15_CHI_BUF": {
+   "spread": 3.0,
+   "total": 56.5
+  },
+  "2026_15_CIN_CAR": {
+   "spread": -3.5,
+   "total": 56.5
+  },
+  "2026_15_CLE_NYG": {
+   "spread": 2.5,
+   "total": 40.5
+  },
+  "2026_15_DAL_LA": {
+   "spread": 4.5,
+   "total": 51.5
+  },
+  "2026_15_DEN_LV": {
+   "spread": -6.5,
+   "total": 44.5
+  },
+  "2026_15_DET_MIN": {
+   "spread": 3.5,
+   "total": 47.5
+  },
+  "2026_15_IND_TEN": {
+   "spread": 1.5,
+   "total": 47.5
+  },
+  "2026_15_JAX_HOU": {
+   "spread": 3.5,
+   "total": 40.5
+  },
+  "2026_15_MIA_GB": {
+   "spread": 13.5,
+   "total": 45.5
+  },
+  "2026_15_NE_KC": {
+   "spread": 10.5,
+   "total": 36.5
+  },
+  "2026_15_NO_TB": {
+   "spread": 6.5,
+   "total": 43.5
+  },
+  "2026_15_NYJ_ARI": {
+   "spread": -4.5,
+   "total": 43.5
+  },
+  "2026_15_SEA_PHI": {
+   "spread": -11.5,
+   "total": 40.5
+  },
+  "2026_15_SF_LAC": {
+   "spread": -9.5,
+   "total": 50.5
+  }
+ },
+ "game_scoreboard": [
+  {
+   "brier": 0.281203125,
+   "cover_right": [
+    6,
+    16
+   ],
+   "game_ids": [
+    "2026_15_ATL_WAS",
+    "2026_15_BAL_PIT",
+    "2026_15_CHI_BUF",
+    "2026_15_CIN_CAR",
+    "2026_15_CLE_NYG",
+    "2026_15_DAL_LA",
+    "2026_15_DEN_LV",
+    "2026_15_DET_MIN",
+    "2026_15_IND_TEN",
+    "2026_15_JAX_HOU",
+    "2026_15_MIA_GB",
+    "2026_15_NE_KC",
+    "2026_15_NO_TB",
+    "2026_15_NYJ_ARI",
+    "2026_15_SEA_PHI",
+    "2026_15_SF_LAC"
+   ],
+   "games": 16,
+   "margin_mae": 10.602500000000001,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 1600,
+   "over_right": [
+    5,
+    16
+   ],
+   "points_per_team": 22.498125,
+   "total_mae": 9.661249999999999,
+   "valid_seeds": 1600,
+   "win_right": [
+    6,
+    14
+   ]
+  },
+  {
+   "brier": 0.2354109375,
+   "cover_right": [
+    8,
+    16
+   ],
+   "game_ids": [
+    "2026_15_ATL_WAS",
+    "2026_15_BAL_PIT",
+    "2026_15_CHI_BUF",
+    "2026_15_CIN_CAR",
+    "2026_15_CLE_NYG",
+    "2026_15_DAL_LA",
+    "2026_15_DEN_LV",
+    "2026_15_DET_MIN",
+    "2026_15_IND_TEN",
+    "2026_15_JAX_HOU",
+    "2026_15_MIA_GB",
+    "2026_15_NE_KC",
+    "2026_15_NO_TB",
+    "2026_15_NYJ_ARI",
+    "2026_15_SEA_PHI",
+    "2026_15_SF_LAC"
+   ],
+   "games": 16,
+   "margin_mae": 9.173124999999999,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 1600,
+   "over_right": [
+    7,
+    16
+   ],
+   "points_per_team": 21.2840625,
+   "total_mae": 8.960625,
+   "valid_seeds": 1600,
+   "win_right": [
+    7,
+    15
+   ]
+  },
+  {
+   "brier": 0.37152645036220794,
+   "cover_right": [
+    6,
+    15
+   ],
+   "game_ids": [
+    "2026_15_ATL_WAS",
+    "2026_15_CHI_BUF",
+    "2026_15_CIN_CAR",
+    "2026_15_CLE_NYG",
+    "2026_15_DAL_LA",
+    "2026_15_DEN_LV",
+    "2026_15_DET_MIN",
+    "2026_15_IND_TEN",
+    "2026_15_JAX_HOU",
+    "2026_15_MIA_GB",
+    "2026_15_NE_KC",
+    "2026_15_NO_TB",
+    "2026_15_NYJ_ARI",
+    "2026_15_SEA_PHI",
+    "2026_15_SF_LAC"
+   ],
+   "games": 15,
+   "margin_mae": 28.179299663299663,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 1500,
+   "over_right": [
+    10,
+    15
+   ],
+   "points_per_team": 64.17470707070707,
+   "total_mae": 81.54941414141415,
+   "valid_seeds": 1497,
+   "win_right": [
+    7,
+    15
+   ]
+  },
+  {
+   "brier": 0.3433492879138153,
+   "cover_right": [
+    9,
+    15
+   ],
+   "game_ids": [
+    "2026_15_ATL_WAS",
+    "2026_15_CHI_BUF",
+    "2026_15_CIN_CAR",
+    "2026_15_CLE_NYG",
+    "2026_15_DAL_LA",
+    "2026_15_DEN_LV",
+    "2026_15_DET_MIN",
+    "2026_15_IND_TEN",
+    "2026_15_JAX_HOU",
+    "2026_15_MIA_GB",
+    "2026_15_NE_KC",
+    "2026_15_NO_TB",
+    "2026_15_NYJ_ARI",
+    "2026_15_SEA_PHI",
+    "2026_15_SF_LAC"
+   ],
+   "games": 15,
+   "margin_mae": 26.26749961932136,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 1500,
+   "over_right": [
+    10,
+    15
+   ],
+   "points_per_team": 94.84240085723394,
+   "total_mae": 142.88480171446787,
+   "valid_seeds": 1472,
+   "win_right": [
+    8,
+    15
+   ]
+  },
+  {
+   "brier": null,
+   "cover_right": null,
+   "game_ids": [
+    "2026_15_ATL_WAS",
+    "2026_15_BAL_PIT",
+    "2026_15_CHI_BUF",
+    "2026_15_CIN_CAR",
+    "2026_15_CLE_NYG",
+    "2026_15_DAL_LA",
+    "2026_15_DEN_LV",
+    "2026_15_DET_MIN",
+    "2026_15_IND_TEN",
+    "2026_15_JAX_HOU",
+    "2026_15_MIA_GB",
+    "2026_15_NE_KC",
+    "2026_15_NO_TB",
+    "2026_15_NYJ_ARI",
+    "2026_15_SEA_PHI",
+    "2026_15_SF_LAC"
+   ],
+   "games": 16,
+   "margin_mae": 8.40625,
+   "model": "market (closing line)",
+   "observed_seeds": null,
+   "over_right": null,
+   "points_per_team": 22.75,
+   "total_mae": 7.375,
+   "valid_seeds": null,
+   "win_right": null
+  }
+ ],
+ "games": [
+  {
+   "away_mean": 19.6,
+   "game_grade": {
+    "away_error": -2.3999999999999986,
+    "home_error": 2.870000000000001,
+    "home_win_half_tie_brier": 0.48999999999999994,
+    "margin_error": 5.27,
+    "total_error": 0.46999999999999886
+   },
+   "game_id": "2026_15_ATL_WAS",
+   "home_mean": 23.87,
+   "home_win_or_half_tie_probability": 0.7,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 19.93,
+   "game_grade": {
+    "away_error": 6.93,
+    "home_error": 11.3,
+    "home_win_half_tie_brier": 0.019600000000000003,
+    "margin_error": 4.37,
+    "total_error": 18.229999999999997
+   },
+   "game_id": "2026_15_BAL_PIT",
+   "home_mean": 24.3,
+   "home_win_or_half_tie_probability": 0.64,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 24.53,
+   "game_grade": {
+    "away_error": -3.469999999999999,
+    "home_error": -8.77,
+    "home_win_half_tie_brier": 0.25,
+    "margin_error": -5.3,
+    "total_error": -12.240000000000002
+   },
+   "game_id": "2026_15_CHI_BUF",
+   "home_mean": 25.23,
+   "home_win_or_half_tie_probability": 0.5,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 26.88,
+   "game_grade": {
+    "away_error": 6.879999999999999,
+    "home_error": -25.85,
+    "home_win_half_tie_brier": 0.6084,
+    "margin_error": -32.730000000000004,
+    "total_error": -18.97
+   },
+   "game_id": "2026_15_CIN_CAR",
+   "home_mean": 19.15,
+   "home_win_or_half_tie_probability": 0.22,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 19.5,
+   "game_grade": {
+    "away_error": 6.5,
+    "home_error": -3.75,
+    "home_win_half_tie_brier": 0.4096,
+    "margin_error": -10.25,
+    "total_error": 2.75
+   },
+   "game_id": "2026_15_CLE_NYG",
+   "home_mean": 17.25,
+   "home_win_or_half_tie_probability": 0.36,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 22.69,
+   "game_grade": {
+    "away_error": -0.3099999999999987,
+    "home_error": -9.02,
+    "home_win_half_tie_brier": 0.3844,
+    "margin_error": -8.71,
+    "total_error": -9.329999999999998
+   },
+   "game_id": "2026_15_DAL_LA",
+   "home_mean": 20.98,
+   "home_win_or_half_tie_probability": 0.38,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 25.82,
+   "game_grade": {
+    "away_error": -5.18,
+    "home_error": -11.600000000000001,
+    "home_win_half_tie_brier": 0.0484,
+    "margin_error": -6.42,
+    "total_error": -16.78
+   },
+   "game_id": "2026_15_DEN_LV",
+   "home_mean": 18.4,
+   "home_win_or_half_tie_probability": 0.22,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 26.42,
+   "game_grade": {
+    "away_error": -0.5799999999999983,
+    "home_error": -3.4899999999999984,
+    "home_win_half_tie_brier": 0.0576,
+    "margin_error": -2.91,
+    "total_error": -4.07
+   },
+   "game_id": "2026_15_DET_MIN",
+   "home_mean": 20.51,
+   "home_win_or_half_tie_probability": 0.24,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 23.63,
+   "game_grade": {
+    "away_error": 9.629999999999999,
+    "home_error": -0.8099999999999987,
+    "home_win_half_tie_brier": 0.4488999999999999,
+    "margin_error": -10.440000000000001,
+    "total_error": 8.82
+   },
+   "game_id": "2026_15_IND_TEN",
+   "home_mean": 19.19,
+   "home_win_or_half_tie_probability": 0.33,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 21.6,
+   "game_grade": {
+    "away_error": 5.600000000000001,
+    "home_error": 11.260000000000002,
+    "home_win_half_tie_brier": 0.1521,
+    "margin_error": 5.66,
+    "total_error": 16.86
+   },
+   "game_id": "2026_15_JAX_HOU",
+   "home_mean": 21.26,
+   "home_win_or_half_tie_probability": 0.39,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 21.03,
+   "game_grade": {
+    "away_error": 14.030000000000001,
+    "home_error": -2.460000000000001,
+    "home_win_half_tie_brier": 0.09302500000000002,
+    "margin_error": -16.490000000000002,
+    "total_error": 11.57
+   },
+   "game_id": "2026_15_MIA_GB",
+   "home_mean": 25.54,
+   "home_win_or_half_tie_probability": 0.695,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 23.28,
+   "game_grade": {
+    "away_error": 0.28000000000000114,
+    "home_error": 8.129999999999999,
+    "home_win_half_tie_brier": 0.4489000000000001,
+    "margin_error": 7.85,
+    "total_error": 8.409999999999997
+   },
+   "game_id": "2026_15_NE_KC",
+   "home_mean": 28.13,
+   "home_win_or_half_tie_probability": 0.67,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 19.12,
+   "game_grade": {
+    "away_error": -12.879999999999999,
+    "home_error": 1.4899999999999984,
+    "home_win_half_tie_brier": 0.39690000000000003,
+    "margin_error": 14.370000000000001,
+    "total_error": -11.39
+   },
+   "game_id": "2026_15_NO_TB",
+   "home_mean": 21.49,
+   "home_win_or_half_tie_probability": 0.63,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 22.12,
+   "game_grade": {
+    "away_error": -12.879999999999999,
+    "home_error": 7.280000000000001,
+    "home_win_half_tie_brier": 0.2116,
+    "margin_error": 20.16,
+    "total_error": -5.600000000000001
+   },
+   "game_id": "2026_15_NYJ_ARI",
+   "home_mean": 21.28,
+   "home_win_or_half_tie_probability": 0.46,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 24.43,
+   "game_grade": {
+    "away_error": -0.5700000000000003,
+    "home_error": 6.719999999999999,
+    "home_win_half_tie_brier": 0.1936,
+    "margin_error": 7.29,
+    "total_error": 6.149999999999999
+   },
+   "game_id": "2026_15_SEA_PHI",
+   "home_mean": 23.72,
+   "home_win_or_half_tie_probability": 0.44,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 23.82,
+   "game_grade": {
+    "away_error": -7.18,
+    "home_error": 4.239999999999998,
+    "home_win_half_tie_brier": 0.286225,
+    "margin_error": 11.42,
+    "total_error": -2.9399999999999977
+   },
+   "game_id": "2026_15_SF_LAC",
+   "home_mean": 25.24,
+   "home_win_or_half_tie_probability": 0.535,
+   "model": "v1.5-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 19.18,
+   "game_grade": {
+    "away_error": -2.8200000000000003,
+    "home_error": 0.8900000000000006,
+    "home_win_half_tie_brier": 0.3364,
+    "margin_error": 3.71,
+    "total_error": -1.9299999999999997
+   },
+   "game_id": "2026_15_ATL_WAS",
+   "home_mean": 21.89,
+   "home_win_or_half_tie_probability": 0.58,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 21.29,
+   "game_grade": {
+    "away_error": 8.29,
+    "home_error": 7.010000000000002,
+    "home_win_half_tie_brier": 0.0006250000000000011,
+    "margin_error": -1.28,
+    "total_error": 15.299999999999997
+   },
+   "game_id": "2026_15_BAL_PIT",
+   "home_mean": 20.01,
+   "home_win_or_half_tie_probability": 0.475,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 24.36,
+   "game_grade": {
+    "away_error": -3.6400000000000006,
+    "home_error": -9.280000000000001,
+    "home_win_half_tie_brier": 0.24009999999999998,
+    "margin_error": -5.64,
+    "total_error": -12.920000000000002
+   },
+   "game_id": "2026_15_CHI_BUF",
+   "home_mean": 24.72,
+   "home_win_or_half_tie_probability": 0.51,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 26.85,
+   "game_grade": {
+    "away_error": 6.850000000000001,
+    "home_error": -24.73,
+    "home_win_half_tie_brier": 0.5112250000000002,
+    "margin_error": -31.58,
+    "total_error": -17.880000000000003
+   },
+   "game_id": "2026_15_CIN_CAR",
+   "home_mean": 20.27,
+   "home_win_or_half_tie_probability": 0.285,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 20.41,
+   "game_grade": {
+    "away_error": 7.41,
+    "home_error": -4.059999999999999,
+    "home_win_half_tie_brier": 0.390625,
+    "margin_error": -11.47,
+    "total_error": 3.3500000000000014
+   },
+   "game_id": "2026_15_CLE_NYG",
+   "home_mean": 16.94,
+   "home_win_or_half_tie_probability": 0.375,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 23.14,
+   "game_grade": {
+    "away_error": 0.14000000000000057,
+    "home_error": -7.109999999999999,
+    "home_win_half_tie_brier": 0.2916,
+    "margin_error": -7.25,
+    "total_error": -6.969999999999999
+   },
+   "game_id": "2026_15_DAL_LA",
+   "home_mean": 22.89,
+   "home_win_or_half_tie_probability": 0.46,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 20.79,
+   "game_grade": {
+    "away_error": -10.21,
+    "home_error": -15.06,
+    "home_win_half_tie_brier": 0.1024,
+    "margin_error": -4.85,
+    "total_error": -25.270000000000003
+   },
+   "game_id": "2026_15_DEN_LV",
+   "home_mean": 14.94,
+   "home_win_or_half_tie_probability": 0.32,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 28.23,
+   "game_grade": {
+    "away_error": 1.2300000000000004,
+    "home_error": -2.370000000000001,
+    "home_win_half_tie_brier": 0.11560000000000002,
+    "margin_error": -3.5999999999999996,
+    "total_error": -1.1400000000000006
+   },
+   "game_id": "2026_15_DET_MIN",
+   "home_mean": 21.63,
+   "home_win_or_half_tie_probability": 0.34,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 20.58,
+   "game_grade": {
+    "away_error": 6.579999999999998,
+    "home_error": -0.5300000000000011,
+    "home_win_half_tie_brier": 0.33062499999999995,
+    "margin_error": -7.11,
+    "total_error": 6.049999999999997
+   },
+   "game_id": "2026_15_IND_TEN",
+   "home_mean": 19.47,
+   "home_win_or_half_tie_probability": 0.425,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 20.77,
+   "game_grade": {
+    "away_error": 4.77,
+    "home_error": 11.29,
+    "home_win_half_tie_brier": 0.265225,
+    "margin_error": 6.52,
+    "total_error": 16.060000000000002
+   },
+   "game_id": "2026_15_JAX_HOU",
+   "home_mean": 21.29,
+   "home_win_or_half_tie_probability": 0.515,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 18.02,
+   "game_grade": {
+    "away_error": 11.02,
+    "home_error": -4.149999999999999,
+    "home_win_half_tie_brier": 0.09000000000000002,
+    "margin_error": -15.17,
+    "total_error": 6.869999999999997
+   },
+   "game_id": "2026_15_MIA_GB",
+   "home_mean": 23.85,
+   "home_win_or_half_tie_probability": 0.7,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 18.69,
+   "game_grade": {
+    "away_error": -4.309999999999999,
+    "home_error": 4.68,
+    "home_win_half_tie_brier": 0.42250000000000004,
+    "margin_error": 8.99,
+    "total_error": 0.36999999999999744
+   },
+   "game_id": "2026_15_NE_KC",
+   "home_mean": 24.68,
+   "home_win_or_half_tie_probability": 0.65,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 20.19,
+   "game_grade": {
+    "away_error": -11.809999999999999,
+    "home_error": 1.2199999999999989,
+    "home_win_half_tie_brier": 0.30250000000000005,
+    "margin_error": 13.03,
+    "total_error": -10.590000000000003
+   },
+   "game_id": "2026_15_NO_TB",
+   "home_mean": 21.22,
+   "home_win_or_half_tie_probability": 0.55,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 18.96,
+   "game_grade": {
+    "away_error": -16.04,
+    "home_error": 3.6099999999999994,
+    "home_win_half_tie_brier": 0.16402500000000003,
+    "margin_error": 19.65,
+    "total_error": -12.43
+   },
+   "game_id": "2026_15_NYJ_ARI",
+   "home_mean": 17.61,
+   "home_win_or_half_tie_probability": 0.405,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 22.74,
+   "game_grade": {
+    "away_error": -2.2600000000000016,
+    "home_error": 2.4899999999999984,
+    "home_win_half_tie_brier": 0.11902499999999998,
+    "margin_error": 4.75,
+    "total_error": 0.22999999999999687
+   },
+   "game_id": "2026_15_SEA_PHI",
+   "home_mean": 19.49,
+   "home_win_or_half_tie_probability": 0.345,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 26.91,
+   "game_grade": {
+    "away_error": -4.09,
+    "home_error": -1.9200000000000017,
+    "home_win_half_tie_brier": 0.0841,
+    "margin_error": 2.17,
+    "total_error": -6.009999999999998
+   },
+   "game_id": "2026_15_SF_LAC",
+   "home_mean": 19.08,
+   "home_win_or_half_tie_probability": 0.29,
+   "model": "v2-simplified-reconciled",
+   "observed_seeds": 100,
+   "score_check_passed": null,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 41.484848484848484,
+   "game_grade": {
+    "away_error": 19.484848484848484,
+    "home_error": 32.676767676767675,
+    "home_win_half_tie_brier": 0.4928323640444852,
+    "margin_error": 13.191919191919192,
+    "total_error": 52.161616161616166
+   },
+   "game_id": "2026_15_ATL_WAS",
+   "home_mean": 53.676767676767675,
+   "home_win_or_half_tie_probability": 0.702020202020202,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 41,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 33.19191919191919,
+   "game_grade": {
+    "away_error": 5.19191919191919,
+    "home_error": 37.878787878787875,
+    "home_win_half_tie_brier": 0.0016324864809713325,
+    "margin_error": 32.686868686868685,
+    "total_error": 43.07070707070707
+   },
+   "game_id": "2026_15_CHI_BUF",
+   "home_mean": 71.87878787878788,
+   "home_win_or_half_tie_probability": 0.9595959595959596,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 29,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 84.42,
+   "game_grade": {
+    "away_error": 64.42,
+    "home_error": 76.61,
+    "home_win_half_tie_brier": 0.0009000000000000016,
+    "margin_error": 12.189999999999998,
+    "total_error": 141.03
+   },
+   "game_id": "2026_15_CIN_CAR",
+   "home_mean": 121.61,
+   "home_win_or_half_tie_probability": 0.97,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 100.85,
+   "game_grade": {
+    "away_error": 87.85,
+    "home_error": 30.4,
+    "home_win_half_tie_brier": 0.9603999999999999,
+    "margin_error": -57.45,
+    "total_error": 118.25
+   },
+   "game_id": "2026_15_CLE_NYG",
+   "home_mean": 51.4,
+   "home_win_or_half_tie_probability": 0.02,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 33.58,
+   "game_grade": {
+    "away_error": 10.579999999999998,
+    "home_error": 26.36,
+    "home_win_half_tie_brier": 0.019600000000000003,
+    "margin_error": 15.780000000000001,
+    "total_error": 36.94
+   },
+   "game_id": "2026_15_DAL_LA",
+   "home_mean": 56.36,
+   "home_win_or_half_tie_probability": 0.86,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 54,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 74.97979797979798,
+   "game_grade": {
+    "away_error": 43.97979797979798,
+    "home_error": 38.90909090909091,
+    "home_win_half_tie_brier": 0.14733190490766246,
+    "margin_error": -5.070707070707071,
+    "total_error": 82.88888888888889
+   },
+   "game_id": "2026_15_DEN_LV",
+   "home_mean": 68.9090909090909,
+   "home_win_or_half_tie_probability": 0.3838383838383838,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 2,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 47.31,
+   "game_grade": {
+    "away_error": 20.310000000000002,
+    "home_error": 39.15,
+    "home_win_half_tie_brier": 0.6241000000000001,
+    "margin_error": 18.84,
+    "total_error": 59.459999999999994
+   },
+   "game_id": "2026_15_DET_MIN",
+   "home_mean": 63.15,
+   "home_win_or_half_tie_probability": 0.79,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 32,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 71.67,
+   "game_grade": {
+    "away_error": 57.67,
+    "home_error": 23.0,
+    "home_win_half_tie_brier": 0.81,
+    "margin_error": -34.67,
+    "total_error": 80.67
+   },
+   "game_id": "2026_15_IND_TEN",
+   "home_mean": 43.0,
+   "home_win_or_half_tie_probability": 0.1,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 9,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 47.98,
+   "game_grade": {
+    "away_error": 31.979999999999997,
+    "home_error": 43.02,
+    "home_win_half_tie_brier": 0.36,
+    "margin_error": 11.04,
+    "total_error": 75.0
+   },
+   "game_id": "2026_15_JAX_HOU",
+   "home_mean": 53.02,
+   "home_win_or_half_tie_probability": 0.6,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 44,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 56.06,
+   "game_grade": {
+    "away_error": 49.06,
+    "home_error": 24.729999999999997,
+    "home_win_half_tie_brier": 0.3364000000000001,
+    "margin_error": -24.33,
+    "total_error": 73.79
+   },
+   "game_id": "2026_15_MIA_GB",
+   "home_mean": 52.73,
+   "home_win_or_half_tie_probability": 0.42,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 26,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 120.93,
+   "game_grade": {
+    "away_error": 97.93,
+    "home_error": 15.68,
+    "home_win_half_tie_brier": 0.0,
+    "margin_error": -82.25,
+    "total_error": 113.61000000000001
+   },
+   "game_id": "2026_15_NE_KC",
+   "home_mean": 35.68,
+   "home_win_or_half_tie_probability": 0.0,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 57.76,
+   "game_grade": {
+    "away_error": 25.759999999999998,
+    "home_error": 72.95,
+    "home_win_half_tie_brier": 0.8649000000000001,
+    "margin_error": 47.19,
+    "total_error": 98.71000000000001
+   },
+   "game_id": "2026_15_NO_TB",
+   "home_mean": 92.95,
+   "home_win_or_half_tie_probability": 0.93,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 2,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 83.97,
+   "game_grade": {
+    "away_error": 48.97,
+    "home_error": 26.369999999999997,
+    "home_win_half_tie_brier": 0.0036,
+    "margin_error": -22.6,
+    "total_error": 75.34
+   },
+   "game_id": "2026_15_NYJ_ARI",
+   "home_mean": 40.37,
+   "home_win_or_half_tie_probability": 0.06,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 5,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 61.28,
+   "game_grade": {
+    "away_error": 36.28,
+    "home_error": 31.4,
+    "home_win_half_tie_brier": 0.06760000000000001,
+    "margin_error": -4.880000000000001,
+    "total_error": 67.68
+   },
+   "game_id": "2026_15_SEA_PHI",
+   "home_mean": 48.4,
+   "home_win_or_half_tie_probability": 0.26,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 41,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 63.06,
+   "game_grade": {
+    "away_error": 32.06,
+    "home_error": 72.58,
+    "home_win_half_tie_brier": 0.8835999999999999,
+    "margin_error": 40.519999999999996,
+    "total_error": 104.63999999999999
+   },
+   "game_id": "2026_15_SF_LAC",
+   "home_mean": 93.58,
+   "home_win_or_half_tie_probability": 0.94,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 1,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 106.23469387755102,
+   "game_grade": {
+    "away_error": 84.23469387755102,
+    "home_error": 100.5204081632653,
+    "home_win_half_tie_brier": 0.453561016243232,
+    "margin_error": 16.285714285714285,
+    "total_error": 184.75510204081633
+   },
+   "game_id": "2026_15_ATL_WAS",
+   "home_mean": 121.5204081632653,
+   "home_win_or_half_tie_probability": 0.673469387755102,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 98
+  },
+  {
+   "away_mean": 121.1734693877551,
+   "game_grade": {
+    "away_error": 93.1734693877551,
+    "home_error": 42.64285714285714,
+    "home_win_half_tie_brier": 0.920033319450229,
+    "margin_error": -50.53061224489796,
+    "total_error": 135.81632653061226
+   },
+   "game_id": "2026_15_CHI_BUF",
+   "home_mean": 76.64285714285714,
+   "home_win_or_half_tie_probability": 0.04081632653061224,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 98
+  },
+  {
+   "away_mean": 77.8080808080808,
+   "game_grade": {
+    "away_error": 57.8080808080808,
+    "home_error": 75.62626262626263,
+    "home_win_half_tie_brier": 0.0065299459238853125,
+    "margin_error": 17.81818181818182,
+    "total_error": 133.43434343434345
+   },
+   "game_id": "2026_15_CIN_CAR",
+   "home_mean": 120.62626262626263,
+   "home_win_or_half_tie_probability": 0.9191919191919192,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 52.1578947368421,
+   "game_grade": {
+    "away_error": 39.1578947368421,
+    "home_error": 50.05263157894737,
+    "home_win_half_tie_brier": 0.05861495844875345,
+    "margin_error": 10.894736842105264,
+    "total_error": 89.21052631578948
+   },
+   "game_id": "2026_15_CLE_NYG",
+   "home_mean": 71.05263157894737,
+   "home_win_or_half_tie_probability": 0.7578947368421053,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 7,
+   "valid_seeds": 95
+  },
+  {
+   "away_mean": 73.78,
+   "game_grade": {
+    "away_error": 50.78,
+    "home_error": 80.84,
+    "home_win_half_tie_brier": 0.001600000000000003,
+    "margin_error": 30.060000000000002,
+    "total_error": 131.62
+   },
+   "game_id": "2026_15_DAL_LA",
+   "home_mean": 110.84,
+   "home_win_or_half_tie_probability": 0.96,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 100
+  },
+  {
+   "away_mean": 108.5959595959596,
+   "game_grade": {
+    "away_error": 77.5959595959596,
+    "home_error": 57.98989898989899,
+    "home_win_half_tie_brier": 0.07438016528925619,
+    "margin_error": -19.606060606060606,
+    "total_error": 135.58585858585857
+   },
+   "game_id": "2026_15_DEN_LV",
+   "home_mean": 87.98989898989899,
+   "home_win_or_half_tie_probability": 0.2727272727272727,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 61.19191919191919,
+   "game_grade": {
+    "away_error": 34.19191919191919,
+    "home_error": 90.32323232323232,
+    "home_win_half_tie_brier": 0.9600040812162024,
+    "margin_error": 56.13131313131313,
+    "total_error": 124.5151515151515
+   },
+   "game_id": "2026_15_DET_MIN",
+   "home_mean": 114.32323232323232,
+   "home_win_or_half_tie_probability": 0.9797979797979798,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 119.4020618556701,
+   "game_grade": {
+    "away_error": 105.4020618556701,
+    "home_error": 47.91752577319588,
+    "home_win_half_tie_brier": 0.9391008608778829,
+    "margin_error": -57.48453608247423,
+    "total_error": 153.31958762886597
+   },
+   "game_id": "2026_15_IND_TEN",
+   "home_mean": 67.91752577319588,
+   "home_win_or_half_tie_probability": 0.030927835051546393,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 97
+  },
+  {
+   "away_mean": 107.06060606060606,
+   "game_grade": {
+    "away_error": 91.06060606060606,
+    "home_error": 91.29292929292929,
+    "home_win_half_tie_brier": 0.11794714825017855,
+    "margin_error": 0.2323232323232327,
+    "total_error": 182.35353535353536
+   },
+   "game_id": "2026_15_JAX_HOU",
+   "home_mean": 101.29292929292929,
+   "home_win_or_half_tie_probability": 0.3434343434343434,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 103.53061224489795,
+   "game_grade": {
+    "away_error": 96.53061224489795,
+    "home_error": 49.897959183673464,
+    "home_win_half_tie_brier": 0.7522907122032486,
+    "margin_error": -46.63265306122449,
+    "total_error": 146.42857142857142
+   },
+   "game_id": "2026_15_MIA_GB",
+   "home_mean": 77.89795918367346,
+   "home_win_or_half_tie_probability": 0.1326530612244898,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 98
+  },
+  {
+   "away_mean": 96.26262626262626,
+   "game_grade": {
+    "away_error": 73.26262626262626,
+    "home_error": 80.37373737373737,
+    "home_win_half_tie_brier": 0.286603407815529,
+    "margin_error": 7.111111111111111,
+    "total_error": 153.63636363636363
+   },
+   "game_id": "2026_15_NE_KC",
+   "home_mean": 100.37373737373737,
+   "home_win_or_half_tie_probability": 0.5353535353535354,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 112.27083333333333,
+   "game_grade": {
+    "away_error": 80.27083333333333,
+    "home_error": 83.30208333333333,
+    "home_win_half_tie_brier": 0.1254340277777778,
+    "margin_error": 3.03125,
+    "total_error": 163.57291666666666
+   },
+   "game_id": "2026_15_NO_TB",
+   "home_mean": 103.30208333333333,
+   "home_win_or_half_tie_probability": 0.3541666666666667,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 96
+  },
+  {
+   "away_mean": 116.9090909090909,
+   "game_grade": {
+    "away_error": 81.9090909090909,
+    "home_error": 57.31313131313131,
+    "home_win_half_tie_brier": 0.004999489847974696,
+    "margin_error": -24.5959595959596,
+    "total_error": 139.22222222222223
+   },
+   "game_id": "2026_15_NYJ_ARI",
+   "home_mean": 71.31313131313131,
+   "home_win_or_half_tie_probability": 0.0707070707070707,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 99
+  },
+  {
+   "away_mean": 103.5360824742268,
+   "game_grade": {
+    "away_error": 78.5360824742268,
+    "home_error": 96.63917525773196,
+    "home_win_half_tie_brier": 0.44903815495801885,
+    "margin_error": 18.103092783505154,
+    "total_error": 175.17525773195877
+   },
+   "game_id": "2026_15_SEA_PHI",
+   "home_mean": 113.63917525773196,
+   "home_win_or_half_tie_probability": 0.6701030927835051,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 97
+  },
+  {
+   "away_mean": 96.06060606060606,
+   "game_grade": {
+    "away_error": 65.06060606060606,
+    "home_error": 29.565656565656568,
+    "home_win_half_tie_brier": 0.0001020304050607081,
+    "margin_error": -35.494949494949495,
+    "total_error": 94.62626262626262
+   },
+   "game_id": "2026_15_SF_LAC",
+   "home_mean": 50.56565656565657,
+   "home_win_or_half_tie_probability": 0.010101010101010102,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 5,
+   "valid_seeds": 99
+  }
+ ],
+ "games_csv_sha256": "b9a5e4f2841cb15f69a410d200371493c73019d0d13294ea6a3a420cbde4764d",
+ "inputs": [
+  {
+   "adapter": "slc-report-dir",
+   "failures": [],
+   "manifest": "report-dir:/root/runs/week-15/slc-family-100-20261220/out",
+   "sha256": null,
+   "status": "adapter"
+  },
+  {
+   "adapter": "v1c-rows",
+   "failures": [
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    }
+   ],
+   "manifest": "v1c-rows:/root/runs/week-15/v1c/out/ade7ba6/rows.jsonl",
+   "sha256": "fafe25af6d82e56095f48526725232cc51d0cffab7f8e7a8925c5dd6bd2b132e",
+   "status": "adapter"
+  },
+  {
+   "adapter": "v1c-rows",
+   "failures": [
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    },
+    {
+     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
+     "game_id": "2026_15_BAL_PIT"
+    }
+   ],
+   "manifest": "v1c-rows:/root/runs/week-15/v1c/out/dcc4112/rows.jsonl",
+   "sha256": "945dc87758818b4b2f63778d4f413deff8f9e91cc3e0a96f38ccfab456a86eaf",
+   "status": "adapter"
+  }
+ ],
+ "seed_facts_sha256": "1e10ae75d65a238dc0660e5ebb20c85c697ea3b4c3ba7998ccb0387bbaeb3b51"
+}

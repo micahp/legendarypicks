@@ -26,7 +26,8 @@ POOLED = 'any'  # the family of a draw made before the call (personnel first): r
 
 def distance_bucket(togo):
     """The HPV1 distance bucket of yards to go, or None outside the buckets (counted by the caller, never guessed)."""
-    yards = int(togo)
+    import math
+    yards = min(99, math.ceil(togo)) if 0 < togo < 100 else 0
     for low, high, label in DISTANCE_BUCKETS:
         if low <= yards <= high:
             return label

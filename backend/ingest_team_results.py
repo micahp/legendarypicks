@@ -77,7 +77,7 @@ def ensure_table(con):
 
 def ingest(league: str = "mlb", replace_vocabulary: bool = False) -> int:
     path = LEAGUES[league][0]
-    teams_doc = _get(f"https://site.api.espn.com/apis/site/v2/sports/{path}/teams", ttl=3600)
+    teams_doc = _get(f"https://site.web.api.espn.com/apis/site/v2/sports/{path}/teams", ttl=3600)
     abbrevs = [t["team"]["abbreviation"].lower()
                for t in teams_doc["sports"][0]["leagues"][0]["teams"]]
     con = sqlite3.connect(DB)
@@ -86,7 +86,7 @@ def ingest(league: str = "mlb", replace_vocabulary: bool = False) -> int:
     wrote, skipped_phase, seen, guarded = 0, 0, set(), set()
     for ab in abbrevs:
         try:
-            sched = _get(f"https://site.api.espn.com/apis/site/v2/sports/{path}/teams/{ab}/schedule", ttl=600)
+            sched = _get(f"https://site.web.api.espn.com/apis/site/v2/sports/{path}/teams/{ab}/schedule", ttl=600)
         except Exception as e:
             print(f"  {ab}: schedule fetch failed ({e})"); continue
         for ev in sched.get("events", []):

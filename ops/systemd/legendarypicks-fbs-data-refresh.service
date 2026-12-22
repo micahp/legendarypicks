@@ -1,0 +1,14 @@
+[Unit]
+Description=Refresh the NCAAF model's current-season data, rebuild coverage, swap it in and re-run parity
+After=network-online.target
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks/backend
+# Any failure before the swap leaves the live data as it was. A parity failure after it leaves locks blocked
+# until the next good run; both exit non-zero so the alert fires.
+ExecStart=/root/legendarypicks/backend/venv/bin/python /root/legendarypicks/backend/fbs_data_refresh.py
+TimeoutStartSec=1800
+MemoryMax=3G

@@ -48,6 +48,24 @@ class CutoffElevations(unittest.TestCase):
             self.assertEqual(snap['rosters']['home']['membership_events'], [])
 
 
+class TargetGameInjuryWiring(unittest.TestCase):
+    def test_snapshot_builder_uses_injury_state_excluding_its_own_game(self):
+        report = {'players': [{'gsis_id': '00-0040743', 'report_status': 'Out'}], 'obsolete': []}
+        frozen = {'schedule': {'game_id': '2026_14_NO_CAR'}}
+        with patch.object(builder.oracle, 'rotowire_injury_report', return_value=(report, [])) as injury, \
+                patch.object(builder.pregame_snapshot, 'build', return_value=frozen) as build:
+            result, unmatched = builder.build_game_snapshot(
+                'picks.sqlite', '2026_14_NO_CAR', '2026-12-13T20:54:56Z', season=2026,
+                kickoff_utc='2026-12-13T18:00:00Z', kickoff_source_url='https://example.test/kickoff',
+                archive_schedule={}, archive_depth={}, evaluation='post_kickoff_finalized')
+        self.assertIs(result, frozen)
+        self.assertEqual(unmatched, [])
+        injury.assert_called_once_with(
+            'picks.sqlite', datetime(2026, 12, 13, 20, 54, 56, tzinfo=timezone.utc),
+            season=2026, target_game_id='2026_14_NO_CAR')
+        self.assertIs(build.call_args.kwargs['injury_report'], report)
+
+
 class MarketQuarterbacks(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -119,6 +137,23 @@ class MarketQuarterbacks(unittest.TestCase):
             con.execute("UPDATE props SET captured_at='2026-11-27T18:30:01Z' WHERE player_id=16511")
         self.assertEqual(builder.market_qbs(self.db, '2026_12_DEN_PIT', '2026-11-27', '401873083',
                                             as_of='2026-11-27T18:30:00Z'), {'PIT': {'00-0034771'}})
+
+    def test_quotes_older_than_24_hours_are_not_current_market_evidence(self):
+        with sqlite3.connect(self.db) as con:
+            con.execute("UPDATE props SET captured_at='2026-11-26T18:29:59Z' WHERE player_id=16511")
+        self.assertEqual(builder.market_qbs(self.db, '2026_12_DEN_PIT', '2026-11-27', '401873083',
+                                            as_of='2026-11-27T18:30:00Z'), {'PIT': {'00-0034771'}})
+
+    def test_stale_quotes_in_a_sealed_snapshot_do_not_count_as_current(self):
+        snapshot = {'as_of': '2026-11-27T18:30:00Z', 'schedule': {
+            'game_id': '2026_12_DEN_PIT', 'espn': '401873083'}}
+        snapshot['market_qb_evidence'] = resolve_market_qbs(
+            self.db, '2026_12_DEN_PIT', '2026-11-27', '401873083', snapshot['as_of'])
+        quotes = snapshot['market_qb_evidence']['quotes']
+        quotes[:] = [quote for quote in quotes if quote['team'] != 'DEN']
+        quotes.append({'team': 'DEN', 'gsis_id': '00-0039732',
+                       'captured_at': '2026-11-26T18:29:59Z'})
+        self.assertEqual(validated_priced_qbs(snapshot), {'PIT': {'00-0034771'}})
 
     def test_missing_event_and_matchup_returns_empty(self):
         self.assertEqual(builder.market_qbs(self.db, '2026_12_KC_BUF', '2026-11-27', '999999999',

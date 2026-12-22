@@ -20,6 +20,10 @@ from datetime import datetime, timedelta
 
 import roster_resolution
 
+# Commits whose source ledger does not record participation_field.entry_current. HE is still on: their
+# --participation-entry-current-season defaults on and the registry passes it, which the gate then requires.
+HE_UNREPORTED_COMMITS = {"fa8c2ff9d531941616142ae6072119961500d381"}  # v2-frozen-tnf
+
 MAX_DEPTH_AGE = timedelta(hours=24)
 # Roles every team must fill. One group per role family, so one player never fills two slots of the same family.
 ROLES = [
@@ -244,6 +248,49 @@ def excluded(resolved_team):
     return {p['gsis_id']: (p['name'], p['exclusion_reason']) for p in resolved_team['players'] if not p['official_eligible']}
 
 
+MAX_MARKET_QUOTE_AGE = timedelta(hours=24)
+
+
+def _market_qbs_from_evidence(snapshot):
+    """Validate and extract the cutoff-fresh QB market evidence sealed into a snapshot."""
+    snap = unwrap(snapshot)
+    evidence = snap.get('market_qb_evidence')
+    if not isinstance(evidence, dict):
+        raise ValueError('SNAPSHOT_MARKET_QB_EVIDENCE_MISSING')
+    cutoff = _utc(snap['as_of'])
+    as_of = _utc(str(evidence.get('as_of', '')).replace('Z', '+00:00'))
+    schedule = snap['schedule']
+    if (cutoff.tzinfo is None or as_of.tzinfo is None or as_of != cutoff
+            or evidence.get('game_id') != schedule.get('game_id')):
+        raise ValueError('SNAPSHOT_MARKET_QB_EVIDENCE_MISMATCH')
+    method = evidence.get('method')
+    expected, matched = evidence.get('expected_espn_event_id'), evidence.get('matched_espn_event_id')
+    if (method not in ('espn_event_id', 'team_date') or evidence.get('prop_game_id') is None
+            or (method == 'espn_event_id' and (not expected or matched != expected))
+            or (expected and matched not in (None, expected))
+            or (schedule.get('espn') and expected != str(schedule['espn']).strip())):
+        raise ValueError('SNAPSHOT_MARKET_QB_EVENT_UNRESOLVED')
+    quotes = evidence.get('quotes')
+    if not isinstance(quotes, list):
+        raise ValueError('SNAPSHOT_MARKET_QB_QUOTES_INVALID')
+    teams = {snap['rosters'][side]['team'] for side in ('away', 'home')}
+    priced = {}
+    for quote in quotes:
+        if (not isinstance(quote, dict) or quote.get('team') not in teams
+                or not isinstance(quote.get('gsis_id'), str) or not quote['gsis_id']):
+            raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_IDENTITY_INVALID')
+        captured_text = str(quote.get('captured_at', '')).replace('Z', '+00:00')
+        captured = datetime.fromisoformat(captured_text)
+        if captured.tzinfo is None:
+            raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_TIMEZONE_MISSING')
+        if captured > cutoff:
+            raise ValueError('SNAPSHOT_MARKET_QB_QUOTE_AFTER_CUTOFF')
+        if captured < cutoff - MAX_MARKET_QUOTE_AGE:
+            continue
+        priced.setdefault(quote['team'], set()).add(quote['gsis_id'])
+    return priced
+
+
 def check(snapshot, market_qbs=None):
     """(rows, resolved): rows are (check, PASS/FAIL, detail). market_qbs is {team: {gsis ids with a passing-yards prop}}
     or None when no market is checked."""
@@ -251,6 +298,16 @@ def check(snapshot, market_qbs=None):
     resolved = resolve(snapshot)
     cutoff = _utc(snap['as_of'])
     rows = []
+    evidence = snap.get('market_qb_evidence')
+    evaluation_class = (snap.get('evaluation') or {}).get('class')
+    if evidence is not None:
+        evidence_qbs = _market_qbs_from_evidence(snap)
+        if market_qbs is None:
+            market_qbs = evidence_qbs
+        elif {team: set(ids) for team, ids in market_qbs.items()} != evidence_qbs:
+            raise ValueError('SNAPSHOT_MARKET_QB_EVIDENCE_CONTENT_MISMATCH')
+    elif evaluation_class in ('prospective_forecast', 'post_kickoff_finalized'):
+        rows.append(('current QB market evidence available', 'FAIL', 'sealed cutoff-aware evidence is missing'))
     for side in ('away', 'home'):
         roster, res = snap['rosters'][side], resolved[side]
         team = roster['team']
@@ -280,9 +337,16 @@ def check(snapshot, market_qbs=None):
         rows.append((f'{team} resolved eligible QB1', 'PASS' if qb and role['status'] == 'ASSIGNED' else 'FAIL', detail))
         if market_qbs is not None:
             priced = market_qbs.get(team, set())
-            # No current line is evidence of uncertainty, not of ineligibility: a warning, not a block.
-            rows.append((f'{team} resolved QB1 has a passing-yards prop', 'PASS' if qb in priced else 'WARN',
-                         f"priced: {sorted(names.get(g, g) for g in priced) or 'none'}"))
+            if qb in priced:
+                market_status = 'PASS'
+                market_detail = f"priced: {sorted(names.get(g, g) for g in priced)}"
+            elif priced:
+                market_status = 'FAIL'
+                market_detail = f"resolved QB1 is unpriced; market prices: {sorted(names.get(g, g) for g in priced)}"
+            else:
+                market_status = 'WARN'
+                market_detail = 'no current passing-yards prop'
+            rows.append((f'{team} resolved QB1 has a passing-yards prop', market_status, market_detail))
         rows.append((f'{team} unresolved required roles', 'PASS' if not res['blocks'] else 'FAIL',
                      ', '.join(res['blocks']) or '0'))
     rows.append(('conflicting player-team memberships', 'PASS' if not resolved['matchup_blocks'] else 'FAIL',
@@ -343,3 +407,107 @@ def render(title, rows):
 
 def failed(rows):
     return [r for r in rows if r[1] == 'FAIL']
+
+
+
+def source_postflight(snapshot_path, report_path, model, start, count):
+    """Adapt the existing source boxscore ABI to the canonical roster gate.
+
+    Source boxscores include zero-stat roster members; only actual production or
+    modeled participation should be treated as player usage. Never drop a seed.
+    """
+    from pathlib import Path
+    import pregame_snapshot
+    from batch_launch_gate import require_report
+    from prop_identity import validated_priced_qbs
+    from slc_model_registry import get_model
+    spec = get_model(model)
+    snap = pregame_snapshot.load_frozen_snapshot(str(snapshot_path))
+    report_path = Path(report_path)
+    report = json.loads(report_path.read_text())
+    game = snap["schedule"]["game_id"]
+    flags = spec.get("experimental_flags", {})
+    require_report(report, game, snap["snapshot_sha256"], spec["code_commit"], start, count,
+                   research_penalties=flags.get("research_only_penalties") is True)
+    profile = report.get("slc_profile_manifest") or {}
+    if (profile.get("profile") != spec["profile"]
+            or (spec.get("profile_model_id") and profile.get("model_id") != spec["profile_model_id"])
+            or sorted(profile.get("disabled_layers") or []) != sorted(spec.get("disabled_layers", []))):
+        raise ValueError("SOURCE_PROFILE_MISMATCH")
+    method = flags.get("row_conditioning_method")
+    if method:
+        row = (report.get("execution_verification") or {}).get("row_conditioning") or {}
+        if ((profile.get("experimental_row_conditioning") or {}).get("method") != method
+                or row.get("runtime_exercised") is not True
+                or not (row.get("observed_method_counts") or {}).get(method)):
+            raise ValueError("SOURCE_ROW_CONDITIONING_NOT_EXERCISED")
+    if flags.get("current_streak_context") is False and (profile.get("enabled_layers") or {}).get("current_streak_context"):
+        raise ValueError("SOURCE_STREAK_POLICY_MISMATCH")
+    if flags.get("participation_entry_current") is True:
+        with report_path.with_suffix(".seeds.jsonl").open() as ledger:
+            header = json.loads(next(ledger))["header"]
+        field = (header.get("research_integration") or {}).get("participation_field") or {}
+        unreported = ("entry_current" not in field and spec["code_commit"] in HE_UNREPORTED_COMMITS
+                      and "--participation-entry-current-season" in spec.get("build_args", []))
+        if field.get("entry_current") is not True and not unreported:
+            raise ValueError("SOURCE_HE_NOT_ENABLED")
+    checks, resolved = check(snap, validated_priced_qbs(snap))
+    checks.append(exclusions_applied(snap, resolved))
+    if (snap.get("roster_resolution") or {}).get("content_hash") != resolved["content_hash"] or failed(checks):
+        raise ValueError("SOURCE_ROSTER_PREFLIGHT_FAILED")
+    if (report.get("boxscore_export") or {}).get("enabled") is not True:
+        raise ValueError("SOURCE_BOXSCORE_EXPORT_REQUIRED")
+    outcomes = {row["seed"]: row for row in report["summary"]["outcomes"]}
+    boxes = []
+    seen = set()
+    with report_path.with_suffix(".boxscores.jsonl").open() as stream:
+        header = json.loads(next(stream))
+        if (header.get("type") != "manifest" or header.get("game_id") != game
+                or header.get("source_cutoff") != snap["as_of"]
+                or header.get("configuration_hash") != profile.get("configuration_hash")):
+            raise ValueError("SOURCE_BOXSCORE_HEADER_MISMATCH")
+        for line in stream:
+            box = json.loads(line)
+            seed = box.get("seed")
+            if (box.get("type") != "game" or box.get("game_id") != game
+                    or box.get("configuration_hash") != profile.get("configuration_hash")
+                    or type(seed) is not int or seed in seen
+                    or not start <= seed < start + count
+                    or (box.get("reconciliation") or {}).get("status") != "passed"):
+                raise ValueError("SOURCE_BOXSCORE_IDENTITY_OR_ACCOUNTING_MISMATCH")
+            points = {team["home_away"]: team["stats"]["points"] for team in box["teams"]}
+            if points != {side: outcomes[seed][side + "_points"] for side in ("home", "away")}:
+                raise ValueError("SOURCE_BOXSCORE_SCORE_MISMATCH")
+            seen.add(seed)
+            players = []
+            for player in box["players"]:
+                active = bool(player.get("snaps")) or any(
+                    any(value != 0 and value is not None for value in (player.get(cat) or {}).values())
+                    for cat in ("passing", "rushing", "receiving", "miscellaneous"))
+                if active:
+                    players.append({"player_id": player["stable_player_id"], "player_team": player["team"],
+                                    "player_name": player["name"], "passing": player.get("passing") or {}})
+            boxes.append({"seed": seed, "players": players})
+    if seen != set(range(start, start + count)):
+        raise ValueError("SOURCE_BOXSCORE_SEED_CENSUS_MISMATCH")
+    rows = postflight(snap, {"player_boxscores_by_seed": boxes}, resolved)
+    if failed(rows):
+        raise ValueError("SOURCE_ROSTER_POSTFLIGHT_FAILED: " + repr(failed(rows)))
+    return rows
+
+
+if __name__ == "__main__":
+    import argparse
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    parser = argparse.ArgumentParser(description="Canonical roster postflight for source runs")
+    parser.add_argument("--source-postflight", action="store_true", required=True)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--snapshot", required=True, type=Path)
+    parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--seed-start", required=True, type=int)
+    parser.add_argument("--games", required=True, type=int)
+    args = parser.parse_args()
+    print(render("SOURCE POSTFLIGHT", source_postflight(args.snapshot, args.report, args.model,
+                                                       args.seed_start, args.games)))

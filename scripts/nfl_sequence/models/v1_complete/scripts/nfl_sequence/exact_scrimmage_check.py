@@ -24,7 +24,7 @@ def check_rpo_attribution(play, require):
     if actual is None and read_task is None:
         return
     require(actual in ('run', 'pass') and isinstance(read_task, dict)
-            and call.get('research_playbook_version') == 'playbook-lab-v1', 'rpo_contract')
+            and ((call.get('offense') or {}).get('call') or {}).get('family') == 'pass', 'rpo_contract')
     events = record.get('events')
     if events is None:
         events = (record.get('event_summary') or {}).get('rpo_execution_events')

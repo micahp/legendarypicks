@@ -1,9 +1,20 @@
 [Unit]
-Description=Check for finalized NFL snapshots and run eligible SLC models
+Description=Run every current SLC model on the cutoff snapshots, after the snapshot timer writes them
 
 [Timer]
-OnBootSec=30s
-OnUnitInactiveSec=60s
+# Calendar, not monotonic: a monotonic timer can report enabled and active while it never fires again.
+# Each time is legendarypicks-nfl-pregame-snapshots.timer plus 5 minutes; its READY markers land about 1 minute in.
+# Keep the two lists in step.
+OnCalendar=Sun *-*-* 06:51:00 America/Chicago
+OnCalendar=Sun *-*-* 10:21:00 America/Chicago
+OnCalendar=Sun *-*-* 13:26:00 America/Chicago
+OnCalendar=Sun *-*-* 13:46:00 America/Chicago
+OnCalendar=Sat *-*-* 14:21:00 America/Chicago
+OnCalendar=Sat,Sun *-*-* 17:41:00 America/Chicago
+OnCalendar=Mon,Thu,Fri *-*-* 17:36:00 America/Chicago
+OnCalendar=2026-12-25 10:21:00 America/Chicago
+OnCalendar=2026-12-25 13:51:00 America/Chicago
+Persistent=false
 Unit=legendarypicks-slc-automation.service
 
 [Install]

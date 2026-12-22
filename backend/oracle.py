@@ -740,18 +740,103 @@ def espn_roster_unavailability(db_path, cutoff, gsis_ids):
     return out
 
 
-def rotowire_injury_report(db_path, cutoff, window_days=10):
-    """The injury states known at a UTC cutoff, from RotoWire player news (nfl_player_news_updates), in the engine's shape.
+def _played_after_injury(conn, latest, cutoff, target_game_id=None):
+    """GSIS IDs with a recorded, cutoff-visible appearance after their latest injury status.
 
-    Each player's state is the newest status published in the window before the cutoff. Publish times are exact. A player
-    is matched to a GSIS id only through the stored links: the news row's own player_id, or the player_source_ids row for
-    the RotoWire id. A status with no link is returned in `unmatched`, never matched by name. A status that RotoWire names
-    maps to the engine's words (IR, PUP, reserve and INACTIVE read as Out). Refuses when no status is in the window.
+    The target game is excluded so post-kickoff participation cannot be used to rewrite
+    that game's pregame roster. Unknown or incomplete availability evidence never clears an injury.
+    """
+    played = _played_in_ingested_game_logs(conn, latest, cutoff, target_game_id)
+    tables = {row['name'] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='player_game_availability'")}
+    if not tables:
+        return played
+    columns = {row['name'] for row in conn.execute("PRAGMA table_info(player_game_availability)")}
+    required = {'league', 'game_id', 'player_id', 'played', 'built_at'}
+    if not required.issubset(columns):
+        return played
+    rows = conn.execute(
+        "SELECT p.nfl_gsis_id, a.game_id, a.built_at, s.gameday, s.gametime "
+        "FROM player_game_availability a JOIN players p ON p.id=a.player_id "
+        "JOIN nfl_schedule s ON s.game_id=a.game_id "
+        "WHERE a.league='nfl' AND a.played=1 "
+        "AND p.nfl_gsis_id IS NOT NULL AND a.built_at IS NOT NULL "
+        "AND julianday(a.built_at)<=julianday(?)",
+        (cutoff.isoformat(),)).fetchall()
+    for row in rows:
+        gsis, game_id = row['nfl_gsis_id'], row['game_id']
+        if game_id == target_game_id or gsis not in latest:
+            continue
+        published = datetime.fromisoformat(str(latest[gsis][1]).replace('Z', '+00:00'))
+        if published.tzinfo is None:
+            raise ValueError('RotoWire injury publication time must include a timezone')
+        try:
+            kickoff = _et_to_utc(row['gameday'], row['gametime']).replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        if published < kickoff <= cutoff:
+            played.add(gsis)
+    return played
 
-    Each listed player keeps the status's published_utc, the RotoWire status and its team. A game designation (OUT,
-    DOUBTFUL, QUESTIONABLE, INACTIVE) published before that team's last kickoff before the cutoff was for an earlier game:
-    it is dropped and listed in `obsolete`, not carried into this one. Reserve statuses (IR, PUP, reserve lists) persist."""
-    start = cutoff - timedelta(days=window_days)
+
+def _played_in_ingested_game_logs(conn, latest, cutoff, target_game_id=None):
+    """GSIS IDs with a game log row (any snap) ingested at or before the cutoff, for a game that kicked off after their
+    latest injury status. player_game_availability is rebuilt whole, so its built_at is the last rebuild, not when the
+    appearance became known; the game log's own ingested_at is. The target game is excluded."""
+    tables = {row['name'] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='player_game_logs'")}
+    if not tables:
+        return set()
+    rows = conn.execute(
+        "SELECT p.nfl_gsis_id, l.game_id, s.gameday, s.gametime FROM player_game_logs l "
+        "JOIN players p ON p.id=l.player_id JOIN nfl_schedule s ON s.game_id=l.game_id "
+        "WHERE l.league='nfl' AND p.nfl_gsis_id IS NOT NULL AND l.ingested_at IS NOT NULL "
+        "AND julianday(l.ingested_at)<=julianday(?) "
+        "AND coalesce(json_extract(l.stats,'$.off_snaps'),0)+coalesce(json_extract(l.stats,'$.def_snaps'),0)"
+        "+coalesce(json_extract(l.stats,'$.st_snaps'),0) > 0",
+        (cutoff.strftime('%Y-%m-%d %H:%M:%S'),)).fetchall()
+    played = set()
+    for row in rows:
+        gsis, game_id = row['nfl_gsis_id'], row['game_id']
+        if game_id == target_game_id or gsis not in latest:
+            continue
+        published = datetime.fromisoformat(str(latest[gsis][1]).replace('Z', '+00:00'))
+        try:
+            kickoff = _et_to_utc(row['gameday'], row['gametime']).replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        if published < kickoff <= cutoff:
+            played.add(gsis)
+    return played
+
+
+def rotowire_injury_report(db_path, cutoff, window_days=10, *, season=None, target_game_id=None):
+    """Resolve cutoff-visible injury state for the target NFL season.
+
+    RotoWire OUT statuses persist across weeks and seasons until superseded by a newer status
+    or cleared by a recorded later appearance. Other designations remain game-specific.
+    A newer item with no status means no designation and clears an earlier OUT or reserve status.
+    A game log ingested at or before the cutoff for a later game also clears it.
+    The legacy window_days argument remains accepted but no longer limits source history.
+    Availability rows count as clearance only when their own build time is at or before the
+    cutoff; target-game participation is excluded. Identities remain GSIS-linked only."""
+    if cutoff.tzinfo is None:
+        raise ValueError('injury cutoff must include a timezone')
+    if target_game_id:
+        game = connect(db_path)
+        try:
+            row = game.execute('SELECT season FROM nfl_schedule WHERE game_id=?', (target_game_id,)).fetchone()
+        finally:
+            game.close()
+        if row is None:
+            raise ValueError(f'unknown target game for injury resolution: {target_game_id}')
+        if season is not None and int(season) != int(row['season']):
+            raise ValueError('injury season does not match target game')
+        season = int(row['season'])
+    if season is None:
+        season = cutoff.year
+    season = int(season)
+    start = None
     fmt = '%Y-%m-%dT%H:%M:%S+00:00'
     import nfl_news
     conn = connect(db_path)
@@ -765,12 +850,15 @@ def rotowire_injury_report(db_path, cutoff, window_days=10):
                                      "WHERE source = 'rotowire' AND league = 'nfl'"):
             links.setdefault(key, set()).add(pid)
         rows = conn.execute(
-            "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc "
-            "FROM nfl_player_news_updates n WHERE n.injury_status <> '' AND n.published_utc >= ? AND n.published_utc <= ? "
+            "SELECT n.rotowire_player_id, n.player_id, n.team, n.position, n.first_name, n.last_name, n.injury_status, n.published_utc, n.return_date "
+            "FROM nfl_player_news_updates n WHERE julianday(n.published_utc) <= julianday(?) "
             "AND n.first_seen_utc IS NOT NULL AND julianday(n.first_seen_utc) <= julianday(?) "
-            "ORDER BY n.published_utc", (start.strftime(fmt), cutoff.strftime(fmt), cutoff.isoformat())).fetchall()
-        if not rows:
-            raise ValueError(f'no RotoWire injury status published between {start:%Y-%m-%d} and {cutoff.isoformat()}')
+            "ORDER BY julianday(n.published_utc), n.rowid",
+            (cutoff.strftime(fmt), cutoff.isoformat())).fetchall()
+        status_rows = [r for r in rows if r['injury_status']]
+        start = datetime.fromisoformat(str(status_rows[0]['published_utc']).replace('Z', '+00:00')) if status_rows else cutoff
+        if not status_rows:
+            raise ValueError(f'no cutoff-visible RotoWire injury status exists before {cutoff.isoformat()}')
         latest, unmatched = {}, []
         for r in rows:
             player_ids = {r['player_id']} if r['player_id'] is not None else links.get(str(r['rotowire_player_id']), set())
@@ -781,51 +869,95 @@ def rotowire_injury_report(db_path, cutoff, window_days=10):
                 if resolved['player_id'] is not None:
                     player_ids = {resolved['player_id']}
             gsis_ids = {ids[pid] for pid in player_ids if pid in ids and counts.get(ids[pid]) == 1}
+            if not r['injury_status'] and len(gsis_ids) != 1:
+                continue  # an unlinked item with no status changes nothing and is not an unmatched status
             if len(gsis_ids) != 1:
                 unmatched.append({'team': r['team'], 'name': f"{r['first_name']} {r['last_name']}", 'status': r['injury_status'],
                                   'rotowire_player_id': r['rotowire_player_id'], 'published_utc': r['published_utc']})
                 continue
-            latest[gsis_ids.pop()] = (r['injury_status'], r['published_utc'], r['team'])
+            gsis = gsis_ids.pop()
+            prior = latest.get(gsis)
+            # RotoWire attaches the player's current status to every item, so a newer item with no status means no
+            # designation: it clears an earlier OUT or reserve status ("Activated from IR", "Good to go for Week 14").
+            # Two items at the same publish time keep the one with a status.
+            if not r['injury_status'] and prior is not None and prior[0] and prior[1] == r['published_utc']:
+                continue
+            return_date = (r['return_date'] or '').strip() or None
+            # Duplicate items at one publish time can differ only in return date; keep the latest stated date.
+            if (prior is not None and prior[0] == r['injury_status'] and prior[1] == r['published_utc']
+                    and prior[3] and (return_date is None or return_date < prior[3])):
+                return_date = prior[3]
+            latest[gsis] = (r['injury_status'], r['published_utc'], r['team'], return_date)
+        cleared_by_news = {g for g, v in latest.items() if not v[0]}
+        latest = {g: v for g, v in latest.items() if v[0]}
         last_kickoff = _last_kickoffs(conn, cutoff)
         next_kickoff = _next_kickoffs(conn, cutoff)
+        played_after = _played_after_injury(conn, latest, cutoff, target_game_id)
     finally:
         conn.close()
-    players, obsolete = split_obsolete(latest, last_kickoff)
+    players, obsolete = split_obsolete(latest, last_kickoff, played_after=played_after)
     players, unscoped = split_unscoped_inactives(players, next_kickoff)
-    return {'players': players, 'listed': len(players), 'rows': len(rows), 'window_days': window_days,
+    return {'players': players, 'listed': len(players), 'rows': len(status_rows), 'window_days': None,
+            'cleared_by_newer_news_without_status': len(cleared_by_news),
+            'history_scope': 'all_cutoff_visible_history', 'injury_state_season': season,
+            'state_since_utc': start.isoformat().replace('+00:00', 'Z'),
+            'played_after_status_cleared': len(played_after),
             'source': 'rotowire nfl_player_news_updates', 'obsolete': obsolete,
             'unscoped_inactives': unscoped}, unmatched
 
 
-GAME_DESIGNATIONS = ('OUT', 'DOUBTFUL', 'QUESTIONABLE', 'INACTIVE')  # one game's status; reserve lists persist
+GAME_DESIGNATIONS = ('OUT', 'DOUBTFUL', 'QUESTIONABLE', 'INACTIVE')
+PERSISTENT_INJURY_STATUSES = frozenset({'OUT'})
 
 
-def split_obsolete(latest, last_kickoff):
-    """(players, obsolete) from {gsis: (RotoWire status, published_utc, RotoWire team)} and {team: last kickoff before the
-    cutoff}. A game designation published before the team's last kickoff was for that earlier game: it goes to obsolete."""
+def split_obsolete(latest, last_kickoff, *, played_after=()):
+    """Preserve injury states across games until a newer status or later appearance clears them.
+
+    INACTIVE remains a single-game designation. Persistent injury states clear only with
+    a recorded appearance after publication; unknown participation never means healthy.
+    """
     fmt = '%Y-%m-%dT%H:%M:%S+00:00'
+    played_after = set(played_after)
     players, obsolete = [], []
-    for gsis, (raw, published, team) in sorted(latest.items()):
+    for gsis, (raw, published, team, *rest) in sorted(latest.items()):
         row = {'gsis_id': gsis, 'report_status': ROTOWIRE_TO_ENGINE[raw], 'rotowire_status': raw,
                'published_utc': published, 'team': team}
+        if rest and rest[0]:
+            row['return_date'] = rest[0]
         previous = last_kickoff.get(_db_team(team))
+        if raw in PERSISTENT_INJURY_STATUSES:
+            if gsis in played_after:
+                obsolete.append(dict(row, reason='player_played_after_injury_status'))
+            else:
+                players.append(row)
+            continue
         if raw in GAME_DESIGNATIONS and previous is not None and published < previous.strftime(fmt):
-            old = dict(row, previous_kickoff_utc=previous.strftime(fmt))
-            if raw in ('OUT', 'INACTIVE'):
-                # Diagnostic only: this is not a current designation. Explicit marker
-                # keeps the hashes of previously sealed reports unchanged.
-                old['extra_flags'] = ['previous_game_out_no_current_report']
-            obsolete.append(old)
+            obsolete.append(dict(row, previous_kickoff_utc=previous.strftime(fmt), reason='previous_game_designation'))
             continue
         players.append(row)
     return players, obsolete
 
 
+def _returns_after(return_date, kickoff):
+    """True when a stated YYYY-MM-DD return date falls after the kickoff's US Eastern date."""
+    if not return_date:
+        return False
+    from zoneinfo import ZoneInfo
+    try:
+        day = datetime.strptime(str(return_date)[:10], '%Y-%m-%d').date()
+    except ValueError:
+        raise ValueError(f'unparseable RotoWire return date: {return_date!r}')
+    return day > kickoff.astimezone(ZoneInfo('America/New_York')).date()
+
+
 def split_unscoped_inactives(players, next_kickoff):
     """Do not promote a delayed, game-unbound INACTIVE news label to current Out.
 
-    RotoWire provides publication time, not the effective game ID. Only allow
-    an INACTIVE label in the 24-hour pregame window of the next scheduled game.
+    RotoWire provides publication time, not the effective game ID. An INACTIVE
+    label applies to the next scheduled game when its stated return date is
+    after that game's date (US Eastern), since RotoWire posts a new item when
+    the player returns early. Without such a date, only allow an INACTIVE
+    label in the 24-hour pregame window of the next scheduled game.
     This is a conservative candidate time-scope rule, not proof of an official
     inactive announcement. Keep the discarded facts for diagnostics. OUT,
     QUESTIONABLE, DOUBTFUL and persistent reserve statuses are unchanged.
@@ -839,7 +971,9 @@ def split_unscoped_inactives(players, next_kickoff):
         published = datetime.fromisoformat(row['published_utc'].replace('Z', '+00:00'))
         if published.tzinfo is None:
             raise ValueError('inactive publication timestamp is not offset-aware')
-        if upcoming is not None and upcoming - timedelta(hours=24) <= published < upcoming:
+        if upcoming is not None and _returns_after(row.get('return_date'), upcoming):
+            current.append(dict(row, scope='return_date_after_next_game'))
+        elif upcoming is not None and upcoming - timedelta(hours=24) <= published < upcoming:
             current.append(row)
         else:
             unscoped.append(dict(row, reason='inactive_not_in_next_game_window',
@@ -1243,7 +1377,9 @@ def update_score_source(db_path, snapshot_file, model_source, score_manifest_fil
             raise ValueError(f'model source has no season_layers.check_score_source: {module_path}')
         schedule = snapshot['schedule']
         kickoff = pregame_snapshot.parse_as_of(schedule['scheduled_kickoff_utc'])
-        if cutoff >= kickoff:
+        if cutoff >= kickoff and pregame_snapshot.replay_admission_errors(snapshot):
+            # A clean post-kickoff finalized snapshot is a labeled replay input. The history cutoff below comes from
+            # the kickoff, not from the snapshot time, so no game after kickoff enters the season blend.
             raise ValueError('SCORE_SOURCE_SNAPSHOT_NOT_PREGAME')
         evidence = module.Evidence.for_target(
             str(db_path), int(schedule['season']), schedule['game_id'], kickoff)

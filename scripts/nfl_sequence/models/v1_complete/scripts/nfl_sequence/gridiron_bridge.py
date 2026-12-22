@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -22,6 +23,7 @@ import v1_complete_roster
 from scripts import nfl_team_codes
 
 ENGINE_COMMIT = '2e8b5a5c1ca52d3c2760295f9825272bbb1c5b19'
+ORDINARY_EXACT_CANDIDATE_ENGINE_COMMIT = '2fdf146ce73d30118eaf00110f789c19142c4e51'
 # Exact-placement research only: newer shared engine, NOT unified game dispatch.
 # Frozen previous exact reference: 9044efc1ba3c7a3b858c3c301d6ca0ed8d1415a1.
 EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT = '0fb220068564f9397a96ea330df5d5eb43b6624f'
@@ -50,6 +52,10 @@ DEFENSE_POSITION_FALLBACKS = {
     'LDT': ('LDE', 'RDE', 'DE', 'EDGE'),
     'RDT': ('LDE', 'RDE', 'DE', 'EDGE'),
 }
+OFFENSE_PERSONNEL_POSITIONS = {
+    'QB': 'QB', 'RB': 'RB', 'LT': 'OL', 'LG': 'OL', 'C': 'OL', 'RG': 'OL', 'RT': 'OL',
+    'TE': 'TE', 'WR': 'WR', 'WR1': 'WR', 'WR2': 'WR', 'WR3': 'WR',
+}
 GENERIC_DEFENSE_POSITIONS = {
     'LEDGE': ('DL',), 'REDGE': ('DL',), 'LDT': ('DL',), 'RDT': ('DL',),
     'MLB': ('LB',), 'WLB': ('LB',), 'NB': ('DB',), 'LCB': ('DB',),
@@ -60,11 +66,22 @@ MIN_COVERAGE_ASSIGNMENTS = {'cover_1': ('man', 1), 'cover_3': ('zone', 3)}
 # Authored concepts supported by the pinned assigned executor, not team frequencies.
 RESEARCH_PASS_CONCEPTS = ('slant_flat', 'flat_first', 'curls', 'four_verticals')
 RESEARCH_PASS_POLICY = 'uniform_authored_pass_breadth_v1'
+EXPANDED_PASS_CONCEPTS = ('slant_flat', 'curls', 'four_verticals', 'flood', 'smash',
+                          'mesh', 'stick', 'dagger', 'play_action')
+EXPANDED_PASS_POLICY = 'uniform_authored_pass_breadth_v2'
+
+
+def pass_catalog(expanded=False):
+    if expanded:
+        return EXPANDED_PASS_CONCEPTS, EXPANDED_PASS_POLICY, 'research_pass_concept_v2'
+    return RESEARCH_PASS_CONCEPTS, RESEARCH_PASS_POLICY, 'research_pass_concept_v1'
+RESEARCH_RUN_CONCEPTS = ('inside_zone', 'power_o', 'jet_sweep', 'pitch')
+RESEARCH_RUN_POLICY = 'uniform_implemented_run_breadth_v1'
 
 
 def assign_research_pass(session, call, concept):
     """Attach an existing executable diagram; never supply a target or result."""
-    if concept not in RESEARCH_PASS_CONCEPTS:
+    if concept not in RESEARCH_PASS_CONCEPTS + EXPANDED_PASS_CONCEPTS:
         raise ValueError('gridiron_research_pass_concept_unsupported:' + str(concept))
     action = call['offense']['call']
     if action['family'] != 'pass' or action['concept'] != 'assigned' or 'assignments' in call:
@@ -79,6 +96,27 @@ def assign_research_pass(session, call, concept):
         assignments['offense']['QB']['read_order'] = ['WR3', 'WR2', 'WR1', 'RB']
     call['assignments'] = assignments
     _validate_coverage_assignments(call)
+
+
+def assign_research_run(session, call, concept):
+    """Attach an existing validated run assignment set to the selected call."""
+    if concept not in RESEARCH_RUN_CONCEPTS:
+        raise ValueError('gridiron_research_run_concept_unsupported:' + str(concept))
+    action = call['offense']['call']
+    if action['family'] != 'run' or 'assignments' in call:
+        raise ValueError('gridiron_research_run_call_invalid')
+    operations = {
+        'inside_zone': 'example_run_assignments',
+        'power_o': 'example_power_assignments',
+        'jet_sweep': 'example_jet_assignments',
+        'pitch': 'example_pitch_assignments',
+    }
+    action['concept'] = concept
+    coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(call['defense']['call']['coverage'])
+    if coverage is None:
+        raise ValueError('gridiron_research_run_coverage_unsupported')
+    call['assignments'] = session.request(operations[concept], direction=action['direction'],
+                                          coverage=coverage)['value']
 
 COMMON_LIVE_RATINGS = ('SPD', 'ACC', 'AGI', 'STR', 'AWR')
 OFFENSE_LIVE_RATINGS = {
@@ -257,13 +295,20 @@ def _sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _check_engine(root, *, exact_legal_placement=False):
-    expected_commit = EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT
+def _check_engine(root, *, exact_legal_placement=False, ordinary_exact_placement=False, research_commits=()):
+    if ordinary_exact_placement and not exact_legal_placement:
+        raise ValueError('ordinary_exact_candidate_requires_exact_placement')
+    if research_commits and (exact_legal_placement or ordinary_exact_placement):
+        raise ValueError('research_commits_require_ordinary_placement')
+    if any(not isinstance(c, str) or not re.fullmatch(r'[0-9a-f]{40}', c) for c in research_commits):
+        raise ValueError('research_commits_must_be_exact_40_hex')
+    expected_commit = (ORDINARY_EXACT_CANDIDATE_ENGINE_COMMIT if ordinary_exact_placement else
+                       EXACT_PLACEMENT_RESEARCH_ENGINE_COMMIT if exact_legal_placement else ENGINE_COMMIT)
     root = Path(root)
     manifest_path = root / 'slc-gridiron-manifest.json'
     if manifest_path.is_file() and not (root / '.git').exists():
         manifest = json.loads(manifest_path.read_text())
-        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') != expected_commit:
+        if manifest.get('schema') != 'slc-gridiron-files-1' or manifest.get('commit') not in (expected_commit, *research_commits):
             raise ValueError('gridiron_engine_manifest_mismatch')
         expected = manifest.get('files')
         if not isinstance(expected, dict) or not expected:
@@ -281,15 +326,43 @@ def _check_engine(root, *, exact_legal_placement=False):
         actual['package.json'] = _sha(package)
         if actual != expected:
             raise ValueError('gridiron_engine_integrity_mismatch')
-        return expected_commit
+        return manifest['commit']
     commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
-    admitted = (expected_commit, EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT) if exact_legal_placement else (expected_commit,)
+    admitted = ((expected_commit, EXACT_PLACEMENT_CONTACT_ENGINE_COMMIT)
+                if exact_legal_placement and not ordinary_exact_placement else (expected_commit, *research_commits))
     if commit not in admitted:
         raise ValueError('gridiron_engine_commit_mismatch:' + commit)
     if subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain',
                                 '--untracked-files=all', '--', 'engine'], text=True).strip():
         raise ValueError('gridiron_engine_modified')
     return commit
+
+
+# The unified kernel can run with more than one QB release mechanism under the
+# same kernel name, so the kernel name alone does not prove the configuration.
+UNIFIED_KERNEL = 'unified-local-possession-v1'
+UNIFIED_QB_RELEASE_MODE = 'timed_control'
+
+
+def _check_unified_configuration(result):
+    diagnostics = result.get('diagnostics') or {}
+    if diagnostics.get('scrimmage_kernel') != UNIFIED_KERNEL:
+        raise ValueError('gridiron_unified_kernel_required')
+    mode = diagnostics.get('qb_release_mode')
+    if mode != UNIFIED_QB_RELEASE_MODE:
+        raise ValueError('gridiron_qb_release_mode_mismatch:' + str(mode))
+    return {'scrimmage_kernel': UNIFIED_KERNEL, 'qb_release_mode': mode}
+
+
+def _check_unified_engine(root, expected_commit):
+    if not isinstance(expected_commit, str) or not re.fullmatch(r'[0-9a-f]{40}', expected_commit):
+        raise ValueError('gridiron_unified_requires_explicit_exact_engine_commit')
+    actual = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
+    if actual != expected_commit:
+        raise ValueError('gridiron_engine_commit_mismatch:' + actual)
+    if subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain', '--untracked-files=all', '--', 'engine'], text=True).strip():
+        raise ValueError('gridiron_engine_modified')
+    return actual
 
 
 def _check_ceg_contract_v3():
@@ -299,7 +372,23 @@ def _check_ceg_contract_v3():
     return CEG_CONTRACT_V3_COMMIT
 
 
+_PROFILE_CACHE = {}
+
+
 def _profile(path, manifest_path, season, team):
+    """Checked prior-season playbook aggregate, cached by file identity.
+
+    build_call runs on every play; re-reading and re-hashing the manifest and profile each time cost
+    about 15 s per full game. A changed file (size or mtime) is read and checked again."""
+    st, sm = Path(path).stat(), Path(manifest_path).stat()
+    key = (str(Path(path).resolve()), st.st_size, st.st_mtime_ns,
+           str(Path(manifest_path).resolve()), sm.st_size, sm.st_mtime_ns, season, team)
+    if key not in _PROFILE_CACHE:
+        _PROFILE_CACHE[key] = _profile_uncached(path, manifest_path, season, team)
+    return dict(_PROFILE_CACHE[key])
+
+
+def _profile_uncached(path, manifest_path, season, team):
     if _sha(manifest_path) != PLAYBOOK_MANIFEST_SHA256:
         raise ValueError('gridiron_playbook_manifest_hash_mismatch')
     manifest = json.loads(Path(manifest_path).read_text())
@@ -460,6 +549,8 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
         player_profiles[pid] = {'ratings': ratings,
                                  'physics': ({'mass': record['physics']['mass']}
                                              if record.get('physics', {}).get('mass') else {})}
+        if role in OFFENSE_PERSONNEL_POSITIONS:
+            player_profiles[pid]['personnel_position'] = OFFENSE_PERSONNEL_POSITIONS[role]
         rating_ids[pid] = rating_source
     call = {'schema_version': 'gridiron.autonomous-play.v1', 'mode': 'autonomous_from_snap',
             'play_id': f"{snapshot['schedule']['game_id']}:{offense_team}:{family}:{seed}", 'seed': str(seed),
@@ -486,14 +577,63 @@ def build_call(snapshot_path, field_path, field_hash, profile_path, manifest_pat
                   'player_rating_coverage': len(rating_ids) / len(ids)}
 
 
+def executed_rpo_branch(call, result):
+    """Validate the live mesh evidence, not merely the executor's family label.
+
+    The original assigned pass call remains unchanged for replay. Only an
+    observed QB-to-RB give can become a designed rushing attempt. Unresolved
+    mesh plays fail closed until their own ruling is implemented.
+    """
+    outcome = result.get('result') or {}
+    events = result.get('events') or []
+    offense = call.get('offense') or {}
+    assignment = ((call.get('assignments') or {}).get('offense') or {}).get('QB') or {}
+    rpo = assignment.get('rpo_read')
+    actual = outcome.get('actual_family')
+    reads = [(i, e) for i, e in enumerate(events) if e.get('type') == 'rpo_read']
+    gives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'handoff'
+             and e.get('kind') == 'rpo_give']
+    if rpo is None and actual is None and not reads and not gives:
+        return None
+    if (not isinstance(rpo, dict)
+            or (offense.get('call') or {}).get('family') != 'pass'
+            or actual not in ('run', 'pass')):
+        raise ValueError('gridiron_rpo_contract_mismatch')
+    qb, rb = (offense.get('lineup') or {}).get('QB'), (offense.get('lineup') or {}).get('RB')
+    defender = ((call.get('defense') or {}).get('lineup') or {}).get(rpo.get('defender_slot'))
+    receives = [(i, e) for i, e in enumerate(events) if e.get('type') == 'snap_receive']
+    if (not qb or not rb or qb == rb or not defender or len(receives) != 1
+            or receives[0][1].get('quarterback_id') != qb or len(reads) != 1):
+        raise ValueError('gridiron_rpo_mesh_evidence_missing')
+    i, read = reads[0]
+    if (i <= receives[0][0] or read.get('player_id') != qb or read.get('defender_id') != defender
+            or read.get('choice') != ('give' if actual == 'run' else 'pass')):
+        raise ValueError('gridiron_rpo_read_mismatch')
+    passing_events = [(j, e) for j, e in enumerate(events)
+                      if e.get('type') in ('throw', 'catch', 'interception', 'pass_interference')]
+    if actual == 'run':
+        original_actor = ((outcome.get('fumble') or {}).get('fumbler_id')
+                          or (outcome.get('loose_ball_ruling') or {}).get('fumbler_id')
+                          or outcome.get('carrier_id'))
+        if (len(gives) != 1 or gives[0][0] <= i or gives[0][1].get('from') != qb
+                or gives[0][1].get('to') != rb or original_actor != rb or passing_events
+                or (result.get('participants') or {}).get('sackers')
+                or outcome.get('event') in ('incomplete', 'sack', 'touchback')):
+            raise ValueError('gridiron_rpo_give_evidence_mismatch')
+    elif gives or any(j <= i for j, _ in passing_events):
+        raise ValueError('gridiron_rpo_pass_evidence_mismatch')
+    return actual
+
+
 def _validate_result(call, result):
     if result.get('schema_version') != 'gridiron.autonomous-result.v1' or result.get('status') != 'complete':
         raise ValueError(_execution_failure_message('gridiron_play_incomplete', call, result, 'play'))
     if not result.get('diagnostics', {}).get('reconciliation', {}).get('ok'):
         raise ValueError('gridiron_reconciliation_failed')
     payload = result.get('result') or {}
-    if 'actual_family' in payload or 'backward_pass' in payload:
-        raise ValueError('gridiron_lab_ruling_not_admitted_to_game')
+    if 'backward_pass' in payload:
+        _validate_backward_pass_result(call, result)
+    executed_rpo_branch(call, result)
     if result['diagnostics'].get('outcome_inputs') != [] or result.get('seed') != str(call['seed']):
         raise ValueError('gridiron_outcome_or_seed_mismatch')
     expected = set(call['offense']['lineup'].values()) | set(call['defense']['lineup'].values())
@@ -504,6 +644,57 @@ def _validate_result(call, result):
             or result['call']['concept'] != call['offense']['call']['concept']):
         raise ValueError('gridiron_result_call_mismatch')
     return result
+
+
+def _validate_backward_pass_result(call, result):
+    """Validate the observed live backward-pass resolution before game mapping."""
+    payload = result.get('result') or {}
+    fact = payload.get('backward_pass')
+    events = result.get('events') or []
+    releases = [event for event in events if event.get('type') == 'pitch_release']
+    if not isinstance(fact, dict) or len(releases) != 1:
+        raise ValueError('gridiron_backward_pass_release_evidence_invalid')
+    release = releases[0]
+    direction = call['situation']['offense_direction']
+    if (release.get('from') != fact.get('passer_id') or not isinstance(release.get('release'), dict)
+            or not isinstance(release.get('aim'), dict)
+            or (release['aim'].get('x', 0) - release['release'].get('x', 0)) * direction >= 0):
+        raise ValueError('gridiron_backward_pass_direction_or_passer_invalid')
+    recovery, boundary = fact.get('recovery'), fact.get('boundary')
+    if (recovery is None) == (boundary is None):
+        raise ValueError('gridiron_backward_pass_must_resolve_once')
+    if recovery is not None:
+        if not isinstance(recovery, dict):
+            raise ValueError('gridiron_backward_pass_recovery_actor_invalid')
+        row = next((event for event in events if event.get('type') in
+                    ('pitch_acquisition', 'backward_pass_recovery')
+                    and (event.get('player_id') or event.get('recoverer_id')) == recovery['player_id']), None)
+        if row is None:
+            raise ValueError('gridiron_backward_pass_recovery_event_missing')
+        recovery_team = recovery.get('team')
+        if recovery_team not in ('O', 'D'):
+            raise ValueError('gridiron_backward_pass_recovery_team_invalid')
+        final_carrier = payload.get('carrier_id')
+        final_team = recovery_team
+        if final_carrier != recovery.get('player_id'):
+            # A later fumble may change the carrier and possession after the
+            # pitch itself was legally acquired. Validate that second event
+            # against the final carrier instead of conflating the two actors.
+            fumble = payload.get('fumble') or {}
+            if (fumble.get('fumbler_id') != recovery.get('player_id')
+                    or fumble.get('recoverer_id') != final_carrier
+                    or fumble.get('recovery_side') not in ('O', 'D')):
+                raise ValueError('gridiron_backward_pass_recovery_actor_invalid')
+            final_team = fumble['recovery_side']
+            if payload.get('turnover') is not (final_team != recovery_team):
+                raise ValueError('gridiron_backward_pass_followup_fumble_turnover_mismatch')
+        expected_team = call['offense']['team'] if final_team == 'O' else call['defense']['team']
+        if result['result'].get('possession_team') != expected_team:
+            raise ValueError('gridiron_backward_pass_possession_mismatch')
+    else:
+        rows = [event for event in events if event.get('type') == 'backward_pass_boundary_ruling']
+        if len(rows) != 1 or rows[0].get('reason') != boundary.get('reason'):
+            raise ValueError('gridiron_backward_pass_boundary_evidence_invalid')
 
 
 def _validate_special_teams_result(call, result):
@@ -628,11 +819,27 @@ def _execution_failure_message(prefix, call, result, operation):
 class GridironSession:
     """One persistent, sequential engine process for many independent plays."""
 
-    def __init__(self, engine_root, player_evaluation_mode=None, *, exact_legal_placement=False):
+    def __init__(self, engine_root, player_evaluation_mode=None, *, exact_legal_placement=False,
+                 unified=False, unified_engine_commit=None, ordinary_exact_placement=False,
+                 research_commits=()):
         if player_evaluation_mode not in (None, 'legacy_sequential', 'shared_snapshot'):
             raise ValueError('gridiron_player_evaluation_mode_unsupported')
         self.player_evaluation_mode = player_evaluation_mode
-        self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement)
+        self.unified = unified
+        if unified:
+            if not exact_legal_placement:
+                raise ValueError('gridiron_unified_requires_exact_placement')
+            if ordinary_exact_placement:
+                raise ValueError('gridiron_unified_forbids_ordinary_exact_placement')
+            if research_commits:
+                raise ValueError('gridiron_unified_forbids_research_commits')
+            self.commit = _check_unified_engine(engine_root, unified_engine_commit)
+        else:
+            if unified_engine_commit is not None:
+                raise ValueError('gridiron_unified_commit_without_unified')
+            self.commit = _check_engine(engine_root, exact_legal_placement=exact_legal_placement,
+                                        ordinary_exact_placement=ordinary_exact_placement,
+                                        research_commits=tuple(research_commits))
         self.proc = subprocess.Popen(['node', str(Path(engine_root) / 'engine/autonomous/slc-server.js')],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.next_id = 0
@@ -656,13 +863,14 @@ class GridironSession:
         return response
 
     def play(self, call):
-        # The playbook lab uses a research wire and may produce new live-ball
-        # terminal/attribution types. The pinned game reducer cannot consume it.
-        if call.get('research_playbook_version') is not None:
-            raise ValueError('gridiron_lab_call_not_admitted_to_game')
+        # Validate the football facts at the existing result boundary. A
+        # playbook marker is not itself evidence of an unsupported ruling.
+        # Engine revision checks and _validate_result still fail closed.
         if call.get('offense', {}).get('call', {}).get('family') == 'run' and 'assignments' not in call:
             direction = call['offense']['call']['direction']
-            call['assignments'] = self.request('example_run_assignments', direction=direction)['value']
+            coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(call.get('defense',{}).get('call',{}).get('coverage')) if self.unified else None
+            call['assignments'] = self.request('example_run_assignments', direction=direction,
+                **({'coverage':coverage} if coverage else {}))['value']
         elif call.get('offense', {}).get('call', {}).get('concept') == 'assigned' and 'assignments' not in call:
             coverage = call.get('defense', {}).get('call', {}).get('coverage')
             assignment_coverage = EXAMPLE_ASSIGNMENT_COVERAGE.get(coverage)
@@ -675,12 +883,17 @@ class GridironSession:
         mode = getattr(self, 'player_evaluation_mode', None)
         if mode is not None:
             call['player_evaluation_mode'] = mode
+        if self.unified and call.get('research_playbook_version') is None:
+            call['research_playbook_version'] = 'playbook-lab-v1'
         start = time.monotonic()
-        response = self.request('play', call=call)
+        unified = getattr(self, 'unified', False)
+        response = self.request('play', call=call, **({'executor': 'unified'} if unified else {}))
         result = _validate_result(call, response['value'])
+        configuration = _check_unified_configuration(result) if unified else None
         if mode is not None and result.get('diagnostics', {}).get('player_evaluation_mode') != mode:
             raise ValueError('gridiron_player_evaluation_mode_mismatch')
         return result, {'engine_commit': self.commit,
+                **({'engine_configuration': configuration} if configuration else {}),
                 'elapsed_wall_seconds': time.monotonic() - start, 'engine_ms': response['engine_ms']}
 
     def special_teams(self, call):

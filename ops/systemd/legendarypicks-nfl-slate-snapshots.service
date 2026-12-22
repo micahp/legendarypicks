@@ -1,0 +1,15 @@
+[Unit]
+Description=Build early NFL Oracle snapshots for the upcoming slate
+After=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks
+ExecStart=/root/envs/lp-py312/bin/python /root/legendarypicks/scripts/nfl_sequence/run_cutoff_snapshots.py --slate
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+Environment=OMP_NUM_THREADS=1
+Environment=OPENBLAS_NUM_THREADS=1
+TimeoutStartSec=1800

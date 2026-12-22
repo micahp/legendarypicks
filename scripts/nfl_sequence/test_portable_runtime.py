@@ -278,6 +278,38 @@ class PortableRuntime(unittest.TestCase):
         self.assertEqual(summary["hhi_max"], 0.3)
         self.assertIn("before-team-transition", summary["scope"])
 
+    def test_field_goal_kickers_follow_the_runtime_game(self):
+        class Table:
+            def kicker(self, season, week, team):
+                return {("CIN", 13): "cin-k", ("CLE", 13): "cle-k", ("KC", 13): "kc-k"}[(team, week)]
+
+        class Engine:
+            @staticmethod
+            def side_teams(snapshot):
+                schedule = snapshot["schedule"]
+                return {"A": schedule["home_team"], "B": schedule["away_team"]}
+
+        snapshot = {"schedule": {"season": 2026, "week": 13, "home_team": "KC", "away_team": "CIN"}}
+        sampler = SimpleNamespace(fg_kicker={"table": Table(), "kickers": {"A": "built-for-cle", "B": "built-for-cin"}})
+        simulate_portable_pack._bind_game_kickers(sampler, snapshot, Engine)
+        self.assertEqual(sampler.fg_kicker["kickers"], {"A": "kc-k", "B": "cin-k"})
+        simulate_portable_pack._bind_game_kickers(SimpleNamespace(), snapshot, Engine)
+
+    def test_field_goal_kicker_missing_for_runtime_team_fails(self):
+        class Table:
+            def kicker(self, season, week, team):
+                raise ValueError(f"kicker table has no active kicker for {team} in {season} week {week}")
+
+        class Engine:
+            @staticmethod
+            def side_teams(snapshot):
+                return {"A": "KC", "B": "CIN"}
+
+        sampler = SimpleNamespace(fg_kicker={"table": Table(), "kickers": {}})
+        with self.assertRaises(ValueError):
+            simulate_portable_pack._bind_game_kickers(
+                sampler, {"schedule": {"season": 2026, "week": 13}}, Engine)
+
 
 if __name__ == "__main__":
     unittest.main()

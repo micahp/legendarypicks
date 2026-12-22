@@ -1,0 +1,10 @@
+[Unit]
+Description=Start or stop league timers from the published season windows in league_activity
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lp-season-gate mlb legendarypicks-mlb-capture.timer
+ExecStart=/usr/local/bin/lp-season-gate nba legendarypicks-nba-model-lock.timer
+ExecStart=/usr/local/bin/lp-season-gate nhl legendarypicks-nhl-lock.timer
+ExecStart=/usr/local/bin/lp-season-gate nfl legendarypicks-nfl-lock.timer legendarypicks-nfl-lock-prod.timer
+ExecStart=/usr/local/bin/lp-season-gate ncaaf legendarypicks-fbs-data-refresh.timer

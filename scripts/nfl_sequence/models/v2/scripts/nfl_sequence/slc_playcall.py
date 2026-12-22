@@ -124,7 +124,7 @@ class PlayCallLayer:
         return cls(json.loads(Path(path).read_text()))
 
     def logit(self, down, togo, yl, score_diff, quarter, clock, team=None):
-        return self.logit_of_buckets(int(down) - 1, pm.distance_bucket(int(togo)), pm.field_bucket(int(yl)),
+        return self.logit_of_buckets(int(down) - 1, pm.distance_bucket(togo), pm.field_bucket(yl),
                                      pm.score_bucket(int(score_diff)),
                                      pm.clock_bucket(int(quarter), None if clock is None else int(clock)), team)
 
@@ -360,8 +360,11 @@ class PlayCallSampler:
             if yards is None:
                 rejected += 1
                 continue
-            yards = int(yards)
-            resulting_yardline = int(state['yl']) - yards
+            yards = float(yards)
+            yardline = state['yl']
+            credited = (e1._credit_field_boundary_yards(sample[0], yards, yardline)[0]
+                        if sample[0] == 'run' and yards > yardline else yards)
+            resulting_yardline = yardline - credited
             if ((max_gain is not None and yards > max_gain)
                     or (max_loss is not None and yards < -max_loss)
                     or resulting_yardline < 0 or resulting_yardline > 100):
@@ -438,14 +441,14 @@ class PlayCallSampler:
             fg_rule = kicker_field_goals.RULE
         field_goal = state.get('field_goal_feasibility')
         if (not isinstance(field_goal, dict)
-                or field_goal.get('snap_yardline_100') != int(state['yl']) or field_goal.get('rule') != fg_rule):
-            field_goal = fg_feasibility.evaluate(int(state['yl']), rule=fg_rule)
+                or field_goal.get('snap_yardline_100') != state['yl'] or field_goal.get('rule') != fg_rule):
+            field_goal = fg_feasibility.evaluate(state['yl'], rule=fg_rule)
         source_row_filter = state.get('_source_row_filter')
         entry = self._entry(cell, cache=not state.get('_source_cell_filtered', False))
         self._current_team_outcome_fallbacks = []
         self._current_transition_fallbacks = []
         # the kick decision's counts: the whole cell, or with the flag the cell's rows weighted by yard line near the snap
-        kick_base = entry['base'] if fg_rule is None else kicker_field_goals.kernel_counts(entry, int(state['yl']))
+        kick_base = entry['base'] if fg_rule is None else kicker_field_goals.kernel_counts(entry, state['yl'])
         total = sum(kick_base.values())
         fg_rejected_distance = False
         fg_long_range_exception = False
@@ -710,12 +713,16 @@ class PlayCallSampler:
             # ablation A: an incomplete pass becomes a sack at the cell's q, so the cell's sack rate reaches its observed rate
             key = (outcome_intent, 'sack')
         candidates = fallback_by_key[key] if fallback_by_key is not None else entry['by_key'][key]
+        if scramble and fallback_by_key is None and exact_outcome_rows is not None:
+            candidates = sorted((candidate for candidate in exact_outcome_rows if candidate[0] == key[1]),
+                                key=lambda sample: (sample[1]['game_id'], sample[1]['play_id']))
         candidate_source = candidates
         if self.transition_strength is not None:
             if backoff_transition_groups is not None:
                 candidate_transition_groups = backoff_transition_groups[key[1]]
             else:
-                candidate_transition_groups = self._entry_transition_groups(entry, key)
+                candidate_transition_groups = (self._group_transition_rows(candidates, key[1])
+                    if scramble and exact_outcome_rows is not None else self._entry_transition_groups(entry, key))
         if self.qb_decision_table is not None:
             if scramble and fallback_by_key is None:
                 candidates = [c for c in candidates if c[1].get('qb_scramble') == 1]
@@ -753,12 +760,12 @@ class PlayCallSampler:
             optional_conditions.append(('qb_target_role', lambda sample, expected=target_role:
                                         qb_decisions.row_target_role(self.qb_decision_table, sample[1]) == expected))
         exact_yardline_applicable = (self.exact_yardline and state.get('yl') is not None
-                                     and int(state['yl']) <= 20)
+                                     and state['yl'] <= 20)
         if exact_yardline_applicable:
-            exact_yardline = int(state['yl'])
+            exact_yardline = state['yl']
             optional_conditions.append(('exact_yardline', lambda sample, expected=exact_yardline:
                                         sample[1].get('yardline_100') is not None
-                                        and int(sample[1]['yardline_100']) == expected))
+                                        and sample[1]['yardline_100'] == expected))
 
         qb_target_role_conditioned = False
         qb_target_role_fallback = None
@@ -818,7 +825,7 @@ class PlayCallSampler:
                     qb_target_role_fallback = 'no_target_identity_match_in_event_cell'
             if exact_yardline_applicable:
                 exact = [c for c in candidates if c[1].get('yardline_100') is not None
-                         and int(c[1]['yardline_100']) == exact_yardline]
+                         and c[1]['yardline_100'] == exact_yardline]
                 if exact:
                     candidates = exact  # touchdown attribution comes from rows at the current spot
                     exact_yardline_conditioned = True
@@ -970,7 +977,7 @@ class PlayCallSampler:
                                      if use_player_outcomes else []),
             'player_outcome_support': self._player_support(pre_event) if use_player_outcomes else None,
             'state': {'quarter': int(state['quarter']), 'clock': int(state['clock']), 'down': int(state['down']),
-                      'togo': int(state['togo']), 'yardline_100': int(state['yl']),
+                      'togo': state['togo'], 'yardline_100': state['yl'],
                       'score_diff': int(state['score_diff']), 'offense': offense, 'defense': defense, 'team': team},
             'component': ARTIFACT_ID, 'artifact_sha256': self.layer.artifact['sha256'],
             'score_clock_playcalling_applied': self.score_clock_playcalling_enabled,
@@ -1050,7 +1057,7 @@ class PlayCallSampler:
                 fg_rejected_distance=fg_rejected_distance,
                 fg_long_range_exception=bool(fg_long_range_exception and event == 'field_goal_attempt'),
                 fg_rejection_reason=('beyond_observed_maximum' if fg_rejected_distance and
-                                     min(99, int(state['yl']) + 7) + 10 > float(
+                                     min(99, state['yl'] + 7) + 10 > float(
                                          self.field_goal_distance_model['max_observed_attempt_yards'])
                                      else 'beyond_ordinary_cutoff' if fg_rejected_distance else None),
                 fg_fallback_level=None,
@@ -1072,10 +1079,10 @@ class PlayCallSampler:
             return kick_events, False, False
         if self.fg_kicker is not None:  # research flag: the record ceiling only; the yard-line kernel sets the share
             import kicker_field_goals
-            allowed = fg_feasibility.evaluate(int(state['yl']), rule=kicker_field_goals.RULE)['eligible']
+            allowed = fg_feasibility.evaluate(state['yl'], rule=kicker_field_goals.RULE)['eligible']
             eligible = {event for event in kick_events if event != 'field_goal_attempt' or allowed}
             return eligible, not allowed, False
-        distance = min(99, int(state['yl']) + 7) + 10
+        distance = min(99, state['yl'] + 7) + 10
         model = getattr(self, 'field_goal_distance_model', None)
         maximum = float(model['max_observed_attempt_yards']) if model else 0.0
         ordinary = float(self.fg_ordinary_cutoff)

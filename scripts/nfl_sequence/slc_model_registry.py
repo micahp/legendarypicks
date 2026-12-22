@@ -310,6 +310,9 @@ for _family in ("v1", "v2", "v2_frozen"):
     MODELS.update(_setup["models"])
 
 
+# Explicit repair replay, separate from the immutable current benchmark cohort.
+SOURCE_EXECUTION_MODELS = CURRENT_MODELS + ("v1.7-goal-line-repaired",)
+
 ALIASES = {name: name for name in MODELS}
 ALIASES.update({"v1.7-penalties-on": "v1.7", "pbv1-label-only": "pbv1"})
 

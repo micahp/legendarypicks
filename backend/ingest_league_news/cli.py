@@ -107,7 +107,7 @@ def main():
     leagues = [l.strip() for l in args.leagues.split(",") if l.strip() in ESPN_NEWS]
 
     print("League news ingest — request budget per host (espn-request-budget doctrine):")
-    print("  site.api.espn.com: %d  (host_budget=20, disk cache -> re-runs cost 0)" % len(leagues))
+    print("  site.web.api.espn.com: %d  (host_budget=20, disk cache -> re-runs cost 0)" % len(leagues))
     if not args.no_rss:
         print("  deadspin.com: 1 | awfulannouncing.com: 1 | fansided.com: 1 | sbnation.com: 1")
     print("  api.bsky.app: %d (%d seeded + %d open)"

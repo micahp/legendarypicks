@@ -134,7 +134,7 @@ def _red_zone_diagnostics(record):
                                          'red_zone_scoring_drives': 0})
         in_zone = [play for play in drive.get('plays', [])
                    if play.get('state_before', {}).get('yardline_100') is not None
-                   and int(play['state_before']['yardline_100']) <= 20]
+                   and play['state_before']['yardline_100'] <= 20]
         if not in_zone:
             continue
         item['red_zone_trips'] += 1
@@ -312,7 +312,7 @@ def _quarter_by_quarter(record, snapshot):
         first_spot = first_state.get('yardline_100')
         end_spot = last_state.get('yardline_100')
         try:
-            net_yards = sum(int((play.get('outcome') or {}).get('yards_gained') or 0) for play in plays)
+            net_yards = sum(((play.get('outcome') or {}).get('yards_gained') or 0) for play in plays)
         except (TypeError, ValueError):
             net_yards = 0
             complete = False
@@ -384,7 +384,7 @@ def _quarter_by_quarter(record, snapshot):
             for output_name, source_name in TEAM_FIELDS.items():
                 if output_name in ('points', 'drives', 'drive_window_seconds'):
                     continue
-                line[output_name] = line.get(output_name, 0) + int(calculated_side.get(source_name, 0) or 0)
+                line[output_name] = line.get(output_name, 0) + (calculated_side.get(source_name, 0) or 0)
             seconds = [_play_period_seconds(play, label) for play in period_plays]
             if any(value is None for value in seconds):
                 complete = False
@@ -396,7 +396,7 @@ def _quarter_by_quarter(record, snapshot):
                 line['recorded_play_clock_seconds'] = line.get('recorded_play_clock_seconds', 0) + sum(seconds)
             drive_summary[offense_team][label]['plays'] += len(period_plays)
             drive_summary[offense_team][label]['net_yards'] += sum(
-                int((play.get('outcome') or {}).get('yards_gained') or 0) for play in period_plays)
+                ((play.get('outcome') or {}).get('yards_gained') or 0) for play in period_plays)
             drive_summary[offense_team][label]['turnovers'] += sum(
                 bool((play.get('outcome') or {}).get('turnover')) for play in period_plays)
 
@@ -418,7 +418,7 @@ def _quarter_by_quarter(record, snapshot):
                 })
                 for category, fields in PLAYER_FIELDS.items():
                     for field in fields:
-                        entry[category][field] += int((player.get(category) or {}).get(field, 0) or 0)
+                        entry[category][field] += ((player.get(category) or {}).get(field, 0) or 0)
 
     for team in team_by_side.values():
         for period in PERIODS:
@@ -525,7 +525,8 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
     red_zone = _red_zone_diagnostics(record or {})
     for side, (home_away, team_code) in side_metadata.items():
         source = team_stats.get(side, {})
-        values = {field: _int_or_zero(source.get(key)) for field, key in TEAM_FIELDS.items()}
+        values = {field: ((source.get(key) or 0) if field in ('rushing_yards', 'passing_yards', 'sack_yards')
+                          else _int_or_zero(source.get(key))) for field, key in TEAM_FIELDS.items()}
         values.update({field: source.get(field) for field in TEAM_RATE_FIELDS})
         game_stats.derive_team_rates(values)
         if 'player_yardage_fallbacks' not in stats:
@@ -566,7 +567,7 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
         if strict_roster and meta is None:
             raise ValueError(f'seed {seed}: SLC participant {key} is not present on the frozen roster')
         has_opportunity = any(
-            int((player.get(category) or {}).get(field, 0) or 0) > 0
+            ((player.get(category) or {}).get(field, 0) or 0) > 0
             for category, fields in PLAYER_FIELDS.items() for field in fields
             if field not in ('yds', 'sack_yds')
         )
@@ -596,7 +597,8 @@ def build_boxscore(seed, outcome, record, snapshot, profile_manifest, archive_va
         }
         for category, fields in PLAYER_FIELDS.items():
             source_cat = player.get(category) or {}
-            line[category] = {field: _int_or_zero(source_cat.get(field)) for field in fields}
+            line[category] = {field: ((source_cat.get(field) or 0) if field in ('yds', 'sack_yds')
+                                      else _int_or_zero(source_cat.get(field))) for field in fields}
         actual[key] = line
 
     if strict_roster:

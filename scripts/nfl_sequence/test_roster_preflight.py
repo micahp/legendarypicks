@@ -101,8 +101,12 @@ class OutQuarterback(unittest.TestCase):
                  patch.object(oracle, 'scoreboard_kickoff', return_value=(datetime(2026, 11, 22, 18, tzinfo=timezone.utc), 'source')), \
                  patch.object(pregame_snapshot, 'build', return_value=snap), \
                  patch('roster_event_sources.attach_observed_elevations') as attach_elevations, \
-                 patch('prop_identity.resolve_market_qbs', return_value={'quotes': [
-                     {'team': 'ARI', 'gsis_id': JOHNSON}, {'team': 'KC', 'gsis_id': '00-0033873'}]}), \
+                 patch('prop_identity.resolve_market_qbs', return_value={
+                     'game_id': '2026_11_ARI_KC', 'as_of': CUTOFF,
+                     'expected_espn_event_id': '123', 'matched_espn_event_id': '123',
+                     'method': 'espn_event_id', 'prop_game_id': 32927,
+                     'quotes': [{'team': 'ARI', 'gsis_id': JOHNSON, 'captured_at': CUTOFF},
+                                {'team': 'KC', 'gsis_id': '00-0033873', 'captured_at': CUTOFF}]}), \
                  patch.object(pd, 'read_parquet', return_value=pd.DataFrame(weekly)):
                 result_snapshot = oracle.build_snapshot('unused', '2026_11_ARI_KC', CUTOFF, fetch=object(),
                     weekly_roster=roster_path, weekly_roster_available_at=CUTOFF,
@@ -161,10 +165,15 @@ class OutQuarterback(unittest.TestCase):
         self.assertEqual((beck['depth_rank'], beck['exclusion_reason']), (1, 'injury_out'))  # original rank kept
 
     def test_a_missing_prop_line_is_a_warning_and_does_not_block(self):
-        # only Beck is priced: the resolved starter has no current line. That is a warning, not a block.
-        rows, _ = rp.check(snapshot({BECK: 'Out'}), {'ARI': {BECK}, 'KC': {'00-0033873'}})
+        # No current line for ARI is uncertainty; a current line on another team is irrelevant.
+        rows, _ = rp.check(snapshot({BECK: 'Out'}), {'ARI': set(), 'KC': {'00-0033873'}})
         self.assertEqual(result(rows, 'ARI resolved QB1 has a passing-yards prop')[1], 'WARN')
         self.assertFalse([r for r in rp.failed(rows) if 'passing-yards prop' in r[0]])
+
+    def test_a_different_qb_is_the_only_priced_qb_and_blocks(self):
+        rows, _ = rp.check(snapshot({}), {'ARI': {JOHNSON}, 'KC': {'00-0033873'}})
+        self.assertEqual(result(rows, 'ARI resolved QB1 has a passing-yards prop')[1], 'FAIL')
+        self.assertTrue([r for r in rp.failed(rows) if 'passing-yards prop' in r[0]])
 
     def test_no_eligible_qb_blocks(self):
         snap = snapshot({BECK: 'Out', JOHNSON: 'Out', AGUILAR: 'Out', MINSHEW: 'Out'})
@@ -218,14 +227,14 @@ class ObsoleteStatus(unittest.TestCase):
 
 
 class ObsoleteFlagIntegration(unittest.TestCase):
-    def test_oracle_to_sealed_resolution_and_exclusions(self):
+    def test_legacy_obsolete_metadata_remains_hash_compatible(self):
         snap = snapshot({AGUILAR: 'Out'})
-        last = {'ARI': datetime(2026, 11, 15, 21, 5, tzinfo=timezone.utc)}
-        _, old = oracle.split_obsolete({BECK: ('OUT', '2026-11-15T19:51:13+00:00', 'ARZ')}, last)
-        self.assertEqual(old[0]['extra_flags'], ['previous_game_out_no_current_report'])
+        old = {'gsis_id': BECK, 'team': 'ARI', 'rotowire_status': 'OUT', 'report_status': 'Out',
+               'published_utc': '2026-11-15T19:51:13+00:00', 'previous_kickoff_utc': '2026-11-15T21:05:00+00:00',
+               'extra_flags': ['previous_game_out_no_current_report']}
         report = snap['rosters']['away']['injury_report']
         before = rp.resolve(snap)
-        report['obsolete'] = [dict(old[0], extra_flags=old[0]['extra_flags'])]
+        report['obsolete'] = [old]
         resolved = rp.resolve(snap)
         beck = next(p for p in resolved['away']['players'] if p['gsis_id'] == BECK)
         self.assertTrue(beck['official_eligible'])

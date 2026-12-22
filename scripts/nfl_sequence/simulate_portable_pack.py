@@ -35,11 +35,72 @@ from batch_launch_gate import accepted_full_game_row
 from slc_pregame_context import current_streaks_for_snapshot
 
 
+def replay_admission_errors(snapshot):
+    """Why a post-kickoff finalized snapshot may not drive a labeled replay; empty means admissible.
+
+    Kept in this file because a pack runs its own bundled engine files, which predate pregame_snapshot's copy.
+    test_replay_snapshot_admission checks that the two copies agree.
+    """
+    evaluation = snapshot.get("evaluation") or {}
+    errors = []
+    if evaluation.get("class") != "post_kickoff_finalized":
+        errors.append("class is %r, not post_kickoff_finalized" % (evaluation.get("class"),))
+    if evaluation.get("verified") is not False:
+        errors.append("a finalized snapshot must carry verified=false")
+    if evaluation.get("unverified_inputs") != []:
+        errors.append("unverified_inputs is not an empty list")
+    evidence = evaluation.get("official_current_evidence") or {}
+    if evidence.get("unaccepted_identities") != 0:
+        errors.append("unaccepted_identities is not 0")
+    captures = evidence.get("captures") or {}
+    if not (captures.get("home") and captures.get("away")):
+        errors.append("official current-roster captures missing for a side")
+    return errors
+
+
+_PAST_KICKOFF_REFUSAL = "cutoff is not before scheduled kickoff"
+
+
+def _runner_snapshot_loader():
+    """This checkout's pregame_snapshot, which knows the post_kickoff_finalized class (the pack's copy may not)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("runner_pregame_snapshot",
+                                                  str(Path(__file__).resolve().parent / "pregame_snapshot.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_snapshot_for_run(bundled_loader, path, runner_loader=_runner_snapshot_loader):
+    """Load with the pack's loader; fall back to the runner's only for a clean post-kickoff finalized snapshot.
+
+    The pack's bundled loader predates the finalized class and refuses any snapshot cut off at or after kickoff.
+    Only that one refusal, and only for a snapshot that replay_admission_errors accepts, is retried. Every other
+    error, and every other class, propagates unchanged.
+    """
+    try:
+        return bundled_loader.load_frozen_snapshot(path)
+    except ValueError as exc:
+        if _PAST_KICKOFF_REFUSAL not in str(exc):
+            raise
+        try:
+            payload = json.loads(Path(path).read_text())
+        except (OSError, json.JSONDecodeError):
+            raise exc
+        candidate = payload.get("pregame_snapshot", payload) if isinstance(payload, dict) else None
+        if not isinstance(candidate, dict) or replay_admission_errors(candidate):
+            raise exc
+        return runner_loader().load_frozen_snapshot(path)
+
+
 def require_verified_snapshot(snapshot, allow_invalid_research=False):
     """Forecast evidence and legal game completion are independent gates."""
     verified = (snapshot.get("evaluation") or {}).get("verified") is True
     if not verified and not allow_invalid_research:
-        raise ModelPackError("RUNTIME_SNAPSHOT_UNVERIFIED: rebuild from cutoff evidence or explicitly use --allow-invalid-research")
+        # A clean post-kickoff finalized snapshot is a labeled replay input. It stays unverified, so the
+        # output is not forecast eligible, and the full-game acceptance gate still applies to every seed.
+        if replay_admission_errors(snapshot):
+            raise ModelPackError("RUNTIME_SNAPSHOT_UNVERIFIED: rebuild from cutoff evidence or explicitly use --allow-invalid-research")
     return verified
 
 
@@ -83,11 +144,107 @@ def _pre_transition_weight_concentration(decisions):
     }
 
 
-def _forbid_source_table_reads():
-    """Block DB connections AND external model fixture/table file opens."""
+GAME_INPUTS = {
+    "season_data": "current-season SQLite export (export_season_data.py) for the season blend",
+    "season_score_file": "nflverse play-by-play release covering every game available at the cutoff",
+    "participation_snap_counts": "this season's snap counts before the game week (V2 snap update)",
+    "playcall_fg_kicker": "this game's kicker table (kicker_snapshot_input.py)",
+}
+
+
+def _apply_game_overlays(reference, snapshot, overlays, inputs, stage, applied):
+    """Bind a game-independent pack to one game, in the source loader's order.
+
+    The source loader computes these per target game; the pack stores the
+    model before them, so each is repeated here with the model's own code and
+    this game's pinned inputs. Stage "tables" runs before the kickers and
+    streaks are bound; stage "season" runs after them, as the loader's last step.
+    """
+    sampler = reference.contextual_sampler
+    schedule = snapshot["schedule"]
+    season, week = int(schedule["season"]), int(schedule["week"])
+    if stage == "tables" and "participation_snap_update" in overlays:
+        if "participation_snap_counts" not in inputs:
+            raise ModelPackError("GAME_INPUT_REQUIRED: participation_snap_counts")
+        snap_update = importlib.import_module("snap_update")
+        team_codes = importlib.import_module("nfl_team_codes")
+        path = inputs["participation_snap_counts"]
+        snaps = snap_update.SnapCounts.load(str(path), hashlib.sha256(path.read_bytes()).hexdigest())
+        if snaps.season != season:
+            raise ModelPackError(f"SNAP_COUNTS_SEASON_MISMATCH: {snaps.season} for a {season} game")
+        rosters = {roster["team"]: roster["players"] for roster in snapshot["rosters"].values()}
+        earlier = team_codes.TeamKeyed((team, True) for (team, w) in snaps.team_snaps if w < week)
+        missing = sorted(team for team in rosters if earlier and team not in earlier)
+        if missing:
+            raise ModelPackError(f"SNAP_COUNTS_MISSING_TEAMS: {missing} before week {week}")
+        update = overlays["participation_snap_update"]
+        sampler.participation_snap_update = snap_update.apply(
+            sampler.participation_field, snaps, week, rosters,
+            player_n0=update["player_n0"], group_n0=update["group_n0"])
+        applied["participation_snap_update"] = sampler.participation_snap_update["snap_counts_sha256"]
+    if stage == "tables" and getattr(sampler, "fg_kicker", None) is not None and overlays:
+        if "playcall_fg_kicker" not in inputs:
+            raise ModelPackError("GAME_INPUT_REQUIRED: playcall_fg_kicker")
+        kicker_field_goals = importlib.import_module("kicker_field_goals")
+        path = inputs["playcall_fg_kicker"]
+        table = kicker_field_goals.KickerTable.load(str(path), hashlib.sha256(path.read_bytes()).hexdigest())
+        if max(table.fit_seasons) >= season:
+            raise ModelPackError("KICKER_TABLE_NOT_PRIOR_SEASONS")
+        sampler.fg_kicker["table"] = table
+        applied["playcall_fg_kicker"] = str(path)
+    if stage == "season" and "season_adaptation" in overlays:
+        for name in ("season_data", "season_score_file"):
+            if name not in inputs:
+                raise ModelPackError("GAME_INPUT_REQUIRED: " + name)
+        import datetime as _datetime
+        layers = importlib.import_module("season_layers")
+        db = str(inputs["season_data"])
+        kickoff = _datetime.datetime.strptime(schedule["scheduled_kickoff_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=_datetime.timezone.utc)
+        spec = overlays["season_adaptation"]
+        evidence = layers.Evidence.for_target(db, season, schedule["game_id"], kickoff,
+                                              *spec["evidence"]["args"], **spec["evidence"]["kwargs"])
+        score = inputs["season_score_file"]
+        applied["season_score_check"] = layers.check_score_source(
+            db, evidence, str(score), hashlib.sha256(score.read_bytes()).hexdigest())
+        layers.apply(reference, db, evidence, *spec["apply"]["args"], **spec["apply"]["kwargs"])
+        applied["season_adaptation"] = evidence.manifest()
+
+
+def _pinned_game_input(path, expected_sha256):
+    """Resolve one game input and check its hash before the guard admits it."""
+    resolved = Path(path).resolve(strict=True)
+    digest = hashlib.sha256()
+    with resolved.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    if digest.hexdigest() != expected_sha256:
+        raise ModelPackError("GAME_INPUT_HASH_MISMATCH: " + str(resolved))
+    return resolved
+
+
+def _forbid_source_table_reads(allowed=()):
+    """Block DB connections AND external model fixture/table file opens.
+
+    `allowed` holds the hash-pinned game inputs (current-season export, score
+    file, snap counts, kicker table); only those exact files may be read.
+    """
+    allowed = {str(Path(path).resolve()) for path in allowed}
+    original_connect = sqlite3.connect
+
     def refused(*_args, **_kwargs):
         raise RuntimeError("PORTABLE_RUNTIME_SOURCE_TABLE_ACCESS")
-    sqlite3.connect = refused
+
+    def connect(database, *args, **kwargs):
+        name = os.fsdecode(database) if isinstance(database, (str, bytes, Path)) else ""
+        if kwargs.get("uri") and name.startswith("file:"):
+            path, _, query = name[5:].partition("?")
+            if str(Path(path).resolve()) in allowed and query == "mode=ro":
+                return original_connect(database, *args, **kwargs)
+        elif name and str(Path(name).resolve()) in allowed:
+            return original_connect("file:" + str(Path(name).resolve()) + "?mode=ro", *args, uri=True, **kwargs)
+        refused()
+    sqlite3.connect = connect
     socket.create_connection = refused
     socket.socket.connect = refused
 
@@ -97,6 +254,8 @@ def _forbid_source_table_reads():
 
     def forbidden_path(file):
         if not isinstance(file, (str, bytes, Path)):
+            return False
+        if str(Path(os.fsdecode(file)).resolve()) in allowed:
             return False
         name = os.fsdecode(file).replace("\\", "/").lower()
         suffix = Path(name).suffix
@@ -121,8 +280,20 @@ def _forbid_source_table_reads():
     os.open = checked_os_open
 
 
+def _blocked_context(attempt, last_plays=6):
+    """What a block saved: the drive, the game state at the stop, the error stack and the last plays.
+    Plays keep only plain values, so the result is safe to write as JSON."""
+    plain = (str, int, float, bool, type(None))
+    plays = [{k: v for k, v in play.items() if isinstance(v, plain)}
+             for play in (attempt.get("plays_before_block") or [])[-last_plays:] if isinstance(play, dict)]
+    return {"drive_index": attempt.get("drive_index"), "offense_team": attempt.get("offense_team"),
+            "quarter_start": attempt.get("quarter_start"), "clock_start": attempt.get("clock_start"),
+            "plays_before_block_count": len(attempt.get("plays_before_block") or []),
+            "halt_context": attempt.get("halt_context") or {}, "last_plays": plays}
+
+
 def _run_seed(seed, reference, snapshot, gs, slc_engine=None, rng_plan=None, decisions_out=None,
-              diagnostics_out=None):
+              diagnostics_out=None, playcall_out=None):
     if slc_engine is not None and slc_engine.is_slc(reference):
         play = slc_engine.play
         kwargs = {"paired_randomness": rng_plan.paired, "rng_plan": rng_plan}
@@ -133,6 +304,8 @@ def _run_seed(seed, reference, snapshot, gs, slc_engine=None, rng_plan=None, dec
         record, decisions = play(seed, reference, copy.deepcopy(snapshot), **kwargs)
         if decisions_out is not None:
             decisions_out.extend(decisions)
+        if playcall_out is not None:  # the source batch's outcome['playcall'], before any diagnostic normalization
+            playcall_out["summary"] = slc_engine.summary(decisions, record)
         if diagnostics_out is not None:
             _normalize_conditioning_candidate_counts(decisions)
             summary = slc_engine.summary(decisions, record)
@@ -250,10 +423,12 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
     record_error = None
     seed_decisions = []
     seed_diagnostics = {}
+    playcall = {} if getattr(args, "boxscore_profile", None) is not None else None
     try:
         record = _run_seed(seed, reference, snapshot, gs, slc_engine, rng_plan,
                            seed_decisions if getattr(args, "decisions_out", None) else None,
-                           seed_diagnostics if (args.experimental_profile or getattr(getattr(reference, "contextual_sampler", None), "row_conditioning_method", "legacy") != "legacy") else None)
+                           seed_diagnostics if (args.experimental_profile or getattr(getattr(reference, "contextual_sampler", None), "row_conditioning_method", "legacy") != "legacy") else None,
+                           playcall)
         status = record.get("status", "unknown")
         blocker = record.get("blocker")
         valid = record.get("valid_full_game") is True and record.get("complete_game") is True
@@ -293,10 +468,20 @@ def _seed_result(seed, args, reference, snapshot, gs, slc_engine, rng_plan):
             row["research_only_penalty_model"] = penalty_research
         if seed_diagnostics:
             row["execution_diagnostics"] = seed_diagnostics
+        if record.get("blocked_attempt"):
+            row["blocked_context"] = _blocked_context(record["blocked_attempt"])
         configured_method = (get_model(args.model).get("experimental_flags", {}).get("row_conditioning_method")
                              if getattr(args, "model", None) else None)
         if valid and configured_method and not ((seed_diagnostics.get("row_conditioning") or {}).get("method_counts") or {}).get(configured_method):
             raise ModelPackError("RUN_ROW_CONDITIONING_NOT_EXERCISED")
+        if valid and playcall is not None:
+            # The model's own schema-6 box score, built as the source batch builds it for --export-boxscores.
+            outcome = dict(row, playcall=playcall.get("summary"))
+            box = importlib.import_module("slc_outputs").build_boxscore(
+                seed, outcome, record, snapshot, args.boxscore_profile, None)
+            if box["reconciliation"]["status"] != "passed":
+                raise ModelPackError(f"STAT_ACCOUNTING: seed={seed}: {box['reconciliation']}")
+            row["boxscore"] = box
         if args.with_player_lines:
             stats = record.get("stats") or {}
             detail = {"seed": seed, "players": stats.get("player", []),
@@ -379,6 +564,21 @@ def _open_jsonl(stack, destination):
     return stack.enter_context(path.open("x"))
 
 
+def _bind_game_kickers(sampler, snapshot, slc_engine):
+    """Resolve this game's field-goal kickers from the pack's league kicker table.
+
+    The table holds every team's active kicker for the week, so the kicker map follows the game being run,
+    not the game the pack was built from. A team missing from the table raises here, before any seed runs.
+    """
+    fg = getattr(sampler, "fg_kicker", None)
+    if fg is None:
+        return
+    schedule = snapshot["schedule"]
+    season, week = int(schedule["season"]), int(schedule["week"])
+    fg["kickers"] = {label: fg["table"].kicker(season, week, team)
+                     for label, team in slc_engine.side_teams(snapshot).items()}
+
+
 def _run(args, engine_dir):
     model = get_model(args.model)
     if not model.get("runtime_supported", False):
@@ -392,6 +592,13 @@ def _run(args, engine_dir):
     if manifest["model_id"] != args.model:
         raise ModelPackError("MODEL_ID_MISMATCH")
     flags = model.get("experimental_flags", {})
+    # A game-independent pack records its per-game overlays (possibly none) instead of a build game's blend.
+    game_independent = "game_overlays" in config
+    overlays = config.get("game_overlays") or {}
+    if overlays and not game_independent:
+        raise ModelPackError("GAME_OVERLAYS_WITHOUT_GAME_INDEPENDENT_PACK")
+    if args.game_inputs and not game_independent:
+        raise ModelPackError("GAME_INPUTS_NEED_GAME_INDEPENDENT_PACK: legacy packs carry their build game's inputs")
     score_evidence = config.get("score_source_evidence") or {}
     score_scope = score_evidence.get("score_source_scope")
     if score_scope != manifest.get("score_source_scope"):
@@ -399,11 +606,15 @@ def _run(args, engine_dir):
     if score_evidence.get("additional_revised_inputs", []) != manifest.get("additional_revised_inputs", []):
         raise ModelPackError("PACKED_INPUT_REVISION_SCOPE_MISMATCH")
     revised_scores = score_scope == "retrospective_score_revision" or bool(manifest.get("additional_revised_inputs"))
+    if game_independent:
+        # The build game's score evidence does not apply. This game's score file has no release
+        # evidence here, and unknown release evidence is not a prospective forecast.
+        revised_scores = "season_adaptation" in overlays
     research_penalties = flags.get("research_only_penalties") is True
     if research_penalties and (manifest.get("experimental_flags") or {}).get("research_only_penalties") is not True:
         raise ModelPackError("PACKED_RESEARCH_PENALTY_SCOPE_MISMATCH")
     if flags.get("matchup_bound"):
-        if manifest.get("game_id") != args.game:
+        if manifest.get("game_id") != args.game and not game_independent:
             raise ModelPackError("MATCHUP_BOUND_PACK_GAME_MISMATCH: build a pack for this matchup")
         if args.experimental_profile:
             raise ModelPackError("MATCHUP_BOUND_PACK_ALREADY_CONFIGURED")
@@ -440,10 +651,11 @@ def _run(args, engine_dir):
         raise ModelPackError("RUNTIME_SNAPSHOT_UNREADABLE: " + str(exc)) from exc
     runtime_model_inputs = (snapshot_payload.get("runtime_model_inputs")
                             if isinstance(snapshot_payload, dict) else None)
-    runtime_snapshot = snapshot_loader.load_frozen_snapshot(args.snapshot)
-    if flags.get("matchup_bound") and runtime_snapshot.get("snapshot_sha256") != config.get("build_source_snapshot_sha256"):
+    runtime_snapshot = load_snapshot_for_run(snapshot_loader, args.snapshot)
+    if (flags.get("matchup_bound") and not game_independent
+            and runtime_snapshot.get("snapshot_sha256") != config.get("build_source_snapshot_sha256")):
         raise ModelPackError("MATCHUP_BOUND_PACK_SNAPSHOT_MISMATCH")
-    if revised_scores and (score_evidence.get("snapshot_sha256") != runtime_snapshot.get("snapshot_sha256")
+    if revised_scores and not game_independent and (score_evidence.get("snapshot_sha256") != runtime_snapshot.get("snapshot_sha256")
                            or score_evidence.get("game_id") != args.game):
         raise ModelPackError("RECONSTRUCTION_SCORE_SOURCE_SNAPSHOT_MISMATCH")
     # RNG v2's pregame identity is captured before the reference attaches or
@@ -461,6 +673,7 @@ def _run(args, engine_dir):
         raise ModelPackError("RUNTIME_SNAPSHOT_TRAINING_SEASON_MISMATCH")
     if int(runtime_schedule["week"]) < int(eligible_before[1]):
         raise ModelPackError("RUNTIME_SNAPSHOT_BEFORE_TRAINING_CUTOFF")
+    packed_model_reference = (snapshot or {}).get("model_reference") or {}
     snapshot = runtime_snapshot
     # The model implementation is imported only from the extracted package tree.
     gs = importlib.import_module("game_state")
@@ -470,8 +683,13 @@ def _run(args, engine_dir):
         if e.name != "slc_engine":
             raise
         slc_engine = None
+    applied_overlays = {}
     if slc_engine is not None and slc_engine.is_slc(reference):
         reference.contextual_sampler.side_teams = slc_engine.side_teams(snapshot)
+        _apply_game_overlays(reference, snapshot, overlays, args.game_inputs, "tables", applied_overlays)
+        _bind_game_kickers(reference.contextual_sampler, snapshot, slc_engine)
+    elif overlays:
+        raise ModelPackError("GAME_OVERLAYS_NEED_SLC_REFERENCE")
     if "current_streak_context" in manifest.get("enabled_layers", []):
         sampler = getattr(reference, "contextual_sampler", None)
         if sampler is None or not hasattr(sampler, "current_streak"):
@@ -480,17 +698,28 @@ def _run(args, engine_dir):
         team_codes = importlib.import_module("nfl_team_codes")
         sampler.current_streak = current_streaks_for_snapshot(
             snapshot, team_codes, streak_splits, runtime_model_inputs)
+        if hasattr(sampler, "current_streak_as_published"):
+            # Engines with this attribute (slc_engine.current_streaks) look streaks up through TeamKeyed and describe()
+            # the table as published; that description keys the v2 random streams, so it must be this game's table.
+            sampler.current_streak_as_published = dict(sampler.current_streak)
+            sampler.current_streak = team_codes.TeamKeyed(sampler.current_streak_as_published.items())
         streak_context = snapshot["model_reference"]["current_streak_context"]
         optional_hashes = getattr(sampler, "optional_input_sha256", None)
         if not isinstance(optional_hashes, dict) or not streak_context.get("source_sha256"):
             raise ModelPackError("PACKED_CURRENT_STREAK_PROVENANCE_MISSING")
         optional_hashes["current_streak_file"] = streak_context["source_sha256"]
+    # The source loader blends the season after every table and the streaks are bound.
+    _apply_game_overlays(reference, snapshot, overlays, args.game_inputs, "season", applied_overlays)
     if slc_engine is not None and slc_engine.is_slc(reference):
-        # The legacy loader builds this manifest after binding the matchup to
-        # the play-call sampler. A pack carries the build game's manifest, so
-        # refresh its matchup-specific metadata before resealing the snapshot.
+        # The source loader records this manifest once, in e2_reference.load right after it binds the matchup,
+        # before the SLC layers attach; the fingerprint then hashes that early manifest. Of it, only the matchup
+        # differs between games (side_teams), so keep the packed manifest and rebind that field. A full describe()
+        # here would add the later layers' blocks, change the fingerprint and, through the reseal, the v1 seeds.
         describe_sampler = getattr(reference.contextual_sampler, "describe", None)
-        if callable(describe_sampler):
+        packed_manifest = getattr(reference, "contextual_pool_manifest", None)
+        if isinstance(packed_manifest, dict) and "side_teams" in packed_manifest and callable(describe_sampler):
+            reference.contextual_pool_manifest = dict(packed_manifest, side_teams=describe_sampler()["side_teams"])
+        elif callable(describe_sampler):
             reference.contextual_pool_manifest = describe_sampler()
     # Legacy loading fingerprints the fully resolved reference after attaching
     # matchup context, then binds that fingerprint into the frozen snapshot.
@@ -501,6 +730,10 @@ def _run(args, engine_dir):
         reference.model_inputs = _fingerprint_frozen_reference(reference, reference_loader)
         snapshot["model_reference"]["observed_reference"] = reference.model_inputs
         snapshot["model_reference"]["pool_scope"] = reference.pool_scope
+        if "geometry_filter" in packed_model_reference:
+            # Some engines (v1.6) record their turnover geometry policy here before the reseal. It is the
+            # engine's constant, so the build snapshot's value holds for every game, and the seal depends on it.
+            snapshot["model_reference"]["geometry_filter"] = packed_model_reference["geometry_filter"]
         snapshot_loader.reseal(snapshot)
     try:
         rng_protocol = importlib.import_module("rng_protocol")
@@ -607,7 +840,26 @@ def _run(args, engine_dir):
                                   separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         experimental_configuration["config_sha256"] = hashlib.sha256(config_bytes).hexdigest()
     playcall_description = slc_engine.describe(reference) if slc_engine is not None else None
-    rng_plan = rng_protocol.plan(scheme, pregame_state_sha256, reference,
+    runtime_profile = config.get("model_profile")
+    resolution = config.get("profile_resolution")
+    if resolution:
+        # As the source batch does after loading: this game's profile manifest, from the model's own builder.
+        runtime_profile = importlib.import_module("slc_config").build_manifest(
+            resolution["resolved"], playcall_description, snapshot,
+            {"mode": "prospective_snapshot", "snapshot_sha256": snapshot["snapshot_sha256"],
+             "recorded_cutoff_utc": snapshot["as_of"], "snapshot_evaluation": snapshot.get("evaluation"),
+             "archive_validation": None})
+        runtime_profile.update(resolution["extra"])
+    args.boxscore_profile = None
+    if getattr(args, "export_boxscores", False):
+        if slc_engine is None or not slc_engine.is_slc(reference) or not runtime_profile:
+            raise ModelPackError("BOXSCORE_EXPORT_NEEDS_SLC_PROFILE")
+        args.boxscore_profile = runtime_profile
+    # The source batch keys RNG v2 streams on the engine's own pregame-state hash (simulation inputs without the
+    # content seal, build time or model reference), not on the seal; use the same function so seeds match source.
+    state_hash = getattr(rng_protocol, "pregame_state_sha256", None)
+    rng_pregame_sha256 = state_hash(snapshot) if callable(state_hash) else pregame_state_sha256
+    rng_plan = rng_protocol.plan(scheme, rng_pregame_sha256, reference,
                                  playcall_description)
     rng_manifest = rng_plan.manifest()
     if (args.expected_stream_root_sha256 is not None
@@ -704,10 +956,25 @@ def _run(args, engine_dir):
         "snapshot_sha256": pregame_state_sha256,
         "runtime_snapshot_sha256": snapshot["snapshot_sha256"],
         "snapshot_verified": snapshot_verified,
+        "snapshot_class": (runtime_snapshot.get("evaluation") or {}).get("class"),
         "run_class": ("research" if research else "cutoff_filtered_reconstruction"
                       if revised_scores else "verified_snapshot_research_batch"
                       if research_penalties else "verified_snapshot_batch"),
-        "score_source_evidence": score_evidence or None,
+        "score_source_evidence": (None if game_independent else score_evidence or None),
+        "game_overlays": applied_overlays if game_independent else None,
+        # The fingerprint after this game's overlays; the source batch records the same value as observed_reference.
+        "runtime_reference_sha256": (getattr(reference, "model_inputs", None) or {}).get("sha256"),
+        "runtime_reference": getattr(reference, "model_inputs", None),
+        "runtime_configuration_hash": (runtime_profile or {}).get("configuration_hash"),
+        # Per-game state the fingerprint does not cover; the source batch reports both under playcall_layer.
+        "runtime_season_blend": getattr(getattr(reference, "contextual_sampler", None), "season_blend_manifest", None),
+        "runtime_current_streak": getattr(getattr(reference, "contextual_sampler", None), "current_streak", None),
+        # The resealed snapshot's model block; for v1-family engines its seal keys every seed's draws.
+        "runtime_model_reference": snapshot.get("model_reference"),
+        # The source batch reports this as contextual_pool_manifest; it is part of the fingerprint.
+        "runtime_contextual_pool_manifest": getattr(reference, "contextual_pool_manifest", None),
+        "game_inputs": {name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                        for name, path in args.game_inputs.items()},
         "forecast_eligible": bool(snapshot_verified and not research and not research_penalties and not revised_scores),
         "run_status": ("incomplete" if failed else "complete"),
         "rng_protocol": rng_manifest,
@@ -757,9 +1024,14 @@ def main(argv=None):
                     choices=("v2_legacy", "v2_simplified", "v2_support_aware", "v2_soft_conditioning"),
                     default=None,
                     help="registered V2 row-conditioning experiment; treatment arms share a common base")
+    for name, help_text in GAME_INPUTS.items():
+        ap.add_argument("--" + name.replace("_", "-"), type=Path, help=help_text)
+        ap.add_argument("--" + name.replace("_", "-") + "-sha256")
     ap.add_argument("--out", required=True)
     ap.add_argument("--with-player-lines", dest="with_player_lines", action="store_true", default=True,
                     help="retain player box stats for each seed in output (the default)")
+    ap.add_argument("--export-boxscores", action="store_true",
+                    help="embed the model's schema-6 box score in each valid outcome, as the source batch does")
     ap.add_argument("--no-player-lines", dest="with_player_lines", action="store_false",
                     help="leave player box stats out of the output")
     ap.add_argument("--records-out", type=Path,
@@ -780,8 +1052,15 @@ def main(argv=None):
     outputs = [Path(args.out), *[path for path in (args.records_out, args.decisions_out) if path is not None]]
     if len({path.resolve() for path in outputs}) != len(outputs) or any(path.exists() for path in outputs):
         ap.error("output paths must be distinct and must not already exist")
+    args.game_inputs = {}
+    for name in GAME_INPUTS:
+        path, sha = getattr(args, name), getattr(args, name + "_sha256")
+        if (path is None) != (sha is None):
+            ap.error(f"--{name.replace('_', '-')} needs its -sha256")
+        if path is not None:
+            args.game_inputs[name] = _pinned_game_input(path, sha)
     # Fail if imports or any seed execution tries to reach source data.
-    _forbid_source_table_reads()
+    _forbid_source_table_reads(args.game_inputs.values())
     with tempfile.TemporaryDirectory(prefix="slc-model-runtime-") as temporary:
         return _run(args, temporary)
 

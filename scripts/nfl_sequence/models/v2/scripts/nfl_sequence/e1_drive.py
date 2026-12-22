@@ -133,7 +133,7 @@ def classify(row, nxt, excluded, include_qb_scrambles=False):
         if nxt['posteam'] != row['defteam'] or nxt['play_type'] not in ('run', 'pass') or nxt['yardline_100'] is None:
             excluded['punt without a clean receiving-team snap'] += 1
             return None
-        return 'punt', runoff, int(nxt['yardline_100'])
+        return 'punt', runoff, nxt['yardline_100']
     if row['yards_gained'] is None:
         excluded['yards_gained null'] += 1
         return None
@@ -145,7 +145,7 @@ def classify(row, nxt, excluded, include_qb_scrambles=False):
             excluded['turnover without a clean new-offense snap'] += 1
             return None
         event = 'interception' if row['interception'] == 1 else 'fumble_lost'
-        return event, runoff, int(nxt['yardline_100'])
+        return event, runoff, nxt['yardline_100']
     if row['sack'] == 1:
         return 'sack', runoff, None
     if row['play_type'] == 'run':
@@ -359,7 +359,7 @@ def simulate(start, seed, pool, simulation_id, special_teams=None, clock=None, p
                 spot = resolution.get('spot', spot)
                 kick_outcome = resolution.get('kick_outcome')
                 kick_metadata = resolution.get('metadata')
-        sampled_yards = None if event in KICK_EVENTS else int(row['yards_gained'])
+        sampled_yards = None if event in KICK_EVENTS else row['yards_gained']
         yards = 0 if sampled_yards is None else sampled_yards
         yardage_boundary_adjustment = None
         if sampled_yards is not None:
@@ -520,8 +520,8 @@ def check_drive(plays, terminal):
         if p['event_type'] in ('run', 'pass_complete', 'pass_incomplete', 'sack'):
             yards = o.get('yards_gained')
             yardline = sb.get('yardline_100')
-            if not isinstance(yards, int) or not isinstance(yardline, int):
-                raise AssertionError(f'play {i + 1}: scrimmage gain and pre-play spot must be integers')
+            if not reducer.finite_yards(yards) or not reducer.legal_spot(yardline):
+                raise AssertionError(f'play {i + 1}: scrimmage gain and pre-play spot must be finite')
             if p['event_type'] == 'pass_incomplete' and yards != 0:
                 raise AssertionError(f'play {i + 1}: an incomplete pass must have zero credited gain')
             if p['event_type'] == 'sack' and yards > 0:
@@ -568,7 +568,7 @@ def check_drive(plays, terminal):
         if i < len(plays) - 1:
             if sa['down'] is None or not 1 <= sa['down'] <= 4 or sa['yardline_100'] is None:
                 raise AssertionError(f'play {i + 1}: non-terminal play has no legal down or field')
-            if not 1 <= sa['yardline_100'] <= 99 or sa['yards_to_go'] < 1:
+            if not reducer.legal_spot(sa['yardline_100']) or not 0 < sa['yards_to_go'] <= sa['yardline_100']:
                 raise AssertionError(f'play {i + 1}: illegal field or distance after the play')
         for side in ('before', 'after'):
             los = p['field'][side]['los']

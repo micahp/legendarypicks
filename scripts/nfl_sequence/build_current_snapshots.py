@@ -5,14 +5,14 @@ Every run downloads the published nflverse depth chart and schedule, so it never
   - the schedule row comes from the fetched nfldata games.csv; the kickoff is checked against the NFL scoreboard
   - each team's depth chart is the newest capture at or before the cutoff (the build time); pregame_snapshot.build
     refuses one older than 24 hours (STALE_DEPTH_CHART)
-  - injuries are the RotoWire news in --db, each with its publish time; a game status from a team's previous game is
-    dropped (oracle.rotowire_injury_report)
+  - cutoff-visible RotoWire OUT states persist across weeks and seasons until a newer status or a recorded later appearance clears them;
+    each target game's own participation is excluded from injury resolution (oracle.rotowire_injury_report)
   - membership defaults to the nflverse weekly roster; ESPN is not a build input
   - roster_preflight resolves each team's playable roster (Out and inactive players excluded, the next eligible player
     promoted, reasons recorded) and writes it into the snapshot as roster_resolution, so every model reads one roster.
     Any preflight FAIL refuses the game: depth chart over 24 hours old, injury report without publish times, no
     eligible QB1, an unresolved required role, a player on both teams, or a resolved QB1 with no passing-yards prop in
-    --props-db (joined on the GSIS id; a game with no QB prop yet cannot be checked and is refused)
+    --props-db (joined on GSIS ID; no current line is a warning, while only a different QB priced is a hard failure)
 Nothing is written unless every requested game passes. Each game is written in the pack runner's format
 ({pregame_snapshot, runtime_model_inputs} plus <game>.streak.json, win-loss streaks known at the cutoff).
 Snapshot construction does not establish readiness for any selected engine.
@@ -451,6 +451,18 @@ def write_kicker_table(args, wanted, captures, depth_path, games_path, depth_sha
     return out_path
 
 
+def build_game_snapshot(db_path, game_id, cutoff, *, season, kickoff_utc, kickoff_source_url,
+                       archive_schedule, archive_depth, evaluation):
+    """Build one frozen roster from injury evidence scoped to this target game's cutoff."""
+    injury_report, unmatched = oracle.rotowire_injury_report(
+        db_path, pregame_snapshot.parse_as_of(cutoff), season=season, target_game_id=game_id)
+    snapshot = pregame_snapshot.build(
+        db_path, game_id, cutoff, kickoff_utc=kickoff_utc, kickoff_source_url=kickoff_source_url,
+        archive_schedule=archive_schedule, archive_depth=archive_depth, injury_report=injury_report,
+        evaluation=evaluation)
+    return snapshot, unmatched
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--db', required=True, help='database with players and RotoWire news (nfl_player_news_updates)')
@@ -565,8 +577,8 @@ def main(argv=None):
         pd.DataFrame([r for r in weekly_roster if int(r['week']) == args.week]).to_csv(v1_weekly_path, index=False)
     depth = current_depth_by_team(depth_path, teams, now, depth_at)
     memory_marker('current_depth', started)
-    injury, unmatched = oracle.rotowire_injury_report(args.db, now)
-    newest_news = max(p['published_utc'] for p in injury['players'])
+    injury, unmatched = oracle.rotowire_injury_report(args.db, now, season=args.season)
+    newest_news = max((p['published_utc'] for p in injury['players']), default=None)
     memory_marker('injury_report', started)
     built, refused, espn_statuses_by_game = [], [], {}
     for game_id in wanted:
@@ -579,10 +591,11 @@ def main(argv=None):
                 started = kickoff.replace(tzinfo=timezone.utc) <= now
                 if started and not args.finalize_started:
                     raise ValueError(f'GAME_ALREADY_STARTED {game_id}')
-                snap = pregame_snapshot.build(args.db, game_id, cutoff, kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}',
-                                              kickoff_source_url=url, archive_schedule=schedule, archive_depth=depth,
-                                              injury_report=injury,
-                                              evaluation='post_kickoff_finalized' if started else 'prospective_forecast')
+                snap, _game_unmatched = build_game_snapshot(
+                    args.db, game_id, cutoff, season=args.season,
+                    kickoff_utc=f'{kickoff:%Y-%m-%dT%H:%M:%SZ}', kickoff_source_url=url,
+                    archive_schedule=schedule, archive_depth=depth,
+                    evaluation='post_kickoff_finalized' if started else 'prospective_forecast')
                 frozen_schedule = snap['schedule']
                 oracle.check_captured_schedule(frozen_schedule, row)
                 frozen_schedule['kickoff_observed_utc'] = kickoff_observed.isoformat()

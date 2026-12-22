@@ -107,7 +107,7 @@ class BuilderFailureIsolation(unittest.TestCase):
         kickoff = datetime.now(timezone.utc) + timedelta(days=1)
         schedule = {
             game: [(None, {'away_team': game.split('_')[2], 'home_team': game.split('_')[3],
-                           'gameday': kickoff.date().isoformat(), 'espn': 'fixture'})]
+                           'gameday': kickoff.date().isoformat(), 'gametime': kickoff.strftime('%H:%M'), 'espn': 'fixture'})]
             for game in GAMES
         }
 
@@ -150,8 +150,6 @@ class BuilderFailureIsolation(unittest.TestCase):
                 ('write_runner_file', {'side_effect': write}),
             ):
                 stack.enter_context(mock.patch.object(b, target, **kwargs))
-            stack.enter_context(mock.patch.object(b.official_weekly_injury_report, 'fetch', return_value={'available_utc': kickoff.isoformat()}))
-            stack.enter_context(mock.patch.object(b.official_weekly_injury_report, 'apply'))
             stack.enter_context(mock.patch.object(b.oracle, 'scoreboard_kickoff', return_value=(kickoff, 'fixture')))
             stack.enter_context(mock.patch.object(b.oracle, 'rotowire_injury_report', return_value=(
                 {'players': [{'published_utc': kickoff.isoformat()}], 'listed': 1, 'obsolete': []}, [])))

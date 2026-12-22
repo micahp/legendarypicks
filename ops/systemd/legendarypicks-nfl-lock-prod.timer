@@ -1,8 +1,10 @@
 [Unit]
 Description=Check every 5 minutes for unlocked NFL games in the production database
+# legendarypicks-season-gate.timer starts and stops this timer from the league_activity season window.
 
 [Timer]
-OnCalendar=*-*-* *:00/5:00
+# Kickoffs run Thursday to Monday; the 90-minute lock window falls inside 06:00 to 20:55 Central.
+OnCalendar=Thu,Fri,Sat,Sun,Mon *-*-* 06..20:00/5:00 America/Chicago
 Persistent=false
 Unit=legendarypicks-nfl-lock-prod.service
 

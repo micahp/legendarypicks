@@ -1077,13 +1077,15 @@ class _Game:
                          or self.ref.kicks.get('field_goal_outcomes') else None)
         research = {'clock': self.clock_draws} if self.clock_draws is not None else {}  # the E2 call is unchanged
         attempt = []  # the plays made before a block are evidence, kept apart from drives and stats
+        halt_context = {}  # filled by e1.simulate on a block: state at the stop, reason and stack
         plays, terminal = e1.simulate(start, self.model_seed * 1000 + len(self.drives), self.ref.pool,
                                       self.simulation_id, special_teams=special_teams, partial=attempt,
-                                      sampling_policy=self.ref.contextual_sampler, **research)
+                                      sampling_policy=self.ref.contextual_sampler, halt_context=halt_context, **research)
         if plays is None:
+            halt_context['points_at_stop'] = dict(self.points)
             self.blocked_attempt = {'drive_index': len(self.drives) + 1, 'offense_team': self.offense,
                                     'quarter_start': start['quarter'], 'clock_start': start['clock'],
-                                    'blocker': terminal, 'plays_before_block': attempt,
+                                    'blocker': terminal, 'plays_before_block': attempt, 'halt_context': halt_context,
                                     'note': 'raw E1 plays before the block; not part of drives or stats'}
             self.block(terminal)
             return

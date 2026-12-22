@@ -16,23 +16,23 @@ UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".hermes", "news-cache")
 
 ESPN_NEWS = {
-    "nfl": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=25",
-    "mlb": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/news?limit=25",
-    "mls": "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/news?limit=25",
-    "ncaaf": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/news?limit=25",
-    "nba": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=25",
-    "nhl": "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/news?limit=25",
-    "ufc": "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/news?limit=25",
+    "nfl": "https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=25",
+    "mlb": "https://site.web.api.espn.com/apis/site/v2/sports/baseball/mlb/news?limit=25",
+    "mls": "https://site.web.api.espn.com/apis/site/v2/sports/soccer/usa.1/news?limit=25",
+    "ncaaf": "https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/news?limit=25",
+    "nba": "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=25",
+    "nhl": "https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/news?limit=25",
+    "ufc": "https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/news?limit=25",
     # Added 2026-08-30. Tennis News tab (leagues/tennis?tab=news) reads the
     # combined atp+wta feed via /api/news/atp + /api/news/wta with no rows to
     # combine — verified live, both endpoints return 200/real articles.
-    "atp": "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/news?limit=25",
-    "wta": "https://site.api.espn.com/apis/site/v2/sports/tennis/wta/news?limit=25",
+    "atp": "https://site.web.api.espn.com/apis/site/v2/sports/tennis/atp/news?limit=25",
+    "wta": "https://site.web.api.espn.com/apis/site/v2/sports/tennis/wta/news?limit=25",
     # Added 2026-08-10. The cross-border conversation had no article anchors
     # because usa.1 is the MLS wire and nothing else: Liga MX and the tournament
     # itself were invisible to us.
-    "leaguescup": "https://site.api.espn.com/apis/site/v2/sports/soccer/concacaf.leagues.cup/news?limit=25",
-    "ligamx": "https://site.api.espn.com/apis/site/v2/sports/soccer/mex.1/news?limit=25",
+    "leaguescup": "https://site.web.api.espn.com/apis/site/v2/sports/soccer/concacaf.leagues.cup/news?limit=25",
+    "ligamx": "https://site.web.api.espn.com/apis/site/v2/sports/soccer/mex.1/news?limit=25",
     # ESPN's SPORT-WIDE soccer rollup. NOT in the default league list — measured
     # 2026-08-10 and it is a net negative today: of 50 items, 84% are
     # competitions we do not cover (Premier League, La Liga, WAFCON, A-League,
@@ -42,7 +42,7 @@ ESPN_NEWS = {
     # ones across every sport, and the classifier has no sport context to
     # separate them. Opt in with --leagues soccerall to test; wiring it into
     # the nightly run needs that guard first.
-    "soccerall": "https://site.api.espn.com/apis/site/v2/sports/soccer/all/news?limit=50",
+    "soccerall": "https://site.web.api.espn.com/apis/site/v2/sports/soccer/all/news?limit=50",
 }
 
 # ESPN's feed key -> the league we file it under. Leagues Cup is MLS *and*

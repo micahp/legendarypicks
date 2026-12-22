@@ -128,8 +128,8 @@ def _is_successful_play(play):
         return is_offensive_touchdown(play)
     try:
         down = int(before.get('down'))
-        to_go = max(0, int(before.get('yards_to_go')))
-        yards = int(outcome.get('yards_gained') or 0)
+        to_go = max(0, before.get('yards_to_go'))
+        yards = (outcome.get('yards_gained') or 0)
     except (TypeError, ValueError):
         return False
     if down == 1:
@@ -422,7 +422,7 @@ def _player_yards(play, field, fallback):
     """Use the source's role-specific box-score field when supplied; otherwise retain transition yardage."""
     context = play.get('participants', {}).get('sampled_play_context') or {}
     value = context.get(field)
-    return fallback if value is None else int(value)
+    return fallback if value is None else value
 
 
 def player_lines(drives):

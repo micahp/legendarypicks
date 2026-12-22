@@ -62,15 +62,19 @@ class Policy:
     def prepare(self, team, state, seed, group=None):
         previous = self.previous.get(team, {})
         draw = random.Random(str(seed) + ':lineup')
+        identities = pf.offense_identities(self.rosters[team])
+        can_fill = lambda group: pf.roster_can_fill(group, identities, self.qbs[team])
         if group is None:
             cell = self.field.supported_cell(pf.cell_of(state['down'], state['togo'], state['yl']))
             if cell is None:
                 raise ValueError('shared_participation_no_cell')
-            group = self.field.draw_group(team, previous.get('group', pf.START), cell, draw)
+            group = self.field.draw_group(team, previous.get('group', pf.START), cell, draw, can_fill=can_fill)
         else:
             cell = None
         if group is None or not any(g == group for _pos, g in self.field.position_prior):
             raise ValueError('shared_participation_group_not_in_fitted_table:' + str(group))
+        if not can_fill(group):
+            raise ValueError('shared_participation_group_unfillable:' + str(group))
         lineup, record = self.field.advance(team, previous.get('lineup', {}), group,
                                             self.rosters[team], draw, prev_group=previous.get('group'),
                                             slots=previous.get('slots'))

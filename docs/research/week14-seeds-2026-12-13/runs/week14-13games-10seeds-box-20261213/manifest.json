@@ -1,0 +1,186 @@
+{
+ "run": "week14-13games-10seeds-box-20261213",
+ "command": "nice -n 10 /root/envs/lp-py312/bin/python scripts/nfl_sequence/run_snapshot_seeds.py --snapshots /root/runs/week-14/snapshots/week14-seed-input-v2 --db /root/legendarypicks/backend/data/picks.dev.db --out /root/runs/week-14/seeds/week14-13games-10seeds-box-20261213 --seeds 10",
+ "code_commit": "2a90c762278456171c1c2ed06d9d8d0a628e9d7a",
+ "code_branch": "dev (pushed from feat/pregame-seeds-timer)",
+ "seeds_per_game": 10,
+ "seed_range": [
+  1,
+  10
+ ],
+ "games_run": 13,
+ "games_not_run": {
+  "2026_14_DEN_NYJ": "roster name match refused (Kiko Mauigoa; Al-Jay Henderson)",
+  "2026_14_TB_BAL": "official roster DEV count 19 above guard 18"
+ },
+ "games_with_all_seeds_valid": 10,
+ "validation": {
+  "2026_14_ATL_CLE": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  "2026_14_BUF_GB": {
+   "valid": 9,
+   "requested": 10,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  "2026_14_CHI_MIA": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  "2026_14_HOU_WAS": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  "2026_14_IND_PHI": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  "2026_14_KC_CIN": {
+   "valid": 9,
+   "requested": 10,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  "2026_14_LAC_LV": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  "2026_14_LA_SF": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  "2026_14_MIN_NE": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  "2026_14_NO_CAR": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  "2026_14_NYG_SEA": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  "2026_14_PIT_JAX": {
+   "valid": 9,
+   "requested": 10,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  "2026_14_TEN_DET": {
+   "valid": 10,
+   "requested": 10,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  }
+ },
+ "box_scores": "per seed, outcomes[].box_score (team and player lines), default on",
+ "inputs": {
+  "2026_14_ATL_CLE.json": {
+   "sha256": "19fde9911ff3d9ddc15bb0f5cbcde992f3f6250a4123ed6a7d1bbdd5a7f98409",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  },
+  "2026_14_BUF_GB.json": {
+   "sha256": "5bf9e83b79760e7b99113937203062393d8a89dbf9c3e7a223c59890e4231903",
+   "evaluation_class": "prospective_forecast",
+   "as_of_utc": "2026-12-13T20:19:04Z"
+  },
+  "2026_14_CHI_MIA.json": {
+   "sha256": "dbf5c6fe74d4065b48747353005a23707bc14db57dca501b45439ad6214e71e9",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  },
+  "2026_14_HOU_WAS.json": {
+   "sha256": "77db47224d0549781903d53342457322feec9daa2160888e445104664990bc08",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  },
+  "2026_14_IND_PHI.json": {
+   "sha256": "7d065f04c0bbcf1ef7a40e8aa7d0d98a9c36c8ac26c5a4da9141a9564b09f911",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  },
+  "2026_14_KC_CIN.json": {
+   "sha256": "867b62b700f91bae1af84c2b6494854e25c6e592b673bc05b791a2d3bfe1ebd7",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  },
+  "2026_14_LAC_LV.json": {
+   "sha256": "341c4c4009cf1fe8db378e63b1178d20c91809c8301a1780841d125abfaa10e4",
+   "evaluation_class": "prospective_forecast",
+   "as_of_utc": "2026-12-13T20:19:04Z"
+  },
+  "2026_14_LA_SF.json": {
+   "sha256": "92666bcb9d68d8baa730d31fcba2adb2e2f7020bbce9e7d5c37aec5a6d12c4df",
+   "evaluation_class": "prospective_forecast",
+   "as_of_utc": "2026-12-13T20:19:04Z"
+  },
+  "2026_14_MIN_NE.json": {
+   "sha256": "d0207ebb19cd1324318603000656d4fab41c9667d7a186a98defaab1e905d255",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  },
+  "2026_14_NO_CAR.json": {
+   "sha256": "a7132515f4fd28d0b4b20af6f5c9acf866b402ad36f0b6738fc389e154d369c0",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  },
+  "2026_14_NYG_SEA.json": {
+   "sha256": "55cd561f2a0bc4783e1ed84a514aefc37eb7601e0eec384e5fc2f30dda9b3008",
+   "evaluation_class": "prospective_forecast",
+   "as_of_utc": "2026-12-13T20:19:04Z"
+  },
+  "2026_14_PIT_JAX.json": {
+   "sha256": "eb79648e37b8bc1a981e28acb7df0d6d13b49b3782f6d47e585e4e2b26aa17cb",
+   "evaluation_class": "prospective_forecast",
+   "as_of_utc": "2026-12-13T20:19:04Z"
+  },
+  "2026_14_TEN_DET.json": {
+   "sha256": "171ebd858dc9e812b86f8ab0b64f3cbc17a8353cbc8f646a4f2bb363a4315d04",
+   "evaluation_class": "post_kickoff_finalized",
+   "as_of_utc": "2026-12-13T20:54:56Z"
+  }
+ },
+ "missing_outputs": []
+}

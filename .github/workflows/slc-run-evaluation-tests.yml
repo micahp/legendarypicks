@@ -1,0 +1,23 @@
+name: SLC run evaluation contracts
+on:
+  push:
+    paths:
+      - 'scripts/nfl_sequence/evaluate_runs.py'
+      - 'scripts/nfl_sequence/test_evaluate_runs.py'
+      - '.github/workflows/slc-run-evaluation-tests.yml'
+  pull_request:
+    paths:
+      - 'scripts/nfl_sequence/evaluate_runs.py'
+      - 'scripts/nfl_sequence/test_evaluate_runs.py'
+      - '.github/workflows/slc-run-evaluation-tests.yml'
+permissions:
+  contents: read
+jobs:
+  evaluation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+      - run: python -m unittest discover -s scripts/nfl_sequence -p test_evaluate_runs.py -v

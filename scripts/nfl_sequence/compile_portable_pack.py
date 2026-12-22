@@ -246,6 +246,59 @@ def _require_build_smoke(result, *, research_penalties=False):
         raise ModelPackError("BUILD_SMOKE_INVALID: " + str(exc)) from exc
 
 
+def _defer_season_adaptation(captured):
+    """Keep the season blend out of the pack; the runtime replays it per game.
+
+    season_layers.apply blends the current season into the loaded tables in
+    place, for the build game's cutoff. A pack that kept that blend would be
+    bound to the build game. Record the model's own call instead, and let the
+    runtime repeat it with the target game's evidence.
+    """
+    try:
+        layers = importlib.import_module("season_layers")
+    except ModuleNotFoundError as exc:
+        if exc.name != "season_layers":
+            raise
+        return
+    original_for_target = layers.Evidence.for_target.__func__
+
+    def for_target(cls, db, season, target_game_id, kickoff, *args, **kwargs):
+        evidence = original_for_target(cls, db, season, target_game_id, kickoff, *args, **kwargs)
+        captured["season_evidence_args"] = {"args": list(args), "kwargs": kwargs}
+        return evidence
+
+    def deferred_apply(ref, db, evidence, *args, **kwargs):
+        if "season_apply_args" in captured:
+            raise ModelPackError("SEASON_ADAPTATION_APPLIED_TWICE")
+        captured["season_apply_args"] = {"args": list(args), "kwargs": kwargs}
+
+    layers.Evidence.for_target = classmethod(for_target)
+    layers.apply = deferred_apply
+
+
+def _capture_profile_resolution(captured):
+    """Record the resolved profile the model hands to slc_config.build_manifest.
+
+    The manifest (and its configuration_hash) covers the game's snapshot and inputs, so the source
+    batch builds it per game. The runtime repeats the call with its own game; the pack keeps the input.
+    """
+    try:
+        config = importlib.import_module("slc_config")
+    except ModuleNotFoundError as exc:
+        if exc.name != "slc_config":
+            raise
+        return
+    original = config.build_manifest
+
+    def build_manifest(resolved, description, snapshot, input_provenance):
+        result = original(resolved, description, snapshot, input_provenance)
+        captured["profile_resolution"] = {"resolved": json.loads(json.dumps(resolved)),
+                                          "mode": (input_provenance or {}).get("mode"),
+                                          "base_keys": sorted(result)}
+        return result
+    config.build_manifest = build_manifest
+
+
 def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evidence=None):
     model_spec = get_model(model_id)
     if not model_spec["build_supported"]:
@@ -281,6 +334,8 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evi
     sys.path.insert(1, str(root / "backend"))
     batch = importlib.import_module("simulate_pregame_batch")
     captured = {}
+    _defer_season_adaptation(captured)
+    _capture_profile_resolution(captured)
     # Tap e2_reference.load for S0 and SLC code families.
     if not hasattr(batch, "er") or not hasattr(batch.er, "load"):
         raise ModelPackError("E2_REFERENCE_LOADER_NOT_FOUND")
@@ -375,6 +430,24 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evi
             if hasattr(sampler, "_backoff_index"):
                 sampler._backoff_index = None
         _freeze_backoff_support(sampler)
+        if ("season_apply_args" in captured) != ("season_evidence_args" in captured):
+            raise ModelPackError("SEASON_ADAPTATION_CAPTURE_INCOMPLETE")
+        game_overlays = {}
+        if "season_apply_args" in captured:
+            game_overlays["season_adaptation"] = {"evidence": captured["season_evidence_args"],
+                                                  "apply": captured["season_apply_args"]}
+        if getattr(sampler, "participation_snap_update", None) is not None:
+            update = sampler.participation_snap_update
+            game_overlays["participation_snap_update"] = {"player_n0": update["player_n0"],
+                                                          "group_n0": update["group_n0"]}
+        profile_resolution = None
+        if "profile_resolution" in captured:
+            resolution = captured["profile_resolution"]
+            if resolution["mode"] != "prospective_snapshot":
+                raise ModelPackError("PACK_BUILD_PROFILE_NOT_PROSPECTIVE")
+            # Keys the batch adds after build_manifest (V2's output_contract) are fixed by the model, not the game.
+            profile_resolution = {"resolved": resolution["resolved"],
+                                  "extra": {k: v for k, v in profile.items() if k not in resolution["base_keys"]}}
         runtime_adapters = _portable_runtime_adapters(reference, model_spec)
         export_layers = _export_enabled_layers(profile, model_spec, runtime_adapters)
         pack = write_pack(
@@ -398,9 +471,14 @@ def compile_model(engine_root, pack_path, model_id, forwarded_args, *, score_evi
                     "experimental_flags": model_spec["experimental_flags"],
                     "training_cutoff": {"eligible_before": [
                         int(result["pregame_snapshot"]["schedule"]["season"]),
+                        # The season blend is the only in-season fit; a deferred blend leaves a prior-season model.
                         (int(result["pregame_snapshot"]["schedule"]["week"])
-                         if model_spec.get("training_cutoff_scope") == "before_game_week" else 1)]},
+                         if model_spec.get("training_cutoff_scope") == "before_game_week"
+                         and "season_adaptation" not in game_overlays else 1)]},
                     "runtime_adapters": runtime_adapters,
+                    # Present only on game-independent packs; legacy packs keep the build game's blend.
+                    "game_overlays": game_overlays,
+                    "profile_resolution": profile_resolution,
                     "runtime_dependencies": None},
         )
         lock_tmp = lock_path.with_name(lock_path.name + ".tmp")

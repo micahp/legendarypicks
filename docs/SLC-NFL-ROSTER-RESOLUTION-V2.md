@@ -444,6 +444,8 @@ The roster system is ready when:
 
 Final design principle: Never confuse an incomplete roster feed with an incomplete football team, and never confuse a projected participant with an officially confirmed active player.
 
-### Implementation note: prior-game absence diagnostics
+### Implementation note: persistent OUT states and game-scoped designations
 
-New Oracle reports explicitly mark obsolete OUT/INACTIVE designations with `previous_game_out_no_current_report`. The shared roster preflight carries this flag to the resolved GSIS record only for the same canonical team, when the original timestamp precedes that previous kickoff, that kickoff is no later than the snapshot cutoff, and there is no current designation. The resolver preserves it as diagnostic metadata, not a current Out status or eligibility decision. Current designations supersede it, and a future marked observation is refused. Unmarked historical reports retain their existing resolution behavior and hashes. The marker and original evidence are sealed with the snapshot; no frozen model source or package changes.
+A cutoff-visible RotoWire OUT state stays attached to its GSIS identity until a newer RotoWire status supersedes it or a recorded later appearance clears it. This applies across weeks and seasons. A clearing appearance must be present in `player_game_availability`, have `played=1`, and have been built no later than the snapshot cutoff. The target game is excluded, so a finalized post-kickoff snapshot cannot use its own participation to change the pregame roster.
+
+INACTIVE, DOUBTFUL, and QUESTIONABLE remain game-scoped designations and expire under the existing game-window rules. Missing news or missing availability data does not establish that an OUT player is healthy. The injury source history and appearance records are resolved at the cutoff and sealed with the snapshot; previously frozen snapshots are not rewritten.

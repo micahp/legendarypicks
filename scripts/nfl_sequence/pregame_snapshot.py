@@ -78,6 +78,30 @@ def reseal(snapshot: dict) -> dict:
     return snapshot
 
 
+def replay_admission_errors(snapshot: dict) -> list:
+    """Why a post-kickoff finalized snapshot may not be used as a labeled replay input; empty means admissible.
+
+    A finalized snapshot is never a forecast (verified stays false). It may drive a replay only when nothing
+    in it is unverified: no unverified inputs, official current-roster evidence for both sides, and every
+    player identity accepted. Any other class, or any unverified input, is refused.
+    """
+    evaluation = snapshot.get('evaluation') or {}
+    errors = []
+    if evaluation.get('class') != 'post_kickoff_finalized':
+        errors.append('class is %r, not post_kickoff_finalized' % (evaluation.get('class'),))
+    if evaluation.get('verified') is not False:
+        errors.append('a finalized snapshot must carry verified=false')
+    if evaluation.get('unverified_inputs') != []:
+        errors.append('unverified_inputs is not an empty list')
+    evidence = evaluation.get('official_current_evidence') or {}
+    if evidence.get('unaccepted_identities') != 0:
+        errors.append('unaccepted_identities is not 0')
+    captures = evidence.get('captures') or {}
+    if not (captures.get('home') and captures.get('away')):
+        errors.append('official current-roster captures missing for a side')
+    return errors
+
+
 def load_frozen_snapshot(path: str) -> dict:
     """Load a hash-verified snapshot file or game payload containing one."""
     try:
