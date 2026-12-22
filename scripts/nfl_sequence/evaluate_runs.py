@@ -88,10 +88,15 @@ class Artifacts:
 
 def seed_fact(row, game, model):
     seed = row["seed"]
-    accepted = (row.get("valid_full_game") is True and row.get("complete_game") is True
+    # A game played to its end counts even when the engine withheld valid_full_game only because the
+    # snapshot was unverified (it then labels the full-game score "regulation_end_only"; complete_game is
+    # True only when regulation and any overtime finished with no blocker). Micah 2026-12-22.
+    unverified_full = (row.get("complete_game") is True and row.get("valid_full_game") is False
+                       and row.get("score_scope") == "regulation_end_only" and row.get("blocker") is None)
+    accepted = ((unverified_full or (row.get("valid_full_game") is True and row.get("complete_game") is True
                 and (row.get("score_scope") == "valid_final" or
                      (row.get("score_scope") == "release_validated_final"
-                      and row.get("forecast_release_validated") is True))
+                      and row.get("forecast_release_validated") is True))))
                 and all(type(row.get(k)) is int and row[k]>=0 for k in ("home_points","away_points")))
     fact = {"game_id":game,"model":model,"seed":seed,"valid":accepted,
             "status":row.get("status"),"score_scope":row.get("score_scope"),

@@ -97,6 +97,14 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"score/side"):
             seed_fact(a,GAME,"v1.7")
 
+    def test_unverified_snapshot_full_game_counts(self):
+        # Week 15 BAL_PIT V1.5: played in full on a research snapshot, labelled regulation_end_only.
+        a=outcome(1,10,17,60)
+        a.update(valid_full_game=False,score_scope="regulation_end_only",blocker=None)
+        self.assertTrue(seed_fact(a,GAME,"v1.5")["valid"])
+        a["complete_game"]=False  # stopped at the end of regulation: still not a final score
+        self.assertFalse(seed_fact(a,GAME,"v1.5")["valid"])
+
     def test_report_dir_v1c_rows_and_games_csv(self):
         import gzip
         with tempfile.TemporaryDirectory() as tmp:

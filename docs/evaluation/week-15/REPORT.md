@@ -3,7 +3,7 @@
 | Model | Game | Valid / observed | Boxscores | Mean home | Mean away | PPR MAE | Prop Brier |
 |---|---|---:|---:|---:|---:|---:|---:|
 | v1.5-reconciled | 2026_15_ATL_WAS | 100/100 | 100 | 23.870 | 19.600 | unavailable | unavailable |
-| v1.5-reconciled | 2026_15_BAL_PIT | 0/100 | 0 | unavailable | unavailable | unavailable | unavailable |
+| v1.5-reconciled | 2026_15_BAL_PIT | 100/100 | 0 | 24.300 | 19.930 | unavailable | unavailable |
 | v1.5-reconciled | 2026_15_CHI_BUF | 100/100 | 100 | 25.230 | 24.530 | unavailable | unavailable |
 | v1.5-reconciled | 2026_15_CIN_CAR | 100/100 | 100 | 19.150 | 26.880 | unavailable | unavailable |
 | v1.5-reconciled | 2026_15_CLE_NYG | 100/100 | 100 | 17.250 | 19.500 | unavailable | unavailable |
@@ -69,11 +69,11 @@
 
 | Model | Games | Brier | Margin MAE | Total MAE | Win right | Cover right | Over right | Points per team | Valid / observed seeds |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| v1.5-reconciled | 14 | 0.288 | 11.2 | 9.1 | 6/13 | 5/14 | 4/14 | 22.3 | 1400/1400 |
-| v2-simplified-reconciled | 15 | 0.223 | 9.2 | 9.5 | 7/14 | 7/15 | 6/15 | 21.3 | 1500/1500 |
-| V1 Complete main (ade7ba6) | 14 | 0.398 | 24.3 | 79.3 | 6/14 | 5/14 | 9/14 | 63.2 | 1397/1400 |
-| V1 Complete dev (dcc4112) | 14 | 0.347 | 27.6 | 142.1 | 8/14 | 8/14 | 9/14 | 94.6 | 1373/1400 |
-| market (closing line) | 15 | unavailable | 8.1 | 7.4 | n/a | n/a | n/a | 23.1 | n/a |
+| v1.5-reconciled | 16 | 0.281 | 10.6 | 9.7 | 6/14 | 6/16 | 5/16 | 22.5 | 1600/1600 |
+| v2-simplified-reconciled | 16 | 0.235 | 9.2 | 9.0 | 7/15 | 8/16 | 7/16 | 21.3 | 1600/1600 |
+| V1 Complete main (ade7ba6) | 15 | 0.372 | 28.2 | 81.5 | 7/15 | 6/15 | 10/15 | 64.2 | 1497/1500 |
+| V1 Complete dev (dcc4112) | 15 | 0.343 | 26.3 | 142.9 | 8/15 | 9/15 | 10/15 | 94.8 | 1472/1500 |
+| market (closing line) | 16 | unavailable | 8.4 | 7.4 | n/a | n/a | n/a | 22.8 | n/a |
 
 Input report-dir:/root/runs/week-15/slc-family-100-20261220/out: adapter; 32/32 completed chunks; 0 failures.
 
@@ -89,4 +89,12 @@ SF_LAC and NE_KC were rerun on all four models after the INACTIVE return-date fi
 The saved snapshots were patched in place: Daiyan Henley (LAC, return 2026-12-27) and Drake Maye
 (NE, return 2027-01-03) moved from unscoped INACTIVE to Out. No other roster entry changed. The
 original snapshots, outputs and V1 Complete rows are kept on the fast host under
-/root/runs/week-15/patched-return-date/orig. NE_KC is not final at grading time.
+/root/runs/week-15/patched-return-date/orig. NE_KC is final (NE 23, KC 20).
+
+## Unverified-snapshot full games (2026-12-22)
+
+BAL_PIT ran on a research (unverified) snapshot. The V1.5 engine played every seed to the end,
+overtime included, but withheld `valid_full_game` because the input was unverified and labelled the
+final score `regulation_end_only`. The grader now counts a seed with `complete_game` true and no
+blocker in that case, so V1.5 grades all 16 games. V1 Complete still has no BAL_PIT run: it refuses
+an unverified snapshot before kickoff.
