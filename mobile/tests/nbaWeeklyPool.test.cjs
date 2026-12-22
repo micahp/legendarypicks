@@ -72,3 +72,23 @@ test('labels say the roster date and the lock time in ET',()=>{
   assert.match(pool.lockLabel('2026-12-29T00:30:00Z'),/Monday, Dec 28.*7:30.*PM ET/);
   assert.equal(pool.lockLabel(null),'not published');
 });
+test('injury status is kept as published, Out players sort last and show OUT',()=>{
+  const x=payload();
+  x.players[0].injury={status:'Out',reason:'Injury/Illness - Left Knee Surgery',game_date:'2026-12-22',matchup:'TOR@WAS',report_published_at:'2026-12-22T22:45:00+00:00'};
+  x.players[2].injury={status:'Questionable',reason:'Injury/Illness - Right Knee Contusion / Bone Bruise',game_date:'2026-12-23',matchup:'CLE@WAS',report_published_at:'2026-12-22T22:45:00+00:00'};
+  x.players[3].injury={status:'Available',reason:'Injury/Illness - Right Toe Soreness',game_date:'2026-12-22',matchup:'TOR@WAS',report_published_at:'2026-12-22T22:45:00+00:00'};
+  x.injury_report={source:'NBA official injury report',latest_published_at:'2026-12-22T22:45:00+00:00',teams_covered:30};
+  const r=pool.normalizePool(x);
+  const out=r.byId.get('nba-1'),q=r.byId.get('nba-3'),ok=r.byId.get('nba-4'),none=r.byId.get('nba-2');
+  assert.equal(pool.injuryTag(out),'OUT');
+  assert.equal(pool.injuryTag(q),'Questionable');
+  assert.equal(pool.injuryTag(ok),null,'Available carries no tag');
+  assert.equal(pool.injuryTag(none),null,'not on the report carries no tag');
+  assert.equal(pool.injuryDetail(out),'Out for Dec 22 TOR@WAS · Injury/Illness - Left Knee Surgery');
+  assert.deepEqual(pool.sortOutLast(r.players).map(p=>p.id),['nba-2','nba-3','nba-4','nba-5','nba-6','nba-1']);
+  assert.equal(r.injuryReport.teams_covered,30);
+  // Out players can still be picked; the screen marks them, the rules do not hide them.
+  assert.equal(p.addPlayer({},'nba-1',undefined,r).error,null);
+  const bad=payload();bad.players[0].injury={status:'Injured',game_date:'2026-12-22'};
+  assert.throws(()=>pool.normalizePool(bad),/refused/);
+});

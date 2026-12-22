@@ -9,7 +9,7 @@ import {
   points, score, leaderboard, playerGames,
 } from './nbaWeeklyPreview.cjs';
 import { getJson } from './apiClient.cjs';
-import { POOL_PATH, LINEUP_KEY, normalizePool, lockLabel, rosterLabel } from './nbaWeeklyPool.cjs';
+import { POOL_PATH, LINEUP_KEY, normalizePool, lockLabel, rosterLabel, sortOutLast, isOut, injuryTag, injuryDetail } from './nbaWeeklyPool.cjs';
 
 export const NBA_PREVIEW_ENABLED = previewEnabled(typeof __DEV__ !== 'undefined' && __DEV__, process.env.EXPO_PUBLIC_LP_NBA_LINEUP_PREVIEW);
 export { ROUTE as NBA_PREVIEW_ROUTE };
@@ -66,9 +66,15 @@ function PreviewNotice({error,retry}) {
 function RealNotice({record}) {
   const c=useContext(Theme),pool=record.pool;
   return <View style={{gap:7}}><T size={13} bold color={c.muted}>REAL NBA PLAYERS · CONTEST NOT LIVE YET</T>
-    <T size={13} color={c.muted}>{rosterLabel(pool?.roster)}. Your lineup stays on this device. No server entry, lock or scoring yet.</T>
+    <T size={13} color={c.muted}>{rosterLabel(pool?.roster)}. {pool?.injuryReport?'Injury status from the NBA official injury report.':'Injury status not available.'} Your lineup stays on this device. No server entry, lock or scoring yet.</T>
     {record.error&&<><T color={c.live} accessibilityRole="alert">{record.error}</T><Button label="Retry device storage" plain onPress={record.retry}/></>}
   </View>;
+}
+function InjuryTag({player}) {
+  const c=useContext(Theme),tag=injuryTag(player);
+  if(!tag)return null;
+  const out=tag==='OUT';
+  return <View accessibilityLabel={`Injury status: ${player.injury.status}`} style={{borderRadius:6,paddingHorizontal:6,paddingVertical:2,backgroundColor:out?c.live:c.tint}}><T size={11} bold color={out?c.bg:c.action}>{tag}</T></View>;
 }
 function weekSubtitle(record,lead){return `${lead?lead+' · ':''}NBA · Week ${record.pool?.week.label||''}`;}
 function PoolGate({record,heading}) {
@@ -88,14 +94,14 @@ function RosterStrip({pool,picks,active,onChoose}) {
   return <View style={{flexDirection:'row',gap:6}}>{SLOTS.map(s=>{
     const p=pool.byId.get(picks[s.id]);const selected=active===s.id;
     return <Pressable key={s.id} accessibilityRole="button" accessibilityState={{selected,disabled:!onChoose}} disabled={!onChoose} accessibilityLabel={`${s.id}: ${p?.name||'empty'}`} onPress={()=>onChoose?.(s)} style={{flex:1,minHeight:77,alignItems:'center',justifyContent:'center',gap:4,borderRadius:12,backgroundColor:selected?c.tint:c.surface,borderWidth:selected?1:0,borderColor:c.action,paddingVertical:6}}>
-      <T size={12} bold color={selected?c.action:c.muted}>{s.id}</T><Avatar player={p} size={34}/><T size={10} numberOfLines={1} color={c.muted}>{p?p.name.split(' ').at(-1):'Empty'}</T>
+      <T size={12} bold color={selected?c.action:c.muted}>{s.id}</T><Avatar player={p} size={34}/><T size={10} numberOfLines={1} color={isOut(p)?c.live:c.muted} bold={isOut(p)}>{p?(isOut(p)?'OUT':p.name.split(' ').at(-1)):'Empty'}</T>
     </Pressable>;
   })}</View>;
 }
 function RosterRows({pool,picks}) {
   const c=useContext(Theme);
   return <Panel><T bold size={18}>Starting five</T>{SLOTS.map(s=>{
-    const p=pool.byId.get(picks[s.id]);return <Item key={s.id} leading={<Avatar player={p}/>} title={p?.name||`${s.id} · Open slot`} subtitle={p?`${s.id} · ${p.eligible_positions.join('/')} · ${p.team}`:'No player selected'} trailing={<T style={numeric} bold>{p?`${p.games.length} G`:'—'}</T>}/>;
+    const p=pool.byId.get(picks[s.id]);return <Item key={s.id} leading={<Avatar player={p}/>} title={p?.name||`${s.id} · Open slot`} subtitle={p?`${s.id} · ${p.eligible_positions.join('/')} · ${p.team}${injuryTag(p)?` · ${injuryDetail(p)}`:''}`:'No player selected'} trailing={injuryTag(p)?<InjuryTag player={p}/>:<T style={numeric} bold>{p?`${p.games.length} G`:'—'}</T>}/>;
   })}<T color={c.muted} size={12}>Games this week. No LP projection yet.</T></Panel>;
 }
 function Hub({record,open}) {
@@ -120,7 +126,7 @@ function Create({record,open}) {
   const [query,setQuery]=useState(''),[position,setPosition]=useState('All'),[slot,setSlot]=useState(null),[notice,setNotice]=useState('');
   if(!pool)return <ScrollView contentContainerStyle={content}><PoolGate record={record} heading="Create lineup"/></ScrollView>;
   const selected=Object.keys(draft).length;
-  const rows=filterPlayers(query,position,pool).sort((a,b)=>b.games.length-a.games.length||a.name.localeCompare(b.name));
+  const rows=sortOutLast(filterPlayers(query,position,pool).sort((a,b)=>b.games.length-a.games.length||a.name.localeCompare(b.name)));
   const selectSlot=s=>{setSlot(s.id);setPosition(s.position);setNotice('');};
   function choose(p){
     const result=addPlayer(draft,p.id,slot,pool);
@@ -142,7 +148,7 @@ function Create({record,open}) {
         const picked=SLOTS.find(s=>draft[s.id]===p.id);
         const eligible=!!picked||!addPlayer(draft,p.id,slot,pool).error;
         return <View key={p.id} style={[horizontal,{borderTopWidth:1,borderColor:c.line,paddingVertical:12,gap:8}]}>
-          <Avatar player={p} size={34}/><View style={{flex:1,minWidth:0,gap:3}}><T bold size={14}>{p.name}</T><T size={12} color={c.muted}>{p.eligible_positions.join('/')} · {p.team}{picked?` · ${picked.id}`:''}</T></View>
+          <View style={{opacity:isOut(p)?.55:1}}><Avatar player={p} size={34}/></View><View style={{flex:1,minWidth:0,gap:3}}><View style={[horizontal,{gap:6}]}><T bold size={14} color={isOut(p)?c.muted:c.fg} style={{flexShrink:1}}>{p.name}</T>{injuryTag(p)&&<InjuryTag player={p}/>}</View><T size={12} color={c.muted}>{p.eligible_positions.join('/')} · {p.team}{picked?` · ${picked.id}`:''}</T>{p.injury&&p.injury.status!=='Available'&&<T size={11} color={c.muted} numberOfLines={1}>{injuryDetail(p)}</T>}</View>
           <T bold size={14} style={[numeric,{width:27,textAlign:'right'}]}>{p.games.length}</T>
           <Pressable accessibilityRole="button" accessibilityLabel={`${picked?'Remove':'Add'} ${p.name}`} accessibilityState={{disabled:!eligible,selected:!!picked}} disabled={!eligible} onPress={()=>picked?remove(picked.id):choose(p)} style={{width:42,minHeight:44,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:picked?c.tint:c.bg,opacity:eligible?1:.4}}><T bold size={22} color={c.action}>{picked?'✓':'+'}</T></Pressable>
         </View>;
