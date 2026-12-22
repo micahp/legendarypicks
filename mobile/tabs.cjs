@@ -1,20 +1,41 @@
 const { HOME, TRUSTED_ORIGINS, classifyUrl } = require('./navigation.cjs');
 
+// Home and Scores open screens. Play, Explore and Profile open a sheet of destinations.
 const TABS = [
-  { id: 'home', label: 'Home', icon: '⌂', path: '/' },
-  { id: 'scores', label: 'Scores', icon: '▥', path: '/scores' },
-  { id: 'props', label: 'Props', icon: '◎', path: '/props' },
-  { id: 'news', label: 'News', icon: '▤', path: '/news' },
-  { id: 'more', label: 'More', icon: '•••' },
+  { id: 'home', label: 'Home', icon: 'home', path: '/' },
+  { id: 'scores', label: 'Scores', icon: 'scores', path: '/scores' },
+  { id: 'play', label: 'Play', icon: 'play', sheet: 'play' },
+  { id: 'explore', label: 'Explore', icon: 'explore', sheet: 'explore' },
+  { id: 'profile', label: 'Profile', icon: 'profile', sheet: 'profile' },
 ];
 
-const MORE = [
-  { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
-  { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
-  { label: 'PWHL', description: 'Standings and team rosters', path: '/leagues/pwhl' },
-  { label: 'Brackets', description: 'Tournament and playoff brackets', path: '/brackets' },
-];
+const SHEETS = {
+  play: {
+    title: 'Play',
+    items: [
+      { label: 'UFC picks', description: 'Pick winners on the next card', path: '/leagues/ufc?tab=predict' },
+      { label: 'UFC lineup', description: 'Turn your picks into a DraftKings-style lineup', path: '/leagues/ufc?tab=lineup' },
+      { label: 'Bracket Challenge', description: 'College football playoff bracket', path: '/brackets' },
+      { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
+    ],
+  },
+  explore: {
+    title: 'Explore',
+    items: [
+      { label: 'News', description: 'Conversations across leagues', path: '/news' },
+      { label: 'Props', description: 'Player prop lines and history', path: '/props' },
+      { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
+      { label: 'PWHL', description: 'Standings and team rosters', path: '/leagues/pwhl' },
+    ],
+  },
+  profile: {
+    title: 'Profile',
+    items: [],
+    note: 'Your record, the people you follow and the communities you represent will live here. Not built yet.',
+  },
+};
 
+const SHEET_ITEMS = Object.values(SHEETS).flatMap(sheet => sheet.items);
 function pathOf(url) {
   if (classifyUrl(url) !== 'internal') return null;
   const path = url.replace(/^https:\/\/[^/?#]+/i, '').split(/[?#]/)[0];
@@ -26,23 +47,21 @@ function tabForUrl(url) {
   if (!path) return null;
   if (path === '/') return 'home';
   if (/^\/(scores|game)(\/|$)/.test(path)) return 'scores';
-  if (/^\/news(\/|$)/.test(path)) return 'news';
-  if (/^\/props(\/|$)/.test(path)) return 'props';
-  if (MORE.some(item => path === item.path || path.startsWith(item.path + '/'))) return 'more';
+  if (/^\/(predict|brackets|leagues\/ufc)(\/|$)/.test(path)) return 'play';
   return 'explore';
 }
 
 function isRoot(url) {
   const path = pathOf(url);
-  return [...TABS, ...MORE].some(item => item.path === path);
+  return [...TABS, ...SHEET_ITEMS].some(item => item.path === path);
 }
 
 // Only fixed, shipped destinations can be requested by native navigation.
 function destination(path) {
-  const known = [...TABS, ...MORE].some(item => item.path && item.path === path);
+  const known = [...TABS, ...SHEET_ITEMS].some(item => item.path && item.path === path);
   const detail = typeof path === 'string' && (/^\/player\/[A-Za-z0-9_.%-]+$/.test(path) ||
     /^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/.test(path) ||
-    /^\/leagues\/ufc\?tab=(predict|optimizer)$/.test(path));
+    /^\/leagues\/ufc\?tab=(predict|optimizer|lineup|boards)$/.test(path));
   return known || detail ? HOME.replace(/\/$/, '') + path : null;
 }
 
@@ -92,4 +111,4 @@ function nativeHome() {
   return HOME + (HOME.includes('?') ? '&' : '?') + 'lpNativeShell=1';
 }
 
-module.exports = { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript };
+module.exports = { TABS, SHEETS, SHEET_ITEMS, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript };
