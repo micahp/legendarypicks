@@ -8,6 +8,7 @@ from .collect import (
     OPEN_QUERIES,
     collect_bluesky,
     collect_news_search,
+    collect_open_news,
     collect_x,
     tag_conversations,
 )
@@ -37,11 +38,32 @@ def main():
                     help="re-clean stored headline/body + normalize published (no network)")
     ap.add_argument("--sync-conversations", action="store_true",
                     help="write the built-in conversation defaults into the DB")
+    ap.add_argument("--articles-only", action="store_true",
+                    help="fresh broad publisher RSS + news search; no ESPN/social/model requests")
     ap.add_argument("--x-only", action="store_true",
                     help="collect only the X timelines (cheap, run hourly)")
     ap.add_argument("--ingest-story", default="",
                     help="ESPN article URL or id -> full body into news_items")
     args = ap.parse_args()
+
+    if args.articles_only:
+        # The existing ESPN nightly fetch remains unchanged pending a measured
+        # shared request budget. This faster lane uses independent publishers.
+        items = ([] if args.no_rss else collect_rss()) + collect_open_news()
+        errors = [it for it in items if not it.get("url")]
+        for it in errors:
+            print("PUBLISHER FETCH FAILURE:", it["source"], it["headline"][:150])
+        items = [it for it in items if it.get("url") and it.get("headline")]
+        for it in items:
+            it.update(classify(it["headline"] + " " + it["body"], it.get("league_hint")))
+        tag_conversations(items)
+        if not args.dry_run:
+            inserted, refreshed = upsert(items)
+            print("publisher lane: %d new / %d refreshed" % (inserted, refreshed))
+        print("publisher lane: %d usable, %d failures" % (len(items), len(errors)))
+        if errors or not items:
+            raise SystemExit(1)
+        return
 
     if args.x_only:
         # X accounts post far faster than the nightly cadence: @UnderdogNFL
@@ -181,3 +203,4 @@ def main():
 
     inserted, updated = upsert(all_items)
     print("Wrote %d new, %d refreshed rows to news_items" % (inserted, updated))
+

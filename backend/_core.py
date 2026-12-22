@@ -291,6 +291,8 @@ def _init_db():
             "CREATE INDEX IF NOT EXISTS idx_news_league_layer "
             "ON news_items(league, layer, published)"
         )
+        from news_editorial import ensure_image_column
+        ensure_image_column(con)
         # AI-generated league conversations (LinkedIn-trending style): one row
         # per CONVERSATION (not per league — each narrative gets to breathe,
         # Micah 2026-08-07), produced by ingest_league_narratives.py from the
@@ -1574,3 +1576,4 @@ __all__ = [n for n in dir() if not n.startswith("__")]
 # resolve `_db` through this namespace at call time, so the schema must exist
 # before the first request, not before the first import.
 _init_db()
+

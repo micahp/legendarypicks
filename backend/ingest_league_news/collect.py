@@ -13,7 +13,7 @@ from paced_http import Fetcher
 
 from .conversations import CONVERSATION_QUERIES, load_conversations
 from .creds import _BSKY_GIVE_UP, _bsky_token
-from .fetch import CACHE_DIR, _clean, _iso
+from .fetch import CACHE_DIR, _clean, _iso, rss_image
 
 # OPEN queries — deliberately tied to NO conversation. Every social row used to
 # come from a seed, which meant the corpus's chatter could only ever be about
@@ -399,8 +399,18 @@ def collect_news_search(conversations=None):
             # (2026-08-10).
             out.append({"source": publisher.lower()[:40],
                         "headline": title, "body": "", "url": txt("link"),
-                        "published": _iso(txt("pubDate"))})
+                        "published": _iso(txt("pubDate")), "image_url": rss_image(it),
+                        "league_hint": conv.get("league_hint")})
     return out
+
+def collect_open_news():
+    """Broad league discovery, independent of any conversation or model."""
+    terms = {"nfl": "NFL", "mlb": "MLB", "nba": "NBA", "nhl": "NHL",
+             "mls": "MLS soccer", "ncaaf": "college football", "ufc": "UFC",
+             "atp": "ATP tennis", "wta": "WTA tennis", "ligamx": "Liga MX", "esports": "esports"}
+    return collect_news_search([{"id": "open-" + league, "seed": term + " when:1d",
+                                 "league_hint": league} for league, term in terms.items()])
+
 
 def tag_conversations(items):
     """Attach X posts to the conversations they are actually about.
@@ -512,3 +522,4 @@ def collect_bluesky(extra_queries=()):
     print("  bluesky: %d/%d queries issued (%s)"
           % (spent, len(queries), "authenticated" if token else "UNAUTHENTICATED"))
     return items
+

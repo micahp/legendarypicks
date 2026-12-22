@@ -8,6 +8,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from paced_http import Fetcher
+from news_editorial import https_image
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 
@@ -68,6 +69,32 @@ RSS_FEEDS = [
 _ESPN_FETCHER = Fetcher(min_interval=0.5, retry_waits=(), cache_dir=CACHE_DIR,
                         cache_ttl=3600, host_budget=20,
                         headers={"User-Agent": "curl/8.5.0"})
+
+_RSS_FETCHER = Fetcher(min_interval=1.0, retry_waits=(), cache_dir=CACHE_DIR,
+                       cache_ttl=3600, host_budget=4)
+
+def espn_image(article):
+    for image in article.get("images") or []:
+        if isinstance(image, dict):
+            url = https_image(image.get("url") or image.get("href"))
+            if url:
+                return url
+    return None
+
+def rss_image(item):
+    media = "{http://search.yahoo.com/mrss/}"
+    for tag in (media + "content", media + "thumbnail", "enclosure",
+                "{http://www.w3.org/2005/Atom}link"):
+        for el in item.iter(tag):
+            if tag == "enclosure" or tag.endswith("}link"):
+                if not (el.get("type") or "").startswith("image/"):
+                    continue
+            if el.get("medium") not in (None, "image"):
+                continue
+            url = https_image(el.get("url") or el.get("href"))
+            if url:
+                return url
+    return None
 
 _TAG_RE = re.compile(r"<[a-zA-Z/!][^>]{0,200}>")
 
@@ -154,6 +181,7 @@ def fetch_espn_story(url_or_id):
         "body": body or _clean(h.get("description", "")),
         "url": web or "https://www.espn.com/story/_/id/%s" % story_id,
         "published": _iso(h.get("published", "")),
+        "image_url": espn_image(h),
     }
 
 def collect_espn(leagues):
@@ -170,6 +198,7 @@ def collect_espn(leagues):
                     "url": (a.get("links", {}).get("web", {}).get("href")
                             or a.get("link", {}).get("href") or ""),
                     "published": _iso(a.get("published", "")),
+                    "image_url": espn_image(a),
                 })
         except Exception as e:
             items.append({"source": "espn-" + league, "headline": "FETCH ERROR: %s" % e,
@@ -180,7 +209,7 @@ def collect_rss():
     items = []
     for name, url in RSS_FEEDS:
         try:
-            root = ET.fromstring(_http_text(url))
+            root = ET.fromstring(_RSS_FETCHER.text(url))
             # RSS 2.0 <item> or Atom <entry> (SB Nation is Atom).
             for it in list(root.iter("item")) + list(root.iter("{http://www.w3.org/2005/Atom}entry")):
                 def txt(tag):
@@ -188,7 +217,7 @@ def collect_rss():
                     if el is None:
                         el = it.find("{http://www.w3.org/2005/Atom}" + tag)
                     return (el.text or "").strip() if el is not None else ""
-                title, link, desc = txt("title"), txt("link"), txt("summary")
+                title, link, desc = txt("title"), txt("link"), txt("summary") or txt("description")
                 if not title:
                     continue
                 if not link:
@@ -197,8 +226,10 @@ def collect_rss():
                         link = link_el.get("href", "")
                 items.append({"source": name, "headline": _clean(title),
                               "body": _clean(desc), "url": link,
-                              "published": _iso(txt("pubDate") or txt("updated"))})
+                              "published": _iso(txt("pubDate") or txt("published") or txt("updated")),
+                              "image_url": rss_image(it)})
         except Exception as e:
             items.append({"source": name, "headline": "FETCH ERROR: %s" % e,
                           "body": "", "url": "", "published": ""})
     return items
+
