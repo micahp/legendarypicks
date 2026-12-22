@@ -323,3 +323,40 @@ class DirectCapturedSnapshot(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ElevationWording(unittest.TestCase):
+    """Week 15 2026: PIT's Badgley was reported as "Elevated from practice squad" and was missed."""
+
+    def _db(self, folder, headline, published):
+        db = news_db(folder, [{'update_id': 20, 'published': published, 'seen': published,
+                               'headline': headline,
+                               'notes': 'The Cardinals elevated him from the practice squad Saturday.'}])
+        with sqlite3.connect(str(db)) as con:
+            con.executescript('''CREATE TABLE nfl_schedule (gameday TEXT, gametime TEXT, home_team TEXT, away_team TEXT);
+                                 INSERT INTO nfl_schedule VALUES ('2026-11-15', '16:05', 'ARI', 'SEA');''')
+        return db
+
+    def _events(self, headline, published):
+        with tempfile.TemporaryDirectory() as folder:
+            db = self._db(folder, headline, published)
+            snap = dev_kicker_snapshot()
+            res.attach_observed_elevations(snap, db, CUTOFF_DT)
+        return snap, snap['rosters']['away']['membership_events']
+
+    def test_headline_without_a_week_after_the_previous_game_counts(self):
+        snap, events = self._events('Elevated from practice squad', '2026-11-21T20:51:07Z')
+        self.assertEqual(1, len(events))
+        self.assertTrue(kicker(rp.resolve(snap))['official_eligible'])
+
+    def test_headline_without_a_week_before_the_previous_game_does_not_count(self):
+        _, events = self._events('Elevated from practice squad', '2026-11-14T20:00:00Z')
+        self.assertEqual([], events)
+
+    def test_headline_naming_another_week_does_not_count(self):
+        _, events = self._events('Gets elevated for Week 10', '2026-11-21T20:51:07Z')
+        self.assertEqual([], events)
+
+    def test_other_wording_for_this_week_counts(self):
+        _, events = self._events('Gets elevated for Week 11', '2026-11-21T20:51:07Z')
+        self.assertEqual(1, len(events))

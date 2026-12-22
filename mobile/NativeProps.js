@@ -6,6 +6,7 @@ import NativePropsSlate from './NativePropsSlate';
 import NativePropsBoard from './NativePropsBoard';
 import NativePropsPlayer from './NativePropsPlayer';
 import SportIcon from './SportIcon';
+import { themedSheet, useTint } from './themed';
 
 // Native Props. Mirrors pages/props.tsx: sport and competition filters, five tabs,
 // and a date bar on the Props board. Slate is today's games; Props is one market for one date.
@@ -22,6 +23,7 @@ const todayKey = () => {
 };
 
 export default function NativeProps() {
+  const styles = useStyles();
   const [tab, setTab] = useState('slate');
   const [navGroups, setNavGroups] = useState([]);
   const [navError, setNavError] = useState(false);
@@ -117,7 +119,7 @@ export default function NativeProps() {
       )}
 
       <View style={styles.body}>
-        {tab === 'slate' && <NativePropsSlate league={league} date={date} onPlayer={setSharedPlayer} />}
+        {tab === 'slate' && <NativePropsSlate league={league} date={date} onPlayer={player => { setSharedPlayer(player); setTab('performance'); }} />}
         {tab === 'props' && <NativePropsBoard league={league} date={date} />}
         {(tab === 'performance' || tab === 'matchups' || tab === 'model') && (
           <NativePropsPlayer view={tab} query={sharedQuery} setQuery={setSharedQuery} player={sharedPlayer} setPlayer={setSharedPlayer} />
@@ -128,7 +130,9 @@ export default function NativeProps() {
 }
 
 function Chip({ label, on, onPress, sport }) {
-  const color = on ? '#bbf7d0' : '#a1a1aa';
+  const styles = useStyles();
+  const tint = useTint();
+  const color = tint(on ? '#bbf7d0' : '#a1a1aa');
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
       <View style={styles.chipInner}>
@@ -139,7 +143,7 @@ function Chip({ label, on, onPress, sport }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   screen: { flex: 1 },
   body: { flex: 1 },
   // flexGrow 0: a horizontal ScrollView defaults to flexGrow 1 and would share the screen with the board.

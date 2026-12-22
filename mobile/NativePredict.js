@@ -7,12 +7,15 @@ import {
   EMPTY_RECORD, predictSportGroups, dayLabel, timeLabel, groupMatchesByDay, isLocked, recordForTitle,
   adaptUfcSlate, normalizeUfcPicks, normalizeUfcCrowd, pickSideName, pickTeams, crowdFavorite, settledPicks, leagueQuery,
 } from './predictLogic.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Native Predict, mirroring pages/predict.tsx: sport and competition menus, esports title rail,
 // matches grouped by day, pick buttons, crowd split for picks you made, your record, and history.
 const GROUPS = predictSportGroups();
 
 export default function NativePredict({ navigate }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [sportKey, setSportKey] = useState('esports');
   const [competition, setCompetition] = useState(undefined);
   const [title, setTitle] = useState(undefined);
@@ -163,7 +166,7 @@ export default function NativePredict({ navigate }) {
           return (
             <Pressable key={g.key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, expanded: active && menuOpen }}
               onPress={() => chooseSport(g)} style={[styles.sportChip, active && styles.sportChipOn]}>
-              <SportIcon sport={g.key} size={16} color={active ? '#6ee7b7' : '#a1a1aa'} />
+              <SportIcon sport={g.key} size={16} color={tint(active ? '#6ee7b7' : '#a1a1aa')} />
               <Text style={[styles.sportChipText, active && styles.sportChipTextOn]}>{label}</Text>
               {hasMenu && active ? <Text style={styles.caret}>▾</Text> : null}
             </Pressable>
@@ -192,7 +195,7 @@ export default function NativePredict({ navigate }) {
 
       <Text style={styles.sectionLabel}>{selectedLabel} matches</Text>
       {loading ? (
-        <ActivityIndicator color="#22c55e" style={styles.pad24} />
+        <ActivityIndicator color={tint('#22c55e')} style={styles.pad24} />
       ) : !fetchError && slate && slate.matches.length === 0 ? (
         <Text style={styles.muted}>
           {slate.building ? `Still loading the latest ${selectedLabel} slate — check back in a moment.` : `No open ${selectedLabel} games in the stored slate right now.`}
@@ -293,6 +296,7 @@ export default function NativePredict({ navigate }) {
 }
 
 function TeamLine({ name, logo, seed, align }) {
+  const styles = useStyles();
   return (
     <View style={[styles.teamLine, align === 'right' && styles.teamLineRight]}>
       {logo ? <Image source={{ uri: logo }} style={styles.logo} /> : null}
@@ -302,6 +306,7 @@ function TeamLine({ name, logo, seed, align }) {
 }
 
 function PickButton({ label, onPress, disabled }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
       style={[styles.pickButton, disabled && styles.disabled]}>
@@ -311,6 +316,7 @@ function PickButton({ label, onPress, disabled }) {
 }
 
 function Pill({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.pill, on && styles.pillOn]}>
       <Text style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
@@ -318,7 +324,7 @@ function Pill({ label, on, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   pad: { padding: 16, gap: 10 },
   pad24: { marginVertical: 24 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },

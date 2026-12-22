@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState, useEffect } from "react";
+import React, { useContext, useMemo, useState } from "react";
 import { View, Pressable, Linking, Alert } from "react-native";
 import {
   T,
@@ -11,14 +11,11 @@ import {
   wrap,
   Search,
 } from "./ui";
-import { scoreboard, headlines, athletes, region } from "./coverage.cjs";
+import { scoreboard, headlines, region } from "./coverage.cjs";
 import { sports, colleges, fold } from "./directory.cjs";
 import { useResource, useScores } from "./data";
 import { classifyUrl } from "./navigation.cjs";
 import { stories } from "./pilot.cjs";
-import { getJson } from "./apiClient.cjs";
-import { conversations } from "./homeData.cjs";
-import { gameStories, gameStoryLabel, feedKey, homeFeed } from "./gameStoryFeed.cjs";
 
 const localLeagues = ["nfl", "nba", "ncaaf", "nhl", "mlb", "mls"];
 const time = (d) =>
@@ -144,9 +141,11 @@ export function Players({
           onPress={() => open({ type: "Player", person: a })}
         />
       ))}
-      <T color={c.muted} size={12}>
-        NFL & NBA · Rosters as of Dec 13, 2026
-      </T>
+      {!!rows.length && (
+        <T color={c.muted} size={12}>
+          NFL & NBA · Rosters as of Dec 13, 2026
+        </T>
+      )}
     </>
   );
 }
@@ -205,11 +204,6 @@ function News({ area, open }) {
 function Section({ p, area, board, open }) {
   const c = useContext(Theme),
     isSchool = !!area.school;
-  const options = isSchool
-    ? ["In the pros", "Scores", "News"]
-    : ["Scoreboard", "Players", "News"];
-  const [selected, choose] = useState(options[0]);
-  const scores = ["Scoreboard", "Scores"].includes(selected);
   return (
     <View style={{ gap: 10, paddingVertical: 6 }}>
       <View style={horizontal}>
@@ -236,82 +230,41 @@ function Section({ p, area, board, open }) {
           )}
         </View>
       </View>
-      <Segments options={options} value={selected} choose={choose} />
-      {selected === "News" ? (
-        <News area={area} open={open} />
-      ) : scores ? (
-        <>
-          <Games {...{ p, board, area, open }} limit={3} />
-          {!!area.teams.length && (
-            <Button
-              plain
-              label={"View " + area.title.replace(/^Your /, "") + " scoreboard"}
-              onPress={() => open({ type: "Scoreboard", area })}
-            />
-          )}
-        </>
-      ) : (
-        <>
-          <Players rows={area.people} open={open} />
-          {area.people.length > 3 && (
-            <Button
-              plain
-              label={
-                isSchool
-                  ? "Explore " +
-                    area.title.replace(/^Your /, "") +
-                    " in the pros"
-                  : "All " + area.title + " players"
-              }
-              onPress={() => open({ type: "Players", area })}
-            />
-          )}
-        </>
+      <T bold size={19}>
+        Games
+      </T>
+      <Games {...{ p, board, area, open }} limit={3} />
+      {!!area.teams.length && (
+        <Button
+          plain
+          label={"View " + area.title.replace(/^Your /, "") + " scoreboard"}
+          onPress={() => open({ type: "Scoreboard", area })}
+        />
       )}
+      <T bold size={19}>
+        {isSchool ? "In the pros" : "Players"}
+      </T>
+      <Players rows={area.people} open={open} />
+      {area.people.length > 3 && (
+        <Button
+          plain
+          label={
+            isSchool
+              ? "Explore " + area.title.replace(/^Your /, "") + " in the pros"
+              : "All " + area.title + " players"
+          }
+          onPress={() => open({ type: "Players", area })}
+        />
+      )}
+      <T bold size={19}>
+        News
+      </T>
+      <News area={area} open={open} />
     </View>
   );
 }
-function EditorialFeed({open, active}) {
-  const c = useContext(Theme);
-  const [data, setData] = useState({});
-  const [failed, setFailed] = useState([]);
-  const [busy, setBusy] = useState(true);
-  const [revision, setRevision] = useState(0);
-  const [clock, setClock] = useState(Date.now());
-  useEffect(()=>{
-    if (!active) return;
-    const controller = new AbortController();
-    const refresh=()=>{
-      setClock(Date.now());
-      setBusy(true);
-      Promise.allSettled(['/news','/news/game-stories?limit=5'].map(path=>getJson(path,{signal:controller.signal})))
-        .then(results=>{
-          if (controller.signal.aborted) return;
-          const [news, games] = results;
-          setData({news:news.value, games:games.value});
-          setFailed(results.flatMap((r,i)=>r.status==='rejected' || (i===1 && !Array.isArray(r.value?.stories)) ? [i] : []));
-          setBusy(false);
-        });
-    };
-    refresh();
-    const timer=setInterval(()=>setClock(Date.now()),30000);
-    return ()=>{ controller.abort(); clearInterval(timer); };
-  },[active,revision]);
-  const items=homeFeed(conversations(data.news),gameStories(data.games,clock));
-  return <View style={{gap:10}}>
-    <View style={[horizontal,{justifyContent:'space-between'}]}>
-      <T size={23} bold>News & analysis</T>
-      <Button label="All news" plain onPress={()=>open({type:"News"})}/>
-    </View>
-    {!!failed.length && <Button plain label="Some news unavailable · Retry" onPress={()=>setRevision(x=>x+1)} />}
-    {!items.length && <T color={c.muted}>{busy?"Loading news…":failed.length?"No news loaded.":"No recent stories."}</T>}
-    {items.map(story=><Item key={feedKey(story)} title={story.title}
-      subtitle={[story.league?.toUpperCase(),story.kind?gameStoryLabel(story):"Legendary Picks",story.excerpt||story.paragraph||story.narrative].filter(Boolean).join(" · ")}
-      onPress={()=>open({type:story.kind?"Game article":"News article",story})}/>)}
-  </View>;
-}
-export function Home({ p, open, edit, jump, discovery, active }) {
-  const c = useContext(Theme);
+// The reader's own places and schools, stacked as sections inside Home.
+export function HomeAreas({ p, open, edit, jump, active }) {
   const chosen = p.inputs.filter((a) => a.kind === "school");
   const [schoolId, choose] = useState(null);
   const school = chosen.find((a) => a.id === schoolId) || chosen[0];
@@ -326,44 +279,16 @@ export function Home({ p, open, edit, jump, discovery, active }) {
   const board = useScores(
     [
       ...new Set([
-        ...(stateArea
-          ? localLeagues
-          : school
-            ? ["ncaaf"]
-            : p.sports.length
-              ? p.sports.flatMap((s) => sports[s])
-              : localLeagues),
+        ...(stateArea ? localLeagues : school ? ["ncaaf"] : []),
         ...extras,
       ]),
     ],
     0,
     active,
   );
-  const day = board.day;
   const national = board.rows?.filter((g) => extras.includes(g.league));
-  const followed = athletes.filter((a) => p.follows.includes(a.follow));
   return (
-    <>
-      <View style={{ gap: 3 }}>
-        <T bold color={c.muted}>
-          {day.toLocaleDateString(undefined, {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-          })}
-        </T>
-        <View style={wrap}>
-          <T size={36} bold style={{ flexGrow: 1 }}>
-            Your {day.toLocaleDateString(undefined, { weekday: "long" })}
-          </T>
-          <Button
-            label="Personalize"
-            plain
-            icon="edit"
-            onPress={() => edit("Places")}
-          />
-        </View>
-      </View>
+    <View style={{ gap: 20 }}>
       {stateArea && <Section {...{ p, board, open }} area={stateArea} />}
       {chosen.length > 1 && (
         <View style={wrap}>
@@ -380,19 +305,10 @@ export function Home({ p, open, edit, jump, discovery, active }) {
       {schoolArea && (
         <Section key={school.id} {...{ p, board, open }} area={schoolArea} />
       )}
-      {!stateArea && !schoolArea ? (
-        <View style={{ gap: 10 }}>
-          <T bold size={24}>
-            Today’s games
-          </T>
-          <Games {...{ p, open, board }} limit={3} />
-          <Button
-            label="Choose your home state"
-            onPress={() => edit("Places")}
-          />
-        </View>
-      ) : (
-        !!extras.length && (
+      {!stateArea && (
+        <Button label="Choose your home state" onPress={() => edit("Places")} />
+      )}
+      {!!extras.length && (
           <View style={{ gap: 10 }}>
             <T bold size={23}>
               Also following
@@ -407,35 +323,11 @@ export function Home({ p, open, edit, jump, discovery, active }) {
               limit={3}
             />
           </View>
-        )
       )}
-      {!!followed.length && (
-        <View>
-          <T bold size={23}>
-            Your players
-          </T>
-          <Players rows={followed} open={open} />
-          <Button
-            plain
-            label="Manage following"
-            onPress={() => jump("Profile")}
-          />
-        </View>
-      )}
-      {discovery}
-      <EditorialFeed {...{open, active}} />
-      <View>
-        <T size={23} bold style={{ marginBottom: 12 }}>
-          Your activity
-        </T>
+      {!!Object.keys(p.picks || {}).length && (
         <Item title="My picks" onPress={() => jump("Play")} />
-        <Item title="Prop history" onPress={() => jump("Props")} />
-        <Item
-          title="College Football Playoff"
-          onPress={() => open({ type: "College playoff" })}
-        />
-      </View>
-    </>
+      )}
+    </View>
   );
 }
 export function Scoreboard({ area, p, open, active }) {

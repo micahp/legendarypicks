@@ -840,12 +840,8 @@ def _source_snapshot(path):
     import roster_preflight
     from prop_identity import validated_priced_qbs
     snapshot = pregame_snapshot.load_frozen_snapshot(str(path))
-    if (snapshot.get("evaluation") or {}).get("verified") is not True:
-        # A clean post-kickoff finalized snapshot may drive a labeled replay. It stays unverified, so no
-        # forecast is ever built from it; every roster and identity check below still applies.
-        reasons = pregame_snapshot.replay_admission_errors(snapshot)
-        if reasons:
-            raise ValueError("UNVERIFIED_SOURCE_SNAPSHOT: " + "; ".join(reasons))
+    # Verification is reported with the run (run_class, forecast_eligible), not an admission gate
+    # (Micah 2026-12-22); every roster and identity check below still applies.
     checks, resolved = roster_preflight.check(snapshot, validated_priced_qbs(snapshot))
     checks.append(roster_preflight.exclusions_applied(snapshot, resolved))
     if (snapshot.get("roster_resolution") or {}).get("content_hash") != resolved["content_hash"]:

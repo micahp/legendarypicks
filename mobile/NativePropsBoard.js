@@ -7,6 +7,7 @@ import {
 } from './propsLogic.cjs';
 import NativePropChart from './NativePropChart';
 import RecentForm, { formApplies } from './NativePropForm';
+import { themedSheet, useTint } from './themed';
 
 // Props board, matching components/Props/MarketSlateBoard.tsx: one bordered card per player and market,
 // cards separated by space. Each card shows the player, the line with its odds, the hit-rate evidence,
@@ -25,6 +26,8 @@ const SORTS = [
 const defaultOffer = card => card.lines.find(o => o.over) || card.lines[0];
 
 export default function NativePropsBoard({ league, date }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [markets, setMarkets] = useState([]);
   const [market, setMarket] = useState(null);
   const [sort, setSort] = useState('line');
@@ -153,7 +156,7 @@ export default function NativePropsBoard({ league, date }) {
         </Pressable>
       </Modal>
 
-      {loading && <ActivityIndicator style={styles.pad} color="#22c55e" />}
+      {loading && <ActivityIndicator style={styles.pad} color={tint('#22c55e')} />}
       {error && <Text style={styles.muted}>{error}</Text>}
       {!loading && !error && market && rows.length === 0 && <Text style={styles.muted}>No {marketLabel(market)} props posted for this date.</Text>}
       {!market && !loading && <Text style={styles.muted}>No props posted for this date.</Text>}
@@ -179,6 +182,7 @@ export default function NativePropsBoard({ league, date }) {
 }
 
 function BoardCard({ entry, selectedKey, onSelect, league, date }) {
+  const styles = useStyles();
   const { card, loaded, history: defaultHistory } = entry;
   const fallback = defaultOffer(card);
   const offer = card.lines.find(o => o.offerKey === selectedKey) || fallback;
@@ -294,6 +298,7 @@ function BoardCard({ entry, selectedKey, onSelect, league, date }) {
 }
 
 function RateChip({ label, value }) {
+  const styles = useStyles();
   return (
     <View style={styles.rateChip}>
       <Text style={styles.rateText}>{label} <Text style={styles.rateValue}>{pct(value)}</Text></Text>
@@ -302,6 +307,7 @@ function RateChip({ label, value }) {
 }
 
 function Stat({ label, value, strong }) {
+  const styles = useStyles();
   return (
     <Text style={styles.statText}>
       {label} <Text style={[styles.statValue, strong && styles.statStrong]}>{value}</Text>
@@ -333,6 +339,7 @@ const historyKey = (card, line, source) => `${card.playerId}|${card.market}|${li
 const pct = v => (v === null || v === undefined ? '—' : Math.round(v * 100) + '%');
 
 function Chip({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
@@ -340,7 +347,7 @@ function Chip({ label, on, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   wrap: { flex: 1 },
   pad: { marginTop: 24 },
   chipRail: { flexGrow: 0, flexShrink: 0 },

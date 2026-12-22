@@ -7,9 +7,10 @@ import { fold, schools } from "./directory.cjs";
 import { useResource } from "./data";
 import { stories } from "./pilot.cjs";
 import NativeScoreDetail from "./NativeScoreDetail";
+import { statLine } from "./playerStats.cjs";
 import { route as nbaPreviewRoute } from "./nbaWeeklyPreview.cjs";
 
-export function Research({ p, open, explore = false, follow }) {
+export function Explore({ p, open, follow }) {
   const c = useContext(Theme),
     [q, set] = useState(""),
     [query, search] = useState("");
@@ -34,98 +35,92 @@ export function Research({ p, open, explore = false, follow }) {
   return (
     <>
       <T size={34} bold>
-        {explore ? "Explore" : "Prop history"}
+        Explore
       </T>
       <Search
-        placeholder={
-          explore ? "Search people or teams" : "Search by player name"
-        }
+        placeholder="Search people or teams"
         value={q}
         onChangeText={set}
       />
       {term.length >= 2 && resource.error && (
         <Button label="Search unavailable · Retry" onPress={resource.retry} />
       )}
-      {explore &&
-        stories
-          .filter((s) =>
-            fold([s.name, s.tie, s.team, s.places].join(" ")).includes(
-              fold(term),
-            ),
-          )
-          .map((story) => (
-            <Item
-              key={story.id}
-              title={story.name}
-              subtitle={story.title}
-              onPress={() => open({ type: "Story", story })}
-            />
-          ))}
-      {!term && (
+      {stories
+        .filter((s) =>
+          fold([s.name, s.tie, s.team, s.places].join(" ")).includes(
+            fold(term),
+          ),
+        )
+        .map((story) => (
+          <Item
+            key={story.id}
+            title={story.name}
+            subtitle={story.title}
+            onPress={() => open({ type: "Story", story })}
+          />
+        ))}
+      {!!followed.length && (
         <T bold size={19}>
-          {followed.length ? "Following" : "Player directory"}
+          Following
         </T>
       )}
       <View>
-        {(followed.length ? followed : rows).map((a) => (
+        {(term ? rows : followed).map((a) => (
           <Item
             key={a.id}
             title={a.name}
             subtitle={[a.league.toUpperCase(), a.team]
               .filter(Boolean)
               .join(" · ")}
-            onPress={() =>
-              open({ type: explore ? "Player" : "Prop history", person: a })
-            }
+            onPress={() => open({ type: "Player", person: a })}
           />
         ))}
       </View>
-      {!rows.length && (
+      {!!term && !rows.length && (
         <T color={c.muted}>
           {!hits && !resource.error && term.length >= 2
             ? "Searching…"
             : "No matches."}
         </T>
       )}
-      {explore &&
-        teams
-          .slice(0, 8)
-          .map((team) => <View key={team}>{follow(team, team)}</View>)}
+      {teams.slice(0, 8).map((team) => (
+        <View key={team}>{follow(team, team)}</View>
+      ))}
     </>
   );
 }
-export function Player({ person, open, follow }) {
+// Player opened from a link has only an id; one opened from a list also has a name and league.
+export function Player({ person: given, open, follow }) {
   const c = useContext(Theme);
   const resource = useResource(
-    "player/" + person.id + "?league=" + encodeURIComponent(person.league),
+    "player/" +
+      given.id +
+      (given.league ? "?league=" + encodeURIComponent(given.league) : ""),
     (value) => {
       if (
-        value.id !== person.id ||
-        value.league !== person.league ||
-        value.name !== person.name
+        String(value.id) !== String(given.id) ||
+        (given.league && value.league !== given.league) ||
+        (given.name && value.name !== given.name)
       )
         throw Error();
       return value;
     },
   );
   const data = resource.data;
+  const person = {
+    ...given,
+    id: data?.id ?? given.id,
+    name: given.name || data?.name,
+    league: given.league || data?.selected_league || data?.league,
+  };
   const entry = athletes.find((x) => x.id === person.id);
-  const stats =
-    person.league === "nba"
-      ? { PTS: "points", REB: "rebounds", AST: "assists" }
-      : {
-          pass_yds: "passing yds",
-          rush_yds: "rushing yds",
-          rec_yds: "receiving yds",
-          rec: "catches",
-        };
   return (
     <>
       <T bold size={34}>
-        {person.name}
+        {person.name || "Player"}
       </T>
       <T color={c.muted}>
-        {[person.league.toUpperCase(), data?.team, data?.position]
+        {[person.league?.toUpperCase(), data?.team, data?.position]
           .filter(Boolean)
           .join(" · ")}
       </T>
@@ -148,13 +143,10 @@ export function Player({ person, open, follow }) {
         data.recent_games.slice(0, 8).map((g, i) => (
           <Item
             key={i}
-            title={[g.date, g.opponent && "vs " + g.opponent]
+            title={[g.date, g.opponent && (g.home === false ? "at " : "vs ") + g.opponent]
               .filter(Boolean)
               .join(" · ")}
-            subtitle={Object.entries(stats)
-              .filter(([k]) => Number.isFinite(g.stats?.[k]))
-              .map(([k, label]) => g.stats[k] + " " + label)
-              .join(" · ")}
+            subtitle={statLine(person.league, g.stats)}
           />
         ))
       )}
@@ -261,7 +253,7 @@ export function Game({ game, p, save, open, follow, active }) {
     </NativeScoreDetail>
   );
 }
-export function Play({ p, jump, open, nbaPreviewEnabled = false }) {
+export function Play({ p, jump, open, navigate, nbaPreviewEnabled = false }) {
   const c = useContext(Theme);
   const picks = Object.values(p.picks || {}).sort(
     (a, b) => b.game.time - a.game.time,
@@ -272,6 +264,16 @@ export function Play({ p, jump, open, nbaPreviewEnabled = false }) {
         Play
       </T>
       {nbaPreviewEnabled && <Item title="NBA weekly lineup" subtitle="Offline example · Create, review and simulate live scoring" onPress={()=>open(nbaPreviewRoute())} />}
+      <View>
+        {[
+          ["UFC picks", "Pick winners on the next card", "/leagues/ufc?tab=predict"],
+          ["UFC lineup", "Turn your picks into a DraftKings-style lineup", "/leagues/ufc?tab=lineup"],
+          ["Bracket Challenge", "College football playoff bracket", "/brackets"],
+          ["Predict", "Matchup predictions and models", "/predict"],
+        ].map(([title, subtitle, path]) => (
+          <Item key={path} title={title} subtitle={subtitle} onPress={() => navigate(path)} />
+        ))}
+      </View>
       <T bold size={22}>
         My picks
       </T>
@@ -292,40 +294,6 @@ export function Play({ p, jump, open, nbaPreviewEnabled = false }) {
         />
       ))}
       <Button primary label="Find a game" onPress={() => jump("Scores")} />
-      <Item
-        title="College Football Playoff"
-        subtitle="View the field"
-        onPress={() => open({ type: "College playoff" })}
-      />
-    </>
-  );
-}
-export function Playoff() {
-  const r = useResource("brackets/cfp-2026");
-  return (
-    <>
-      <T size={30} bold>
-        College Football Playoff
-      </T>
-      {r.data?.teams?.length ? (
-        <>
-          <T bold>
-            {r.data.state === "official" ? "Official field" : "Projected field"}{" "}
-            · {new Date(r.data.publishedAt).toLocaleDateString()}
-          </T>
-          <View>
-            {r.data.teams.map((t) => (
-              <Item
-                key={t.id}
-                title={t.seed + ". " + t.name}
-                subtitle={t.record}
-              />
-            ))}
-          </View>
-        </>
-      ) : (
-        <Notice resource={r} empty="The field has not been published." />
-      )}
     </>
   );
 }

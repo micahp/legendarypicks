@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { HOME } from "./navigation.cjs";
 import { getJson } from "./apiClient.cjs";
 import { games } from "./pilot.cjs";
 
@@ -18,23 +17,16 @@ export function useResource(path, transform = (x) => x) {
     if (!path) return;
     const controller = new AbortController();
     let active = true;
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    fetch(HOME + "api/" + path, { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
+    getJson("/" + path, { signal: controller.signal })
       .then(transform)
       .then((data) => {
         if (active) set({ path, attempt, data });
       })
       .catch(() => {
         if (active) set({ path, attempt, error: true });
-      })
-      .finally(() => clearTimeout(timeout));
+      });
     return () => {
       active = false;
-      clearTimeout(timeout);
       controller.abort();
     };
   }, [path, attempt]);

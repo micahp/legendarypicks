@@ -67,6 +67,15 @@ class OfficialCurrent(unittest.TestCase):
             current.parse_roster(table('Active',[('Only Player','K')]))
         with self.assertRaisesRegex(ValueError,'UNKNOWN_OR_DUPLICATE_SECTION'):
             current.parse_roster(page+table('Unknown status',[('New Player','K')]))
+        active = [('Act Player '+str(i),'WR') for i in range(49)]
+        practice19 = [('Ps Player '+str(i),'WR') for i in range(19)]
+        parsed = current.parse_roster(table('Active',active)+table('Practice Squad',practice19))
+        self.assertEqual(19, sum(r['status'] == 'DEV' for r in parsed))  # BAL 2026-12-20: 19 listed, accepted
+        practice23 = [('Ps Player '+str(i),'WR') for i in range(23)]
+        with self.assertRaisesRegex(ValueError,'COUNT_INVALID'):
+            current.parse_roster(table('Active',active)+table('Practice Squad',practice23))
+        traded = current.parse_roster(page+table('TRD',[('Traded Player','LB')]))
+        self.assertEqual(['TRD'], [r['status'] for r in traded if r['name'] == 'Traded Player'])  # MIN 2026-12-20
         rows = current.parse_roster(page)
         with sqlite3.connect(':memory:') as empty:
             empty.row_factory = sqlite3.Row
@@ -98,6 +107,15 @@ class OfficialIdentityEvidence(unittest.TestCase):
         out = current.resolve_identities([{'name': 'David Long Jr.', 'status': 'DEV', 'position': 'CB'}], con, 'LAR')
         self.assertEqual('00-0035665', out[0]['gsis_id'])
         self.assertEqual('name_and_position', out[0]['identity_basis'])
+
+    def test_override_wins_over_a_name_match_to_a_different_player(self):
+        # BAL 2026-12-20: the name match chose the father; the override names the son's GSIS.
+        con = self.memory_db()
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('Lardarius Webb','00-0027060','nfl','BAL','CB')")
+        con.execute("INSERT INTO players(name,nfl_gsis_id,league,team,position) VALUES('Ladarius Webb Jr.','00-0040993','nfl','BAL','DB')")
+        row = [{'name': 'Lardarius Webb Jr.', 'status': 'DEV', 'position': 'CB'}]
+        out = current.resolve_identities(row, con, 'BAL', overrides={('BAL', 'Lardarius Webb Jr.'): '00-0040993'})
+        self.assertEqual(('00-0040993', 'owner_confirmed_override'), (out[0]['gsis_id'], out[0]['identity_basis']))
 
     def test_name_with_no_position_match_refuses(self):
         con = self.memory_db()

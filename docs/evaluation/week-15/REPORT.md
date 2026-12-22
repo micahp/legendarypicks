@@ -3,7 +3,7 @@
 | Model | Game | Valid / observed | Boxscores | Mean home | Mean away | PPR MAE | Prop Brier |
 |---|---|---:|---:|---:|---:|---:|---:|
 | v1.5-reconciled | 2026_15_ATL_WAS | 100/100 | 100 | 23.870 | 19.600 | unavailable | unavailable |
-| v1.5-reconciled | 2026_15_BAL_PIT | 100/100 | 0 | 24.300 | 19.930 | unavailable | unavailable |
+| v1.5-reconciled | 2026_15_BAL_PIT | 100/100 | 100 | 22.930 | 18.820 | unavailable | unavailable |
 | v1.5-reconciled | 2026_15_CHI_BUF | 100/100 | 100 | 25.230 | 24.530 | unavailable | unavailable |
 | v1.5-reconciled | 2026_15_CIN_CAR | 100/100 | 100 | 19.150 | 26.880 | unavailable | unavailable |
 | v1.5-reconciled | 2026_15_CLE_NYG | 100/100 | 100 | 17.250 | 19.500 | unavailable | unavailable |
@@ -19,7 +19,7 @@
 | v1.5-reconciled | 2026_15_SEA_PHI | 100/100 | 100 | 23.720 | 24.430 | unavailable | unavailable |
 | v1.5-reconciled | 2026_15_SF_LAC | 100/100 | 100 | 25.240 | 23.820 | unavailable | unavailable |
 | v2-simplified-reconciled | 2026_15_ATL_WAS | 100/100 | 100 | 21.890 | 19.180 | unavailable | unavailable |
-| v2-simplified-reconciled | 2026_15_BAL_PIT | 100/100 | 100 | 20.010 | 21.290 | unavailable | unavailable |
+| v2-simplified-reconciled | 2026_15_BAL_PIT | 100/100 | 100 | 19.320 | 22.050 | unavailable | unavailable |
 | v2-simplified-reconciled | 2026_15_CHI_BUF | 100/100 | 100 | 24.720 | 24.360 | unavailable | unavailable |
 | v2-simplified-reconciled | 2026_15_CIN_CAR | 100/100 | 100 | 20.270 | 26.850 | unavailable | unavailable |
 | v2-simplified-reconciled | 2026_15_CLE_NYG | 100/100 | 100 | 16.940 | 20.410 | unavailable | unavailable |
@@ -35,6 +35,7 @@
 | v2-simplified-reconciled | 2026_15_SEA_PHI | 100/100 | 100 | 19.490 | 22.740 | unavailable | unavailable |
 | v2-simplified-reconciled | 2026_15_SF_LAC | 100/100 | 100 | 19.080 | 26.910 | unavailable | unavailable |
 | V1 Complete main (ade7ba6) | 2026_15_ATL_WAS | 99/100 | 0 | 53.677 | 41.485 | unavailable | unavailable |
+| V1 Complete main (ade7ba6) | 2026_15_BAL_PIT | 99/100 | 0 | 39.020 | 92.667 | unavailable | unavailable |
 | V1 Complete main (ade7ba6) | 2026_15_CHI_BUF | 99/100 | 0 | 71.879 | 33.192 | unavailable | unavailable |
 | V1 Complete main (ade7ba6) | 2026_15_CIN_CAR | 100/100 | 0 | 121.610 | 84.420 | unavailable | unavailable |
 | V1 Complete main (ade7ba6) | 2026_15_CLE_NYG | 100/100 | 0 | 51.400 | 100.850 | unavailable | unavailable |
@@ -50,6 +51,7 @@
 | V1 Complete main (ade7ba6) | 2026_15_SEA_PHI | 100/100 | 0 | 48.400 | 61.280 | unavailable | unavailable |
 | V1 Complete main (ade7ba6) | 2026_15_SF_LAC | 100/100 | 0 | 93.580 | 63.060 | unavailable | unavailable |
 | V1 Complete dev (dcc4112) | 2026_15_ATL_WAS | 98/100 | 0 | 121.520 | 106.235 | unavailable | unavailable |
+| V1 Complete dev (dcc4112) | 2026_15_BAL_PIT | 99/100 | 0 | 80.515 | 82.091 | unavailable | unavailable |
 | V1 Complete dev (dcc4112) | 2026_15_CHI_BUF | 98/100 | 0 | 76.643 | 121.173 | unavailable | unavailable |
 | V1 Complete dev (dcc4112) | 2026_15_CIN_CAR | 99/100 | 0 | 120.626 | 77.808 | unavailable | unavailable |
 | V1 Complete dev (dcc4112) | 2026_15_CLE_NYG | 95/100 | 0 | 71.053 | 52.158 | unavailable | unavailable |
@@ -69,17 +71,17 @@
 
 | Model | Games | Brier | Margin MAE | Total MAE | Win right | Cover right | Over right | Points per team | Valid / observed seeds |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| v1.5-reconciled | 16 | 0.281 | 10.6 | 9.7 | 6/14 | 6/16 | 5/16 | 22.5 | 1600/1600 |
-| v2-simplified-reconciled | 16 | 0.235 | 9.2 | 9.0 | 7/15 | 8/16 | 7/16 | 21.3 | 1600/1600 |
-| V1 Complete main (ade7ba6) | 15 | 0.372 | 28.2 | 81.5 | 7/15 | 6/15 | 10/15 | 64.2 | 1497/1500 |
-| V1 Complete dev (dcc4112) | 15 | 0.343 | 26.3 | 142.9 | 8/15 | 9/15 | 10/15 | 94.8 | 1472/1500 |
+| v1.5-reconciled | 16 | 0.281 | 10.6 | 9.5 | 6/14 | 6/16 | 5/16 | 22.4 | 1600/1600 |
+| v2-simplified-reconciled | 16 | 0.236 | 9.3 | 9.0 | 7/15 | 8/16 | 7/16 | 21.3 | 1600/1600 |
+| V1 Complete main (ade7ba6) | 16 | 0.363 | 29.8 | 83.1 | 7/15 | 7/16 | 10/16 | 64.3 | 1596/1600 |
+| V1 Complete dev (dcc4112) | 16 | 0.322 | 24.7 | 142.5 | 8/15 | 10/16 | 10/16 | 94.0 | 1571/1600 |
 | market (closing line) | 16 | unavailable | 8.4 | 7.4 | n/a | n/a | n/a | 22.8 | n/a |
 
 Input report-dir:/root/runs/week-15/slc-family-100-20261220/out: adapter; 32/32 completed chunks; 0 failures.
 
-Input v1c-rows:/root/runs/week-15/v1c/out/ade7ba6/rows.jsonl: adapter; None/None completed chunks; 8 failures.
+Input v1c-rows:/root/runs/week-15/v1c/out/ade7ba6/rows.jsonl: adapter; None/None completed chunks; 0 failures.
 
-Input v1c-rows:/root/runs/week-15/v1c/out/dcc4112/rows.jsonl: adapter; None/None completed chunks; 16 failures.
+Input v1c-rows:/root/runs/week-15/v1c/out/dcc4112/rows.jsonl: adapter; None/None completed chunks; 0 failures.
 
 Missing facts are not zero. Observed seeds exclude unavailable failed chunks; manifest failure records are preserved. Retrospective runs are not prospective forecasts.
 
@@ -93,8 +95,18 @@ original snapshots, outputs and V1 Complete rows are kept on the fast host under
 
 ## Unverified-snapshot full games (2026-12-22)
 
-BAL_PIT ran on a research (unverified) snapshot. The V1.5 engine played every seed to the end,
-overtime included, but withheld `valid_full_game` because the input was unverified and labelled the
-final score `regulation_end_only`. The grader now counts a seed with `complete_game` true and no
-blocker in that case, so V1.5 grades all 16 games. V1 Complete still has no BAL_PIT run: it refuses
-an unverified snapshot before kickoff.
+A full game played on a research (unverified) snapshot now counts. The grader counts a V1.5 or V2 seed
+with `complete_game` true and no blocker even when the engine labelled the score `regulation_end_only`,
+and a V1 Complete seed no longer needs `snapshot_verified`. The engines no longer refuse an unverified
+snapshot (LP dev af448839, 99cf9531).
+
+## BAL_PIT rerun (2026-12-22)
+
+BAL_PIT was rerun on all four models from one pregame snapshot (manual-20261220T1747Z).
+Before, SLC used a snapshot taken after kickoff and V1 Complete could not run the game.
+The snapshot builder missed Mike Badgley's practice-squad elevation, because it read only the
+"Elevated for Week N" wording (fixed in LP dev f0788af9). The snapshot was patched so that Badgley
+is elevated and assigned as PIT's kicker; no other roster entry changed. V1 Complete now uses the
+roster that the snapshot gives (f0788af9). The V1.5 pack was patched to drop its verified check, and
+that changes the pack hash and therefore the seed draws, so V1.5 BAL_PIT numbers are new draws.
+The originals are on the fast host under /root/runs/week-15/bal-elevation-orig.

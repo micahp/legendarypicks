@@ -1,7 +1,9 @@
-"""Strict participant checks for the V1 Complete live-play path.
+"""Participant checks for the V1 Complete live-play path.
 
-The resolved roster is the source of eligibility. In particular, a projected
-practice-squad elevation is not an actual game-specific elevation.
+The snapshot's resolved roster is the source of eligibility, read the same way
+every model reads it (V2's kicker rule): an official participant, or a projected
+practice-squad elevation that the snapshot assigned to a role. V1 Complete adds
+no eligibility rule of its own (Micah 2026-12-22).
 """
 from types import MappingProxyType
 
@@ -20,13 +22,14 @@ def eligible_ids(resolved_team):
         if not player_id:
             raise ValueError('v1_complete_roster_player_id_missing')
         valid = (player.get('official_eligible') is True
-                 and player.get('membership') in ('ACTIVE_ROSTER', 'ELEVATED')
-                 and player.get('exclusion_reason') is None)
+                 or (player.get('projected_participant') is True
+                     and player.get('projection_status') == 'PROJECTED_ELEVATION'))
         if player_id in by_id and by_id[player_id] != valid:
             raise ValueError('v1_complete_roster_conflicting_eligibility:' + player_id)
         by_id[player_id] = valid
     for role in resolved_team.get('roles', []):
-        if role.get('required') and (role.get('status') != 'ASSIGNED' or not by_id.get(role.get('gsis_id'), False)):
+        if role.get('required') and (role.get('status') not in ('ASSIGNED', 'PROJECTED')
+                                     or not by_id.get(role.get('gsis_id'), False)):
             raise ValueError('v1_complete_roster_unresolved_role:' + str(role.get('role')))
     return frozenset(player_id for player_id, valid in by_id.items() if valid)
 

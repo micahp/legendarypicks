@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { HOME, classifyUrl, classifyNavigation } = require('../navigation.cjs');
+const { HOME, resolveOrigin, classifyUrl, classifyNavigation } = require('../navigation.cjs');
 
 test('first-party routes stay in the wrapper', () => {
   for (const path of ['', 'scores', 'props', 'leagues', 'news', 'esports', 'predict', 'brackets', 'player/123?league=ufc#stats']) {
@@ -147,20 +147,23 @@ test("school and team connections follow distinct IDs and survive reloading gues
     assert.deepEqual(scoreboard(rows, p, area), [rows[index]]);
 });
 
-const { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, readRouteMessage, navigationScript, SHELL_SCRIPT } = require('../tabs.cjs');
-test('all existing global web destinations are reachable from tabs or More', () => {
-  assert.deepEqual([...TABS, ...MORE].map(t => t.path).filter(Boolean).sort(), ['/', '/brackets','/esports','/news','/predict','/props','/scores']);
+const { TABS, SHEETS, SHEET_ITEMS, pathOf, tabForUrl, isRoot, destination, nativeHome, readRouteMessage, navigationScript, SHELL_SCRIPT } = require('../tabs.cjs');
+test('all existing global web destinations are reachable from tabs or their sheets', () => {
+  assert.deepEqual([...TABS, ...SHEET_ITEMS].map(t => t.path).filter(Boolean).filter(p => !p.includes('?')).sort(), ['/', '/brackets','/esports','/leagues/pwhl','/news','/predict','/props','/scores']);
+  assert.deepEqual(TABS.map(t => t.id), ['home', 'scores', 'play', 'explore', 'profile']);
   for (const tab of TABS.filter(t => t.path)) assert.equal(tabForUrl(destination(tab.path)), tab.id);
-  for (const item of MORE) assert.equal(tabForUrl(destination(item.path)), 'more');
+  for (const tab of TABS.filter(t => t.sheet)) assert.ok(SHEETS[tab.sheet], tab.id + ' opens a sheet');
+  for (const item of SHEETS.play.items) assert.equal(tabForUrl(destination(item.path)), 'play');
+  for (const item of SHEETS.explore.items) assert.equal(tabForUrl(destination(item.path)), 'explore');
   assert.equal(destination('/profile'), null);
   assert.equal(destination('https://evil.example/'), null);
 });
 test('detail and query routes highlight the matching tab', () => {
   assert.equal(tabForUrl(HOME + 'game/nfl/123'), 'scores');
   assert.equal(tabForUrl(HOME + 'player/42'), 'explore');
-  assert.equal(tabForUrl(HOME + 'leagues/ufc'), 'explore');
-  assert.equal(tabForUrl(HOME + 'esports/call-of-duty'), 'more');
-  assert.equal(tabForUrl(HOME + 'news?league=nba#today'), 'news');
+  assert.equal(tabForUrl(HOME + 'leagues/ufc'), 'play');
+  assert.equal(tabForUrl(HOME + 'esports/call-of-duty'), 'explore');
+  assert.equal(tabForUrl(HOME + 'news?league=nba#today'), 'explore');
   assert.equal(tabForUrl('https://evil.example/scores'), null);
   assert.equal(pathOf(HOME + 'scores/?date=today'), '/scores');
   assert.equal(isRoot(HOME + 'scores?date=today'), true);
@@ -177,7 +180,7 @@ test('route bridge accepts only bounded first-party route reports', () => {
 });
 test('injected scripts parse and reject arbitrary native destinations', () => {
   assert.doesNotThrow(() => new (require('node:vm').Script)(SHELL_SCRIPT));
-  for (const item of [...TABS,...MORE].filter(t => t.path)) {
+  for (const item of [...TABS,...SHEET_ITEMS].filter(t => t.path)) {
     assert.doesNotThrow(() => new (require('node:vm').Script)(navigationScript(item.path)));
   }
   assert.equal(navigationScript('/bad'), null);

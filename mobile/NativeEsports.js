@@ -6,6 +6,7 @@ import {
   PARENT_HOST, buildBroadcastViews, clockLabel, fmtCountdown, fmtViewers, groupByLocalDay, liveMatchKey,
   playableSources, playerDocument, splitSchedule, watchLabel,
 } from './esportsLogic.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Native Esports, live watch only: the broadcasts on air now, their embedded players, Up Next, and
 // the rest of the live board. The league desk, MSI and EWC modules and the upcoming schedule stay on the web.
@@ -13,6 +14,8 @@ const POLL_MS = 10_000;
 const PLAYER_BASE = `https://${PARENT_HOST}`;
 
 export default function NativeEsports({ navigate }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [upcoming, setUpcoming] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -84,7 +87,7 @@ export default function NativeEsports({ navigate }) {
       </View>
 
       {!loaded ? (
-        <ActivityIndicator color="#22c55e" style={styles.spinner} />
+        <ActivityIndicator color={tint('#22c55e')} style={styles.spinner} />
       ) : loadError && !upcoming ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{loadError}</Text>
@@ -201,7 +204,7 @@ export default function NativeEsports({ navigate }) {
           {upcoming.error ? <Text style={styles.muted}>Schedule unavailable right now — retrying.</Text> : null}
           {!upcoming.error && upcoming.building && slate.length === 0 ? (
             <View style={styles.building}>
-              <ActivityIndicator color="#ef4444" />
+              <ActivityIndicator color={tint('#ef4444')} />
               <Text style={styles.muted}>Building the board. Pulling live matches, schedule, and results.</Text>
             </View>
           ) : null}
@@ -241,6 +244,7 @@ export default function NativeEsports({ navigate }) {
 
 // One scheduled or finished match, as on the web's Schedule & Results list.
 function ScheduleRow({ m }) {
+  const styles = useStyles();
   const finished = !!m.finished;
   const edge = m.model?.edge;
   const strongEdge = edge && Math.abs(edge) >= 4;
@@ -291,6 +295,7 @@ function isPlayable(watch) {
 }
 
 function MatchTeams({ match, compact = false }) {
+  const styles = useStyles();
   const scoreA = match.score?.a;
   const scoreB = match.score?.b;
   return (
@@ -307,7 +312,7 @@ function MatchTeams({ match, compact = false }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   pad: { padding: 16, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

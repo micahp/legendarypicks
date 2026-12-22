@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestJson } from './apiClient.cjs';
-import { randomId } from './deviceId';
+import CompetitionPanel from './CompetitionPanel';
 import { CFP_ROUNDS, CFP_POINTS, cfpDraw, participants, validate, select, modelBracket } from './bracketEngine.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Native CFB Bracket Challenge (the 2026 CFP bracket). Mirrors pages/brackets/index.tsx:
-// pick the 11 games, fill from seeds or the model, submit an entry, pick a pool, read the leaderboard.
+// pick the 11 games, fill from seeds or the model, and compete through an account.
 // Not ported yet: team scouting reports and the path-to-victory scenario analysis.
 const BASE = '/brackets/cfp-2026';
 const pct = value => (value === null || value === undefined ? '—' : (value * 100).toFixed(1) + '%');
@@ -16,6 +17,8 @@ const when = value => {
 };
 
 export default function NativeBracket() {
+  const styles = useStyles();
+  const tint = useTint();
   const [tournament, setTournament] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(null);
@@ -25,14 +28,6 @@ export default function NativeBracket() {
   const [picks, setPicks] = useState({});
   const [readyKey, setReadyKey] = useState('');
   const [round, setRound] = useState(0);
-  const [groups, setGroups] = useState([]);
-  const [group, setGroup] = useState('');
-  const [groupName, setGroupName] = useState('');
-  const [privateGroup, setPrivateGroup] = useState(true);
-  const [alias, setAlias] = useState('');
-  const [entry, setEntry] = useState('');
-  const [board, setBoard] = useState(null);
-  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [revision, setRevision] = useState(0);
 
@@ -45,9 +40,6 @@ export default function NativeBracket() {
         if (!live) return;
         setTournament(data);
         setError(null);
-        if (data.state === 'official') {
-          requestJson(BASE + '/groups').then(list => live && setGroups(Array.isArray(list) ? list : [])).catch(() => {});
-        }
         if (data.state === 'official' && data.projectedAvailable) {
           requestJson(BASE + '/projected').then(p => live && setProj(p)).catch(() => {});
         } else {
@@ -80,7 +72,7 @@ export default function NativeBracket() {
   const official = active?.state === 'official';
   const locked = official && !active.entriesOpen;
   const ready = !!key && readyKey === key;
-  const editable = ready && !locked && !entry && !busy && !viewOfficial;
+  const editable = ready && !locked && !viewOfficial;
   const model = active?.model;
   const probability = (g, a, b) => {
     const p = model?.probabilities;
@@ -94,13 +86,12 @@ export default function NativeBracket() {
   const results = active?.results || {};
   const shown = viewOfficial ? results : picks;
 
-  // Restore this bracket's saved draft and any submitted entry for it.
+  // Restore the local bracket draft.
   useEffect(() => {
     if (!key || !active) return;
     let cancelled = false;
     (async () => {
       let restored = {};
-      let savedEntry = '';
       try {
         const saved = JSON.parse((await AsyncStorage.getItem(key)) || '{}');
         validate(cfpDraw(active.teams), saved);
@@ -108,14 +99,8 @@ export default function NativeBracket() {
       } catch {
         setNotice('Draft could not be restored.');
       }
-      try {
-        savedEntry = (await AsyncStorage.getItem(key + ':entry')) || '';
-      } catch {
-        savedEntry = '';
-      }
       if (cancelled) return;
       setPicks(restored);
-      setEntry(savedEntry);
       setReadyKey(key);
     })();
     return () => { cancelled = true; };
@@ -126,21 +111,6 @@ export default function NativeBracket() {
     if (!key || readyKey !== key) return;
     AsyncStorage.setItem(key, JSON.stringify(picks)).catch(() => setNotice('Local draft saving unavailable.'));
   }, [key, readyKey, picks]);
-
-  // Leaderboard for the chosen pool, once the field is official.
-  useEffect(() => {
-    if (!official) { setBoard(null); return undefined; }
-    let live = true;
-    const params = new URLSearchParams();
-    if (group) params.set('group', group);
-    if (entry) params.set('entry', entry);
-    const get = () => requestJson(BASE + '/leaderboard?' + params).then(x => live && setBoard(x)).catch(e => {
-      if (live) { setBoard(null); setNotice(e.message); }
-    });
-    get();
-    const timer = setInterval(get, 30000);
-    return () => { live = false; clearInterval(timer); };
-  }, [official, group, entry, revision]);
 
   const choose = (gameId, team) => {
     try {
@@ -165,49 +135,6 @@ export default function NativeBracket() {
     }
   };
 
-  const submit = async () => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      validate(draw, picks, true);
-      const body = { name: alias.trim(), picks, group: group || null };
-      // Same request ID for the same bracket and name, so a retry cannot create a second entry.
-      const requestKey = key + ':submission:' + JSON.stringify(body);
-      let requestId = await AsyncStorage.getItem(requestKey);
-      if (!requestId) {
-        requestId = randomId();
-        await AsyncStorage.setItem(requestKey, requestId);
-      }
-      const created = await requestJson(BASE + '/entries', { method: 'POST', body: { ...body, requestId } });
-      setEntry(created.id);
-      await AsyncStorage.setItem(key + ':entry', created.id);
-    } catch (submitError) {
-      setNotice(submitError.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const createGroup = async () => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const created = await requestJson(BASE + '/groups', { method: 'POST', body: { name: groupName, private: privateGroup } });
-      setGroup(created.id);
-      setGroupName('');
-      setGroups(await requestJson(BASE + '/groups'));
-    } catch (groupError) {
-      setNotice(groupError.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const newEntry = async () => {
-    setEntry('');
-    await AsyncStorage.removeItem(key + ':entry').catch(() => {});
-  };
-
   const roundGames = draw.filter(g => g.round === round);
   const name = id => (id && by[id] ? by[id].name : 'Winner TBD');
 
@@ -220,7 +147,7 @@ export default function NativeBracket() {
       </View>
 
       {notice && <Text style={styles.warn}>{notice}</Text>}
-      {!loaded && <ActivityIndicator color="#22c55e" />}
+      {!loaded && <ActivityIndicator color={tint('#22c55e')} />}
 
       {loaded && !active && (
         <View style={styles.card}>
@@ -263,7 +190,6 @@ export default function NativeBracket() {
               <Action label="Fill higher seeds" disabled={!editable} onPress={fillHigher} />
               {model && <Action label="Fill model picks" disabled={!editable} onPress={fillModel} />}
               <Action label="Reset" disabled={!editable} onPress={() => setPicks({})} />
-              {entry ? <Action label="New entry" onPress={newEntry} /> : null}
             </View>
           </View>
 
@@ -303,53 +229,10 @@ export default function NativeBracket() {
             );
           })}
 
-          {official && (
-            <View style={styles.card}>
-              <Text style={styles.player}>Competition</Text>
-              {!locked && active.writesEnabled ? (
-                <>
-                  <View style={styles.chips}>
-                    <Chip label="Global challenge" on={!group} onPress={() => setGroup('')} />
-                    {groups.map(g => <Chip key={g.id} label={g.name} on={group === g.id} onPress={() => setGroup(g.id)} />)}
-                  </View>
-                  <TextInput value={groupName} onChangeText={setGroupName} placeholder="New group name" placeholderTextColor="#52525b" maxLength={60} style={styles.input} />
-                  <View style={styles.row}>
-                    <Chip label={privateGroup ? 'Unlisted (invite only)' : 'Listed'} on={privateGroup} onPress={() => setPrivateGroup(v => !v)} />
-                    <Action label="Create group" disabled={busy || !groupName.trim()} onPress={createGroup} />
-                  </View>
-                  <TextInput value={alias} onChangeText={setAlias} placeholder="Display name" placeholderTextColor="#52525b" maxLength={40} style={styles.input} />
-                  <Action label="Submit bracket" disabled={!complete || !alias.trim() || !editable} onPress={submit} />
-                  <Text style={styles.faint}>No account. Submitted entries are final; names are not verified. Picks are hidden until lock.</Text>
-                </>
-              ) : (
-                <Text style={styles.message}>{active.writesEnabled ? 'Entries are locked.' : 'Anonymous submissions are not enabled.'}</Text>
-              )}
-              {entry ? <Text style={styles.streakWin}>Entry submitted. Picks are revealed at lock.</Text> : null}
-            </View>
-          )}
+          {official && ready && !viewProjected && <CompetitionPanel key={active.id}
+            tournamentId={active.id} teams={active.teams} picks={picks} setPicks={setPicks} complete={complete} locked={locked} />}
 
-          {board && (
-            <View style={styles.card}>
-              <Text style={styles.player}>{board.group?.name || 'Global'} leaderboard</Text>
-              <Text style={styles.message}>{board.entryCount} entries · {board.locked ? `${board.perfectCount} perfect` : 'Picks revealed at lock'}</Text>
-              {(board.standings || []).slice(0, 25).map(row => (
-                <View key={row.id} style={styles.row}>
-                  <Text style={styles.message}>{row.rank}. {row.name}{row.id === entry ? ' (you)' : ''}</Text>
-                  <Text style={styles.teamName}>{row.score}</Text>
-                </View>
-              ))}
-              {board.path && (
-                <Text style={styles.faint}>Outright winning paths: {board.path.soleWins} · Tied: {board.path.tiedWins} · Max {board.path.maxPossible} pts</Text>
-              )}
-            </View>
-          )}
 
-          <View style={styles.card}>
-            <Text style={styles.player}>Beat the model</Text>
-            {model
-              ? <Text style={styles.message}>{model.id} · frozen {model.asOf}</Text>
-              : <Text style={styles.message}>No approved tournament-wide model forecast. The higher-seed benchmark is not the model.</Text>}
-          </View>
         </>
       )}
     </ScrollView>
@@ -357,6 +240,7 @@ export default function NativeBracket() {
 }
 
 function Action({ label, onPress, disabled }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={!!disabled}
       onPress={onPress} style={[styles.action, disabled && styles.disabled]}>
@@ -366,6 +250,7 @@ function Action({ label, onPress, disabled }) {
 }
 
 function Toggle({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.action, on && styles.chipOn]}>
       <Text style={styles.actionText}>{label}</Text>
@@ -374,6 +259,7 @@ function Toggle({ label, on, onPress }) {
 }
 
 function Chip({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
@@ -381,7 +267,7 @@ function Chip({ label, on, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   page: { padding: 16, gap: 12 },
   card: { backgroundColor: '#18181b', borderRadius: 12, padding: 14, gap: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },

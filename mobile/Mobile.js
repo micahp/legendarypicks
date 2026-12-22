@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import {
   View,
   Pressable,
@@ -12,9 +12,10 @@ import {
   Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as Notifications from "expo-notifications";
 import Storage from "expo-sqlite/kv-store";
 import { preferences, states } from "./directory.cjs";
-import { rank, stories } from "./pilot.cjs";
+import { games, stories } from "./pilot.cjs";
 import { athletes } from "./coverage.cjs";
 import Onboarding from "./Onboarding";
 import {
@@ -28,16 +29,18 @@ import {
   wrap,
   content,
 } from "./ui";
-import { Home, Scoreboard, AllPlayers } from "./Boards";
+import { HomeAreas, Scoreboard, AllPlayers } from "./Boards";
 import {
-  Research,
+  Explore,
   Player,
   Story,
   Game,
   Play,
   History,
-  Playoff,
 } from "./Details";
+import NativeHome from "./NativeHome";
+import NativeScores from "./NativeScores";
+import NativePwhl from "./NativePwhl";
 import NativeProps from "./NativeProps";
 import NativePredict from "./NativePredict";
 import NativeEsports from "./NativeEsports";
@@ -46,13 +49,13 @@ import NativeBracket from "./NativeBracket";
 import NativeNews, { GameStoryDetail, ConversationDetail } from "./NativeNews";
 import NativeScoreDetail from "./NativeScoreDetail";
 import { classifyUrl } from "./navigation.cjs";
+import { nativePathFor, screenFor } from "./nativeRoutes.cjs";
 import NativeNbaWeeklyLineup, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaWeeklyPreview } from "./NativeNbaWeeklyLineup";
 
-function openExternal(url) {
-  if (typeof url !== "string" || classifyUrl(url) === "block") return Alert.alert("Link unavailable");
-  Linking.openURL(url).catch(() => Alert.alert("Link unavailable"));
-}
-const fullHeightScreens = new Set(["News", "Game article", "News article", "Matchup", "Game"]);
+// These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
+const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esports", "UFC", "Bracket", "PWHL",
+  "News", "Game article", "News article", "Matchup", "Game"]);
+const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA lineups", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game" };
 
 const key = "pilot.v1";
 const tabs = ["Home", "Scores", "Props", "Play", "Profile"];
@@ -107,16 +110,50 @@ export default function Mobile() {
 }
 function Experience({ p, save }) {
   const c = useContext(Theme);
-  const [tab, jump] = useState("Home"),
-    [stack, setStack] = useState([]);
+  const [tab, setTab] = useState("Home"),
+    [stack, setStack] = useState([]),
+    [visited, setVisited] = useState(["Home"]),
+    [homeRefresh, setHomeRefresh] = useState(0);
+  // Tabs stay mounted after the first visit, so filters and scroll position survive a switch.
+  const jump = (next) => {
+    setStack([]);
+    setTab(next);
+    setVisited((old) => (old.includes(next) ? old : [...old, next]));
+  };
   const nbaPreviewRecord = useNbaWeeklyPreview(NBA_PREVIEW_ENABLED);
   const open = (screen) => setStack((old) => [...old, screen]);
   const close = () => setStack((old) => old.slice(0, -1));
+  const navigate = (path, item) => {
+    const next = screenFor(path, item);
+    if (!next) return Alert.alert("This page is not available in the app");
+    if (next.tab) return jump(next.tab);
+    const [, , league] = path.split("/");
+    // An esports match has its own page. Other games open with the pick, players and follow buttons.
+    const game = next.type === "Matchup" && item && league !== "call-of-duty" && games([item], league)[0];
+    open(game ? { type: "Game", game } : next);
+  };
+  const openExternal = (url) => {
+    const path = classifyUrl(url) === "internal" && nativePathFor(url);
+    if (path) return navigate(path);
+    if (classifyUrl(url) === "block") return Alert.alert("Link unavailable");
+    Linking.openURL(url).catch(() => Alert.alert("Link unavailable"));
+  };
+  const lastNotification = useRef(null);
+  useEffect(() => {
+    const opened = (response) => {
+      const request = response?.notification?.request;
+      if (!request?.identifier || lastNotification.current === request.identifier) return;
+      lastNotification.current = request.identifier;
+      if (request.content?.data?.screen === "brackets") open({ type: "Bracket" });
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(opened);
+    Notifications.getLastNotificationResponseAsync().then(opened).catch(() => {});
+    return () => sub.remove();
+  }, []);
   const edit = (step) => save({ step, editing: true });
   const done = () => {
     if (save({ step: "Home", editing: false })) {
       jump("Home");
-      setStack([]);
     }
   };
   useEffect(() => {
@@ -150,7 +187,7 @@ function Experience({ p, save }) {
       />
     );
   };
-  const shared = { p, save, follow, open, jump, edit, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
+  const shared = { p, save, follow, open, jump, edit, navigate, openExternal, homeRefresh, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
   return (
     <>
       <View
@@ -171,7 +208,7 @@ function Experience({ p, save }) {
           </T>
         )}
         {stack.length ? (
-          <T bold numberOfLines={1}>{stack.at(-1).type === NBA_PREVIEW_ROUTE ? "NBA lineups" : stack.at(-1).type}</T>
+          <T bold numberOfLines={1}>{screenTitles[stack.at(-1).type] || stack.at(-1).type}</T>
         ) : (
           <Button
             label="Search"
@@ -185,19 +222,22 @@ function Experience({ p, save }) {
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {[{ type: tab }, ...stack].map((screen, i) => (fullHeightScreens.has(screen.type) || (screen.type === NBA_PREVIEW_ROUTE && screen.stage === "create")) ? (
-          <View key={i + screen.type} style={{ flex: 1, display: i === stack.length ? "flex" : "none" }}>
-            <Screen screen={screen} {...shared} active={i === stack.length} />
+        {[
+          ...visited.map((type) => ({ screen: { type }, key: type, active: type === tab && !stack.length })),
+          ...stack.map((screen, i) => ({ screen, key: i + screen.type, active: i === stack.length - 1 })),
+        ].map(({ screen, key, active }) => (fullHeightScreens.has(screen.type) || (screen.type === NBA_PREVIEW_ROUTE && screen.stage === "create")) ? (
+          <View key={key} style={{ flex: 1, display: active ? "flex" : "none" }}>
+            <Screen screen={screen} {...shared} active={active} />
           </View>
         ) : (
           <ScrollView
-            key={i + screen.type}
-            style={{ display: i === stack.length ? "flex" : "none" }}
-            scrollsToTop={i === stack.length}
+            key={key}
+            style={{ display: active ? "flex" : "none" }}
+            scrollsToTop={active}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={content}
           >
-            <Screen screen={screen} {...shared} active={i === stack.length} />
+            <Screen screen={screen} {...shared} active={active} />
           </ScrollView>
         ))}
       </KeyboardAvoidingView>
@@ -219,7 +259,7 @@ function Experience({ p, save }) {
               accessibilityLabel={t}
               accessibilityState={{ selected }}
               onPress={() => {
-                setStack([]);
+                if (t === "Home" && selected && !stack.length) setHomeRefresh((x) => x + 1);
                 jump(t);
               }}
               style={{
@@ -242,11 +282,13 @@ function Experience({ p, save }) {
   );
 }
 function Screen({ screen, ...props }) {
-  const { p, open } = props;
+  const { open, navigate, openExternal } = props;
   switch (screen.type) {
     case "Home":
-      return <Home {...props} discovery={<Discovery p={p} open={open} />} />;
+      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} onPersonalize={() => props.edit("Places")}
+        openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":
+      return <NativeScores active={props.active} openGame={navigate} />;
     case "Scoreboard":
       return <Scoreboard {...props} area={screen.area} />;
     case "Players":
@@ -256,28 +298,27 @@ function Screen({ screen, ...props }) {
     case "Game":
       return <Game {...props} game={screen.game} />;
     case "Props":
+      return <NativeProps />;
     case "Explore":
-      return <Research {...props} explore={screen.type === "Explore"} />;
+      return <Explore {...props} />;
     case "Prop history":
       return <History person={screen.person} />;
     case "Play":
       return <Play {...props} />;
     case NBA_PREVIEW_ROUTE:
       return <NativeNbaWeeklyLineup screen={screen} record={props.nbaPreviewRecord} open={open} />;
-    case "College playoff":
-      return <Playoff />;
     case "Story":
       return <Story {...props} story={screen.story} />;
     case "Profile":
       return <Profile {...props} />;
-    case "Native Props":
-      return <NativeProps />;
     case "Predict":
-      return <NativePredict navigate={()=>open({type:"Play"})}/>;
+      return <NativePredict navigate={navigate} />;
     case "Esports":
-      return <NativeEsports navigate={()=>open({type:"Scores"})}/>;
+      return <NativeEsports navigate={navigate} />;
     case "UFC":
-      return <NativeUfc route={{tab:"predict"}}/>;
+      return <NativeUfc route={screen.route} />;
+    case "PWHL":
+      return <NativePwhl />;
     case "Bracket":
       return <NativeBracket />;
     case "News":
@@ -285,38 +326,14 @@ function Screen({ screen, ...props }) {
         onStory={story=>open({type:story.kind ? "Game article" : "News article", story})} />;
     case "Game article":
       return <GameStoryDetail story={screen.story}
-        navigate={path=>open({type:"Matchup", path})} />;
+        navigate={navigate} />;
     case "News article":
       return <ConversationDetail story={screen.story} openExternal={openExternal} />;
     case "Matchup":
       return <NativeScoreDetail key={screen.path} path={screen.path} active={props.active} />;
   }
 }
-function Discovery({ p, open }) {
-  const inputs = p.inputs.filter((a) => a.kind === "school");
-  if (p.hometown && p.homeState)
-    inputs.push({
-      kind: "place",
-      state: p.homeState,
-      name: p.hometown,
-      role: "Hometown",
-    });
-  const story = rank({ ...p, inputs, interests: [] }).find((s) => s.score);
-  if (!story) return null;
-  return (
-    <View style={{ gap: 10 }}>
-      <T bold size={22}>
-        Discover someone
-      </T>
-      <Item
-        title={story.name + " · " + story.title}
-        subtitle={story.reason + " · Archive"}
-        onPress={() => open({ type: "Story", story })}
-      />
-    </View>
-  );
-}
-function Profile({ p, save, edit, follow, open }) {
+function Profile({ p, save, edit, follow, open, navigate }) {
   const c = useContext(Theme);
   return (
     <>
@@ -388,13 +405,13 @@ function Profile({ p, save, edit, follow, open }) {
       />
       <T size={22} bold>Sports tools</T>
       {[
-        ["Props board", "Native Props"],
-        ["Predictions", "Predict"],
-        ["Esports live", "Esports"],
-        ["UFC picks and lineups", "UFC"],
-        ["College playoff", "Bracket"],
-        ["Sports news", "News"],
-      ].map(([label,type])=><Item key={type} title={label} onPress={()=>open({type})}/>)}
+        ["UFC picks and lineups", "/leagues/ufc?tab=predict"],
+        ["Bracket Challenge", "/brackets"],
+        ["Predict", "/predict"],
+        ["Esports", "/esports"],
+        ["PWHL standings and rosters", "/leagues/pwhl"],
+        ["News", "/news"],
+      ].map(([label,path])=><Item key={path} title={label} onPress={()=>navigate(path)}/>)}
       {[...new Set([...p.known, ...p.hidden])].map((id) => (
         <Button
           key={id}

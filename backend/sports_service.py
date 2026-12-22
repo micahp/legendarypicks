@@ -84,6 +84,9 @@ print(f"DEBUG: espn_client leagues: {sorted(espn.LEAGUES)}")
 app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
+# PWHL before games: /api/{league}/games and its siblings would otherwise answer 404 for it.
+from routers import pwhl as pwhl_router  # noqa: E402
+app.include_router(pwhl_router.router)
 app.include_router(games.router)
 from routers.models import nfl as nfl_playoff_odds  # noqa: E402
 from routers.games import soccer_form  # noqa: E402
@@ -120,6 +123,8 @@ from routers import radio as radio_router  # noqa: E402
 app.include_router(radio_router.router)
 from routers import brackets as brackets_router  # noqa: E402
 app.include_router(brackets_router.router)
+from routers import compete as compete_router  # noqa: E402
+app.include_router(compete_router.router)
 # League news engine router registered above (news) — see routers/news.py.
 
 

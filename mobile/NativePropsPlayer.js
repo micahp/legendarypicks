@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getJson } from './apiClient.cjs';
 import { marketLabel } from './propsLogic.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Player views for the Performance, Matchups and Model tabs (PerformanceTab, MatchupsTab, ModelTab in pages/props.tsx).
 const UFC_NOTE = 'UFC players are shown with recent fights on the Props board.';
 const STAT_ORDER = ['PTS', 'REB', 'AST', 'PRA', 'PR', 'PA', 'RA', 'STL', 'BLK', '3PM', 'TOV', 'MIN'];
 
 export default function NativePropsPlayer({ view, query, setQuery, player, setPlayer }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
@@ -34,13 +37,13 @@ export default function NativePropsPlayer({ view, query, setQuery, player, setPl
         value={query}
         onChangeText={setQuery}
         placeholder="Search a player"
-        placeholderTextColor="#52525b"
+        placeholderTextColor={tint('#52525b')}
         autoCorrect={false}
         autoCapitalize="none"
         style={styles.input}
         accessibilityLabel="Search a player"
       />
-      {searching && <ActivityIndicator color="#22c55e" />}
+      {searching && <ActivityIndicator color={tint('#22c55e')} />}
       {searchFailed && <Text style={styles.muted}>Search is unavailable right now.</Text>}
       {!searching && query.trim().length >= 2 && results.length === 0 && !searchFailed && (
         <Text style={styles.muted}>No players match.</Text>
@@ -76,6 +79,8 @@ function hint(view) {
 }
 
 function Performance({ player }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [rows, setRows] = useState(null);
   const [stats, setStats] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -95,7 +100,7 @@ function Performance({ player }) {
   }, [player.id, player.league]);
 
   if (failed) return <Text style={styles.muted}>Performance could not be loaded.</Text>;
-  if (!rows) return <ActivityIndicator color="#22c55e" />;
+  if (!rows) return <ActivityIndicator color={tint('#22c55e')} />;
   return (
     <View style={styles.section}>
       {stats && <StatsBlock stats={stats} />}
@@ -124,6 +129,7 @@ function Performance({ player }) {
 }
 
 function StatsBlock({ stats }) {
+  const styles = useStyles();
   const values = stats?.stats;
   if (!values || typeof values !== 'object' || Object.keys(values).length === 0) {
     return <Text style={styles.muted}>{stats?.message ? stats.message : 'Season stats are not available for this player.'}</Text>;
@@ -142,6 +148,8 @@ function StatsBlock({ stats }) {
 }
 
 function Matchups({ player }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -152,7 +160,7 @@ function Matchups({ player }) {
     return () => { live = false; };
   }, [player.id]);
   if (failed) return <Text style={styles.muted}>Matchups could not be loaded.</Text>;
-  if (!data) return <ActivityIndicator color="#22c55e" />;
+  if (!data) return <ActivityIndicator color={tint('#22c55e')} />;
   const list = Array.isArray(data.matchups) ? data.matchups : [];
   if (!list.length) return <Text style={styles.muted}>No matchup history yet.</Text>;
   const keys = orderedKeys(list.flatMap(m => Object.keys(m.avg || {}))).slice(0, 6);
@@ -175,6 +183,8 @@ function Matchups({ player }) {
 }
 
 function Model({ player }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [statKey, setStatKey] = useState('');
@@ -193,7 +203,7 @@ function Model({ player }) {
   }, [player.id]);
 
   if (failed) return <Text style={styles.muted}>Projections could not be loaded.</Text>;
-  if (!data) return <ActivityIndicator color="#22c55e" />;
+  if (!data) return <ActivityIndicator color={tint('#22c55e')} />;
   const projections = data.projections || {};
   const keys = orderedKeys(Object.keys(projections));
   if (!keys.length) return <Text style={styles.muted}>No projections for this player yet.</Text>;
@@ -243,7 +253,7 @@ function Model({ player }) {
         </View>
         <View style={styles.checkRow}>
           <TextInput value={line} onChangeText={v => { setLine(v.replace(/[^0-9.]/g, '')); setProbe(null); }} keyboardType="decimal-pad"
-            placeholder="Line, e.g. 24.5" placeholderTextColor="#52525b" style={[styles.input, styles.checkInput]} accessibilityLabel="Line" />
+            placeholder="Line, e.g. 24.5" placeholderTextColor={tint('#52525b')} style={[styles.input, styles.checkInput]} accessibilityLabel="Line" />
           <Pressable accessibilityRole="button" onPress={check} disabled={line === '' || checking} style={[styles.go, (line === '' || checking) && styles.disabled]}>
             <Text style={styles.goText}>{checking ? 'Checking…' : 'Check'}</Text>
           </Pressable>
@@ -271,7 +281,7 @@ function orderedKeys(keys) {
 const pct = v => (v === null || v === undefined ? '—' : Math.round(v * 100) + '%');
 const fixed = v => (v === null || v === undefined ? '—' : Number(v).toFixed(1));
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   pad: { padding: 16, gap: 12 },
   input: { minHeight: 44, borderRadius: 10, backgroundColor: '#18181b', color: '#e5e5e5', paddingHorizontal: 12, fontSize: 15 },
   result: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#27272a' },
