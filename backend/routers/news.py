@@ -15,6 +15,7 @@ from fastapi import APIRouter, Query
 from typing import Optional
 from _core import *
 from news_quality import rank_items
+from news_editorial import editorial_feed
 from game_story_feed import game_story_feed, list_cards
 
 router = APIRouter()
@@ -285,6 +286,13 @@ def news_game_story(league: str, game_id: str, kind: str):
     raise HTTPException(status_code=404, detail="This game story is no longer available")
 
 
+@router.get("/api/news/editorial")
+def news_editorial(league: Optional[str] = None):
+    """Shared publisher-first Home/league/mobile feed, read-only and bounded."""
+    with closing(_db()) as con:
+        return editorial_feed(con, league.strip().lower() if league else None)
+
+
 @router.get("/api/news/{league}")
 def news_for_league(league: str):
     """Single-league feed: conversation cards + granular (trades/staff/injuries)."""
@@ -292,3 +300,4 @@ def news_for_league(league: str):
         "generated": datetime.now(timezone.utc).isoformat(),
         "leagues": _league_report(league.strip().lower()),
     }
+

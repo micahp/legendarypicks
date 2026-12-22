@@ -5,7 +5,7 @@
 # Separate from legendarypicks-news on purpose: this is the fast lane,
 # `ingest_league_news.py --x-only`, every two hours. The daily job does the
 # narrative and topic work that must not run twelve times a day.
-Description=League news, X timelines only (fast lane), DEV then PROD
+Description=League news, publisher and X fast lanes, DEV then PROD
 After=network-online.target
 Wants=network-online.target
 OnFailure=legendarypicks-ops-alert@%N.service
@@ -30,4 +30,5 @@ ExecStart=/bin/sh -c '\
 # Old budgets were 600s dev and 900s prod. X is the slow path when handles time
 # out: news-lib.sh records a worst case near 1100s for 17 handles, so keep the
 # generous prod budget for both and add margin.
-TimeoutStartSec=2100
+TimeoutStartSec=2700
+
