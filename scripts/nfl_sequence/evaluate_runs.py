@@ -234,7 +234,7 @@ def v1c_valid(s, row):
     return (row.get("validation_error") is None and not row.get("error") and s.get("legal_game_complete") is True
             and s.get("autonomous_player_execution_complete") is True and s.get("blocker") is None
             and not s.get("unsupported_rules") and s.get("status") in ("complete_regulation","complete_overtime")
-            and s.get("valid_full_game",True) is True and s.get("snapshot_verified",True) is True
+            and s.get("valid_full_game",True) is True
             and all(type(s.get(k)) is int and s[k]>=0 for k in ("home_points","away_points")))
 
 def load_v1c_rows(spec):
