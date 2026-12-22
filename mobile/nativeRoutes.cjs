@@ -57,4 +57,14 @@ function screenFor(path, item) {
   return null;
 }
 
-module.exports = { screenFor, UFC_TABS, ufcTabFor, isNativeBracket, nativePathFor };
+// The More tab opens a sheet of the screens that have no tab of their own.
+const MORE = [
+  { label: 'News', description: 'Previews, recaps and conversations', path: '/news' },
+  { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
+  { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
+  { label: 'PWHL', description: 'Standings and team rosters', path: '/leagues/pwhl' },
+  { label: 'Bracket Challenge', description: 'College football playoff bracket', path: '/brackets' },
+  { label: 'UFC picks and lineups', description: 'Pick winners on the next card', path: '/leagues/ufc?tab=predict' },
+];
+
+module.exports = { MORE, screenFor, UFC_TABS, ufcTabFor, isNativeBracket, nativePathFor };

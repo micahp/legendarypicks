@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { screenFor, nativePathFor } = require('../nativeRoutes.cjs');
+const { MORE, screenFor, nativePathFor } = require('../nativeRoutes.cjs');
 const { featuredProp } = require('../homeData.cjs');
 const { statLine } = require('../playerStats.cjs');
 const { lightColor, lightStyles } = require('../themeColors.cjs');
@@ -16,6 +16,10 @@ test('navigate paths open the matching tab or screen', () => {
   assert.deepEqual(screenFor('/leagues/ufc?tab=lineup'), { type: 'UFC', route: { tab: 'lineup' } });
   assert.deepEqual(screenFor('/player/20826'), { type: 'Player', person: { id: '20826' } });
   assert.equal(screenFor('/unknown'), null);
+});
+
+test('every More item opens a screen on top, never a tab', () => {
+  assert.deepEqual(MORE.map(item => screenFor(item.path)?.type), ['News', 'Predict', 'Esports', 'PWHL', 'Bracket', 'UFC']);
 });
 
 test('every league with a game page has a route', () => {

@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Linking,
+  Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
@@ -49,7 +50,7 @@ import NativeBracket from "./NativeBracket";
 import NativeNews, { GameStoryDetail, ConversationDetail } from "./NativeNews";
 import NativeScoreDetail from "./NativeScoreDetail";
 import { classifyUrl } from "./navigation.cjs";
-import { nativePathFor, screenFor } from "./nativeRoutes.cjs";
+import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
 import NativeNbaWeeklyLineup, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaWeeklyPreview } from "./NativeNbaWeeklyLineup";
 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
@@ -58,7 +59,7 @@ const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esport
 const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA lineups", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game" };
 
 const key = "pilot.v1";
-const tabs = ["Home", "Scores", "Props", "Play", "Profile"];
+const tabs = ["Home", "Scores", "Props", "Play", "Profile", "More"];
 function load() {
   try {
     return preferences(JSON.parse(Storage.getItemSync(key) || "{}"));
@@ -113,10 +114,13 @@ function Experience({ p, save }) {
   const [tab, setTab] = useState("Home"),
     [stack, setStack] = useState([]),
     [visited, setVisited] = useState(["Home"]),
-    [homeRefresh, setHomeRefresh] = useState(0);
+    [homeRefresh, setHomeRefresh] = useState(0),
+    [moreOpen, setMoreOpen] = useState(false),
+    [fromMore, setFromMore] = useState(false);
   // Tabs stay mounted after the first visit, so filters and scroll position survive a switch.
   const jump = (next) => {
     setStack([]);
+    setFromMore(false);
     setTab(next);
     setVisited((old) => (old.includes(next) ? old : [...old, next]));
   };
@@ -131,6 +135,13 @@ function Experience({ p, save }) {
     // An esports match has its own page. Other games open with the pick, players and follow buttons.
     const game = next.type === "Matchup" && item && league !== "call-of-duty" && games([item], league)[0];
     open(game ? { type: "Game", game } : next);
+  };
+  // A More screen replaces the open stack, so Back returns to the tab under it.
+  const openMore = (path) => {
+    setMoreOpen(false);
+    setStack([]);
+    setFromMore(true);
+    navigate(path);
   };
   const openExternal = (url) => {
     const path = classifyUrl(url) === "internal" && nativePathFor(url);
@@ -250,7 +261,8 @@ function Experience({ p, save }) {
         }}
       >
         {tabs.map((t) => {
-          const selected = t === tab;
+          const inMore = moreOpen || (fromMore && stack.length > 0);
+          const selected = inMore ? t === "More" : t === tab;
           const color = selected ? c.action : c.muted;
           return (
             <Pressable
@@ -259,6 +271,7 @@ function Experience({ p, save }) {
               accessibilityLabel={t}
               accessibilityState={{ selected }}
               onPress={() => {
+                if (t === "More") return setMoreOpen(true);
                 if (t === "Home" && selected && !stack.length) setHomeRefresh((x) => x + 1);
                 jump(t);
               }}
@@ -278,7 +291,45 @@ function Experience({ p, save }) {
           );
         })}
       </View>
+      <MoreSheet visible={moreOpen} close={() => setMoreOpen(false)} choose={openMore} />
     </>
+  );
+}
+function MoreSheet({ visible, close, choose }) {
+  const c = useContext(Theme);
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
+      <SafeAreaView style={{ flex: 1, justifyContent: "flex-end" }} edges={["top", "left", "right"]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close More"
+          onPress={close}
+          style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.5)" }}
+        />
+        <SafeAreaView
+          accessibilityViewIsModal
+          edges={["bottom"]}
+          style={{
+            flexShrink: 1,
+            backgroundColor: c.bg,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            paddingHorizontal: 20,
+            paddingVertical: 12,
+          }}
+        >
+          <View style={[horizontal, { justifyContent: "space-between", marginBottom: 8 }]}>
+            <T size={24} bold accessibilityRole="header">More</T>
+            <Button label="Done" plain onPress={close} />
+          </View>
+          <ScrollView style={{ flexGrow: 0 }}>
+            {MORE.map((item) => (
+              <Item key={item.path} title={item.label} subtitle={item.description} onPress={() => choose(item.path)} />
+            ))}
+          </ScrollView>
+        </SafeAreaView>
+      </SafeAreaView>
+    </Modal>
   );
 }
 function Screen({ screen, ...props }) {
@@ -333,7 +384,7 @@ function Screen({ screen, ...props }) {
       return <NativeScoreDetail key={screen.path} path={screen.path} active={props.active} />;
   }
 }
-function Profile({ p, save, edit, follow, open, navigate }) {
+function Profile({ p, save, edit, follow, open }) {
   const c = useContext(Theme);
   return (
     <>
@@ -403,15 +454,6 @@ function Profile({ p, save, edit, follow, open, navigate }) {
         label="Find people and teams"
         onPress={() => open({ type: "Explore" })}
       />
-      <T size={22} bold>Sports tools</T>
-      {[
-        ["UFC picks and lineups", "/leagues/ufc?tab=predict"],
-        ["Bracket Challenge", "/brackets"],
-        ["Predict", "/predict"],
-        ["Esports", "/esports"],
-        ["PWHL standings and rosters", "/leagues/pwhl"],
-        ["News", "/news"],
-      ].map(([label,path])=><Item key={path} title={label} onPress={()=>navigate(path)}/>)}
       {[...new Set([...p.known, ...p.hidden])].map((id) => (
         <Button
           key={id}
