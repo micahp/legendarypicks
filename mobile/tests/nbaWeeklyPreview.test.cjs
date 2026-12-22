@@ -89,6 +89,9 @@ test('actual onboarding shell reaches the feature from Play, not a production pl
   assert.match(details,/open\(nbaPreviewRoute\(\)\)/);
   assert.doesNotMatch(mobile,/const tabs = .*NBA/);
   assert.match(screen,/EXAMPLE DATA · OFFLINE PREVIEW/);
-  assert.match(screen,/const eligible=!!picked\|\|!addPlayer\(draft,p.id,slot\).error/);
+  assert.match(screen,/const eligible=!!picked\|\|!addPlayer\(draft,p.id,slot,pool\).error/);
+  // The lineup screens read the real pool; nothing is written to the server yet.
+  assert.match(screen,/getJson\(POOL_PATH,/);
+  assert.match(screen,/REAL NBA PLAYERS · CONTEST NOT LIVE YET/);
   assert.doesNotMatch(screen,/requestJson|fetch\(/);
 });

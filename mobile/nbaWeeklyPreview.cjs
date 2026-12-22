@@ -28,6 +28,8 @@ const PLAYERS = Object.freeze([
   player('sabonis','Domantas Sabonis','SAC','C',[0,2,5,6],19,['F','C']),
 ]);
 const POOL = new Map(PLAYERS.map(p=>[p.id,p]));
+// The demo pool. Real pools from nbaWeeklyPool.cjs have the same {players, byId, weekId} shape.
+const DEMO = Object.freeze({players:PLAYERS,byId:POOL,weekId:WEEK.id});
 const EXAMPLE = Object.freeze({G1:'demo-shai',G2:'demo-edwards',F1:'demo-tatum',F2:'demo-giannis',C:'demo-jokic'});
 const COMPETITORS = [
   {id:'demo-a',name:'Demo team A',picks:{G1:'demo-shai',G2:'demo-brunson',F1:'demo-giannis',F2:'demo-durant',C:'demo-jokic'}},
@@ -46,31 +48,31 @@ function canFillSlot(player,position) {
   return Array.isArray(positions)&&positions.length>0&&
     positions.every(p=>['G','F','C'].includes(p))&&positions.includes(position);
 }
-function cleanPicks(value) {
+function cleanPicks(value,pool=DEMO) {
   const result={},seen=new Set();
   if(!value || typeof value!=='object' || Array.isArray(value)) return result;
-  for(const slot of SLOTS){const id=value[slot.id],p=POOL.get(id);
+  for(const slot of SLOTS){const id=value[slot.id],p=pool.byId.get(id);
     if(canFillSlot(p,slot.position) && !seen.has(id)){result[slot.id]=id;seen.add(id);}}
   return result;
 }
-function complete(picks){return Object.keys(cleanPicks(picks)).length===SLOTS.length;}
-function initialState(value){
-  if(!value||value.version!==VERSION||value.week!==WEEK.id)return {draft:{},submitted:null};
-  return {draft:cleanPicks(value.draft),submitted:complete(value.submitted)?cleanPicks(value.submitted):null};
+function complete(picks,pool=DEMO){return Object.keys(cleanPicks(picks,pool)).length===SLOTS.length;}
+function initialState(value,pool=DEMO){
+  if(!value||value.version!==VERSION||value.week!==pool.weekId)return {draft:{},submitted:null};
+  return {draft:cleanPicks(value.draft,pool),submitted:complete(value.submitted,pool)?cleanPicks(value.submitted,pool):null};
 }
-function serialize(state){return {version:VERSION,week:WEEK.id,draft:cleanPicks(state.draft),submitted:complete(state.submitted)?cleanPicks(state.submitted):null};}
-function addPlayer(picks,id,slotId){
-  const next=cleanPicks(picks),p=POOL.get(id);
-  if(!p)return {picks:next,error:'Player unavailable in this example.'};
+function serialize(state,pool=DEMO){return {version:VERSION,week:pool.weekId,draft:cleanPicks(state.draft,pool),submitted:complete(state.submitted,pool)?cleanPicks(state.submitted,pool):null};}
+function addPlayer(picks,id,slotId,pool=DEMO){
+  const next=cleanPicks(picks,pool),p=pool.byId.get(id);
+  if(!p)return {picks:next,error:'Player unavailable this week.'};
   if(Object.values(next).includes(id))return {picks:next,error:'This player is already in your lineup.'};
   const target=slotId?SLOTS.find(s=>s.id===slotId):SLOTS.find(s=>canFillSlot(p,s.position)&&!next[s.id]);
   if(!target||!canFillSlot(p,target.position))return {picks:next,error:'Choose an eligible open slot.'};
   return {picks:{...next,[target.id]:id},slotId:target.id,error:null};
 }
-function removePlayer(picks,slotId){const next=cleanPicks(picks);delete next[slotId];return next;}
-function filterPlayers(query='',position='All'){
+function removePlayer(picks,slotId,pool=DEMO){const next=cleanPicks(picks,pool);delete next[slotId];return next;}
+function filterPlayers(query='',position='All',pool=DEMO){
   const q=String(query).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-  return PLAYERS.filter(p=>(position==='All'||canFillSlot(p,position))&&`${p.name} ${p.team}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));
+  return pool.players.filter(p=>(position==='All'||canFillSlot(p,position))&&`${p.name} ${p.team}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));
 }
 function fantasyTenths(stats){return Object.entries(WEIGHTS).reduce((sum,[key,w])=>{
   if(!Number.isInteger(stats?.[key])||stats[key]<0)throw Error(`Invalid example stat: ${key}`);
@@ -107,4 +109,4 @@ function leaderboard(picks,phase='live'){
   const rows=entries.map(e=>({...e,totalTenths:score(e.picks,phase).totalTenths})).sort((a,b)=>(b.totalTenths??0)-(a.totalTenths??0)||a.id.localeCompare(b.id));
   return rows.map((r,i)=>({...r,rank:i&&r.totalTenths===rows[i-1].totalTenths?rows.findIndex(x=>x.totalTenths===r.totalTenths)+1:i+1}));
 }
-module.exports={VERSION,STORAGE_KEY,ROUTE,ROUTE_STAGES,SLOTS,WEEK,PLAYERS,POOL,EXAMPLE,WEIGHTS,route,previewEnabled,canFillSlot,cleanPicks,complete,initialState,serialize,addPlayer,removePlayer,filterPlayers,points,projectedTenths,playerGames,score,leaderboard,fantasyTenths};
+module.exports={DEMO,VERSION,STORAGE_KEY,ROUTE,ROUTE_STAGES,SLOTS,WEEK,PLAYERS,POOL,EXAMPLE,WEIGHTS,route,previewEnabled,canFillSlot,cleanPicks,complete,initialState,serialize,addPlayer,removePlayer,filterPlayers,points,projectedTenths,playerGames,score,leaderboard,fantasyTenths};
