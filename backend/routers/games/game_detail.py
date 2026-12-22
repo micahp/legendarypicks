@@ -625,7 +625,8 @@ def get_game_gameinfo(league: str, game_id: str):
     from espn_client.scoreboard import _competition_subtitle
     result: dict = {
         "available": True,
-        "subtitle": _competition_subtitle(comp),
+        # The summary carries the bowl name as header.gameNote, not competition notes.
+        "subtitle": _competition_subtitle(comp) or (header.get("gameNote") or "").strip() or None,
         "venue": venue_data.get("fullName", ""),
         "city": (venue_data.get("address") or {}).get("city", ""),
         "attendance": gi.get("attendance"),
