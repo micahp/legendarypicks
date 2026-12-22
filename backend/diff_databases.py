@@ -90,6 +90,7 @@ FEATURE_TABLES = {
     "nfl_game_xwalk": "NFL game-information research crosswalk; no released app reader",
     "nfl_pbp_penalty": "NFL retrospective penalty research; no released app reader",
     "referee_check": "NFL referee research audit; no released app reader",
+    "nfl_player_news_updates": "RotoWire NFL injury news for the research snapshot builder (oracle.py via scripts/nfl_sequence); no released app reader",
 }
 
 # Columns on shared tables that belong to the team-stats feature and are
