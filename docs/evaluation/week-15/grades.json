@@ -67,7 +67,7 @@
  },
  "game_scoreboard": [
   {
-   "brier": 0.281203125,
+   "brier": 0.281034375,
    "cover_right": [
     6,
     16
@@ -91,15 +91,15 @@
     "2026_15_SF_LAC"
    ],
    "games": 16,
-   "margin_mae": 10.602500000000001,
+   "margin_mae": 10.58625,
    "model": "v1.5-reconciled",
    "observed_seeds": 1600,
    "over_right": [
     5,
     16
    ],
-   "points_per_team": 22.498125,
-   "total_mae": 9.661249999999999,
+   "points_per_team": 22.420625,
+   "total_mae": 9.50625,
    "valid_seeds": 1600,
    "win_right": [
     6,
@@ -107,7 +107,7 @@
    ]
   },
   {
-   "brier": 0.2354109375,
+   "brier": 0.23577187500000002,
    "cover_right": [
     8,
     16
@@ -131,15 +131,15 @@
     "2026_15_SF_LAC"
    ],
    "games": 16,
-   "margin_mae": 9.173124999999999,
+   "margin_mae": 9.26375,
    "model": "v2-simplified-reconciled",
    "observed_seeds": 1600,
    "over_right": [
     7,
     16
    ],
-   "points_per_team": 21.2840625,
-   "total_mae": 8.960625,
+   "points_per_team": 21.28625,
+   "total_mae": 8.965,
    "valid_seeds": 1600,
    "win_right": [
     7,
@@ -147,13 +147,14 @@
    ]
   },
   {
-   "brier": 0.37152645036220794,
+   "brier": 0.3633061109835731,
    "cover_right": [
-    6,
-    15
+    7,
+    16
    ],
    "game_ids": [
     "2026_15_ATL_WAS",
+    "2026_15_BAL_PIT",
     "2026_15_CHI_BUF",
     "2026_15_CIN_CAR",
     "2026_15_CLE_NYG",
@@ -169,30 +170,31 @@
     "2026_15_SEA_PHI",
     "2026_15_SF_LAC"
    ],
-   "games": 15,
-   "margin_mae": 28.179299663299663,
+   "games": 16,
+   "margin_mae": 29.770997474747475,
    "model": "V1 Complete main (ade7ba6)",
-   "observed_seeds": 1500,
+   "observed_seeds": 1600,
    "over_right": [
     10,
-    15
+    16
    ],
-   "points_per_team": 64.17470707070707,
-   "total_mae": 81.54941414141415,
-   "valid_seeds": 1497,
+   "points_per_team": 64.27900252525252,
+   "total_mae": 83.05800505050505,
+   "valid_seeds": 1596,
    "win_right": [
     7,
     15
    ]
   },
   {
-   "brier": 0.3433492879138153,
+   "brier": 0.32208285865376973,
    "cover_right": [
-    9,
-    15
+    10,
+    16
    ],
    "game_ids": [
     "2026_15_ATL_WAS",
+    "2026_15_BAL_PIT",
     "2026_15_CHI_BUF",
     "2026_15_CIN_CAR",
     "2026_15_CLE_NYG",
@@ -208,17 +210,17 @@
     "2026_15_SEA_PHI",
     "2026_15_SF_LAC"
    ],
-   "games": 15,
-   "margin_mae": 26.26749961932136,
+   "games": 16,
+   "margin_mae": 24.72426574159862,
    "model": "V1 Complete dev (dcc4112)",
-   "observed_seeds": 1500,
+   "observed_seeds": 1600,
    "over_right": [
     10,
-    15
+    16
    ],
-   "points_per_team": 94.84240085723394,
-   "total_mae": 142.88480171446787,
-   "valid_seeds": 1472,
+   "points_per_team": 93.9961901975962,
+   "total_mae": 142.4923803951924,
+   "valid_seeds": 1571,
    "win_right": [
     8,
     15
@@ -275,17 +277,17 @@
    "valid_seeds": 100
   },
   {
-   "away_mean": 19.93,
+   "away_mean": 18.82,
    "game_grade": {
-    "away_error": 6.93,
-    "home_error": 11.3,
-    "home_win_half_tie_brier": 0.019600000000000003,
-    "margin_error": 4.37,
-    "total_error": 18.229999999999997
+    "away_error": 5.82,
+    "home_error": 9.93,
+    "home_win_half_tie_brier": 0.016900000000000002,
+    "margin_error": 4.11,
+    "total_error": 15.75
    },
    "game_id": "2026_15_BAL_PIT",
-   "home_mean": 24.3,
-   "home_win_or_half_tie_probability": 0.64,
+   "home_mean": 22.93,
+   "home_win_or_half_tie_probability": 0.63,
    "model": "v1.5-reconciled",
    "observed_seeds": 100,
    "score_check_passed": null,
@@ -547,17 +549,17 @@
    "valid_seeds": 100
   },
   {
-   "away_mean": 21.29,
+   "away_mean": 22.05,
    "game_grade": {
-    "away_error": 8.29,
-    "home_error": 7.010000000000002,
-    "home_win_half_tie_brier": 0.0006250000000000011,
-    "margin_error": -1.28,
-    "total_error": 15.299999999999997
+    "away_error": 9.05,
+    "home_error": 6.32,
+    "home_win_half_tie_brier": 0.006400000000000003,
+    "margin_error": -2.73,
+    "total_error": 15.369999999999997
    },
    "game_id": "2026_15_BAL_PIT",
-   "home_mean": 20.01,
-   "home_win_or_half_tie_probability": 0.475,
+   "home_mean": 19.32,
+   "home_win_or_half_tie_probability": 0.42,
    "model": "v2-simplified-reconciled",
    "observed_seeds": 100,
    "score_check_passed": null,
@@ -819,6 +821,23 @@
    "valid_seeds": 99
   },
   {
+   "away_mean": 92.66666666666667,
+   "game_grade": {
+    "away_error": 79.66666666666667,
+    "home_error": 26.02020202020202,
+    "home_win_half_tie_brier": 0.2400010203040506,
+    "margin_error": -53.64646464646464,
+    "total_error": 105.68686868686868
+   },
+   "game_id": "2026_15_BAL_PIT",
+   "home_mean": 39.02020202020202,
+   "home_win_or_half_tie_probability": 0.010101010101010102,
+   "model": "V1 Complete main (ade7ba6)",
+   "observed_seeds": 100,
+   "score_check_passed": 3,
+   "valid_seeds": 99
+  },
+  {
    "away_mean": 33.19191919191919,
    "game_grade": {
     "away_error": 5.19191919191919,
@@ -1074,6 +1093,23 @@
    "valid_seeds": 98
   },
   {
+   "away_mean": 82.0909090909091,
+   "game_grade": {
+    "away_error": 69.0909090909091,
+    "home_error": 67.51515151515152,
+    "home_win_half_tie_brier": 0.0030864197530864226,
+    "margin_error": -1.5757575757575757,
+    "total_error": 136.6060606060606
+   },
+   "game_id": "2026_15_BAL_PIT",
+   "home_mean": 80.51515151515152,
+   "home_win_or_half_tie_probability": 0.4444444444444444,
+   "model": "V1 Complete dev (dcc4112)",
+   "observed_seeds": 100,
+   "score_check_passed": 0,
+   "valid_seeds": 99
+  },
+  {
    "away_mean": 121.1734693877551,
    "game_grade": {
     "away_error": 93.1734693877551,
@@ -1312,7 +1348,7 @@
    "valid_seeds": 99
   }
  ],
- "games_csv_sha256": "b9a5e4f2841cb15f69a410d200371493c73019d0d13294ea6a3a420cbde4764d",
+ "games_csv_sha256": "0e9d2c5e45274bfb301c60fad79959cda55d8acafcd52a8dc19662d42d6fe3df",
  "inputs": [
   {
    "adapter": "slc-report-dir",
@@ -1323,116 +1359,18 @@
   },
   {
    "adapter": "v1c-rows",
-   "failures": [
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    }
-   ],
+   "failures": [],
    "manifest": "v1c-rows:/root/runs/week-15/v1c/out/ade7ba6/rows.jsonl",
-   "sha256": "fafe25af6d82e56095f48526725232cc51d0cffab7f8e7a8925c5dd6bd2b132e",
+   "sha256": "d2baf74733a1b61443e7b2fed5a90a12f5f7aee6fc8cc446f3f7c70384212a1a",
    "status": "adapter"
   },
   {
    "adapter": "v1c-rows",
-   "failures": [
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    },
-    {
-     "error": "prepare: ValueError: AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required",
-     "game_id": "2026_15_BAL_PIT"
-    }
-   ],
+   "failures": [],
    "manifest": "v1c-rows:/root/runs/week-15/v1c/out/dcc4112/rows.jsonl",
-   "sha256": "945dc87758818b4b2f63778d4f413deff8f9e91cc3e0a96f38ccfab456a86eaf",
+   "sha256": "52622324f71f0fa41e36ceef839ae7959b51ad0e5a91965814219febd21ccde9",
    "status": "adapter"
   }
  ],
- "seed_facts_sha256": "1e10ae75d65a238dc0660e5ebb20c85c697ea3b4c3ba7998ccb0387bbaeb3b51"
+ "seed_facts_sha256": "51601ede05c5381beb203c7266d8032439b033adb11d54b7a109f2e4457f9707"
 }
