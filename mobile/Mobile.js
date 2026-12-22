@@ -46,6 +46,7 @@ import NativeBracket from "./NativeBracket";
 import NativeNews, { GameStoryDetail, ConversationDetail } from "./NativeNews";
 import NativeScoreDetail from "./NativeScoreDetail";
 import { classifyUrl } from "./navigation.cjs";
+import NativeNbaWeeklyLineup, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaWeeklyPreview } from "./NativeNbaWeeklyLineup";
 
 function openExternal(url) {
   if (typeof url !== "string" || classifyUrl(url) === "block") return Alert.alert("Link unavailable");
@@ -108,6 +109,7 @@ function Experience({ p, save }) {
   const c = useContext(Theme);
   const [tab, jump] = useState("Home"),
     [stack, setStack] = useState([]);
+  const nbaPreviewRecord = useNbaWeeklyPreview(NBA_PREVIEW_ENABLED);
   const open = (screen) => setStack((old) => [...old, screen]);
   const close = () => setStack((old) => old.slice(0, -1));
   const edit = (step) => save({ step, editing: true });
@@ -148,7 +150,7 @@ function Experience({ p, save }) {
       />
     );
   };
-  const shared = { p, save, follow, open, jump, edit };
+  const shared = { p, save, follow, open, jump, edit, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
   return (
     <>
       <View
@@ -169,7 +171,7 @@ function Experience({ p, save }) {
           </T>
         )}
         {stack.length ? (
-          <T bold>{stack.at(-1).type}</T>
+          <T bold numberOfLines={1}>{stack.at(-1).type === NBA_PREVIEW_ROUTE ? "NBA lineups" : stack.at(-1).type}</T>
         ) : (
           <Button
             label="Search"
@@ -183,7 +185,7 @@ function Experience({ p, save }) {
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {[{ type: tab }, ...stack].map((screen, i) => fullHeightScreens.has(screen.type) ? (
+        {[{ type: tab }, ...stack].map((screen, i) => (fullHeightScreens.has(screen.type) || (screen.type === NBA_PREVIEW_ROUTE && screen.stage === "create")) ? (
           <View key={i + screen.type} style={{ flex: 1, display: i === stack.length ? "flex" : "none" }}>
             <Screen screen={screen} {...shared} active={i === stack.length} />
           </View>
@@ -260,6 +262,8 @@ function Screen({ screen, ...props }) {
       return <History person={screen.person} />;
     case "Play":
       return <Play {...props} />;
+    case NBA_PREVIEW_ROUTE:
+      return <NativeNbaWeeklyLineup screen={screen} record={props.nbaPreviewRecord} open={open} />;
     case "College playoff":
       return <Playoff />;
     case "Story":
