@@ -97,10 +97,46 @@ def _roster(connection):
     return snapshot, members
 
 
+def _injury_statuses(connection):
+    """Each team's player designations from the newest official report that team submitted.
+
+    A player that report does not list has no designation. The status belongs to the game on
+    that report row, which is returned with it. No table yet means no injury data, said so.
+    """
+    has_table = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nba_injury_report_teams'").fetchone()
+    if not has_table:
+        return None, {}
+    latest = connection.execute(
+        "SELECT MAX(published_at) FROM nba_injury_reports").fetchone()[0]
+    team_rows = connection.execute(
+        """SELECT t.team, t.report_url, t.game_date, t.matchup, r.published_at
+             FROM nba_injury_report_teams t
+             JOIN nba_injury_reports r ON r.report_url = t.report_url
+            WHERE t.submitted = 1
+            ORDER BY r.published_at DESC, t.game_date DESC""").fetchall()
+    chosen = {}
+    for row in team_rows:
+        chosen.setdefault(row["team"], row)
+    statuses = {}
+    for team, row in chosen.items():
+        for e in connection.execute(
+                """SELECT player_id, status, reason FROM nba_injury_report_entries
+                    WHERE report_url=? AND game_date=? AND team=? AND player_id IS NOT NULL""",
+                (row["report_url"], row["game_date"], team)):
+            statuses[(team, e["player_id"])] = {
+                "status": e["status"], "reason": e["reason"], "game_date": row["game_date"],
+                "matchup": row["matchup"], "report_published_at": row["published_at"]}
+    report = {"source": "NBA official injury report", "latest_published_at": latest,
+              "teams_covered": len(chosen)} if latest else None
+    return report, statuses
+
+
 def build_pool(connection, starts_at: datetime, ends_at: datetime, now: datetime) -> dict:
     connection.row_factory = sqlite3.Row
     games = _games(connection, starts_at, ends_at)
     snapshot, members = _roster(connection)
+    injury_report, statuses = _injury_statuses(connection)
     games_by_team: dict[str, list[str]] = {}
     for game in games:
         if game["state"] in {"postponed", "void"}:
@@ -135,7 +171,10 @@ def build_pool(connection, starts_at: datetime, ends_at: datetime, now: datetime
             "jersey": row["jersey"],
             "eligible_positions": sorted(eligible, key="GFC".index),
             "game_ids": list(game_ids),
+            "injury": statuses.get((row["team"], int(row["player_id"]))),
         })
+    # Out players go last; the order inside each group is unchanged.
+    players.sort(key=lambda p: (p["injury"] or {}).get("status") == "Out")
 
     playable = [g for g in games if g["state"] not in {"postponed", "void"}]
     locks_at = min((_parse_utc(g["start_at"]) for g in playable), default=None)
@@ -154,6 +193,7 @@ def build_pool(connection, starts_at: datetime, ends_at: datetime, now: datetime
                     "weights": {k: v / 10 for k, v in WEIGHTS.items()}},
         "games": games,
         "players": players,
+        "injury_report": injury_report,
         "roster": {
             "source": snapshot["source"],
             "captured_at": captured.isoformat().replace("+00:00", "Z"),
