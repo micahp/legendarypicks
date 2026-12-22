@@ -104,9 +104,9 @@ function Create({record,open}) {
       <View style={[horizontal,{paddingBottom:8}]}><T bold size={13} color={c.muted} style={{flex:1}}>Player</T><T size={12} color={c.muted}>Games</T><T size={12} color={c.muted}>Proj. FP</T></View>
       {rows.length?rows.map(p=>{
         const picked=SLOTS.find(s=>draft[s.id]===p.id);
-        const eligible=!!picked|| (slot?SLOTS.some(s=>s.id===slot&&s.position===p.position):SLOTS.some(s=>s.position===p.position&&!draft[s.id]));
+        const eligible=!!picked||!addPlayer(draft,p.id,slot).error;
         return <View key={p.id} style={[horizontal,{borderTopWidth:1,borderColor:c.line,paddingVertical:12,gap:8}]}>
-          <Avatar player={p} size={34}/><View style={{flex:1,minWidth:0,gap:3}}><T bold size={14}>{p.name}</T><T size={12} color={c.muted}>{p.position} · {p.team}{picked?` · ${picked.id}`:''}</T></View>
+          <Avatar player={p} size={34}/><View style={{flex:1,minWidth:0,gap:3}}><T bold size={14}>{p.name}</T><T size={12} color={c.muted}>{p.eligible_positions.join('/')} · {p.team}{picked?` · ${picked.id}`:''}</T></View>
           <T size={14} style={[numeric,{width:27,textAlign:'right'}]}>{p.games.length}</T><T bold size={14} style={[numeric,{width:51,textAlign:'right'}]}>{points(projectedTenths(p))}</T>
           <Pressable accessibilityRole="button" accessibilityLabel={`${picked?'Remove':'Add'} ${p.name}`} accessibilityState={{disabled:!eligible,selected:!!picked}} disabled={!eligible} onPress={()=>picked?remove(picked.id):choose(p)} style={{width:42,minHeight:44,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:picked?c.tint:c.bg,opacity:eligible?1:.4}}><T bold size={22} color={c.action}>{picked?'✓':'+'}</T></Pressable>
         </View>;
@@ -160,7 +160,7 @@ function PlayerDetail({record,screen}) {
   const c=useContext(Theme),p=POOL.get(screen.id);
   if(!p)return <><Top heading="Player unavailable"/><PreviewNotice {...record}/></>;
   const games=playerGames(p,screen.phase==='final'?'final':'live');
-  return <><Top heading={p.name} subtitle={`${p.position} · ${p.team} · Example player breakdown`}/><PreviewNotice {...record}/><Panel><T bold size={18}>Game-by-game scoring</T>{games.map(g=><View key={g.id} style={{gap:6,borderTopWidth:1,borderColor:c.line,paddingVertical:12}}><View style={[horizontal,{justifyContent:'space-between'}]}><View style={{flex:1}}><T bold>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][g.day]} · {g.away?'at':'vs'} {g.opponent}</T><T size={13} color={g.state==='Live'?c.live:c.muted}>{g.state}</T></View><T bold style={numeric}>{points(g.pointsTenths)} FP</T></View>{g.stats&&<View style={wrap}>{Object.entries(g.stats).map(([k,v])=><T key={k} size={13} color={c.muted}>{k} {v}</T>)}</View>}</View>)}</Panel></>;
+  return <><Top heading={p.name} subtitle={`${p.eligible_positions.join('/')} · ${p.team} · Example player breakdown`}/><PreviewNotice {...record}/><Panel><T bold size={18}>Game-by-game scoring</T>{games.map(g=><View key={g.id} style={{gap:6,borderTopWidth:1,borderColor:c.line,paddingVertical:12}}><View style={[horizontal,{justifyContent:'space-between'}]}><View style={{flex:1}}><T bold>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][g.day]} · {g.away?'at':'vs'} {g.opponent}</T><T size={13} color={g.state==='Live'?c.live:c.muted}>{g.state}</T></View><T bold style={numeric}>{points(g.pointsTenths)} FP</T></View>{g.stats&&<View style={wrap}>{Object.entries(g.stats).map(([k,v])=><T key={k} size={13} color={c.muted}>{k} {v}</T>)}</View>}</View>)}</Panel></>;
 }
 function Leaders({record,screen}) {
   const c=useContext(Theme),picks=screen.example||!complete(record.state.submitted)?EXAMPLE:record.state.submitted;
@@ -169,7 +169,7 @@ function Leaders({record,screen}) {
 }
 function Rules({record}) {
   const c=useContext(Theme);
-  return <><Top heading="Scoring rules"/><PreviewNotice {...record}/><Panel><T bold size={18}>Fantasy points</T>{Object.entries(WEIGHTS).map(([k,w])=><Item key={k} title={({PTS:'Points',REB:'Rebounds',AST:'Assists',STL:'Steals',BLK:'Blocks',TO:'Turnovers'})[k]} trailing={<T bold style={numeric}>{w/10}</T>}/>)}</Panel><T color={c.muted}>This example uses two guards, two forwards and one center. Each scheduled eligible game contributes once. Pending games do not have scores yet. The production eligibility and cap policy still require approval and live data integration.</T></>;
+  return <><Top heading="Scoring rules"/><PreviewNotice {...record}/><Panel><T bold size={18}>Fantasy points</T>{Object.entries(WEIGHTS).map(([k,w])=><Item key={k} title={({PTS:'Points',REB:'Rebounds',AST:'Assists',STL:'Steals',BLK:'Blocks',TO:'Turnovers'})[k]} trailing={<T bold style={numeric}>{w/10}</T>}/>)}</Panel><T color={c.muted}>This example uses two guards, two forwards and one center. Players with multiple eligible positions can fill any one matching slot, but cannot be selected twice. Each scheduled eligible game contributes once. Pending games do not have scores yet. The production eligibility and cap policy still require approval and live data integration.</T></>;
 }
 export default function NativeNbaWeeklyLineup({screen,record,open}) {
   if(!NBA_PREVIEW_ENABLED)return null;

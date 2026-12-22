@@ -11,12 +11,12 @@ const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const WEEK = { id:'preview-week', label:'Dec 21–27', lock:'Monday, 12:00 PM ET' };
 // Real player names are illustrative; team assignments, availability, projections,
 // opponents, game counts and every scoring line are fictional example data.
-const player = (id,name,team,position,days,base) => ({id:`demo-${id}`,name,team,position,
+const player = (id,name,team,position,days,base,eligible_positions=[position]) => ({id:`demo-${id}`,name,team,eligible_positions:Object.freeze(eligible_positions),
   games: days.map((day,i)=>({id:`demo-${id}-${i}`,day,opponent:['HOU','DAL','MIA','PHX'][i],away:i%2===1,
     stats:{PTS:base+i*2,REB:position==='C'?12:5,AST:position==='G'?7:3,STL:1,BLK:position==='C'?2:1,TO:2}}))});
 const PLAYERS = Object.freeze([
   player('shai','Shai Gilgeous-Alexander','OKC','G',[0,2,4,6],30),
-  player('edwards','Anthony Edwards','MIN','G',[1,3,5],27),
+  player('edwards','Anthony Edwards','MIN','G',[1,3,5],27,['G','F']),
   player('brunson','Jalen Brunson','NYK','G',[0,3,5,6],25),
   player('curry','Stephen Curry','GSW','G',[1,3,6],26),
   player('tatum','Jayson Tatum','BOS','F',[0,2,5],28),
@@ -25,7 +25,7 @@ const PLAYERS = Object.freeze([
   player('lebron','LeBron James','LAL','F',[1,3,5],24),
   player('jokic','Nikola Jokić','DEN','C',[0,3,6],27),
   player('wemby','Victor Wembanyama','SAS','C',[1,3,5],23),
-  player('sabonis','Domantas Sabonis','SAC','C',[0,2,5,6],19),
+  player('sabonis','Domantas Sabonis','SAC','C',[0,2,5,6],19,['F','C']),
 ]);
 const POOL = new Map(PLAYERS.map(p=>[p.id,p]));
 const EXAMPLE = Object.freeze({G1:'demo-shai',G2:'demo-edwards',F1:'demo-tatum',F2:'demo-giannis',C:'demo-jokic'});
@@ -40,11 +40,17 @@ function route(stage='hub',params={}) {
   return {...params,type:ROUTE,stage};
 }
 function previewEnabled(dev,flag){return dev===true||flag==='1';}
+// Consume the server-shaped grouped eligibility array; never infer it from a display label.
+function canFillSlot(player,position) {
+  const positions=player?.eligible_positions;
+  return Array.isArray(positions)&&positions.length>0&&
+    positions.every(p=>['G','F','C'].includes(p))&&positions.includes(position);
+}
 function cleanPicks(value) {
   const result={},seen=new Set();
   if(!value || typeof value!=='object' || Array.isArray(value)) return result;
   for(const slot of SLOTS){const id=value[slot.id],p=POOL.get(id);
-    if(p && p.position===slot.position && !seen.has(id)){result[slot.id]=id;seen.add(id);}}
+    if(canFillSlot(p,slot.position) && !seen.has(id)){result[slot.id]=id;seen.add(id);}}
   return result;
 }
 function complete(picks){return Object.keys(cleanPicks(picks)).length===SLOTS.length;}
@@ -57,14 +63,14 @@ function addPlayer(picks,id,slotId){
   const next=cleanPicks(picks),p=POOL.get(id);
   if(!p)return {picks:next,error:'Player unavailable in this example.'};
   if(Object.values(next).includes(id))return {picks:next,error:'This player is already in your lineup.'};
-  const target=slotId?SLOTS.find(s=>s.id===slotId):SLOTS.find(s=>s.position===p.position&&!next[s.id]);
-  if(!target||target.position!==p.position)return {picks:next,error:'Choose an eligible open slot.'};
+  const target=slotId?SLOTS.find(s=>s.id===slotId):SLOTS.find(s=>canFillSlot(p,s.position)&&!next[s.id]);
+  if(!target||!canFillSlot(p,target.position))return {picks:next,error:'Choose an eligible open slot.'};
   return {picks:{...next,[target.id]:id},slotId:target.id,error:null};
 }
 function removePlayer(picks,slotId){const next=cleanPicks(picks);delete next[slotId];return next;}
 function filterPlayers(query='',position='All'){
   const q=String(query).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-  return PLAYERS.filter(p=>(position==='All'||p.position===position)&&`${p.name} ${p.team}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));
+  return PLAYERS.filter(p=>(position==='All'||canFillSlot(p,position))&&`${p.name} ${p.team}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));
 }
 function fantasyTenths(stats){return Object.entries(WEIGHTS).reduce((sum,[key,w])=>{
   if(!Number.isInteger(stats?.[key])||stats[key]<0)throw Error(`Invalid example stat: ${key}`);
@@ -101,4 +107,4 @@ function leaderboard(picks,phase='live'){
   const rows=entries.map(e=>({...e,totalTenths:score(e.picks,phase).totalTenths})).sort((a,b)=>(b.totalTenths??0)-(a.totalTenths??0)||a.id.localeCompare(b.id));
   return rows.map((r,i)=>({...r,rank:i&&r.totalTenths===rows[i-1].totalTenths?rows.findIndex(x=>x.totalTenths===r.totalTenths)+1:i+1}));
 }
-module.exports={VERSION,STORAGE_KEY,ROUTE,ROUTE_STAGES,SLOTS,WEEK,PLAYERS,POOL,EXAMPLE,WEIGHTS,route,previewEnabled,cleanPicks,complete,initialState,serialize,addPlayer,removePlayer,filterPlayers,points,projectedTenths,playerGames,score,leaderboard,fantasyTenths};
+module.exports={VERSION,STORAGE_KEY,ROUTE,ROUTE_STAGES,SLOTS,WEEK,PLAYERS,POOL,EXAMPLE,WEIGHTS,route,previewEnabled,canFillSlot,cleanPicks,complete,initialState,serialize,addPlayer,removePlayer,filterPlayers,points,projectedTenths,playerGames,score,leaderboard,fantasyTenths};

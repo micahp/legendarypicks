@@ -23,6 +23,30 @@ test('lineup editing refuses duplicates, wrong positions and overfilled groups',
   assert.equal(p.complete(p.removePlayer(picks,'C')),false);
   assert.equal(p.complete({...picks,C:'demo-shai'}),false);
 });
+test('combo eligibility is authoritative across creation, filtering and saved state',()=>{
+  for(const [id,allowed,denied] of [
+    ['demo-edwards',['G1','G2','F1','F2'],'C'],
+    ['demo-sabonis',['F1','F2','C'],'G1'],
+  ]){
+    const player=p.POOL.get(id);
+    for(const slot of allowed){
+      assert.deepEqual(p.addPlayer({},id,slot).picks,{[slot]:id});
+      assert.deepEqual(p.cleanPicks({[slot]:id}),{[slot]:id});
+      assert.ok(p.filterPlayers(player.name,p.SLOTS.find(s=>s.id===slot).position).includes(player));
+    }
+    assert.ok(p.addPlayer({},id,denied).error);
+    assert.deepEqual(p.cleanPicks({[denied]:id}),{});
+    assert.ok(p.addPlayer({[allowed[0]]:id},id,allowed[1]).error);
+    assert.deepEqual(p.cleanPicks({[allowed[0]]:id,[allowed[1]]:id}),{[allowed[0]]:id});
+  }
+  const picks={G1:'demo-shai',G2:'demo-curry',F1:'demo-edwards',F2:'demo-sabonis',C:'demo-jokic'};
+  assert.equal(p.complete(picks),true);
+  assert.deepEqual(p.initialState(p.serialize({draft:picks,submitted:picks})).submitted,picks);
+  assert.equal(p.addPlayer({G1:'demo-shai',G2:'demo-curry'},'demo-edwards').slotId,'F1');
+  for(const player of [{position:'G'},{eligible_positions:'GF'},{eligible_positions:[]},{eligible_positions:['G','NA']},null]){
+    assert.equal(p.canFillSlot(player,'G'),false);
+  }
+});
 test('saved preview state rejects mismatched version, week and corrupted selections',()=>{
   const state={draft:{...p.EXAMPLE},submitted:{...p.EXAMPLE}};
   assert.deepEqual(p.initialState(JSON.parse(JSON.stringify(p.serialize(state)))),state);
@@ -65,5 +89,6 @@ test('actual onboarding shell reaches the feature from Play, not a production pl
   assert.match(details,/open\(nbaPreviewRoute\(\)\)/);
   assert.doesNotMatch(mobile,/const tabs = .*NBA/);
   assert.match(screen,/EXAMPLE DATA · OFFLINE PREVIEW/);
+  assert.match(screen,/const eligible=!!picked\|\|!addPlayer\(draft,p.id,slot\).error/);
   assert.doesNotMatch(screen,/requestJson|fetch\(/);
 });
