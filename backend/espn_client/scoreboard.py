@@ -297,6 +297,16 @@ def _football_situation(competition, side_of):
     }
 
 
+def _competition_subtitle(competition):
+    """Use the publisher's event note, not the generic competition type."""
+    for note in competition.get("notes") or []:
+        if isinstance(note, dict) and note.get("type") == "event":
+            headline = note.get("headline")
+            if isinstance(headline, str) and headline.strip():
+                return headline.strip()
+    return None
+
+
 def _normalize_team_events(events):
     """Normalize team-vs-team scoreboard events into the shared game shape."""
     out = []
@@ -351,6 +361,7 @@ def _normalize_team_events(events):
             "season_type": _int(event_season.get("type")),
             "season_slug": event_season.get("slug"),
             "competition_type": (competition.get("type") or {}).get("abbreviation"),
+            "subtitle": _competition_subtitle(competition),
             "home": teams.get("home"),
             "away": teams.get("away"),
             **({"situation": situation} if situation else {}),
