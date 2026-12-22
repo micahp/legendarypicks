@@ -105,6 +105,13 @@ def rank_editorial(rows, now=None):
         age = (now - _date(group[0]["published"])).total_seconds() / 3600
         score = quality(representative) + min(3, len(sources) - 1) * 1.5
         image = https_image(representative.get("image_url"))
+        image_source = _publisher(representative) if image else None
+        if not image:
+            for candidate in group:
+                image = https_image(candidate.get("image_url"))
+                if image:
+                    image_source = _publisher(candidate)
+                    break
         summary = (representative.get("body") or "").strip()
         if len(summary) > 220:
             summary = summary[:217].rsplit(" ", 1)[0] + "…"
@@ -112,7 +119,7 @@ def rank_editorial(rows, now=None):
             "id": representative["id"], "league": representative["league"],
             "headline": representative["headline"], "url": representative["url"],
             "source": _publisher(representative), "published": group[0]["published"],
-            "summary": summary, "image_url": image,
+            "summary": summary, "image_url": image, "image_source": image_source,
             "source_count": len(sources),
             "sources": list(sources.values())[:5],
         }

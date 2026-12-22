@@ -408,8 +408,22 @@ def collect_open_news():
     terms = {"nfl": "NFL", "mlb": "MLB", "nba": "NBA", "nhl": "NHL",
              "mls": "MLS soccer", "ncaaf": "college football", "ufc": "UFC",
              "atp": "ATP tennis", "wta": "WTA tennis", "ligamx": "Liga MX", "esports": "esports"}
-    return collect_news_search([{"id": "open-" + league, "seed": term + " when:1d",
-                                 "league_hint": league} for league, term in terms.items()])
+    items = collect_news_search([{"id": "open-" + league, "seed": term + " when:1d",
+                                  "league_hint": league} for league, term in terms.items()])
+    # A result returned for several league queries is not uniquely associated
+    # with any one of them. Let the text classifier decide instead.
+    by_url = {}
+    errors = []
+    for item in items:
+        url = item.get("url")
+        if not url:
+            errors.append(item)
+            continue
+        if url not in by_url:
+            by_url[url] = item
+        elif by_url[url].get("league_hint") != item.get("league_hint"):
+            by_url[url]["league_hint"] = None
+    return list(by_url.values()) + errors
 
 
 def tag_conversations(items):

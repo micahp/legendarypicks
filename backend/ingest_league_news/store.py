@@ -51,7 +51,8 @@ def upsert(items, dry_run=False):
             """INSERT INTO news_items(league, layer, source, headline, body, url, published, key_player, conv_id, image_url)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(url) DO UPDATE SET
-                 league=excluded.league, headline=excluded.headline, body=excluded.body,
+                 league=CASE WHEN excluded.league = 'unclassified' THEN news_items.league ELSE excluded.league END,
+                 headline=excluded.headline, body=excluded.body,
                  published=excluded.published,
                  layer=excluded.layer, key_player=excluded.key_player, source=excluded.source,
                  conv_id=excluded.conv_id,

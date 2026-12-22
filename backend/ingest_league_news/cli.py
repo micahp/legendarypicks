@@ -20,6 +20,7 @@ from .fetch import (
     collect_espn,
     collect_rss,
     fetch_espn_story,
+    enrich_open_graph,
 )
 from .store import reclassify_existing, repair_stored_text, upsert
 from .trending import trending_queries
@@ -57,11 +58,13 @@ def main():
         for it in items:
             it.update(classify(it["headline"] + " " + it["body"], it.get("league_hint")))
         tag_conversations(items)
+        enrich_open_graph(items)
         if not args.dry_run:
             inserted, refreshed = upsert(items)
             print("publisher lane: %d new / %d refreshed" % (inserted, refreshed))
-        print("publisher lane: %d usable, %d failures" % (len(items), len(errors)))
-        if errors or not items:
+        classified = sum(it["league"] != "unclassified" for it in items)
+        print("publisher lane: %d usable, %d classified, %d failures" % (len(items), classified, len(errors)))
+        if errors or not classified:
             raise SystemExit(1)
         return
 

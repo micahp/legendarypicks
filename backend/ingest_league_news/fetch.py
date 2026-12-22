@@ -5,6 +5,8 @@ import html
 import os
 import re
 import urllib.request
+import urllib.parse
+from html.parser import HTMLParser
 import xml.etree.ElementTree as ET
 
 from paced_http import Fetcher
@@ -79,7 +81,78 @@ def espn_image(article):
             url = https_image(image.get("url") or image.get("href"))
             if url:
                 return url
+    for field, image_field in (("athletes", "headshot"), ("teams", "logo")):
+        entities = article.get(field)
+        if isinstance(entities, list) and len(entities) == 1 and isinstance(entities[0], dict):
+            entity = entities[0]
+            metadata = entity.get(image_field)
+            if entity.get("id") and isinstance(metadata, dict):
+                url = https_image(metadata.get("href") or metadata.get("url"))
+                if url:
+                    return url
     return None
+
+class _OpenGraphParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.image = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "meta" or self.image:
+            return
+        attrs = dict(attrs)
+        if (attrs.get("property") or "").lower() in ("og:image", "og:image:secure_url"):
+            self.image = https_image(attrs.get("content"))
+
+
+def parse_og_image(html_text):
+    parser = _OpenGraphParser()
+    parser.feed(html_text)
+    return parser.image
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Never follow a publisher redirect to an unapproved origin.
+        return None
+
+
+def enrich_open_graph(items):
+    """Opt-in only: configured hosts must permit HTML and image use.
+
+    Fixed bounded attempts, no requests from API/browser, no redirects, and
+    no guessing image URLs. The existing RSS/API metadata always wins.
+    """
+    allowed = {host.strip().lower() for host in
+               os.environ.get("LP_NEWS_OG_ALLOWED_HOSTS", "").split(",") if host.strip()}
+    if not allowed:
+        return
+    opener = urllib.request.build_opener(_NoRedirect())
+    attempts = 0
+    seen = set()
+    for item in items:
+        if attempts >= 8:
+            break
+        link = item.get("url", "")
+        if item.get("image_url") or link in seen:
+            continue
+        try:
+            parsed = urllib.parse.urlsplit(link)
+            if (parsed.scheme != "https" or parsed.hostname not in allowed
+                    or parsed.username or parsed.password or parsed.port not in (None, 443)):
+                continue
+            seen.add(link)
+            attempts += 1
+            request = urllib.request.Request(link, headers={"User-Agent": "LegendaryPicks News metadata"})
+            with opener.open(request, timeout=6) as response:
+                if response.headers.get_content_type() != "text/html":
+                    continue
+                image = parse_og_image(response.read(131072).decode("utf-8", "replace"))
+                if image:
+                    item["image_url"] = image
+        except (OSError, ValueError) as exc:
+            print("OG metadata unavailable:", item.get("source"), str(exc)[:120])
+
 
 def rss_image(item):
     media = "{http://search.yahoo.com/mrss/}"
