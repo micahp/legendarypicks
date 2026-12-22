@@ -23,13 +23,22 @@ def test_resolved_eligibility_excludes_out_inactive_reserve_and_unelevated():
             require_participants(result, [player])
 
 
-def test_projected_elevation_cannot_fill_a_required_role():
+def test_projected_elevation_fills_a_required_role_as_in_every_model():
+    # Week 15 PIT: Boswell out, Badgley the practice-squad kicker the snapshot assigned (PROJECTED).
     rows = [{'gsis_id': 'pk', 'name': 'pk', 'pos': 'K', 'depth_rank': 1,
              'membership': 'PRACTICE_SQUAD', 'injury': None, 'observed_utc': '2026-11-21T12:00:00Z'}]
     roles = [{'role': 'PK', 'positions': ['K'], 'required': True, 'kind': 'PK'}]
     result = rr.resolve_team('game', 'TEAM', '2026-11-22T16:00:00Z', rows, [], roles)
     assert result['roles'][0]['status'] == 'PROJECTED'
-    with pytest.raises(ValueError, match='v1_complete_roster_unresolved_role:PK'):
+    assert eligible_ids(result) == {'pk'}
+
+
+def test_unassigned_required_role_still_fails():
+    rows = [{'gsis_id': 'wr', 'name': 'wr', 'pos': 'WR', 'depth_rank': 1,
+             'membership': 'ACTIVE_ROSTER', 'injury': None, 'observed_utc': '2026-11-21T12:00:00Z'}]
+    roles = [{'role': 'PK', 'positions': ['K'], 'required': True, 'kind': 'PK'}]
+    result = rr.resolve_team('game', 'TEAM', '2026-11-22T16:00:00Z', rows, [], roles)
+    with pytest.raises(ValueError, match='v1_complete_roster_blocked:unresolved_kicking_role'):
         eligible_ids(result)
 
 
