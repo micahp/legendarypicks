@@ -164,6 +164,47 @@ class PwhlTests(unittest.TestCase):
             first.join()
         self.assertEqual(self.read(), 7)
 
+    def test_busy_feed_serves_recent_value_at_once(self):
+        key = next(iter(self._seed()))
+        pwhl._cache[key] = (time.monotonic() - 60, 7)
+        with pwhl._lock:
+            began = time.monotonic()
+            self.assertEqual(self.read(), 7)
+            self.assertLess(time.monotonic() - began, 1)
+
+    def test_host_failure_backs_off_every_key(self):
+        with patch.object(pwhl, "urlopen", side_effect=OSError("down")) as call:
+            for view in ("x", "y", "z"):
+                with self.assertRaises(HTTPException):
+                    pwhl.feed({"view": view}, 30, dict, "test")
+            self.assertEqual(call.call_count, 1)
+
+    def test_trickling_feed_is_cut_off(self):
+        class Trickle(io.BytesIO):
+            def read1(self, size=-1):
+                time.sleep(0.05)
+                return b"x"
+
+        with patch.object(pwhl, "urlopen", return_value=Trickle()), patch.object(pwhl, "MAX_FETCH", 0.2):
+            with self.assertRaises(TimeoutError):
+                pwhl.download("https://example.com")
+
+    def test_app_serves_pwhl_before_the_generic_league_routes(self):
+        import sports_service
+        client = TestClient(sports_service.app)
+        with patch.object(pwhl, "schedule", return_value=[]), patch.object(pwhl, "standings", return_value=[]):
+            self.assertEqual(client.get("/api/pwhl/games?date=2026-12-22").json(), [])
+            self.assertEqual(client.get("/api/pwhl/schedule-dates?anchor=2026-12-22").json(),
+                             {"past_event_starts": [], "future_event_starts": []})
+            self.assertEqual(client.get("/api/pwhl/teams/1/roster").status_code, 404)
+
+    def test_tbd_days_and_overtime_label(self):
+        row = {"game_id": "1", "time_tbd": "1", "date_played": "2027-04-16", "game_status": "TBD",
+               "GameDateISO8601": "2027-04-16T00:00:00-04:00"}
+        with patch.object(pwhl, "schedule", return_value=[row]):
+            self.assertEqual(pwhl.schedule_dates("2027-04-15")["future_event_starts"], ["2027-04-16"])
+        self.assertEqual(pwhl.game({"game_id": "1", "final": "1", "game_status": "Final OT"})["status_detail"], "Final/OT")
+
     def test_unknown_team_is_not_requested(self):
         with patch.object(pwhl, "standings", return_value=[{"team_id": "8"}]), \
                 patch.object(pwhl, "urlopen") as call:

@@ -13,6 +13,7 @@ router = APIRouter(prefix="/api/pwhl")
 HOST = "https://lscluster.hockeytech.com/feed/index.php"
 KEY = "446521baf8c38984"
 MAX_WAIT = 3      # seconds a request may wait for another feed call
+MAX_FETCH = 8     # seconds one feed download may take
 RETRY_AFTER = 30  # seconds before a failed feed is asked again
 STALE_FOR = 300   # seconds past its ttl a cached value may cover a failure
 _lock = threading.Lock()
@@ -21,11 +22,26 @@ _failed = {}
 _last = 0.0
 
 
+def download(url):
+    """The body, within MAX_FETCH in total. urlopen's timeout only covers one read."""
+    end = time.monotonic() + MAX_FETCH
+    body = bytearray()
+    with urlopen(url, timeout=5) as response:
+        while chunk := response.read1(65536):
+            body += chunk
+            if len(body) > 4_000_000:
+                raise ValueError("Feed too large")
+            if time.monotonic() > end:
+                raise TimeoutError("Feed too slow")
+    return bytes(body)
+
+
 def feed(params, ttl, read, label):
     """read(payload), cached for ttl. A payload that read() rejects is never cached.
 
-    A slow or failing feed must not hold the API's shared worker threads, so callers
-    wait at most MAX_WAIT for the lock and a failure is remembered for RETRY_AFTER.
+    A slow or failing feed must not hold the API's shared worker threads. While another
+    call is running, a caller with a recent value gets it at once and others wait at most
+    MAX_WAIT. A failure is remembered for RETRY_AFTER, for every key if the host failed.
     """
     global _last
     params = {**params, "key": KEY, "client_code": "pwhl"}
@@ -42,12 +58,12 @@ def feed(params, ttl, read, label):
         raise HTTPException(503, f"PWHL {label} unavailable") from cause
 
     def waiting():
-        return key in _failed and time.monotonic() - _failed[key] < RETRY_AFTER
+        return any(k in _failed and time.monotonic() - _failed[k] < RETRY_AFTER for k in (key, HOST))
 
     hit = cached()
     if hit:
         return hit[1]
-    if waiting() or not _lock.acquire(timeout=MAX_WAIT):
+    if waiting() or not _lock.acquire(timeout=0 if cached(STALE_FOR) else MAX_WAIT):
         return fallback()
     try:
         hit = cached()
@@ -57,17 +73,15 @@ def feed(params, ttl, read, label):
             return fallback()
         time.sleep(max(0, 1.1 - (time.monotonic() - _last)))
         try:
-            with urlopen(HOST + "?" + key, timeout=8) as response:
-                raw = response.read(4_000_001).decode("utf-8").strip()
-            if len(raw) > 4_000_000:
-                raise ValueError("Feed too large")
+            raw = download(HOST + "?" + key).decode("utf-8").strip()
             value = read(json.loads(raw[1:-1] if raw.startswith("(") and raw.endswith(")") else raw))
         except (OSError, HTTPClientError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
-            _failed[key] = time.monotonic()
+            _failed[HOST if isinstance(exc, OSError) else key] = time.monotonic()
             return fallback(exc)
         finally:
             _last = time.monotonic()
         _failed.pop(key, None)
+        _failed.pop(HOST, None)
         _cache[key] = (_last, value)
         return value
     finally:
@@ -96,9 +110,11 @@ def game(row):
     if state != "pre":
         home["score"], away["score"] = row.get("home_goal_count"), row.get("visiting_goal_count")
     tbd = row.get("time_tbd") == "1" or row.get("date_tbd") == "1"
+    # The app reads the NHL form, Final/OT and Final/SO.
+    status = (row.get("game_status") or "").replace("Final OT", "Final/OT").replace("Final SO", "Final/SO")
     return {"game_id": "pwhl_" + str(row["game_id"]), "date": row.get("date_played") if tbd else row.get("GameDateISO8601"),
             "date_precision": "day" if tbd else "time", "state": state,
-            "status": row.get("game_status"), "status_detail": row.get("game_status"),
+            "status": status, "status_detail": status,
             "home": home, "away": away, "venue": row.get("venue_name")}
 
 
@@ -155,7 +171,7 @@ def schedule_dates(anchor: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$")):
         datetime.date.fromisoformat(anchor)
     except ValueError as exc:
         raise HTTPException(400, "Invalid date") from exc
-    dates = sorted({r.get("GameDateISO8601") for r in schedule()
-                    if r.get("GameDateISO8601") and r.get("time_tbd") != "1"})
+    dates = {r.get("date_played") if r.get("time_tbd") == "1" else r.get("GameDateISO8601") for r in schedule()}
+    dates = sorted(d for d in dates if d)
     return {"past_event_starts": [d for d in dates if d[:10] < anchor][-14:],
             "future_event_starts": [d for d in dates if d[:10] > anchor][:14]}
