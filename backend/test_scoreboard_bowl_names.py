@@ -216,3 +216,19 @@ def test_football_summary_uses_drives_and_deduplicates_current():
     assert football_summary_plays(summary) == [first, second]
     assert football_summary_plays({"plays": [second], **summary}) == [second]
     assert football_summary_plays({}) == []
+
+
+def test_gameinfo_reads_the_summary_game_note(monkeypatch):
+    # Real ESPN summary shape for 401874409 (Dec 22, 2026): no competition notes,
+    # the bowl name is header.gameNote.
+    from routers.games import game_detail
+    summary = {
+        "gameInfo": {"venue": {"fullName": "Juan Ram\u00f3n Loubriel Stadium"}},
+        "header": {"gameNote": "Sanders Grossman Law Puerto Rico Bowl",
+                   "competitions": [{"competitors": []}]},
+    }
+    monkeypatch.setattr(game_detail.espn, "summary", lambda league, game_id: summary)
+    info = game_detail.get_game_gameinfo("ncaaf", "401874409")
+    assert info["subtitle"] == "Sanders Grossman Law Puerto Rico Bowl"
+    summary["header"].pop("gameNote")
+    assert game_detail.get_game_gameinfo("ncaaf", "401874409")["subtitle"] is None
