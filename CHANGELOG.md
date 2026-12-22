@@ -6,6 +6,12 @@
 - New routes: /api/news/game-stories and /api/news/game-stories/{league}/{game_id}/{kind}.
 - Postponed, cancelled and suspended games get no story.
 
+### Bowl games and game pages
+
+- Bowl games show ESPN's published bowl name on the scoreboard, the game page and Game Info.
+- College football and NFL play-by-play reads plays from ESPN's drive list. College football play-by-play was empty before.
+- The scoreboard ingest revisits a bowl date once when its saved games have no bowl name.
+
 ### NHL forecasts
 
 - NHL forecasts write to the nhl_forecasts table in the NHL model DB. The old JSONL ledger stays as a read-only archive outside git.
