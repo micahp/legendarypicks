@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from nba_weekly_lineups import (
     Candidate, Contest, GameObservation, GROUPED_STARTERS, PlayerLine, SlateGame,
     fantasy_tenths, leaderboard, score_lineup, weekly_window, HistoricalGame, historical_baseline,
+    position_eligibility,
 )
 
 UTC = timezone.utc
@@ -34,6 +35,31 @@ def score(obs, picks=PICKS, now=NOW):
 
 
 class TestWeeklyContest(unittest.TestCase):
+    def test_published_positions_map_to_grouped_slot_eligibility(self):
+        expected = {
+            'G': frozenset({'G'}), 'GF': frozenset({'G', 'F'}),
+            'F': frozenset({'F'}), 'FC': frozenset({'F', 'C'}),
+            'C': frozenset({'C'}), 'PG': frozenset({'G'}),
+            'SG': frozenset({'G'}), 'SF': frozenset({'F'}),
+            'PF': frozenset({'F'}),
+        }
+        for position, slots in expected.items():
+            with self.subTest(position=position):
+                self.assertEqual(position_eligibility(position), slots)
+        self.assertEqual(position_eligibility('F-G'), frozenset({'G', 'F'}))
+        self.assertEqual(position_eligibility('C-F'), frozenset({'F', 'C'}))
+        for unavailable in ('', 'NA', 'Guard-Forward', 'unknown'):
+            with self.subTest(position=unavailable), self.assertRaises(ValueError):
+                position_eligibility(unavailable)
+
+    def test_combo_players_can_fill_each_eligible_grouped_slot(self):
+        candidates = tuple(
+            replace(candidate, eligible_positions=position_eligibility(position))
+            for candidate, position in zip(POOL, ('G', 'G', 'GF', 'F', 'FC', 'C'))
+        )
+        contest = replace(CONTEST, candidates=candidates)
+        self.assertEqual(dict(contest.validate_lineup(PICKS)), PICKS)
+
     def test_scoring_exact_and_negative(self):
         self.assertEqual(fantasy_tenths(STATS), 556)
         self.assertEqual(fantasy_tenths(dict.fromkeys(STATS, 0) | {'TO': 1}), -10)

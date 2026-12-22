@@ -14,6 +14,33 @@ WEIGHTS = {"PTS": 10, "REB": 12, "AST": 15, "STL": 30, "BLK": 30, "TO": -10}
 POSITIONS = frozenset({"G", "F", "C", "PG", "SG", "SF", "PF"})
 GAME_STATES = frozenset({"scheduled", "live", "final", "delayed", "postponed", "suspended", "void", "unknown"})
 
+# NBA.com team rosters publish G-F/F-G and F-C/C-F combo positions, which the
+# roster ingest stores as GF and FC. They are eligible at both adjacent slots.
+# ESPN's broader G/F/C values and its PG/SG/SF/PF leaf values remain supported.
+_POSITION_ELIGIBILITY = {
+    "G": frozenset({"G"}), "PG": frozenset({"G"}), "SG": frozenset({"G"}),
+    "GF": frozenset({"G", "F"}), "G-F": frozenset({"G", "F"}),
+    "F-G": frozenset({"G", "F"}),
+    "F": frozenset({"F"}), "SF": frozenset({"F"}), "PF": frozenset({"F"}),
+    "FC": frozenset({"F", "C"}), "F-C": frozenset({"F", "C"}),
+    "C-F": frozenset({"F", "C"}),
+    "C": frozenset({"C"}),
+}
+
+
+def position_eligibility(position: str) -> frozenset[str]:
+    """Map a published NBA roster position to grouped lineup slot eligibility.
+
+    Uses the player position, not `position_group`: the published root group for
+    GF is "Guard-Forward", while the lineup contract needs separate G and F
+    eligibility. Unknown and unavailable positions fail closed.
+    """
+    key = str(position or "").strip().upper()
+    try:
+        return _POSITION_ELIGIBILITY[key]
+    except KeyError as exc:
+        raise ValueError(f"unsupported NBA player position: {position!r}") from exc
+
 
 def instant(value: datetime) -> datetime:
     if not isinstance(value, datetime) or value.utcoffset() is None:
