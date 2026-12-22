@@ -43,6 +43,18 @@
       "page_name": "Fred Davis II",
       "gsis_id": "00-0041177",
       "confirmed": "register lists 00-0041177 as Fred Davis, CB, WAS, ESPN 4686092; DB row 5376 now holds it, old id DAV321726 kept as alias"
+    },
+    {
+      "club": "BAL",
+      "page_name": "Lardarius Webb Jr.",
+      "gsis_id": "00-0040993",
+      "confirmed": "nflverse weekly roster weeks 1-15 lists Ladarius Webb Jr., BAL, DB, GSIS 00-0040993 (our row 23553); the name match chose his father Lardarius Webb, 00-0027060; 2026-12-20"
+    },
+    {
+      "club": "NYJ",
+      "page_name": "Isaiah Williams",
+      "gsis_id": "00-0039451",
+      "confirmed": "nflverse weekly roster weeks 1-15 lists Isaiah Williams, NYJ, WR, GSIS 00-0039451 (our row 24145); NYJ also has OT Isaiah Williams 00-0033161; 2026-12-20"
     }
   ]
 }

@@ -28,6 +28,8 @@ SECTIONS = {'active': 'ACT', 'practice squad': 'DEV', 'reserve/injured': 'RES',
             'reserve/suspended by club': 'RES', 'practice squad/injured': 'DEV_INJ', 'practice squad/international': 'DEV',
             # Waived with no recall: off the club, so not on the roster for any game.
             'waivers/no recall': 'CUT',
+            # Traded away, observed on the MIN page 2026-12-20 (Josh Ross): off the club, so not on the roster for any game.
+            'trd': 'TRD',
             'commissioner exempt': 'EXE'}
 
 
@@ -85,8 +87,11 @@ def parse_roster(page):
     counts = Counter(r['status'] for r in result)
     # In-season conservative guard: no silent partial active table.
     # A legitimate short roster needs explicit investigation, not a guessed fill.
-    if 'active' not in sections or 'practice squad' not in sections or not 45 <= counts['ACT'] <= 55 or not 1 <= counts['DEV'] <= 18:
-        # 16 practice squad plus up to 2 international players; injured practice squad players are DEV_INJ.
+    if 'active' not in sections or 'practice squad' not in sections or not 45 <= counts['ACT'] <= 55 or not 1 <= counts['DEV'] <= 22:
+        # The rule is 16 practice squad plus up to 2 international players; injured practice squad players are DEV_INJ.
+        # A club page can list one or two extra while a signing and its matching release are both shown
+        # (BAL 2026-12-20 listed 19). Practice squad players do not play unless elevated, so a small
+        # overage must not refuse the game. The cap of 22 still catches a wrong table.
         raise ValueError(f'OFFICIAL_ROSTER_SECTION_OR_COUNT_INVALID {dict(counts)}')
     keys = [tr.name_key(r['name']) for r in result]
     if len(keys) != len(set(keys)):
@@ -283,6 +288,9 @@ def resolve_identities(rows, con, club, register=None, overrides=None):
         page_position = (row.get('position') or '').strip().upper()
         pid, confidence = _core._resolve_player_for_ingest(con, row['name'], club_db, 'nfl', source='official_current')
         stored = con.execute("SELECT id, nfl_gsis_id, team, league, position FROM players WHERE id=?", (pid,)).fetchone() if pid else None
+        override = (overrides or {}).get((club_db, row['name']))
+        if override and stored is not None and stored['nfl_gsis_id'] != override:
+            stored = None  # an owner-confirmed GSIS wins over a name match to a different player (BAL Webb Jr. 2026-12-20)
         if stored is not None and stored['league'] == 'nfl' and stored['nfl_gsis_id'] and _position_ok(stored['position'], page_position):
             chosen, basis = stored, f'identity_spine:{confidence}'
             if (overrides or {}).get((club_db, row['name'])) == stored['nfl_gsis_id']:
