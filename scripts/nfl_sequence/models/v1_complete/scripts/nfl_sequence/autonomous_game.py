@@ -364,9 +364,9 @@ def validate_special_teams_profiles(call):
 
 
 def require_snapshot_for_launch(snapshot, *, allow_unverified_snapshot=False):
-    """Do not confuse evidence verification with the legal completion flag."""
-    if (snapshot.get('evaluation') or {}).get('verified') is not True and not allow_unverified_snapshot:
-        raise ValueError('AUTONOMOUS_SNAPSHOT_UNVERIFIED: explicit research mode required')
+    """Check the frozen roster before kickoff. Snapshot verification is evidence reported with the
+    result; it does not stop a game from running or counting (Micah 2026-12-22). The keyword stays
+    for callers that still pass it."""
     checks, resolved = roster_preflight.check(snapshot)
     checks.append(roster_preflight.exclusions_applied(snapshot, resolved))
     frozen = snapshot.get('roster_resolution')

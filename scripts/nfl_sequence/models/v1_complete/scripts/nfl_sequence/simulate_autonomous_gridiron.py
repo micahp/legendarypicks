@@ -100,8 +100,7 @@ def accepted_game(payload, *, allow_unverified_snapshot=False):
             and summary.get('valid_full_game') is True
             and summary.get('legal_game_complete') is True
             and summary.get('autonomous_player_execution_complete') is True
-            and summary.get('blocker') is None and not summary.get('unsupported_rules')
-            and (summary.get('snapshot_verified') is True or allow_unverified_snapshot))
+            and summary.get('blocker') is None and not summary.get('unsupported_rules'))
 
 
 def runtime_provenance_block(args, reference, execution_args, verified_engine_commit):
