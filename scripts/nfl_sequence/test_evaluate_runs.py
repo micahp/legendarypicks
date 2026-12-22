@@ -105,6 +105,15 @@ class EvaluationTests(unittest.TestCase):
         a["complete_game"]=False  # stopped at the end of regulation: still not a final score
         self.assertFalse(seed_fact(a,GAME,"v1.5")["valid"])
 
+    def test_v1c_unverified_snapshot_full_game_counts(self):
+        # Week 15 BAL_PIT V1 Complete: full game on the pregame research snapshot.
+        from evaluate_runs import v1c_valid
+        s={"legal_game_complete":True,"autonomous_player_execution_complete":True,"blocker":None,
+           "unsupported_rules":[],"status":"complete_regulation","valid_full_game":True,
+           "snapshot_verified":False,"home_points":21,"away_points":17}
+        self.assertTrue(v1c_valid(s,{"validation_error":None}))
+        self.assertFalse(v1c_valid(dict(s,blocker="x"),{"validation_error":None}))
+
     def test_report_dir_v1c_rows_and_games_csv(self):
         import gzip
         with tempfile.TemporaryDirectory() as tmp:
