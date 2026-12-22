@@ -6,6 +6,7 @@ import { athletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
 import { useResource } from "./data";
 import { stories } from "./pilot.cjs";
+import NativeScoreDetail from "./NativeScoreDetail";
 
 export function Research({ p, open, explore = false, follow }) {
   const c = useContext(Theme),
@@ -215,24 +216,12 @@ export function History({ person }) {
     </>
   );
 }
-export function Game({ game, p, save, open, follow }) {
+export function Game({ game, p, save, open, follow, active }) {
   const c = useContext(Theme);
   const players = athletes.filter((a) => game.teams.includes(a.team));
   const pick = p.picks?.[game.id];
   return (
-    <>
-      <T bold color={c.muted}>
-        {game.league.toUpperCase() + " · " + game.state}
-      </T>
-      <T size={31} bold>
-        {game.title}
-      </T>
-      <T>
-        {game.dayOnly
-          ? new Date(game.time).toLocaleDateString()
-          : new Date(game.time).toLocaleString()}
-      </T>
-      {game.state === "Live" && !!game.detail && <T>{game.detail}</T>}
+    <NativeScoreDetail path={"/game/" + game.id} game={game} active={active}>
       {game.state === "Scheduled" &&
         !game.dayOnly &&
         game.time > Date.now() && (
@@ -268,7 +257,7 @@ export function Game({ game, p, save, open, follow }) {
       <View style={wrap}>
         {game.teams.filter((t) => t !== "TBD").map((t) => follow(t, t))}
       </View>
-    </>
+    </NativeScoreDetail>
   );
 }
 export function Play({ p, jump, open }) {

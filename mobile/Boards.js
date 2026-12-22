@@ -44,7 +44,7 @@ function Score({ game, open }) {
     <Pressable
       onPress={() => open({ type: "Game", game })}
       accessibilityRole="button"
-      accessibilityLabel={game.title + ", " + status}
+      accessibilityLabel={[game.subtitle, game.title, status].filter(Boolean).join(", ")}
       style={[
         horizontal,
         { borderTopWidth: 1, borderColor: c.line, paddingVertical: 10 },
@@ -54,6 +54,7 @@ function Score({ game, open }) {
         <T size={12} bold color={live ? c.live : c.muted}>
           {game.league.toUpperCase()} · {status}
         </T>
+        {!!game.subtitle && <T bold size={14}>{game.subtitle}</T>}
         {game.teams.map((t, i) => (
           <View key={i} style={horizontal}>
             <T style={{ flex: 1 }} bold size={17}>

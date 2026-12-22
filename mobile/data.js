@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { HOME } from "./navigation.cjs";
+import { getJson } from "./apiClient.cjs";
 import { games } from "./pilot.cjs";
 
 export function dateKey(day) {
@@ -56,11 +57,9 @@ export function useScores(leagues, offset = 0, visible = true) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     const requests = key.split(",").map(async (league) => {
-      const r = await fetch(HOME + "api/" + league + "/games?date=" + date, {
+      const payload = await getJson("/" + league + "/games?date=" + date, {
         signal: controller.signal,
       });
-      if (!r.ok) throw Error();
-      const payload = await r.json();
       const parsed = games(payload, league);
       return {
         partial: parsed.length !== payload.length,

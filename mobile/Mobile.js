@@ -51,7 +51,7 @@ function openExternal(url) {
   if (typeof url !== "string" || classifyUrl(url) === "block") return Alert.alert("Link unavailable");
   Linking.openURL(url).catch(() => Alert.alert("Link unavailable"));
 }
-const fullHeightScreens = new Set(["News", "Game article", "News article", "Matchup"]);
+const fullHeightScreens = new Set(["News", "Game article", "News article", "Matchup", "Game"]);
 
 const key = "pilot.v1";
 const tabs = ["Home", "Scores", "Props", "Play", "Profile"];
@@ -285,7 +285,7 @@ function Screen({ screen, ...props }) {
     case "News article":
       return <ConversationDetail story={screen.story} openExternal={openExternal} />;
     case "Matchup":
-      return <NativeScoreDetail path={screen.path} />;
+      return <NativeScoreDetail key={screen.path} path={screen.path} active={props.active} />;
   }
 }
 function Discovery({ p, open }) {

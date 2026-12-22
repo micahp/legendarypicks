@@ -84,6 +84,7 @@ export default function NativeHome({navigate,refreshToken=0}) {
       {games.length===0&&<Text style={s.muted}>{!data.games&&busy?'Loading games…':failed.games?'Scores unavailable':'No eligible games in this preview today.'}</Text>}
       {games.map(g=><Pressable accessibilityRole="button" key={g.league+':'+g.game_id} style={s.game} onPress={()=>navigate('/game/'+g.league+'/'+encodeURIComponent(String(g.game_id)))}>
         <Text style={s.kicker}>{g.league.toUpperCase()} · {g.state==='in'?'LIVE':g.state==='post'?'FINAL':dateText(g.date)||'Scheduled'}</Text>
+        {!!g.subtitle&&<Text style={s.body}>{g.subtitle}</Text>}
         {[g.away,g.home].map((team,i)=><View key={i} style={s.row}><Text style={s.body}>{team.name}</Text>{g.state!=='pre'&&team.score!==null&&team.score!==undefined&&team.score!==''&&<Text style={s.body}>{String(team.score)}</Text>}</View>)}
       </Pressable>)}
     </Section>

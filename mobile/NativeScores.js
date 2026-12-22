@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { getJson } from './apiClient.cjs';
 import { dayBuckets, dayKey } from './homeData.cjs';
@@ -17,7 +17,7 @@ const sports = {
   MMA: ['ufc'],
   Esports: ['cod'],
 };
-const detailLeagues = new Set(['nba', 'nhl', 'mlb', 'nfl', 'wc', 'lcup', 'mls']);
+const detailLeagues = new Set(['nba', 'nhl', 'mlb', 'nfl', 'ncaaf', 'wc', 'lcup', 'mls']);
 const leaguePriority = ['nba', 'mlb', 'nhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'cod', 'wc', 'atp', 'wta', 'ufc'];
 const soccerLeagues = new Set(sports.Soccer);
 const finishLabels = { Submission: 'SUB', Decision: 'DEC', Draw: 'DRAW', 'No Contest': 'NC' };
