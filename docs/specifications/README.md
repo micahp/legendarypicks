@@ -7,6 +7,7 @@ Use specifications to determine intended behavior and acceptance tests. Current 
 | Specification | Source |
 |---|---|
 | Consumer mobile experience | [Onboarding, personal discovery and Houston pilot](MOBILE-ONBOARDING.md) |
+| NBA weekly fantasy lineups | [Rules and persistence integration contract](NBA-WEEKLY-LINEUPS.md) |
 | Bracket Challenge | [CFP competition and scouting contract](BRACKET-CHALLENGE.md) |
 | Contextual NFL full-game simulation | [October 25 specification](../SPEC-NFL-CONTEXTUAL-FULL-GAME-SIMULATION-2026-10-25.md) |
 | Sequence generator historical design | [Original specification](../SPEC-nfl-pregame-play-sequence-generator-v1.md) |
