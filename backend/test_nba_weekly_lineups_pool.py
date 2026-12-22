@@ -95,6 +95,36 @@ class PoolTest(unittest.TestCase):
             build_pool(self.c, *WEEK, NOW)
         self.assertEqual(caught.exception.status_code, 503)
 
+    def test_injury_status_from_each_teams_newest_submitted_report_and_out_last(self):
+        import ingest_nba_injury_report as inj
+        self.c.executescript(inj.SCHEMA)
+        def report(url, at, teams, entries):
+            self.c.execute("INSERT INTO nba_injury_reports VALUES (?,?,?,?,?,?)", (url, at, at, "x", len(entries), len(teams)))
+            for team, day, submitted in teams:
+                self.c.execute("INSERT INTO nba_injury_report_teams VALUES (?,?,?,?,?)", (url, day, "A@B", team, submitted))
+            for team, day, name, pid, status in entries:
+                self.c.execute("INSERT INTO nba_injury_report_entries VALUES (?,?,?,?,?,?,?,?)",
+                               (url, day, "A@B", team, name, pid, status, "Injury/Illness - Knee"))
+        # Older report: Guard (NO) out, Big (TOR) out.
+        report("r1", "2026-12-21T23:45:00+00:00", [("NO", "2026-12-21", 1), ("TOR", "2026-12-21", 1)],
+               [("NO", "2026-12-21", "Guard", 1, "Out"), ("TOR", "2026-12-21", "Big", 3, "Out")])
+        # Newer report: NO submitted without Guard (no designation now); TOR not yet submitted.
+        report("r2", "2026-12-22T22:45:00+00:00", [("NO", "2026-12-22", 1), ("TOR", "2026-12-22", 0)],
+               [("NO", "2026-12-22", "Wing", 2, "Questionable")])
+        pool = build_pool(self.c, *WEEK, NOW)
+        players = {p["id"]: p for p in pool["players"]}
+        self.assertIsNone(players[1]["injury"], "left off a newer submitted report: no designation")
+        self.assertEqual(players[3]["injury"]["status"], "Out", "TOR keeps its last submitted report")
+        self.assertEqual(players[3]["injury"]["game_date"], "2026-12-21")
+        self.assertIsNone(players[2]["injury"], "Wing is BKN, not NO: the row is keyed on team and id")
+        self.assertEqual(pool["players"][-1]["id"], 3, "Out players go last")
+        self.assertEqual(pool["injury_report"]["teams_covered"], 2)
+
+    def test_no_injury_tables_means_no_injury_data_said_so(self):
+        pool = build_pool(self.c, *WEEK, NOW)
+        self.assertIsNone(pool["injury_report"])
+        self.assertTrue(all(p["injury"] is None for p in pool["players"]))
+
     def test_default_week_moves_on_once_the_week_locks(self):
         _game(self.c, "this", "2026-12-22T00:00:00Z", "NO", "TOR", status=3, text="Final")
         self.assertEqual(pick_week(self.c, None, NOW), WEEK)
