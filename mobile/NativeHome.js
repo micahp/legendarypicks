@@ -2,18 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
 import { feedKey, gameStories, gameStoryLabel, homeFeed } from './gameStoryFeed.cjs';
-import { HOME_PATHS, PREVIEW_LEAGUES, conversations, dayBuckets, eligibleFights, gamesForToday, readJson } from './homeData.cjs';
+import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, eligibleFights, gamesForToday, readJson } from './homeData.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
 import { SAMPLE_DISCOVER, SAMPLE_PEOPLE } from './previewContent.cjs';
 import TabIcon from './TabIcon';
 import { Bar, SkeletonCard } from './Skeleton';
-import { sectionState } from './skeletonSpec.cjs';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 
-// For You, one scroll of sections. The live ones are the UFC main event pick (with
-// the real crowd split), the Bracket Challenge, games, fighters, the featured player
-// and news. The people, discovery and fan blocks are labeled previews until follows,
-// communities and polls have an API.
+// For You, one scroll of sections. The live ones are the game cards (UFC only while a
+// card is open for picks), the main event pick with the real crowd split, games, fighters,
+// the featured player and news. The people, discovery and fan blocks are labeled previews
+// until follows, communities and polls have an API.
 const C = { bg: '#0f0f11', panel: '#18181b', line: '#27272a', text: '#e5e5e5', muted: '#9ca3af', faint: '#71717a', green: '#22c55e' };
 const lastName = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
 const kickerDay = (lockAt, now) => {
@@ -37,55 +36,20 @@ function Section({ title, link, onPress, children }) {
   );
 }
 
+function Action({ label, onPress, secondary = false }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={[s.action, secondary && s.actionSecondary]}>
+      <Text style={[s.actionText, secondary && s.link]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Preview({ label = 'Preview' }) {
   return <Text style={s.preview}>{label}</Text>;
 }
 
 // Loading previews: same footprint as the card they stand in for, bars only,
 // the way the web's QuietCard and skeletons do it. They never show a number.
-function HeroSkeleton() {
-  return (
-    <SkeletonCard label="Loading the main event pick" style={s.panel}>
-      <Bar width="45%" height={11} />
-      <Bar width="75%" height={24} radius={6} />
-      <View style={s.sides}>
-        {[0, 1].map(i => (
-          <View key={i} style={[s.side, s.sideSkeleton]}>
-            <Bar width="70%" height={18} />
-            <Bar width="45%" height={13} />
-          </View>
-        ))}
-      </View>
-      <View style={s.hairline} />
-      <View style={s.linkRow}><Bar width="50%" height={15} /><Bar width="25%" height={13} /></View>
-    </SkeletonCard>
-  );
-}
-
-function LinkRowSkeleton({ label }) {
-  return (
-    <SkeletonCard label={label} style={s.linkRow}>
-      <Bar width="55%" height={15} />
-      <Bar width="18%" height={14} />
-    </SkeletonCard>
-  );
-}
-
-function BracketSkeleton() {
-  return (
-    <SkeletonCard label="Loading the Bracket Challenge" style={s.panel}>
-      <Bar width="32%" height={11} />
-      <View style={s.linkRow}>
-        <View style={s.flexText}>
-          <Bar width="80%" height={15} />
-          <Bar width="60%" height={12} style={s.barGap} />
-        </View>
-        <Bar width={44} height={14} />
-      </View>
-    </SkeletonCard>
-  );
-}
-
 function CrowdSkeleton() {
   return (
     <SkeletonCard label="Loading what other fans picked" style={s.split}>
@@ -194,10 +158,9 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 
   const split = crowdShare(crowd.data);
   const bracketInfo = bracketLine(bracket.data, bracket.status);
-  const heroState = sectionState({ hasData: !!card, pending: busy, failed: !!cardError });
-  const bracketState = sectionState({ hasData: !!bracketInfo, pending: bracket.pending, failed: false });
   const date = new Date(clock);
-  const fights = eligibleFights(card, clock).filter(f => f.fightKey !== hero?.fightKey);
+  const openFights = eligibleFights(card, clock);
+  const fights = openFights.filter(f => f.fightKey !== hero?.fightKey);
   const prop = data.featured?.prop;
   const games = gamesForToday(data.games || [], date);
   const news = homeFeed(conversations(data.news), gameStories(data.gameStories, clock));
@@ -220,8 +183,28 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       <Text style={s.title}>For You</Text>
       {!API_BASE && <Text style={s.warning}>Invalid API base. Configure a valid HTTPS API URL.</Text>}
 
+      <Section title="Get in the game">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
+          {openFights.length > 0 && (
+            <View style={s.gameCard}>
+              <Text style={s.kicker}>UFC · FIGHT WEEK</Text>
+              <Text style={s.cardTitle}>{openFights[0].event || 'Upcoming UFC card'}</Text>
+              <Text style={s.muted}>{progress.picked} of {progress.total} fights picked</Text>
+              <Action label="Make your picks" onPress={() => navigate('/leagues/ufc?tab=predict')} />
+              {pool.ready && <Action secondary label="Build a lineup" onPress={() => navigate('/leagues/ufc?tab=lineup')} />}
+            </View>
+          )}
+          <View style={s.gameCard}>
+            <Text style={s.kicker}>COLLEGE FOOTBALL</Text>
+            <Text style={s.cardTitle}>Bracket Challenge</Text>
+            <Text style={s.muted}>{bracketInfo?.text || 'Loading the bracket…'}</Text>
+            <Action label={bracketAction(bracket.data) || 'Open bracket'} onPress={() => navigate('/brackets')} />
+          </View>
+        </ScrollView>
+      </Section>
+      {cardError && <Text style={s.warning}>{cardError}</Text>}
+
       {/* Pick the main event. */}
-      {heroState === 'loading' && <HeroSkeleton />}
       {hero && (
         <View style={s.panel}>
           <Text style={s.kicker}>{[hero.event, kickerDay(hero.lockAt, clock)].filter(Boolean).join(' · ').toUpperCase()}</Text>
@@ -256,39 +239,6 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
               <Text style={s.faint}>{split.total} {split.total === 1 ? 'fan has' : 'fans have'} picked</Text>
             </View>
           )}
-          <View style={s.hairline} />
-          <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=predict')} style={s.linkRow}>
-            <Text style={s.body}>Pick the rest of the card</Text>
-            <Text style={s.muted}>{progress.picked} of {progress.total} picked ›</Text>
-          </Pressable>
-          {pool.pending && !pool.ready && <LinkRowSkeleton label="Checking for a lineup slate" />}
-          {pool.ready && (
-            <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=lineup')} style={s.linkRow}>
-              <Text style={s.body}>Build a lineup from your picks</Text>
-              <Text style={s.link}>Lineup ›</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-      {!hero && card && !busy && (
-        <View style={s.panel}>
-          <Text style={s.kicker}>UFC</Text>
-          <Text style={s.body}>No UFC fights are open for picks this week.</Text>
-        </View>
-      )}
-      {cardError && <Text style={s.warning}>{cardError}</Text>}
-
-      {bracketState === 'loading' && <BracketSkeleton />}
-      {bracketInfo && (
-        <View style={s.panel}>
-          <Text style={s.kicker}>MORE TO PLAY</Text>
-          <Pressable accessibilityRole="button" onPress={() => navigate('/brackets')} style={s.linkRow}>
-            <View style={s.flexText}>
-              <Text style={s.body}>College football Bracket Challenge</Text>
-              <Text style={bracketInfo.live ? s.muted : s.faint}>{bracketInfo.text}</Text>
-            </View>
-            <Text style={s.link}>Open ›</Text>
-          </Pressable>
         </View>
       )}
 
@@ -386,11 +336,13 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </View>
       )}
 
-      <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=boards')} style={s.panel}>
-        <Text style={s.cardTitle}>Play against people from home</Text>
-        <Text style={s.muted}>One lineup, scored on a board for everyone and for each place you choose to represent.</Text>
-        <Text style={s.link}>See the boards ›</Text>
-      </Pressable>
+      {openFights.length > 0 && (
+        <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=boards')} style={s.panel}>
+          <Text style={s.cardTitle}>Play against people from home</Text>
+          <Text style={s.muted}>One lineup, scored on a board for everyone and for each place you choose to represent.</Text>
+          <Text style={s.link}>See the boards ›</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }
@@ -408,13 +360,16 @@ const s = StyleSheet.create({
   section: { gap: 10, marginTop: 8 },
   game: { padding: 14, backgroundColor: C.panel, borderRadius: 14, gap: 6 },
   story: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line, gap: 5 },
+  rail: { gap: 12, paddingRight: 8 },
+  gameCard: { width: 285, padding: 18, borderRadius: 20, backgroundColor: '#202520', gap: 10 },
+  action: { backgroundColor: C.green, minHeight: 44, borderRadius: 10, padding: 9, alignItems: 'center', justifyContent: 'center' },
+  actionSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#3f5343' },
+  actionText: { color: C.bg, fontSize: 14, fontWeight: '700' },
   panel: { backgroundColor: C.panel, borderRadius: 20, padding: 18, gap: 12 },
   kicker: { color: C.green, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, flexShrink: 1 },
   heroTitle: { color: C.text, fontSize: 24, fontWeight: '800' },
   sides: { flexDirection: 'row', gap: 10 },
   side: { flex: 1, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, gap: 4 },
-  sideSkeleton: { gap: 8 },
-  barGap: { marginTop: 4 },
   sideOn: { borderColor: C.green, backgroundColor: '#12301d' },
   sideName: { color: C.text, fontSize: 18, fontWeight: '700' },
   sideNameOn: { color: '#bbf7d0' },
@@ -423,9 +378,6 @@ const s = StyleSheet.create({
   bar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: C.line },
   barHome: { backgroundColor: C.green },
   barAway: { backgroundColor: '#52525b' },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: C.line },
-  linkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  flexText: { flex: 1, gap: 2 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   heading: { color: C.text, fontSize: 20, fontWeight: '700' },
