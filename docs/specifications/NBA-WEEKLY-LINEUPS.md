@@ -19,6 +19,12 @@ The objective is a recurring NBA competition where a user's submitted lineup rec
 - `LineupScore` distinguishes observed subtotal, coverage and per-lineup finality; `Contribution` includes player/game IDs, state, points, source and timestamp. Entries with pending games can have partial earned totals; an entirely pending lineup has null observed points. If all entries have adequate current coverage and at least one has earned evidence, a pending entry may be ranked using zero *earned so far*, not zero performance. Ranks are withheld before lock or on any entered roster's missing required evidence; ties share a competition rank (1,1,3). No final contest publication is implied by an individual lineup finishing.
 - `historical_baseline` computes observed fantasy rates on caller-provided, reconciled historical game evidence no later than cutoff; separate rates for played vs all observed games (explicit DNP included), with denominators. This is not a weekly availability forecast; return null for no sample. No live projection is published by this slice.
 
+## Pool API (implemented 2026-12-22)
+
+`GET /api/nba/weekly-lineups/pool?day=YYYY-MM-DD` (`backend/routers/nba_weekly_lineups.py`) is read-only and database-only. Games come from `nba_schedule` for the Monday to Monday ET window. Players come from the league's published roster snapshot (nba.com team rosters), and `eligible_positions` comes from `position_eligibility`, so GF and FC players are eligible at two slots. A player on a team with no playable game, or with an unknown position, is left out and counted in `roster.excluded`. A postponed game (status text `PPD`, not yet seen in our data) does not count. With no `day`, the route serves the current week until its first game starts, then the next week. The response returns the roster capture time. The nba.com roster ingest is not on a timer yet: dev was refreshed by hand on 2026-12-22 (527 players, all bound by NBA id).
+
+The mobile lineup screens read this route. Lineups are still saved on the device only. Entries, lock, live scoring and the leaderboard are not built; the mobile live and leaderboard screens remain a labeled simulation on demo players.
+
 ## Integration boundaries (not implemented)
 
 | Dependency | Next work |
