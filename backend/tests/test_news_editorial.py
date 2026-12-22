@@ -1,6 +1,10 @@
 """Synthetic contract tests; not a claim about live outlet coverage."""
 import sqlite3
 import unittest
+from unittest.mock import patch
+import os
+import tempfile
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
@@ -67,6 +71,44 @@ class EditorialTest(unittest.TestCase):
         self.assertEqual([r["league"] for r in editorial_feed(con, "nba", NOW)["featured"]], ["nba"])
         self.assertNotIn("esports", {r["league"] for r in editorial_feed(con, now=NOW)["featured"]})
         self.assertIn("tennis", editorial_feed(con, now=NOW)["leagues"])
+
+    def test_publisher_images_and_ingestion_roundtrip(self):
+        from ingest_league_news.fetch import espn_image, rss_image, parse_og_image
+        from ingest_league_news.store import upsert
+        from news_classifier import classify
+        image = "https://example.org/cover.jpg"
+        self.assertEqual(espn_image({"images": [{"url": image}]}), image)
+        self.assertEqual(espn_image({"athletes": [{"id": 4, "headshot": {"href": image}}]}), image)
+        self.assertIsNone(espn_image({"athletes": [{"headshot": {"href": image}}]}))
+        self.assertEqual(rss_image(ET.fromstring(
+            f'<item xmlns:m="http://search.yahoo.com/mrss/"><m:thumbnail url="{image}"/></item>')), image)
+        self.assertEqual(parse_og_image(f'<meta property="og:image" content="{image}">'), image)
+        self.assertIsNone(parse_og_image('<meta property="og:image" content="javascript:alert(1)">'))
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"LP_DB_PATH": directory + "/test.db"}):
+            # Force the standalone news-table path; do not initialize unrelated
+            # application tables or use a managed DB in this unit test.
+            with patch.dict(sys.modules, {"_core": None}):
+                row = article(1, "Nike cuts ties with Kevin Durant", image_url=image)
+                row.update(classify(row["headline"], "nba"))
+                self.assertEqual(upsert([row]), (1, 0))
+                row.update(image_url=None, league="unclassified")
+                self.assertEqual(upsert([row]), (0, 1))
+            with sqlite3.connect(os.environ["LP_DB_PATH"]) as con:
+                con.row_factory = sqlite3.Row
+                result = editorial_feed(con, "nba", NOW)["featured"][0]
+                self.assertEqual(result["image_url"], image)
+                self.assertEqual(result["headline"], row["headline"])
+
+    def test_open_query_conflict_does_not_assign_arbitrary_league(self):
+        from ingest_league_news.collect import collect_open_news
+        rows = [article(1, "Unclear headline", league_hint="nba"),
+                article(1, "Unclear headline", league_hint="nhl")]
+        with patch("ingest_league_news.collect.collect_news_search", return_value=rows) as collector:
+            output = collect_open_news()
+            self.assertEqual(len(output), 1)
+            self.assertIsNone(output[0]["league_hint"])
+            self.assertTrue(any(q["league_hint"] == "nba" and "when:1d" in q["seed"]
+                                for q in collector.call_args.args[0]))
 
     def test_unsafe_image_rejected(self):
         for value in [None, "javascript:alert(1)", "http://example.com/a", "https://user:pass@example.com/a"]:

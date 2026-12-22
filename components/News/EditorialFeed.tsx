@@ -10,6 +10,7 @@ export type EditorialStory = {
   published: string
   summary: string
   image_url: string | null
+  image_source?: string | null
   source_count: number
   sources: { source: string; url: string }[]
 }
@@ -86,6 +87,7 @@ function StoryLink({ story, lead = false }: { story: EditorialStory; lead?: bool
         {story.headline}
       </h3>
       {story.summary && <p className={lead ? 'text-sm leading-relaxed text-zinc-300 sm:text-base' : 'line-clamp-2 text-sm text-zinc-400'}>{story.summary}</p>}
+      {story.image_source && story.image_source !== story.source && <p className="text-xs text-zinc-500">Image: {story.image_source}</p>}
     </div>
     {!lead && <StoryImage key={story.image_url} story={story} />}
   </a>
@@ -104,7 +106,7 @@ export function EditorialSection({ feed }: { feed: ReturnType<typeof useEditoria
   }
   const [lead, ...featured] = data.featured
   return <section className="space-y-8">
-    {lead && <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    {lead && <div className={`grid items-start gap-4 ${featured.length ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
       <StoryLink story={lead} lead />
       {featured.length > 0 && <div className="divide-y divide-zinc-800 rounded-xl bg-zinc-900 px-4">
         {featured.map(story => <StoryLink key={story.id} story={story} />)}

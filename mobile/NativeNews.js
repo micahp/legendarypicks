@@ -148,7 +148,7 @@ export default function NativeNews({ story, onStory, openExternal, navigate, act
         {gameError && <Pressable accessibilityRole="button" onPress={refresh} style={styles.row}><Text style={styles.muted}>Game stories unavailable. Try again.</Text></Pressable>}
         <SectionList sections={sections} keyExtractor={item => item.conv_id || item.kind ? feedKey(item) : 'article:'+item.id}
           refreshing={pulling} onRefresh={refresh} stickySectionHeadersEnabled={false}
-          ListEmptyComponent={loading || gameLoading ? <ActivityIndicator color="#22c55e" /> : !error
+          ListEmptyComponent={loading || gameLoading || (!editorial && !editorialError) ? <ActivityIndicator color="#22c55e" /> : !error
             ? <Text style={styles.muted}>No news available for {label(selected)}.</Text> : null}
           renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={styles.section}>{section.title}</Text>}
           renderItem={({ item, section, index }) => {
@@ -162,6 +162,7 @@ export default function NativeNews({ story, onStory, openExternal, navigate, act
                   style={isLead ? styles.leadImage : styles.featureImage} />}
                 <Text style={styles.muted}>{[label(item.league), item.kind ? gameStoryLabel(item) : item.source, item.source_count > 1 && !conversation ? item.source_count + ' sources' : null, dateLabel(item.story_time || item.published)].filter(Boolean).join(' · ')}</Text>
                 <Text style={isLead ? styles.articleTitle : styles.text}>{item.title || item.headline}</Text>
+                {isFeatured && !!item.image_source && item.image_source !== item.source && <Text style={styles.muted}>Image: {item.image_source}</Text>}
                 {isFeatured && !!item.summary && <Text numberOfLines={isLead ? 4 : 2} style={styles.muted}>{item.summary}</Text>}
                 {conversation && !!(item.excerpt || item.narrative || item.paragraph) && <Text numberOfLines={3} style={styles.muted}>{item.excerpt || item.narrative || item.paragraph}</Text>}
                 {!!item.kind && <Text style={styles.link}>Legendary Picks</Text>}
