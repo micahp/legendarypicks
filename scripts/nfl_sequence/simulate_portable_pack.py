@@ -95,13 +95,9 @@ def load_snapshot_for_run(bundled_loader, path, runner_loader=_runner_snapshot_l
 
 def require_verified_snapshot(snapshot, allow_invalid_research=False):
     """Forecast evidence and legal game completion are independent gates."""
-    verified = (snapshot.get("evaluation") or {}).get("verified") is True
-    if not verified and not allow_invalid_research:
-        # A clean post-kickoff finalized snapshot is a labeled replay input. It stays unverified, so the
-        # output is not forecast eligible, and the full-game acceptance gate still applies to every seed.
-        if replay_admission_errors(snapshot):
-            raise ModelPackError("RUNTIME_SNAPSHOT_UNVERIFIED: rebuild from cutoff evidence or explicitly use --allow-invalid-research")
-    return verified
+    # An unverified snapshot runs; the output records it as not verified and not forecast eligible
+    # (Micah 2026-12-22). The full-game acceptance gate still applies to every seed.
+    return (snapshot.get("evaluation") or {}).get("verified") is True
 
 
 def _include_completed_overtime(summary, outcomes, requested, aggregation):

@@ -86,10 +86,10 @@ class RuntimeGate(unittest.TestCase):
     def test_prospective_verified_is_unchanged(self):
         self.assertIs(simulate_portable_pack.require_verified_snapshot(snap(PROSPECTIVE)), True)
 
-    def test_dirty_finalized_still_refused(self):
+    def test_dirty_finalized_runs_and_is_reported_unverified(self):
+        # Micah 2026-12-22: verification is reported, not a gate.
         bad = dict(FINALIZED, unverified_inputs=["depth_chart"])
-        with self.assertRaisesRegex(ModelPackError, "RUNTIME_SNAPSHOT_UNVERIFIED"):
-            simulate_portable_pack.require_verified_snapshot(snap(bad))
+        self.assertIs(simulate_portable_pack.require_verified_snapshot(snap(bad)), False)
 
     def test_research_flag_still_overrides(self):
         bad = dict(FINALIZED, unverified_inputs=["depth_chart"])

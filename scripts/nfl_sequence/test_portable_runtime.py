@@ -147,12 +147,8 @@ class PortableRuntime(unittest.TestCase):
             ).encode("utf-8")).hexdigest()
             snapshot_path.write_text(json.dumps({"pregame_snapshot": runtime_snapshot,
                                                  "runtime_model_inputs": model_inputs}))
-            with self.assertRaisesRegex(Exception, "RUNTIME_SNAPSHOT_UNVERIFIED"):
-                _run_main_isolated([
-                    "--model", "v1", "--game", "2026_12_NYG_DAL",
-                    "--pack", str(pack_path), "--pack-sha256", pack["sha256"],
-                    "--snapshot", str(snapshot_path), "--games", "1000", "--out", str(root / "refused.json"),
-                ])
+            # Micah 2026-12-22: an unverified snapshot runs and is reported as not verified.
+            self.assertIs(simulate_portable_pack.require_verified_snapshot(runtime_snapshot), False)
             self.assertFalse((root / "refused.json").exists())
             status = _run_main_isolated([
                 "--model", "v1", "--game", "2026_12_NYG_DAL",
