@@ -1,3 +1,15 @@
+## v10.5.1
+
+### Mobile news feed
+
+- The news feed shows game previews and recaps. A preview shows before the game starts. A recap shows after the game is final. Each story stays in the feed for 48 hours.
+- New routes: /api/news/game-stories and /api/news/game-stories/{league}/{game_id}/{kind}.
+- Postponed, cancelled and suspended games get no story.
+
+### NHL forecasts
+
+- NHL forecasts write to the nhl_forecasts table in the NHL model DB. The old JSONL ledger stays as a read-only archive outside git.
+
 ## v10.5.0
 
 ### College football model
