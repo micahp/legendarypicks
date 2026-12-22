@@ -1,11 +1,15 @@
 """Account and competition integration tests using isolated databases."""
 import datetime as dt
+import io
+import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 import bracket_challenge as bc
@@ -99,6 +103,75 @@ class CompetitionTests(unittest.TestCase):
 
 
 class PwhlTests(unittest.TestCase):
+    def setUp(self):
+        for state in (pwhl._cache, pwhl._failed):
+            state.clear()
+        pwhl._last = 0.0
+
+    def read(self, ttl=30):
+        return pwhl.feed({"view": "x"}, ttl, lambda data: data["ok"], "test")
+
+    def test_roster_skips_nested_staff(self):
+        # Shape of the live feed on 2026-12-22: players, then one list of staff.
+        data = {"SiteKit": {"Roster": [
+            {"player_id": "336", "name": "Grace Dwyer", "position": "LD", "tp_jersey_number": "4"},
+            [{"id": "2474", "name": "Danielle Marmer", "role": "General Manager"}]]}}
+        self.assertEqual(pwhl.read_roster(data),
+                         [{"id": "336", "name": "Grace Dwyer", "position": "LD", "number": "4"}])
+
+    def test_bad_payload_is_not_cached_or_hammered(self):
+        with patch.object(pwhl, "urlopen", side_effect=lambda *a, **k: io.BytesIO(b'{"error":"x"}')) as call:
+            for _ in range(3):
+                with self.assertRaises(HTTPException) as caught:
+                    self.read()
+                self.assertEqual(caught.exception.status_code, 503)
+            self.assertEqual(call.call_count, 1)
+        pwhl._failed.clear()
+        with patch.object(pwhl, "urlopen", return_value=io.BytesIO(json.dumps({"ok": 7}).encode())):
+            self.assertEqual(self.read(), 7)
+
+    def test_failure_serves_recent_value_then_stops(self):
+        key = next(iter(self._seed()))
+        with patch.object(pwhl, "urlopen", side_effect=OSError("down")):
+            pwhl._cache[key] = (time.monotonic() - 60, 7)
+            self.assertEqual(self.read(), 7)
+            pwhl._cache[key] = (time.monotonic() - 30 - pwhl.STALE_FOR - 1, 7)
+            with self.assertRaises(HTTPException):
+                self.read()
+
+    def _seed(self):
+        with patch.object(pwhl, "urlopen", return_value=io.BytesIO(b'{"ok":7}')):
+            self.read()
+        return dict(pwhl._cache)
+
+    def test_slow_feed_does_not_hold_other_requests(self):
+        release = threading.Event()
+
+        def slow(*args, **kwargs):
+            release.wait(5)
+            return io.BytesIO(b'{"ok":7}')
+
+        with patch.object(pwhl, "urlopen", side_effect=slow), patch.object(pwhl, "MAX_WAIT", 0.1):
+            first = threading.Thread(target=self.read)
+            first.start()
+            while not pwhl._lock.locked():
+                time.sleep(0.01)
+            began = time.monotonic()
+            with self.assertRaises(HTTPException):
+                self.read()
+            self.assertLess(time.monotonic() - began, 2)
+            release.set()
+            first.join()
+        self.assertEqual(self.read(), 7)
+
+    def test_unknown_team_is_not_requested(self):
+        with patch.object(pwhl, "standings", return_value=[{"team_id": "8"}]), \
+                patch.object(pwhl, "urlopen") as call:
+            with self.assertRaises(HTTPException) as caught:
+                pwhl.roster(999)
+        self.assertEqual(caught.exception.status_code, 404)
+        call.assert_not_called()
+
     def test_game_states_and_tbd(self):
         row = {"game_id": "1", "started": "0", "final": "0", "time_tbd": "1",
                "date_played": "2026-12-19", "home_team_name": "Home", "visiting_team_name": "Away"}
