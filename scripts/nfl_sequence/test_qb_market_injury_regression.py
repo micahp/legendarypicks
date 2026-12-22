@@ -191,6 +191,7 @@ class InjuryCarryForward(unittest.TestCase):
                     ('2027_02_NO_CAR', 2027, '2027-09-17', '20:20', 'CAR', 'NO', 'REG');
                 INSERT INTO player_game_availability VALUES
                     ('nfl', 2026, '2026_14_NO_CAR', 1, 1, '2026-12-13T20:50:00+00:00');
+                ALTER TABLE nfl_player_news_updates ADD COLUMN return_date TEXT;
             ''')
 
     def tearDown(self):
@@ -233,7 +234,7 @@ class InjuryCarryForward(unittest.TestCase):
 
     def _news(self, status, published, first_seen=None):
         with sqlite3.connect(self.db) as con:
-            con.execute("INSERT INTO nfl_player_news_updates VALUES (77, 1, 'NO', 'QB', 'Tyler', 'Shough', ?, ?, ?)",
+            con.execute("INSERT INTO nfl_player_news_updates(rotowire_player_id, player_id, team, position, first_name, last_name, injury_status, published_utc, first_seen_utc) VALUES (77, 1, 'NO', 'QB', 'Tyler', 'Shough', ?, ?, ?)",
                         (status, published, first_seen or published))
 
     def _game_log(self, game_id, ingested_at, snaps=30):

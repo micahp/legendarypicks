@@ -372,7 +372,23 @@ def _check_ceg_contract_v3():
     return CEG_CONTRACT_V3_COMMIT
 
 
+_PROFILE_CACHE = {}
+
+
 def _profile(path, manifest_path, season, team):
+    """Checked prior-season playbook aggregate, cached by file identity.
+
+    build_call runs on every play; re-reading and re-hashing the manifest and profile each time cost
+    about 15 s per full game. A changed file (size or mtime) is read and checked again."""
+    st, sm = Path(path).stat(), Path(manifest_path).stat()
+    key = (str(Path(path).resolve()), st.st_size, st.st_mtime_ns,
+           str(Path(manifest_path).resolve()), sm.st_size, sm.st_mtime_ns, season, team)
+    if key not in _PROFILE_CACHE:
+        _PROFILE_CACHE[key] = _profile_uncached(path, manifest_path, season, team)
+    return dict(_PROFILE_CACHE[key])
+
+
+def _profile_uncached(path, manifest_path, season, team):
     if _sha(manifest_path) != PLAYBOOK_MANIFEST_SHA256:
         raise ValueError('gridiron_playbook_manifest_hash_mismatch')
     manifest = json.loads(Path(manifest_path).read_text())

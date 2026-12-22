@@ -58,16 +58,24 @@ table('Snaps', [
     ('Unblocked rushers per snap', lambda g: f"{st.mean(vals(g['snaps'], 'n_unblocked')):.2f}" if g['snaps'] else 'n/a'),
     ('Blockers per snap', lambda g: f"{st.mean(vals(g['snaps'], 'n_block')):.1f}" if g['snaps'] else 'n/a'),
 ])
+def share(rows, k, side):
+    v = vals(rows, k, side)
+    return pct(sum(1 for x in v if x == 1), len(v))
+
+
 table('Blockers', [
     ('Gap to rusher at snap, yd', lambda g: med(vals(g['players'], 'gap0', 'block'))),
-    ('Engaged at all', lambda g: pct(len(vals(g['players'], 'first_contact_t', 'block')), sum(1 for p in g['players'] if p['side'] == 'block'))),
+    ('Blocked a rusher (label)', lambda g: pct(sum(1 for p in g['players'] if p['side'] == 'block' and p['n_blocked'] not in ('', '0')), sum(1 for p in g['players'] if p['side'] == 'block'))),
+    ('Gap to blocked rusher at snap, yd', lambda g: med(vals(g['players'], 'pair_gap0', 'block'))),
     ('Snap to first contact, s', lambda g: med(vals(g['players'], 'first_contact_t', 'block'))),
     ('Longest block, s', lambda g: med(vals(g['players'], 'block_dur', 'block'))),
+    ('Longest block, engine events, s', lambda g: med(vals(g['players'], 'ev_block_dur', 'block'))),
     ('Pushed back by 1.0 s, yd', lambda g: med(vals(g['players'], 'back_1.0', 'block'))),
     ('Pushed back by 2.0 s, yd', lambda g: med(vals(g['players'], 'back_2.0', 'block'))),
 ])
 table('Rushers', [
-    ('Unblocked', lambda g: pct(sum(1 for p in g['players'] if p['side'] == 'rush' and p['unblocked'] == '1'), sum(1 for p in g['players'] if p['side'] == 'rush'))),
+    ('Unblocked (label)', lambda g: share(g['players'], 'unblocked', 'rush')),
+    ('Unblocked (old 1.0 yd rule)', lambda g: share(g['players'], 'unblocked_geom', 'rush')),
     ('Snap to engaged, s', lambda g: med(vals(g['players'], 'engaged_t', 'rush'))),
     ('Shed before window end', lambda g: pct(sum(1 for p in g['players'] if p['side'] == 'rush' and p['shed_before_end'] == '1'), len(vals(g['players'], 'engaged_t', 'rush')))),
     ('Engaged to disengage, s', lambda g: med(vals(g['players'], 'disengage_dt', 'rush'))),

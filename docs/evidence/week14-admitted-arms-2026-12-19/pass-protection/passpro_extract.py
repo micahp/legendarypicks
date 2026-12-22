@@ -11,7 +11,8 @@ Writes <out-dir>/<source>-players.csv and <out-dir>/<source>-snaps.csv.
 import csv, glob, gzip, json, math, os, sys
 from collections import defaultdict
 
-ENGAGE = 1.0       # yards between centers that counts as engaged (real contact gaps reach about 0.8)
+ENGAGE = 1.0       # yards between centers that counts as in contact, for labeled pairs only
+                   # (real labeled pairs: median closest gap 0.72 yd, 85% reach 1.0 yd)
 MECH_END = 3.0     # seconds: contact, block, push-back and penetration use snap to min(play end, 3.0)
 RELEASE_GAP = 0.2  # seconds apart before an engagement counts as ended
 PRESSURE = 2.0     # yards from the QB that counts as pressure
@@ -21,7 +22,8 @@ NAN = float('nan')
 
 PLAYER_COLS = ['source', 'arm', 'game', 'play', 'player', 'side', 'slot', 'gap0', 'first_contact_t', 'block_dur',
                'back_1.0', 'back_2.0', 'back_end', 'engaged_t', 'disengage_dt', 'shed_before_end', 'unblocked',
-               'pressure_t'] + [f'pen_{t}' for t in TIMES] + [f'qbdist_{t}' for t in TIMES] + ['label_pressure_t', 'ev_first_engage', 'ev_shed_t']
+               'pressure_t'] + [f'pen_{t}' for t in TIMES] + [f'qbdist_{t}' for t in TIMES] + [
+               'label_pressure_t', 'ev_first_engage', 'ev_shed_t', 'ev_block_dur', 'n_blocked', 'pair_gap0', 'unblocked_geom']
 SNAP_COLS = ['source', 'arm', 'game', 'play', 'outcome', 'end_t', 'mech_end_t', 'n_block', 'n_rush', 'n_unblocked', 'pressure_t',
              'label_pressure_t', 'formation', 'down', 'togo']
 
@@ -50,8 +52,14 @@ def measure(snap):
             out.append((start, last))
         return out
 
+    # Who blocked whom comes from whole-play labels on both sides: engine block_engage events (sim)
+    # or BDB blockedPlayerNFLId (real, which has no times). Geometry only times those pairs.
+    blocked = set(snap['label'])
+    pair_gap0 = lambda pairs: min((dist(a, b, 0) for a, b in pairs), default=NAN)
+
     for b in snap['blockers']:
-        pair = [s for r in snap['rushers'] for s in spans(b, r)]
+        mine = [r for r in snap['rushers'] if (b, r) in blocked]
+        pair = [s for r in mine for s in spans(b, r)]
         first = min((t[s] for s, _ in pair), default=NAN)
         dur = max((t[e] - t[s] for s, e in pair), default=NAN)
         back = {}
@@ -61,11 +69,13 @@ def measure(snap):
         back_end = depth(pos[b][0][0]) - depth(pos[b][n - 1][0])
         gap0 = min(dist(b, r, 0) for r in snap['rushers'])
         rows.append({'player': b, 'side': 'block', 'gap0': gap0, 'first_contact_t': first, 'block_dur': dur,
-                     'back_1.0': back[1.0], 'back_2.0': back[2.0], 'back_end': back_end})
+                     'back_1.0': back[1.0], 'back_2.0': back[2.0], 'back_end': back_end,
+                     'n_blocked': len(mine), 'pair_gap0': pair_gap0([(b, r) for r in mine])})
 
     for r in snap['rushers']:
-        engaged = [i for i in range(n) if any(dist(b, r, i) <= ENGAGE for b in snap['blockers'])]
-        engaged_pass = [i for i in engaged if i < n_pass]
+        mine = [b for b in snap['blockers'] if (b, r) in blocked]
+        engaged = [i for i in range(n) if any(dist(b, r, i) <= ENGAGE for b in mine)]
+        near_pass = [i for i in range(min(n, n_pass)) if any(dist(b, r, i) <= ENGAGE for b in snap['blockers'])]
         press = next((t[i] for i in range(n_pass) if qb and dist(r, qb, i) <= PRESSURE), NAN)
         rush_pressure.append(press)
         row = {'player': r, 'side': 'rush', 'pressure_t': press}
@@ -79,7 +89,9 @@ def measure(snap):
             ended = stop is not None and t[n - 1] - t[stop] > RELEASE_GAP
             row['disengage_dt'] = t[stop] - t[engaged[0]] if ended else NAN
             row['shed_before_end'] = int(ended)
-        row['unblocked'] = 0 if engaged_pass else 1
+        row['unblocked'] = 0 if mine else 1
+        row['unblocked_geom'] = 0 if near_pass else 1   # the old rule: no blocker within ENGAGE before the throw
+        row['pair_gap0'] = pair_gap0([(b, r) for b in mine])
         for s in TIMES:
             i = at(s)
             row[f'pen_{s}'] = -depth(pos[r][i][0]) if i is not None else NAN
@@ -142,7 +154,25 @@ def run_sim(root, out, arms):
                     end = min(ends) if ends else t[-1]
                     mends = [e['t'] for e in ev if e['type'] in ('sack', 'tackle', 'whistle')]
                     mend = min(mends) if mends else t[-1]
-                    snap = {'t': t, 'pos': pos, 'blockers': blockers, 'rushers': rushers, 'qb': qb, 'los': los, 'dir': dirn, 'end': end, 'mend': mend}
+                    # Engine labels: first engage per pair, and the longest engage-to-release span per blocker
+                    # over rushers, clipped to the same window as the geometric block length.
+                    label, opened, held = {}, {}, defaultdict(float)
+                    wend = min(mend, MECH_END)
+
+                    def span(k2, t0, t1):
+                        if t0 < wend and k2[1] in rushers:
+                            held[k2[0]] = max(held[k2[0]], min(t1, wend) - t0)
+
+                    for e in ev:
+                        k2 = (e.get('blocker_id'), e.get('defender_id'))
+                        if e['type'] == 'block_engage':
+                            label.setdefault(k2, e['t']); opened[k2] = e['t']
+                        elif e['type'] == 'block_release' and k2 in opened:
+                            span(k2, opened.pop(k2), e['t'])
+                    for k2, t0 in opened.items():
+                        span(k2, t0, wend)
+                    snap = {'t': t, 'pos': pos, 'blockers': blockers, 'rushers': rushers, 'qb': qb, 'los': los, 'dir': dirn, 'end': end, 'mend': mend,
+                            'label': label}
                     rows, srow = measure(snap)
                     first_ev, shed_ev = {}, {}
                     for e in ev:
@@ -150,7 +180,8 @@ def run_sim(root, out, arms):
                             first_ev.setdefault(e['blocker_id'], e['t'])
                         if e['type'] == 'shed':
                             shed_ev.setdefault(e['by'], e['t'])
-                    extra = {pid: {'ev_first_engage': first_ev.get(pid, NAN), 'ev_shed_t': shed_ev.get(pid, NAN)} for pid in ids}
+                    extra = {pid: {'ev_first_engage': first_ev.get(pid, NAN), 'ev_shed_t': shed_ev.get(pid, NAN),
+                                   'ev_block_dur': held[pid] if pid in held else NAN} for pid in ids}
                     snapinfo = next((e for e in ev if e['type'] == 'snap'), {})
                     sb = x.get('state_before') or {}
                     w.add({'source': 'sim', 'arm': arm, 'game': game, 'play': x.get('id')}, rows, srow, slots, extra,
@@ -214,7 +245,10 @@ def run_real(root, out, weeks):
         pos = {p: [by[p][f] for f in frames] for p in blockers + rushers + [qb]}
         end = (end_f - snap_f) / 10 if end_f else min(t[-1], 4.0)
         mend = (mend_f - snap_f) / 10 if mend_f else t[-1]
-        snap = {'t': t, 'pos': pos, 'blockers': blockers, 'rushers': rushers, 'qb': qb, 'los': ball[snap_f][0], 'dir': 1, 'end': end, 'mend': mend}
+        label = {(p, roles[p][k]): None for p in blockers for k in ('blockedPlayerNFLId1', 'blockedPlayerNFLId2', 'blockedPlayerNFLId3')
+                 if roles[p].get(k) not in ('', 'NA', None)}
+        snap = {'t': t, 'pos': pos, 'blockers': blockers, 'rushers': rushers, 'qb': qb, 'los': ball[snap_f][0], 'dir': 1, 'end': end, 'mend': mend,
+                'label': label}
         prow, srow = measure(snap)
         lab = {p: {'label_pressure_t': float(r['timeToPressureAsPassRusher']) if r.get('timeToPressureAsPassRusher') not in ('', 'NA', None) else NAN}
                for p, r in roles.items()}
