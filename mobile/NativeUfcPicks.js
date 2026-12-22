@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Bar, SkeletonCard } from './Skeleton';
 import { requestJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
 
@@ -22,10 +23,11 @@ const cardDate = value => {
     : date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 };
 
-export default function NativeUfcPicks() {
+export default function NativeUfcPicks({ onBuildLineup, reloadKey = 0 }) {
   const [fights, setFights] = useState([]);
   const [myPicks, setMyPicks] = useState([]);
-  const [record, setRecord] = useState(EMPTY_RECORD);
+  const [record, setRecord] = useState(null);
+  const [loaded, setLoaded] = useState(false);
   const [crowd, setCrowd] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -51,7 +53,8 @@ export default function NativeUfcPicks() {
         if (signal.aborted) return;
         setFights(Array.isArray(upcoming.fights) ? upcoming.fights : []);
         setMyPicks(Array.isArray(picks?.picks) ? picks.picks : []);
-        setRecord(picks?.record || EMPTY_RECORD);
+        setRecord(picks ? (picks.record || EMPTY_RECORD) : null);
+        setLoaded(true);
         if (!picks) setActionError('Unable to load your UFC picks.');
       } catch (loadError) {
         if (!signal.aborted) setError(loadError.message || 'Unable to load UFC picks.');
@@ -60,7 +63,7 @@ export default function NativeUfcPicks() {
       }
     })();
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, reloadKey]);
 
   const fetchCrowd = async fightKey => {
     if (crowdInFlight.current.has(fightKey)) return;
@@ -127,6 +130,7 @@ export default function NativeUfcPicks() {
   };
 
   const picksByFight = new Map(myPicks.map(pick => [pick.fightKey, pick]));
+  const pickedCount = fights.filter(fight => picksByFight.has(fight.fightKey)).length;
   const currentKeys = new Set(fights.map(fight => fight.fightKey));
   const historyPicks = myPicks
     .filter(pick => !currentKeys.has(pick.fightKey))
@@ -149,30 +153,44 @@ export default function NativeUfcPicks() {
           <Text style={styles.title}>UFC Pick'em</Text>
           <Text style={styles.message}>Pick each winner. Method calls are an optional bonus.</Text>
         </View>
-        <View style={styles.recordBox} accessibilityLabel="UFC pick record">
-          <Text style={styles.recordText}>{record.wins}–{record.losses}</Text>
-          {record.streak > 0 && <Text style={styles.streakWin}>W{record.streak}</Text>}
-          {record.streak < 0 && <Text style={styles.streakLoss}>L{-record.streak}</Text>}
-          <Text style={styles.message}>{record.voids > 0 ? `${record.voids} void${record.voids === 1 ? '' : 's'}` : 'Winner record'}</Text>
-        </View>
+        {!loaded && !error ? (
+          <SkeletonCard label="Loading your pick record" style={[styles.recordBox, styles.recordSkeleton]}>
+            <Bar width={52} height={20} />
+            <Bar width={80} height={13} />
+          </SkeletonCard>
+        ) : (
+          <View style={styles.recordBox} accessibilityLabel="UFC pick record">
+            <Text style={styles.recordText}>{record ? `${record.wins}–${record.losses}` : '—'}</Text>
+            {record?.streak > 0 && <Text style={styles.streakWin}>W{record.streak}</Text>}
+            {record?.streak < 0 && <Text style={styles.streakLoss}>L{-record.streak}</Text>}
+            <Text style={styles.message}>{!record ? 'Record unavailable' : record.voids > 0 ? `${record.voids} void${record.voids === 1 ? '' : 's'}` : 'Winner record'}</Text>
+          </View>
+        )}
       </View>
 
       {(error || actionError) && <Text style={styles.alert}>{error || actionError}</Text>}
 
-      {loading && <ActivityIndicator color="#22c55e" />}
+      {loading && !loaded && <CardSkeleton />}
 
-      {!loading && !error && fights.length === 0 && (
+      {loaded && !error && fights.length === 0 && (
         <View style={styles.card}><Text style={styles.message}>No upcoming UFC card</Text></View>
       )}
 
-      {!loading && !error && segments.length > 0 && (
+      {loaded && !error && segments.length > 0 && (
         <View style={styles.cardHeading}>
           <Text style={styles.heading}>{fights[0].event}</Text>
           <Text style={styles.message}>{cardDate(fights[0].date)}</Text>
+          <View style={styles.progressRow}>
+            <Text style={styles.message}>{pickedCount} of {fights.length} picked</Text>
+          </View>
+          <View style={styles.bar}>
+            <View style={[styles.barHome, { flex: pickedCount }]} />
+            <View style={{ flex: fights.length - pickedCount }} />
+          </View>
         </View>
       )}
 
-      {!loading && !error && segments.map(segment => (
+      {loaded && !error && segments.map(segment => (
         <View key={segment.name} style={styles.segment}>
           <Text style={styles.segmentLabel}>{segment.name.toUpperCase()}</Text>
           {segment.fights.map(fight => {
@@ -222,7 +240,17 @@ export default function NativeUfcPicks() {
         </View>
       ))}
 
-      {!loading && historyPicks.length > 0 && (
+      {loaded && !error && fights.length > 0 && onBuildLineup && (
+        <View style={styles.card}>
+          <Text style={styles.heading}>Turn your picks into a lineup</Text>
+          <Text style={styles.message}>Your winners start a six-fighter lineup under the salary cap. The optimizer can fill the rest.</Text>
+          <Pressable accessibilityRole="button" onPress={onBuildLineup} style={styles.cta}>
+            <Text style={styles.ctaText}>Build my lineup</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {loaded && historyPicks.length > 0 && (
         <View style={styles.segment}>
           <Text style={styles.segmentLabel}>PICK HISTORY</Text>
           <View style={styles.card}>
@@ -245,8 +273,54 @@ export default function NativeUfcPicks() {
   );
 }
 
+// Loading previews in the web's style: the card's own footprint, zinc-800 bars, no numbers.
+function FightSkeleton() {
+  return (
+    <View style={styles.card}>
+      <View style={styles.row}><Bar width={90} height={13} /><Bar width={70} height={13} /></View>
+      <View style={styles.fighters}>
+        <Bar width={null} height={62} radius={10} style={styles.flex} />
+        <Bar width={null} height={62} radius={10} style={styles.flex} />
+      </View>
+      <View style={styles.methods}>
+        <Bar width={110} height={13} />
+        {[0, 1, 2].map(i => <Bar key={i} width={64} height={36} radius={8} />)}
+      </View>
+    </View>
+  );
+}
+
+function CardSkeleton() {
+  return (
+    <SkeletonCard label="Loading the UFC card" style={styles.page0}>
+      <View style={styles.cardHeading}>
+        <Bar width="60%" height={20} radius={6} />
+        <Bar width="35%" height={13} style={styles.barGap} />
+        <Bar width="25%" height={13} style={styles.barGap} />
+        <Bar height={6} radius={3} style={styles.barGap} />
+      </View>
+      <View style={styles.segment}>
+        <Bar width={90} height={12} />
+        <FightSkeleton />
+        <FightSkeleton />
+        <FightSkeleton />
+      </View>
+    </SkeletonCard>
+  );
+}
+
+function CrowdSkeleton() {
+  return (
+    <SkeletonCard label="Loading the crowd split" style={styles.crowd}>
+      <Bar width={110} height={13} />
+      <View style={styles.row}><Bar width="35%" height={13} /><Bar width="35%" height={13} /></View>
+      <Bar height={6} radius={3} />
+    </SkeletonCard>
+  );
+}
+
 function Crowd({ fight, split }) {
-  if (!split) return <Text style={styles.faint}>Loading crowd split…</Text>;
+  if (!split) return <CrowdSkeleton />;
   if (split.total === 0 || split.shareHome === null) return <Text style={styles.faint}>Waiting for the first crowd pick.</Text>;
   const home = Math.round(split.shareHome * 100);
   const away = 100 - home;
@@ -279,6 +353,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, backgroundColor: '#18181b', borderRadius: 12, padding: 14 },
   headerText: { flex: 1, gap: 4 },
   recordBox: { alignItems: 'flex-end' },
+  recordSkeleton: { gap: 6 },
+  page0: { gap: 12 },
+  flex: { flex: 1 },
+  barGap: { marginTop: 4 },
   recordText: { color: '#e5e5e5', fontSize: 20, fontWeight: '700' },
   title: { color: '#e5e5e5', fontSize: 22, fontWeight: '700' },
   heading: { color: '#e5e5e5', fontSize: 20, fontWeight: '700' },
@@ -310,4 +388,7 @@ const styles = StyleSheet.create({
   streakLoss: { color: '#f87171', fontSize: 14, fontWeight: '700' },
   alert: { color: '#f87171', backgroundColor: '#2a1214', borderRadius: 10, padding: 12, fontSize: 14 },
   disabled: { opacity: 0.5 },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  cta: { minHeight: 48, borderRadius: 12, backgroundColor: '#22c55e', alignItems: 'center', justifyContent: 'center' },
+  ctaText: { color: '#0f0f11', fontSize: 15, fontWeight: '700' },
 });

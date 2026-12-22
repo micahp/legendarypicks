@@ -120,6 +120,10 @@ from routers import radio as radio_router  # noqa: E402
 app.include_router(radio_router.router)
 from routers import brackets as brackets_router  # noqa: E402
 app.include_router(brackets_router.router)
+from routers import compete as compete_router  # noqa: E402
+app.include_router(compete_router.router)
+from routers import pwhl as pwhl_router  # noqa: E402
+app.include_router(pwhl_router.router)
 # League news engine router registered above (news) — see routers/news.py.
 
 

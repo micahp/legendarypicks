@@ -10,7 +10,7 @@ test('native API defaults to public JSON API without a web origin',()=>{
 test('fight, pool and bracket actions honor availability',()=>{
  const now=Date.now(), fight={fightKey:'1',home:{name:'A'},away:{name:'B'},state:'pre',lockAt:now+1000};
  assert.deepEqual(h.eligibleFights({fights:[fight,{...fight,state:'post'},{...fight,lockAt:now-1}]},now),[fight]);
- assert.equal(h.bracketAction({state:'official',entriesOpen:true,writesEnabled:false}),'Explore the bracket');
+ assert.equal(h.bracketAction({state:'official',entriesOpen:true,writesEnabled:false}),'Enter bracket challenge');
  assert.equal(h.bracketAction({state:'official',entriesOpen:true,writesEnabled:true}),'Enter bracket challenge');
  assert.equal(h.bracketAction({state:'awaiting_field'}),null);
  assert.equal(h.poolOpen({slate:{lockAt:new Date(now-1000).toISOString(),fighters:Array(6).fill({}),unresolvedMatchups:0}},now),false);

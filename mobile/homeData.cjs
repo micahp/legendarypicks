@@ -6,6 +6,7 @@ const HOME_PATHS = Object.freeze({
   bracket: '/brackets/cfp-2026',
   featured: '/home/featured',
   news: '/news',
+  gameStories: '/news/game-stories?limit=5',
 });
 const PREVIEW_LEAGUES = ['nba','nfl','ncaaf','nhl','ufc'];
 function dayKey(date) {
@@ -24,7 +25,7 @@ function eligibleFights(data, now) {
 function bracketAction(data) {
   if (data?.state === 'projected') return 'Practice your bracket';
   if (data?.state !== 'official') return null;
-  if (data.entriesOpen && data.writesEnabled) return 'Enter bracket challenge';
+  if (data.entriesOpen) return 'Enter bracket challenge';
   if (data.entriesOpen) return 'Explore the bracket';
   return 'View bracket & results';
 }

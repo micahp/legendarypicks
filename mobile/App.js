@@ -1,3 +1,4 @@
+import * as Notifications from 'expo-notifications';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, BackHandler, Linking, Modal, Platform, Pressable,
@@ -14,10 +15,12 @@ import NativePredict from './NativePredict';
 import NativeEsports from './NativeEsports';
 import NativeUfc from './NativeUfc';
 import NativeBracket from './NativeBracket';
+import NativePwhl from './NativePwhl';
+import TabIcon from './TabIcon';
 import { ufcTabFor, isNativeBracket, nativePathFor } from './nativeRoutes.cjs';
 import { HOME, classifyNavigation, classifyUrl } from './navigation.cjs';
 
-import { TABS, MORE, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
+import { TABS, SHEETS, pathOf, tabForUrl, isRoot, destination, nativeHome, SHELL_SCRIPT, readRouteMessage, navigationScript } from './tabs.cjs';
 
 const BG = '#0f0f11';
 const FG = '#e5e5e5';
@@ -32,7 +35,7 @@ function Shell() {
   const shown = useRef('/');
   const stack = useRef([]);
   const [route, setRoute] = useState(HOME);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [sheet, setSheet] = useState(null);
   const [showHome, setShowHome] = useState(true);
   const [showNews, setShowNews] = useState(false);
   const [newsStarted, setNewsStarted] = useState(false);
@@ -49,6 +52,7 @@ function Shell() {
   const [showUfc, setShowUfc] = useState(false);
   const [ufcStarted, setUfcStarted] = useState(false);
   const [ufcRoute, setUfcRoute] = useState({ tab: 'predict' });
+  const [showPwhl, setShowPwhl] = useState(false);
   const [showBracket, setShowBracket] = useState(false);
   const [bracketStarted, setBracketStarted] = useState(false);
   const [webStarted, setWebStarted] = useState(false);
@@ -77,6 +81,14 @@ function Shell() {
   const show = useCallback((path, selectedStory = null) => {
     shown.current = path;
     // UFC picks and optimizer are native. Other UFC tabs still use the web.
+    const pwhl = path === '/leagues/pwhl';
+    setShowPwhl(pwhl);
+    if (pwhl) {
+      setShowHome(false); setShowNews(false); setShowScores(false);
+      setShowProps(false); setShowPredict(false); setShowEsports(false);
+      setShowUfc(false); setShowBracket(false); setSheet(null);
+      return;
+    }
     const ufc = ufcTabFor(path);
     setShowUfc(!!ufc);
     const bracket = isNativeBracket(path);
@@ -86,7 +98,7 @@ function Shell() {
       setShowScores(false);
       setShowProps(false); setShowPredict(false); setShowEsports(false);
       setShowUfc(false);
-      setMoreOpen(false);
+      setSheet(null);
       setShowHome(false);
       setBracketStarted(true);
       return;
@@ -95,7 +107,7 @@ function Shell() {
       setShowNews(false);
       setShowScores(false);
       setShowProps(false); setShowPredict(false); setShowEsports(false);
-      setMoreOpen(false);
+      setSheet(null);
       setShowHome(false);
       setUfcStarted(true);
       setUfcRoute({ tab: ufc });
@@ -105,7 +117,7 @@ function Shell() {
     if (/^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/.test(path)) {
       setShowNews(false);
       setShowProps(false); setShowPredict(false); setShowEsports(false);
-      setMoreOpen(false);
+      setSheet(null);
       setShowHome(false);
       setShowScores(true);
       setScoresStarted(true);
@@ -118,44 +130,44 @@ function Shell() {
     setShowEsports(path === '/esports');
     if (path === '/esports') {
       setShowNews(false);
-      setMoreOpen(false);
+      setSheet(null);
       setShowHome(false);
       setEsportsStarted(true);
       return;
     }
     if (path === '/predict') {
       setShowNews(false);
-      setMoreOpen(false);
+      setSheet(null);
       setShowHome(false);
       setPredictStarted(true);
       return;
     }
     if (path === '/props') {
       setShowNews(false);
-      setMoreOpen(false);
+      setSheet(null);
       setShowHome(false);
       setPropsStarted(true);
       return;
     }
     if (path === '/scores') {
       setShowNews(false);
-      setMoreOpen(false);
+      setSheet(null);
       setScoresStarted(true);
       setScoreDetail(null);
       return;
     }
     setShowNews(path === '/news');
     if (path === '/news') {
-      setMoreOpen(false);
+      setSheet(null);
       setNewsStarted(true);
       setStory(selectedStory);
       return;
     }
-    if (path === '/') { setMoreOpen(false); setShowHome(true); return; }
+    if (path === '/') { setSheet(null); setShowHome(true); return; }
     // A website URL (a page reached from the WebView) restores that page.
     if (/^https:\/\//.test(path)) {
       setShowHome(false);
-      setMoreOpen(false);
+      setSheet(null);
       setWebStarted(true);
       if (uri !== path) {
         ready.current = false;
@@ -167,7 +179,7 @@ function Shell() {
     }
     const target = destination(path);
     if (!target) return;
-    setMoreOpen(false);
+    setSheet(null);
     setShowHome(false);
     if (!webStarted) {
       ready.current = false;
@@ -201,12 +213,25 @@ function Shell() {
     setDepth(stack.current.length);
   }, [show]);
 
-  // The tab bar and More menu switch to a top-level screen and clear the back stack.
+  // The tab bar and its sheets switch to a top-level screen and clear the back stack.
   const goRoot = useCallback((path) => {
     stack.current = [];
     setDepth(0);
     show(path);
   }, [show]);
+
+  const lastNotification = useRef(null);
+  useEffect(() => {
+    const open = response => {
+      const id = response?.notification?.request?.identifier;
+      if (!id || lastNotification.current === id) return;
+      lastNotification.current = id;
+      if (response?.notification?.request?.content?.data?.screen === 'brackets') navigate('/brackets');
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    return () => sub.remove();
+  }, [navigate]);
 
   const back = useCallback(() => {
     if (stack.current.length) {
@@ -239,6 +264,7 @@ function Shell() {
       setShowHome(true);
       return true;
     }
+    if (showPwhl) { setShowPwhl(false); setShowHome(true); return true; }
     if (showBracket) {
       setShowBracket(false);
       setShowHome(true);
@@ -255,7 +281,7 @@ function Shell() {
     if (canBack.current) web.current.goBack();
     else web.current.injectJavaScript('history.back();true;');
     return true;
-  }, [show, backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showPredict, showEsports, showUfc, showBracket]);
+  }, [show, backAvailable, showHome, showNews, story, showScores, scoreDetail, showProps, showPredict, showEsports, showUfc, showBracket, showPwhl]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -329,12 +355,12 @@ function Shell() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" />
-      {(depth > 0 || (showNews && !!story)) && (showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && <View style={styles.detailBar}>
+      {(depth > 0 || (showNews && !!story)) && (showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket || showPwhl) && <View style={styles.detailBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
           <Text style={styles.backLabel}>‹ Back</Text>
         </Pressable>
       </View>}
-      {!showHome && !showNews && !showScores && !showProps && !showPredict && !showEsports && !showUfc && !showBracket && (
+      {!showHome && !showNews && !showScores && !showProps && !showPredict && !showEsports && !showUfc && !showBracket && !showPwhl && (
         <View style={styles.detailBar}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backAction}>
             <Text style={styles.backLabel}>‹ Back</Text>
@@ -342,9 +368,9 @@ function Shell() {
           <Text style={styles.message}>Web tool</Text>
         </View>
       )}
-      <View style={[styles.content,(!showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc) && {display:'none'}]}><NativeHome navigate={navigate} refreshToken={homeRefresh}/></View>
+      <View style={[styles.content,(!showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc) && {display:'none'}]}><NativeHome navigate={navigate} openSheet={setSheet} refreshToken={homeRefresh}/></View>
       {newsStarted && <View style={[styles.content, !showNews && {display:'none'}]}>
-        <NativeNews story={story} onStory={setStory} openExternal={openExternal} />
+        <NativeNews story={story} onStory={setStory} openExternal={openExternal} navigate={navigate} active={showNews} />
       </View>}
       {propsStarted && <View style={[styles.content, !showProps && {display:'none'}]}>
         <NativeProps />
@@ -358,6 +384,7 @@ function Shell() {
       {ufcStarted && <View style={[styles.content, !showUfc && {display:'none'}]}>
         <NativeUfc route={ufcRoute} />
       </View>}
+      {showPwhl && <View style={styles.content}><NativePwhl /></View>}
       {bracketStarted && <View style={[styles.content, !showBracket && {display:'none'}]}>
         <NativeBracket />
       </View>}
@@ -368,7 +395,7 @@ function Shell() {
         </View>
         {showScores && scoreDetail && <NativeScoreDetail key={scoreDetail.path} {...scoreDetail} />}
       </View>}
-      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket) && {display:'none'}]}>
+      {webStarted && <View style={[styles.content,(showHome || showNews || showScores || showProps || showPredict || showEsports || showUfc || showBracket || showPwhl) && {display:'none'}]}>
         <WebView
           key={attempt}
           ref={web}
@@ -438,31 +465,32 @@ function Shell() {
       </View>}
       <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map(tab => {
-          const selected = moreOpen ? tab.id === 'more' : (showScores ? tab.id === 'scores' : showNews ? tab.id === 'news' : showProps ? tab.id === 'props' : showEsports ? tab.id === 'more' : showPredict ? tab.id === 'more' : (showUfc || showBracket) ? tab.id === 'home' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
+          const selected = sheet ? tab.sheet === sheet : (showScores ? tab.id === 'scores' : (showNews || showProps || showEsports || showPwhl) ? tab.id === 'explore' : (showUfc || showBracket || showPredict) ? tab.id === 'play' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
           return (
             <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
               accessibilityState={{ selected }}
-              onPress={() => tab.path ? goRoot(tab.path) : setMoreOpen(true)}
+              onPress={() => tab.path ? goRoot(tab.path) : setSheet(tab.sheet)}
               style={styles.tab}>
-              <Text accessible={false} style={[styles.tabIcon, selected && styles.selected]}>{tab.icon}</Text>
+              <TabIcon name={tab.icon} color={selected ? ACCENT : '#a1a1aa'} />
               <Text style={[styles.tabLabel, selected && styles.selected]}>{tab.label}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Modal visible={moreOpen} animationType="slide" transparent onRequestClose={() => setMoreOpen(false)}>
+      <Modal visible={!!sheet} animationType="slide" transparent onRequestClose={() => setSheet(null)}>
         <SafeAreaView style={styles.modalRoot} edges={['bottom', 'left', 'right']}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close More"
-            style={styles.scrim} onPress={() => setMoreOpen(false)} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Close"
+            style={styles.scrim} onPress={() => setSheet(null)} />
           <View style={styles.sheet} accessibilityViewIsModal>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>More</Text>
-              <Pressable accessibilityRole="button" onPress={() => setMoreOpen(false)} style={styles.backAction}>
+              <Text style={styles.sheetTitle}>{SHEETS[sheet]?.title}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setSheet(null)} style={styles.backAction}>
                 <Text style={styles.backLabel}>Done</Text>
               </Pressable>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled">
-            {MORE.map(item => (
+            {SHEETS[sheet]?.note && <Text style={styles.sheetNote}>{SHEETS[sheet].note}</Text>}
+            {(SHEETS[sheet]?.items || []).map(item => (
               <Pressable key={item.path} accessibilityRole="button" onPress={() => goRoot(item.path)} style={styles.menuRow}>
                 <View style={styles.menuCopy}>
                   <Text style={styles.menuTitle}>{item.label}</Text>
@@ -471,9 +499,11 @@ function Shell() {
                 <Text accessible={false} style={styles.chevron}>›</Text>
               </Pressable>
             ))}
-            <Pressable accessibilityRole="button" onPress={() => { setMoreOpen(false); retry(); }} style={styles.menuRow}>
-              <Text style={styles.menuTitle}>Refresh page</Text>
-            </Pressable>
+            {sheet === 'explore' && (
+              <Pressable accessibilityRole="button" onPress={() => { setSheet(null); retry(); }} style={styles.menuRow}>
+                <Text style={styles.menuTitle}>Refresh page</Text>
+              </Pressable>
+            )}
             </ScrollView>
           </View>
         </SafeAreaView>
@@ -502,7 +532,6 @@ const styles = StyleSheet.create({
   tabBar: { flexDirection: 'row', backgroundColor: BG, paddingTop: 5, paddingBottom: 3,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a' },
   tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabIcon: { color: '#a1a1aa', fontSize: 24, lineHeight: 28, fontWeight: '600' },
   tabLabel: { color: '#a1a1aa', fontSize: 11, fontWeight: '600' },
   selected: { color: ACCENT },
   detailBar: { minHeight: 40, flexDirection:'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
@@ -514,6 +543,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingBottom: 12, maxHeight: '85%' },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8 },
   sheetTitle: { color: FG, fontSize: 24, fontWeight: '700' },
+  sheetNote: { color: '#a1a1aa', fontSize: 15, lineHeight: 22, paddingVertical: 16 },
   menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: 64, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a' },
   menuCopy: { flex: 1, gap: 4 },

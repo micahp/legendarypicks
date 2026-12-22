@@ -5,6 +5,8 @@ const { ufcTabFor, isNativeBracket } = require('../nativeRoutes.cjs');
 test('UFC picks and optimizer URLs map to native tabs', () => {
   assert.equal(ufcTabFor('/leagues/ufc?tab=predict'), 'predict');
   assert.equal(ufcTabFor('https://legendarypicks.xyz/leagues/ufc?tab=optimizer'), 'optimizer');
+  assert.equal(ufcTabFor('/leagues/ufc?tab=lineup'), 'lineup');
+  assert.equal(ufcTabFor('/leagues/ufc?tab=boards'), 'boards');
 });
 
 test('other UFC tabs and other sites stay on the WebView', () => {

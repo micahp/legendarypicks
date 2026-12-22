@@ -2,7 +2,7 @@
   "expo": {
     "name": "Legendary Picks",
     "slug": "legendary-picks",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -24,7 +24,8 @@
     },
     "plugins": [
       "expo-audio",
-      "expo-asset"
+      "expo-asset",
+      "expo-notifications"
     ]
   }
 }
