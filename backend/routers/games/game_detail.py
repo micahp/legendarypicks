@@ -72,7 +72,7 @@ def get_game_detail(league: str, game_id: str):
            "start_time": None,
            # The publisher's phase (ESPN season_type 1/2/3, slug preseason/regular-season/
            # post-season), so the game page can say "preseason" the way the score cards do.
-           "season_type": None, "season_slug": None}
+           "season_type": None, "season_slug": None, "subtitle": None}
     # Game state up front so we NEVER label a live/upcoming game "final".
     #
     # DB FIRST. The scoreboard ingest writes a snapshot per minute for a live
@@ -104,7 +104,7 @@ def get_game_detail(league: str, game_id: str):
             # source-of-record can never blank out a number we already have.
             if snap_state == "post" and snap_score:
                 out["final_score"] = snap_score
-            for field in ("period", "clock", "status_detail", "season_type", "season_slug"):
+            for field in ("period", "clock", "status_detail", "season_type", "season_slug", "subtitle"):
                 value = _snapshot_field(lg, game_id, field)
                 if value is not None:
                     out[field] = value
@@ -506,7 +506,11 @@ def get_game_playbyplay(league: str, game_id: str):
         return {"available": True, "events": events}
 
     # ── US team sports ──
-    plays_raw = sm.get("plays")
+    if lg in ("nfl", "ncaaf"):
+        from espn_client.nfl import football_summary_plays
+        plays_raw = football_summary_plays(sm)
+    else:
+        plays_raw = sm.get("plays")
     if not plays_raw:
         return {"available": False}
 
@@ -518,7 +522,9 @@ def get_game_playbyplay(league: str, game_id: str):
     for p in plays_raw:
         pd = p.get("period") or {}
         pd_num = pd.get("number", 0)
-        pd_label = pd.get("displayValue", "")
+        pd_label = pd.get("displayValue") or ""
+        if not pd_label and lg in ("nfl", "ncaaf") and isinstance(pd_num, int) and pd_num > 0:
+            pd_label = f"Q{pd_num}" if pd_num <= 4 else f"OT {pd_num - 4}"
 
         if pd_num != current_period:
             if current_period is not None:
@@ -616,8 +622,10 @@ def get_game_gameinfo(league: str, game_id: str):
                 "wind": w.get("wind") or w.get("windSpeed"),
             }
 
+    from espn_client.scoreboard import _competition_subtitle
     result: dict = {
         "available": True,
+        "subtitle": _competition_subtitle(comp),
         "venue": venue_data.get("fullName", ""),
         "city": (venue_data.get("address") or {}).get("city", ""),
         "attendance": gi.get("attendance"),
