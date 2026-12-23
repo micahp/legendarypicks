@@ -51,6 +51,7 @@ import NativeNews, { GameStoryDetail, ConversationDetail } from "./NativeNews";
 import NativeScoreDetail from "./NativeScoreDetail";
 import { classifyUrl } from "./navigation.cjs";
 import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
+import { AuthProvider, AccountPanel } from "./AuthContext";
 import NativeNbaWeeklyLineup, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaWeeklyPreview } from "./NativeNbaWeeklyLineup";
 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
@@ -104,7 +105,9 @@ export default function Mobile() {
     <Theme.Provider value={colors}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar barStyle={colors.dark ? "light-content" : "dark-content"} />
-        <Experience {...{ p, save }} />
+        <AuthProvider>
+          <Experience {...{ p, save }} />
+        </AuthProvider>
       </SafeAreaView>
     </Theme.Provider>
   );
@@ -396,6 +399,10 @@ function Profile({ p, save, edit, follow, open }) {
     <>
       <T size={34} bold>
         Profile
+      </T>
+      <AccountPanel />
+      <T size={22} bold>
+        Preferences
       </T>
       <T color={c.muted}>Saved on this device</T>
       <View>
