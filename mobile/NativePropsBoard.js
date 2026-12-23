@@ -25,7 +25,7 @@ const SORTS = [
 
 const defaultOffer = card => card.lines.find(o => o.over) || card.lines[0];
 
-export default function NativePropsBoard({ league, date }) {
+export default function NativePropsBoard({ league, date, controls }) {
   const styles = useStyles();
   const tint = useTint();
   const [markets, setMarkets] = useState([]);
@@ -124,8 +124,9 @@ export default function NativePropsBoard({ league, date }) {
   const visible = useMemo(() => sorted.slice(0, shown), [sorted, shown]);
   const sortLabel = (SORTS.find(([key]) => key === sort) || SORTS[0])[1];
 
-  return (
-    <View style={styles.wrap}>
+  const header = (
+    <>
+      {controls}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRail} contentContainerStyle={styles.chips}>
         {markets.map(m => (
           <Chip key={m.market} label={`${marketLabel(m.market)} · ${m.count}`} on={market === m.market} onPress={() => setMarket(m.market)} />
@@ -142,6 +143,15 @@ export default function NativePropsBoard({ league, date }) {
           <Text style={styles.dropValue}>{direction === 'asc' ? 'Ascending ↑' : 'Descending ↓'}</Text>
         </Pressable>
       </View>
+      {loading && <ActivityIndicator style={styles.pad} color={tint('#22c55e')} />}
+      {error && <Text style={styles.muted}>{error}</Text>}
+      {!loading && !error && market && rows.length === 0 && <Text style={styles.muted}>No {marketLabel(market)} props posted for this date.</Text>}
+      {!market && !loading && <Text style={styles.muted}>No props posted for this date.</Text>}
+    </>
+  );
+
+  return (
+    <View style={styles.wrap}>
       <Modal transparent visible={menuOpen} animationType="fade" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.scrim} onPress={() => setMenuOpen(false)}>
           <View style={styles.menu}>
@@ -156,11 +166,9 @@ export default function NativePropsBoard({ league, date }) {
         </Pressable>
       </Modal>
 
-      {loading && <ActivityIndicator style={styles.pad} color={tint('#22c55e')} />}
-      {error && <Text style={styles.muted}>{error}</Text>}
-      {!loading && !error && market && rows.length === 0 && <Text style={styles.muted}>No {marketLabel(market)} props posted for this date.</Text>}
-      {!market && !loading && <Text style={styles.muted}>No props posted for this date.</Text>}
       <FlatList
+        ListHeaderComponent={header}
+        ListHeaderComponentStyle={styles.header}
         data={visible}
         keyExtractor={e => e.card.key}
         contentContainerStyle={styles.list}
@@ -369,7 +377,8 @@ const useStyles = themedSheet({
   muted: { color: '#71717a', fontSize: 12, paddingHorizontal: 16 },
 
   // List and card: space between cards (space-y-3 on the web), one bordered surface per player.
-  list: { padding: 16, gap: 12 },
+  header: { marginHorizontal: -16, paddingBottom: 4 },
+  list: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
   card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: '#27272a', backgroundColor: '#18181b', overflow: 'hidden' },
   top: { padding: 14, gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
