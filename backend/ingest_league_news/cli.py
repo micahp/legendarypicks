@@ -1,7 +1,7 @@
 """Command-line entry point for the league-news collector."""
 import argparse
 
-from news_classifier import classify
+from news_classifier import classify, classify_publisher
 
 from .collect import (
     ALL_BLUESKY_QUERIES,
@@ -192,7 +192,7 @@ def main():
         # An account that IS a league desk tells us the league outright.
         if it.get("league_hint"):
             src_league = it["league_hint"]
-        cls = classify(it["headline"] + " " + it["body"], src_league)
+        cls = classify_publisher(it["headline"] + " " + it["body"], it["source"], src_league)
         it.update(cls)
 
     print("  matched %d x posts to a conversation" % tag_conversations(all_items))
@@ -206,4 +206,3 @@ def main():
 
     inserted, updated = upsert(all_items)
     print("Wrote %d new, %d refreshed rows to news_items" % (inserted, updated))
-

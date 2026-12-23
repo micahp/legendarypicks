@@ -1,7 +1,7 @@
 """Persistence: upsert collected items, reclassify, repair stored text."""
 import os
 
-from news_classifier import classify
+from news_classifier import classify_publisher
 from news_editorial import ensure_image_column, https_image
 
 from .fetch import _clean, _iso
@@ -87,7 +87,7 @@ def reclassify_existing(dry_run=False):
     changed = 0
     for rid, headline, body, source in rows:
         src_league = source.replace("espn-", "") if source.startswith("espn-") else None
-        cls = classify((headline or "") + " " + (body or ""), src_league)
+        cls = classify_publisher((headline or "") + " " + (body or ""), source, src_league)
         if not dry_run:
             cur = con.execute(
                 "UPDATE news_items SET league=?, layer=?, key_player=? WHERE id=?",
@@ -127,4 +127,3 @@ def repair_stored_text(dry_run=False):
     con.close()
     print("Repaired text on %d rows, dates on %d rows (%d scanned)%s"
           % (text_fixed, date_fixed, len(rows), " (dry run)" if dry_run else ""))
-

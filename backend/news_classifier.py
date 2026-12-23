@@ -107,13 +107,13 @@ LEAGUE_TERMS: Dict[str, List[str]] = {
             "pro/rel", "usl", "usl championship", "lower division soccer", "mls next pro",
             "leagues cup"],
     "ncaaf": ["sec", "big ten", "big 12", "acc", "pac-12", "college football", "cfp",
-              "playoff", "bowl game", "alabama", "georgia", "ohio state", "michigan",
+              "bowl game", "alabama", "georgia", "ohio state", "michigan",
               "notre dame", "lsu", "clemson", "oklahoma", "oregon", "usc",
               "longhorns", "texas a&m", "texas tech", "aggies", "red raiders",
               "baylor", "tcu", "smu", "purdue", "saban", "super conference", "superleague"],
     "nba": ["nba", "lakers", "celtics", "warriors", "nuggets", "bucks", "heat", "knicks",
             "76ers", "suns", "mavericks", "thunder", "cavaliers", "timberwolves",
-            "clippers", "kawhi", "lebron"],
+            "clippers", "pistons", "kawhi", "lebron"],
     "nhl": ["nhl", "bruins", "rangers", "maple leafs", "oilers", "avalanche", "golden knights",
             "panthers", "hurricanes", "stars", "penguins", "blues", "red wings"],
     "ufc": ["ufc", "mma", "octagon", "paddy pimblett", "islam makhachev", "jon jones",
@@ -245,6 +245,19 @@ NOTABLE: Dict[str, List[str]] = {
 }
 
 
+# Dedicated league feeds have an editorial scope. Search terms and social
+# accounts remain weak hints because either can return cross-sport material.
+FEED_LEAGUES = {"espn-" + league: league for league in
+                ("nfl", "mlb", "nba", "nhl", "mls", "ncaaf", "ufc", "atp", "wta")}
+
+
+def classify_publisher(text, source, hint=None):
+    result = classify(text, hint)
+    if source in FEED_LEAGUES:
+        result["league"] = FEED_LEAGUES[source]
+    return result
+
+
 def classify(text: str, source_hint: Optional[str] = None) -> Dict[str, Optional[str]]:
     """Return {league, layer, key_player} for a headline+body blob.
 
@@ -255,18 +268,35 @@ def classify(text: str, source_hint: Optional[str] = None) -> Dict[str, Optional
     t = _norm(text)
     t_no_fired_up = t.replace("fired up", " ")
 
-    league: Optional[str] = None
-    for lg, terms in LEAGUE_TERMS.items():
-        if any(_term_present(t, term) for term in terms):
-            league = lg
-            break
+    # Explicit competition names outrank ambiguous locations and mascots.
+    explicit = [lg for lg in LEAGUE_TERMS if _term_present(t, lg)]
+    if _any_term(t, ["college football", "cfp", "bowl game"]):
+        explicit.append("ncaaf")
+    league = explicit[0] if len(set(explicit)) == 1 else None
+    if not league and _any_term(t, ["oklahoma city thunder", "detroit pistons"]):
+        league = "nba"
+    if not league:
+        # A state or school name alone must not beat a matching league hint
+        # or an unambiguous team in a wire headline.
+        states = {"oklahoma", "michigan", "georgia", "alabama", "oregon"}
+        matches = [lg for lg, terms in LEAGUE_TERMS.items()
+                   if any(_term_present(t, term) for term in terms
+                          if lg != "ncaaf" or term not in states)]
+        if _any_term(t, states):
+            if _any_term(t, ["sooners", "wolverines", "bulldogs", "crimson tide",
+                             "ducks", "football", "recruiting", "heisman", "quarterback"]):
+                matches.insert(0, "ncaaf")
+            elif not matches and source_hint not in LEAGUE_TERMS:
+                matches.append("ncaaf")
+        if matches:
+            league = source_hint if source_hint in matches else matches[0]
     if league is None and source_hint in LEAGUE_TERMS:
         league = source_hint
     if league is None:
         league = "unclassified"
     # "Giants" is ambiguous (NYG = nfl, SF = mlb). A Giants *broadcaster*
     # retiring/stepping away is the MLB San Francisco Giants.
-    if league == "nfl" and _term_present(t, "giants") and any(
+    if not explicit and league == "nfl" and _term_present(t, "giants") and any(
             w in t for w in ("broadcast", "broadcasts", "broadcaster", "retiring",
                              "retirement", "step away")):
         league = "mlb"

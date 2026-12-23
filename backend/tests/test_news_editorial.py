@@ -78,7 +78,7 @@ class EditorialTest(unittest.TestCase):
         ensure_image_column(con)
         ensure_image_column(con)
         for id, league in enumerate(["nba", "atp", "wta", "esports"], 1):
-            row = article(id, f"League {league} expansion vote", league=league)
+            row = article(id, f"League {league} expansion vote", league=league, source="espn-" + league)
             cols = list(row)
             con.execute(f"INSERT INTO news_items({','.join(cols)}) VALUES({','.join('?' for _ in cols)})",
                         [row[c] for c in cols])
@@ -124,6 +124,65 @@ class EditorialTest(unittest.TestCase):
             self.assertIsNone(output[0]["league_hint"])
             self.assertTrue(any(q["league_hint"] == "nba" and "when:1d" in q["seed"]
                                 for q in collector.call_args.args[0]))
+
+    def test_rewritten_event_earns_one_feature_and_keeps_other_events_separate(self):
+        rows = [
+            article(1, "Jordan Lane loses lifetime Acme deal", source="Daily"),
+            article(2, "Acme terminates partnership with Jordan Lane", source="Wire"),
+            article(3, "Jordan Lane attorney criticizes Acme for terminating deal", source="Post"),
+            article(4, "Acme ends Jordan Lane endorsement", source="Daily"),
+            article(5, "Jordan Lane signs new Acme deal", source="Ledger"),
+            article(6, "Jordan Lane loses lifetime Zenith deal", source="Gazette"),
+            article(7, "Jordan Lane denies Acme ends lifetime deal", source="Bulletin"),
+            article(8, "Jordan Lane sprains ankle before Acme tournament", layer="injury"),
+        ]
+        for batch in (rows, rows[::-1]):
+            feed = rank_editorial(batch, NOW)
+            lead = feed["featured"][0]
+            self.assertNotEqual(lead["id"], 3)
+            self.assertEqual(lead["source_count"], 3)
+            self.assertEqual({s["source"] for s in lead["sources"]}, {"Daily", "Wire", "Post"})
+            self.assertEqual(lead["headline"], rows[lead["id"] - 1]["headline"])
+            ids = {x["id"] for x in feed["featured"][1:] + feed["latest"]}
+            self.assertEqual(ids, {5, 6, 7, 8})
+
+    def test_similar_deals_have_distinct_participants(self):
+        for first, second in [
+            ("New York Knicks sign Alex Gray to contract", "New York Knicks sign Bill Lowe to contract"),
+            ("Jordan Lane loses lifetime Acme deal", "Jordan Lane loses lifetime Zenith deal"),
+        ]:
+            feed = rank_editorial([article(1, first), article(2, second)], NOW)
+            self.assertEqual(len(feed["featured"] + feed["latest"]), 2)
+
+    def test_professional_and_college_context(self):
+        from news_classifier import classify, classify_publisher
+        for headline, league in [
+            ("Oklahoma City Thunder reach playoff round", "nba"),
+            ("Detroit Pistons beat Oklahoma City", "nba"),
+            ("NBA playoff race in Michigan", "nba"),
+            ("Red Wings return to Michigan", "nhl"),
+            ("Pistons win playoff game in Michigan", "nba"),
+            ("NFL playoff race in Georgia", "nfl"),
+            ("Oklahoma Sooners make College Football Playoff", "ncaaf"),
+            ("Michigan Wolverines advance in CFP", "ncaaf"),
+            ("Playoff bracket released", "unclassified"),
+        ]:
+            self.assertEqual(classify(headline)["league"], league, headline)
+        for source, league in [("espn-nba", "nba"), ("espn-ncaaf", "ncaaf"),
+                               ("espn-nfl", "nfl"), ("espn-nhl", "nhl")]:
+            self.assertEqual(classify_publisher("Oklahoma playoff update", source)["league"], league)
+        self.assertEqual(classify("College football playoff begins", "nba")["league"], "ncaaf")
+
+    def test_old_league_errors_are_corrected_before_sql_partition(self):
+        con = sqlite3.connect(":memory:")
+        con.row_factory = sqlite3.Row
+        con.execute("""CREATE TABLE news_items(id INTEGER,league TEXT,layer TEXT,
+            headline TEXT,body TEXT,url TEXT,source TEXT,published TEXT,key_player TEXT)""")
+        con.execute("""INSERT INTO news_items VALUES(1,'ncaaf','other','Pistons beat Thunder',
+                    '', 'https://example.org/game','espn-nba','2026-12-22T18:00:00Z',NULL)""")
+        self.assertEqual(editorial_feed(con, "nba", NOW)["latest"][0]["league"], "nba")
+        self.assertEqual(editorial_feed(con, "ncaaf", NOW)["latest"], [])
+        self.assertEqual(con.execute("SELECT league FROM news_items").fetchone()[0], "ncaaf")
 
     def test_unsafe_image_rejected(self):
         for value in [None, "javascript:alert(1)", "http://example.com/a", "https://user:pass@example.com/a"]:
