@@ -2,6 +2,7 @@
 import os
 
 from news_classifier import classify
+from news_editorial import ensure_image_column, https_image
 
 from .fetch import _clean, _iso
 
@@ -36,6 +37,7 @@ def upsert(items, dry_run=False):
         con.commit()
         con.close()
     con = sqlite3.connect(db_path)
+    ensure_image_column(con)
     inserted = updated = 0
     rows_before = con.execute("SELECT count(*) FROM news_items").fetchone()[0]
     written = 0
@@ -46,15 +48,17 @@ def upsert(items, dry_run=False):
             continue
         before = con.total_changes  # noqa: F841 (kept for the delta below)
         con.execute(
-            """INSERT INTO news_items(league, layer, source, headline, body, url, published, key_player, conv_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO news_items(league, layer, source, headline, body, url, published, key_player, conv_id, image_url)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(url) DO UPDATE SET
-                 league=excluded.league, headline=excluded.headline, body=excluded.body,
+                 league=CASE WHEN excluded.league = 'unclassified' THEN news_items.league ELSE excluded.league END,
+                 headline=excluded.headline, body=excluded.body,
                  published=excluded.published,
                  layer=excluded.layer, key_player=excluded.key_player, source=excluded.source,
-                 conv_id=excluded.conv_id""",
+                 conv_id=excluded.conv_id,
+                 image_url=COALESCE(excluded.image_url, news_items.image_url)""",
             (it["league"], it["layer"], it["source"], it["headline"], it["body"],
-             it["url"], it["published"], it.get("key_player"), it.get("conv_id")),
+             it["url"], it["published"], it.get("key_player"), it.get("conv_id"), https_image(it.get("image_url"))),
         )
         written += 1
         # NOT total_changes: SQLite counts an ON CONFLICT DO UPDATE as one
@@ -123,3 +127,4 @@ def repair_stored_text(dry_run=False):
     con.close()
     print("Repaired text on %d rows, dates on %d rows (%d scanned)%s"
           % (text_fixed, date_fixed, len(rows), " (dry run)" if dry_run else ""))
+

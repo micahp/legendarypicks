@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState, useContext } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { Theme } from './ui';
 import { getJson } from './apiClient.cjs';
 import { gameStories, gameStoryLabel, gameStoryPath, feedKey, mergeFeed } from './gameStoryFeed.cjs';
@@ -48,6 +48,8 @@ export default function NativeNews({ onStory, openExternal, active=true }) {
   const [revision, setRevision] = useState(0);
   const [league, setLeague] = useState('home');
   const [gameData, setGameData] = useState({});
+  const [editorial, setEditorial] = useState(null);
+  const [editorialError, setEditorialError] = useState(false);
   const [gameError, setGameError] = useState(false);
   const [gameLoading, setGameLoading] = useState(false);
   const [clock, setClock] = useState(Date.now());
@@ -87,8 +89,21 @@ export default function NativeNews({ onStory, openExternal, active=true }) {
       .finally(()=>{if (!controller.signal.aborted) setGameLoading(false);});
     return ()=>controller.abort();
   }, [league, revision, active]);
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    setEditorial(null);
+    setEditorialError(false);
+    getJson('/news/editorial' + (league === 'home' ? '' : '?league=' + encodeURIComponent(league)),
+      {signal: controller.signal}).then(value => {
+      if (!Array.isArray(value?.featured) || !Array.isArray(value?.latest) || !Array.isArray(value?.leagues))
+        throw Error('Invalid editorial feed');
+      if (!controller.signal.aborted) setEditorial({league, ...value});
+    }).catch(() => { if (!controller.signal.aborted) setEditorialError(true); });
+    return () => controller.abort();
+  }, [league, revision, active]);
   const leagues = data?.leagues || {};
-  const allKeys = [...new Set([...Object.keys(leagues), ...list(gameData.home?.leagues), ...list(gameData[league]?.leagues), ...(league==='home'?[]:[league])].filter(key => key !== 'unclassified')
+  const allKeys = [...new Set([...Object.keys(leagues), ...list(editorial?.leagues), ...list(gameData.home?.leagues), ...list(gameData[league]?.leagues), ...(league==='home'?[]:[league])].filter(key => key !== 'unclassified')
     .map(key => ['atp', 'wta'].includes(key) ? 'tennis' : key))];
   const tabs = ['home', ...leagueOrder.filter(key => allKeys.includes(key)),
     ...allKeys.filter(key => !leagueOrder.includes(key)).sort()];
@@ -104,8 +119,11 @@ export default function NativeNews({ onStory, openExternal, active=true }) {
   const gameCards = gameStories(gameData[selected],clock);
   const featured = mergeFeed(conversations, gameCards);
   const sections = [
+    { title: 'Featured', kind: 'featured', data: editorial?.league === selected ? editorial.featured : [] },
+    { title: 'Latest news', kind: 'article', data: editorial?.league === selected ? editorial.latest : [] },
     { title: 'News & analysis', kind: 'conversation', data: featured },
-    { title: 'More news', kind: 'article', data: articles },
+    // Backward compatibility while a client or server is upgraded independently.
+    { title: 'More news', kind: 'article', data: editorialError ? articles : [] },
   ].filter(section => section.data.length);
   useEffect(() => { if (!loading && !gameLoading) setPulling(false); }, [loading, gameLoading]);
   const refresh = () => { setPulling(true); setRevision(value => value + 1); };
@@ -127,19 +145,28 @@ export default function NativeNews({ onStory, openExternal, active=true }) {
         {error && <Pressable accessibilityRole="button" onPress={refresh} style={styles.row}>
           <Text style={styles.text}>Unable to load news. Try again.</Text>
         </Pressable>}
+        {editorialError && <Pressable accessibilityRole="button" onPress={refresh} style={styles.row}>
+          <Text style={styles.muted}>Featured news unavailable. Try again.</Text>
+        </Pressable>}
         {gameError && <Pressable accessibilityRole="button" onPress={refresh} style={styles.row}><Text style={styles.muted}>Game stories unavailable. Try again.</Text></Pressable>}
         <SectionList sections={sections} keyExtractor={item => item.conv_id || item.kind ? feedKey(item) : 'article:'+item.id}
           refreshing={pulling} onRefresh={refresh} stickySectionHeadersEnabled={false}
-          ListEmptyComponent={loading || gameLoading ? <ActivityIndicator color={c.action} /> : !error
+          ListEmptyComponent={loading || gameLoading || (!editorial && !editorialError) ? <ActivityIndicator color={c.action} /> : !error
             ? <Text style={styles.muted}>No news available for {label(selected)}.</Text> : null}
           renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={styles.section}>{section.title}</Text>}
-          renderItem={({ item, section }) => {
+          renderItem={({ item, section, index }) => {
             const conversation = section.kind === 'conversation';
+            const isFeatured = section.kind === 'featured';
+            const isLead = isFeatured && index === 0;
             return (
-              <Pressable accessibilityRole={conversation ? 'button' : 'link'} style={styles.row}
+              <Pressable accessibilityRole={conversation ? 'button' : 'link'} style={[styles.row, isLead && styles.lead]}
                 onPress={() => conversation ? onStory(item) : openExternal(item.url)}>
-                <Text style={styles.muted}>{[label(item.league), item.kind ? gameStoryLabel(item) : item.source, dateLabel(item.story_time || item.published)].filter(Boolean).join(' · ')}</Text>
-                <Text style={styles.text}>{item.title || item.headline}</Text>
+                {isFeatured && !!item.image_url && <Image source={{uri:item.image_url}} resizeMode="cover"
+                  style={isLead ? styles.leadImage : styles.featureImage} />}
+                <Text style={styles.muted}>{[label(item.league), item.kind ? gameStoryLabel(item) : item.source, item.source_count > 1 && !conversation ? item.source_count + ' sources' : null, dateLabel(item.story_time || item.published)].filter(Boolean).join(' · ')}</Text>
+                <Text style={isLead ? styles.articleTitle : styles.text}>{item.title || item.headline}</Text>
+                {isFeatured && !!item.image_source && item.image_source !== item.source && <Text style={styles.muted}>Image: {item.image_source}</Text>}
+                {isFeatured && !!item.summary && <Text numberOfLines={isLead ? 4 : 2} style={styles.muted}>{item.summary}</Text>}
                 {conversation && !!(item.excerpt || item.narrative || item.paragraph) && <Text numberOfLines={3} style={styles.muted}>{item.excerpt || item.narrative || item.paragraph}</Text>}
                 {!!item.kind && <Text style={styles.link}>Legendary Picks</Text>}
                 {!conversation && !!item.key_player && <Text style={styles.link}>{item.key_player}</Text>}
@@ -179,6 +206,9 @@ const makeStyles = c => StyleSheet.create({
   text: { color: c.fg, fontSize: 16, fontWeight: '600' },
   muted: { color: c.muted, fontSize: 14, lineHeight: 21 },
   detail: { paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
+  lead: {padding:16, gap:10},
+  leadImage: {width:"100%", aspectRatio:16/9, borderRadius:8},
+  featureImage: {width:"100%", aspectRatio:2.8, borderRadius:8},
   articleTitle: {fontSize: 28, fontWeight:'800', color:c.fg, lineHeight:34},
   articleBody: {fontSize:17, color:c.fg, lineHeight:26},
   gameLink: {minHeight:44, justifyContent:'center', borderTopWidth:StyleSheet.hairlineWidth, borderTopColor:c.line, marginTop:12},

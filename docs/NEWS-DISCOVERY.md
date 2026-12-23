@@ -161,3 +161,50 @@ than 3 items". More sources is the lever, not looser thresholds.
   stage 1 must stay explainable and free.
 - **The judge sees titles, not full cards.** It reasons about a cluster's
   evidence lines, not the article bodies.
+
+
+## Publisher-first editorial feed — 2026-12-22
+
+The two-day recurrence/approval workflow above is still useful for analysis,
+but is no longer a prerequisite for publisher headlines to reach the News
+surface. The new read-only `GET /api/news/editorial?league=nba` (omit league
+for Home; use `tennis` for ATP/WTA) serves bounded `featured` and `latest`
+arrays plus available leagues. Existing `/api/news` and game-story APIs remain
+compatible. The API does not initiate publisher, social or model requests.
+
+- The fast lane (`--articles-only`) samples broad recent league search
+  and publisher RSS independently of topic seeds. The existing two-hour
+  DEV/PROD service invokes it before X collection; ESPN's nightly cadence
+  is unchanged pending a measured shared ESPN request budget.
+- Search league context is a fallback only when the classifier has no league;
+  ambiguous same-URL search results do not get an arbitrary league assignment.
+  Ordinary publisher articles can appear in Latest without an approved topic
+  or transaction layer. Speculation, undated/future/stale items and social
+  posts are excluded from this editorial feed.
+- Ranking starts with existing item quality, stronger freshness, a
+  high-impact event signal and conservatively deduplicated headline groups.
+  Source counts are distinct reported publisher labels, **not** a claim of
+  independently verified reporting. No AI-generated headlines are used.
+- API and RSS image references persist on upsert; explicit single-entity
+  image metadata may be used if present. An optional bounded Open Graph
+  pass requires `LP_NEWS_OG_ALLOWED_HOSTS` to list exact permitted hosts.
+  The default makes no page requests. Missing images stay absent rather than
+  guessing athlete identity or copying unrelated photographs.
+- Web Home/league hubs and native News use this contract. Existing
+  conversation analysis and native game stories remain available separately.
+
+### Deployment and verification gate
+
+This branch changes both frontend and backend, and the existing fast-lane
+service script and timeout. It does not itself install/reload systemd units or
+promote production. Follow the existing production runbook; verify that both
+configured databases migrated and that the revised fast lane runs against both.
+Before enabling OG, verify permission and the approved host list. Check
+actual publisher results, image availability/attribution, classification and
+the freshness gap between source publication and the API's visible time.
+Compare the new lead against a human-selected lead from the same day's
+publisher feeds across multiple leagues; if ranking regularly misses major
+stories, revisit acquisition and scoring rather than adding AI summaries.
+Check the response size/time, desktop/390px browser rendering, native device
+rendering and existing analysis/game stories. Fixture tests on an isolated
+database do not establish live coverage or deployment.
