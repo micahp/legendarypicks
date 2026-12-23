@@ -42,11 +42,40 @@ def _date(value):
         return None
 
 
+# Stored source keys are machine keys ("espn-nba", "sbnation") or Google News
+# publisher names lowercased at ingestion ("cbs sports"). Readers see the
+# outlet's own name. Keys are compared with spaces, hyphens and dots removed.
+PUBLISHER_NAMES = {
+    "espn": "ESPN", "deadspin": "Deadspin", "awfulannouncing": "Awful Announcing",
+    "fansided": "FanSided", "sbnation": "SB Nation", "dotesports": "Dot Esports",
+    "cbssports": "CBS Sports", "theathletic": "The Athletic", "yahoosports": "Yahoo Sports",
+    "nbcsports": "NBC Sports", "foxsports": "FOX Sports", "usatoday": "USA Today",
+    "usatodaysports": "USA Today Sports", "bleacherreport": "Bleacher Report",
+    "si": "Sports Illustrated", "sicom": "Sports Illustrated", "sportsillustrated": "Sports Illustrated",
+    "thespun": "The Spun", "theringer": "The Ringer", "apnews": "AP News",
+    "associatedpress": "Associated Press", "reuters": "Reuters",
+    "nflcom": "NFL.com", "nbacom": "NBA.com", "nhlcom": "NHL.com",
+    "mlbcom": "MLB.com", "profootballtalk": "ProFootballTalk",
+    "rotowire": "RotoWire", "pff": "PFF", "nytimes": "The New York Times",
+    "thenewyorktimes": "The New York Times", "washingtonpost": "The Washington Post",
+    "sportingnews": "Sporting News",
+}
+_SMALL = {"a", "an", "and", "at", "for", "in", "of", "on", "the", "to"}
+
+
 def _publisher(row):
-    source = row["source"].strip()
-    if source.startswith("espn-"):
+    source = (row["source"] or "").strip()
+    lowered = source.lower()
+    if lowered.startswith("espn-") or lowered == "espn":
         return "ESPN"
-    return source
+    key = re.sub(r"[\s.\-_]+", "", lowered)
+    if key in PUBLISHER_NAMES:
+        return PUBLISHER_NAMES[key]
+    if source != lowered:
+        return source  # already has the outlet's own casing
+    words = re.split(r"[\s\-_]+", source)
+    return " ".join(w if i and w in _SMALL else w[:1].upper() + w[1:]
+                    for i, w in enumerate(words) if w)
 
 
 def _tokens(headline):
