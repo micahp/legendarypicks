@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import re
 from urllib.parse import urlsplit
 
+from news_classifier import FEED_LEAGUES
 from news_quality import item_disqualified, item_score
 
 FEATURED_LIMIT = 3
@@ -82,10 +83,53 @@ def _tokens(headline):
     return set(re.findall(r"[a-z0-9]+", headline.lower())) - STOP
 
 
+# A wire rewrite and an analysis piece rarely share a sentence. Match
+# event families only with a shared subject and a second identifying anchor.
+_EVENT_PATTERNS = [
+    ("separation", re.compile(r"\b(terminat\w+|end(?:s|ed|ing)?|split|breakup|cuts? ties|part ways|drops?|dropped|loses?|lost|severs?|firing)\b", re.I)),
+    ("agreement", re.compile(r"\b(signs?|signed|extends?|renew\w*|agrees?|inks?)\b", re.I)),
+    ("expansion", re.compile(r"\bexpansion\b", re.I)),
+]
+_CONTEXT = re.compile(r"\b(lifetime|shoe|sneaker|terminat\w*|split|dropped|cuts? ties|breakup|sponsor\w*|endorsement|partnership|deal|contract)\b", re.I)
+_GENERIC = set(("the new how why what after sources sports league star report team "
+                "nba nfl nhl mlb mls ufc ncaaf espn faq first breaking lawyer attorney "
+                "lifetime contract deal partnership terminates ends split signs shock "
+                "drops loses expansion owner owners vote trade player coach news").split())
+
+
+def _event(row):
+    title = row["headline"]
+    anchors = {word.lower() for word in re.findall(r"\b[A-Z][A-Za-z]{2,}\b", title)} - _GENERIC
+    family = next((name for name, pattern in _EVENT_PATTERNS if pattern.search(title)), None)
+    if family == "separation" and not _CONTEXT.search(title):
+        family = None
+    return family, anchors - STOP
+
+
 def _same_story(a, b):
     if a["league"] != b["league"]:
         return False
-    x, y = _tokens(a["headline"]), _tokens(b["headline"])
+    family, anchors = a["_event"] if "_event" in a else _event(a)
+    other, other_anchors = b["_event"] if "_event" in b else _event(b)
+    # Near-identical wording can reverse meaning or describe different outcomes.
+    if bool(re.search(r"\b(no|not|denies|denied|never)\b", a["headline"], re.I)) != bool(
+            re.search(r"\b(no|not|denies|denied|never)\b", b["headline"], re.I)):
+        return False
+    if family and other and family != other:
+        return False
+    if family and family == other:
+        shared = anchors & other_anchors
+        if abs(_date(a["published"]) - _date(b["published"])) > timedelta(hours=48):
+            return False
+        if family == "expansion":
+            if shared and ("faq" in a["headline"].lower() or "faq" in b["headline"].lower()):
+                return True
+        elif anchors - shared and other_anchors - shared:
+            # A shared club name can cover two different signings.
+            return False
+        elif len(shared) >= 3 and _CONTEXT.search(a["headline"]) and _CONTEXT.search(b["headline"]):
+            return True
+    x, y = a.get("_tokens") or _tokens(a["headline"]), b.get("_tokens") or _tokens(b["headline"])
     common = len(x & y)
     # Conservative match: avoid grouping different developments merely because
     # they mention the same athlete. No inferred corroboration from names alone.
@@ -109,6 +153,8 @@ def rank_editorial(rows, now=None):
         except ValueError:
             continue
         row["published"] = stamp.astimezone(timezone.utc).isoformat()
+        row["_event"] = _event(row)
+        row["_tokens"] = _tokens(row["headline"])
         eligible.append(row)
     eligible.sort(key=lambda row: (row["published"], row["id"]), reverse=True)
     clusters = {}
@@ -126,13 +172,18 @@ def rank_editorial(rows, now=None):
             age = (now - _date(row["published"])).total_seconds() / 3600
             return (item_score(row, now) + 4 * 0.5 ** (age / 12)
                     + (2 if IMPACT.search(row["headline"]) else 0))
-        representative = max(group, key=quality)
+        # Prefer straight reporting for a developing event over a reaction
+        # or FAQ. Retain the actual linked publisher's headline and deck.
+        def selection(row):
+            penalty = 2 if re.search(r"\b(faq|lawyer|attorney|reacts?|explaining)\b", row["headline"], re.I) else 0
+            return quality(row) - penalty
+        representative = max(group, key=selection)
         sources = {}
         for row in group:
             publisher = _publisher(row)
             sources.setdefault(publisher.casefold(), {"source": publisher, "url": row["url"]})
         age = (now - _date(group[0]["published"])).total_seconds() / 3600
-        score = quality(representative) + min(3, len(sources) - 1) * 1.5
+        score = max(map(quality, group)) + min(3, len(sources) - 1) * 1.5
         image = https_image(representative.get("image_url"))
         image_source = _publisher(representative) if image else None
         if not image:
@@ -175,14 +226,23 @@ def editorial_feed(con, league=None, now=None):
     image = "image_url" if "image_url" in columns else "NULL AS image_url"
     # Bound candidates independently per league so busy leagues cannot starve a
     # quieter league before ranking. Include ordinary publisher news ('other').
+    # Correct old feed labels before partitioning, including rows that were
+    # previously stored under the wrong league. No writes on the read path.
+    cases = " ".join("WHEN ? THEN ?" for _ in FEED_LEAGUES)
+    params = [value for pair in FEED_LEAGUES.items() for value in pair]
     rows = con.execute(f"""
-        SELECT * FROM (
-          SELECT id,league,layer,headline,body,url,source,published,key_player,{image},
-            ROW_NUMBER() OVER (PARTITION BY league ORDER BY published DESC,id DESC) AS rn
-          FROM news_items WHERE published >= ? AND league != 'unclassified'
+        WITH scoped AS (
+          SELECT id, CASE source {cases} ELSE league END AS league,
+                 layer,headline,body,url,source,published,key_player,{image}
+          FROM news_items WHERE published >= ?
           AND layer != 'speculation' AND lower(source) NOT IN ('x','bluesky','x-search','google-news')
+        )
+        SELECT * FROM (
+          SELECT scoped.*,
+            ROW_NUMBER() OVER (PARTITION BY league ORDER BY published DESC,id DESC) AS rn
+          FROM scoped WHERE league != 'unclassified'
         ) WHERE rn <= 150 ORDER BY published DESC,id DESC
-        """, (cutoff,)).fetchall()
+        """, (*params, cutoff)).fetchall()
     groups = {}
     for row in rows:
         row = dict(row)

@@ -176,13 +176,22 @@ compatible. The API does not initiate publisher, social or model requests.
   and publisher RSS independently of topic seeds. The existing two-hour
   DEV/PROD service invokes it before X collection; ESPN's nightly cadence
   is unchanged pending a measured shared ESPN request budget.
-- Search league context is a fallback only when the classifier has no league;
+- Dedicated ESPN league feeds set league at ingest, reclassification and
+  editorial read time (before per-league limits). Search hints break ties or
+  supply missing context. A bare playoff reference carries no league signal.
+  Explicit competition names take priority over ambiguous state names.
+  For search,
   ambiguous same-URL search results do not get an arbitrary league assignment.
   Ordinary publisher articles can appear in Latest without an approved topic
   or transaction layer. Speculation, undated/future/stale items and social
   posts are excluded from this editorial feed.
 - Ranking starts with existing item quality, stronger freshness, a
   high-impact event signal and conservatively deduplicated headline groups.
+  Within a league and 48 hours, agreement and separation rewrites can
+  match on shared names and deal language. Expansion FAQs can match an
+  announcement with a shared name. The best article sets the score while
+  straight reporting is preferred for display. Initials and paraphrases
+  without enough shared names can still split coverage.
   Source counts are distinct reported publisher labels, **not** a claim of
   independently verified reporting. No AI-generated headlines are used.
 - API and RSS image references persist on upsert; explicit single-entity
@@ -208,3 +217,4 @@ stories, revisit acquisition and scoring rather than adding AI summaries.
 Check the response size/time, desktop/390px browser rendering, native device
 rendering and existing analysis/game stories. Fixture tests on an isolated
 database do not establish live coverage or deployment.
+
