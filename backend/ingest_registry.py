@@ -340,6 +340,24 @@ JOBS: List[Dict[str, object]] = [
         }],
     },
     {
+        "id": "nhl_standings",
+        # 2026-12-22: the table was published only inside nhl_current's season-wide
+        # transaction, so one box score it refused froze the standings on 10-13 for ten
+        # weeks. The league publishes the whole table in one document; it needs no box score.
+        "cadence_min": 60,
+        "timeout_sec": 300,
+        "host_lock": "nhle",
+        "steps": [["ingest_nhl_logs.py", "--season", "current", "--standings-only", "--apply"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "league_standings_snapshots",
+            "date_column": "captured_at",
+            "where": "league = 'nhl'",
+            "stale_hours": 12,
+            "label": "nhl standings",
+        }],
+    },
+    {
         "id": "nhl_current",
         # 2026-10-05: nothing scheduled NHL. The 2026-27 logs stopped at a one-off 10-01 run and
         # production could not take them (Matthew Poitras had no nhl_id owner) until the roster
