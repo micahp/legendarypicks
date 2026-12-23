@@ -73,14 +73,30 @@ _FETCH = paced_http.Fetcher(
     host_budget=0,
 )
 
+# A full season is three documents for each of ~1,300 games. At the shared per-host
+# rate that outgrows the job's 30-minute limit by midwinter, so a settled game is read
+# from disk. A recent game is always asked for again: the league corrects box scores in
+# the days after they are played.
+SETTLED_GAME_DAYS = 3
+_SETTLED_FETCH = paced_http.Fetcher(
+    min_interval=float(os.environ.get("LP_NHL_MIN_INTERVAL", "0.5")),
+    retry_waits=(5.0, 20.0, 60.0),
+    headers={"User-Agent": "legendarypicks/1.0"},
+    timeout=30,
+    host_budget=0,
+    cache_dir=os.environ.get("LP_NHL_GAME_CACHE_DIR") or os.path.join(
+        os.path.expanduser("~"), ".cache", "legendarypicks", "nhl-games"),
+    cache_ttl=30 * 86400,
+)
+
 
 class NHLLogIngestError(RuntimeError):
     """The current NHL population cannot be published safely."""
 
 
-def _get(url: str) -> dict:
+def _get(url: str, *, settled: bool = False) -> dict:
     try:
-        document = _FETCH.fetch(url)
+        document = _SETTLED_FETCH.json(url) if settled else _FETCH.fetch(url)
     except Exception as exc:
         raise NHLLogIngestError(f"{url} failed: {exc}") from exc
     if not isinstance(document, dict):
@@ -106,6 +122,24 @@ def _played(toi: Any) -> bool:
         return int(minutes) * 60 + int(seconds) > 0
     except ValueError:
         raise NHLLogIngestError(f"invalid NHL time-on-ice value {value!r}") from None
+
+
+def _never_took_the_ice(player: dict) -> bool:
+    """A dressed skater who never played a shift, published as an all-zero line.
+
+    2026020100 lists Zachary L'Heureux this way: 00:00, 0 shifts, nothing recorded.
+    Every one of those fields must be published and zero. A missing time on ice, or a
+    zero one beside a shift or a stat, is a broken box score and still stops the run.
+    """
+    if str(player.get("toi") or "").strip() not in ("00:00", "0:00"):
+        return False
+    return all(
+        player.get(key) is not None and float(player[key]) == 0
+        for key in (
+            "shifts", "goals", "assists", "points", "plusMinus", "pim", "hits",
+            "powerPlayGoals", "sog", "blockedShots", "giveaways", "takeaways",
+        )
+    )
 
 
 def _made_attempted(value: Any, *, game_id: str, team: str) -> tuple[int, int]:
@@ -329,7 +363,7 @@ def _player_rows(game: dict, boxscore: dict) -> list[dict]:
                 raise NHLLogIngestError(f"{game_id}/{game[side]}: empty {group} group")
             for player in players:
                 if not _played(player.get("toi")):
-                    if group == "goalies":
+                    if group == "goalies" or _never_took_the_ice(player):
                         continue
                     raise NHLLogIngestError(
                         f"{game_id}: skater {player.get('playerId')} has no time on ice"
@@ -404,21 +438,38 @@ def resolve_unowned_participants(db_path: str, player_rows: list[dict],
     return plan
 
 
+def _game_rows(game: dict, *, settled: bool) -> tuple[list, list, list]:
+    game_id = game["game_id"]
+    boxscore = _get(BOXSCORE_URL.format(game_id=game_id), settled=settled)
+    results, stats = _team_rows(
+        game,
+        boxscore,
+        _get(RIGHT_RAIL_URL.format(game_id=game_id), settled=settled),
+        _get(LANDING_URL.format(game_id=game_id), settled=settled),
+    )
+    return results, stats, _player_rows(game, boxscore)
+
+
 def build_publication(db_path: str, *, source_season: int) -> dict:
     publication = fetch_schedule(source_season)
+    settled_before = (
+        dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=SETTLED_GAME_DAYS)
+    ).isoformat()
     player_rows, result_rows, stat_rows = [], [], []
     for game_id in sorted(publication["completed"]):
         game = publication["completed"][game_id]
-        boxscore = _get(BOXSCORE_URL.format(game_id=game_id))
-        results, stats = _team_rows(
-            game,
-            boxscore,
-            _get(RIGHT_RAIL_URL.format(game_id=game_id)),
-            _get(LANDING_URL.format(game_id=game_id)),
-        )
+        settled = game["game_date"] < settled_before
+        try:
+            results, stats, players = _game_rows(game, settled=settled)
+        except NHLLogIngestError:
+            if not settled:
+                raise
+            # The stored copy may be older than the league's correction. Ask once more
+            # before refusing, or a bad copy would block the season until it expired.
+            results, stats, players = _game_rows(game, settled=False)
         result_rows.extend(results)
         stat_rows.extend(stats)
-        player_rows.extend(_player_rows(game, boxscore))
+        player_rows.extend(players)
 
     completed_games = len(publication["completed"])
     if len(result_rows) != completed_games * 2 or len(stat_rows) != completed_games * 2:
