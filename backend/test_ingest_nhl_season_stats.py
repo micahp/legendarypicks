@@ -126,6 +126,22 @@ class FetchReportTest(unittest.TestCase):
             ingest.fetch_report("goalie/summary", 20252026)
         self.assertIn("gameTypeId%3D2", seen[0].replace("+", "%20"))
 
+    def test_it_asks_for_the_season_as_a_range(self):
+        """`seasonId=20262027` is refused with 400 since 2026-12-17."""
+        seen = []
+
+        def fake_get(url):
+            seen.append(url)
+            return {"data": [GOALIE_ROW], "total": 1}
+
+        with mock.patch.object(ingest, "_get", fake_get):
+            ingest.fetch_report("goalie/summary", 20262027)
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(seen[0]).query)
+        self.assertEqual(
+            query["cayenneExp"],
+            ["gameTypeId=2 and seasonId<=20262027 and seasonId>=20262027"],
+        )
+
     def test_it_uses_a_stable_player_id_order_across_pages(self):
         seen = []
 

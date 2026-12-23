@@ -60,9 +60,14 @@ HDR = {"User-Agent": "legendarypicks/1.0"}
 # api.nhle.com, and `hoopr_id` from hoopR (see the note on NBA_URL).
 NFL_PLAYERS_URL = ("https://github.com/nflverse/nflverse-data/releases/"
                    "download/players/players.parquet")
+# Since 2026-12-17 the publisher answers 400 to `seasonId=<season>` and to a request
+# without the aggregate, game and sort parameters its own stats page sends.
 NHL_SUMMARY_URL = ("https://api.nhle.com/stats/rest/en/{group}/summary"
-                   "?limit={limit}&start={start}"
-                   "&cayenneExp=seasonId={season_id}%20and%20gameTypeId=2")
+                   "?isAggregate=false&isGame=false&limit={limit}&start={start}"
+                   "&sort=%5B%7B%22property%22%3A%22playerId%22%2C"
+                   "%22direction%22%3A%22ASC%22%7D%5D"
+                   "&cayenneExp=gameTypeId=2%20and%20seasonId%3C%3D{season_id}"
+                   "%20and%20seasonId%3E%3D{season_id}")
 # hoopR is ESPN-derived, and `players.hoopr_id` is ESPN's athlete id -- verified
 # 2026-08-05: on all 51 prod rows carrying both, `hoopr_id == espn_id` exactly.
 # stats.nba.com's own ids are not in this database and stats.nba.com blocks
