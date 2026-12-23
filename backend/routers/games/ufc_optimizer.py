@@ -83,7 +83,8 @@ def build_current_pool(now=None, get_json=_get_json):
     if not isinstance(payload, dict) or not isinstance(payload.get("slates"), list):
         raise RuntimeError("RotoWire slate list changed shape")
     events = payload.get("events")
-    if not isinstance(events, dict):
+    # RotoWire serializes its empty event map as [] when no slates are listed.
+    if not isinstance(events, dict) and not (payload["slates"] == [] and events == []):
         raise RuntimeError("RotoWire slate list has no event inventory")
 
     candidates = []

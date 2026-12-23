@@ -96,7 +96,7 @@ _GENERIC = set(("the new how why what after sources sports league star report te
                 "lifetime contract deal partnership terminates ends split signs shock "
                 "drops loses expansion owner owners vote trade player coach news").split())
 _PROPER_PAIR = re.compile(r"(?=\b([A-Z][a-z]{2,} [A-Z][a-z]{2,})\b)")
-_EXPANSION_EVENT = re.compile(r"\b(approv\w+|award\w+|celebrat\w+|announc\w+|lands?|wins?|win)\b", re.I)
+_EXPANSION_EVENT = re.compile(r"\b(approv\w+|award\w+|celebrat\w+|announc\w+|lands?|wins?|reacts?|timeline)\b", re.I)
 _IN_GAME_INJURY = re.compile(r"\b(exits?|leaves?|left|loses?|lose)\b", re.I)
 
 
@@ -193,7 +193,7 @@ def rank_editorial(rows, now=None):
         # Prefer straight reporting for a developing event over a reaction
         # or FAQ. Retain the actual linked publisher's headline and deck.
         def selection(row):
-            penalty = 2 if re.search(r"\b(faq|lawyer|attorney|reacts?|explaining|celebrat\w+)\b", row["headline"], re.I) else 0
+            penalty = 2 if re.search(r"\b(faq|lawyer|attorney|reacts?|explaining|celebrat\w+|timeline)\b", row["headline"], re.I) else 0
             return quality(row) - penalty
         representative = max(group, key=selection)
         sources = {}
