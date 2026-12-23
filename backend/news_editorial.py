@@ -95,6 +95,14 @@ _GENERIC = set(("the new how why what after sources sports league star report te
                 "nba nfl nhl mlb mls ufc ncaaf espn faq first breaking lawyer attorney "
                 "lifetime contract deal partnership terminates ends split signs shock "
                 "drops loses expansion owner owners vote trade player coach news").split())
+_PROPER_PAIR = re.compile(r"(?=\b([A-Z][a-z]{2,} [A-Z][a-z]{2,})\b)")
+_EXPANSION_EVENT = re.compile(r"\b(approv\w+|award\w+|celebrat\w+|announc\w+|lands?|wins?|win)\b", re.I)
+_IN_GAME_INJURY = re.compile(r"\b(exits?|leaves?|left|loses?|lose)\b", re.I)
+
+
+def _proper_pairs(title):
+    return {pair.lower() for pair in _PROPER_PAIR.findall(title)
+            if not set(pair.lower().split()) & _GENERIC}
 
 
 def _event(row):
@@ -117,12 +125,22 @@ def _same_story(a, b):
         return False
     if family and other and family != other:
         return False
+    age = abs(_date(a["published"]) - _date(b["published"]))
+    a_title, b_title = a["headline"], b["headline"]
+    pairs = _proper_pairs(a_title) & _proper_pairs(b_title)
+    if (age <= timedelta(hours=12) and a["layer"] == b["layer"] == "injury"
+            and a["source"] == b["source"] and pairs and "injury" in _tokens(a_title)
+            and "injury" in _tokens(b_title)
+            and _IN_GAME_INJURY.search(a_title) and _IN_GAME_INJURY.search(b_title)):
+        return True
     if family and family == other:
         shared = anchors & other_anchors
-        if abs(_date(a["published"]) - _date(b["published"])) > timedelta(hours=48):
+        if age > timedelta(hours=48):
             return False
         if family == "expansion":
-            if shared and ("faq" in a["headline"].lower() or "faq" in b["headline"].lower()):
+            if pairs and _EXPANSION_EVENT.search(a_title) and _EXPANSION_EVENT.search(b_title):
+                return True
+            if shared and ("faq" in a_title.lower() or "faq" in b_title.lower()):
                 return True
         elif anchors - shared and other_anchors - shared:
             # A shared club name can cover two different signings.
@@ -175,7 +193,7 @@ def rank_editorial(rows, now=None):
         # Prefer straight reporting for a developing event over a reaction
         # or FAQ. Retain the actual linked publisher's headline and deck.
         def selection(row):
-            penalty = 2 if re.search(r"\b(faq|lawyer|attorney|reacts?|explaining)\b", row["headline"], re.I) else 0
+            penalty = 2 if re.search(r"\b(faq|lawyer|attorney|reacts?|explaining|celebrat\w+)\b", row["headline"], re.I) else 0
             return quality(row) - penalty
         representative = max(group, key=selection)
         sources = {}

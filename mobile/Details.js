@@ -2,7 +2,7 @@ import React, { useContext, useState, useEffect } from "react";
 import { View, Share, Linking, Alert } from "react-native";
 import { Theme, T, Item, Button, Search, wrap } from "./ui";
 import { Notice, Players } from "./Boards";
-import { athletes } from "./coverage.cjs";
+import { athletes, followedAthletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
 import { useResource } from "./data";
 import { stories } from "./pilot.cjs";
@@ -24,9 +24,7 @@ export function Explore({ p, open, follow }) {
   );
   const normalized = fold(term);
   const matches = athletes.filter((a) => fold(a.name).includes(normalized));
-  const followed = term
-    ? []
-    : athletes.filter((a) => p.follows.includes(a.follow));
+  const followed = term ? [] : followedAthletes(p);
   const hits = term.length >= 2 && query === term ? resource.data : null;
   const rows = hits || matches.slice(0, 10);
   const teams = [...new Set(athletes.map((a) => a.team))].filter((t) =>
@@ -113,7 +111,8 @@ export function Player({ person: given, open, follow }) {
     name: given.name || data?.name,
     league: given.league || data?.selected_league || data?.league,
   };
-  const entry = athletes.find((x) => x.id === person.id);
+  const entry = athletes.find((x) => String(x.id) === String(person.id));
+  const followId = entry?.follow || (data && "lp/" + data.id);
   return (
     <>
       <T bold size={34}>
@@ -126,7 +125,9 @@ export function Player({ person: given, open, follow }) {
       </T>
       {!!entry?.school && <T>{schools[entry.school][0]}</T>}
       <View style={wrap}>
-        {entry && follow(entry.follow, entry.name)}
+        {followId && follow(followId, person.name, entry ? undefined : {
+          id: person.id, name: person.name, league: person.league, team: data.team,
+        })}
         {data && (
           <Button
             label="Prop history"

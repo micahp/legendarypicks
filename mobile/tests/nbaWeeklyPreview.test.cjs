@@ -6,8 +6,9 @@ const p=require('../nbaWeeklyPreview.cjs');
 
 test('preview routes are explicit and development only by default',()=>{
   assert.equal(p.previewEnabled(false,undefined),false);
-  assert.equal(p.previewEnabled(true,undefined),true);
-  assert.equal(p.previewEnabled(false,'1'),true);
+  assert.equal(p.previewEnabled(true,undefined),false);
+  assert.equal(p.previewEnabled(true,'1'),true);
+  assert.equal(p.previewEnabled(false,'1'),false);
   assert.equal(p.previewEnabled(false,'false'),false);
   for(const stage of p.ROUTE_STAGES)assert.deepEqual(p.route(stage),{type:p.ROUTE,stage});
   assert.throws(()=>p.route('invalid'));

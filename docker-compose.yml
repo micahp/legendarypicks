@@ -11,6 +11,18 @@ services:
       # CFP Bracket Challenge store (its own SQLite file on the data bind mount). Read-only on prod:
       # LP_BRACKETS_ANONYMOUS_WRITES is not set, so entries stay closed.
       LP_BRACKETS_DB: "/app/data/brackets-cfp-2026.db"
+      # Preserve the account store and delivery configuration on rebuild.
+      LP_COMPETITION_DB: "${LP_COMPETITION_DB:-/app/data/competition.db}"
+      LP_AUTH_SECRET: "${LP_AUTH_SECRET:-}"
+      LP_SMTP_HOST: "${LP_SMTP_HOST:-}"
+      LP_SMTP_PORT: "${LP_SMTP_PORT:-587}"
+      LP_SMTP_FROM: "${LP_SMTP_FROM:-}"
+      LP_SMTP_USER: "${LP_SMTP_USER:-}"
+      LP_SMTP_PASSWORD: "${LP_SMTP_PASSWORD:-}"
+      LP_TWILIO_SID: "${LP_TWILIO_SID:-}"
+      LP_TWILIO_TOKEN: "${LP_TWILIO_TOKEN:-}"
+      LP_TWILIO_FROM: "${LP_TWILIO_FROM:-}"
+      LP_EXPO_PUSH_ACCESS_TOKEN: "${LP_EXPO_PUSH_ACCESS_TOKEN:-}"
       # Esports slate sources (v0.3.0). Same host-shell pass-through as the DeepSeek key —
       # without these the esports board silently degrades: no PandaScore truth layer, no
       # GRID live scores, no YouTube stream resolution. Source /root/.hermes/.env before up.

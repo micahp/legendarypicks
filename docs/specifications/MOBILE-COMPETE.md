@@ -33,12 +33,23 @@ groups, including group memberships.
 
 ## Notifications
 
-Configure an EAS project and native push credentials for the app. Users opt in
-from the competition screen. Run `python send_competition_notifications.py`
-from the backend directory on the API host periodically with the same database
-and secret environment. Run one worker at a time. It sends deadline reminders
-and result updates through Expo and records accepted tickets. Delivery receipts
-are not processed. Test actual push delivery on installed builds before release.
+Link the owner’s EAS project and configure APNs credentials for iOS and FCM v1
+credentials for Android. Users opt in from the competition screen of a signed
+build. If push security is enabled in Expo, set `LP_EXPO_PUSH_ACCESS_TOKEN` in
+the backend deployment environment.
+
+After an approved deployment, install the
+[notification timer](../../ops/systemd/legendarypicks-competition-notifications.timer)
+and [service](../../ops/systemd/legendarypicks-competition-notifications.service).
+The service runs in the backend container to use its account database, secrets
+and bracket configuration. The worker sends deadline reminders and result
+updates, records Expo ticket IDs, and checks provider receipts after 15 minutes.
+The first use adds the receipt table to the existing competition database.
+Successful provider receipts still require confirmation on the device. For the
+acceptance test, target only an authorized test device, capture the Expo ticket
+and receipt, confirm the notification appears, and tap it to open the bracket.
+See [Expo push setup](https://docs.expo.dev/push-notifications/push-notifications-setup/)
+and [Expo delivery receipts](https://docs.expo.dev/push-notifications/sending-notifications/).
 
 ## PWHL
 

@@ -41,7 +41,7 @@ function route(stage='hub',params={}) {
   if(!ROUTE_STAGES.includes(stage)) throw Error('Unknown NBA preview stage');
   return {...params,type:ROUTE,stage};
 }
-function previewEnabled(dev,flag){return dev===true||flag==='1';}
+function previewEnabled(dev,flag){return dev===true&&flag==='1';}
 // Consume the server-shaped grouped eligibility array; never infer it from a display label.
 function canFillSlot(player,position) {
   const positions=player?.eligible_positions;

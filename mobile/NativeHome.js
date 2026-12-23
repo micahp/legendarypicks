@@ -4,15 +4,14 @@ import { API_BASE, getJson } from './apiClient.cjs';
 import { feedKey, gameStories, gameStoryLabel, homeFeed } from './gameStoryFeed.cjs';
 import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, eligibleFights, featuredProp, gamesForToday, readJson } from './homeData.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
-import { SAMPLE_DISCOVER, SAMPLE_PEOPLE } from './previewContent.cjs';
+import { SAMPLE_DISCOVER } from './previewContent.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 import { themedSheet, useTint } from './themed';
 
 // For You, one scroll of sections. The live ones are the game cards (UFC only while a
 // card is open for picks), the main event pick with the real crowd split, games, fighters,
-// the featured player and news. `children` are the reader's own places and schools. The people, discovery and fan blocks are labeled previews
-// until follows, communities and polls have an API.
+// the featured player and news. `children` are the reader's own places and schools.
 const C = { bg: '#0f0f11', panel: '#18181b', line: '#27272a', text: '#e5e5e5', muted: '#9ca3af', faint: '#71717a', green: '#22c55e' };
 const lastName = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
 const kickerDay = (lockAt, now) => {
@@ -64,7 +63,7 @@ function CrowdSkeleton() {
   );
 }
 
-export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, children }) {
+export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, children }) {
   const s = useStyles();
   const tint = useTint();
   const [refresh, setRefresh] = useState(0);
@@ -291,14 +290,13 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </Section>
       )}
 
-      <View style={s.sectionHead}><Text style={s.heading}>Your people</Text><Preview label="Sample" /></View>
+      <View style={s.sectionHead}><Text style={s.heading}>Your people</Text></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>
-        {SAMPLE_PEOPLE.map(person => (
-          <View key={person.id} style={s.person} accessible accessibilityLabel={person.name + ', sample'}>
-            <View style={s.avatar}><Text style={s.avatarText}>{person.initials}</Text></View>
+        {people.map(person => (
+          <Pressable key={person.id} style={s.person} accessibilityRole="button" onPress={() => openPlayer(person)}>
+            <View style={s.avatar}><Text style={s.avatarText}>{person.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</Text></View>
             <Text style={s.personName} numberOfLines={1}>{person.name}</Text>
-            <Text style={s.faint} numberOfLines={1}>{person.note}</Text>
-          </View>
+          </Pressable>
         ))}
         <Pressable accessibilityRole="button" onPress={() => openSheet('explore')} style={s.person}>
           <View style={[s.avatar, s.avatarAdd]}><Text style={s.addText}>+</Text></View>

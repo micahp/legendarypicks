@@ -17,7 +17,7 @@ import * as Notifications from "expo-notifications";
 import Storage from "expo-sqlite/kv-store";
 import { preferences, states } from "./directory.cjs";
 import { games, stories } from "./pilot.cjs";
-import { athletes } from "./coverage.cjs";
+import { athletes, followedAthletes } from "./coverage.cjs";
 import Onboarding from "./Onboarding";
 import {
   Theme,
@@ -61,6 +61,15 @@ const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA lineups", UFC: "UFC picks", Bra
 
 const key = "pilot.v1";
 const tabs = ["Home", "Scores", "Props", "Play", "Profile", "More"];
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
+
 function load() {
   try {
     return preferences(JSON.parse(Storage.getItemSync(key) || "{}"));
@@ -154,15 +163,18 @@ function Experience({ p, save }) {
   };
   const lastNotification = useRef(null);
   useEffect(() => {
+    let active = true;
     const opened = (response) => {
       const request = response?.notification?.request;
-      if (!request?.identifier || lastNotification.current === request.identifier) return;
+      if (!active || !request?.identifier || request.content?.data?.screen !== "brackets" ||
+          lastNotification.current === request.identifier) return;
       lastNotification.current = request.identifier;
-      if (request.content?.data?.screen === "brackets") open({ type: "Bracket" });
+      open({ type: "Bracket" });
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
     };
     const sub = Notifications.addNotificationResponseReceivedListener(opened);
     Notifications.getLastNotificationResponseAsync().then(opened).catch(() => {});
-    return () => sub.remove();
+    return () => { active = false; sub.remove(); };
   }, []);
   const edit = (step) => save({ step, editing: true });
   const done = () => {
@@ -184,20 +196,24 @@ function Experience({ p, save }) {
   });
   if (p.step !== "Home")
     return <Onboarding {...{ p, save, done }} editing={p.editing} />;
-  const follow = (id, name) => {
+  const follow = (id, name, person) => {
     const yes = p.follows.includes(id);
     return (
       <Button
         key={id}
         selected={yes}
         label={name ? (yes ? "Following · " : "Follow ") + name : "Unfollow"}
-        onPress={() =>
+        onPress={() => {
+          const followedPlayers = { ...p.followedPlayers };
+          if (yes) delete followedPlayers[id];
+          else if (person) followedPlayers[id] = person;
           save({
             follows: yes
               ? p.follows.filter((x) => x !== id)
               : [...p.follows, id],
-          })
-        }
+            followedPlayers,
+          });
+        }}
       />
     );
   };
@@ -340,6 +356,7 @@ function Screen({ screen, ...props }) {
   switch (screen.type) {
     case "Home":
       return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} onPersonalize={() => props.edit("Places")}
+        people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })}
         openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":
       return <NativeScores active={props.active} openGame={navigate} />;
@@ -447,7 +464,7 @@ function Profile({ p, save, edit, follow, open }) {
         Following
       </T>
       {p.follows.map((id) => {
-        const person = athletes.find((a) => a.follow === id),
+        const person = athletes.find((a) => a.follow === id) || p.followedPlayers?.[id],
           story = stories.find((s) => s.id === id);
         if (!person && !story) return follow(id, id);
         return (

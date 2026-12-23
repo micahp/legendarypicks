@@ -49,6 +49,9 @@ const athletes = require("./athletes.json").map(
     follow: id === 29436 ? "nba:4066328" : "lp/" + id,
   }),
 );
+function followedAthletes(p) {
+  return p.follows.map((id) => athletes.find((a) => a.follow === id) || p.followedPlayers?.[id]).filter(Boolean);
+}
 function region(p, school) {
   const state = p.homeState;
   const [, team, nick] = colleges[school?.schoolId] || [];
@@ -125,4 +128,4 @@ function headlines(data, area) {
   );
 }
 const collegesByTeam = new Set(Object.values(colleges).map(([, team]) => team));
-module.exports = { region, scoreboard, headlines, athletes, teamState };
+module.exports = { region, scoreboard, headlines, athletes, followedAthletes, teamState };

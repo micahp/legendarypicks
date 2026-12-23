@@ -154,6 +154,27 @@ class EditorialTest(unittest.TestCase):
             feed = rank_editorial([article(1, first), article(2, second)], NOW)
             self.assertEqual(len(feed["featured"] + feed["latest"]), 2)
 
+    def test_expansion_approval_and_reaction_merge_without_merging_another_market(self):
+        rows = [
+            article(1, "Las Vegas fans celebrate NBA expansion as city prepares for new franchise", source="KSNV"),
+            article(2, "NBA owners unanimously approve Las Vegas expansion team", source="ESPN"),
+            article(3, "NBA owners approve Mexico City expansion team", source="Wire"),
+            article(4, "NBA considers new arena as Las Vegas nears expansion vote", source="Gazette"),
+        ]
+        result = rank_editorial(rows, NOW)
+        self.assertEqual({row["id"] for row in result["featured"] + result["latest"]}, {2, 3, 4})
+        self.assertEqual(next(row["source_count"] for row in result["featured"] if row["id"] == 2), 2)
+
+    def test_same_publisher_game_and_injury_headlines_merge(self):
+        rows = [
+            article(1, "Stars forward Jason Robertson exits win in first period with lower-body injury", layer="injury"),
+            article(2, "Stars beat Flames 5-2 but lose top scorer Jason Robertson to injury", layer="injury"),
+            article(3, "Stars say Jason Robertson could return from injury next week", layer="injury"),
+        ]
+        result = rank_editorial(rows, NOW)
+        self.assertEqual(len(result["featured"] + result["latest"]), 2)
+        self.assertIn(3, {row["id"] for row in result["featured"] + result["latest"]})
+
     def test_professional_and_college_context(self):
         from news_classifier import classify, classify_publisher
         for headline, league in [
