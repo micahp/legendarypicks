@@ -89,7 +89,8 @@ class TheShippedRegistryIsValid(unittest.TestCase):
         self.assertEqual(job["databases"], ["dev", "prod"])
         self.assertEqual(job["cadence_min"], 360)
         self.assertEqual(job["host_lock"], "espn")
-        self.assertEqual(job["steps"], [["ingest_nba_logs.py", "--recent-days", "14"]])
+        self.assertEqual(job["steps"], [["ingest_nba_logs.py", "--recent-days", "14"],
+                                        ["ingest_nba_season_from_logs.py", "--apply"]])
         self.assertTrue(any(
             target["table"] == "ingest_runs"
             and "nba_player_logs" in target["where"]
