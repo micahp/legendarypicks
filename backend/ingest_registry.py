@@ -164,6 +164,26 @@ JOBS: List[Dict[str, object]] = [
         }],
     },
     {
+        "id": "nba_weekly_live_stats",
+        "databases": ["dev", "prod"],
+        # NBA weekly lineup scoring. One ESPN summary per started, unsettled game per run (the same
+        # summary the game page reads, through the same cached fetcher); a completed summary already
+        # in game_summaries is reused with no request; no live game means no request. Then settles
+        # any finished contest. Shares ESPN's host lock with every ESPN job.
+        "cadence_min": 3,
+        "timeout_sec": 300,
+        "host_lock": "espn",
+        "steps": [["refresh_nba_weekly_stats.py", "--apply"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "ingest_runs",
+            "date_column": "finished_at",
+            "where": "provider = 'nba_weekly_live_stats' AND status = 'ok'",
+            "stale_hours": 1,
+            "label": "NBA weekly lineup live stats",
+        }],
+    },
+    {
         "id": "nba_player_logs",
         "databases": ["dev", "prod"],
         # Recent ESPN boxscores are re-read with a 14-day overlap so late stat

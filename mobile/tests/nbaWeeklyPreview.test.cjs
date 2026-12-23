@@ -88,10 +88,14 @@ test('actual onboarding shell reaches the feature from Play, not a production pl
   assert.match(details,/nbaPreviewEnabled && <Item title="NBA weekly lineup"/);
   assert.match(details,/open\(nbaPreviewRoute\(\)\)/);
   assert.doesNotMatch(mobile,/const tabs = .*NBA/);
-  assert.match(screen,/EXAMPLE DATA · OFFLINE PREVIEW/);
   assert.match(screen,/const eligible=!!picked\|\|!addPlayer\(draft,p.id,slot,pool\).error/);
-  // The lineup screens read the real pool; nothing is written to the server yet.
+  // The lineup screens read the real pool and submit a server entry keyed to this device.
   assert.match(screen,/getJson\(POOL_PATH,/);
-  assert.match(screen,/REAL NBA PLAYERS · CONTEST NOT LIVE YET/);
-  assert.doesNotMatch(screen,/requestJson|fetch\(/);
+  assert.match(screen,/REAL NBA PLAYERS · REAL SCORING/);
+  assert.match(screen,/requestJson\(ENTRY_PATH,\{method:'PUT',headers:\{'X-Device-Id':device\}/);
+  // Live, player and leaderboard screens read the server; the demo pool is no longer shown.
+  assert.match(screen,/livePath\(contest\)/);
+  assert.match(screen,/leaderboardPath\(contest\)/);
+  assert.match(screen,/playerPath\(screen.id,contest\)/);
+  assert.doesNotMatch(screen,/EXAMPLE|EXAMPLE DATA|Preview simulated week/);
 });

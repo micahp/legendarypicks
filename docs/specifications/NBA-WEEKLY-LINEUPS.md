@@ -25,7 +25,30 @@ The objective is a recurring NBA competition where a user's submitted lineup rec
 
 Player status comes from the NBA's official injury report (`backend/ingest_nba_injury_report.py`, registry job `nba_injury_report`, every 30 minutes). Each report is stored whole, with the league's own status words. A player's status is the row for his current team in the newest report that team submitted; a player that report does not list has no designation. The status names the game it applies to. Out players are listed last. Backfill: `ingest_nba_injury_report.py --apply --days-back 6` loads each previous day's 11:45 PM report, so teams with no game today still have a status.
 
-The mobile lineup screens read this route. Lineups are still saved on the device only. Entries, lock, live scoring and the leaderboard are not built; the mobile live and leaderboard screens remain a labeled simulation on demo players.
+The mobile lineup screens read this route. Since 2026-12-23 a submitted lineup is a server entry (below), and the live, player and leaderboard screens read the server; the demo simulation is no longer shown.
+
+## Entries, live stats, scoring and leaderboard (implemented 2026-12-23)
+
+Branch `feat/nba-weekly-lineup-entries`. No sign-in: an entry belongs to the app's device id (`X-Device-Id`, stored as `owner_key = device:<id>`, never returned). `nba_weekly_entries.account_id` is empty until shared auth calls `attach_account(owner_key, account_id)`; a guest id is never treated as an account.
+
+| Route | What it does |
+|---|---|
+| `GET /api/nba/weekly-lineups/contests/current` | The week taking lineups (same week as the pool) and the week being played (this week once locked, else last week, so Monday still shows Sunday's final), each with this device's entry. |
+| `PUT /api/nba/weekly-lineups/entry` | Body `{picks:{G1..C: player id}, display_name?}`. Create or replace this device's lineup. Validated by `Contest.validate_submission` against the live pool, inside `BEGIN IMMEDIATE` with the server clock. 422 on a rule, 423 after lock, 400 without a device id. |
+| `GET /api/nba/weekly-lineups/entry` | This device's entry for the open week (or `?contest=`). |
+| `GET /api/nba/weekly-lineups/entry/live` | This device's lineup scored now: per slot and game, state, stat line, points, totals, coverage, rank, a cumulative day timeline. |
+| `GET /api/nba/weekly-lineups/players/{id}` | One contest player's games this week with stats and points. |
+| `GET /api/nba/weekly-lineups/leaderboard` | Names and totals only (nobody's picks), paginated, with the caller's own row; ranks withheld before lock or while any entered player's evidence is missing. |
+
+Tables (created on first use, `CREATE TABLE IF NOT EXISTS`): `nba_weekly_contests`, `nba_weekly_contest_players` (team, slot eligibility and game ids frozen per picked player, refreshed by saves before lock, never after), `nba_weekly_entries` (one per owner per contest), `nba_weekly_entry_history`, `nba_weekly_results` and `nba_weekly_result_history` (final standings with revisions), plus the stats tables below.
+
+**Live stats** (`backend/nba_weekly_stats.py`, job `nba_weekly_live_stats` in `ingest_registry.py`, every 3 minutes, ESPN host lock, script `refresh_nba_weekly_stats.py --apply`). Per run, each game of this week and last week that has tipped (and that ESPN's stored scoreboard does not still call `pre`) is read once with `espn_client.summary`, the cached fetcher the game page uses. A completed summary already in `game_summaries` is reused with no request. A final game is re-read at most hourly for 6 hours for corrections, then never. Requests do not depend on how many lineups exist; with no game in progress the job issues none. Rows are keyed by `nba_schedule.game_id` and canonical player id (`players.espn_id`, then `player_source_ids(source='espn')`, then a unique exact name on the same team's published roster, recorded as `player_source_ids`). Unresolved athletes are stored and counted, and an unresolved lineup player is missing, never zero. A change to a line that was already final writes a receipt to `nba_weekly_stat_corrections`; `finalize` then stores a new standings revision with reason `stat_correction`.
+
+**Inactive players (a rule to review).** ESPN's box lists the players who dressed (DNP rows for those who sat) and leaves inactive and injured players out. On a final box whose listed player points add up to both final scores, a roster or contest player on that team who is not listed is stored as an explicit DNP with reason `inactive_not_listed` and scores 0. If the box does not add up, the player stays missing and ranks are withheld. During a live game, a roster player missing from a published team box has earned nothing so far; the final read decides. A live box row for a player who has not entered yet is zero so far.
+
+**Replay acceptance (2026-12-23).** `backend/tools/replay_nba_weekly_week.py` drives these functions on a pinned clock through Mar 20 to 26, 2023 (51 games), from the real ESPN `/summary` payloads archived in sportsdataverse/hoopR-data, with five scripted entries plus one created in the app's web build. Every scored player-game matched an independent recompute from the raw box; every one of 1,084 played lines in the week matched the box and play-by-play points; all 102 team boxes added up to the final score and team totals. The archive has no in-progress boxes, so the replay shows live state between games, not during one. The local API used `LP_NBA_WEEKLY_NOW` to pin its clock and `LP_SKIP_MIGRATION_CHECK=1` on the throwaway database; neither is for prod.
+
+Tests: `cd backend && python3 -m pytest -q test_nba_weekly_entries.py` (a real trimmed ESPN summary in `fixtures/espn_nba_summary_401469228.json`); mobile `node --test tests/nbaWeeklyContest.test.cjs`.
 
 ## Integration boundaries (not implemented)
 

@@ -67,7 +67,9 @@ test('a broken pool response is refused, not shown as empty',()=>{
   for(const change of cases){const x=payload();change(x);assert.throws(()=>pool.normalizePool(x),/refused/);}
 });
 test('labels say the roster date and the lock time in ET',()=>{
-  assert.equal(pool.rosterLabel({captured_at:'2026-12-22T21:22:17.120270Z'}),'Rosters from nba.com, 2026-12-22');
+  assert.equal(pool.rosterLabel({source:'nba.com:team-roster',captured_at:'2026-12-22T21:22:17.120270Z'}),'Rosters from nba.com, 2026-12-22');
+  assert.equal(pool.rosterLabel({source:'replay:espn-box-athletes',captured_at:'2023-03-19T16:00:00Z'}),'Rosters from a replay of past ESPN box scores, 2023-03-19');
+  assert.equal(pool.rosterLabel({captured_at:'2026-12-22T21:22:17.120270Z'}),'Rosters from an unknown source, 2026-12-22');
   assert.equal(pool.rosterLabel(null),'Roster date unknown');
   assert.match(pool.lockLabel('2026-12-29T00:30:00Z'),/Monday, Dec 28.*7:30.*PM ET/);
   assert.equal(pool.lockLabel(null),'not published');

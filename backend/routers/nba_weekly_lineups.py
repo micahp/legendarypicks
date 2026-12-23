@@ -230,10 +230,150 @@ def pick_week(connection, day: date | None, now: datetime) -> tuple[datetime, da
 
 @router.get("/api/nba/weekly-lineups/pool")
 def nba_weekly_pool(day: date | None = Query(None, description="Any date in the wanted week (ET)")):
-    now = datetime.now(timezone.utc)
+    now = _now()
     with closing(_db()) as connection:
         starts_at, ends_at = pick_week(connection, day, now)
         pool = build_pool(connection, starts_at, ends_at, now)
     if not pool["games"]:
         raise HTTPException(status_code=404, detail=f"No NBA games published for {pool['week']['label']}")
     return pool
+
+
+# --- entries, live scoring and the leaderboard (no sign-in: the app's device id owns an entry) ----
+
+import os  # noqa: E402
+
+from fastapi import Body, Header  # noqa: E402
+
+import nba_weekly_entries as entries  # noqa: E402
+
+
+def _now() -> datetime:
+    """Server clock. LP_NBA_WEEKLY_NOW pins it for a local replay of a past week; never set it in prod."""
+    pinned = os.environ.get("LP_NBA_WEEKLY_NOW")
+    if pinned:
+        return _parse_utc(pinned)
+    return datetime.now(timezone.utc)
+
+
+def _refuse(exc: entries.EntryError):
+    raise HTTPException(status_code=exc.status, detail=str(exc))
+
+
+def _current_contest_id(connection, now: datetime) -> str | None:
+    """The contest being played: this calendar week's once it has locked; until then, last week's
+    (so Monday still shows Sunday's final standings)."""
+    today = now.astimezone(ZoneInfo(ZONE)).date()
+    for day in (today, today - timedelta(days=7)):
+        row = entries.stored_contest(connection, entries.contest_id_for(weekly_window(day)[0]))
+        if row is not None and now >= _parse_utc(row["locks_at"]):
+            return row["id"]
+    return None
+
+
+def _pick_contest(connection, contest: str | None, day: date | None, now: datetime) -> str:
+    if contest:
+        return contest
+    if day is not None:
+        return entries.contest_id_for(weekly_window(day)[0])
+    current = _current_contest_id(connection, now)
+    if current:
+        return current
+    return entries.contest_id_for(pick_week(connection, None, now)[0])
+
+
+@router.get("/api/nba/weekly-lineups/contests/current")
+def nba_weekly_current(x_device_id: str | None = Header(None)):
+    """Which week takes new lineups and which week is being played, with the caller's entry in each."""
+    now = _now()
+    with closing(_db()) as connection:
+        entries.ensure_schema(connection)
+        starts_at, ends_at = pick_week(connection, None, now)
+        open_id = entries.contest_id_for(starts_at)
+        live_id = _current_contest_id(connection, now)
+        owner = None
+        try:
+            owner = entries.owner_key(x_device_id) if x_device_id else None
+        except entries.EntryError:
+            owner = None
+
+        def mine(cid):
+            return entries.get_entry(connection, cid, owner, now) if owner and cid else None
+
+        return {"as_of": now.isoformat().replace("+00:00", "Z"),
+                "open": {"contest_id": open_id, "starts_at": starts_at.isoformat().replace("+00:00", "Z"),
+                         "label": _label(starts_at), "entry": mine(open_id)},
+                "live": ({"contest_id": live_id, "label": _label(_parse_utc(
+                    entries.stored_contest(connection, live_id)["starts_at"])), "entry": mine(live_id),
+                          "final": entries.is_finalized(connection, live_id)}
+                         if live_id else None)}
+
+
+@router.get("/api/nba/weekly-lineups/entry")
+def nba_weekly_entry(day: date | None = Query(None), contest: str | None = Query(None),
+                     x_device_id: str | None = Header(None)):
+    now = _now()
+    try:
+        owner = entries.owner_key(x_device_id)
+        with closing(_db()) as connection:
+            cid = contest or entries.contest_id_for(pick_week(connection, day, now)[0])
+            entry = entries.get_entry(connection, cid, owner, now)
+    except entries.EntryError as exc:
+        _refuse(exc)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="No lineup saved for this week")
+    return entry
+
+
+@router.put("/api/nba/weekly-lineups/entry")
+def nba_weekly_save_entry(payload: dict = Body(...), day: date | None = Query(None),
+                          x_device_id: str | None = Header(None)):
+    """Create or replace this device's lineup for the week. Validated by the core rules; 423 after lock."""
+    now = _now()
+    try:
+        owner = entries.owner_key(x_device_id)
+        with closing(_db()) as connection:
+            starts_at, ends_at = pick_week(connection, day, now)
+            pool = build_pool(connection, starts_at, ends_at, now)
+            return entries.save_entry(connection, pool, owner, payload.get("picks"), now=now,
+                                      display_name=payload.get("display_name"))
+    except entries.EntryError as exc:
+        _refuse(exc)
+
+
+@router.get("/api/nba/weekly-lineups/entry/live")
+def nba_weekly_live_entry(day: date | None = Query(None), contest: str | None = Query(None),
+                          x_device_id: str | None = Header(None)):
+    """This device's lineup scored from stored game stats: totals, per-game lines, coverage and rank."""
+    now = _now()
+    try:
+        owner = entries.owner_key(x_device_id)
+        with closing(_db()) as connection:
+            return entries.live_entry(connection, _pick_contest(connection, contest, day, now), owner, now)
+    except entries.EntryError as exc:
+        _refuse(exc)
+
+
+@router.get("/api/nba/weekly-lineups/leaderboard")
+def nba_weekly_leaderboard(day: date | None = Query(None), contest: str | None = Query(None),
+                           limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                           x_device_id: str | None = Header(None)):
+    now = _now()
+    try:
+        owner = entries.owner_key(x_device_id) if x_device_id else None
+        with closing(_db()) as connection:
+            return entries.leaderboard_view(connection, _pick_contest(connection, contest, day, now), now,
+                                            owner=owner, limit=limit, offset=offset)
+    except entries.EntryError as exc:
+        _refuse(exc)
+
+
+@router.get("/api/nba/weekly-lineups/players/{player_id}")
+def nba_weekly_player(player_id: int, day: date | None = Query(None), contest: str | None = Query(None)):
+    now = _now()
+    try:
+        with closing(_db()) as connection:
+            return entries.player_breakdown(connection, _pick_contest(connection, contest, day, now),
+                                            player_id, now)
+    except entries.EntryError as exc:
+        _refuse(exc)

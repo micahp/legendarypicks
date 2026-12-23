@@ -263,7 +263,7 @@ export function Play({ p, jump, open, navigate, nbaPreviewEnabled = false }) {
       <T bold size={34}>
         Play
       </T>
-      {nbaPreviewEnabled && <Item title="NBA weekly lineup" subtitle="Offline example · Create, review and simulate live scoring" onPress={()=>open(nbaPreviewRoute())} />}
+      {nbaPreviewEnabled && <Item title="NBA weekly lineup" subtitle="Real players · Submit a lineup, live scoring and leaderboard" onPress={()=>open(nbaPreviewRoute())} />}
       <View>
         {[
           ["UFC picks", "Pick winners on the next card", "/leagues/ufc?tab=predict"],

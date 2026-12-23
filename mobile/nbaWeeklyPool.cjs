@@ -79,7 +79,9 @@ function rosterLabel(roster){
   if(!roster?.captured_at)return 'Roster date unknown';
   const d=new Date(roster.captured_at);
   if(Number.isNaN(d.getTime()))return 'Roster date unknown';
-  return `Rosters from nba.com, ${d.toISOString().slice(0,10)}`;
+  const source=String(roster.source||'');
+  const from=source.startsWith('nba.com')?'nba.com':source.startsWith('replay:')?'a replay of past ESPN box scores':source||'an unknown source';
+  return `Rosters from ${from}, ${d.toISOString().slice(0,10)}`;
 }
 
 module.exports={POOL_PATH,CONTRACT,LINEUP_KEY,normalizePool,lockLabel,rosterLabel,sortOutLast,isOut,injuryTag,injuryDetail};
