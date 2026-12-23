@@ -22,6 +22,21 @@ def article(id, headline, **kw):
     return row
 
 class EditorialTest(unittest.TestCase):
+    def test_outlets_show_their_own_names_not_storage_keys(self):
+        from news_editorial import _publisher
+        cases = {"espn-nba": "ESPN", "sbnation": "SB Nation", "awfulannouncing": "Awful Announcing",
+                 "cbs sports": "CBS Sports", "the athletic": "The Athletic", "the-athletic": "The Athletic",
+                 "yahoo sports": "Yahoo Sports", "si.com": "Sports Illustrated", "Hoops Rumors": "Hoops Rumors",
+                 "pro hockey rumors": "Pro Hockey Rumors", "house of the house": "House of the House"}
+        for key, name in cases.items():
+            self.assertEqual(_publisher({"source": key}), name, key)
+        major = article(1, "Center signs extension with contender", source="cbs sports")
+        twin = article(2, "Center signs extension with contender", source="cbssports")
+        feed = rank_editorial([major, twin], NOW)
+        story = (feed["featured"] + feed["latest"])[0]
+        self.assertEqual(story["source"], "CBS Sports")
+        self.assertEqual(story["source_count"], 1)
+
     def test_unseeded_business_story_can_lead_without_transaction_classification(self):
         major = article(1, "Star athlete cuts ties with sportswear company", image_url="https://example.org/image.jpg")
         other = article(2, "Guard makes a shot in Tuesday practice")
