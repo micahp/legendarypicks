@@ -175,7 +175,9 @@ JOBS: List[Dict[str, object]] = [
         "cadence_min": 360,
         "timeout_sec": 1800,
         "host_lock": "espn",
-        "steps": [["ingest_nba_logs.py", "--recent-days", "14"]],
+        "steps": [["ingest_nba_logs.py", "--recent-days", "14"],
+                  # The leaderboard reads season rows, so they follow the logs.
+                  ["ingest_nba_season_from_logs.py", "--apply"]],
         "needs_api_base": False,
         "freshness": [{
             # During the offseason there may be no new NBA boxscore rows. The
@@ -309,7 +311,9 @@ JOBS: List[Dict[str, object]] = [
         "host_lock": "cfbd",
         # No --season: it now defaults to the season of the newest NCAAF game already in
         # the schedule. Hardcoding a year here is the failure this registry exists to stop.
-        "steps": [["ingest_cfbd_logs.py"]],
+        "steps": [["ingest_cfbd_logs.py"],
+                  # The leaderboard reads season rows, so they follow the logs.
+                  ["ingest_ncaaf_season_stats.py", "--apply"]],
         "needs_api_base": False,
         "freshness": [{
             "table": "player_game_logs",
@@ -357,6 +361,24 @@ JOBS: List[Dict[str, object]] = [
             "date_column": "ingested_at",
             "stale_hours": 48,
             "label": "nfl depth charts",
+        }],
+    },
+    {
+        "id": "nhl_standings",
+        # 2026-12-22: the table was published only inside nhl_current's season-wide
+        # transaction, so one box score it refused froze the standings on 10-13 for ten
+        # weeks. The league publishes the whole table in one document; it needs no box score.
+        "cadence_min": 60,
+        "timeout_sec": 300,
+        "host_lock": "nhle",
+        "steps": [["ingest_nhl_logs.py", "--season", "current", "--standings-only", "--apply"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "league_standings_snapshots",
+            "date_column": "captured_at",
+            "where": "league = 'nhl'",
+            "stale_hours": 12,
+            "label": "nhl standings",
         }],
     },
     {

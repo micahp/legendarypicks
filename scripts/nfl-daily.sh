@@ -62,6 +62,8 @@ for env_name in DEV PROD; do
   if [ "$month" -le 2 ]; then season=$(( year - 1 )); else season=$year; fi
   if [ "$month" -ge 9 ] || [ "$month" -le 2 ]; then
     run_step 300 ingest_nfl_weekly_stats.py --year "$season" --all-positions
+    # Season totals for the leaderboard. Never scheduled before 2026-12-23, so it served 2025.
+    run_step 300 ingest_nfl_season_stats.py --year "$season" --apply
     # Per-game shares (player_game_shares). DEV only: the PROD write needs its own authorization.
     if [ "$env_name" = DEV ]; then
       run_step 300 build_player_game_shares.py --season "$season"
