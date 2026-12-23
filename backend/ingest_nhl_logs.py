@@ -13,6 +13,7 @@ import datetime as dt
 import json
 import os
 import sqlite3
+import zlib
 import sys
 from typing import Any
 
@@ -78,6 +79,9 @@ _FETCH = paced_http.Fetcher(
 # from disk. A recent game is always asked for again: the league corrects box scores in
 # the days after they are played.
 SETTLED_GAME_DAYS = 3
+# One or two dressed skaters may never play a shift. More on one team is a box score
+# published before its ice times were.
+MAX_NEVER_PLAYED = 2
 _SETTLED_FETCH = paced_http.Fetcher(
     min_interval=float(os.environ.get("LP_NHL_MIN_INTERVAL", "0.5")),
     retry_waits=(5.0, 20.0, 60.0),
@@ -96,7 +100,12 @@ class NHLLogIngestError(RuntimeError):
 
 def _get(url: str, *, settled: bool = False) -> dict:
     try:
-        document = _SETTLED_FETCH.json(url) if settled else _FETCH.fetch(url)
+        # Stored copies expire over ten days, not together: a whole season asked for
+        # again in one run does not fit in the job's time limit.
+        document = (
+            _SETTLED_FETCH.json(url, ttl=(20 + zlib.crc32(url.encode()) % 10) * 86400)
+            if settled else _FETCH.fetch(url)
+        )
     except Exception as exc:
         raise NHLLogIngestError(f"{url} failed: {exc}") from exc
     if not isinstance(document, dict):
@@ -357,13 +366,17 @@ def _player_rows(game: dict, boxscore: dict) -> list[dict]:
     rows, seen = [], set()
     for side, opposite in (("away", "home"), ("home", "away")):
         groups = by_game.get(f"{side}Team") or {}
+        never_played = 0
         for group in ("forwards", "defense", "goalies"):
             players = groups.get(group) or []
             if group != "goalies" and not players:
                 raise NHLLogIngestError(f"{game_id}/{game[side]}: empty {group} group")
             for player in players:
                 if not _played(player.get("toi")):
-                    if group == "goalies" or _never_took_the_ice(player):
+                    if group == "goalies":
+                        continue
+                    if _never_took_the_ice(player) and never_played < MAX_NEVER_PLAYED:
+                        never_played += 1
                         continue
                     raise NHLLogIngestError(
                         f"{game_id}: skater {player.get('playerId')} has no time on ice"
@@ -438,6 +451,17 @@ def resolve_unowned_participants(db_path: str, player_rows: list[dict],
     return plan
 
 
+def _forget_game(game_id: str) -> None:
+    """Drop the stored documents of one game, so the next read asks the league."""
+    for template in (BOXSCORE_URL, RIGHT_RAIL_URL, LANDING_URL):
+        url = template.format(game_id=game_id)
+        _SETTLED_FETCH._memory.pop(url, None)
+        try:
+            os.remove(_SETTLED_FETCH._path(url))
+        except FileNotFoundError:
+            pass
+
+
 def _game_rows(game: dict, *, settled: bool) -> tuple[list, list, list]:
     game_id = game["game_id"]
     boxscore = _get(BOXSCORE_URL.format(game_id=game_id), settled=settled)
@@ -461,12 +485,13 @@ def build_publication(db_path: str, *, source_season: int) -> dict:
         settled = game["game_date"] < settled_before
         try:
             results, stats, players = _game_rows(game, settled=settled)
-        except NHLLogIngestError:
+        except (NHLLogIngestError, AttributeError, KeyError, TypeError, ValueError):
             if not settled:
                 raise
-            # The stored copy may be older than the league's correction. Ask once more
-            # before refusing, or a bad copy would block the season until it expired.
-            results, stats, players = _game_rows(game, settled=False)
+            # The stored copy may be broken, or older than the league's correction. Ask
+            # once more before refusing, or it would block the season until it expired.
+            _forget_game(game_id)
+            results, stats, players = _game_rows(game, settled=True)
         result_rows.extend(results)
         stat_rows.extend(stats)
         player_rows.extend(players)

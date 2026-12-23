@@ -441,22 +441,36 @@ def test_a_broken_ice_time_still_stops_the_run(changes):
         ingest._player_rows(GAME, box_with(did_not_play(**changes)))
 
 
-def test_a_stale_stored_game_is_asked_for_again_before_the_run_refuses(tmp_path):
+def test_a_whole_line_of_zero_ice_times_is_a_broken_box_score():
+    box = box_with(did_not_play())
+    box["playerByGameStats"]["awayTeam"]["forwards"] += [
+        did_not_play(playerId=key) for key in (11, 12)]
+    with pytest.raises(ingest.NHLLogIngestError, match="12 has no time on ice"):
+        ingest._player_rows(GAME, box)
+
+
+@pytest.mark.parametrize("failure", [
+    ingest.NHLLogIngestError("stored copy is broken"), AttributeError("null player")])
+def test_a_broken_stored_game_is_replaced_by_the_leagues_copy(tmp_path, failure):
     path = tmp_path / "candidate.db"
     database(path)
-    asked = []
+    url = ingest.BOXSCORE_URL.format(game_id=GAME["game_id"])
+    fetcher = ingest.paced_http.Fetcher(
+        cache_dir=str(tmp_path / "games"), cache_ttl=30 * 86400, host_budget=0)
+    fetcher._write_disk(url, {"copy": "stored"})
+    fetcher.fetch = lambda url, retry=True: {"copy": "league"}
 
     def game_rows(game, *, settled):
-        asked.append(settled)
-        if settled:
-            raise ingest.NHLLogIngestError("stored copy is broken")
+        if ingest._get(url, settled=settled)["copy"] == "stored":
+            raise failure
         return [1, 2], [1, 2], []
 
-    with mock.patch.object(ingest, "fetch_schedule",
-                           return_value={"completed": {GAME["game_id"]: GAME}}), \
+    with mock.patch.object(ingest, "_SETTLED_FETCH", fetcher), \
+            mock.patch.object(ingest, "fetch_schedule",
+                              return_value={"completed": {GAME["game_id"]: GAME}}), \
             mock.patch.object(ingest, "_game_rows", game_rows):
         ingest.build_publication(str(path), source_season=20262027)
-    assert asked == [True, False]
+    assert fetcher._read_disk(url) == {"copy": "league"}
 
 
 def test_a_recent_game_is_never_read_from_disk(tmp_path):
