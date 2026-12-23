@@ -201,11 +201,11 @@ def _get_nba_stats(player_name: str, player_id: int, now: float):
                 "stl": round(float(row["stl"]), 1),
                 "blk": round(float(row["blk"]), 1),
                 "fg_pct": round(float(row["fgm"]) / float(row["fga"]) * 100, 1) if row["fga"] else 0,
-                "fg3_pct": round(float(row["fg3m"]) / float(row["fg3a"]) * 100, 1) if row["fg3a"] else 0,
+                "fg3_pct": round(float(row["fg3m"]) / float(row["fg3a"]) * 100, 1) if row["fg3a"] else None,
                 "ft_pct": round(float(row["ftm"]) / float(row["fta"]) * 100, 1) if row["fta"] else 0,
                 "min_pg": round(float(row["minutes"]), 1) if row["minutes"] else 0,
                 "turnovers": round(float(row["tov"]), 1),
-                "ts_pct": round(float(row["ts_pct"]), 1),
+                "ts_pct": round(float(row["ts_pct"]), 1) if row["ts_pct"] is not None else None,
             }
         }
         con.close()
