@@ -8,6 +8,7 @@ Use specifications to determine intended behavior and acceptance tests. Current 
 |---|---|
 | Participatory sports experience (proposed) | [Product loop and retention experiment](PARTICIPATORY-SPORTS-EXPERIENCE.md) |
 | Consumer mobile experience | [Onboarding, personal discovery and Houston pilot](MOBILE-ONBOARDING.md) |
+| Mobile releases | [Release scope, source pins and verification evidence](../../mobile/RELEASES.md) |
 | Game highlights (proposed) | [Official-source discovery and play matching](GAME-HIGHLIGHTS.md) |
 | NBA weekly fantasy lineups | [Rules and persistence integration contract](NBA-WEEKLY-LINEUPS.md) |
 | Bracket Challenge | [CFP competition and scouting contract](BRACKET-CHALLENGE.md) |
