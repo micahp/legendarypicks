@@ -72,8 +72,8 @@ export default function NativeProps() {
     if (next) setDate(next);
   };
 
-  return (
-    <View style={styles.screen}>
+  const controls = (
+    <>
       {/* Page title, as on the web page's heading row. */}
       <Text style={styles.pageTitle}>Props</Text>
       {/* Page tabs first; the sport and competition filters apply to whichever tab is open. */}
@@ -117,10 +117,15 @@ export default function NativeProps() {
             style={[styles.arrow, atLast && styles.disabled]}><Text style={styles.arrowText}>›</Text></Pressable>
         </View>
       )}
+    </>
+  );
 
+  return (
+    <View style={styles.screen}>
+      {tab !== 'props' && controls}
       <View style={styles.body}>
         {tab === 'slate' && <NativePropsSlate league={league} date={date} onPlayer={player => { setSharedPlayer(player); setTab('performance'); }} />}
-        {tab === 'props' && <NativePropsBoard league={league} date={date} />}
+        {tab === 'props' && <NativePropsBoard controls={controls} league={league} date={date} />}
         {(tab === 'performance' || tab === 'matchups' || tab === 'model') && (
           <NativePropsPlayer view={tab} query={sharedQuery} setQuery={setSharedQuery} player={sharedPlayer} setPlayer={setSharedPlayer} />
         )}
