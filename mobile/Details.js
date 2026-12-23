@@ -35,7 +35,7 @@ export function Explore({ p, open, follow }) {
   return (
     <>
       <T size={34} bold>
-        Explore
+        Search
       </T>
       <Search
         placeholder="Search people or teams"
