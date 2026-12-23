@@ -1,35 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, Share, Text, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { requestJson } from './apiClient.cjs';
-import { themedSheet, useTint } from './themed';
-
-const SESSION = 'lp_competition_session';
-const BASE = '/compete';
-
-function Action({ children, onPress, disabled }) {
-  const s = useStyles();
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-    style={[s.action, disabled && { opacity: 0.45 }]}><Text style={s.actionText}>{children}</Text></Pressable>;
-}
-function Field(props) {
-  const s = useStyles();
-  const tint = useTint();
-  return <TextInput placeholderTextColor={tint('#92929c')} style={s.field} {...props} />;
-}
+import { PUSH_KEY } from './authSession.cjs';
+import { useAuth, SignInForm, AuthAction as Action, AuthField as Field, authStyles } from './AuthContext';
 
 export default function CompetitionPanel({ tournamentId, teams, picks, setPicks, complete, locked }) {
   const s = useStyles();
-  const [token, setToken] = useState(null);
-  const [ready, setReady] = useState(false);
-  const [me, setMe] = useState(null);
-  const [kind, setKind] = useState('email');
-  const [value, setValue] = useState('');
-  const [code, setCode] = useState('');
-  const [challenge, setChallenge] = useState('');
+  const auth = useAuth();
+  const { status, me } = auth;
+  const signedIn = status === 'signedIn';
+  const api = auth.call;
   const [name, setName] = useState('');
   const [groups, setGroups] = useState([]);
   const [group, setGroup] = useState('');
@@ -38,48 +21,48 @@ export default function CompetitionPanel({ tournamentId, teams, picks, setPicks,
   const [board, setBoard] = useState(null);
   const [expanded, setExpanded] = useState(null);
   const [saved, setSaved] = useState(null);
+  const [bracketReady, setBracketReady] = useState(false);
+  const [bracketTry, setBracketTry] = useState(0);
+  const [bracketFailed, setBracketFailed] = useState(false);
   const [pushToken, setPushToken] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const wasSignedIn = useRef(false);
 
-  const api = (path, method = 'GET', body, session = token) =>
-    requestJson(BASE + path, { method, body, headers: session ? { Authorization: 'Bearer ' + session } : {} });
+  useEffect(() => { setName(me?.name || ''); }, [me?.name]);
 
+  // The account comes from the shared session. A bracket failure shows its own
+  // error and retry, and never hides the account.
   useEffect(() => {
+    if (!signedIn) {
+      setGroups([]); setBoard(null); setSaved(null); setBracketReady(false); setPushToken(null);
+      if (wasSignedIn.current) setPicks({});
+      wasSignedIn.current = false;
+      return;
+    }
+    wasSignedIn.current = true;
     let live = true;
-    SecureStore.getItemAsync(SESSION).then(t => { if (live) setToken(t); })
-      .catch(() => { if (live) setNotice('Secure session storage is unavailable.'); })
-      .finally(() => { if (live) setReady(true); });
-    return () => { live = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!token) { setMe(null); setGroups([]); setBoard(null); setSaved(null); return; }
-    let live = true;
+    setBracketReady(false); setBracketFailed(false);
     (async () => {
       try {
-        const account = await api('/me', 'GET', undefined, token);
-        const bracket = await api('/bracket', 'GET', undefined, token);
-        if (!live) return;
-        const localPush = await SecureStore.getItemAsync('lp_push_token').catch(() => null);
+        const bracket = await api('/bracket');
+        const localPush = await SecureStore.getItemAsync(PUSH_KEY).catch(() => null);
         if (!live) return;
         setPushToken(localPush);
-        setMe(account); setName(account.name); setGroups(bracket.groups); setGroup('');
+        setGroups(bracket.groups); setGroup('');
         setSaved(bracket.picks);
         if (bracket.picks) setPicks(bracket.picks);
+        setBracketReady(true);
       } catch (e) {
-        if (!live) return;
-        if (e.status === 401) {
-          await SecureStore.deleteItemAsync(SESSION).catch(() => {});
-          setToken(null); setNotice('Session expired. Sign in again.');
-        } else setNotice(e.message);
+        if (live && e.status !== 401) setBracketFailed(true);
+        if (live && e.status !== 401) setNotice('Could not load your bracket. ' + (e.message || ''));
       }
     })();
     return () => { live = false; };
-  }, [token, tournamentId]);
+  }, [signedIn, me?.id, tournamentId, bracketTry]);
 
   useEffect(() => {
-    if (!token || !me) return;
+    if (!signedIn || !bracketReady) return;
     let live = true;
     const load = () => api('/leaderboard' + (group ? '?group=' + encodeURIComponent(group) : ''))
       .then(b => { if (live) setBoard(b); })
@@ -87,7 +70,7 @@ export default function CompetitionPanel({ tournamentId, teams, picks, setPicks,
     setBoard(null); load();
     const timer = setInterval(load, 30000);
     return () => { live = false; clearInterval(timer); };
-  }, [token, me, group, saved, tournamentId]);
+  }, [signedIn, bracketReady, group, saved, tournamentId]);
 
   const run = async fn => {
     if (busy) return;
@@ -95,28 +78,11 @@ export default function CompetitionPanel({ tournamentId, teams, picks, setPicks,
     try { await fn(); } catch (e) { setNotice(e.message || 'Request failed.'); }
     finally { setBusy(false); }
   };
-  const start = () => run(async () => {
-    const r = await api('/auth/start', 'POST', { kind, value: value.trim() }, null);
-    setChallenge(r.challenge); setCode(''); setNotice('Code sent.');
-  });
-  const verify = () => run(async () => {
-    const r = await api('/auth/verify', 'POST', { kind, value: value.trim(), challenge, code }, null);
-    await SecureStore.setItemAsync(SESSION, r.token);
-    setToken(r.token); setChallenge(''); setCode(''); setValue('');
-  });
-  const signOut = (remove = false) => run(async () => {
-    if (pushToken && !remove) await api('/push', 'DELETE', { token: pushToken });
-    await api(remove ? '/me' : '/auth/logout', remove ? 'DELETE' : 'POST');
-    await SecureStore.deleteItemAsync(SESSION);
-    await SecureStore.deleteItemAsync('lp_push_token').catch(() => {});
-    setPushToken(null); setToken(null); setMe(null); setSaved(null); setGroups([]); setGroup(''); setBoard(null);
-    setPicks({});
-    setNotice(remove ? 'Account deleted.' : 'Signed out.');
-  });
+  const signOut = (remove = false) => run(() => auth.signOut({ remove }));
   const toggleNotifications = () => run(async () => {
     if (pushToken) {
       await api('/push', 'DELETE', { token: pushToken });
-      await SecureStore.deleteItemAsync('lp_push_token');
+      await SecureStore.deleteItemAsync(PUSH_KEY);
       setPushToken(null);
       return;
     }
@@ -129,12 +95,11 @@ export default function CompetitionPanel({ tournamentId, teams, picks, setPicks,
     if (permission.status !== 'granted') throw new Error('Notification permission was not granted.');
     const result = await Notifications.getExpoPushTokenAsync({ projectId });
     await api('/push', 'PUT', { token: result.data });
-    await SecureStore.setItemAsync('lp_push_token', result.data);
+    await SecureStore.setItemAsync(PUSH_KEY, result.data);
     setPushToken(result.data);
   });
   const saveName = () => run(async () => {
-    const r = await api('/me', 'PATCH', { name: name.trim() });
-    setMe(old => ({ ...old, name: r.name })); setNotice('Display name saved.');
+    await auth.rename(name); setNotice('Display name saved.');
   });
   const submit = () => run(async () => {
     await api('/bracket', 'PUT', { picks });
@@ -161,25 +126,12 @@ export default function CompetitionPanel({ tournamentId, teams, picks, setPicks,
   return <View style={s.card}>
     <Text style={s.title}>Compete</Text>
     {!!notice && <Text style={s.note} accessibilityLiveRegion="polite">{notice}</Text>}
-    {!ready ? <Text style={s.note}>Loading account…</Text> : !token ? <>
-      <Text style={s.note}>Sign in to save your bracket and join private groups.</Text>
-      <View style={s.row}>
-        {['email', 'phone'].map(k => <Action key={k} disabled={busy || !!challenge || kind === k}
-          onPress={() => { setKind(k); setValue(''); }}>{k === 'email' ? 'Email' : 'Phone'}</Action>)}
-      </View>
-      <Field value={value} onChangeText={setValue} autoCapitalize="none" editable={!challenge}
-        keyboardType={kind === 'email' ? 'email-address' : 'phone-pad'}
-        placeholder={kind === 'email' ? 'Email address' : '+1 phone number'} />
-      {challenge ? <>
-        <Field value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 6))}
-          keyboardType="number-pad" textContentType="oneTimeCode" placeholder="6-digit code" />
-        <Action disabled={busy || code.length !== 6} onPress={verify}>Verify code</Action>
-        <Action disabled={busy} onPress={() => { setChallenge(''); setCode(''); }}>Request another code</Action>
-      </> : <Action disabled={busy || !value.trim()} onPress={start}>Send code</Action>}
-    </> : !me ? <Action disabled={busy} onPress={() => signOut()}>Sign out</Action> : <>
+    {!signedIn ? <SignInForm prompt="Sign in to save your bracket and join private groups." /> : <>
+      <Text style={s.note}>Signed in as {me.name}</Text>
+      {bracketFailed && <Action disabled={busy} onPress={() => { setNotice(''); setBracketTry(n => n + 1); }}>Reload bracket</Action>}
       <Field value={name} onChangeText={setName} maxLength={40} placeholder="Display name" />
       <Action disabled={busy || !name.trim() || name.trim() === me.name} onPress={saveName}>Save name</Action>
-      {!locked && <Action disabled={busy || !complete || me.name === 'Player'} onPress={submit}>
+      {!locked && <Action disabled={busy || !bracketReady || !complete || me.name === 'Player'} onPress={submit}>
         {saved ? 'Update bracket' : 'Submit bracket'}</Action>}
       {saved && <Text style={s.note}>Your account has a submitted bracket.</Text>}
       <Text style={s.title}>Private groups</Text>
@@ -213,12 +165,4 @@ export default function CompetitionPanel({ tournamentId, teams, picks, setPicks,
   </View>;
 }
 
-const useStyles = themedSheet({
-  card: { backgroundColor: '#18181b', borderRadius: 14, padding: 16, gap: 10 },
-  title: { color: '#fafafa', fontWeight: '700', fontSize: 18 },
-  note: { color: '#b5b5bf', fontSize: 14 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  field: { color: '#fafafa', backgroundColor: '#27272a', borderRadius: 8, padding: 12, minHeight: 44 },
-  action: { backgroundColor: '#166534', borderRadius: 8, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
-  actionText: { color: '#fff', fontWeight: '600' },
-});
+const useStyles = authStyles;
