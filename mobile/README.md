@@ -8,7 +8,7 @@ The athlete snapshot uses [Sleeper player records](https://docs.sleeper.com/#pla
 
 ## Native sports tools
 
-Home, Scores and Props are tabs. Play links to UFC picks and lineups, the Bracket Challenge and Predict. More opens a sheet with Leagues, News, Predict, Esports, PWHL, the Bracket Challenge and UFC picks (`MORE` in `nativeRoutes.cjs`). These screens use the existing Legendary Picks API. Their deeper routes link into the native app where supported.
+Home, Scores and Props are tabs. Play links to UFC picks and lineups, the Bracket Challenge and Predict. More opens a sheet with Leagues, News, Predict, Esports, the Bracket Challenge and UFC picks (`MORE` in `nativeRoutes.cjs`). These screens use the existing Legendary Picks API. Their deeper routes link into the native app where supported.
 
 The native request client uses `https://legendarypicks.xyz/api` by default. An optional `EXPO_PUBLIC_LP_API_BASE` may point to another authorized HTTPS `/api` host. `EXPO_PUBLIC_LP_WEB_ORIGIN` configures first-party web links separately. Neither setting is a secret.
 

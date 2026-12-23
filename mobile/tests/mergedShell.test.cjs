@@ -19,7 +19,7 @@ test('navigate paths open the matching tab or screen', () => {
 });
 
 test('every More item opens a screen on top, never a tab', () => {
-  assert.deepEqual(MORE.map(item => screenFor(item.path)?.type), ['Leagues', 'News', 'Predict', 'Esports', 'PWHL', 'Bracket', 'UFC']);
+  assert.deepEqual(MORE.map(item => screenFor(item.path)?.type), ['Leagues', 'News', 'Predict', 'Esports', 'Bracket', 'UFC']);
 });
 
 test('every league with a game page has a route', () => {
