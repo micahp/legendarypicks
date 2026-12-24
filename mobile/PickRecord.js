@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { View } from 'react-native';
 import { requestJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
-import { Theme, T, Item, horizontal } from './ui';
+import { Theme, T, Item, Button, horizontal, wrap } from './ui';
 import {
   SOURCES, EMPTY, leagueLabel, matchKeyFor, mergePicks, overallRecord, phoneOnlyPicks,
   pickState, sideForTeam, stateLabel, teamForSide,
@@ -126,6 +126,66 @@ export function RecordNumbers({ record }) {
           <T size={13} color={c.muted}>{label}</T>
         </View>
       ))}
+    </View>
+  );
+}
+
+// Leagues whose games take a pick through /api/sports/picks (the server's own list).
+const PICK_LEAGUES = new Set(['nfl', 'nba', 'ncaaf', 'nhl', 'mlb', 'mls', 'lcup', 'wc', 'atp', 'wta']);
+
+// The pick on the game detail page: Who wins? before tip-off, Your pick and its result after.
+export function GamePick({ game }) {
+  const c = useContext(Theme);
+  const record = usePickRecord();
+  const [saving, setSaving] = useState(null);
+  const [notice, setNotice] = useState("");
+  if (!PICK_LEAGUES.has(game.league)) return null;
+  const key = matchKeyFor(game);
+  const pick = record.picks.find((x) => x.key === key);
+  const chosen = pick && teamForSide(pick);
+  const upcoming = game.state === "Scheduled" && !game.dayOnly && game.time > Date.now();
+  if (!upcoming && !pick) return null;
+  if (!upcoming)
+    return (
+      <View style={{ gap: 6 }}>
+        <T size={22} bold>Your pick</T>
+        <View style={horizontal}>
+          <T size={18} bold style={{ flex: 1 }}>{chosen}</T>
+          <PickState pick={pick} />
+        </View>
+      </View>
+    );
+  const choose = async (team) => {
+    if (Date.now() >= game.time) return setNotice("Picks are closed for this game.");
+    setSaving(team);
+    setNotice("");
+    try {
+      await record.choose(game, team);
+    } catch (error) {
+      setNotice(error.message);
+    } finally {
+      setSaving(null);
+    }
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <T size={22} bold>Who wins?</T>
+      <T color={c.muted}>
+        {chosen
+          ? "You picked " + chosen + ". You can change it until the game starts."
+          : "Your pick locks when the game starts. The result goes on your record."}
+      </T>
+      <View style={wrap}>
+        {game.teams.map((team) => (
+          <Button
+            key={team}
+            label={saving === team ? "Saving…" : team}
+            selected={chosen === team}
+            onPress={() => !saving && choose(team)}
+          />
+        ))}
+      </View>
+      {!!notice && <T color={c.live}>{notice}</T>}
     </View>
   );
 }

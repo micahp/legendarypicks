@@ -1,9 +1,9 @@
 import React, { useContext, useState, useEffect } from "react";
 import { View, Share, Linking, Alert } from "react-native";
-import { Theme, T, Item, Button, Search, wrap, horizontal } from "./ui";
-import { usePickRecord, useReloadWhenActive, PickRow, PickState, RecordNumbers } from "./PickRecord";
-import { matchKeyFor, phoneOnlyPicks, streakText, teamForSide } from "./pickRecord.cjs";
-import { Notice, Players } from "./Boards";
+import { Theme, T, Item, Button, Search, wrap } from "./ui";
+import { usePickRecord, useReloadWhenActive, PickRow, RecordNumbers } from "./PickRecord";
+import { phoneOnlyPicks, streakText } from "./pickRecord.cjs";
+import { Notice } from "./Boards";
 import { athletes, followedAthletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
 import { useResource } from "./data";
@@ -212,79 +212,10 @@ export function History({ person }) {
     </>
   );
 }
-// Leagues whose games take a pick through /api/sports/picks (the server's own list).
-const PICK_LEAGUES = new Set(["nfl", "nba", "ncaaf", "nhl", "mlb", "mls", "lcup", "wc", "atp", "wta"]);
-
-function GamePick({ game }) {
-  const c = useContext(Theme);
-  const record = usePickRecord();
-  const [saving, setSaving] = useState(null);
-  const [notice, setNotice] = useState("");
-  if (!PICK_LEAGUES.has(game.league)) return null;
-  const key = matchKeyFor(game);
-  const pick = record.picks.find((x) => x.key === key);
-  const chosen = pick && teamForSide(pick);
-  const upcoming = game.state === "Scheduled" && !game.dayOnly && game.time > Date.now();
-  if (!upcoming && !pick) return null;
-  if (!upcoming)
-    return (
-      <View style={{ gap: 6 }}>
-        <T size={22} bold>Your pick</T>
-        <View style={horizontal}>
-          <T size={18} bold style={{ flex: 1 }}>{chosen}</T>
-          <PickState pick={pick} />
-        </View>
-      </View>
-    );
-  const choose = async (team) => {
-    if (Date.now() >= game.time) return setNotice("Picks are closed for this game.");
-    setSaving(team);
-    setNotice("");
-    try {
-      await record.choose(game, team);
-    } catch (error) {
-      setNotice(error.message);
-    } finally {
-      setSaving(null);
-    }
-  };
-  return (
-    <View style={{ gap: 8 }}>
-      <T size={22} bold>Who wins?</T>
-      <T color={c.muted}>
-        {chosen
-          ? "You picked " + chosen + ". You can change it until the game starts."
-          : "Your pick locks when the game starts. The result goes on your record."}
-      </T>
-      <View style={wrap}>
-        {game.teams.map((team) => (
-          <Button
-            key={team}
-            label={saving === team ? "Saving…" : team}
-            selected={chosen === team}
-            onPress={() => !saving && choose(team)}
-          />
-        ))}
-      </View>
-      {!!notice && <T color={c.live}>{notice}</T>}
-    </View>
-  );
-}
-
-export function Game({ game, open, follow, active }) {
-  const players = athletes.filter((a) => game.teams.includes(a.team));
+export function Game({ game, follow, active }) {
   useReloadWhenActive(active);
   return (
     <NativeScoreDetail path={"/game/" + game.id} game={game} active={active}>
-      <GamePick game={game} />
-      {!!players.length && (
-        <>
-          <T size={22} bold>
-            Players
-          </T>
-          <Players rows={players} open={open} limit={6} />
-        </>
-      )}
       <View style={wrap}>
         {game.teams.filter((t) => t !== "TBD").map((t) => follow(t, t))}
       </View>

@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { Theme } from './ui';
 import { getJson } from './apiClient.cjs';
 import { list, scalar, present, tabsFor, tabPaths, header, snapshotStats, collapseProps, SNAPSHOT } from './gameDetail.cjs';
+import { GamePick } from './PickRecord';
 
 const value = v => present(v) ? scalar(v) : '—';
 const nice = v => scalar(v).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -142,6 +143,9 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
   const status=h.status||scalar(detail?.status)|| (notStarted?'Scheduled':h.state==='in'?'Live':h.state==='post'?'Final':'');
   const date=h.start&&Number.isFinite(new Date(h.start).getTime())?(game.dayOnly?new Date(game.time).toLocaleDateString():new Date(h.start).toLocaleString()):null;
   const res=selected==='Game Info'?infoRes:tabRes;
+  // The pick sits under the score, however this page was opened. Away is side A, as in the pick API.
+  const pickGame={league,game_id:decodeURIComponent(id||''),teams:h.teams.map(t=>t.name),dayOnly:!!game.dayOnly,
+    time:typeof h.start==='number'?h.start:Date.parse(h.start),state:notStarted?'Scheduled':h.state};
   const retry=(message)=><Pressable accessibilityRole="button" onPress={refresh}><Text style={s.retry}>{message} · Retry</Text></Pressable>;
   return <ScrollView style={s.root} contentContainerStyle={s.content}
     refreshControl={<RefreshControl refreshing={detailRes.loading||res.loading} onRefresh={refresh} tintColor={c.action}/>}>
@@ -156,6 +160,7 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
         {played&&<Text style={s.score}>{value(team.score)}</Text>}
       </View>)}
     </View>
+    {!cod&&<GamePick game={pickGame}/>}
     {detailRes.error&&retry('Unable to refresh matchup details')}
     {!!detailRes.loading&&!detail&&<ActivityIndicator color={c.action}/>}
     {tabs.length>1&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
