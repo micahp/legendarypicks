@@ -72,6 +72,6 @@ the source's last verified entries forward with their original `checkedAt` and
 records the failure in `errors`; it never substitutes a different video.
 `backend/test_watch_collect.py` covers every gate without network.
 
-Remaining work: install a timer (`ops/systemd/legendarypicks-watch-collect.*`)
-and decide whether `event_specific` sources should be promoted to auto-publish
+The timer (`ops/systemd/legendarypicks-watch-collect.*`) runs every 10 minutes on
+the dev box since 2026-12-24.  Remaining work: decide whether `event_specific` sources should be promoted to auto-publish
 once their watch-notice check is automated.

@@ -186,7 +186,11 @@ def public_broadcasts() -> dict[str, Any]:
     if collected:
         rows = sorted(
             collected,
-            key=lambda r: (_BROADCAST_RANK.get(str(r.get("status")), 9), str(r.get("id") or "")),
+            key=lambda r: (
+                _BROADCAST_RANK.get(str(r.get("status")), 9),
+                str(r.get("startsAt") or "9"),
+                str(r.get("id") or ""),
+            ),
         )
         return {
             "schemaVersion": "watch-broadcast-v1",

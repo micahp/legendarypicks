@@ -11,6 +11,8 @@ type WatchBroadcast = {
   videoId: string
   status: BroadcastStatus
   checkedAt: string
+  startsAt?: string | null
+  publisher?: string
 }
 
 type BroadcastPayload = {
@@ -30,6 +32,10 @@ function statusClass(status: BroadcastStatus) {
   return 'border-zinc-700 bg-zinc-800/70 text-zinc-400'
 }
 
+function startLabel(startsAt: string) {
+  return new Date(startsAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+}
+
 function YouTubePlayer({ broadcast }: { broadcast: WatchBroadcast }) {
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
@@ -40,7 +46,7 @@ function YouTubePlayer({ broadcast }: { broadcast: WatchBroadcast }) {
       <iframe
         className="h-full w-full"
         src={`https://www.youtube.com/embed/${broadcast.videoId}${suffix}`}
-        title={`${broadcast.title} — ${broadcast.competition}`}
+        title={`${broadcast.title}, ${broadcast.competition}`}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowFullScreen
       />
@@ -63,10 +69,11 @@ export default function WatchPage() {
 
   const broadcasts = data?.broadcasts ?? []
   const live = broadcasts.filter((broadcast) => broadcast.status === 'live')
+  const upcoming = broadcasts.filter((broadcast) => broadcast.status === 'upcoming')
 
   return (
     <>
-      <Head><title>Watch — Legendary Picks</title></Head>
+      <Head><title>Watch | Legendary Picks</title></Head>
       <div className="space-y-8">
         <header className="flex items-start justify-between gap-4">
           <div>
@@ -85,7 +92,7 @@ export default function WatchPage() {
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5 text-sm text-zinc-400">No verified embeddable broadcasts are on the board right now.</div>
         ) : (
           <section className="space-y-4">
-            {live.length === 0 ? <p className="text-sm text-zinc-400">No verified embeddable broadcast is live right now. Verified completed broadcasts remain available below.</p> : null}
+            {live.length === 0 ? <p className="text-sm text-zinc-400">{upcoming.length > 0 ? 'No verified broadcast is live right now. The next ones are below.' : 'No verified embeddable broadcast is live right now. Verified completed broadcasts remain available below.'}</p> : null}
             <div className="grid gap-5 lg:grid-cols-2">
               {broadcasts.map((broadcast) => (
                 <article key={broadcast.id} className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
@@ -93,11 +100,12 @@ export default function WatchPage() {
                     <div>
                       <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">{broadcast.competition}</p>
                       <h2 className="mt-1 text-lg font-bold text-zinc-100">{broadcast.title}</h2>
+                      {broadcast.status === 'upcoming' && broadcast.startsAt ? <p className="mt-1 text-sm text-amber-300">Starts {startLabel(broadcast.startsAt)}</p> : null}
                     </div>
                     <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${statusClass(broadcast.status)}`}>{STATUS_COPY[broadcast.status]}</span>
                   </div>
                   <YouTubePlayer broadcast={broadcast} />
-                  <p className="mt-3 text-xs text-zinc-500">Last verified {new Date(broadcast.checkedAt).toLocaleString()} · Official FIBA YouTube</p>
+                  <p className="mt-3 text-xs text-zinc-500">Last verified {new Date(broadcast.checkedAt).toLocaleString()} · Official {broadcast.publisher ?? 'FIBA'} YouTube</p>
                 </article>
               ))}
             </div>

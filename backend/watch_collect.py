@@ -31,7 +31,8 @@ writes one published snapshot that ``/api/watch/broadcasts`` serves.
 
 One channel-page fetch per embeddable source, then per candidate that clears the
 title gate: one watch page plus one oEmbed (ownership and embed check), and one
-more watch page when the source is `event_specific` (the per-event free check).
+more watch page when the source is `event_specific` (the per-event free check)
+and one more when the video is upcoming (its scheduled start).
 The candidate loop is capped at ``MAX_CANDIDATES_PER_SOURCE``.  A quiet tick
 costs one request per source.  Nothing here touches an ESPN host.  The count
 actually spent is reported in the snapshot's ``requests`` field.
@@ -182,6 +183,11 @@ _PAYWALL_RE = re.compile(
 )
 
 
+# The page states that carry a readable answer.  Anything else (LOGIN_REQUIRED is
+# YouTube's bot wall) has no paid marker to find, so it must not read as free.
+_READABLE_RE = re.compile(r'"playabilityStatus":\{"status":"(?:OK|LIVE_STREAM_OFFLINE)"')
+
+
 def per_event_free(video_id):
     """(ok, reason).  Per-event free-access check, the one `event_specific` needs.
 
@@ -199,13 +205,40 @@ def per_event_free(video_id):
         return False, "free check failed (%s)" % type(exc).__name__
     if _PAYWALL_RE.search(html):
         return False, "video is paid or members-only, not free"
+    if not _READABLE_RE.search(html):
+        return False, "video page was not readable, free access unconfirmed"
     return True, "ok"
+
+
+def channel_streams(handle):
+    """The channel's videos.  Raises on an empty list, which is a failed fetch.
+
+    The resolver swallows its own errors and returns [].  Both registered
+    channels always list past videos, so [] never means "nothing is on".
+    """
+    items = _channel_streams(handle)
+    if not items:
+        raise RuntimeError("no videos readable on %s" % handle)
+    return items
+
+
+def scheduled_start(video_id):
+    """The publisher's scheduled start as ISO UTC, or None when it is not published."""
+    try:
+        html = _get("https://www.youtube.com/watch?v=" + video_id)
+    except Exception:                                                  # noqa: BLE001
+        return None
+    hit = re.search(r'"scheduledStartTime":"(\d+)"', html)
+    if not hit:
+        return None
+    start = dt.datetime.fromtimestamp(int(hit.group(1)), dt.timezone.utc)
+    return start.isoformat().replace("+00:00", "Z")
 
 
 # ---------------------------------------------------------------------------
 
 
-def _broadcast_row(source, video_id, title, status, checked_at):
+def _broadcast_row(source, video_id, title, status, checked_at, starts_at=None):
     return {
         "id": "%s-%s" % (source["id"], video_id),
         "sourceId": source["id"],
@@ -214,13 +247,15 @@ def _broadcast_row(source, video_id, title, status, checked_at):
         "videoId": video_id,
         "status": status,
         "checkedAt": checked_at,
+        "startsAt": starts_at,
+        "publisher": source.get("publisher"),
         "availability": source.get("availability"),
     }
 
 
-def build_snapshot(previous=None, fetch=None, verify=None, now=None):
-    """One published snapshot.  Pure except for the injected fetch/verify calls."""
-    fetch = fetch or _channel_streams
+def build_snapshot(previous=None, fetch=None, verify=None, now=None, starts=None):
+    """One published snapshot.  Pure except for the injected fetch/verify/starts calls."""
+    fetch = fetch or channel_streams
     verify = verify or verify_video
     now = now or dt.datetime.now(dt.timezone.utc)
     checked_at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -298,8 +333,12 @@ def build_snapshot(previous=None, fetch=None, verify=None, now=None):
                         {"sourceId": source_id, "videoId": item.get("videoId"), "error": why}
                     )
                     continue
+            starts_at = None
+            if starts and item["status"] == "upcoming":
+                starts_at = starts(item["videoId"])
+                requests["www.youtube.com"] += 1
             broadcasts.append(
-                _broadcast_row(source, item["videoId"], title, item["status"], checked_at)
+                _broadcast_row(source, item["videoId"], title, item["status"], checked_at, starts_at)
             )
             published += 1
 
@@ -319,7 +358,7 @@ def build_snapshot(previous=None, fetch=None, verify=None, now=None):
             }
         )
 
-    broadcasts.sort(key=lambda row: (row["status"] != "live", row["sourceId"], row["id"]))
+    broadcasts.sort(key=lambda row: (row["status"] != "live", row.get("startsAt") or "9", row["id"]))
     return {
         "schemaVersion": SCHEMA_VERSION,
         "registryVersion": REGISTRY_VERSION,
@@ -383,7 +422,7 @@ def main(argv=None):
     if args.report:
         return report()
 
-    payload = build_snapshot(previous=load_snapshot())
+    payload = build_snapshot(previous=load_snapshot(), starts=scheduled_start)
     if args.dry_run:
         print(json.dumps(payload, indent=2))
         print("dry run: wrote nothing", file=sys.stderr)

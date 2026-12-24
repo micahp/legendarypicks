@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -250,6 +251,34 @@ class SnapshotTests(unittest.TestCase):
         for field in ("id", "sourceId", "title", "competition", "videoId", "status", "checkedAt"):
             self.assertIn(field, row)
         self.assertEqual("FIBA Women's Basketball League Asia 2026", row["competition"])
+
+
+class PageReadTests(unittest.TestCase):
+    def _free(self, html):
+        with mock.patch.object(wc, "_get", return_value=html):
+            return wc.per_event_free("abc")[0]
+
+    def test_a_login_wall_is_not_read_as_free(self):
+        self.assertFalse(self._free('"playabilityStatus":{"status":"LOGIN_REQUIRED"'))
+        self.assertTrue(self._free('"playabilityStatus":{"status":"LIVE_STREAM_OFFLINE"'))
+
+    def test_an_empty_channel_is_a_failed_fetch(self):
+        with mock.patch.object(wc, "_channel_streams", return_value=[]):
+            with self.assertRaises(RuntimeError):
+                wc.channel_streams("@FIBA")
+
+    def test_scheduled_start_is_utc_or_none(self):
+        with mock.patch.object(wc, "_get", return_value='"scheduledStartTime":"1798310700"'):
+            self.assertEqual("2026-12-26T18:45:00Z", wc.scheduled_start("abc"))
+        with mock.patch.object(wc, "_get", return_value="nothing"):
+            self.assertIsNone(wc.scheduled_start("abc"))
+
+    def test_upcoming_games_are_listed_soonest_first(self):
+        games = [dict(GAME, videoId="later"), dict(GAME, videoId="sooner")]
+        times = {"later": "2026-12-27T20:45:00Z", "sooner": "2026-12-26T18:45:00Z"}
+        with mock.patch.object(wc, "WATCH_SOURCES", wc.WATCH_SOURCES[:1]):
+            payload = wc.build_snapshot(fetch=lambda _h: games, verify=ok_verify, now=NOW, starts=times.get)
+        self.assertEqual(["sooner", "later"], [row["videoId"] for row in payload["broadcasts"]])
 
 
 if __name__ == "__main__":
