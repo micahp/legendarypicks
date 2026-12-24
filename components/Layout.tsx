@@ -10,7 +10,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             Legendary Picks
           </Link>
           <div className="flex items-center justify-between gap-3 min-w-0">
-            <nav className="lp-global-navigation flex items-center gap-3 sm:gap-4 text-sm overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <nav className="lp-global-navigation flex items-center gap-2 sm:gap-4 text-sm overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <Link href="/scores" className="hover:text-emerald-400 whitespace-nowrap">Scores</Link>
               <Link href="/props" className="hover:text-emerald-400 whitespace-nowrap">Props</Link>
               <Link href="/leagues" className="hover:text-emerald-400 whitespace-nowrap">Leagues</Link>
@@ -19,7 +19,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Link href="/predict" className="hover:text-emerald-400 whitespace-nowrap">Predict</Link>
               <Link href="/watch" className="hover:text-emerald-400 whitespace-nowrap">Watch</Link>
             </nav>
-            <div className="lp-global-search"><GlobalSearch /></div>
+            <div className="lp-global-search absolute right-4 top-2 sm:static"><GlobalSearch /></div>
           </div>
         </div>
       </header>
