@@ -8,6 +8,7 @@ Use specifications to determine intended behavior and acceptance tests. Current 
 |---|---|
 | Consumer mobile experience | [Onboarding, personal discovery and Houston pilot](MOBILE-ONBOARDING.md) |
 | Game highlights (proposed) | [Official-source discovery and play matching](GAME-HIGHLIGHTS.md) |
+| NBA daily fantasy (DraftKings-style classic) | [Rules, API and screens](NBA-DAILY-FANTASY.md) |
 | NBA weekly fantasy lineups | [Rules and persistence integration contract](NBA-WEEKLY-LINEUPS.md) |
 | Bracket Challenge | [CFP competition and scouting contract](BRACKET-CHALLENGE.md) |
 | Contextual NFL full-game simulation | [October 25 specification](../SPEC-NFL-CONTEXTUAL-FULL-GAME-SIMULATION-2026-10-25.md) |

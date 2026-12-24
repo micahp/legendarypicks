@@ -21,6 +21,7 @@ import espn_client as espn
 from game_types import espn_event_phase
 from ingest_nfl_logs import ensure_table
 from league_stats import load_unique_source_id_map, queue_unresolved_player
+from nba_dfs_salaries import record_position as record_espn_position
 
 DB = os.environ.get("LP_DB_PATH") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "data", "picks.db"
@@ -229,6 +230,9 @@ def ingest(start: str, end: str, season=None, dry_run=False) -> int:
                              date_string, team, opponent, home_away, json.dumps(stats),
                              "espn", source_id, phase),
                         )
+                        record_espn_position(
+                            con, player_id, (athlete.get("position") or {}).get("abbreviation"),
+                            source_id, date_string, "espn_boxscore")
                         resolved += 1
                         ingested += 1
         con.commit()

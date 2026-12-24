@@ -36,11 +36,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable
 
 from nba_weekly_lineups import GameObservation, PlayerLine, instant
+from nba_dfs_salaries import record_position as record_espn_position
 from team_codes import UnknownTeamCode, normalize
 
 SOURCE = "espn_summary"
 SCORING_LABELS = {"PTS": "PTS", "REB": "REB", "AST": "AST", "STL": "STL", "BLK": "BLK", "TO": "TO"}
-STAT_COLUMNS = {"PTS": "pts", "REB": "reb", "AST": "ast", "STL": "stl", "BLK": "blk", "TO": "tov"}
+STAT_COLUMNS = {"PTS": "pts", "REB": "reb", "AST": "ast", "STL": "stl", "BLK": "blk", "TO": "tov",
+                "3PM": "fg3m"}
 # A final game is re-read for publisher corrections at most once per CORRECTION_RECHECK, for
 # CORRECTION_WINDOW after its first final read (so at most 6 extra reads a game), then never again.
 # Corrections after that need an explicit `recheck_finals` run.
@@ -60,7 +62,7 @@ CREATE TABLE IF NOT EXISTS nba_weekly_player_game_stats(
   game_id TEXT NOT NULL, player_id INTEGER NOT NULL, espn_athlete_id TEXT,
   team TEXT NOT NULL, player_name TEXT, state TEXT NOT NULL,
   did_not_play INTEGER NOT NULL, dnp_reason TEXT, entered INTEGER NOT NULL DEFAULT 1, minutes TEXT,
-  pts INTEGER, reb INTEGER, ast INTEGER, stl INTEGER, blk INTEGER, tov INTEGER,
+  pts INTEGER, reb INTEGER, ast INTEGER, stl INTEGER, blk INTEGER, tov INTEGER, fg3m INTEGER,
   observed_at TEXT NOT NULL, source TEXT NOT NULL,
   PRIMARY KEY (game_id, player_id));
 CREATE TABLE IF NOT EXISTS nba_weekly_stat_corrections(
@@ -79,6 +81,9 @@ class SummaryError(ValueError):
 
 def ensure_schema(connection: sqlite3.Connection) -> None:
     connection.executescript(SCHEMA)
+    columns = {r[1] for r in connection.execute("PRAGMA table_info(nba_weekly_player_game_stats)")}
+    if "fg3m" not in columns:  # made threes, added for daily-fantasy scoring
+        connection.execute("ALTER TABLE nba_weekly_player_game_stats ADD COLUMN fg3m INTEGER")
     connection.execute("""CREATE TABLE IF NOT EXISTS player_source_ids(
         id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, league TEXT NOT NULL,
         source_player_key TEXT NOT NULL, player_id INTEGER NOT NULL,
@@ -100,6 +105,15 @@ def _count(value) -> int:
     if not re.fullmatch(r"\d+", text):
         raise SummaryError(f"counting stat is not a whole number: {value!r}")
     return int(text)
+
+
+def _made(value) -> int:
+    """ESPN made-attempted ("4-9") -> made. Anything else is refused."""
+    text = str(value).strip()
+    m = re.fullmatch(r"(\d+)-(\d+)", text)
+    if not m or int(m.group(1)) > int(m.group(2)):
+        raise SummaryError(f"made-attempted stat is not readable: {value!r}")
+    return int(m.group(1))
 
 
 def _name_key(name: str) -> str:
@@ -162,7 +176,7 @@ def parse_summary(payload: dict) -> dict:
             raise SummaryError(f"box score team {team} is not in this game")
         for group in block.get("statistics") or []:
             labels = group.get("labels") or group.get("names") or []
-            missing = [k for k in SCORING_LABELS.values() if k not in labels]
+            missing = [k for k in (*SCORING_LABELS.values(), "3PT") if k not in labels]
             if missing:
                 raise SummaryError(f"box score labels lack {missing}")
             index = {label: i for i, label in enumerate(labels)}
@@ -181,6 +195,7 @@ def parse_summary(payload: dict) -> dict:
                     if len(stats) != len(labels):
                         raise SummaryError(f"athlete {athlete_id}: {len(stats)} stats for {len(labels)} labels")
                     line["stats"] = {key: _count(stats[index[label]]) for key, label in SCORING_LABELS.items()}
+                    line["stats"]["3PM"] = _made(stats[index["3PT"]])
                     line["minutes"] = stats[index["MIN"]] if "MIN" in index else None
                     if dnp:
                         raise SummaryError(f"athlete {athlete_id}: DNP row carries stats")
@@ -221,10 +236,15 @@ def _contest_players_by_team(connection, game_id: str) -> dict[str, set[int]]:
     has = connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nba_weekly_contest_players'").fetchone()
     result: dict[str, set[int]] = {}
-    if not has:
-        return result
-    for row in connection.execute("SELECT player_id, team, game_ids FROM nba_weekly_contest_players"):
-        if game_id in json.loads(row["game_ids"]):
+    if has:
+        for row in connection.execute("SELECT player_id, team, game_ids FROM nba_weekly_contest_players"):
+            if game_id in json.loads(row["game_ids"]):
+                result.setdefault(row["team"], set()).add(int(row["player_id"]))
+    daily = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nba_dfs_slate_players'").fetchone()
+    if daily:
+        for row in connection.execute(
+                "SELECT player_id, team FROM nba_dfs_slate_players WHERE game_id=?", (game_id,)):
             result.setdefault(row["team"], set()).add(int(row["player_id"]))
     return result
 
@@ -295,8 +315,8 @@ def store_summary(connection, game_id: str, espn_event_id: str, payload: dict, *
         connection.execute(
             """INSERT OR REPLACE INTO nba_weekly_player_game_stats
                (game_id, player_id, espn_athlete_id, team, player_name, state, did_not_play, dnp_reason,
-                entered, minutes, pts, reb, ast, stl, blk, tov, observed_at, source)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                entered, minutes, pts, reb, ast, stl, blk, tov, fg3m, observed_at, source)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (game_id, player_id, line.get("espn_athlete_id"), line["team"], line.get("name"), parsed["state"],
              int(did_not_play), reason, int(entered), line.get("minutes"),
              *[values[c] for c in STAT_COLUMNS.values()], stamp, source))
@@ -311,6 +331,8 @@ def store_summary(connection, game_id: str, espn_event_id: str, payload: dict, *
                 (game_id, line["espn_athlete_id"], line["name"], line["team"], stamp))
             continue
         listed_players.add(player_id)
+        record_espn_position(connection, player_id, line.get("position"), line["espn_athlete_id"],
+                             stamp[:10], source)
         if line["did_not_play"]:
             upsert(player_id, line, parsed["state"] == "final", line["dnp_reason"], False, None)
         elif line["stats"] is None:
@@ -481,6 +503,8 @@ def observations(connection, game_ids: Iterable[str], now: datetime) -> list[Gam
                 elif row["pts"] is None:
                     zeros = {k: 0 for k in STAT_COLUMNS}
                     players.append(PlayerLine(int(row["player_id"]), zeros if obs["state"] != "final" else None))
+                elif any(row[c] is None for c in STAT_COLUMNS.values()):
+                    players.append(PlayerLine(int(row["player_id"]), None))  # incomplete line: missing
                 else:
                     players.append(PlayerLine(int(row["player_id"]),
                                               {k: int(row[c]) for k, c in STAT_COLUMNS.items()}))

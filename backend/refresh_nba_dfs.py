@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Keep NBA weekly lineup scoring fed: read each started game's ESPN summary once, then settle.
+"""Keep NBA daily fantasy fed: build upcoming slates, read each started game's ESPN summary once, settle.
 
-Covers this ET week and last week (late corrections to last Sunday's games land on Monday). For each
-game that has tipped and is not yet settled, one `espn_client.summary` call per run, through the shared
-paced and cached fetcher the game page uses; a completed summary already in `game_summaries` is reused
-with no request. A run with no live or just-finished game issues no request at all. After the reads,
-every stored contest in those weeks is offered to `finalize`, which stores final standings (and a new
-revision when a correction changes a total).
+1. Builds today's and tomorrow's slates if they are not built yet and their first tip is ahead (this
+   freezes their pools and salaries; no request).
+2. For yesterday's and today's slates (late corrections land the next morning), each game that has
+   tipped and is not settled gets one `espn_client.summary` call per run, through the shared paced and
+   cached fetcher the game page uses; a completed summary already in `game_summaries` is reused with no
+   request. A run with no live or just-finished game issues no request at all.
+3. Offers yesterday's and today's slates to `finalize`.
 
-    python refresh_nba_weekly_stats.py            # dry run: lists the games it would read
-    python refresh_nba_weekly_stats.py --apply
+    python refresh_nba_dfs.py            # dry run: lists the games it would read
+    python refresh_nba_dfs.py --apply
 """
 from __future__ import annotations
 
@@ -19,37 +20,36 @@ import os
 import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import nba_weekly_entries as entries  # noqa: E402
+import nba_dfs  # noqa: E402
+import nba_dfs_entries as entries  # noqa: E402
 import nba_weekly_stats as stats  # noqa: E402
-from nba_weekly_lineups import weekly_window  # noqa: E402
 
 DB = os.environ.get("LP_DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "picks.db")
-
-
-def weeks(now: datetime):
-    today = now.astimezone(ZoneInfo("America/New_York")).date()
-    return [weekly_window(today - timedelta(days=7)), weekly_window(today)]
 
 
 def run(connection, now: datetime, *, apply: bool, fetch_summary=None, recheck_finals: bool = False) -> dict:
     connection.row_factory = sqlite3.Row
     entries.ensure_schema(connection)
-    report = {"as_of": now.isoformat(), "weeks": []}
-    for starts_at, ends_at in weeks(now):
-        week = {"starts_at": starts_at.isoformat()}
+    today = entries.et_day(now)
+    report = {"as_of": now.isoformat(), "built": [], "days": []}
+    if apply:
+        for day in (today, today + timedelta(days=1)):
+            if entries.stored_slate(connection, day) is None and entries.build_slate(connection, day, now):
+                report["built"].append(day.isoformat())
+    for day in (today - timedelta(days=1), today):
+        starts_at, ends_at = nba_dfs.slate_window(day)
+        item = {"day": day.isoformat()}
         if not apply:
-            week["would_read"] = [r["game_id"] for r in stats.games_to_read(
+            item["would_read"] = [r["game_id"] for r in stats.games_to_read(
                 connection, starts_at, ends_at, now, recheck_finals=recheck_finals)]
         else:
-            week["reads"] = stats.refresh_games(connection, starts_at, ends_at, now=now,
+            item["reads"] = stats.refresh_games(connection, starts_at, ends_at, now=now,
                                                 fetch_summary=fetch_summary, recheck_finals=recheck_finals)
-            cid = entries.contest_id_for(starts_at)
-            week["finalize"] = entries.finalize(connection, cid, now)
-        report["weeks"].append(week)
+            item["finalize"] = entries.finalize(connection, day, now)
+        report["days"].append(item)
     return report
 
 
@@ -73,7 +73,7 @@ def main(argv=None) -> int:
     finally:
         connection.close()
     print(json.dumps(report, indent=1, default=str))
-    failed = sum(w.get("reads", {}).get("failed", 0) for w in report["weeks"])
+    failed = sum(d.get("reads", {}).get("failed", 0) for d in report["days"])
     return 1 if failed else 0
 
 
