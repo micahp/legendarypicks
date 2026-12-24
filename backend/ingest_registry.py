@@ -298,7 +298,8 @@ JOBS: List[Dict[str, object]] = [
         "freshness": [{
             "table": "player_game_logs",
             "date_column": "game_date",
-            "where": "source = 'cfbd'",
+            # The second is backfill_ncaaf_logs.py, which fills games CFBD could not.
+            "where": "source IN ('cfbd', 'ncaa_mfb_player_stats')",
             # Games are weekly, so a week plus slack. Tighter would alert every Tuesday.
             "stale_hours": 240,
             "label": "ncaaf logs",
