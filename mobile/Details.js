@@ -1,6 +1,8 @@
 import React, { useContext, useState, useEffect } from "react";
 import { View, Share, Linking, Alert } from "react-native";
-import { Theme, T, Item, Button, Search, wrap } from "./ui";
+import { Theme, T, Item, Button, Search, wrap, horizontal } from "./ui";
+import { usePickRecord, useReloadWhenActive, PickRow, PickState, RecordNumbers } from "./PickRecord";
+import { matchKeyFor, phoneOnlyPicks, streakText, teamForSide } from "./pickRecord.cjs";
 import { Notice, Players } from "./Boards";
 import { athletes, followedAthletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
@@ -210,36 +212,71 @@ export function History({ person }) {
     </>
   );
 }
-export function Game({ game, p, save, open, follow, active }) {
+// Leagues whose games take a pick through /api/sports/picks (the server's own list).
+const PICK_LEAGUES = new Set(["nfl", "nba", "ncaaf", "nhl", "mlb", "mls", "lcup", "wc", "atp", "wta"]);
+
+function GamePick({ game }) {
   const c = useContext(Theme);
+  const record = usePickRecord();
+  const [saving, setSaving] = useState(null);
+  const [notice, setNotice] = useState("");
+  if (!PICK_LEAGUES.has(game.league)) return null;
+  const key = matchKeyFor(game);
+  const pick = record.picks.find((x) => x.key === key);
+  const chosen = pick && teamForSide(pick);
+  const upcoming = game.state === "Scheduled" && !game.dayOnly && game.time > Date.now();
+  if (!upcoming && !pick) return null;
+  if (!upcoming)
+    return (
+      <View style={{ gap: 6 }}>
+        <T size={22} bold>Your pick</T>
+        <View style={horizontal}>
+          <T size={18} bold style={{ flex: 1 }}>{chosen}</T>
+          <PickState pick={pick} />
+        </View>
+      </View>
+    );
+  const choose = async (team) => {
+    if (Date.now() >= game.time) return setNotice("Picks are closed for this game.");
+    setSaving(team);
+    setNotice("");
+    try {
+      await record.choose(game, team);
+    } catch (error) {
+      setNotice(error.message);
+    } finally {
+      setSaving(null);
+    }
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <T size={22} bold>Who wins?</T>
+      <T color={c.muted}>
+        {chosen
+          ? "You picked " + chosen + ". You can change it until the game starts."
+          : "Your pick locks when the game starts. The result goes on your record."}
+      </T>
+      <View style={wrap}>
+        {game.teams.map((team) => (
+          <Button
+            key={team}
+            label={saving === team ? "Saving…" : team}
+            selected={chosen === team}
+            onPress={() => !saving && choose(team)}
+          />
+        ))}
+      </View>
+      {!!notice && <T color={c.live}>{notice}</T>}
+    </View>
+  );
+}
+
+export function Game({ game, open, follow, active }) {
   const players = athletes.filter((a) => game.teams.includes(a.team));
-  const pick = p.picks?.[game.id];
+  useReloadWhenActive(active);
   return (
     <NativeScoreDetail path={"/game/" + game.id} game={game} active={active}>
-      {game.state === "Scheduled" &&
-        !game.dayOnly &&
-        game.time > Date.now() && (
-          <>
-            <T size={22} bold>
-              Who wins?
-            </T>
-            <T color={c.muted}>Your pick stays on this device.</T>
-            <View style={wrap}>
-              {game.teams.map((team) => (
-                <Button
-                  key={team}
-                  label={team}
-                  selected={pick?.team === team}
-                  onPress={() => {
-                    if (Date.now() >= game.time)
-                      return Alert.alert("Picks are closed");
-                    save({ picks: { ...p.picks, [game.id]: { team, game } } });
-                  }}
-                />
-              ))}
-            </View>
-          </>
-        )}
+      <GamePick game={game} />
       {!!players.length && (
         <>
           <T size={22} bold>
@@ -254,17 +291,82 @@ export function Game({ game, p, save, open, follow, active }) {
     </NativeScoreDetail>
   );
 }
-export function Play({ p, jump, open, navigate, nbaPreviewEnabled = false }) {
+
+function YourRecord({ p, jump }) {
   const c = useContext(Theme);
-  const picks = Object.values(p.picks || {}).sort(
-    (a, b) => b.game.time - a.game.time,
+  const record = usePickRecord();
+  const now = Date.now();
+  const ahead = record.picks.filter((x) => !x.result);
+  const graded = record.picks
+    .filter((x) => x.result)
+    .sort((a, b) => b.settledAt - a.settledAt);
+  const { ungraded } = phoneOnlyPicks(p.picks, record.picks, now);
+  const empty = record.status === "ready" && !record.picks.length;
+  return (
+    <>
+      <T bold size={22}>
+        Your record
+      </T>
+      {record.status === "loading" && !record.picks.length && <T color={c.muted}>Loading your picks…</T>}
+      {record.status === "error" && (
+        <Button label="Couldn’t load your picks · Retry" onPress={record.reload} />
+      )}
+      {record.status === "ready" && (
+        <View style={{ gap: 4 }}>
+          <RecordNumbers record={record.record} />
+          {!!streakText(record.record) && <T color={c.muted}>{streakText(record.record)}</T>}
+        </View>
+      )}
+      {!!record.failed.length && record.status === "ready" && (
+        <T color={c.muted}>
+          {"Couldn’t load your " + record.failed.map((x) => ({ sports: "game", ufc: "UFC", esports: "esports" })[x]).join(" and ") + " picks just now."}
+        </T>
+      )}
+      {empty && <T color={c.muted}>Pick a winner from any upcoming game in Scores. Each pick is graded after the final and adds to your record.</T>}
+      {!!ahead.length && (
+        <>
+          <T bold size={18}>Coming up</T>
+          <View>{ahead.map((x) => <PickRow key={x.key} pick={x} now={now} />)}</View>
+        </>
+      )}
+      {!!graded.length && (
+        <>
+          <T bold size={18}>Results</T>
+          <View>{graded.map((x) => <PickRow key={x.key} pick={x} now={now} />)}</View>
+        </>
+      )}
+      {!!ungraded.length && (
+        <>
+          <T bold size={18}>Earlier picks on this phone</T>
+          <T color={c.muted}>These were saved before picks were graded, so they don’t count toward your record.</T>
+          <View>
+            {ungraded.map(({ team, game }) => (
+              <Item
+                key={game.id}
+                title={team}
+                subtitle={game.teams.join(" at ") + " · " + new Date(game.time).toLocaleDateString()}
+              />
+            ))}
+          </View>
+        </>
+      )}
+      <Button primary label="Pick a game" onPress={() => jump("Scores")} />
+    </>
   );
+}
+
+export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = false }) {
+  useReloadWhenActive(active);
   return (
     <>
       <T bold size={34}>
         Play
       </T>
+      <YourRecord p={p} jump={jump} />
       {nbaPreviewEnabled && <Item title="NBA weekly lineup" subtitle="Offline example · Create, review and simulate live scoring" onPress={()=>open(nbaPreviewRoute())} />}
+      <T bold size={22}>
+        More ways to play
+      </T>
       <View>
         {[
           ["UFC picks", "Pick winners on the next card", "/leagues/ufc?tab=predict"],
@@ -275,26 +377,6 @@ export function Play({ p, jump, open, navigate, nbaPreviewEnabled = false }) {
           <Item key={path} title={title} subtitle={subtitle} onPress={() => navigate(path)} />
         ))}
       </View>
-      <T bold size={22}>
-        My picks
-      </T>
-      <T color={c.muted}>
-        {picks.length
-          ? "Saved on this device"
-          : "Open an upcoming matchup in Scores to pick a winner."}
-      </T>
-      {picks.map(({ team, game }) => (
-        <Item
-          key={game.id}
-          title={team}
-          subtitle={
-            game.teams.join(" at ") +
-            " · " +
-            new Date(game.time).toLocaleDateString()
-          }
-        />
-      ))}
-      <Button primary label="Find a game" onPress={() => jump("Scores")} />
     </>
   );
 }

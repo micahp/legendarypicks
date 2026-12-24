@@ -52,6 +52,8 @@ import NativeScoreDetail from "./NativeScoreDetail";
 import { classifyUrl } from "./navigation.cjs";
 import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
 import { AuthProvider, AccountPanel } from "./AuthContext";
+import { PickRecordProvider, usePickRecord, useReloadWhenActive } from "./PickRecord";
+import { recordText, streakText } from "./pickRecord.cjs";
 import NativeNbaWeeklyLineup, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaWeeklyPreview } from "./NativeNbaWeeklyLineup";
 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
@@ -219,7 +221,7 @@ function Experience({ p, save }) {
   };
   const shared = { p, save, follow, open, jump, edit, navigate, openExternal, homeRefresh, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
   return (
-    <>
+    <PickRecordProvider phonePicks={p.picks}>
       <View
         style={[
           horizontal,
@@ -311,7 +313,7 @@ function Experience({ p, save }) {
         })}
       </View>
       <MoreSheet visible={moreOpen} close={() => setMoreOpen(false)} choose={openMore} />
-    </>
+    </PickRecordProvider>
   );
 }
 function MoreSheet({ visible, close, choose }) {
@@ -355,7 +357,7 @@ function Screen({ screen, ...props }) {
   const { open, navigate, openExternal } = props;
   switch (screen.type) {
     case "Home":
-      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} onPersonalize={() => props.edit("Places")}
+      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => props.jump("Play")} onPersonalize={() => props.edit("Places")}
         people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })}
         openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":
@@ -410,14 +412,23 @@ function Screen({ screen, ...props }) {
       return <NativeScoreDetail key={screen.path} path={screen.path} active={props.active} />;
   }
 }
-function Profile({ p, save, edit, follow, open }) {
+function Profile({ p, save, edit, follow, open, jump, active }) {
   const c = useContext(Theme);
+  const picks = usePickRecord();
+  useReloadWhenActive(active);
   return (
     <>
       <T size={34} bold>
         Profile
       </T>
       <AccountPanel />
+      <Item
+        title="Your picks"
+        subtitle={picks.status === "ready"
+          ? [recordText(picks.record), streakText(picks.record)].filter(Boolean).join(" · ")
+          : picks.status === "error" ? "Couldn’t load your picks" : "Loading…"}
+        onPress={() => jump("Play")}
+      />
       <T size={22} bold>
         Preferences
       </T>

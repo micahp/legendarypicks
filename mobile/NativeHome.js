@@ -8,6 +8,8 @@ import { SAMPLE_DISCOVER } from './previewContent.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 import { themedSheet, useTint } from './themed';
+import { usePickRecord, useReloadWhenActive } from './PickRecord';
+import { homeSummary, recordText, summaryText } from './pickRecord.cjs';
 
 // For You, one scroll of sections. The live ones are the game cards (UFC only while a
 // card is open for picks), the main event pick with the real crowd split, games, fighters,
@@ -63,8 +65,37 @@ function CrowdSkeleton() {
   );
 }
 
-export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, children }) {
+// Your picks: last day's results and what is still to play, or an invitation to make one.
+function PicksCard({ picks, onPicks, navigate }) {
   const s = useStyles();
+  if (picks.status !== 'ready') return null;
+  if (!picks.picks.length) {
+    return (
+      <View style={s.gameCard}>
+        <Text style={s.kicker}>YOUR PICKS</Text>
+        <Text style={s.cardTitle}>Pick a winner</Text>
+        <Text style={s.muted}>Pick a winner in Scores. Each pick is graded after the final and goes on your record.</Text>
+        <Action label="Pick a game" onPress={() => navigate('/scores')} />
+      </View>
+    );
+  }
+  const line = summaryText(homeSummary(picks.picks));
+  const graded = picks.record.wins + picks.record.losses + picks.record.voids > 0;
+  return (
+    <View style={s.gameCard}>
+      <Text style={s.kicker}>YOUR PICKS</Text>
+      <Text style={s.cardTitle}>{graded ? 'Record ' + recordText(picks.record) : 'Your picks are in'}</Text>
+      <Text style={s.muted}>{line || 'Nothing open right now.'}</Text>
+      <Action label="See your record" onPress={onPicks || (() => {})} />
+      <Action secondary label="Pick a game" onPress={() => navigate('/scores')} />
+    </View>
+  );
+}
+
+export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, active, onPicks, children }) {
+  const s = useStyles();
+  const myPicks = usePickRecord();
+  useReloadWhenActive(active);
   const tint = useTint();
   const [refresh, setRefresh] = useState(0);
   const [card, setCard] = useState(null);
@@ -177,6 +208,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 
       <Section title="Get in the game">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
+          <PicksCard picks={myPicks} onPicks={onPicks} navigate={navigate} />
           {openFights.length > 0 && (
             <View style={s.gameCard}>
               <Text style={s.kicker}>UFC · FIGHT WEEK</Text>
