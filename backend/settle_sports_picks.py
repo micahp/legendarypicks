@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""settle_sports_picks.py: grade open game-winner picks from stored finals.
+
+Game-winner picks (POST /api/sports/picks: NBA, NHL, NFL, NCAAF, MLB, soccer, tennis) were
+only ever graded by POST /api/sports/picks/settle, and nothing called it, so a pick stayed
+"pending" forever. GET /api/sports/picks/me stays read-only on purpose (concurrent readers
+must not become concurrent SQLite writers); this script is the scheduled owner instead. It
+reads `scoreboard_snapshots` only and never calls a publisher.
+
+Usage: LP_DB_PATH=.../picks.dev.db venv/bin/python settle_sports_picks.py
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from routers.games import predictions  # noqa: E402
+
+
+def main() -> int:
+    report = predictions.settle_sports_picks()
+    print(json.dumps(report, sort_keys=True))
+    # A pending game (no stored final yet) is normal. An unsettleable one is reported in the
+    # output so it is visible, but it is a data problem for that game, not a failed run.
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

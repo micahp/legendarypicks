@@ -272,6 +272,30 @@ JOBS: List[Dict[str, object]] = [
         }],
     },
     {
+        "id": "sports_picks_settlement",
+        # Game-winner picks (Predict, and the mobile game screen) had no scheduled grader:
+        # settle_sports_picks() was reachable only through a POST nobody called, so every
+        # pick stayed pending after the final. Same cadence as prop settlement, so a result
+        # shows within about half an hour of the stored final.
+        "cadence_min": 30,
+        # Reads stored scoreboard finals only; one UPDATE per open pick. Seconds, not minutes.
+        "timeout_sec": 300,
+        # Its own lock: no publisher budget, and it must not wait behind prop settlement.
+        "host_lock": "sports_picks",
+        "steps": [["settle_sports_picks.py"]],
+        "needs_api_base": False,
+        "freshness": [{
+            # Measured by the run ledger, not by predictions.settled_at: a night with no
+            # picks settles nothing and must not read as a stale job.
+            "table": "ingest_runs",
+            "date_column": "finished_at",
+            "where": "provider = 'sports_picks_settlement' AND status = 'ok'",
+            "stale_hours": 2,
+            "label": "game-winner pick settlement",
+            "age_label": "last successful settlement pass",
+        }],
+    },
+    {
         "id": "mlb_pitcher_logs",
         # statcast_pitcher stopped on 2026-08-02 while MLB played on, because
         # ingest_statcast (batters) had a timer and this one never got one. That single

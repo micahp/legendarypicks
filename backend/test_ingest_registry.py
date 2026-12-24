@@ -71,6 +71,13 @@ class TheShippedRegistryIsValid(unittest.TestCase):
             for target in job["freshness"]
         ))
 
+    def test_game_winner_picks_have_a_scheduled_grader(self):
+        job = next(j for j in ingest_registry.JOBS if j["id"] == "sports_picks_settlement")
+        self.assertEqual(job["cadence_min"], 30)
+        self.assertEqual(job["steps"], [["settle_sports_picks.py"]])
+        self.assertEqual(job["host_lock"], "sports_picks")
+        self.assertIn("sports_picks_settlement", job["freshness"][0]["where"])
+
     def test_home_prop_preview_has_a_weekly_publisher_job(self):
         job = next(j for j in ingest_registry.JOBS if j["id"] == "home_prop_refresh")
         self.assertEqual(job["cadence_min"], 10080)

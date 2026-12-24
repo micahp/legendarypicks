@@ -361,3 +361,33 @@ def test_get_my_picks_is_read_only_and_post_settles(tmp_path):
         "settled": 1, "voided": 0, "pending": 0, "unsettleable": [],
     }
     assert after["picks"][0]["result"] == "win"
+
+
+def test_scheduled_settle_script_grades_open_picks_from_stored_finals(tmp_path, capsys):
+    import settle_sports_picks
+
+    path = tmp_path / "predict.db"
+    _create_db(path)
+    ended = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+    iso = ended.isoformat()
+    with closing(_connection(path)) as con:
+        for device, side in (("picked-away", "A"), ("picked-home", "B")):
+            con.execute("""INSERT INTO predictions(
+                league,game_id,predicted_winner,created_at,device_id,match_key,side,
+                team_a,team_b,event_date,created_at_ms,lock_at
+            ) VALUES('nhl','g1','x',?,?,'nhl:g1',?,'Away','Home',?,1,2)""", (
+                iso, device, side, ended.date().isoformat(),
+            ))
+        con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+            "nhl", ended.date().isoformat(), "g1",
+            _payload("g1", iso, "post", "4", "2", "home"), "post", iso, iso,
+        ))
+        con.commit()
+
+    with patch.object(games, "_db", lambda: _connection(path)):
+        assert settle_sports_picks.main() == 0
+        mine = _body(predictions.get_my_sports_picks(None, "picked-home"))
+
+    assert json.loads(capsys.readouterr().out)["settled"] == 2
+    assert mine["picks"][0]["result"] == "win"
+    assert mine["record"] == {"wins": 1, "losses": 0, "voids": 0, "streak": 1}
