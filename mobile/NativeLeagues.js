@@ -1,9 +1,9 @@
-import React, { useContext, useEffect, useState } from "react";
-import { View, Pressable } from "react-native";
+import React, { useContext, useEffect, useRef, useState } from "react";
+import { View, Pressable, ScrollView } from "react-native";
 import SportIcon from "./SportIcon";
 import { Notice } from "./Boards";
 import { useResource } from "./data";
-import { Theme, T, Button, Item, Segments, horizontal, wrap } from "./ui";
+import { Theme, T, Button, Dropdown, Icon, Item, Segments, horizontal } from "./ui";
 import {
   LEAGUES,
   leagueById,
@@ -13,6 +13,7 @@ import {
   standingsPath,
   standingsGroups,
   leadersPath,
+  leaderStats,
   formatValue,
   seasonLabel,
 } from "./leagues.cjs";
@@ -48,7 +49,7 @@ export function League({ id, open, navigate }) {
       </T>
       {tabs.length > 1 && <Segments options={tabs} value={tab} choose={setTab} />}
       {tab === "Standings" ? (
-        <Standings id={id} />
+        <Standings id={id} open={open} />
       ) : tab === "Leaders" ? (
         <Leaders id={id} open={open} />
       ) : id === "tennis" ? (
@@ -66,7 +67,8 @@ function Seasons({ id, data, choose }) {
     return <T color={c.muted}>{seasonLabel(id, data.season)} season</T>;
   const labels = seasons.map((season) => seasonLabel(id, season));
   return (
-    <Segments
+    <Dropdown
+      label="Season"
       options={labels}
       value={seasonLabel(id, data.season)}
       choose={(label) => choose(seasons[labels.indexOf(label)])}
@@ -113,7 +115,7 @@ function Row({ rank, name, detail, values, onPress, header }) {
     </Container>
   );
 }
-function Standings({ id }) {
+function Standings({ id, open }) {
   const c = useContext(Theme);
   const [season, setSeason] = useState(null);
   const resource = useResource(standingsPath(id, season));
@@ -122,7 +124,7 @@ function Standings({ id }) {
   const columns = standingsColumns(id);
   return (
     <>
-      {data && <Seasons id={id} data={data} choose={setSeason} />}
+      {!!data?.season && <Seasons id={id} data={data} choose={setSeason} />}
       {!!data?.standings_date && (
         <T color={c.muted}>
           As of {new Date(data.standings_date + "T12:00:00").toLocaleDateString()}
@@ -143,6 +145,9 @@ function Standings({ id }) {
               rank={row.rank}
               name={row.name || row.abbrev}
               values={columns.map(([, key]) => standingsValue(row, key))}
+              onPress={
+                id === "pwhl" ? () => open({ type: "Roster", team: { id: row.team_id, name: row.name } }) : undefined
+              }
             />
           ))}
         </View>
@@ -150,71 +155,183 @@ function Standings({ id }) {
     </>
   );
 }
-function Leaders({ id, open }) {
-  const [query, setQuery] = useState({});
-  const [shown, setShown] = useState(null);
+const openPlayer = (open, league, player) =>
+  player.player_id
+    ? () => open({ type: "Player", person: { id: player.player_id, name: player.name, league } })
+    : undefined;
+// The last list stays on screen while the next one loads.
+function useLeaders(id, query) {
   const resource = useResource(leadersPath(id, query));
-  // The choices stay on screen while the next list loads.
+  const [shown, setShown] = useState(null);
   useEffect(() => {
     if (resource.data) setShown(resource.data);
   }, [resource.data]);
-  const data = resource.data;
-  const categories = shown?.categories || [];
-  const categoryKey = query.category || shown?.category;
-  const category = categories.find((x) => x.key === categoryKey);
-  const stat = query.stat || (data || shown)?.stat;
-  const column = category?.stats.find((x) => x.key === stat);
+  return { resource, data: resource.data || shown };
+}
+function Leaders({ id, open }) {
+  const [season, setSeason] = useState(null);
+  const { resource, data } = useLeaders(id, { season, limit: 3 });
+  const stats = leaderStats(data);
+  if (!stats.length) return <Notice resource={resource} empty="No leaders available." />;
   return (
     <>
-      {shown && (
-        <Seasons
-          id={id}
-          data={{ ...shown, season: query.season || shown.season }}
-          choose={(season) => setQuery({ season })}
+      <Seasons id={id} data={{ ...data, season: season || data.season }} choose={setSeason} />
+      {resource.error && <Notice resource={resource} />}
+      {stats.map((stat) => (
+        <StatLeaders key={stat.key} id={id} season={season || data.season} stat={stat} open={open} />
+      ))}
+    </>
+  );
+}
+function StatLeaders({ id, season, stat, open }) {
+  const c = useContext(Theme);
+  const resource = useResource(leadersPath(id, { season, stat: stat.key, limit: 3 }));
+  const leaders = resource.data?.leaders || [];
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={stat.label + ", see all"}
+        onPress={() => open({ type: "Leaders", league: id, season, stat: stat.key })}
+        style={[horizontal, { justifyContent: "space-between", minHeight: 48 }]}
+      >
+        <T size={20} bold style={{ flexShrink: 1 }}>
+          {stat.label}
+        </T>
+        <View style={[horizontal, { gap: 4 }]}>
+          <T size={15} bold color={c.action}>
+            See all
+          </T>
+          <Icon name="right" size={16} />
+        </View>
+      </Pressable>
+      {leaders.map((player, i) => (
+        <Row
+          key={player.player_id ?? player.name}
+          rank={i + 1}
+          name={player.name}
+          detail={player.team}
+          values={[formatValue(player[stat.key], stat.format)]}
+          onPress={openPlayer(open, id, player)}
         />
-      )}
-      {categories.length > 1 && (
-        <Segments
-          options={categories.map((x) => x.label)}
-          value={category?.label}
-          choose={(label) => {
-            const next = categories.find((x) => x.label === label);
-            setQuery({ season: query.season, category: next.key, stat: next.stats[0].key });
-          }}
-        />
-      )}
-      {category?.stats.length > 1 && (
-        <View style={wrap}>
-          {category.stats.map((x) => (
-            <Button
-              key={x.key}
-              label={x.label}
-              selected={x.key === stat}
-              onPress={() => setQuery({ season: query.season, category: category.key, stat: x.key })}
-            />
-          ))}
+      ))}
+      {!leaders.length && <Notice resource={resource} empty="No leaders available." />}
+    </View>
+  );
+}
+const COLUMN = 64;
+const CELL = { height: 56, justifyContent: "center" };
+// Each heading asks the API for the top players in that stat. Sorting the rows on screen would only
+// reorder the leaders of the stat before it.
+export function LeadersTable({ league: id, season: firstSeason, stat: firstStat, open }) {
+  const c = useContext(Theme);
+  const [season, setSeason] = useState(firstSeason);
+  const [sort, setSort] = useState(firstStat);
+  const { resource, data } = useLeaders(id, { season, stat: sort, limit: 50 });
+  const scroll = useRef(null);
+  const placed = useRef(false);
+  const stats = leaderStats(data);
+  const line = { borderTopWidth: 1, borderColor: c.line };
+  // Open with the chosen stat in view. Later sorts keep the reader's place.
+  const place = () => {
+    if (placed.current) return;
+    placed.current = true;
+    scroll.current?.scrollTo({ x: stats.findIndex((x) => x.key === sort) * COLUMN, animated: false });
+  };
+  return (
+    <>
+      <T size={34} bold>
+        {leagueById(id).label} leaders
+      </T>
+      {data && <Seasons id={id} data={{ ...data, season }} choose={setSeason} />}
+      {(resource.error || !data?.leaders?.length) && <Notice resource={resource} empty="No leaders available." />}
+      {!!data?.leaders?.length && (
+        <View style={{ flexDirection: "row", opacity: resource.data ? 1 : 0.5 }}>
+          <View style={{ width: 156, borderRightWidth: 1, borderColor: c.line }}>
+            <View style={CELL}>
+              <T size={13} color={c.muted}>
+                Player
+              </T>
+            </View>
+            {data.leaders.map((player, i) => (
+              <Pressable
+                key={player.player_id ?? player.name}
+                accessibilityRole="button"
+                disabled={!player.player_id}
+                onPress={openPlayer(open, id, player)}
+                style={[CELL, line, { paddingRight: 8 }]}
+              >
+                <T size={14} bold numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  {player.name}
+                </T>
+                <T size={12} color={c.muted} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  {[i + 1, player.team, player.games && player.games + " GP"].filter(Boolean).join(" · ")}
+                </T>
+              </Pressable>
+            ))}
+          </View>
+          <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={place}>
+            {stats.map((stat) => {
+              const on = stat.key === sort;
+              return (
+                <View key={stat.key} style={{ width: COLUMN }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={"Sort by " + stat.label}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setSort(stat.key)}
+                    style={[CELL, { alignItems: "flex-end" }]}
+                  >
+                    <T
+                      size={12}
+                      bold
+                      maxFontSizeMultiplier={1.2}
+                      color={on ? c.action : c.muted}
+                      style={{ textAlign: "right" }}
+                    >
+                      {stat.short}
+                    </T>
+                    {on && <Icon name="down" size={12} />}
+                  </Pressable>
+                  {data.leaders.map((player) => (
+                    <View key={player.player_id ?? player.name} style={[CELL, line]}>
+                      <T
+                        size={14}
+                        bold={on}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.3}
+                        style={{ textAlign: "right", fontVariant: ["tabular-nums"] }}
+                      >
+                        {formatValue(player[stat.key], stat.format)}
+                      </T>
+                    </View>
+                  ))}
+                </View>
+              );
+            })}
+          </ScrollView>
         </View>
       )}
-      {!data?.leaders?.length ? (
-        <Notice resource={resource} empty="No leaders available." />
-      ) : (
+    </>
+  );
+}
+export function Roster({ team }) {
+  const resource = useResource("pwhl/teams/" + encodeURIComponent(team.id) + "/roster");
+  const players = resource.data || [];
+  return (
+    <>
+      <T size={34} bold>
+        {team.name}
+      </T>
+      {players.length ? (
         <View>
-          <Row header name="Player" values={[column?.label || ""]} />
-          {data.leaders.map((player, i) => (
-            <Row
-              key={player.player_id ?? player.name}
-              rank={i + 1}
-              name={player.name}
-              detail={[player.team, player.games && player.games + " games"].filter(Boolean).join(" · ")}
-              values={[formatValue(player[stat], column?.format)]}
-              onPress={
-                player.player_id
-                  ? () => open({ type: "Player", person: { id: player.player_id, name: player.name, league: id } })
-                  : undefined
-              }
-            />
+          <Row header name="Player" values={["Position"]} />
+          {players.map((player) => (
+            <Row key={player.id} rank={player.number} name={player.name} values={[player.position]} />
           ))}
         </View>
+      ) : (
+        <Notice resource={resource} empty="No roster available." />
       )}
     </>
   );

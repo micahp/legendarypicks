@@ -41,8 +41,7 @@ import {
 } from "./Details";
 import NativeHome from "./NativeHome";
 import NativeScores from "./NativeScores";
-import NativePwhl from "./NativePwhl";
-import { Leagues, League } from "./NativeLeagues";
+import { Leagues, League, LeadersTable, Roster } from "./NativeLeagues";
 import NativeProps from "./NativeProps";
 import NativePredict from "./NativePredict";
 import NativeEsports from "./NativeEsports";
@@ -55,7 +54,7 @@ import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
 import NativeNbaWeeklyLineup, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaWeeklyPreview } from "./NativeNbaWeeklyLineup";
 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
-const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esports", "UFC", "Bracket", "PWHL",
+const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esports", "UFC", "Bracket",
   "News", "Game article", "News article", "Matchup", "Game"]);
 const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA lineups", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game", Explore: "Search" };
 
@@ -373,8 +372,10 @@ function Screen({ screen, ...props }) {
       return <Leagues {...props} />;
     case "League":
       return <League {...props} id={screen.league} />;
-    case "PWHL":
-      return <NativePwhl />;
+    case "Leaders":
+      return <LeadersTable {...screen} open={open} />;
+    case "Roster":
+      return <Roster team={screen.team} />;
     case "Bracket":
       return <NativeBracket />;
     case "News":

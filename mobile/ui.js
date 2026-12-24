@@ -1,5 +1,5 @@
-import React, { createContext, useContext } from "react";
-import { View, Text, Pressable, ScrollView, TextInput } from "react-native";
+import React, { createContext, useContext, useState } from "react";
+import { View, Text, Modal, Pressable, ScrollView, TextInput } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 export const Theme = createContext(null);
@@ -79,6 +79,7 @@ const icons = {
   More: "M5 11A1 1 0 1 0 5 13A1 1 0 1 0 5 11M12 11A1 1 0 1 0 12 13A1 1 0 1 0 12 11M19 11A1 1 0 1 0 19 13A1 1 0 1 0 19 11",
   search: "M17 10A7 7 0 1 0 3 10A7 7 0 1 0 17 10M15 15L21 21",
   right: "M9 5L16 12L9 19",
+  down: "M5 9L12 16L19 9",
   back: "M15 5L8 12L15 19",
   pin: "M4 10A8 8 0 0 1 20 10Q20 15 12 22Q4 15 4 10M15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10",
   school: "M2 9L12 4L22 9L12 14ZM6 11V17Q12 21 18 17V11M22 9V16",
@@ -202,6 +203,63 @@ export function Search({ placeholder, value, onChangeText, ...props }) {
         <Button label="Clear" plain onPress={() => onChangeText("")} />
       )}
     </View>
+  );
+}
+export function Dropdown({ label, options, value, choose }) {
+  const c = useContext(Theme);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label + ", " + value}
+        onPress={() => setOpen(true)}
+        style={[
+          horizontal,
+          { alignSelf: "flex-start", gap: 8, minHeight: 44, paddingHorizontal: 15, borderRadius: 12, backgroundColor: c.surface },
+        ]}
+      >
+        <T size={15} bold>
+          {value}
+        </T>
+        <Icon name="down" size={16} color={c.muted} />
+      </Pressable>
+      <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityLabel={"Close " + label}
+          onPress={() => setOpen(false)}
+          style={{ flex: 1, justifyContent: "center", padding: 40, backgroundColor: "rgba(0,0,0,0.5)" }}
+        >
+          <View
+            accessibilityViewIsModal
+            style={{ maxHeight: "70%", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 20, backgroundColor: c.bg }}
+          >
+            <T size={20} bold accessibilityRole="header" style={{ paddingVertical: 8 }}>
+              {label}
+            </T>
+            <ScrollView style={{ flexGrow: 0 }}>
+              {options.map((option) => (
+                <Pressable
+                  key={option}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: option === value }}
+                  onPress={() => {
+                    setOpen(false);
+                    choose(option);
+                  }}
+                  style={[horizontal, { justifyContent: "space-between", minHeight: 48, borderTopWidth: 1, borderColor: c.line }]}
+                >
+                  <T bold color={option === value ? c.action : c.fg}>
+                    {option}
+                  </T>
+                  {option === value && <Icon name="check" size={18} />}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 export function Segments({ options, value, choose }) {

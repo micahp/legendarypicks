@@ -47,7 +47,7 @@ function nativePathFor(url) {
 
 // The app screen for a navigate() path. `tab` switches the bottom bar; anything else opens on top.
 const TAB_PATHS = { '/': 'Home', '/scores': 'Scores', '/props': 'Props' };
-const SCREEN_PATHS = { '/leagues': 'Leagues', '/news': 'News', '/predict': 'Predict', '/esports': 'Esports', '/brackets': 'Bracket', '/leagues/pwhl': 'PWHL' };
+const SCREEN_PATHS = { '/leagues': 'Leagues', '/news': 'News', '/predict': 'Predict', '/esports': 'Esports', '/brackets': 'Bracket' };
 function screenFor(path, item) {
   if (TAB_PATHS[path]) return { tab: TAB_PATHS[path] };
   if (path === '/news' && item) return { type: item.kind ? 'Game article' : 'News article', story: item };
@@ -68,7 +68,6 @@ const MORE = [
   { label: 'News', description: 'Previews, recaps and conversations', path: '/news' },
   { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
   { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
-  { label: 'PWHL', description: 'Standings and team rosters', path: '/leagues/pwhl' },
   { label: 'Bracket Challenge', description: 'College football playoff bracket', path: '/brackets' },
   { label: 'UFC picks and lineups', description: 'Pick winners on the next card', path: '/leagues/ufc?tab=predict' },
 ];
