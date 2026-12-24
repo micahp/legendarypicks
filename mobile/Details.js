@@ -296,7 +296,9 @@ function YourRecord({ p, jump }) {
   const c = useContext(Theme);
   const record = usePickRecord();
   const now = Date.now();
-  const ahead = record.picks.filter((x) => !x.result);
+  const ahead = record.picks
+    .filter((x) => !x.result)
+    .sort((a, b) => (a.lockAt || 0) - (b.lockAt || 0));
   const graded = record.picks
     .filter((x) => x.result)
     .sort((a, b) => b.settledAt - a.settledAt);
