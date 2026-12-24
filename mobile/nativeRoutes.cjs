@@ -31,7 +31,7 @@ function isNativeBracket(url) {
 // Website links that should open the native screen instead of the WebView. Returns the native
 // navigate() path, or null when the link stays on the web. Covers the same screens the tab bar and
 // More menu open, plus native game detail and the native UFC tabs.
-const NATIVE_PATHS = ['/scores', '/news', '/props', '/predict', '/esports', '/brackets', '/leagues/pwhl'];
+const NATIVE_PATHS = ['/scores', '/news', '/props', '/predict', '/esports', '/watch', '/brackets', '/leagues/pwhl'];
 const LEAGUE_PATH = /^\/leagues\/([a-z]+)$/;
 const GAME_PATH = /^\/game\/(nba|nfl|ncaaf|nhl|mlb|mls|wc|lcup|ufc|call-of-duty)\/[A-Za-z0-9_.%-]+$/;
 
@@ -47,7 +47,7 @@ function nativePathFor(url) {
 
 // The app screen for a navigate() path. `tab` switches the bottom bar; anything else opens on top.
 const TAB_PATHS = { '/': 'Home', '/scores': 'Scores', '/props': 'Props' };
-const SCREEN_PATHS = { '/leagues': 'Leagues', '/news': 'News', '/predict': 'Predict', '/esports': 'Esports', '/brackets': 'Bracket' };
+const SCREEN_PATHS = { '/leagues': 'Leagues', '/news': 'News', '/predict': 'Predict', '/esports': 'Esports', '/watch': 'Watch', '/brackets': 'Bracket' };
 function screenFor(path, item) {
   if (TAB_PATHS[path]) return { tab: TAB_PATHS[path] };
   if (path === '/news' && item) return { type: item.kind ? 'Game article' : 'News article', story: item };
@@ -68,6 +68,7 @@ const MORE = [
   { label: 'News', description: 'Previews, recaps and conversations', path: '/news' },
   { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
   { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
+  { label: 'Watch', description: 'Free official broadcasts you can play here', path: '/watch' },
   { label: 'Bracket Challenge', description: 'College football playoff bracket', path: '/brackets' },
   { label: 'UFC picks and lineups', description: 'Pick winners on the next card', path: '/leagues/ufc?tab=predict' },
 ];
