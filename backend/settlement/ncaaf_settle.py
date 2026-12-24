@@ -115,7 +115,7 @@ def _record_attempts(con: sqlite3.Connection, game_id: int, attempts: list) -> N
 
 
 def _cfbd_rows(con: sqlite3.Connection, espn_event_id: str) -> dict:
-    """{espn athlete id: stats dict} for this event. Team rows (negative ids)
+    """{espn athlete id: (stats dict, source)} for this event. Team rows (negative ids)
     are skipped: a prop never prices the team entity, and its stats line would
     otherwise shadow a missing athlete."""
     has_table = con.execute(
@@ -125,11 +125,11 @@ def _cfbd_rows(con: sqlite3.Connection, espn_event_id: str) -> dict:
         return {}
     rows = {}
     for row in con.execute(
-            "SELECT source_player_key, stats FROM player_game_logs "
+            "SELECT source_player_key, stats, source FROM player_game_logs "
             "WHERE league='ncaaf' AND game_id=? AND CAST(source_player_key AS INTEGER)>0",
             (str(espn_event_id),)):
         try:
-            rows[str(row["source_player_key"])] = json.loads(row["stats"] or "{}")
+            rows[str(row["source_player_key"])] = (json.loads(row["stats"] or "{}"), row["source"])
         except (TypeError, ValueError):
             continue
     return rows
@@ -168,13 +168,14 @@ def _settle_ncaaf_props(con: sqlite3.Connection, game, props: list,
         keys = _CFBD_MARKETS.get(canonical)
         row = cfbd.get(str(prop["espn_id"] or ""))
         if keys and row is not None:
-            actual = _cfbd_value(row, keys)
+            stats, source = row
+            actual = _cfbd_value(stats, keys)
             if actual is not None:
                 if _grade_actual(con, prop, actual, now):
                     settled += 1
                     attempts[prop["id"]] = {
                         "prop_id": prop["id"], "stage": "cfbd",
-                        "terminal": "settled", "reason": "cfbd_line",
+                        "terminal": "settled", "reason": f"{source or 'cfbd'}_line",
                         "actual_value": actual, "hit": None}
                 else:
                     attempts[prop["id"]] = {
