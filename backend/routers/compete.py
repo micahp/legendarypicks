@@ -1,5 +1,6 @@
 """Passwordless accounts and shared CFP competitions."""
 import json
+import logging
 import os
 import sqlite3
 import time
@@ -15,6 +16,7 @@ import competition_store as store
 from routers.brackets import db as bracket_db
 
 router = APIRouter(prefix="/api/compete")
+log = logging.getLogger("uvicorn.error")
 
 
 @contextmanager
@@ -98,6 +100,9 @@ def normalize(body):
 def start(body: Start, request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     ident = normalize(body)
+    if not delivery.available(body.kind):
+        raise HTTPException(503, "Text codes are not available yet. Use email." if body.kind == "phone"
+                            else "Email codes are not available yet.")
     now = int(time.time())
     ip = request.client.host if request.client else "unknown"
     with transaction() as c:
@@ -108,9 +113,13 @@ def start(body: Start, request: Request, response: Response):
             cid, code = store.challenge(c, ident, now)
     if not allowed:
         raise HTTPException(429, "Too many requests. Try again later.")
+    sent_at = time.monotonic()
     try:
         delivery.send(ident, code)
     except Exception as exc:
+        # The address is never logged; the method, error and time are enough to find the cause.
+        log.warning("sign-in code delivery failed: kind=%s error=%s: %s after %.1fs",
+                    body.kind, type(exc).__name__, exc, time.monotonic() - sent_at)
         with transaction() as c:
             c.execute("DELETE FROM challenges WHERE id=?", (cid,))
         raise HTTPException(503, "Code delivery unavailable. Try again later.") from exc

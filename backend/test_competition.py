@@ -28,6 +28,8 @@ class CompetitionTests(unittest.TestCase):
         self.codes = {}
         self.delivery = patch.object(compete.delivery, "send", side_effect=lambda ident, code: self.codes.update({ident: code}))
         self.manifest = patch.object(compete, "manifest", side_effect=lambda: self.m)
+        self.available = patch.object(compete.delivery, "available", return_value=True)
+        self.available.start()
         self.delivery.start()
         self.manifest.start()
         app = FastAPI()
@@ -41,6 +43,7 @@ class CompetitionTests(unittest.TestCase):
         self.client.close()
         self.manifest.stop()
         self.delivery.stop()
+        self.available.stop()
         self.env.stop()
         self.tmp.cleanup()
 
