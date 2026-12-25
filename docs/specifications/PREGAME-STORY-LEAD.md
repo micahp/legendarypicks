@@ -16,9 +16,13 @@ It also covers how the existing preview paragraph stays in step with the data it
 - The line is at least the market's minimum.
 - The player has at least 10 earlier games in the same history the prop chart reads (`routers.props.prop_history`).
 
-One provider is used per line, in `PROVIDER_ORDER` (PrizePicks first), at its newest pregame capture. When a book also quotes alternate lines, the main line is the one priced closest to even money.
+Lines follow the [prop history audit](../evaluation/prop-history-audit/2026-12-25/REPORT.md)'s rule (`audit_prop_history.choose_main_line`):
 
-Candidates are scored by the gap between the last-5 and longest-window clear rates, with a small, capped weight for line size. When the prop history audit publishes its clean list, the candidates come from that list.
+- Each provider is judged alone, in `PROVIDER_ORDER` (PrizePicks first).
+- Only the provider's last pregame capture counts. Its main line is the only line there, or the two-sided line priced closest to even money. With no single main line (a tie, or several unpriced lines), the next provider is used.
+- A provider family whose recent rows for the league were last seen after the start more than 20% of the time is not used (`load_provider_health`, last 14 days, at least 50 rows). In December that left out Bovada for NBA (85%) and NFL (44%). The lead lists them in `excluded_providers`.
+
+Candidates are scored by the gap between the last-5 and longest-window clear rates, with a small, capped weight for line size.
 
 **Withheld evidence.** A team gets no featured player while its latest final has no box scores in the logs (`stale_teams` in the response). Its history would be missing that game.
 

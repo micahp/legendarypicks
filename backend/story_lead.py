@@ -221,62 +221,112 @@ def load_stakes(lg: str, a: str, b: str, season: int | None) -> list[str]:
         return []
 
 
+# The prop history audit (backend/audit_prop_history.py, report under
+# docs/evaluation/prop-history-audit/) found that some providers keep a board up after the
+# start: in December 85% of Bovada's NBA rows and 44% of its NFL rows were last seen after
+# tip, while RotoWire's books had none. A provider whose recent rows for this league were
+# last seen after the start this often is not used for a featured line.
+LATE_SHARE_LIMIT = 0.20
+HEALTH_DAYS = 14
+_health_cache: dict[str, tuple[dt.datetime, dict]] = {}
+
+
+def provider_family(source: str | None) -> str:
+    return (source or "").split(":")[0].lower()
+
+
+def load_provider_health(con, lg: str, now: dt.datetime) -> dict[str, dict]:
+    """{provider family: {rows, late, share}} over recent started games of this league.
+
+    The audit's contamination measure, read from the same props and prop_games rows: the
+    share of a provider's rows whose last sighting (captured_at) is after the game's start.
+    Computed at most hourly per league; a missing table answers {} (nothing is excluded)."""
+    hit = _health_cache.get(lg)
+    if hit and (now - hit[0]).total_seconds() < 3600:
+        return hit[1]
+    since = _iso(now - dt.timedelta(days=HEALTH_DAYS))
+    try:
+        rows = con.execute(
+            """SELECT p.source, COUNT(*) AS n,
+                      SUM(CASE WHEN SUBSTR(REPLACE(p.captured_at, ' ', 'T'), 1, 19)
+                                    > SUBSTR(REPLACE(pg.start_time, ' ', 'T'), 1, 19)
+                               THEN 1 ELSE 0 END) AS late
+                 FROM props p JOIN prop_games pg ON pg.id = p.game_id
+                WHERE LOWER(pg.league) = ? AND pg.start_time IS NOT NULL
+                  AND SUBSTR(pg.start_time, 1, 19) >= SUBSTR(?, 1, 19)
+                  AND SUBSTR(pg.start_time, 1, 19) < SUBSTR(?, 1, 19)
+                GROUP BY p.source""", (lg, since, _iso(now))).fetchall()
+    except sqlite3.Error:
+        return {}
+    out: dict[str, dict] = {}
+    for r in rows:
+        fam = provider_family(r[0])
+        cell = out.setdefault(fam, {"rows": 0, "late": 0})
+        cell["rows"] += int(r[1] or 0)
+        cell["late"] += int(r[2] or 0)
+    for cell in out.values():
+        cell["share"] = round(cell["late"] / cell["rows"], 3) if cell["rows"] else 0.0
+    _health_cache[lg] = (now, out)
+    return out
+
+
 LOADERS: dict[str, Callable] = {
     "game": load_game, "props": load_pregame_props, "history": load_history,
     "team_logs_through": load_team_logs_through, "last_final": load_last_final,
-    "strength": load_strength, "stakes": load_stakes,
+    "strength": load_strength, "stakes": load_stakes, "provider_health": load_provider_health,
 }
+
+
+def unusable_providers(health: dict[str, dict]) -> set[str]:
+    """Provider families the audit's rule leaves out for this league right now."""
+    return {fam for fam, cell in (health or {}).items()
+            if cell.get("rows", 0) >= 50 and cell.get("share", 0.0) > LATE_SHARE_LIMIT}
 
 
 # --------------------------------------------------------------------------- selection
 
-def _main_lines(props: list[dict], lg: str, teams: set[str]) -> list[dict]:
-    """One line per player and market: the chosen provider's newest pregame over line."""
-    markets = FEATURE_MARKETS.get(lg, {})
+def _main_lines(props: list[dict], lg: str, teams: set[str],
+                unusable: set[str] | frozenset = frozenset(),
+                markets: dict | None = None) -> list[dict]:
+    """One line per player and market, by the prop history audit's rule.
+
+    Each provider is judged alone, in PROVIDER_ORDER. Its main line comes from its LAST
+    pregame capture: the only line there, or the two-sided line priced closest to even
+    money (audit_prop_history.choose_main_line). A provider with no single main line (a tie,
+    or several lines without prices) is skipped for the next one. A provider family the
+    audit rule leaves out for this league (unusable) is never used."""
+    from audit_prop_history import choose_main_line
+    markets = FEATURE_MARKETS.get(lg, {}) if markets is None else markets
     by_key: dict[tuple, list[dict]] = {}
     for r in props:
         market = (r["market"] or "").split("___")[0].lower()
-        if market not in markets or (r["side"] or "").lower() != "over":
+        side = (r["side"] or "").lower()
+        if market not in markets or side not in ("over", "under"):
             continue
         if (r.get("player_team") or "") not in teams:
             continue  # a player the roster does not put in this game is not featured
-        by_key.setdefault((r["player_id"], market), []).append({**r, "market": market})
+        if provider_family(r.get("source")) in unusable:
+            continue
+        by_key.setdefault((r["player_id"], market), []).append({**r, "market": market, "side": side})
     lines = []
     for (pid, market), rows in by_key.items():
         providers: dict[str, list[dict]] = {}
         for r in rows:
             providers.setdefault(r["source"] or "", []).append(r)
-        source = sorted(providers, key=_provider_rank)[0]
-        latest = max(r["captured"] for r in providers[source])
-        newest = _main_line([r for r in providers[source] if r["captured"] == latest])
-        if float(newest["line"]) < markets[market][3]:
-            continue
-        lines.append(newest)
+        for source in sorted(providers, key=_provider_rank):
+            quotes = [{**r, "captured_at": _iso(r["captured"])} for r in providers[source]]
+            line, _reason, _detail = choose_main_line(quotes)
+            if line is None:
+                continue
+            overs = [r for r in providers[source] if float(r["line"]) == float(line) and r["side"] == "over"]
+            if not overs:
+                continue  # the main line has no over quote to compare results with
+            newest = max(overs, key=lambda r: r["captured"])
+            minimum = markets[market][3] if isinstance(markets[market], tuple) else 0.0
+            if float(newest["line"]) >= minimum:
+                lines.append(newest)
+            break
     return lines
-
-
-def _implied(odds) -> float | None:
-    try:
-        o = float(odds)
-    except (TypeError, ValueError):
-        return None
-    if o == 0:
-        return None
-    return 100 / (o + 100) if o > 0 else -o / (-o + 100)
-
-
-def _main_line(rows: list[dict]) -> dict:
-    """The main line among one capture's quotes. A book that also lists alternate lines
-    (Bovada quotes 5.5 and 6.5 rebounds side by side) prices its main line nearest even
-    money; without prices, the middle line."""
-    if len(rows) == 1:
-        return rows[0]
-    priced = [(abs(p - 0.5), float(r["line"]), r) for r in rows
-              if (p := _implied(r.get("odds"))) is not None]
-    if priced:
-        return min(priced, key=lambda t: (t[0], t[1]))[2]
-    ordered = sorted(rows, key=lambda r: float(r["line"]))
-    return ordered[(len(ordered) - 1) // 2]
 
 
 def _windows(values: list[float], line: float) -> dict:
@@ -353,8 +403,9 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
         if last_final and (not through or str(through)[:10] < last_final):
             stale_teams[team] = {"last_final": last_final, "logs_through": through}
 
+    unusable = unusable_providers(L["provider_health"](con, lg, now))
     candidates = []
-    for prop in _main_lines(L["props"](con, lg, game_id, start), lg, teams):
+    for prop in _main_lines(L["props"](con, lg, game_id, start), lg, teams, unusable):
         if prop["player_team"] in stale_teams:
             continue
         line = float(prop["line"])
@@ -378,7 +429,10 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
     # Highest score; ties to the bigger line (the more prominent player), then the name.
     candidates.sort(key=lambda c: (-c["score"], -float(c["prop"]["line"]), c["prop"]["player_name"]))
     pick = candidates[0]
-    return {"lead": _write(lg, game_id, game, start, pick, now, L)}
+    lead = _write(lg, game_id, game, start, pick, now, L)
+    lead["score"] = round(pick["score"], 4)
+    lead["excluded_providers"] = sorted(unusable)
+    return {"lead": lead}
 
 
 # --------------------------------------------------------------------------- writing

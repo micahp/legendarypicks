@@ -62,6 +62,7 @@ def world():
         "last_final": lambda con, lg, team, before: w["last_final"].get(team),
         "strength": lambda lg, team: w["strength"].get(team),
         "stakes": lambda lg, a, b, season: [],
+        "provider_health": lambda con, lg, now: {},
     }
     w["con"] = sqlite3.connect(":memory:")
     w["con"].row_factory = sqlite3.Row
@@ -157,14 +158,75 @@ def test_rotowire_relayed_book_is_named():
     assert story_lead.provider_label("prizepicks") == "PrizePicks"
 
 
+def _side(row, side, odds):
+    return {**row, "side": side, "odds": odds}
+
+
 def test_alternate_lines_resolve_to_the_main_line(world):
+    # The prop history audit's rule: in the provider's last capture, the two-sided line
+    # priced closest to even money is the main line.
+    t = "2026-12-25T12:36:13Z"
+    rows = []
+    for line, over, under in ((52.5, -300, 230), (72.5, -115, -105), (92.5, 210, -270)):
+        base = _prop(4775, "Blake Corum", "LAR", "rushing_yards", line, t, "bovada")
+        rows += [_side(base, "over", over), _side(base, "under", under)]
+    world["props"] = rows
+    assert lead_of(world)["lead"]["featured"]["line"] == 72.5
+
+
+def test_several_one_sided_lines_have_no_main_line_and_the_next_provider_is_used(world):
     t = "2026-12-25T12:36:13Z"
     world["props"] = [
-        {**_prop(4775, "Blake Corum", "LAR", "rushing_yards", 52.5, t, "bovada"), "odds": -300},
-        {**_prop(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, t, "bovada"), "odds": -115},
-        {**_prop(4775, "Blake Corum", "LAR", "rushing_yards", 92.5, t, "bovada"), "odds": 210},
+        {**_prop(4775, "Blake Corum", "LAR", "rushing_yards", 52.5, t, "prizepicks"), "odds": -300},
+        {**_prop(4775, "Blake Corum", "LAR", "rushing_yards", 92.5, t, "prizepicks"), "odds": 210},
+        _prop(4775, "Blake Corum", "LAR", "rushing_yards", 73.5, t, "underdog"),
+    ]
+    lead = lead_of(world)["lead"]
+    assert lead["featured"]["line"] == 73.5 and lead["featured"]["provider"] == "Underdog"
+
+
+def test_only_the_last_pregame_capture_counts(world):
+    world["props"] = [
+        _prop(4775, "Blake Corum", "LAR", "rushing_yards", 70.5, "2026-12-25T09:00:00Z"),
+        _prop(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "2026-12-25T12:36:13Z"),
     ]
     assert lead_of(world)["lead"]["featured"]["line"] == 72.5
+
+
+def test_a_provider_that_keeps_its_board_up_after_the_start_is_not_used(world):
+    t = "2026-12-25T12:36:13Z"
+    world["props"] = [
+        _prop(4775, "Blake Corum", "LAR", "rushing_yards", 77.5, t, "bovada"),
+        _prop(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, t, "rotowire:prizepicks"),
+    ]
+    # bovada ranks ahead of a RotoWire relay in PROVIDER_ORDER, but most of its recent rows
+    # were still on the board after kickoff
+    world["loaders"]["provider_health"] = lambda con, lg, now: {
+        "bovada": {"rows": 1000, "late": 440, "share": 0.44},
+        "rotowire": {"rows": 1000, "late": 0, "share": 0.0}}
+    lead = lead_of(world)["lead"]
+    assert lead["featured"]["line"] == 72.5
+    assert lead["excluded_providers"] == ["bovada"]
+
+
+def test_provider_health_reads_the_late_share_from_the_rows():
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE prop_games(id INTEGER PRIMARY KEY, league TEXT, date TEXT, home TEXT,
+          away TEXT, espn_event_id TEXT, start_time TEXT);
+        CREATE TABLE props(id INTEGER PRIMARY KEY, game_id INTEGER, player_id INTEGER,
+          market TEXT, line REAL, side TEXT, source TEXT, captured_at TEXT);
+        INSERT INTO prop_games VALUES (1, 'nba', '2026-12-23', 'BOS', 'MIA', 'x', '2026-12-24T00:30:00Z');
+    """)
+    rows = [("bovada", "2026-12-24T01:30:00+00:00")] * 60 + [("bovada", "2026-12-23T23:00:00+00:00")] * 40
+    rows += [("rotowire:draftkings-sb", "2026-12-23T23:40:00+00:00")] * 80
+    con.executemany("INSERT INTO props(game_id, player_id, market, line, side, source, captured_at) "
+                    "VALUES (1, 1, 'points', 20.5, 'over', ?, ?)", rows)
+    story_lead._health_cache.clear()
+    health = story_lead.load_provider_health(con, "nba", NOW)
+    assert health["bovada"] == {"rows": 100, "late": 60, "share": 0.6}
+    assert health["rotowire"]["share"] == 0.0
+    assert story_lead.unusable_providers(health) == {"bovada"}
 
 
 def test_a_cold_streak_is_written_as_one(world):
