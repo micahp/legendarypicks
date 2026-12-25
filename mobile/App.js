@@ -465,7 +465,7 @@ function Shell() {
       </View>}
       <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map(tab => {
-          const selected = sheet ? tab.sheet === sheet : (showScores ? tab.id === 'scores' : showProps ? tab.id === 'props' : showNews ? tab.id === 'home' : (showEsports || showPwhl) ? tab.id === 'profile' : (showUfc || showBracket || showPredict) ? tab.id === 'compete' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
+          const selected = sheet ? tab.sheet === sheet : (showScores ? tab.id === 'scores' : (showNews || showProps || showEsports || showPwhl) ? tab.id === 'explore' : (showUfc || showBracket || showPredict) ? tab.id === 'play' : showHome ? tab.id === 'home' : tabForUrl(route) === tab.id);
           return (
             <Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={tab.label}
               accessibilityState={{ selected }}
@@ -499,7 +499,7 @@ function Shell() {
                 <Text accessible={false} style={styles.chevron}>›</Text>
               </Pressable>
             ))}
-            {sheet === 'profile' && (
+            {sheet === 'explore' && (
               <Pressable accessibilityRole="button" onPress={() => { setSheet(null); retry(); }} style={styles.menuRow}>
                 <Text style={styles.menuTitle}>Refresh page</Text>
               </Pressable>
