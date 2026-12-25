@@ -27,6 +27,10 @@ THE RULES, FIXED BEFORE LOOKING AT RESULTS:
   cutoff     the game's stored start time. A line is a pregame quote only if it was last
              seen at or before the cutoff. A line last seen after it may have been an
              in-game line; we cannot prove otherwise, so it never counts.
+  overwrite  if the provider's board was scraped again after the start, every line still
+             posted had its `captured_at` moved past the cutoff, so the lines left "before"
+             it are only the ones pulled earlier. The pregame board cannot be rebuilt, and
+             the unit does not count.
   main line  among the lines in that provider's LAST pregame capture, the two-sided line
              whose de-vigged over probability is closest to 50%. With no odds, the capture
              must hold exactly one line. Anything else is ambiguous and does not count.
@@ -75,6 +79,8 @@ VERDICTS = (
     "usable_push",       # pregame main line + push
     "after_cutoff_only", # every line this provider had was last seen after the start
     "ambiguous_line",    # pregame lines exist but no single main line can be chosen
+    "overwritten_after_start",  # the board was scraped again after the start, erasing
+                                # which lines were still on offer at the cutoff
     "void",              # main line found, result voided (player did not appear / no stat)
     "unsettled",         # main line found, game started, no result stored
     "no_start_time",     # the game has no stored start time, so no cutoff exists
@@ -333,6 +339,15 @@ def audit_units(rows: List[Dict], now: dt.datetime) -> List[Dict]:
         unit["lines_only_after_cutoff"] = len({r["line"] for r in post} - pregame_lines)
         if not pregame:
             unit["verdict"] = "after_cutoff_only"
+            units.append(unit)
+            continue
+        if post:
+            # The post-tip scrape overwrote captured_at on every line still posted, so the
+            # rows left before the cutoff are a biased remnant (lines pulled earlier), and
+            # the main line chosen from them would be wrong. Measured 2026-12-25: Tatum
+            # points on 12-23 kept only 36.5 and 30.5 "before" tip while DraftKings had 26.5.
+            unit["verdict"] = "overwritten_after_start"
+            unit["lines_pregame"] = len(pregame_lines)
             units.append(unit)
             continue
         line, reason, detail = choose_main_line(pregame)
@@ -712,13 +727,15 @@ def render_markdown(summary: Dict) -> str:
               "Usable over eligible games. Age is minutes between the last pregame sighting and "
               "the start, so it is an upper bound on staleness only for the last capture.", "",
               "| League | Provider | Market | Usable / eligible | After cutoff only | "
-              "Ambiguous | Void | Unsettled | Pushes | Median age (min) |",
-              "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+              "Overwritten after start | Ambiguous | Void | Unsettled | Pushes | "
+              "Median age (min) |",
+              "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for r in s["coverage"]:
         if r["eligible"] < s["min_cell"]:
             continue
         lines.append("| {league} | {provider} | {market} | {usable}/{eligible} ({pct}) | "
-                     "{after_cutoff_only} | {ambiguous_line} | {void} | {unsettled} | {pushes} | "
+                     "{after_cutoff_only} | {overwritten_after_start} | {ambiguous_line} | "
+                     "{void} | {unsettled} | {pushes} | "
                      "{age} |".format(pct=_pct(r["usable"], r["eligible"]),
                                       age=r["median_age_min"] if r["median_age_min"] is not None
                                       else "", **r))

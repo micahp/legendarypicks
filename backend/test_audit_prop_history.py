@@ -38,12 +38,14 @@ def only(units):
     return units[0]
 
 
-def test_a_line_last_seen_after_the_start_never_counts():
-    # The in-game line (seen 65 minutes after tip) is settled in the database, and it
-    # must not become the recorded pregame line.
+def test_a_board_scraped_again_after_the_start_does_not_count():
+    # The in-game line (seen 65 minutes after tip) is settled in the database. The
+    # rescrape also moved every still-posted pregame line past the cutoff, so the one
+    # line left "before" tip is a remnant, not the main line, and nothing counts.
     rows = pair(36.5, -200, -110, -110) + pair(22.5, 65, -110, -110)
     unit = only(audit.audit_units(rows, NOW))
-    assert unit["line"] == 36.5
+    assert unit["verdict"] == "overwritten_after_start"
+    assert "line" not in unit
     assert unit["rows_after_cutoff"] == 2
     assert unit["rows_after_cutoff_settled"] == 2
     assert unit["lines_only_after_cutoff"] == 1
