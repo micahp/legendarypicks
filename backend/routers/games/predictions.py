@@ -196,7 +196,9 @@ def _sports_slate(league, now_ms=None):
             " WHERE league=? AND ((state='in' AND game_date>=?) OR"
             " (state='pre' AND game_date>=? AND start_time>?))"
             " ORDER BY game_date, start_time, game_id",
-            (league, yesterday, today, now_iso),
+            # game_date is the publisher's US calendar day, so an evening game in the Americas is
+            # still "yesterday" in UTC after midnight; start_time decides whether it is upcoming.
+            (league, yesterday, yesterday, now_iso),
         ).fetchall()
         matches = [match for row in rows for match in [_snapshot_match(league, row)] if match]
         live_matches = [match for match in matches if match["live"]]

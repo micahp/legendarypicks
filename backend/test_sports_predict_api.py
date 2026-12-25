@@ -97,6 +97,26 @@ def test_stored_slate_uses_nearest_day_and_supports_soccer_draw(tmp_path):
     assert slate[0]["seedB"] == 1
 
 
+def test_evening_game_stays_open_after_utc_midnight(tmp_path):
+    # Dec 24 7:15 PM CT kickoff is Dec 25 01:15 UTC; ESPN files it under Dec 24.
+    path = tmp_path / "predict.db"
+    _create_db(path)
+    now = dt.datetime(2026, 12, 25, 0, 40, tzinfo=dt.timezone.utc)
+    with closing(_connection(path)) as con:
+        for game_id, day, start in (
+            ("tonight", "2026-12-24", now + dt.timedelta(minutes=35)),
+            ("tomorrow", "2026-12-25", now + dt.timedelta(hours=17)),
+        ):
+            iso = start.isoformat()
+            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+                "nfl", day, game_id, _payload(game_id, iso), "pre", iso, iso,
+            ))
+        con.commit()
+    with patch.object(games, "_db", lambda: _connection(path)):
+        slate, _ = predictions._sports_slate("nfl", int(now.timestamp() * 1000))
+    assert [match["gameId"] for match in slate] == ["tonight"]
+
+
 def test_prop_fallback_requires_exact_publisher_event_id(tmp_path):
     path = tmp_path / "predict.db"
     _create_db(path)
