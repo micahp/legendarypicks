@@ -1,0 +1,75 @@
+# Pregame story lead and preview freshness
+
+[Pregame story strategy](../STRATEGY-pregame-stories.md) · [Roadmap](../ROADMAP.md) · December 25, 2026 · Built on `feat/pregame-story-lead`, not deployed
+
+This is how the game page leads with one verified comparison beside one featured prop.
+It also covers how the existing preview paragraph stays in step with the data it cites.
+
+## Story lead
+
+`GET /api/game/{league}/{game_id}/lead` (`backend/story_lead.py`) covers NFL, NBA and NHL. No model is called.
+
+**Featured prop.** A candidate is a player-market from `FEATURE_MARKETS` that meets all of these:
+
+- The line was captured before the game's start. A line last seen after the start is not a pregame line.
+- The player's team is one of the two teams.
+- The line is at least the market's minimum.
+- The player has at least 10 earlier games in the same history the prop chart reads (`routers.props.prop_history`).
+
+One provider is used per line, in `PROVIDER_ORDER` (PrizePicks first), at its newest pregame capture. When a book also quotes alternate lines, the main line is the one priced closest to even money.
+
+Candidates are scored by the gap between the last-5 and longest-window clear rates, with a small, capped weight for line size. When the prop history audit publishes its clean list, the candidates come from that list.
+
+**Withheld evidence.** A team gets no featured player while its latest final has no box scores in the logs (`stale_teams` in the response). Its history would be missing that game.
+
+**Content.** Each lead has:
+
+- a header: matchup, date and time in CT
+- a headline in one of three forms: a streak over the line, five straight under it, or k of five
+- a supporting paragraph
+- the window comparison: last 5, 10 and 20 games against the same threshold, the preceding 15, and pushes counted separately
+- a last-5 table
+- the provider, line and capture time
+- the caveat from the strategy document
+- records and streaks, plus any certain stakes lines from `stakes.py`
+- links to the player's history (`/player/{id}?league=&market=&line=`, which opens that chart), all game props (`#props`) and the shared link (`?story=lead`)
+- an evidence list giving the source and observation time of each material claim
+
+**Storage.** Leads are stored in `game_story_lead`:
+
+- A lead is rechecked at most every `LP_STORY_LEAD_RECHECK_SECONDS` (default 900).
+- `built_at` changes only when the visible content changes.
+- When the evidence no longer supports a stored lead, it is marked `withheld` and served nowhere.
+- After the game starts, the last pregame lead is served with `frozen: true`. A shared link therefore shows the evidence that was sent.
+- `kick_game_stories` warms leads for upcoming games in the background, so News can title a preview with its lead.
+
+**News.** `/api/news/game-stories` titles a preview by its lead headline and adds a `lead` summary and `link`. The web News page shows these cards. The native feed uses the same titles.
+
+## Preview freshness (legacy model-written paragraph)
+
+Before this change, `generate_game_story` returned a cached preview that had form and stakes forever. The 76ers-Lakers preview kept 22-6 and 19-10 after both records moved.
+
+**Rechecking.** Each preview now stores a fingerprint of its grounding, which holds every fact the writer may use. The grounding is rebuilt at most every `LP_STORY_EVIDENCE_RECHECK_SECONDS` (default 900).
+
+- When the facts change, the whole story is rewritten, so its claims are recomputed together.
+- When the facts change but the rewrite fails, the story is withheld (`status: withheld_stale`).
+- `generated_at` moves only with the text.
+- A live game never rewrites its preview.
+- The last preview before kickoff is kept in `game_story_pregame`. `/story` serves it as `pregame` next to the recap.
+
+**Differential label.** The grounding's differential label now names the sport's unit:
+
+| League | Label | Source |
+| --- | --- | --- |
+| NFL, NBA | Point differential per game | Our standings stores |
+| NHL, soccer | Goal differential, season total | ESPN |
+| MLB | Run differential | — |
+
+Untraced fields are omitted. A model-written story that says "run differential" outside baseball is discarded.
+
+## Not built
+
+- Injury, lineup and role changes in the lead. LP has no verified current availability feed.
+- The Pro offer and paywall, keeping the selection through sign-in, and the daily three to five unlocked cards.
+- Measurement of chart opens, sends, recipient opens and the A/B split.
+- A preview image (Open Graph) for shared links.

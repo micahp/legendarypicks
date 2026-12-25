@@ -14,6 +14,7 @@ import PlayByPlay from '../../../components/Game/PlayByPlay'
 import GameInfo from '../../../components/Game/GameInfo'
 import GameProps from '../../../components/Game/GameProps'
 import GameStory from '../../../components/Game/GameStory'
+import GameStoryLead from '../../../components/Game/GameStoryLead'
 import WhatDecidedIt from '../../../components/Game/WhatDecidedIt'
 import { useGameProps } from '../../../components/Game/useGameProps'
 import WCContext from '../../../components/Game/WCContext'
@@ -385,6 +386,12 @@ export default function GameDetailPage() {
         <ListenLive streamUrl={radioMatch.streamUrl} streamPageUrl={LCUP_PAGE} label={RADIO_LABELS[radioMatch.key] || 'English radio (free)'} />
       ) : null}
       {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
+      {/* The pregame story lead: one verified comparison beside one featured prop
+          (docs/STRATEGY-pregame-stories.md). Self-hides when no verified lead exists;
+          ?story=lead (the shared link) scrolls to it. */}
+      {league && gameId && lg !== 'wc' && (
+        <GameStoryLead league={league} gameId={gameId} focus={router.query.story === 'lead'} />
+      )}
       {league && gameId && (lg === 'wc'
         ? <WCContext gameId={gameId} />
         : <GameStory league={league} gameId={gameId} />)}
@@ -398,7 +405,7 @@ export default function GameDetailPage() {
       {/* Tab gating: supported leagues get tabs; others get "not available" */}
       {showTabs ? (
         <>
-          <TabBar active={tab} onChange={setTab} tabs={tabDefs} />
+          <div id="props" className="scroll-mt-20"><TabBar active={tab} onChange={setTab} tabs={tabDefs} /></div>
 
           {/* Tab content card */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-6">
