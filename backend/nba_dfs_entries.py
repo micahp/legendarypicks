@@ -484,7 +484,8 @@ def live_entry(connection, day: date, owner: str, now: datetime) -> dict:
         g = games[c.game_id]
         reason = line["dnp_reason"] if line is not None and line["dnp_reason"] else None
         if c.state == "live" and line is not None and not line["entered"]:
-            reason = reason or "not_entered"
+            # ESPN lists every bench player as COACH'S DECISION until they check in; it only means that at the final.
+            reason = "not_entered" if reason in (None, "COACH'S DECISION") else reason
         injury = _injury_view(hurt.get(c.player_id))
         slots.append({"slot": c.slot, "player_id": c.player_id, "name": p["name"], "team": p["team"],
                       "opponent": p["opponent"], "home": bool(p["home"]),

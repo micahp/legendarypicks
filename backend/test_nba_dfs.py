@@ -266,6 +266,28 @@ class Scoring(Seeded):
                          [(1, "Micah", 293.75), (2, board["rows"][1]["name"], 268.5)])
         self.assertTrue(board["you"]["you"])
 
+    def test_bench_player_in_a_live_game_is_not_called_a_coachs_decision(self):
+        def benched(state, reason):
+            payload = box("A", state)
+            for block in payload["boxscore"]["players"]:
+                for row in block["statistics"][0]["athletes"]:
+                    if row["athlete"]["displayName"] == "Julius Randle":
+                        row.update(didNotPlay=True, reason=reason, stats=[])
+            return payload
+
+        def randle(at):
+            slots = entries.live_entry(self.c, DAY, self.a, at + timedelta(minutes=1))["slots"]
+            return next(s for s in slots if s["name"] == "Julius Randle")
+
+        stats.store_summary(self.c, GAME_A, GAME_A, benched("live", "COACH'S DECISION"), observed_at=LIVE_A)
+        self.assertEqual((randle(LIVE_A)["reason"], randle(LIVE_A)["points"]), ("not_entered", 0))
+        hurt = LIVE_A + timedelta(minutes=3)
+        stats.store_summary(self.c, GAME_A, GAME_A, benched("live", "RIGHT ANKLE SPRAIN"), observed_at=hurt)
+        self.assertEqual(randle(hurt)["reason"], "RIGHT ANKLE SPRAIN")
+        final = LIVE_A + timedelta(hours=1)
+        stats.store_summary(self.c, GAME_A, GAME_A, benched("final", "COACH'S DECISION"), observed_at=final)
+        self.assertEqual(randle(final)["reason"], "COACH'S DECISION")
+
     def test_tipped_game_without_a_read_withholds_ranks(self):
         stats.store_summary(self.c, GAME_A, GAME_A, box("A", "live"), observed_at=LIVE_A)
         later = TIP_B + timedelta(minutes=30)
