@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from collections.abc import Iterable, Mapping
-from zoneinfo import ZoneInfo
+from zone_info import ZoneInfo
 
 from nba_weekly_lineups import GameObservation, instant
 

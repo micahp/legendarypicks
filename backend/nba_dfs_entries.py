@@ -27,7 +27,7 @@ import re
 import secrets
 import sqlite3
 from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from zone_info import ZoneInfo
 
 import nba_dfs
 import nba_dfs_salaries as salaries
