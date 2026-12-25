@@ -151,7 +151,7 @@ def ingest(start: str, end: str, season=None, dry_run=False) -> int:
         ))
         return candidates
 
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(DB, timeout=60)
     con.row_factory = sqlite3.Row
     try:
         ensure_table(con)
