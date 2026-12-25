@@ -215,3 +215,59 @@ def test_the_main_line_from_today_is_the_same_rule_as_history():
                    status="pending", game_date="2026-12-25"))
     unit = only(audit.audit_units(rows, NOW))
     assert unit["verdict"] == "not_started" and unit["line"] == 27.5
+
+
+def test_rotowire_quotes_are_checked_against_the_last_archived_payload(tmp_path):
+    """Ids, not names: the relay's game and player keys go through the stored crosswalks."""
+    import gzip
+    import json
+    import os
+
+    db = str(tmp_path / "picks.db")
+    con = sqlite3.connect(db)
+    con.executescript("""
+        CREATE TABLE prop_game_source_ids(id INTEGER PRIMARY KEY, source TEXT, league TEXT,
+          source_game_key TEXT, game_id INT, first_seen TEXT, last_seen TEXT);
+        CREATE TABLE player_source_ids(id INTEGER PRIMARY KEY, source TEXT, league TEXT,
+          source_player_key TEXT, player_id INT, first_seen TEXT, last_seen TEXT);
+        INSERT INTO prop_game_source_ids VALUES(1,'rotowire','nba','g1',1,'x','x');
+        INSERT INTO player_source_ids VALUES(1,'rotowire','nba','123',7,'x','x');
+    """)
+    con.commit()
+    con.close()
+
+    start = audit.parse_ts(START)
+
+    def payload(line):
+        return {
+            "events": [{"eventID": "ev1", "gameID": "g1", "homeTeam": "HOM", "awayTeam": "AWY",
+                        "eventTime": int(start.timestamp())}],
+            "entities": [{"entityID": "e1", "eventID": "ev1", "name": "Player Seven",
+                          "team": "HOM", "link": "/basketball/player/player-seven-123"}],
+            "markets": [{"marketID": 34, "sport": "NBA", "category": "Game",
+                         "marketName": "Assists"}],
+            "props": [{"marketID": 34, "entities": ["e1"],
+                       "lines": [{"line": line, "over": -110, "under": -110,
+                                  "book": "draftkings-sb"}]}],
+        }
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    for name, line, minutes in (("rotowire-2026-12-22.json.gz", 6.5, -300),
+                                ("rotowire-2026-12-22-snap233000.json.gz", 5.5, -60),
+                                ("rotowire-2026-12-23-snap010000.json.gz", 9.5, 30)):
+        path = archive / name
+        with gzip.open(path, "wt") as fh:
+            json.dump(payload(line), fh)
+        stamp = (start + dt.timedelta(minutes=minutes)).timestamp()
+        os.utime(path, (stamp, stamp))
+
+    rows = pair(5.5, -20, -110, -110, source="rotowire:draftkings-sb", market="assists")
+    units = audit.audit_units(rows, NOW)
+    result = audit.check_rotowire_archive(db, str(archive), units)
+    assert result["tally"] == {"matches_last_snapshot": 1}
+
+    moved = pair(6.5, -20, -110, -110, source="rotowire:draftkings-sb", market="assists")
+    result = audit.check_rotowire_archive(db, str(archive), audit.audit_units(moved, NOW))
+    assert result["tally"] == {"differs_from_last_snapshot": 1}
+    assert result["examples"][0]["snapshot"] == [5.5]
