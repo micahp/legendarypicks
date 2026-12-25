@@ -136,7 +136,7 @@ function PlayerRow({ p, picks, pool, original, onAdd }) {
   const picked = SLOTS.find(s => picks[s] === p.id);
   const block = picked ? null : addBlock(picks, p, pool, { original });
   const out = isOut(p), locked = isLocked(p);
-  return <View style={[horizontal, { borderTopWidth: 1, borderColor: c.line, paddingVertical: 10, gap: 8, opacity: out || locked ? 0.5 : 1 }]}>
+  return <View style={[horizontal, { borderTopWidth: 1, borderColor: c.line, paddingVertical: 10, gap: 8, opacity: locked || (out && !picked) ? 0.5 : 1 }]}>
     <T size={12} bold color={c.muted} style={{ width: 44 }}>{p.position_label}</T>
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <View style={[horizontal, { gap: 5 }]}><T bold size={14} numberOfLines={1} style={{ flexShrink: 1 }}>{p.name}</T><Injury injury={p.injury} /></View>
@@ -144,7 +144,7 @@ function PlayerRow({ p, picks, pool, original, onAdd }) {
     </View>
     <T size={13} color={c.muted} style={[num, { width: 38, textAlign: 'right' }]}>{p.fppg == null ? '—' : p.fppg.toFixed(1)}</T>
     <T size={14} bold style={[num, { width: 62, textAlign: 'right' }]} color={!picked && block && block.startsWith('Over the cap') ? c.live : c.fg}>{money(p.salary)}</T>
-    {out || locked ? <View style={{ width: 38 }} /> :
+    {locked || (out && !picked) ? <View style={{ width: 38 }} /> :
       <Pressable accessibilityRole="button" accessibilityLabel={`${picked ? 'Remove' : 'Add'} ${p.name}`} accessibilityState={{ disabled: !picked && !!block }}
         disabled={!picked && !!block} onPress={() => onAdd(p, picked)}
         style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: picked ? c.action : c.bg, borderWidth: 1, borderColor: c.action, opacity: !picked && block ? 0.35 : 1 }}>
