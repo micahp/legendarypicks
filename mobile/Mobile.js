@@ -54,7 +54,10 @@ import { classifyUrl } from "./navigation.cjs";
 import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
 import { AuthProvider, AccountPanel } from "./AuthContext";
 import { PickRecordProvider, usePickRecord, useReloadWhenActive } from "./PickRecord";
-import { recordText, streakText } from "./pickRecord.cjs";
+import { recordText, streakText, recordByLeague } from "./pickRecord.cjs";
+import { ordinal } from "./competitions.cjs";
+import { readPrefs, setPref } from "./pickReminders";
+import { route as dfsRoute } from "./nbaDfsRules.cjs";
 import NativeNbaDfs, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaDfs } from "./NativeNbaDfs";
 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
@@ -222,7 +225,7 @@ function Experience({ p, save }) {
   };
   const shared = { p, save, follow, open, jump, edit, navigate, openExternal, homeRefresh, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
   return (
-    <PickRecordProvider phonePicks={p.picks}>
+    <PickRecordProvider phonePicks={p.picks} dfsEnabled={NBA_PREVIEW_ENABLED}>
       <View
         style={[
           horizontal,
@@ -358,7 +361,7 @@ function Screen({ screen, ...props }) {
   const { open, navigate, openExternal } = props;
   switch (screen.type) {
     case "Home":
-      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => props.jump("Play")} onPersonalize={() => props.edit("Places")}
+      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => props.jump("Play")} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
         people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })}
         openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":
@@ -415,6 +418,43 @@ function Screen({ screen, ...props }) {
       return <NativeScoreDetail key={screen.path} path={screen.path} active={props.active} />;
   }
 }
+function DfsRecord({ contests, open }) {
+  const done = contests?.completed || [];
+  const ranked = done.filter((x) => x.rank);
+  const best = ranked.length ? Math.min(...ranked.map((x) => x.rank)) : null;
+  const subtitle = done.length || contests?.live?.length || contests?.upcoming?.length
+    ? [`${done.length} completed`, contests?.live?.length ? `${contests.live.length} live` : null,
+       contests?.upcoming?.length ? `${contests.upcoming.length} upcoming` : null, best ? `best finish ${ordinal(best)}` : null]
+      .filter(Boolean).join(" · ")
+    : "No contests entered yet";
+  return <Item title="NBA Daily Fantasy" subtitle={subtitle} onPress={() => open(dfsRoute())} />;
+}
+
+// Opt-in reminders: both off until turned on here.
+function Reminders() {
+  const c = useContext(Theme);
+  const [prefs, setPrefs] = useState(() => readPrefs());
+  const [notice, setNotice] = useState("");
+  const toggle = async (name) => {
+    const next = await setPref(name, !prefs[name]);
+    setNotice(next.denied ? "Notifications are off for Legendary Picks in your phone's settings." : "");
+    setPrefs(readPrefs());
+  };
+  return (
+    <>
+      <T size={22} bold>
+        Reminders
+      </T>
+      <T color={c.muted}>Off unless you turn them on. You never need them to play.</T>
+      <View style={wrap}>
+        <Button label="30 minutes before my picks lock" selected={prefs.beforeLock} onPress={() => toggle("beforeLock")} />
+        <Button label="When a pick is graded" selected={prefs.onResult} onPress={() => toggle("onResult")} />
+      </View>
+      {!!notice && <T color={c.live}>{notice}</T>}
+    </>
+  );
+}
+
 function Profile({ p, save, edit, follow, open, jump, active }) {
   const c = useContext(Theme);
   const picks = usePickRecord();
@@ -425,13 +465,26 @@ function Profile({ p, save, edit, follow, open, jump, active }) {
         Profile
       </T>
       <AccountPanel />
-      <Item
-        title="Your picks"
-        subtitle={picks.status === "ready"
-          ? [recordText(picks.record), streakText(picks.record)].filter(Boolean).join(" · ")
-          : picks.status === "error" ? "Couldn’t load your picks" : "Loading…"}
-        onPress={() => jump("Play")}
-      />
+      <T size={22} bold>
+        Your record
+      </T>
+      <T color={c.muted}>
+        {picks.account ? "Saved to your account, on every phone you sign in on." : "Saved on this phone. Sign in to keep your picks on any phone."}
+      </T>
+      <View>
+        <Item
+          title="All picks"
+          subtitle={picks.status === "ready"
+            ? [recordText(picks.record), streakText(picks.record)].filter(Boolean).join(" · ")
+            : picks.status === "error" ? "Couldn’t load your picks" : "Loading…"}
+          onPress={() => jump("Play")}
+        />
+        {recordByLeague(picks.picks).map((row) => (
+          <Item key={row.league} title={row.label} subtitle={`${row.wins}-${row.losses}${row.voids ? "-" + row.voids : ""}`} onPress={() => jump("Play")} />
+        ))}
+        {picks.dfsEnabled && <DfsRecord contests={picks.myContests} open={open} />}
+      </View>
+      <Reminders />
       <T size={22} bold>
         Preferences
       </T>

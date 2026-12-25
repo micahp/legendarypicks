@@ -86,3 +86,20 @@ test('phone-only picks: future games can be sent, past ones are listed as not gr
   assert.deepEqual(send.map(e => e.game.game_id), ['7']);
   assert.deepEqual(ungraded.map(e => e.game.game_id), ['8']);
 });
+
+test('live standing, final line and per-league record use the stored score', () => {
+  const picks = R.mergePicks({ sports: { picks: [
+    { matchKey: 'nba:1', league: 'nba', side: 'A', teamA: 'San Antonio Spurs', teamB: 'New York Knicks', lockAt: NOW - HOUR, gameState: 'in', scoreA: 54, scoreB: 50, status: '6:10 - 2nd' },
+    { matchKey: 'nba:2', league: 'nba', side: 'B', teamA: 'Miami Heat', teamB: 'Boston Celtics', lockAt: NOW - HOUR, gameState: 'in', scoreA: 60, scoreB: 52 },
+    { matchKey: 'nba:3', league: 'nba', side: 'A', teamA: 'Houston Rockets', teamB: 'Philadelphia 76ers', lockAt: NOW - DAY(), gameState: 'post', scoreA: 124, scoreB: 97, settledAt: NOW - HOUR, result: 'win' },
+    { matchKey: 'nhl:4', league: 'nhl', side: 'A', teamA: 'Dallas Stars', teamB: 'Winnipeg Jets', lockAt: NOW - DAY(), gameState: 'post', scoreA: 2, scoreB: 3, settledAt: NOW - HOUR, result: 'loss' },
+  ] } });
+  const by = key => picks.find(p => p.key === key);
+  assert.equal(R.pickState(by('nba:1'), NOW), 'live');
+  assert.equal(R.liveText(by('nba:1')), "Spurs lead 54-50 · you're ahead · 6:10 - 2nd");
+  assert.equal(R.liveText(by('nba:2')), "Heat lead 60-52 · you're behind");
+  assert.equal(R.finalText(by('nba:3')), 'Final: Rockets 124, 76ers 97');
+  assert.equal(R.liveText(by('nba:3')), null);
+  assert.deepEqual(R.recordByLeague(picks).map(r => [r.label, r.wins, r.losses]), [['NBA', 1, 0], ['NHL', 0, 1]]);
+  assert.match(R.lockText(NOW + HOUR, NOW), /^Locks at /);
+});

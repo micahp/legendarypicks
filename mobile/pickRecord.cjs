@@ -63,6 +63,11 @@ function normalizeOne(source, raw) {
     settledAt: result ? settledAt : null,
     result: settledAt !== null ? result : null,
     points: num(raw.points),
+    // Stored scoreboard state and score for game picks (sports source only).
+    gameState: ['pre', 'in', 'post'].includes(raw.gameState) ? raw.gameState : null,
+    scoreA: num(raw.scoreA),
+    scoreB: num(raw.scoreB),
+    status: typeof raw.status === 'string' ? raw.status : null,
   };
 }
 
@@ -78,15 +83,18 @@ function mergePicks(bodies) {
   return picks.sort((a, b) => (b.lockAt || b.createdAt || 0) - (a.lockAt || a.createdAt || 0));
 }
 
-// open: can still be changed. waiting: locked, not graded yet. won, lost, void: graded.
+// open: can still be changed. live: the game is on. waiting: locked, not graded yet.
+// won, lost, void: graded.
 function pickState(pick, now = Date.now()) {
   if (pick.result === 'win') return 'won';
   if (pick.result === 'loss') return 'lost';
   if (pick.result === 'void') return 'void';
+  if (pick.gameState === 'in') return 'live';
+  if (pick.gameState === 'post') return 'waiting';
   return pick.lockAt !== null && pick.lockAt > now ? 'open' : 'waiting';
 }
 
-const STATE_LABELS = { won: 'Won', lost: 'Lost', void: 'No result', waiting: 'Waiting for the final', open: 'Open until start' };
+const STATE_LABELS = { won: 'Won', lost: 'Lost', void: 'No result', live: 'Live', waiting: 'Waiting for the final', open: 'Open until start' };
 function stateLabel(state) {
   return STATE_LABELS[state] || '';
 }
@@ -158,6 +166,44 @@ function phoneOnlyPicks(phonePicks, serverPicks, now = Date.now()) {
   return { send, ungraded };
 }
 
+const lastWord = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
+
+// During the game: who leads and whether the pick is ahead. Null without a live score.
+function liveText(pick) {
+  if (pick.gameState !== 'in' || pick.scoreA === null || pick.scoreB === null || pick.side === 'D') return null;
+  const a = pick.scoreA, b = pick.scoreB;
+  const leader = a === b ? null : a > b ? pick.teamA : pick.teamB;
+  const score = `${Math.max(a, b)}-${Math.min(a, b)}`;
+  if (!leader) return `Tied ${a}-${b}` + (pick.status ? ` · ${pick.status}` : '');
+  const mine = (pick.side === 'A') === (a > b);
+  return `${lastWord(leader)} lead ${score} · you're ${mine ? 'ahead' : 'behind'}` + (pick.status ? ` · ${pick.status}` : '');
+}
+
+// After the game: the final score that decided the pick.
+function finalText(pick) {
+  if (pick.gameState !== 'post' || pick.scoreA === null || pick.scoreB === null) return null;
+  return `Final: ${lastWord(pick.teamA)} ${pick.scoreA}, ${lastWord(pick.teamB)} ${pick.scoreB}`;
+}
+
+function lockText(lockAt, now = Date.now()) {
+  if (!Number.isFinite(lockAt)) return '';
+  const time = new Date(lockAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const sameDay = new Date(lockAt).toDateString() === new Date(now).toDateString();
+  return `Locks at ${time}${sameDay ? '' : ' ' + new Date(lockAt).toLocaleDateString(undefined, { weekday: 'short' })}`;
+}
+
+// Wins and losses per league, for Profile.
+function recordByLeague(picks) {
+  const out = {};
+  for (const p of picks) {
+    if (!p.result) continue;
+    const row = out[p.league] || (out[p.league] = { wins: 0, losses: 0, voids: 0 });
+    if (p.result === 'win') row.wins += 1; else if (p.result === 'loss') row.losses += 1; else row.voids += 1;
+  }
+  return Object.entries(out).map(([league, r]) => ({ league, label: leagueLabel(league), ...r }))
+    .sort((x, y) => (y.wins + y.losses) - (x.wins + x.losses));
+}
+
 function leagueLabel(league) {
   return LEAGUE_LABELS[league] || String(league || '').toUpperCase();
 }
@@ -165,4 +211,5 @@ function leagueLabel(league) {
 module.exports = {
   SOURCES, EMPTY, matchKeyFor, sideForTeam, teamForSide, mergePicks, pickState, stateLabel,
   overallRecord, recordText, streakText, homeSummary, summaryText, phoneOnlyPicks, leagueLabel,
+  liveText, finalText, lockText, recordByLeague,
 };

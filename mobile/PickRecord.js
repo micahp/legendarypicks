@@ -2,28 +2,53 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { View } from 'react-native';
 import { requestJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
+import { useAuth } from './AuthContext';
 import { Theme, T, Item, Button, horizontal, wrap } from './ui';
 import {
   SOURCES, EMPTY, leagueLabel, matchKeyFor, mergePicks, overallRecord, phoneOnlyPicks,
-  pickState, sideForTeam, stateLabel, teamForSide,
+  pickState, sideForTeam, stateLabel, teamForSide, liveText, finalText, lockText,
 } from './pickRecord.cjs';
+import { competitions } from './competitions.cjs';
+import { logEvent } from './participation';
+import { syncReminders } from './pickReminders';
 
-// One shared copy of the person's picks for Home, Play, Profile and the game screen. The
-// server locks and grades picks; this loads them, sends new ones and reloads.
+// The leagues whose next games Play offers to pick, and whose slates feed the competition list.
+export const PICK_SLATE_LEAGUES = ['nba', 'nhl', 'nfl', 'ncaaf'];
+const SLATE_LABELS = { nba: 'NBA', nhl: 'NHL', nfl: 'NFL', ncaaf: 'College football' };
+
+// One shared copy of the person's picks and competitions for Home, Play, Profile and the game
+// page. The server locks and grades; this loads, sends new picks and reloads.
 const Context = createContext(null);
 
-export function PickRecordProvider({ phonePicks, children }) {
-  const [state, setState] = useState({ status: 'loading', picks: [], failed: [] });
+function useOptionalAuth() {
+  try { return useAuth(); } catch { return { status: 'signedOut', token: null }; }
+}
+
+export function PickRecordProvider({ phonePicks, dfsEnabled = false, children }) {
+  const [state, setState] = useState({ status: 'loading', picks: [], failed: [], account: false });
+  const [contests, setContests] = useState({ lobby: null, mine: null, slates: [], cohort: 'off' });
+  const auth = useOptionalAuth();
+  const token = auth.status === 'signedIn' ? auth.token : null;
   const sentPhonePicks = useRef(false);
+  const claimedFor = useRef(null);
   const latest = useRef(0);
+
+  const headers = useCallback(async () => {
+    const deviceId = await getDeviceId();
+    return token ? { 'X-Device-Id': deviceId, Authorization: 'Bearer ' + token } : { 'X-Device-Id': deviceId };
+  }, [token]);
 
   const reload = useCallback(async () => {
     const ticket = ++latest.current;
-    let deviceId;
-    try { deviceId = await getDeviceId(); }
+    let h;
+    try { h = await headers(); }
     catch { setState(old => ({ ...old, status: 'error' })); return; }
-    const results = await Promise.allSettled(SOURCES.map(source =>
-      requestJson(source.path, { headers: { 'X-Device-Id': deviceId } })));
+    // After sign-in, attach this phone's guest picks to the account once.
+    if (token && claimedFor.current !== token) {
+      claimedFor.current = token;
+      await requestJson('/sports/picks/claim', { method: 'POST', headers: h }).catch(() => {});
+    }
+    const results = await Promise.allSettled(SOURCES.map(source => requestJson(source.path, { headers: h })));
     if (ticket !== latest.current) return;
     const bodies = {}, failed = [];
     results.forEach((result, i) => {
@@ -31,7 +56,28 @@ export function PickRecordProvider({ phonePicks, children }) {
       else failed.push(SOURCES[i].id);
     });
     const picks = mergePicks(bodies);
-    setState({ status: failed.length === SOURCES.length ? 'error' : 'ready', picks, failed });
+    setState({ status: failed.length === SOURCES.length ? 'error' : 'ready', picks, failed, account: !!bodies.sports?.account });
+    syncReminders(picks).catch(() => {});
+
+    // Competitions: tonight's pick slates, and NBA fantasy where this build shows it.
+    const [slateRes, lobbyRes, mineRes, cohortRes] = await Promise.allSettled([
+      requestJson('/sports/predict?leagues=' + PICK_SLATE_LEAGUES.join(',')),
+      dfsEnabled ? requestJson('/nba/dfs/slates', { headers: h }) : Promise.resolve(null),
+      dfsEnabled ? requestJson('/nba/dfs/my-contests', { headers: h }) : Promise.resolve(null),
+      requestJson('/participation/cohort', { headers: h }),
+    ]);
+    if (ticket !== latest.current) return;
+    const matches = slateRes.status === 'fulfilled' ? slateRes.value?.matches || [] : [];
+    const slates = PICK_SLATE_LEAGUES.map(league => ({
+      league, label: SLATE_LABELS[league], matches: matches.filter(m => m.league === league),
+    }));
+    setContests({
+      lobby: lobbyRes.status === 'fulfilled' ? lobbyRes.value : null,
+      lobbyFailed: dfsEnabled && lobbyRes.status !== 'fulfilled',
+      mine: mineRes.status === 'fulfilled' ? mineRes.value : null,
+      slates,
+      cohort: cohortRes.status === 'fulfilled' ? cohortRes.value?.cohort || 'off' : 'off',
+    });
 
     // Picks the older app saved only on this phone: send the ones for games that have not
     // started yet, once, so they get graded too. The server refuses anything already locked.
@@ -40,41 +86,52 @@ export function PickRecordProvider({ phonePicks, children }) {
       const { send } = phoneOnlyPicks(phonePicks, picks);
       if (send.length) {
         await Promise.allSettled(send.map(entry => requestJson('/sports/picks', {
-          method: 'POST', headers: { 'X-Device-Id': deviceId },
+          method: 'POST', headers: h,
           body: { league: entry.game.league, matchKey: matchKeyFor(entry.game), side: sideForTeam(entry.game, entry.team) },
         })));
         reload();
       }
     }
-  }, [phonePicks]);
+  }, [phonePicks, headers, token, dfsEnabled]);
 
-  useEffect(() => { reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { reload(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = useCallback(async (game, team) => {
     const side = sideForTeam(game, team), matchKey = matchKeyFor(game);
     if (!side || !matchKey) throw new Error('This game cannot take a pick.');
-    const deviceId = await getDeviceId();
+    const h = await headers();
     try {
-      await requestJson('/sports/picks', { method: 'POST', headers: { 'X-Device-Id': deviceId }, body: { league: game.league, matchKey, side } });
+      await requestJson('/sports/picks', { method: 'POST', headers: h, body: { league: game.league, matchKey, side } });
     } catch (error) {
       if (error.status === 404) throw new Error('Picks for this game open on its game day.');
       if (error.status === 409) throw new Error('Picks are closed for this game.');
       throw new Error('Your pick was not saved. Try again.');
     }
+    logEvent('pick_made', 'game');
     await reload();
-  }, [reload]);
+  }, [reload, headers]);
 
-  const value = useMemo(() => ({
-    ...state,
-    record: state.status === 'ready' ? overallRecord(state.picks) : EMPTY,
-    reload,
-    choose,
-  }), [state, reload, choose]);
+  const value = useMemo(() => {
+    const items = competitions({
+      lobby: contests.lobby, contests: contests.mine, slates: contests.slates, picks: state.picks,
+    });
+    return {
+      ...state,
+      record: state.status === 'ready' ? overallRecord(state.picks) : EMPTY,
+      items,
+      lobbyFailed: !!contests.lobbyFailed,
+      myContests: contests.mine,
+      cohort: contests.cohort,
+      dfsEnabled,
+      reload,
+      choose,
+    };
+  }, [state, contests, reload, choose, dfsEnabled]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
 export function usePickRecord() {
-  return useContext(Context) || { status: 'loading', picks: [], failed: [], record: EMPTY, reload: () => {}, choose: async () => {} };
+  return useContext(Context) || { status: 'loading', picks: [], failed: [], items: [], record: EMPTY, cohort: 'off', reload: () => {}, choose: async () => {} };
 }
 
 // Reload when a screen comes into view, so a result graded while the app was open shows up.
@@ -108,7 +165,8 @@ export function PickRow({ pick, now }) {
   return (
     <Item
       title={chosen ? `${chosen}` : `${pick.teamA} vs ${pick.teamB}`}
-      subtitle={`${leagueLabel(pick.league)}${pick.title ? ' · ' + pick.title : ''} · ${pick.teamA} vs ${pick.teamB} · ${when(pick.lockAt)}`}
+      subtitle={[`${leagueLabel(pick.league)}${pick.title ? ' · ' + pick.title : ''} · ${pick.teamA} vs ${pick.teamB} · ${when(pick.lockAt)}`,
+        liveText(pick) || finalText(pick)].filter(Boolean).join('\n')}
       trailing={<PickState pick={pick} now={now} />}
     />
   );
@@ -153,6 +211,7 @@ export function GamePick({ game }) {
           <T size={18} bold style={{ flex: 1 }}>{chosen}</T>
           <PickState pick={pick} />
         </View>
+        {!!(liveText(pick) || finalText(pick)) && <T color={c.muted}>{liveText(pick) || finalText(pick)}</T>}
       </View>
     );
   const choose = async (team) => {
@@ -172,9 +231,10 @@ export function GamePick({ game }) {
       <T size={22} bold>Who wins?</T>
       <T color={c.muted}>
         {chosen
-          ? "You picked " + chosen + ". You can change it until the game starts."
-          : "Your pick locks when the game starts. The result goes on your record."}
+          ? "Saved: " + chosen + ". You can change it until the game starts."
+          : "Pick the winner. The result goes on your record."}
       </T>
+      <T bold size={14} color={c.action}>{lockText(game.time)} · rules: one pick per game, graded after the final</T>
       <View style={wrap}>
         {game.teams.map((team) => (
           <Button

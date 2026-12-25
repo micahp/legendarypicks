@@ -2,7 +2,8 @@ import React, { useContext, useState, useEffect } from "react";
 import { View, Share, Linking, Alert } from "react-native";
 import { Theme, T, Item, Button, Search, wrap } from "./ui";
 import { usePickRecord, useReloadWhenActive, PickRow, RecordNumbers } from "./PickRecord";
-import { phoneOnlyPicks, streakText } from "./pickRecord.cjs";
+import { phoneOnlyPicks, streakText, teamForSide } from "./pickRecord.cjs";
+import { logOnce } from "./participation";
 import { Notice } from "./Boards";
 import { athletes, followedAthletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
@@ -288,15 +289,99 @@ function YourRecord({ p, jump }) {
   );
 }
 
+function CompetitionCard({ item, open, onPick }) {
+  const c = useContext(Theme);
+  const tone = item.status === "live" ? c.live : item.status === "open" ? c.action : c.muted;
+  return (
+    <View style={{ gap: 4, paddingVertical: 12, borderTopWidth: 1, borderColor: c.line }}>
+      <T bold size={18}>{item.title}</T>
+      <T size={14} color={c.muted}>{item.rules}</T>
+      <T bold size={14} color={tone}>{item.statusLabel}</T>
+      {item.kind === "dfs" && (
+        <Button label={item.status === "open" ? "Build a lineup" : "View contest"} onPress={() => open(nbaPreviewRoute())} />
+      )}
+      {item.kind === "picks" && item.status !== "locked" && <Button label="Pick these games" onPress={onPick} />}
+    </View>
+  );
+}
+
+const clock = (time) => new Date(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+// The next games to pick, right here: the next competition starts from Play.
+function NextPicks({ items }) {
+  const c = useContext(Theme);
+  const record = usePickRecord();
+  const [saving, setSaving] = useState(null);
+  const [notice, setNotice] = useState("");
+  const now = Date.now();
+  const upcoming = items
+    .filter((i) => i.kind === "picks")
+    .flatMap((i) => i.matches)
+    .filter((m) => !m.live && !m.finished && m.startTime > now)
+    .sort((a, b) => a.startTime - b.startTime)
+    .slice(0, 10);
+  if (!upcoming.length) return null;
+  const mine = new Map(record.picks.map((x) => [x.key, x]));
+  const choose = async (m, team) => {
+    setSaving(m.matchKey + team);
+    setNotice("");
+    try {
+      await record.choose({ league: m.league, game_id: m.gameId, teams: [m.teamA, m.teamB], time: m.startTime, state: "Scheduled" }, team);
+    } catch (error) {
+      setNotice(error.message);
+    } finally {
+      setSaving(null);
+    }
+  };
+  return (
+    <>
+      <T bold size={22}>Pick the next games</T>
+      <T color={c.muted}>Each pick locks at tip-off and is graded after the final.</T>
+      {upcoming.map((m) => {
+        const pick = mine.get(m.matchKey);
+        const chosen = pick && teamForSide(pick);
+        return (
+          <View key={m.matchKey} style={{ gap: 6, paddingVertical: 10, borderTopWidth: 1, borderColor: c.line }}>
+            <T size={14} bold color={c.muted}>{m.title} · {clock(m.startTime)}</T>
+            <View style={wrap}>
+              {[m.teamA, m.teamB].map((team) => (
+                <Button key={team} label={saving === m.matchKey + team ? "Saving…" : team} selected={chosen === team}
+                  onPress={() => !saving && choose(m, team)} />
+              ))}
+            </View>
+          </View>
+        );
+      })}
+      {!!notice && <T color={c.live}>{notice}</T>}
+    </>
+  );
+}
+
 export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = false }) {
+  const c = useContext(Theme);
+  const record = usePickRecord();
+  const [picking, setPicking] = useState(false);
   useReloadWhenActive(active);
+  useEffect(() => {
+    if (active && record.items.length) logOnce("play-competitions", "competition_seen", "play");
+    if (active && record.status === "ready") logOnce("play-record", "record_seen", "play");
+  }, [active, record.items.length, record.status]);
+  const items = record.items;
   return (
     <>
       <T bold size={34}>
         Play
       </T>
+      <T bold size={22}>Competitions</T>
+      {!items.length && record.status === "ready" && <T color={c.muted}>Nothing is open right now. New games open on their game day.</T>}
+      {record.dfsEnabled && record.lobbyFailed && <T color={c.muted}>NBA Daily Fantasy isn’t available right now.</T>}
+      <View>
+        {items.map((item) => (
+          <CompetitionCard key={item.id} item={item} open={open} onPick={() => setPicking(true)} />
+        ))}
+      </View>
+      {(picking || items.some((i) => i.kind === "picks" && i.status === "open")) && <NextPicks items={items} />}
       <YourRecord p={p} jump={jump} />
-      {nbaPreviewEnabled && <Item title="NBA Daily Fantasy" subtitle="DraftKings-style classic · real players, salaries and live scoring" onPress={()=>open(nbaPreviewRoute())} />}
       <T bold size={22}>
         More ways to play
       </T>
