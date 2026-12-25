@@ -306,8 +306,9 @@ def trending(raw: list, rows: list, free: Dict[tuple, dict]) -> list:
         players.add(t.get("player_id"))
         key = (t["league"], t["player_id"], t["market"])
         on_board = lines.get(key)
-        out.append({"league": t["league"], "player_id": t["player_id"], "player": t.get("player"),
-                    "team": t.get("team"), "market": t["market"], "market_label": market_label(t["market"]),
+        out.append({"league": t["league"], "player_id": t["player_id"],
+                    "player": t.get("player") or (on_board or {}).get("player"),
+                    "team": t.get("team") or (on_board or {}).get("team"), "market": t["market"], "market_label": market_label(t["market"]),
                     "line": on_board["line"] if on_board else None, "opens": t["opens"],
                     "free": key in free,
                     "history": on_board["history"] if on_board else

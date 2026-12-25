@@ -9,8 +9,8 @@ const PRO_MONTHLY = '$9.99'
 
 function Cell({ row, n }: { row: ResearchRow; n: number }) {
   const w = row.windows?.find((x) => x.games === n)
-  if (!row.free) return <td className="px-3 py-3 text-right"><span className="inline-flex justify-end"><Lock /></span></td>
-  return <td className="px-3 py-3 text-right font-extrabold tabular-nums text-lp-text">{w ? `${w.pct}%` : '—'}</td>
+  if (!row.free) return <td className="px-1.5 py-3 text-right sm:px-3"><span className="inline-flex justify-end"><Lock /></span></td>
+  return <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{w ? `${w.pct}%` : '—'}</td>
 }
 
 // Research today's props: every player and market on today's board is visible and searchable.
@@ -56,27 +56,27 @@ export default function ResearchSection({ research }: { research: Edition['resea
       </div>
 
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[560px] text-sm">
+        <table className="w-full text-sm sm:min-w-[560px]">
           <thead>
             <tr className="border-b border-lp-line text-left text-xs font-bold uppercase tracking-wider text-lp-muted">
-              <th className="px-3 py-2">Player</th><th className="px-3 py-2">Market</th>
-              <th className="px-3 py-2 text-right">Line</th><th className="px-3 py-2 text-right">L5</th>
-              <th className="px-3 py-2 text-right">L10</th><th className="px-3 py-2 text-right">L20</th>
+              <th className="px-2 py-2 sm:px-3">Player</th><th className="hidden px-3 py-2 sm:table-cell">Market</th>
+              <th className="px-1.5 py-2 text-right sm:px-3">Line</th><th className="px-1.5 py-2 text-right sm:px-3">L5</th>
+              <th className="px-1.5 py-2 text-right sm:px-3">L10</th><th className="px-1.5 py-2 text-right sm:px-3">L20</th>
             </tr>
           </thead>
           <tbody className={state === 'loading' ? 'opacity-60' : ''}>
             {rows.map((r) => (
               <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
-                <td className="px-3 py-3">
-                  <Link href={r.history} className="flex items-center gap-2 hover:underline">
-                    <span className="rounded px-1.5 py-0.5 text-[10px] font-black text-white ring-1 ring-inset ring-white/20" style={{ background: teamColor(r.league, r.team) }}>{r.team}</span>
+                <td className="px-2 py-3 sm:px-3">
+                  <Link href={r.history} className="flex flex-wrap items-center gap-x-2 gap-y-1 hover:underline">
+                    <span className="hidden rounded px-1.5 py-0.5 text-[10px] font-black text-white ring-1 ring-inset ring-white/20 sm:inline" style={{ background: teamColor(r.league, r.team) }}>{r.team}</span>
                     <span className="font-extrabold text-lp-text">{r.player}</span>
                     {r.free && <span className="rounded bg-lp-accent/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-lp-accent">Free</span>}
                   </Link>
-                  <div className="mt-0.5 pl-1 text-[11px] text-lp-muted">{LEAGUE_LABEL[r.league]} · {r.matchup} · {r.provider.replace(' (via RotoWire)', '')}</div>
+                  <div className="mt-0.5 pl-1 text-[11px] text-lp-muted"><span className="font-semibold text-lp-text sm:hidden">{r.market_label} · </span>{LEAGUE_LABEL[r.league]} · {r.matchup}<span className="hidden sm:inline"> · {r.provider.replace(' (via RotoWire)', '')}</span></div>
                 </td>
-                <td className="px-3 py-3 text-lp-text">{r.market_label}</td>
-                <td className="px-3 py-3 text-right font-extrabold tabular-nums text-lp-text">{num(r.line)}</td>
+                <td className="hidden px-3 py-3 text-lp-text sm:table-cell">{r.market_label}</td>
+                <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{num(r.line)}</td>
                 <Cell row={r} n={5} /><Cell row={r} n={10} /><Cell row={r} n={20} />
               </tr>
             ))}
