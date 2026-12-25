@@ -13,7 +13,7 @@ WEEK_HEADLINE = re.compile(r'\bweek\s+(\d+)\b', re.I)
 
 def _previous_kickoff(con, team, before):
     """UTC kickoff of the team's last scheduled game before `before` (nfl_schedule gametime is US Eastern)."""
-    import nfl_team_codes
+    from scripts import nfl_team_codes
     eastern, want, latest = ZoneInfo('America/New_York'), nfl_team_codes.to_db(team), None
     try:
         rows = con.execute("SELECT gameday, gametime, home_team, away_team FROM nfl_schedule "
