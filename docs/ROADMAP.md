@@ -29,6 +29,9 @@ the broader product queue.
       annually as starting offers. Verify payment and access before counting a sale.
 - [ ] Recruit one prospective customer and publish one research screenshot with an
       insight and link every day. Watch fans use the product and ask for the sale.
+- [ ] Manually test a [pregame story with a featured prop](STRATEGY-pregame-stories.md)
+      against a conventional preview. Track research opens and sales. Improve the
+      existing summary engine before considering a separate discovery feed.
 - [ ] Measure free usage first, then track discovery through payment and repeat use.
       Review sharing, recipient opens and retention alongside sales at day 30.
 
