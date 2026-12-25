@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Keep NBA daily fantasy fed: build upcoming slates, read each started game's ESPN summary once, settle.
 
+0. Fills empty ESPN event ids in `nba_schedule` from the scoreboards already stored (no request); a game
+   without one cannot be read.
 1. Builds today's and tomorrow's slates if they are not built yet and their first tip is ahead (this
    freezes their pools and salaries; no request).
 2. For yesterday's and today's slates (late corrections land the next morning), each game that has
@@ -26,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nba_dfs  # noqa: E402
 import nba_dfs_entries as entries  # noqa: E402
 import nba_weekly_stats as stats  # noqa: E402
+from ingest_nba_schedule import fill_espn_ids  # noqa: E402
 
 DB = os.environ.get("LP_DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "picks.db")
 
@@ -36,6 +39,7 @@ def run(connection, now: datetime, *, apply: bool, fetch_summary=None, recheck_f
     today = entries.et_day(now)
     report = {"as_of": now.isoformat(), "built": [], "days": []}
     if apply:
+        report["espn_filled"] = fill_espn_ids(connection)
         for day in (today, today + timedelta(days=1)):
             if entries.stored_slate(connection, day) is None and entries.build_slate(connection, day, now):
                 report["built"].append(day.isoformat())

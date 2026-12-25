@@ -22,8 +22,8 @@ COUNT CHECK. A complete regular season is 1230 games (30 teams x 82 / 2). A walk
 publishes any other count refuses to write.
 
 ESPN CROSSWALK. No request to ESPN. `espn` is filled from ESPN event ids we ALREADY store
-(team_game_results, prop_games), joined on Eastern date + home + away. A game we hold no
-ESPN id for keeps espn NULL; that is unknown, not absent.
+(team_game_results, prop_games, and the scoreboards we store), joined on Eastern date + home +
+away. A game we hold no ESPN id for keeps espn NULL; that is unknown, not absent.
 
     python ingest_nba_schedule.py --season 2027            # dry run
     python ingest_nba_schedule.py --season 2027 --apply
@@ -307,6 +307,36 @@ def crosswalk(games: list, by_code: dict, named: list) -> int:
     return matched
 
 
+def fill_espn_ids(connection: sqlite3.Connection) -> int:
+    """Fill empty `espn` ids from the ESPN scoreboards already stored (no request). Returns rows filled.
+
+    An id is written only when exactly one stored event has that Eastern date, home and away."""
+    have = {r[0] for r in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('nba_schedule','scoreboard_snapshots')")}
+    if len(have) != 2:
+        return 0
+    empty = connection.execute(
+        "SELECT game_id, game_date, home_team, away_team FROM nba_schedule "
+        "WHERE COALESCE(espn,'')='' AND home_team IS NOT NULL AND away_team IS NOT NULL").fetchall()
+    dates = {r[1] for r in empty}
+    events: dict = {}
+    for date, event_id, payload in connection.execute(
+            "SELECT game_date, game_id, payload FROM scoreboard_snapshots WHERE league='nba'"):
+        if date not in dates:
+            continue
+        game = json.loads(payload)
+        try:
+            home, away = (normalize("nba", (game.get(side) or {}).get("abbrev") or "") for side in ("home", "away"))
+        except UnknownTeamCode:
+            continue  # an exhibition opponent
+        events.setdefault((date, home, away), set()).add(str(event_id))
+    filled = [(min(ids), game_id) for game_id, date, home, away in empty
+              for ids in [events.get((date, home, away), ())] if len(ids) == 1]
+    with connection:
+        connection.executemany("UPDATE nba_schedule SET espn=? WHERE game_id=? AND COALESCE(espn,'')=''", filled)
+    return len(filled)
+
+
 def publish(connection: sqlite3.Connection, games: list, *, apply: bool) -> None:
     if not apply:
         return
@@ -415,6 +445,7 @@ def refresh_open(db_path: str, *, apply: bool = False, fetch_game=_game_page,
     connection = sqlite3.connect(db_path, timeout=60)
     try:
         publish(connection, games, apply=apply)
+        espn_filled = fill_espn_ids(connection) if apply else 0
     finally:
         connection.close()
     failures = ([f"{stale} game(s) dated before {start} are not final and are not re-read"]
@@ -423,7 +454,7 @@ def refresh_open(db_path: str, *, apply: bool = False, fetch_game=_game_page,
             "open": len(open_ids), "fetched": len(games),
             "final_now": sum(1 for g in games if g["status"] == FINAL),
             "still_open": sum(1 for g in games if g["status"] != FINAL),
-            "stale_unfetched": stale, "preseason_unread": preseason_unread,
+            "espn_filled": espn_filled, "stale_unfetched": stale, "preseason_unread": preseason_unread,
             "skipped": skipped, "failures": failures,
             "spend": [{"host": "www.nba.com", "requests": spent, "refused": refused}]}
 
