@@ -14,19 +14,32 @@ Checked = shipped to **production**, not to dev.
 
 ## Current product priorities · December 25, 2026
 
+**Next milestone — the first paying customer.** Follow the
+[Legendary Free and Pro monetization strategy](STRATEGY-monetization.md) for the
+proposed 30-day pilot. Pause discretionary feature development during the pilot.
+Keep reliability and data quality work in scope. Review results before resuming
+the broader product queue.
+
+### Now · Sell prop research to the first customer, then work toward ten
+
+- [ ] Audit prop accuracy, freshness and coverage. Compare actual pregame lines with
+      today's line over the same games. Observe which view fans use to make a decision.
+- [ ] Keep players and markets searchable. Unlock three to five complete interactive
+      cards daily and preview the remaining research. Test $9.99 monthly and $79.99
+      annually as starting offers. Verify payment and access before counting a sale.
+- [ ] Recruit one prospective customer and publish one research screenshot with an
+      insight and link every day. Watch fans use the product and ask for the sale.
+- [ ] Measure free usage first, then track discovery through payment and repeat use.
+      Review sharing, recipient opens and retention alongside sales at day 30.
+
+### After the pilot · Reassess the mobile and sharing queue
+
 Keep **Legendary Picks** for now. Revisit Legendary Sports when broader fan use warrants it.
 The first screen should answer “What happened with my players, and why should my friends
 care?” Give fans a reason to open LP before X, ESPN, Real, Sleeper or Pursuit Sports.
 Use the [mobile design and onboarding plan](specifications/MOBILE-ONBOARDING.md) for
 athlete follows, hometown and school connections, guest access and one clear action per screen.
 
-### Now · Put one real matchup in front of fans every day
-
-- [ ] **Start with distribution.** Promote an existing game page and observe at least one
-      fan using it or attempt a sale each day. Ask what they normally open first. Watch
-      what they tap and send before asking about sharing. Log the link, audience, friction,
-      actual action and next change. Publish the reasoning behind one change each week.
-      The free product has had too little promotion to judge demand.
 - [ ] **Fix the path from Home and News to game detail.** On a phone, follow a story to
       the correct matchup, athlete and props, then return after the game for the result.
       Check bowl names, college versus pro classification, missing athlete stories and
@@ -45,23 +58,6 @@ athlete follows, hometown and school connections, guest access and one clear act
       Compare against ordinary recaps on similar games. Count voluntary sends observed,
       distinct recipient opens and subsequent returns separately. A share-sheet tap
       alone cannot establish a send.
-
-### Now · Test prop history as the first subscription
-
-- [ ] Keep scores, stories, sharing and selected complete charts free. Let a guest
-      inspect a real example from the matchup before offering full history across
-      players, lines and books. Show historical lines separately from how often a
-      player would have cleared today's line. Disclose missing games and pushes.
-- [ ] Test a narrow free sample (roughly 1% of props unlocked) against current free
-      access before a broad rollout. Define the eligible catalog and count unique
-      viewers, preview opens, offer views, checkout starts, paid subscriptions and
-      repeat research use. Compare recipient opens and next-week returns too.
-      Pricing and the exact cutoff remain open.
-- [ ] If fans never reach the sample, fix placement or distribution first. If they
-      use it repeatedly but decline the offer, test the value and price before
-      adding filters. Widen access if the restriction hurts sharing or return visits
-      without meaningful paid uptake. Set the minimum worthwhile lift and acceptable
-      loss from baseline before running the test.
 
 ### Next · Make weekly participation worth returning for
 
