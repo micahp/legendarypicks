@@ -10,6 +10,7 @@ import {
   relativeTime,
 } from '../components/News/LeagueSection'
 import SportIcon from '../components/SportIcon'
+import GameStories from '../components/News/GameStories'
 import type { AiNarrative, LeagueNews, NewsItem } from '../components/News/LeagueSection'
 
 // League news engine surface (see docs/PLAN-league-news-engine.md).
@@ -93,6 +94,9 @@ export default function NewsPage() {
 
         {loading && <div className="animate-pulse space-y-3"><div className="h-24 rounded-lg bg-zinc-800" /><div className="h-24 rounded-lg bg-zinc-800" /></div>}
         {error && <p className="text-sm text-red-400">{error}</p>}
+
+        {/* Game stories load on their own, so a slow news feed never hides them. */}
+        {active !== 'tennis' && active !== 'esports' && <GameStories league={active === 'home' ? undefined : active} />}
 
         {!loading && !error && data && (
           active === 'home' ? (

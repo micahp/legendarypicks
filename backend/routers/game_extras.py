@@ -117,6 +117,16 @@ def game_story(league: str, game_id: str, refresh: bool = Query(False)):
     return out
 
 
+@router.get("/api/game/{league}/{game_id}/lead")
+def game_story_lead(league: str, game_id: str):
+    """The pregame story lead: a specific headline, one featured prop with its contrasting
+    windows, provider and capture time, the stakes, and links. Read-only over our own rows
+    (story_lead.py). Frozen at kickoff, so a shared link reopens the evidence that was sent."""
+    import story_lead
+    with closing(_db()) as con:
+        return story_lead.get_lead(con, league, game_id)
+
+
 @router.get("/api/game/{league}/{game_id}/edge")
 def game_edge(league: str, game_id: str):
     """Projected stat lines for players in an NBA game (no Bovada props for NBA).

@@ -1385,6 +1385,11 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
         _threading.Thread(target=_run, daemon=True).start()
     if deferred:
         print(f"[story] deferred {deferred} games; {_MAX_STORY_WORKERS} stories already in flight")
+    try:
+        import story_lead
+        story_lead.warm_leads(lg, games)
+    except Exception as exc:
+        print(f"[story-lead] warm failed {lg}: {type(exc).__name__}")
 
 
 # Export the underscore-prefixed helpers; `from _core import *` must keep

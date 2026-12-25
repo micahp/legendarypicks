@@ -161,7 +161,30 @@ def game_story_feed(con, *, now=None, league=None, game_id=None):
     return sorted(cards, key=lambda row: (row["story_time"], row["id"]), reverse=True)
 
 
+def _with_leads(con, cards):
+    """A preview with a stored story lead (story_lead.py) is titled by the lead's headline and
+    carries its featured prop, so News opens on the same finding as the game page."""
+    try:
+        import story_lead
+        leads = story_lead.stored_headlines(
+            con, [(c["league"], c["game_id"]) for c in cards if c["kind"] == "preview"])
+    except Exception:
+        LOG.exception("story lead lookup failed")
+        return cards
+    out = []
+    for card in cards:
+        lead = leads.get((card["league"], card["game_id"])) if card["kind"] == "preview" else None
+        if lead and lead.get("headline"):
+            card = {**card, "title": lead["headline"], "lead": lead,
+                    "link": f"/game/{card['league']}/{card['game_id']}?story=lead"}
+        else:
+            card = {**card, "link": f"/game/{card['league']}/{card['game_id']}"}
+        out.append(card)
+    return out
+
+
 def list_cards(con, *, limit=20, league=None, now=None):
     cards = game_story_feed(con, now=now, league=league)
-    return {"stories": [{k: v for k, v in c.items() if k != "body"} for c in cards[:limit]],
+    shown = _with_leads(con, cards[:limit])
+    return {"stories": [{k: v for k, v in c.items() if k != "body"} for c in shown],
             "leagues": sorted({c["league"] for c in cards})}

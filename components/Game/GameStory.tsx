@@ -5,12 +5,20 @@ import { useState, useEffect } from 'react'
 // component remounts a few times per view. Without this, every remount refetched and
 // replayed the shimmer→content (the "flicker"). We cache only NON-null results: a null
 // (story still generating) stays uncached so a later mount retries.
-const storyCache = new Map<string, string>()
+type StoryData = { story: string; generatedAt: string | null; pregame: { story: string; generated_at: string | null } | null }
+const storyCache = new Map<string, StoryData>()
+
+function stamp(iso: string | null | undefined) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }) + ' CT'
+}
 
 export default function GameStory({ league, gameId }: { league: string; gameId: string }) {
   const key = `${league}/${gameId}`
   // undefined = not loaded yet (show shimmer); string = story; null = fetched, no story.
-  const [story, setStory] = useState<string | null | undefined>(() => storyCache.get(key))
+  const [story, setStory] = useState<StoryData | null | undefined>(() => storyCache.get(key))
 
   useEffect(() => {
     const hit = storyCache.get(key)
@@ -19,7 +27,11 @@ export default function GameStory({ league, gameId }: { league: string; gameId: 
     fetch(`/api/game/${league}/${gameId}/story`)
       .then(r => r.json())
       .then(d => {
-        const s: string | null = d.story || null
+        // A withheld story (its facts changed and it has not been rewritten) arrives as no
+        // story at all: the page shows nothing rather than claims we know are out of date.
+        const s: StoryData | null = d.story
+          ? { story: d.story, generatedAt: d.generated_at || null, pregame: d.pregame || null }
+          : null
         if (s) storyCache.set(key, s)
         if (alive) setStory(s)
       })
@@ -39,6 +51,16 @@ export default function GameStory({ league, gameId }: { league: string; gameId: 
 
   if (!story) return null
   return (
-    <p className="text-sm text-zinc-300 leading-relaxed border-l-2 border-emerald-600/60 pl-3">{story}</p>
+    <div className="space-y-1.5">
+      <p className="text-sm text-zinc-300 leading-relaxed border-l-2 border-emerald-600/60 pl-3">{story.story}</p>
+      {story.generatedAt && <p className="pl-3 text-[11px] text-zinc-500">Updated {stamp(story.generatedAt)}</p>}
+      {story.pregame && (
+        <details className="pl-3 text-sm text-zinc-400">
+          <summary className="cursor-pointer text-xs text-zinc-500">Before the game</summary>
+          <p className="mt-1 leading-relaxed">{story.pregame.story}</p>
+          {story.pregame.generated_at && <p className="text-[11px] text-zinc-500">Published {stamp(story.pregame.generated_at)}</p>}
+        </details>
+      )}
+    </div>
   )
 }

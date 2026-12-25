@@ -111,6 +111,23 @@ export default function PlayerPage() {
     } catch { setChart(null) }
   }
 
+  // A story lead's "Explore history" link opens straight onto its market:
+  // /player/{id}?league=nfl&market=rushing_yards&line=72.5
+  const queryMarket = typeof router.query.market === 'string' ? router.query.market : null
+  const queryLine = typeof router.query.line === 'string' ? Number(router.query.line) : null
+  const [autoOpened, setAutoOpened] = useState(false)
+  useEffect(() => {
+    if (autoOpened || !queryMarket || !p) return
+    setAutoOpened(true)
+    const current = p.props.find(pr => pr.market === queryMarket && pr.side === 'over')
+    openChart(current || ({ market: queryMarket, side: 'over', line: queryLine ?? 0 } as PropRow))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, queryMarket])
+  useEffect(() => {
+    if (!autoOpened || !queryMarket || !chart) return
+    document.getElementById(`prop-${queryMarket}-over`)?.scrollIntoView({ block: 'start' })
+  }, [autoOpened, queryMarket, chart])
+
   if (state === 'loading') return <div className="text-zinc-500 text-sm py-16 text-center">Loading…</div>
   if (state === 'not_found') return <div className="text-zinc-500 text-sm py-16 text-center">Player not found.</div>
   if (state === 'error' || !p) return (
@@ -222,6 +239,15 @@ export default function PlayerPage() {
           />
         )}
 
+        {/* Opened from a story lead for a market with no current prop row: show its chart on its own. */}
+        {queryMarket && openProp === `${queryMarket}-over` && !p.props.some(pr => pr.market === queryMarket && pr.side === 'over') && (
+          <section id={`prop-${queryMarket}-over`} className="scroll-mt-20">
+            <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-2">{queryMarket.replace(/_/g, ' ')} history</h2>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-4">
+              {chart ? <PropChart data={chart} /> : <div className="text-xs text-zinc-600 py-3">Chart not available for this market.</div>}
+            </div>
+          </section>
+        )}
         {show('overview') && p.props.length > 0 && (
           <section>
             <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-2">Current Props</h2>
@@ -229,7 +255,7 @@ export default function PlayerPage() {
               {p.props.map((pr, i) => {
                 const key = `${pr.market}-${pr.side}`
                 return (
-                  <div key={i}>
+                  <div key={i} id={`prop-${key}`} className="scroll-mt-20">
                     <button onClick={() => openChart(pr)} className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-800/40 text-sm">
                       <span className="font-medium">{pr.market.replace(/_/g, ' ')}</span>
                       <span className="font-mono tabular-nums text-zinc-300">
