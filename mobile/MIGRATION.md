@@ -34,7 +34,7 @@ Baseline: `f0c61311c`. This first pass enumerates tracked Next.js pages and dire
 | /standings | [pages/standings.tsx](../pages/standings.tsx) | `/api/wc/standings` | Pending | Pending | Pending | Unverified | Pending | Pending | Unverified | Unverified | Unverified | Trace feature paths and reconcile parity |
 | /stats | [pages/stats.tsx](../pages/stats.tsx) | `/api/wc/standings`, `/api/${lg}/leaders?limit=25`, `/api/ufc/rankings` | Pending | Pending | Pending | Unverified | Pending | Pending | Unverified | Unverified | Unverified | Trace feature paths and reconcile parity |
 | /upcoming | [pages/upcoming.tsx](../pages/upcoming.tsx) | `/api/live/upcoming-board` | Pending | Pending | Pending | Unverified | Pending | Pending | Unverified | Unverified | Unverified | Trace feature paths and reconcile parity |
-| /watch | [pages/watch.tsx](../pages/watch.tsx) | `/api/watch/broadcasts` | Pending | Pending | Pending | Unverified | Pending | Pending | Unverified | Unverified | Unverified | Trace feature paths and reconcile parity |
+| /watch | [pages/watch.tsx](../pages/watch.tsx) | `/api/watch/broadcasts` | [NativeWatch](NativeWatch.js) | More > Watch (`/watch`), separate from Esports | Same endpoint through apiClient | Branch registry seed (FIBA U18 Asia Cup replay) rendered in the browser harness; production and the dev tunnel not reachable from the harness | Pull to refresh, Retry on error | YouTube player per broadcast (WebView on device, iframe on web) | Error, loading, empty and none-live copy match the website | Browser harness at 393px and 1440px; player blocked in the harness | Pending | Play a video in Expo Go; check live and upcoming cards when the collector publishes them |
 
 ## Traced execution paths
 

@@ -45,15 +45,35 @@ function watchView({ payload, error }) {
   const broadcasts = broadcastsFrom(payload);
   if (broadcasts.length === 0) return { kind: 'empty' };
   const live = liveCount(broadcasts);
-  return { kind: 'list', broadcasts, live, noneLive: live === 0 };
+  const upcoming = broadcasts.filter(b => b.status === 'upcoming').length;
+  return { kind: 'list', broadcasts, live, upcoming, noneLive: live === 0, note: live === 0 ? noneLiveNote(upcoming) : null };
+}
+
+// The line above the cards when nothing is on air, same copy as the website.
+function noneLiveNote(upcoming) {
+  return upcoming > 0
+    ? 'No verified broadcast is live right now. The next ones are below.'
+    : 'No verified embeddable broadcast is live right now. Verified completed broadcasts remain available below.';
 }
 
 function statusLabel(status) {
   return STATUS_COPY[status] || '';
 }
 
-function sourceLabel(sourceId) {
+// "Official <publisher> YouTube": the collector's publisher when it sent one, else the registry id.
+function sourceLabel(sourceId, publisher) {
+  if (typeof publisher === 'string' && publisher.trim()) return `Official ${publisher.trim()} YouTube`;
   return SOURCE_LABELS[sourceId] || 'Official YouTube';
+}
+
+// "Starts Sat, Dec 26, 12:45 PM CST" for an upcoming broadcast with a published start, else ''.
+function startLabel(broadcast, locale, timeZone) {
+  if (broadcast?.status !== 'upcoming' || typeof broadcast.startsAt !== 'string') return '';
+  const ms = Date.parse(broadcast.startsAt);
+  if (Number.isNaN(ms)) return '';
+  return 'Starts ' + new Date(ms).toLocaleString(locale, {
+    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', timeZone,
+  });
 }
 
 // "Last verified Aug 21, 2026, 12:00 PM" in the device's own time zone.
@@ -95,8 +115,10 @@ module.exports = {
   embedSrc,
   isBroadcast,
   liveCount,
+  noneLiveNote,
   playerDocument,
   sourceLabel,
+  startLabel,
   statusLabel,
   verifiedLabel,
   watchView,

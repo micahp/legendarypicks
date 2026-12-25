@@ -30,6 +30,10 @@ test('view states follow the website: error, loading, empty, list', () => {
   const withLive = W.watchView({ payload: { broadcasts: [live, ended] } });
   assert.equal(withLive.live, 1);
   assert.equal(withLive.noneLive, false);
+  assert.equal(withLive.note, null);
+  assert.match(list.note, /Verified completed broadcasts remain available below/);
+  const next = { ...ended, id: 'pwhl-next', status: 'upcoming', startsAt: '2026-12-26T18:45:00Z' };
+  assert.equal(W.watchView({ payload: { broadcasts: [next, ended] } }).note, 'No verified broadcast is live right now. The next ones are below.');
   // A failed refresh keeps the last good list on screen.
   assert.equal(W.watchView({ payload: { broadcasts: [ended] }, error: true }).kind, 'list');
 });
@@ -53,6 +57,11 @@ test('status, source and verified labels', () => {
   assert.equal(W.statusLabel('ended'), 'Broadcast ended · replay');
   assert.equal(W.sourceLabel('fiba-youtube'), 'Official FIBA YouTube');
   assert.equal(W.sourceLabel('somebody-else'), 'Official YouTube');
+  assert.equal(W.sourceLabel('pwhl-youtube', "Professional Women's Hockey League"), "Official Professional Women's Hockey League YouTube");
+  const next = { ...ended, status: 'upcoming', startsAt: '2026-12-26T18:45:00Z' };
+  assert.equal(W.startLabel(next, 'en-US', 'America/Chicago'), 'Starts Sat, Dec 26, 12:45 PM CST');
+  assert.equal(W.startLabel({ ...next, status: 'ended' }, 'en-US', 'America/Chicago'), '');
+  assert.equal(W.startLabel({ ...next, startsAt: null }, 'en-US', 'America/Chicago'), '');
   assert.match(W.verifiedLabel('2026-08-21T17:00:00Z', 'en-US'), /^Last verified Aug 21, 2026/);
   assert.equal(W.verifiedLabel('nope'), '');
 });

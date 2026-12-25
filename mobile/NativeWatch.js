@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { requestJson } from './apiClient.cjs';
-import { PLAYER_ORIGIN, columnsFor, embedSrc, playerDocument, sourceLabel, statusLabel, verifiedLabel, watchView } from './watchLogic.cjs';
+import { PLAYER_ORIGIN, columnsFor, embedSrc, playerDocument, sourceLabel, startLabel, statusLabel, verifiedLabel, watchView } from './watchLogic.cjs';
 import { themedSheet, useTint } from './themed';
 
 // Native Watch, the app's copy of the website's /watch page: free official broadcasts verified to
@@ -75,9 +75,7 @@ export default function NativeWatch() {
 
         {view.kind === 'list' ? (
           <View style={styles.list}>
-            {view.noneLive ? (
-              <Text style={styles.muted}>No verified embeddable broadcast is live right now. Verified completed broadcasts remain available below.</Text>
-            ) : null}
+            {view.note ? <Text style={styles.muted}>{view.note}</Text> : null}
             <View style={[styles.grid, columns > 1 && styles.gridWide]}>
               {view.broadcasts.map(broadcast => (
                 <View key={broadcast.id} style={[styles.card, columns > 1 && styles.cardWide]}>
@@ -85,11 +83,12 @@ export default function NativeWatch() {
                     <View style={styles.cardCopy}>
                       <Text style={styles.competition}>{broadcast.competition}</Text>
                       <Text style={styles.cardTitle}>{broadcast.title}</Text>
+                      {startLabel(broadcast) ? <Text style={styles.starts}>{startLabel(broadcast)}</Text> : null}
                     </View>
                     <Text style={[styles.status, styles[`status_${broadcast.status}`]]}>{statusLabel(broadcast.status)}</Text>
                   </View>
                   <Player broadcast={broadcast} styles={styles} />
-                  <Text style={styles.footnote}>{verifiedLabel(broadcast.checkedAt)} · {sourceLabel(broadcast.sourceId)}</Text>
+                  <Text style={styles.footnote}>{verifiedLabel(broadcast.checkedAt)} · {sourceLabel(broadcast.sourceId, broadcast.publisher)}</Text>
                 </View>
               ))}
             </View>
@@ -101,7 +100,7 @@ export default function NativeWatch() {
 }
 
 function Player({ broadcast, styles }) {
-  const title = `${broadcast.title} — ${broadcast.competition}`;
+  const title = `${broadcast.title}, ${broadcast.competition}`;
   if (Platform.OS === 'web') {
     const origin = typeof window !== 'undefined' ? window.location.origin : PLAYER_ORIGIN;
     return (
@@ -158,10 +157,11 @@ const useStyles = themedSheet({
   gridWide: { flexDirection: 'row', flexWrap: 'wrap', gap: 20 },
   card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: '#27272a', backgroundColor: 'rgba(24,24,27,0.7)', padding: 14, gap: 12 },
   cardWide: { flexBasis: 0, flexGrow: 1, minWidth: 420, maxWidth: '49%', padding: 18 },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  cardCopy: { flex: 1, gap: 4 },
+  cardTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+  cardCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 4 },
   competition: { color: '#71717a', fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1.6 },
   cardTitle: { color: '#f4f4f5', fontSize: 18, fontWeight: '700' },
+  starts: { color: '#fcd34d', fontSize: 14 },
   status: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8, paddingVertical: 2, fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, overflow: 'hidden' },
   status_live: { color: '#f87171', borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.1)' },
   status_upcoming: { color: '#fcd34d', borderColor: 'rgba(245,158,11,0.3)', backgroundColor: 'rgba(245,158,11,0.1)' },
