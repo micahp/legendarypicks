@@ -25,6 +25,12 @@ import player_game_logs_view
 
 
 REGISTRY_TABLE = "app_schema_migrations"
+
+PARTICIPATION_EVENTS_SQL = (
+    "CREATE TABLE participation_events ("
+    "id INTEGER PRIMARY KEY, device_hash TEXT NOT NULL, event TEXT NOT NULL, "
+    "cohort TEXT, surface TEXT, competition_window TEXT, created_at INTEGER NOT NULL)"
+)
 REGISTRY_SQL = """
 CREATE TABLE IF NOT EXISTS app_schema_migrations (
     migration_id TEXT PRIMARY KEY,
@@ -344,6 +350,36 @@ MIGRATIONS: tuple[Migration, ...] = (
                 previous_sql=player_game_logs_view.SDV_SUBQUERY_DDL_VIEW,
             ),
         ),
+    ),
+    # A signed-in person's game picks follow the account to another phone. Empty for
+    # guests; the device id stays the owner of record for anything picked before sign-in.
+    Migration(
+        migration_id="20261225_001_predictions_account_id",
+        table="predictions",
+        additions=(
+            ColumnAddition(
+                contract=ColumnContract("account_id", "INTEGER"),
+                sql="ALTER TABLE predictions ADD COLUMN account_id INTEGER",
+            ),
+        ),
+    ),
+    # Participation measurement for the participatory-sports experiment: what happened,
+    # when, for which anonymous device and cohort. No names, emails or picks.
+    Migration(
+        migration_id="20261225_002_participation_events",
+        table="participation_events",
+        additions=(),
+        required_columns=(
+            ColumnContract("id", "INTEGER", primary_key=1),
+            ColumnContract("device_hash", "TEXT", not_null=True),
+            ColumnContract("event", "TEXT", not_null=True),
+            ColumnContract("cohort", "TEXT"),
+            ColumnContract("surface", "TEXT"),
+            ColumnContract("competition_window", "TEXT"),
+            ColumnContract("created_at", "INTEGER", not_null=True),
+        ),
+        create_sql=PARTICIPATION_EVENTS_SQL,
+        objects=(SchemaObject("table", "participation_events", PARTICIPATION_EVENTS_SQL),),
     ),
 )
 

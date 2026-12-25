@@ -51,6 +51,59 @@ def _device_id(raw):
     return value or None
 
 
+def _account_id(authorization):
+    """The signed-in account behind a Bearer session, or None.
+
+    A guest, an expired session or an unconfigured competition store all mean
+    "no account": picks still work on the device id alone, as before sign-in existed.
+    """
+    if not isinstance(authorization, str) or not authorization.startswith("Bearer "):
+        return None
+    token = authorization[7:]
+    try:
+        import competition_store as store
+        with store.transaction() as c:
+            row = store.user_for(c, token, int(time.time()))
+    except Exception:
+        return None
+    return int(row["id"]) if row else None
+
+
+def _has_account_column(con):
+    return any(row[1] == "account_id" for row in con.execute("PRAGMA table_info(predictions)"))
+
+
+def _stored_game(con, league, game_id):
+    """State and score of a picked game from the stored scoreboard; never a publisher call."""
+    row = con.execute(
+        "SELECT state, payload FROM scoreboard_snapshots WHERE league=? AND game_id=?"
+        " ORDER BY fetched_at DESC LIMIT 1", (league, str(game_id)),
+    ).fetchone() if con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='scoreboard_snapshots'"
+    ).fetchone() else None
+    if not row:
+        return {}
+    try:
+        game = json.loads(row["payload"] or "{}")
+    except (TypeError, ValueError):
+        game = {}
+    away, home = game.get("away") or {}, game.get("home") or {}
+
+    def score(side):
+        try:
+            return float(side.get("score")) if side.get("score") is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    state = row["state"] or game.get("state")
+    return {
+        "gameState": state,
+        "status": game.get("status_detail") or game.get("status"),
+        "scoreA": score(away) if state in ("in", "post") else None,
+        "scoreB": score(home) if state in ("in", "post") else None,
+    }
+
+
 def _iso_to_ms(value):
     if not value:
         return None
@@ -377,7 +430,8 @@ def sports_predict_slate(
 
 
 @router.post("/api/sports/picks")
-async def post_sports_pick(request: Request, x_device_id: Optional[str] = Header(None)):
+async def post_sports_pick(request: Request, x_device_id: Optional[str] = Header(None),
+                           authorization: Optional[str] = Header(None)):
     device_id = _device_id(x_device_id)
     if not device_id:
         return _json({"error": "device id required"}, 400)
@@ -402,6 +456,7 @@ async def post_sports_pick(request: Request, x_device_id: Optional[str] = Header
         return _json({"error": "game is locked"}, 409)
     chosen = "Draw" if side == "D" else match["teamAId" if side == "A" else "teamBId"]
     created_iso = dt.datetime.now(dt.timezone.utc).isoformat()
+    account_id = _account_id(authorization)
     with closing(_db()) as con:
         # Serialize the read-then-write upsert. The additive migration preserves
         # legacy rows and cannot introduce a uniqueness constraint safely, so
@@ -435,6 +490,11 @@ async def post_sports_pick(request: Request, x_device_id: Optional[str] = Header
                  side, match["teamA"], match["teamB"], match["eventDate"], now,
                  match["startTime"]),
             )
+        if account_id is not None and _has_account_column(con):
+            con.execute(
+                "UPDATE predictions SET account_id=? WHERE device_id=? AND league=? AND match_key=?",
+                (account_id, device_id, league, match_key),
+            )
         con.commit()
     return _json({"matchKey": match_key, "league": league, "side": side, "lockAt": match["startTime"], "createdAt": now})
 
@@ -444,29 +504,42 @@ def get_my_sports_picks(
     league: Optional[str] = None,
     x_device_id: Optional[str] = Header(None),
     leagues: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
 ):
     device_id = _device_id(x_device_id)
     if not device_id:
         return _json({"error": "device id required"}, 400)
-    where = "device_id=?"
-    params = [device_id]
-    if league or leagues:
-        selected_leagues = _requested_leagues(league, leagues)
-        placeholders = ",".join("?" for _ in selected_leagues)
-        where += f" AND league IN ({placeholders})"
-        params.extend(selected_leagues)
+    account_id = _account_id(authorization)
     with closing(_db()) as con:
+        accounts = account_id is not None and _has_account_column(con)
+        where = "(device_id=? OR account_id=?)" if accounts else "device_id=?"
+        params = [device_id, account_id] if accounts else [device_id]
+        if league or leagues:
+            selected_leagues = _requested_leagues(league, leagues)
+            placeholders = ",".join("?" for _ in selected_leagues)
+            where += f" AND league IN ({placeholders})"
+            params.extend(selected_leagues)
         rows = con.execute(
-            "SELECT league,match_key,side,team_a,team_b,created_at_ms,lock_at,"
-            " settled_at,result,points FROM predictions WHERE " + where
+            "SELECT league,game_id,match_key,side,team_a,team_b,created_at_ms,lock_at,"
+            " settled_at,result,points FROM predictions WHERE device_id IS NOT NULL AND " + where
             + " ORDER BY created_at_ms DESC, id DESC",
             params,
         ).fetchall()
+        # One pick per game: the same account may have picked it on two phones; the newest wins.
+        seen, unique = set(), []
+        for row in rows:
+            if row["match_key"] in seen:
+                continue
+            seen.add(row["match_key"])
+            unique.append(row)
+        rows = unique
+        games = {(row["league"], row["game_id"]): _stored_game(con, row["league"], row["game_id"]) for row in rows}
     picks = [{
         "matchKey": row["match_key"], "league": row["league"], "side": row["side"],
         "teamA": row["team_a"], "teamB": row["team_b"],
         "createdAt": row["created_at_ms"], "lockAt": row["lock_at"],
         "settledAt": row["settled_at"], "result": row["result"], "points": row["points"],
+        **games.get((row["league"], row["game_id"]), {}),
     } for row in rows]
     results = [
         row["result"]
@@ -478,11 +551,33 @@ def get_my_sports_picks(
     ]
     return _json({
         "picks": picks,
+        "account": bool(accounts),
         "record": {
             "wins": results.count("win"), "losses": results.count("loss"),
             "voids": results.count("void"), "streak": _signed_streak(results),
         },
     })
+
+
+@router.post("/api/sports/picks/claim")
+def claim_device_picks(x_device_id: Optional[str] = Header(None),
+                       authorization: Optional[str] = Header(None)):
+    """Attach this device's guest picks to the signed-in account (after sign-in)."""
+    device_id = _device_id(x_device_id)
+    if not device_id:
+        return _json({"error": "device id required"}, 400)
+    account_id = _account_id(authorization)
+    if account_id is None:
+        return _json({"error": "sign in to save picks to your account"}, 401)
+    with closing(_db()) as con:
+        if not _has_account_column(con):
+            return _json({"error": "account picks are not available yet"}, 503)
+        cur = con.execute(
+            "UPDATE predictions SET account_id=? WHERE device_id=? AND account_id IS NULL",
+            (account_id, device_id),
+        )
+        con.commit()
+    return _json({"claimed": cur.rowcount})
 
 
 @router.post("/api/sports/picks/settle")

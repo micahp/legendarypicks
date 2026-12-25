@@ -391,3 +391,47 @@ def test_scheduled_settle_script_grades_open_picks_from_stored_finals(tmp_path, 
     assert json.loads(capsys.readouterr().out)["settled"] == 2
     assert mine["picks"][0]["result"] == "win"
     assert mine["record"] == {"wins": 1, "losses": 0, "voids": 0, "streak": 1}
+
+
+def _seed_live_and_final(path):
+    _create_db(path)
+    now = dt.datetime.now(dt.timezone.utc)
+    with closing(_connection(path)) as con:
+        con.execute("ALTER TABLE predictions ADD COLUMN account_id INTEGER")
+        for gid, state, away, home in (("live", "in", "54", "50"), ("done", "post", "124", "97")):
+            iso = (now - dt.timedelta(hours=1)).isoformat()
+            con.execute("""INSERT INTO predictions(league,game_id,predicted_winner,created_at,device_id,match_key,side,
+                team_a,team_b,event_date,created_at_ms,lock_at) VALUES('nba',?,'x',?,'phone-1',?,'A','Away','Home',?,1,2)""",
+                (gid, iso, "nba:" + gid, now.date().isoformat()))
+            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+                "nba", now.date().isoformat(), gid,
+                _payload(gid, iso, state, home, away, "away" if state == "post" else None), state, iso, iso))
+        con.commit()
+
+
+def test_my_picks_carry_the_stored_game_state_and_score(tmp_path):
+    path = tmp_path / "predict.db"
+    _seed_live_and_final(path)
+    with patch.object(games, "_db", lambda: _connection(path)):
+        body = _body(predictions.get_my_sports_picks(None, "phone-1"))
+    by_key = {p["matchKey"]: p for p in body["picks"]}
+    assert by_key["nba:live"]["gameState"] == "in"
+    assert (by_key["nba:live"]["scoreA"], by_key["nba:live"]["scoreB"]) == (54.0, 50.0)
+    assert (by_key["nba:done"]["scoreA"], by_key["nba:done"]["scoreB"]) == (124.0, 97.0)
+    assert body["account"] is False
+
+
+def test_signed_in_picks_follow_the_account_to_another_phone(tmp_path):
+    path = tmp_path / "predict.db"
+    _seed_live_and_final(path)
+    with patch.object(games, "_db", lambda: _connection(path)), \
+            patch.object(predictions, "_account_id", lambda auth: 7 if auth == "Bearer t" else None):
+        guest_other_phone = _body(predictions.get_my_sports_picks(None, "phone-2"))
+        assert guest_other_phone["picks"] == []
+        claimed = _body(predictions.claim_device_picks("phone-1", "Bearer t"))
+        assert claimed == {"claimed": 2}
+        other_phone = _body(predictions.get_my_sports_picks(None, "phone-2", None, "Bearer t"))
+        refused = predictions.claim_device_picks("phone-2", None)
+    assert sorted(p["matchKey"] for p in other_phone["picks"]) == ["nba:done", "nba:live"]
+    assert other_phone["account"] is True
+    assert refused.status_code == 401
