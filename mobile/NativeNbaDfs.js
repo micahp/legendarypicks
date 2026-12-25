@@ -7,7 +7,7 @@ import { getDeviceId } from './deviceId';
 import {
   ROUTE, SLOTS, TABS, route, previewEnabled, SLATES_PATH, MY_CONTESTS_PATH, poolPath, entryPath, livePath,
   leaderboardPath, draftKey, normalizePool, addBlock, addPlayer, removePlayer, remaining, avgRemaining, salaryUsed,
-  openSlots, lineupProblem, cleanDraft, filterPlayers, isLocked, isOut, money, fpts, etTime, etDay, dayLabel, matchup,
+  openSlots, lineupProblem, cleanDraft, filterPlayers, isLocked, isOut, money, fpts, etTime, etDay, contestTab, dayLabel, matchup,
   statLine, gameLine, reasonLabel, ordinal,
 } from './nbaDfsRules.cjs';
 
@@ -112,8 +112,8 @@ function Lobby({ record, open }) {
 
 // --- my contests ------------------------------------------------------------------------------------
 function Contests({ record, open, screen }) {
-  const c = useContext(Theme), [tab, setTab] = useState(screen.tab || 'Live');
-  const mine = useRemote(MY_CONTESTS_PATH, record.device, { every: 60000 });
+  const c = useContext(Theme), [chosen, setTab] = useState(screen.tab);
+  const mine = useRemote(MY_CONTESTS_PATH, record.device, { every: 60000 }), tab = chosen || contestTab(mine.data);
   const rows = mine.data ? mine.data[tab.toLowerCase()] : [];
   return <>
     <Top heading="My Contests" subtitle="NBA Daily Fantasy" />
@@ -123,7 +123,7 @@ function Contests({ record, open, screen }) {
       <Pressable key={r.slate_id} accessibilityRole="button" onPress={() => open(route(tab === 'Upcoming' ? 'draft' : 'live', { day: r.day }))}
         style={[horizontal, { borderTopWidth: 1, borderColor: c.line, paddingVertical: 14 }]}>
         <View style={{ flex: 1, gap: 3 }}><T bold>NBA Classic · {dayLabel(r.day)}</T>
-          <T size={13} color={c.muted}>{tab === 'Upcoming' ? `Starts ${etTime(r.first_lock)} · ${r.games} games · ${r.entries} entries`
+          <T size={13} color={c.muted}>{tab === 'Upcoming' ? `Starts ${etTime(r.first_lock)} · ${r.games} games · ${r.entries} ${r.entries === 1 ? 'entry' : 'entries'}`
             : `${ordinal(r.rank)} of ${r.entries}${tab === 'Live' ? ` · ${r.players_live} live · ${r.players_left} yet to play` : ''}`}</T></View>
         {tab !== 'Upcoming' && <T bold size={18} style={num}>{fpts(r.points)}</T>}
       </Pressable>) : <T color={c.muted}>{tab === 'Upcoming' ? 'No upcoming lineups.' : tab === 'Live' ? 'No live contests.' : 'No completed contests yet.'}</T>}

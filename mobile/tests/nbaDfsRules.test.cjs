@@ -80,3 +80,10 @@ test('today is the Eastern day, so the slate posted the night before is not labe
   assert.equal(R.dayLabel('2026-12-25', R.etDay('2026-12-25T00:45:39Z')), 'Fri, Dec 25');
   assert.equal(R.dayLabel('2026-12-25', R.etDay('2026-12-25T14:00:00Z')), 'Today · Fri, Dec 25');
 });
+
+test('My Contests opens on the first tab with a contest, live first', () => {
+  assert.equal(R.contestTab({ upcoming: [1], live: [], completed: [1] }), 'Upcoming');
+  assert.equal(R.contestTab({ upcoming: [1], live: [1], completed: [] }), 'Live');
+  assert.equal(R.contestTab({ upcoming: [], live: [], completed: [1] }), 'Completed');
+  assert.equal(R.contestTab(null), 'Live');
+});

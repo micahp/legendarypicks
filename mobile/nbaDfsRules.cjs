@@ -120,6 +120,10 @@ function dayLabel(d, today) {
   if (today && d === today) return `Today · ${text}`;
   return text;
 }
+// My Contests opens on the first tab that has something in it, live contests first.
+function contestTab(mine) {
+  return ['Live', 'Upcoming', 'Completed'].find(t => mine?.[t.toLowerCase()]?.length) || 'Live';
+}
 function matchup(p) { return `${p.home ? 'vs' : '@'} ${p.opponent}`; }
 const STAT_ORDER = [['PTS', 'PTS'], ['3PM', '3PM'], ['REB', 'REB'], ['AST', 'AST'], ['STL', 'STL'], ['BLK', 'BLK'], ['TO', 'TO']];
 function statLine(stats) {
@@ -148,5 +152,5 @@ module.exports = {
   ROUTE, SLOTS, LEAVES, ACCEPTS, CAP, TABS, route, previewEnabled,
   SLATES_PATH, MY_CONTESTS_PATH, poolPath, entryPath, livePath, leaderboardPath, draftKey, normalizePool,
   canFill, autoSlot, salaryUsed, remaining, openSlots, avgRemaining, isLocked, isOut, addBlock, addPlayer, removePlayer,
-  lineupProblem, cleanDraft, filterPlayers, money, fpts, etTime, etDay, dayLabel, matchup, statLine, gameLine, reasonLabel, ordinal,
+  lineupProblem, cleanDraft, filterPlayers, money, fpts, etTime, etDay, dayLabel, contestTab, matchup, statLine, gameLine, reasonLabel, ordinal,
 };
