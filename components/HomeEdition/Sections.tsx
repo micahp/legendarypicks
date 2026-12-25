@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { AroundItem, Lead, ResearchCard, SlateGame, StoryCard, TrendingItem } from './types'
-import { LEAGUE_LABEL, ago, clockCT, num, recordOpen } from './format'
+import { LEAGUE_LABEL, ago, clockCT, num } from './format'
 import { LineBars } from './ResearchChart'
 import { teamColor } from '../../lib/teamColors'
 import { getDeviceId } from '../../lib/deviceId'
@@ -84,7 +84,7 @@ export function Discoveries({ leads }: { leads: Lead[] }) {
                 <span><Chip league={l.league} team={f.team} /> {f.market_label} · {f.provider}</span>
                 {w5 && wl && <span className="font-bold tabular-nums text-lp-text">L5 {w5.pct}% · L{wl.games} {wl.pct}%</span>}
               </div>
-              <Link href={f.player_id ? l.links.history : l.links.share} onClick={() => recordOpen(l.league, f.player_id, f.market)}
+              <Link href={f.player_id ? l.links.history : l.links.share}
                 className="mt-3 text-sm font-extrabold text-lp-accent hover:underline">Explore {f.player.split(' ').slice(-1)[0]}&apos;s history <span aria-hidden>→</span></Link>
             </article>
           )
@@ -161,7 +161,7 @@ export function FreeResearchToday({ cards }: { cards: ResearchCard[] }) {
           const wl = c.windows[c.windows.length - 1]
           return (
             <li key={`${c.player_id}:${c.market}`}>
-              <Link href={c.history} onClick={() => recordOpen(c.league, c.player_id, c.market)} className="flex items-center gap-3 px-4 py-3 hover:bg-lp-sunk">
+              <Link href={c.history} className="flex items-center gap-3 px-4 py-3 hover:bg-lp-sunk">
                 <Chip league={c.league} team={c.team} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-extrabold text-lp-text">{c.player}</span>
@@ -191,7 +191,7 @@ export function TrendingResearch({ items }: { items: TrendingItem[] }) {
       <ul className="divide-y divide-lp-line rounded-2xl border border-lp-line bg-lp-card">
         {items.map((t) => (
           <li key={`${t.player_id}:${t.market}`}>
-            <Link href={t.history} onClick={() => recordOpen(t.league, t.player_id, t.market)} className="flex items-center gap-3 px-4 py-3 hover:bg-lp-sunk">
+            <Link href={t.history} className="flex items-center gap-3 px-4 py-3 hover:bg-lp-sunk">
               {t.team && <Chip league={t.league} team={t.team} />}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-extrabold text-lp-text">{t.player || `Player ${t.player_id}`}</span>

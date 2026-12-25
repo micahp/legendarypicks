@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Bar, Window } from './types'
-import { LEAGUE_LABEL, num, recordOpen, stampCT } from './format'
+import { LEAGUE_LABEL, num, stampCT } from './format'
 import { teamColor } from '../../lib/teamColors'
 
 // Last-five bars against the one threshold every result is read by, newest on the left as
@@ -77,7 +77,7 @@ export default function ResearchChartCard(p: ChartCardProps) {
       <p className="mt-2 text-[11px] leading-snug text-lp-muted">
         Every past game read against today&apos;s {num(p.line)}. Line captured {stampCT(p.captured_at)}.
       </p>
-      <Link href={p.history} onClick={() => recordOpen(p.league, p.player_id, p.market)}
+      <Link href={p.history}
         className="mt-auto flex items-center justify-center gap-2 rounded-xl bg-lp-accent px-4 py-3 text-sm font-extrabold text-lp-on-accent hover:opacity-90 [margin-top:1rem]">
         Explore prop history <span aria-hidden>→</span>
       </Link>

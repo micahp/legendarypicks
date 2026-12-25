@@ -22,6 +22,7 @@ import { NflGameLog } from '../../components/Player/NflGameLog'
 import TabStrip, { playerTabs } from '../../components/Player/TabStrip'
 import LogContextSelectors from '../../components/Player/LogContextSelectors'
 import type { PlayerTab } from '../../components/Player/TabStrip'
+import { recordOpen } from '../../components/HomeEdition/format'
 
 export default function PlayerPage() {
   const router = useRouter()
@@ -102,6 +103,7 @@ export default function PlayerPage() {
     const key = `${pr.market}-${pr.side}`
     if (openProp === key) { setOpenProp(null); setChart(null); return }
     setOpenProp(key); setChart(null)
+    if (p?.league) recordOpen(p.league, Number(id), pr.market)  // Trending research on Home
     try {
       const params = new URLSearchParams({ player_id: String(id), market: pr.market, line: String(pr.line), side: pr.side, league: p?.league || 'mlb' })
       const r = await fetch(`/api/props/history?${params}`)

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type { Edition, ResearchRow } from './types'
-import { LEAGUE_LABEL, num, recordOpen } from './format'
+import { LEAGUE_LABEL, num } from './format'
 import { Lock } from './Sections'
 import { teamColor } from '../../lib/teamColors'
 
@@ -68,7 +68,7 @@ export default function ResearchSection({ research }: { research: Edition['resea
             {rows.map((r) => (
               <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
                 <td className="px-3 py-3">
-                  <Link href={r.history} onClick={() => recordOpen(r.league, r.player_id, r.market)} className="flex items-center gap-2 hover:underline">
+                  <Link href={r.history} className="flex items-center gap-2 hover:underline">
                     <span className="rounded px-1.5 py-0.5 text-[10px] font-black text-white ring-1 ring-inset ring-white/20" style={{ background: teamColor(r.league, r.team) }}>{r.team}</span>
                     <span className="font-extrabold text-lp-text">{r.player}</span>
                     {r.free && <span className="rounded bg-lp-accent/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-lp-accent">Free</span>}
