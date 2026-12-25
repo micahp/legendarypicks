@@ -44,3 +44,12 @@ test('home lead: live beats results beats the next lock, and nothing to say is n
   assert.equal(homeLead({ picks: [], record: R.EMPTY, items, now: NOW }).title, 'NBA Daily Fantasy · Today');
   assert.equal(homeLead({ picks: [], record: R.EMPTY, items: [], now: NOW }), null);
 });
+
+test('one live pick leads Home with the score and the standing', () => {
+  const now = Date.parse('2026-12-25T00:40:00Z');
+  const picks = [{ key: 'ncaaf:1', league: 'ncaaf', side: 'B', teamA: 'San Diego State Aztecs', teamB: 'UNLV Rebels',
+    gameState: 'in', scoreA: 7, scoreB: 14, status: '0:35 - 1st', result: null, startTime: now - 1800000 }];
+  const lead = homeLead({ picks, record: { wins: 0, losses: 0, voids: 0 }, items: [], now });
+  assert.equal(lead.title, 'Rebels lead 14-7');
+  assert.equal(lead.detail, "You're ahead · 0:35 - 1st");
+});

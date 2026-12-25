@@ -166,7 +166,19 @@ function phoneOnlyPicks(phonePicks, serverPicks, now = Date.now()) {
   return { send, ungraded };
 }
 
-const lastWord = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
+// Team nickname for short score lines: "Spurs", "Green Wave", "Trail Blazers".
+const TWO_WORD = new Set(['green wave', 'red sox', 'white sox', 'blue jays', 'trail blazers', 'blue jackets',
+  'maple leafs', 'golden knights', 'red wings', 'crimson tide', 'red raiders', 'golden gophers', 'sun devils',
+  'fighting irish', 'blue devils', 'tar heels', 'yellow jackets', 'nittany lions', 'golden bears', 'horned frogs',
+  'mean green', 'scarlet knights', 'demon deacons', 'golden eagles', 'black knights', 'rainbow warriors',
+  'golden flashes', 'red wolves', 'golden hurricane', 'black bears', 'blue hens', 'great danes', 'golden lions']);
+const lastWord = name => {
+  const words = String(name || '').trim().split(/\s+/);
+  const two = words.slice(-2).join(' ');
+  return words.length > 2 && TWO_WORD.has(two.toLowerCase()) ? two : words.slice(-1)[0] || name;
+};
+// "Spurs lead", "Heat leads": plural nicknames end in s.
+const leads = nick => (/s$/i.test(nick) ? 'lead' : 'leads');
 
 // During the game: who leads and whether the pick is ahead. Null without a live score.
 function liveText(pick) {
@@ -176,7 +188,7 @@ function liveText(pick) {
   const score = `${Math.max(a, b)}-${Math.min(a, b)}`;
   if (!leader) return `Tied ${a}-${b}` + (pick.status ? ` · ${pick.status}` : '');
   const mine = (pick.side === 'A') === (a > b);
-  return `${lastWord(leader)} lead ${score} · you're ${mine ? 'ahead' : 'behind'}` + (pick.status ? ` · ${pick.status}` : '');
+  return `${lastWord(leader)} ${leads(lastWord(leader))} ${score} · you're ${mine ? 'ahead' : 'behind'}` + (pick.status ? ` · ${pick.status}` : '');
 }
 
 // After the game: the final score that decided the pick.

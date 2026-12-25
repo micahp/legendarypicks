@@ -289,7 +289,7 @@ function YourRecord({ p, jump }) {
   );
 }
 
-function CompetitionCard({ item, open, onPick }) {
+function CompetitionCard({ item, open }) {
   const c = useContext(Theme);
   const tone = item.status === "live" ? c.live : item.status === "open" ? c.action : c.muted;
   return (
@@ -300,7 +300,6 @@ function CompetitionCard({ item, open, onPick }) {
       {item.kind === "dfs" && (
         <Button label={item.status === "open" ? "Build a lineup" : "View contest"} onPress={() => open(nbaPreviewRoute())} />
       )}
-      {item.kind === "picks" && item.status !== "locked" && <Button label="Pick these games" onPress={onPick} />}
     </View>
   );
 }
@@ -360,7 +359,6 @@ function NextPicks({ items }) {
 export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = false }) {
   const c = useContext(Theme);
   const record = usePickRecord();
-  const [picking, setPicking] = useState(false);
   useReloadWhenActive(active);
   useEffect(() => {
     if (active && record.items.length) logOnce("play-competitions", "competition_seen", "play");
@@ -377,10 +375,10 @@ export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = fals
       {record.dfsEnabled && record.lobbyFailed && <T color={c.muted}>NBA Daily Fantasy isn’t available right now.</T>}
       <View>
         {items.map((item) => (
-          <CompetitionCard key={item.id} item={item} open={open} onPick={() => setPicking(true)} />
+          <CompetitionCard key={item.id} item={item} open={open} />
         ))}
       </View>
-      {(picking || items.some((i) => i.kind === "picks" && i.status === "open")) && <NextPicks items={items} />}
+      <NextPicks items={items} />
       <YourRecord p={p} jump={jump} />
       <T bold size={22}>
         More ways to play

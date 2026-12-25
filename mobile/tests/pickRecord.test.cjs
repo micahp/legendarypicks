@@ -97,7 +97,9 @@ test('live standing, final line and per-league record use the stored score', () 
   const by = key => picks.find(p => p.key === key);
   assert.equal(R.pickState(by('nba:1'), NOW), 'live');
   assert.equal(R.liveText(by('nba:1')), "Spurs lead 54-50 · you're ahead · 6:10 - 2nd");
-  assert.equal(R.liveText(by('nba:2')), "Heat lead 60-52 · you're behind");
+  assert.equal(R.liveText(by('nba:2')), "Heat leads 60-52 · you're behind");
+  assert.equal(R.finalText({ gameState: 'post', teamA: 'Wyoming Cowboys', teamB: 'Tulane Green Wave', scoreA: 34, scoreB: 26 }),
+    'Final: Cowboys 34, Green Wave 26');
   assert.equal(R.finalText(by('nba:3')), 'Final: Rockets 124, 76ers 97');
   assert.equal(R.liveText(by('nba:3')), null);
   assert.deepEqual(R.recordByLeague(picks).map(r => [r.label, r.wins, r.losses]), [['NBA', 1, 0], ['NHL', 0, 1]]);

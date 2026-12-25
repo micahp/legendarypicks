@@ -66,7 +66,7 @@ function pickItems(slates, picks, now = Date.now()) {
       title: `${s.label} winners`,
       rules: 'Pick the winner of each game · each pick locks at its tip · graded after the final',
       statusLabel: upcoming.length
-        ? `${picked} of ${s.matches.length} picked · first ${lockText(lockAt, now).toLowerCase()}`
+        ? `${picked} of ${s.matches.length} picked · first ${lockText(lockAt, now).replace(/^Locks/, 'locks')}`
         : `${picked} of ${s.matches.length} picked · all games started`,
       matches: s.matches,
     };
