@@ -397,7 +397,7 @@ def _seed_live_and_final(path):
     _create_db(path)
     now = dt.datetime.now(dt.timezone.utc)
     with closing(_connection(path)) as con:
-        con.execute("ALTER TABLE predictions ADD COLUMN account_id INTEGER")
+        con.execute("ALTER TABLE predictions ADD COLUMN account_id TEXT")
         for gid, state, away, home in (("live", "in", "54", "50"), ("done", "post", "124", "97")):
             iso = (now - dt.timedelta(hours=1)).isoformat()
             con.execute("""INSERT INTO predictions(league,game_id,predicted_winner,created_at,device_id,match_key,side,
@@ -425,7 +425,7 @@ def test_signed_in_picks_follow_the_account_to_another_phone(tmp_path):
     path = tmp_path / "predict.db"
     _seed_live_and_final(path)
     with patch.object(games, "_db", lambda: _connection(path)), \
-            patch.object(predictions, "_account_id", lambda auth: 7 if auth == "Bearer t" else None):
+            patch.object(predictions, "_account_id", lambda auth: "acct-7" if auth == "Bearer t" else None):
         guest_other_phone = _body(predictions.get_my_sports_picks(None, "phone-2"))
         assert guest_other_phone["picks"] == []
         claimed = _body(predictions.claim_device_picks("phone-1", "Bearer t"))

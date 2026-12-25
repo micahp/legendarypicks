@@ -358,8 +358,8 @@ MIGRATIONS: tuple[Migration, ...] = (
         table="predictions",
         additions=(
             ColumnAddition(
-                contract=ColumnContract("account_id", "INTEGER"),
-                sql="ALTER TABLE predictions ADD COLUMN account_id INTEGER",
+                contract=ColumnContract("account_id", "TEXT"),
+                sql="ALTER TABLE predictions ADD COLUMN account_id TEXT",
             ),
         ),
     ),

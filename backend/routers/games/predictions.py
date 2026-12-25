@@ -66,7 +66,7 @@ def _account_id(authorization):
             row = store.user_for(c, token, int(time.time()))
     except Exception:
         return None
-    return int(row["id"]) if row else None
+    return str(row["id"]) if row else None
 
 
 def _has_account_column(con):
