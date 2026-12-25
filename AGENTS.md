@@ -231,8 +231,14 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
 ## Frontend (1, 2, 5, 8, 9, 10)
 - `components/Layout.tsx` owns the page shell. A page returns content only: no `min-h-screen`,
   `bg-*`, `text-zinc-100`, top-level `px-*`/`py-*`, or `max-w-*` except a deliberate narrower column.
-- Two-tone is the design: page `bg-ink-900` (set by Layout), cards `bg-zinc-900`, skeletons
-  `bg-zinc-800`. Never make page and card the same colour.
+- Two themes. Pages in `THEMED_ROUTES` (`lib/theme.ts`: Home, Compete, Pro) follow light or dark,
+  chosen on the device, else the system setting; use the `lp-*` colors (`bg-lp-bg` page set by
+  Layout, `bg-lp-card` cards with `border-lp-line`, `bg-lp-sunk` chips and skeletons, `text-lp-text`,
+  `text-lp-muted`, `lp-accent` for Go Pro and links, `lp-pos`/`lp-neg` for cleared/under). Light
+  is white page and white bordered cards; dark is the two-tone below. Every other page is dark
+  two-tone: page `bg-ink-900` (set by Layout), cards `bg-zinc-900`, skeletons `bg-zinc-800`.
+  Never make page and card the same colour in dark. To convert a page, switch it to `lp-*`
+  colors and add its route to `THEMED_ROUTES`. Type is Inter (self-hosted); headings 900.
 - Containers mark groups, never items (`docs/DESIGN-PRINCIPLES-containers-and-hierarchy.md`).
 - Minimal diffs; copy an existing page's structure before adding wrappers.
 - Extract strings from ESPN objects in the backend; never render an object as a React child. A new

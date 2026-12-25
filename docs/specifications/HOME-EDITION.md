@@ -1,0 +1,84 @@
+# Homepage edition: pregame stories and prop research
+
+[Roadmap](../ROADMAP.md) · [Pregame stories](../STRATEGY-pregame-stories.md) · [Legendary Free and Pro](../STRATEGY-monetization.md) · December 25, 2026 · Built on `feat/home-stories-research`, not deployed
+
+Owner direction, December 25: bring the homepage back as the meeting point of the pilot's two
+priorities, pregame storytelling for acquisition and historical prop research for Legendary Pro.
+Legendary Picks should read like a sports publication where every interesting statistic is
+interactive. This branch combines `feat/prop-history-audit` and `feat/pregame-story-lead` and
+builds the homepage on both.
+
+## Data
+
+`GET /api/home/edition` (`backend/home_edition.py`) returns every piece the page draws. Nothing
+there writes a sentence or computes a comparison of its own.
+
+| Piece | Source and rule |
+| --- | --- |
+| `scoreboard` | Today's games (Central time) for NFL, NBA, NHL and college football, as `/api/{league}/games` serves them |
+| `lead` | The highest-scoring story lead (`story_lead.get_lead`, score stored in the lead) among today's games that have not started. When every game has started, the best frozen pregame lead, marked `frozen` |
+| `discoveries` | The other games' leads, upcoming first (at most 4) |
+| `free_research` | Up to 5 complete research cards: the featured props of the lead and the discoveries |
+| `stories` | News game-story cards (`game_story_feed.list_cards`), titled by their leads |
+| `around` | Injury, trade and staff items from `news_items`, last 48 hours |
+| `research` | Every pregame main line on today's board (`story_lead._main_lines`, the audit rule below). The line is always shown; L5/L10/L20 only on the free cards. `GET /api/home/research?q=&league=` searches it |
+| `trending` | Players and markets whose prop chart was opened most today (`research_opens`, counted by `POST /api/home/research-open` when a chart opens on the player page). Empty until someone opens one |
+
+A piece that cannot be computed is empty and `absent` names it. The response is cached 60 seconds.
+
+**Line rule (prop history audit).** Each provider is judged alone. Its main line comes from its
+last pregame capture: the only line, or the two-sided line closest to even money. A provider
+family whose recent rows for the league were last seen after the start more than 20% of the
+time is left out (Bovada NBA and NFL in December). See [PREGAME-STORY-LEAD.md](PREGAME-STORY-LEAD.md).
+
+## Page
+
+Header on every page: LEGENDARY PICKS, Home, Scores, Props, Compete, News, More (Leagues,
+Esports, Predict, Watch), search, Go Pro and a profile menu.
+
+**Desktop (`pages/index.tsx`, `components/HomeEdition/`).** Scoreboard strip; the lead beside its
+free research card (last five against tonight's line, L5/L10/L20, Explore prop history); then
+65/35: Today's stories, Statistical discoveries, Around the leagues | Today's games, Free research
+today, Trending research, Your picks; then Research today's props (search, league tabs, locked
+rows, the $9.99 Pro offer).
+
+**Phone.** One feed: scoreboard, lead, free research card and list, research table, previews,
+discoveries, trending, live games, around the leagues, final scores, your picks. Tab bar: Home,
+Scores, Props, Compete, Profile. News is part of Home.
+
+**Themes.** Home, Compete and Pro follow light (the mockup) or dark, chosen in the profile menu
+and kept on the device; until chosen, the system setting decides. Colors are CSS variables
+(`styles/globals.css`, Tailwind `lp-*`). Other pages stay dark until they are converted.
+Inter, self-hosted, site-wide; 900-weight headings.
+
+**Removed from Home.** The hero carousel, welcome copy, the models slide, equal-weight league
+cards and engine explanations (`components/Home/`).
+
+## Spec checklist
+
+| Part of the direction | Status |
+| --- | --- |
+| Top navigation: Home, Scores, Props, Compete, News, search, Go Pro, Profile | Built. Profile is a menu (theme, picks, Pro); there are no web accounts |
+| Horizontal scoreboard under the navigation | Built |
+| Lead story: headline, matchup, pregame time, chart, provider line, L5/L10/L20, Explore prop history, Read game preview, Share | Built. No editorial photograph: team color panel instead |
+| Lead free of charge | Built (the lead's card is a free card) |
+| Below the fold 65/35 | Built |
+| Today's stories with timestamps and supporting evidence | Built from News game stories; no photographs |
+| Statistical discoveries with embedded charts | Built from the other games' leads |
+| Around the leagues: injuries, trades, lineup changes | Built from injury, trade and staff news items; no lineup feed |
+| Your athletes | Not built: no follows on the web |
+| Sidebar: Today's games | Built |
+| Sidebar: Free research today (three to five) | Built (up to five, as many as there are leads) |
+| Sidebar: Trending research | Built on real chart opens; hidden until there are any |
+| Sidebar: Your picks | Built from this device's Predict picks |
+| Research section: search, league tabs, table with locked rows, $9.99 offer, reachable from Home | Built. Go Pro and Explore Legendary Pro open `/pro`; checkout is not built |
+| Removals | Done |
+| Mobile feed in order and bottom navigation with News folded into Home | Built for the web at phone width |
+| Light and dark themes with a toggle | Built for Home, Compete and Pro |
+
+## Not built
+
+- Checkout, the paywall and returning a subscriber to the selected player (needs a payment account).
+- Licensed photography and player headshots.
+- Follows ("Your athletes") and web accounts.
+- The box-score lag check and stakes lines in the sandbox proof (they run in the real backend).

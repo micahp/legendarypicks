@@ -8,6 +8,7 @@ Use specifications to determine intended behavior and acceptance tests. Current 
 |---|---|
 | Participatory sports experience (proposed) | [Product loop and retention experiment](PARTICIPATORY-SPORTS-EXPERIENCE.md) |
 | Consumer mobile experience | [Onboarding, personal discovery and Houston pilot](MOBILE-ONBOARDING.md) |
+| Homepage edition (built, not deployed) | [Pregame stories and prop research on Home](HOME-EDITION.md) |
 | Pregame story lead (built, not deployed) | [Featured prop and preview freshness](PREGAME-STORY-LEAD.md) |
 | Game highlights (proposed) | [Official-source discovery and play matching](GAME-HIGHLIGHTS.md) |
 | Bracket Challenge | [CFP competition and scouting contract](BRACKET-CHALLENGE.md) |
