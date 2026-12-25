@@ -104,8 +104,17 @@ def game_story(league: str, game_id: str, refresh: bool = Query(False)):
     other leagues and postgame recaps use the existing cached story path. Generation
     logic lives in _core.generate_game_story so the
     pregenerate_game_stories job can warm the cache when a game is first discovered,
-    instead of paying the latency on the first user view."""
-    return generate_game_story(league, game_id, refresh)
+    instead of paying the latency on the first user view.
+
+    Once a preview gives way to a recap, `pregame` carries the preview exactly as it was
+    published before kickoff, so a claim someone shared can still be checked."""
+    out = generate_game_story(league, game_id, refresh)
+    if isinstance(out, dict) and out.get("phase") != "preview":
+        from core_stories import pregame_story
+        pre = pregame_story(league, game_id)
+        if pre and pre.get("story") != out.get("story"):
+            out["pregame"] = pre
+    return out
 
 
 @router.get("/api/game/{league}/{game_id}/edge")

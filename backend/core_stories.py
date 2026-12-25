@@ -106,6 +106,58 @@ def _short_day(game_date):
         return ""
 
 
+# What the standings row's `differential` field IS, per league, traced to its source.
+#
+# Every preview called it "run differential", whatever the sport (December 2026 review:
+# Bills, Seahawks, Lakers and Capitals previews all did). The label was one string in the
+# grounding, so the writer copied it. The number itself differs by source:
+#   nfl, nba  our own stores (nfl_standings_store / nba_standings_store) compute
+#             (points for - points against) / games played from final scores: a PER-GAME
+#             point differential. Seattle's 7.64 = 107 / 14.
+#   nhl       ESPN's standings `differential`: the SEASON TOTAL goal differential
+#             (Carolina +66 over 36 games on 2026-12-25), not per game.
+#   mlb       ESPN's season total run differential.
+#   soccer    ESPN's season total goal differential.
+# Any other league's field has no traced definition, so it is not stated at all.
+_DIFFERENTIAL_UNITS = {
+    "nfl": ("point differential", "per_game"),
+    "nba": ("point differential", "per_game"),
+    "nhl": ("goal differential", "total"),
+    "mlb": ("run differential", "total"),
+    "mls": ("goal differential", "total"),
+    "epl": ("goal differential", "total"),
+    "laliga": ("goal differential", "total"),
+    "seriea": ("goal differential", "total"),
+    "ligamx": ("goal differential", "total"),
+    "nwsl": ("goal differential", "total"),
+}
+
+
+def _differential_fact(lg, value, games_played=None):
+    """The standings differential as a sentence fragment with its sport's unit, sign and window.
+
+    None when the league's field has no traced definition or the value is missing: an
+    unexplained number is omitted rather than named."""
+    unit = _DIFFERENTIAL_UNITS.get((lg or "").lower())
+    if unit is None or value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    label, window = unit
+    if window == "per_game":
+        return f"{label} {number:+.1f} per game this season"
+    shown = f"{int(number):+d}" if number.is_integer() else f"{number:+.1f}"
+    games = ""
+    try:
+        if games_played:
+            games = f" over {int(games_played)} games"
+    except (TypeError, ValueError):
+        games = ""
+    return f"{label} {shown} this season (season total{games})"
+
+
 def _nfl_schedule_row(con, game_id):
     """The schedule row for an NFL game, found by its ESPN event id. None when the schedule does not know the game."""
     return con.execute(
@@ -509,6 +561,112 @@ def _result_sentence(scores: dict, winner, names: dict):
     return f"{show(won)} beat {show(lost)} {fmt(scores[won])}-{fmt(scores[lost])}."
 
 
+# How long a preview's facts are trusted before they are rebuilt and compared again. The
+# rebuild reads our database and ESPN documents that are already TTL-cached; the model is
+# called only when the facts actually changed.
+_EVIDENCE_RECHECK_SECONDS = int(os.environ.get("LP_STORY_EVIDENCE_RECHECK_SECONDS", "900"))
+
+
+def _utc_now_sqlite() -> str:
+    """UTC now in SQLite's datetime('now') shape, the format every generated_at row already has."""
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _iso_z(value):
+    """A stored UTC stamp ("2026-12-24 06:10:11") served with its offset, or None."""
+    parsed = _parse_instant(str(value).replace(" ", "T")) if value else None
+    return parsed.strftime("%Y-%m-%dT%H:%M:%SZ") if parsed else None
+
+
+def _evidence_fingerprint(grounding: str) -> str:
+    """Fingerprint of the facts a story is written from.
+
+    The grounding is the complete set of claims the writer may use (records, differential,
+    streaks, stakes, dated player form, matchup context, result). If any of them changes,
+    the fingerprint changes and the story is rewritten as a whole, so its claims are always
+    recomputed together. A timestamp is never part of it."""
+    import hashlib
+    return hashlib.sha256((grounding or "").encode("utf-8")).hexdigest()
+
+
+def _evidence_recheck_due(checked_at, now=None) -> bool:
+    if not checked_at:
+        return True
+    checked = _parse_instant(str(checked_at).replace(" ", "T"))
+    if checked is None:
+        return True
+    now = now or dt.datetime.now(dt.timezone.utc)
+    return (now - checked).total_seconds() >= _EVIDENCE_RECHECK_SECONDS
+
+
+def _mark_evidence_checked(lg, game_id, facts_as_of=None):
+    with closing(_db()) as con:
+        con.execute("UPDATE game_story SET evidence_checked_at=?, evidence_stale=0, facts_as_of=? "
+                    "WHERE league=? AND game_id=?", (_utc_now_sqlite(), facts_as_of, lg, game_id))
+        con.commit()
+
+
+def _ensure_pregame_table(con):
+    con.execute("""CREATE TABLE IF NOT EXISTS game_story_pregame(
+        league TEXT, game_id TEXT, story TEXT, generated_at TEXT, evidence_hash TEXT,
+        grounding TEXT, PRIMARY KEY(league, game_id))""")
+
+
+def pregame_story(lg: str, game_id: str):
+    """The last preview written before kickoff, exactly as published, or None."""
+    try:
+        with closing(_db()) as con:
+            row = con.execute("SELECT story, generated_at FROM game_story_pregame "
+                              "WHERE league=? AND game_id=?", (lg.lower(), str(game_id))).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    if not row or not row["story"]:
+        return None
+    return {"story": row["story"], "generated_at": _iso_z(row["generated_at"])}
+
+
+def _snapshot_state(lg: str, game_id: str):
+    """(state, start_time) from the newest captured scoreboard row; (None, None) without one."""
+    try:
+        with closing(_db()) as con:
+            if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                               "AND name='scoreboard_snapshots'").fetchone():
+                return None, None
+            row = con.execute("SELECT state, start_time FROM scoreboard_snapshots "
+                              "WHERE league=? AND game_id=? ORDER BY fetched_at DESC LIMIT 1",
+                              (lg.lower(), str(game_id))).fetchone()
+    except Exception:
+        return None, None
+    return (row["state"], row["start_time"]) if row else (None, None)
+
+
+def _kicked_off(state, start_time, now=None) -> bool:
+    """True once the game is live, or its start has passed and it is not known to be final."""
+    st = (state or "").lower()
+    if st == "in":
+        return True
+    if st in ("post", "pre", "scheduled"):
+        # A published pre state past its start time is a delay, not a kickoff.
+        return False
+    start = _parse_instant(start_time) if start_time else None
+    if start is None:
+        return False
+    return start <= (now or dt.datetime.now(dt.timezone.utc))
+
+
+def _story_response(lg, game_id, story, cached, generated_at, phase, **extra) -> dict:
+    out = {"league": lg, "game_id": str(game_id), "story": story, "cached": cached,
+           "generated_at": _iso_z(generated_at), "phase": phase}
+    out.update(extra)
+    return out
+
+
+def _withheld_response(lg, game_id, stale_generated_at) -> dict:
+    """No story: the facts behind the stored one changed and it has not been rewritten yet."""
+    return {"league": lg, "game_id": str(game_id), "story": None, "cached": False,
+            "status": "withheld_stale", "withheld_generated_at": _iso_z(stale_generated_at)}
+
+
 def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                         home: str = None, away: str = None,
                         state: str = None, start_time: str = None) -> dict:
@@ -535,6 +693,14 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
             return _deterministic_story_failure(lg, game_id, exc)
         if deterministic is not None:
             return deterministic
+    if state is None or start_time is None:
+        # The /story route passes neither. Without them a live or finished game looked like an
+        # upcoming one to every rule below. The scoreboard snapshot already holds both.
+        snap_state, snap_start = _snapshot_state(lg, game_id)
+        state = state or snap_state
+        start_time = start_time or snap_start
+    kicked_off = _kicked_off(state, start_time)
+    preview_mode = (state or "").lower() != "post" and not kicked_off
     cached = None
     stale_preview = False
     with closing(_db()) as con:
@@ -571,10 +737,34 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
         if "story_phase" not in cols:
             con.execute("ALTER TABLE game_story ADD COLUMN story_phase TEXT")
             con.commit()
+        # evidence_hash: fingerprint of the exact facts the story was written from (see
+        # _evidence_fingerprint). evidence_checked_at: when those facts were last rebuilt and
+        # compared. evidence_stale: the facts changed and a rewrite failed, so the old text is
+        # withheld rather than served. generated_at only ever moves with the text.
+        for column, ddl in (("evidence_hash", "TEXT"), ("evidence_checked_at", "TEXT"),
+                            ("evidence_stale", "INTEGER DEFAULT 0")):
+            if column not in cols:
+                con.execute(f"ALTER TABLE game_story ADD COLUMN {column} {ddl}")
+                con.commit()
+        _ensure_pregame_table(con)
         if not refresh:
             cached = con.execute(
-                "SELECT story, has_form, has_stakes, form_suppressed, generated_at, facts_as_of, deterministic, story_phase "
+                "SELECT story, has_form, has_stakes, form_suppressed, generated_at, facts_as_of, deterministic, story_phase, "
+                "evidence_hash, evidence_checked_at, evidence_stale "
                 "FROM game_story WHERE league=? AND game_id=?", (lg, game_id)).fetchone()
+            if cached and kicked_off and (state or "").lower() != "post" and cached["story_phase"] != "recap":
+                # The game has started. The pregame version is preserved as written; it is never
+                # rewritten from live facts, which would turn a preview into a live blog.
+                return _story_response(lg, game_id, cached["story"], True, cached["generated_at"],
+                                       "preview", frozen=True)
+            if (cached and preview_mode and not cached["deterministic"]
+                    and not cached["form_suppressed"] and cached["evidence_hash"]
+                    and not _evidence_recheck_due(cached["evidence_checked_at"])):
+                # Checked against current facts within the recheck window.
+                if cached["evidence_stale"]:
+                    return _withheld_response(lg, game_id, cached["generated_at"])
+                return _story_response(lg, game_id, cached["story"], True, cached["generated_at"],
+                                       cached["story_phase"] or "preview")
             if cached and cached["deterministic"]:
                 # Final: the result cannot change, and fetching the game again on every sweep is the
                 # ESPN spend the fallback exists to stop.
@@ -584,7 +774,8 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                 or _story_is_stale_preview(cached["generated_at"], state, start_time)
                 or ((state or "").lower() != "post"
                     and _preview_written_too_early(cached["generated_at"], start_time)))
-            if cached and cached["has_form"] and not cached["form_suppressed"] and not stale_preview:
+            if (cached and not preview_mode and cached["has_form"] and not cached["form_suppressed"]
+                    and not stale_preview):
                 import stakes as _stakes_mod
                 # Final unless this league HAS a stakes model and the story predates it —
                 # that one case regenerates once (below) and becomes final with has_stakes=1.
@@ -684,10 +875,11 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
             wp = f"{float(wp):.3f}".lstrip("0")
         except (TypeError, ValueError):
             wp = str(wp)
+        diff = _differential_fact(lg, s.get("differential"), s.get("games_played"))
         return (f"{s.get('name', ab)} ({ab}): {s.get('wins')}-{s.get('losses')}, "
                 f"{wp} winning percentage, streak {s.get('streak')}, "
-                f"last-10 {s.get('last10')}, "
-                f"run differential {s.get('differential')}{rk}")
+                f"last-10 {s.get('last10')}"
+                f"{', ' + diff if diff else ''}{rk}")
     # THE DATE OF THIS GAME. Without it the writer has no anchor for "yesterday",
     # "Tuesday" or "the series opener", and a model with no date produces one
     # anyway: measured 2026-08-19, every candidate model named a weekday for the
@@ -932,7 +1124,18 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
     # Regenerate a cached story ONLY when genuinely new context arrived since it was written
     # (form for a pre-form story, stakes for a pre-stakes story). Otherwise keep it — never
     # burn an LLM call re-writing the same blurb, and never loop when a source is down.
-    if cached:
+    evidence_hash = _evidence_fingerprint(grounding)
+    evidence_changed = False
+    if cached and preview_mode and not stale_preview:
+        if cached["evidence_hash"] == evidence_hash:
+            # Same facts as the text was written from: the text stands. Record the check
+            # only; generated_at stays, because nothing in the story changed.
+            _mark_evidence_checked(lg, game_id, facts_as_of if lg == "nba" else cached["facts_as_of"])
+            return _story_response(lg, game_id, cached["story"], True, cached["generated_at"], "preview")
+        # The facts moved (a final landed, a stat was corrected, a line moved, a player was
+        # ruled out), or the row predates fingerprints. Every claim is rewritten together.
+        evidence_changed = True
+    elif cached:
         new_form = ((bool(form_lines or context_lines) and not cached["has_form"])
                     # A suppressed-form story is deliberately not final: the moment the
                     # logs catch up to the game's season it regenerates once and takes
@@ -946,7 +1149,8 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                     wcon.execute("UPDATE game_story SET facts_as_of=? WHERE league=? AND game_id=?",
                                  (facts_as_of, lg, game_id))
                     wcon.commit()
-            return {"league": lg, "game_id": game_id, "story": cached["story"], "cached": True}
+            return _story_response(lg, game_id, cached["story"], True, cached["generated_at"],
+                                   cached["story_phase"] or ("recap" if finished_now else "preview"))
 
     # Nothing to write from. With no record, form or stakes (a preseason opener before any
     # game is played) the only facts are the matchup, the date and the phase, and the writer
@@ -984,6 +1188,11 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
               "given) says who is playing at home; never assume it from a team's usual city. "
               "No clichés, no hype, plain confident tone.")
     story = _deepseek_chat(system, grounding)
+    if story and lg != "mlb" and "run differential" in story.lower():
+        # Runs are baseball's unit. The grounding no longer says it, so a story that does was
+        # not written from the facts given; it is discarded, never published.
+        print(f"[story] discarded {lg} {game_id}: wrote 'run differential' outside baseball")
+        story = None
     deterministic = False
     if not story and finished and result and (not cached or stale_preview):
         # No model answered. A finished game with no story gets the result sentence rather than
@@ -991,19 +1200,40 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
         # is never overwritten by this: when the model fails it is kept, as before.
         story = result
         deterministic = True
+    written_at = None
     if story:
+        written_at = _utc_now_sqlite()
         with closing(_db()) as con:
             con.execute("INSERT OR REPLACE INTO game_story(league, game_id, story, generated_at, has_form, has_stakes, "
-                        "form_suppressed, facts_as_of, deterministic, story_phase) VALUES (?,?,?,datetime('now'),?,?,?,?,?,?)",
-                        (lg, game_id, story, 1 if (form_lines or context_lines) else 0,
+                        "form_suppressed, facts_as_of, deterministic, story_phase, evidence_hash, "
+                        "evidence_checked_at, evidence_stale) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0)",
+                        (lg, game_id, story, written_at, 1 if (form_lines or context_lines) else 0,
                          1 if stakes_lines else 0, 1 if logs_stale else 0, facts_as_of,
-                         1 if deterministic else 0, "recap" if finished else "preview"))
+                         1 if deterministic else 0, "recap" if finished else "preview",
+                         evidence_hash, written_at))
+            if not finished and not _kicked_off(state, _start):
+                # The pregame version, kept as written once the game starts: a shared claim
+                # must still be checkable after the preview gives way to a recap.
+                _ensure_pregame_table(con)
+                con.execute("INSERT OR REPLACE INTO game_story_pregame(league, game_id, story, generated_at, "
+                            "evidence_hash, grounding) VALUES (?,?,?,?,?,?)",
+                            (lg, game_id, story, written_at, evidence_hash, grounding))
             con.commit()
+    elif cached and evidence_changed:
+        # The facts behind the cached preview changed and it could not be rewritten. Serving it
+        # would publish claims we know are out of date, so it is withheld until a rewrite lands.
+        with closing(_db()) as con:
+            con.execute("UPDATE game_story SET evidence_stale=1, evidence_checked_at=? "
+                        "WHERE league=? AND game_id=?", (_utc_now_sqlite(), lg, game_id))
+            con.commit()
+        return _withheld_response(lg, game_id, cached["generated_at"])
     elif cached:
         # generation failed this time — keep the previous story rather than blanking it
-        return {"league": lg, "game_id": game_id, "story": cached["story"], "cached": True}
-    return {"league": lg, "game_id": game_id, "story": story,
-            "cached": False, "has_form": bool(form_lines or context_lines)}
+        return _story_response(lg, game_id, cached["story"], True, cached["generated_at"],
+                               cached["story_phase"] or ("recap" if finished else "preview"))
+    return _story_response(lg, game_id, story, False, written_at,
+                           "recap" if finished else "preview",
+                           has_form=bool(form_lines or context_lines))
 
 
 import threading as _threading
@@ -1030,6 +1260,7 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
         return
     gid_list = [i[0] for i in ids]
     legacy_preview = set()
+    legacy_checked = {}
     deterministic_cached = {}
     deterministic_checked = {}
     deterministic_failure_checked = {}
@@ -1042,9 +1273,14 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
             cached = {r[0]: r[1] for r in con.execute(
                 f"SELECT game_id, generated_at FROM game_story WHERE league=? AND game_id IN ({qs})",
                 [lg] + gid_list)}
-            if "story_phase" in {r[1] for r in con.execute("PRAGMA table_info(game_story)")}:
+            story_cols = {r[1] for r in con.execute("PRAGMA table_info(game_story)")}
+            if "story_phase" in story_cols:
                 legacy_preview = {r[0] for r in con.execute(
                     f"SELECT game_id FROM game_story WHERE league=? AND game_id IN ({qs}) AND story_phase='preview'",
+                    [lg] + gid_list)}
+            if "evidence_checked_at" in story_cols:
+                legacy_checked = {r[0]: r[1] for r in con.execute(
+                    f"SELECT game_id, evidence_checked_at FROM game_story WHERE league=? AND game_id IN ({qs})",
                     [lg] + gid_list)}
             if lg in _DETERMINISTIC_PREVIEW_LEAGUES:
                 try:
@@ -1116,7 +1352,14 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
                 for checked in (deterministic_checked.get(gid),
                                 deterministic_failure_checked.get(gid)))):
             continue
-        if cache_is_current and not recheck_deterministic_inputs:
+        # An upcoming game's legacy preview is current only while its facts were compared
+        # recently: a final, a corrected stat or a moved line must reach it without a reader
+        # having to open the page first.
+        recheck_legacy_evidence = (
+            not (lg in _DETERMINISTIC_PREVIEW_LEAGUES and _deterministic_story_engine_enabled())
+            and state_key == "pre" and bool(cached_at)
+            and _evidence_recheck_due(legacy_checked.get(gid)))
+        if cache_is_current and not recheck_deterministic_inputs and not recheck_legacy_evidence:
             continue
         with _story_lock:
             if gid in _story_inflight:
