@@ -44,6 +44,13 @@ Use the daily count for the pilot. The fraction locked varies with slate size. T
 99% as a rough expression of how much research could be paid, never a quota that
 eliminates the free examples.
 
+## Use the game page to introduce paid research
+
+Use the [pregame story pilot and Corum example](STRATEGY-pregame-stories.md) for
+the daily post. Pair one free chart with the matchup story, then offer deeper
+research on the same player. Compare story formats separately from the test of
+historical lines below so we can tell which change affected customer behavior.
+
 ## Test the reason to pay first
 
 Show both views for the same player, market and games. For example, suppose a player
