@@ -10,7 +10,7 @@ import { useResource } from "./data";
 import { stories } from "./pilot.cjs";
 import NativeScoreDetail from "./NativeScoreDetail";
 import { statLine } from "./playerStats.cjs";
-import { route as nbaPreviewRoute } from "./nbaWeeklyPreview.cjs";
+import { route as nbaPreviewRoute } from "./nbaDfsRules.cjs";
 
 export function Explore({ p, open, follow }) {
   const c = useContext(Theme),
@@ -296,7 +296,7 @@ export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = fals
         Play
       </T>
       <YourRecord p={p} jump={jump} />
-      {nbaPreviewEnabled && <Item title="NBA weekly lineup" subtitle="Offline example · Create, review and simulate live scoring" onPress={()=>open(nbaPreviewRoute())} />}
+      {nbaPreviewEnabled && <Item title="NBA Daily Fantasy" subtitle="DraftKings-style classic · real players, salaries and live scoring" onPress={()=>open(nbaPreviewRoute())} />}
       <T bold size={22}>
         More ways to play
       </T>

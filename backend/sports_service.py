@@ -114,6 +114,8 @@ app.include_router(nhl_model.router)
 app.include_router(nba_model.router)
 from routers import nba_weekly_lineups as nba_weekly_lineups_router  # noqa: E402
 app.include_router(nba_weekly_lineups_router.router)
+from routers import nba_dfs as nba_dfs_router  # noqa: E402
+app.include_router(nba_dfs_router.router)
 app.include_router(fbs_model.router)
 app.include_router(home.router)
 app.include_router(nfl_playoff_odds.router)

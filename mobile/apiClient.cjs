@@ -67,9 +67,12 @@ async function requestJson(path, { method = 'GET', body, headers = {}, signal } 
     const response = await fetch(API_BASE + path, init);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = data && (typeof data.error === 'string' ? data.error : typeof data.detail === 'string' ? data.detail : null);
+      const detail = data && data.detail && typeof data.detail === 'object' ? data.detail : null;
+      const message = data && (typeof data.error === 'string' ? data.error : typeof data.detail === 'string' ? data.detail
+        : detail && typeof detail.message === 'string' ? detail.message : null);
       const error = new Error(message || 'HTTP ' + response.status);
       error.status = response.status;
+      if (detail && typeof detail.code === 'string') error.code = detail.code;
       throw error;
     }
     return data;

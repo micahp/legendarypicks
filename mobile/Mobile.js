@@ -55,12 +55,12 @@ import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
 import { AuthProvider, AccountPanel } from "./AuthContext";
 import { PickRecordProvider, usePickRecord, useReloadWhenActive } from "./PickRecord";
 import { recordText, streakText } from "./pickRecord.cjs";
-import NativeNbaWeeklyLineup, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaWeeklyPreview } from "./NativeNbaWeeklyLineup";
+import NativeNbaDfs, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaDfs } from "./NativeNbaDfs";
 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
 const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esports", "Watch", "UFC", "Bracket",
   "News", "Game article", "News article", "Matchup", "Game"]);
-const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA lineups", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game", Explore: "Search" };
+const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA Daily Fantasy", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game", Explore: "Search" };
 
 const key = "pilot.v1";
 const tabs = ["Home", "Scores", "Props", "Play", "Profile", "More"];
@@ -139,7 +139,7 @@ function Experience({ p, save }) {
     setTab(next);
     setVisited((old) => (old.includes(next) ? old : [...old, next]));
   };
-  const nbaPreviewRecord = useNbaWeeklyPreview(NBA_PREVIEW_ENABLED);
+  const nbaPreviewRecord = useNbaDfs(NBA_PREVIEW_ENABLED);
   const open = (screen) => setStack((old) => [...old, screen]);
   const close = () => setStack((old) => old.slice(0, -1));
   const navigate = (path, item) => {
@@ -258,7 +258,7 @@ function Experience({ p, save }) {
         {[
           ...visited.map((type) => ({ screen: { type }, key: type, active: type === tab && !stack.length })),
           ...stack.map((screen, i) => ({ screen, key: i + screen.type, active: i === stack.length - 1 })),
-        ].map(({ screen, key, active }) => (fullHeightScreens.has(screen.type) || (screen.type === NBA_PREVIEW_ROUTE && screen.stage === "create")) ? (
+        ].map(({ screen, key, active }) => (fullHeightScreens.has(screen.type) || (screen.type === NBA_PREVIEW_ROUTE && screen.stage === "draft")) ? (
           <View key={key} style={{ flex: 1, display: active ? "flex" : "none" }}>
             <Screen screen={screen} {...shared} active={active} />
           </View>
@@ -380,7 +380,7 @@ function Screen({ screen, ...props }) {
     case "Play":
       return <Play {...props} />;
     case NBA_PREVIEW_ROUTE:
-      return <NativeNbaWeeklyLineup screen={screen} record={props.nbaPreviewRecord} open={open} />;
+      return <NativeNbaDfs screen={screen} record={props.nbaPreviewRecord} open={open} />;
     case "Story":
       return <Story {...props} story={screen.story} />;
     case "Profile":
