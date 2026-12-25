@@ -74,3 +74,9 @@ test('paths, labels and the stored draft', () => {
   assert.deepEqual(R.cleanDraft({ PG: 1, SG: 2, C: 2, G: 1 }, pl), { PG: 1, C: 2 });
   assert.deepEqual(R.route('draft', { day: '2026-12-24' }), { day: '2026-12-24', type: R.ROUTE, stage: 'draft' });
 });
+
+test('today is the Eastern day, so the slate posted the night before is not labelled Today', () => {
+  assert.equal(R.etDay('2026-12-25T00:45:39Z'), '2026-12-24');
+  assert.equal(R.dayLabel('2026-12-25', R.etDay('2026-12-25T00:45:39Z')), 'Fri, Dec 25');
+  assert.equal(R.dayLabel('2026-12-25', R.etDay('2026-12-25T14:00:00Z')), 'Today · Fri, Dec 25');
+});

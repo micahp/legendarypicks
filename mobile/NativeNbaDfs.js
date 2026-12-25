@@ -7,7 +7,7 @@ import { getDeviceId } from './deviceId';
 import {
   ROUTE, SLOTS, TABS, route, previewEnabled, SLATES_PATH, MY_CONTESTS_PATH, poolPath, entryPath, livePath,
   leaderboardPath, draftKey, normalizePool, addBlock, addPlayer, removePlayer, remaining, avgRemaining, salaryUsed,
-  openSlots, lineupProblem, cleanDraft, filterPlayers, isLocked, isOut, money, fpts, etTime, dayLabel, matchup,
+  openSlots, lineupProblem, cleanDraft, filterPlayers, isLocked, isOut, money, fpts, etTime, etDay, dayLabel, matchup,
   statLine, gameLine, reasonLabel, ordinal,
 } from './nbaDfsRules.cjs';
 
@@ -97,7 +97,7 @@ function SlateCard({ slate, today, open }) {
 function Lobby({ record, open }) {
   const c = useContext(Theme);
   const lobby = useRemote(SLATES_PATH, record.device, { every: 60000 });
-  const today = lobby.data?.slates?.[0]?.day;
+  const today = lobby.data?.as_of && etDay(lobby.data.as_of);
   return <>
     <Top heading="NBA Daily Fantasy" subtitle="DraftKings-style classic · real players, real salaries" />
     <Tabs options={['Lobby', 'My Contests']} value="Lobby" choose={v => v === 'My Contests' && open(route('contests'))} />

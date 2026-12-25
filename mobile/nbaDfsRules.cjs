@@ -110,6 +110,10 @@ const fpts = n => (n == null ? '—' : Number(n).toFixed(2).replace(/\.?0+$/, ''
 function etTime(iso) {
   return new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }) + ' ET';
 }
+function etDay(iso) {
+  const [month, day, year] = new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).split('/');
+  return `${year}-${month}-${day}`;
+}
 function dayLabel(d, today) {
   const date = new Date(`${d}T12:00:00Z`);
   const text = date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
@@ -144,5 +148,5 @@ module.exports = {
   ROUTE, SLOTS, LEAVES, ACCEPTS, CAP, TABS, route, previewEnabled,
   SLATES_PATH, MY_CONTESTS_PATH, poolPath, entryPath, livePath, leaderboardPath, draftKey, normalizePool,
   canFill, autoSlot, salaryUsed, remaining, openSlots, avgRemaining, isLocked, isOut, addBlock, addPlayer, removePlayer,
-  lineupProblem, cleanDraft, filterPlayers, money, fpts, etTime, dayLabel, matchup, statLine, gameLine, reasonLabel, ordinal,
+  lineupProblem, cleanDraft, filterPlayers, money, fpts, etTime, etDay, dayLabel, matchup, statLine, gameLine, reasonLabel, ordinal,
 };
