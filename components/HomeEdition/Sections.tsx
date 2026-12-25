@@ -138,7 +138,7 @@ export function TodaysGames({ games }: { games: SlateGame[] }) {
                   </span>
                 ))}
               </span>
-              <span className={`w-20 text-right text-xs ${g.state === 'in' ? 'font-bold text-lp-neg' : 'text-lp-muted'}`}>
+              <span className={`w-20 text-right text-xs ${g.state === 'in' ? 'font-bold text-lp-live' : 'text-lp-muted'}`}>
                 {g.state === 'pre' ? `${clockCT(g.start_time)}` : g.state === 'in' ? (g.status_detail || 'Live') : 'Final'}
               </span>
             </Link>

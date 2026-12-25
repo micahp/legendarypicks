@@ -61,7 +61,7 @@ export default function ResearchChartCard(p: ChartCardProps) {
   return (
     <article className="flex h-full flex-col rounded-2xl border border-lp-line bg-lp-card p-5">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-black uppercase tracking-wider text-lp-accent">{p.kicker || 'Free research'}</span>
+        <span className="text-xs font-black uppercase tracking-wider text-lp-brand">{p.kicker || 'Free research'}</span>
         <span className="text-[11px] font-semibold text-lp-muted">{LEAGUE_LABEL[p.league] || p.league}</span>
       </div>
       <div className="mt-2 flex items-center gap-2">

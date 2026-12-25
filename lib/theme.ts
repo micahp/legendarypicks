@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 
-// Light and dark themes for the pages marked .lp-theme (styles/globals.css). The choice is
-// kept on this device only. Until someone picks, the system setting decides and follows it.
+// The appearance choice the mobile app already offers (System / Light / Dark, mobile/Mobile.js),
+// for the web pages marked .lp-theme (styles/globals.css). Kept on this device only. System
+// follows the phone or computer's setting and keeps following it.
 export type Theme = 'light' | 'dark'
+export type Choice = 'System' | 'Light' | 'Dark'
+export const CHOICES: Choice[] = ['System', 'Light', 'Dark']
 const KEY = 'lp-theme'
 
 function systemTheme(): Theme {
@@ -10,45 +13,43 @@ function systemTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-function savedTheme(): Theme | null {
+function savedChoice(): Choice {
   try {
     const v = window.localStorage.getItem(KEY)
-    return v === 'light' || v === 'dark' ? v : null
+    return v === 'light' ? 'Light' : v === 'dark' ? 'Dark' : 'System'
   } catch {
-    return null
+    return 'System'
   }
 }
 
-export function useTheme(): { theme: Theme | null; setTheme: (t: Theme) => void; toggle: () => void } {
-  // null until mounted: the server cannot know the device's theme
-  const [theme, setThemeState] = useState<Theme | null>(null)
+function apply(choice: Choice) {
+  const theme: Theme = choice === 'Light' ? 'light' : choice === 'Dark' ? 'dark' : systemTheme()
+  document.documentElement.setAttribute('data-theme', theme)
+}
+
+export function useTheme(): { choice: Choice | null; setChoice: (c: Choice) => void } {
+  // null until mounted: the server cannot know the device's choice
+  const [choice, setChoiceState] = useState<Choice | null>(null)
 
   useEffect(() => {
-    const current = (document.documentElement.getAttribute('data-theme') as Theme) || savedTheme() || systemTheme()
-    setThemeState(current)
-    if (savedTheme() || !window.matchMedia) return
+    setChoiceState(savedChoice())
+    if (!window.matchMedia) return
     const mq = window.matchMedia('(prefers-color-scheme: light)')
-    const follow = () => {
-      if (savedTheme()) return
-      const next: Theme = mq.matches ? 'light' : 'dark'
-      document.documentElement.setAttribute('data-theme', next)
-      setThemeState(next)
-    }
+    const follow = () => { if (savedChoice() === 'System') apply('System') }
     mq.addEventListener?.('change', follow)
     return () => mq.removeEventListener?.('change', follow)
   }, [])
 
-  const setTheme = useCallback((t: Theme) => {
-    try { window.localStorage.setItem(KEY, t) } catch { /* private mode: this visit only */ }
-    document.documentElement.setAttribute('data-theme', t)
-    setThemeState(t)
+  const setChoice = useCallback((c: Choice) => {
+    try {
+      if (c === 'System') window.localStorage.removeItem(KEY)
+      else window.localStorage.setItem(KEY, c.toLowerCase())
+    } catch { /* private mode: this visit only */ }
+    apply(c)
+    setChoiceState(c)
   }, [])
 
-  const toggle = useCallback(() => {
-    setTheme((document.documentElement.getAttribute('data-theme') as Theme) === 'light' ? 'dark' : 'light')
-  }, [setTheme])
-
-  return { theme, setTheme, toggle }
+  return { choice, setChoice }
 }
 
 // Routes rebuilt for both themes. Every other page keeps the dark two-tone until it is converted.

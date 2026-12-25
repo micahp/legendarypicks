@@ -18,7 +18,7 @@ function TeamLine({ league, abbrev, score, show, won }: { league: string; abbrev
 function status(g: SlateGame) {
   if (g.state === 'pre') return <span className="text-xs text-lp-muted">{clockCT(g.start_time)}</span>
   if (g.state === 'in') {
-    return <span className="text-xs font-semibold text-lp-neg">{g.status_detail || 'Live'}</span>
+    return <span className="text-xs font-semibold text-lp-live">{g.status_detail || 'Live'}</span>
   }
   return <span className="text-xs font-semibold text-lp-muted">{g.status_detail?.startsWith('Final') ? g.status_detail : 'Final'}</span>
 }

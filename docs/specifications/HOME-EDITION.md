@@ -46,10 +46,14 @@ rows, the $9.99 Pro offer).
 discoveries, trending, live games, around the leagues, final scores, your picks. Tab bar: Home,
 Scores, Props, Compete, Profile. News is part of Home.
 
-**Themes.** Home, Compete and Pro follow light (the mockup) or dark, chosen in the profile menu
-and kept on the device; until chosen, the system setting decides. Colors are CSS variables
-(`styles/globals.css`, Tailwind `lp-*`). Other pages stay dark until they are converted.
-Inter, self-hosted, site-wide; 900-weight headings.
+**Themes.** No new palette. Dark is the site's existing two-tone (`#0F0F11` page, `#18181B`
+cards, `#27272A` borders, `#E5E5E5` text, green `#22C55E` brand and actions with dark text). Light
+is the approved light palette the mobile app already uses (`mobile/ui.js` `palette(false)`:
+`#FFFFFF` page, `#F5F6F8` surface, `#E3E3E6` lines, `#0B0B0C` text, `#535D6C` muted, `#1677FF`
+brand, `#0959C8` action, `#B01838` live), with the mockup's white bordered cards. The choice is the
+app's System / Light / Dark, in the profile menu, kept on the device. Tokens are CSS variables
+(`styles/globals.css`, Tailwind `lp-*`). Other pages stay dark until they are converted. Inter,
+self-hosted, site-wide; 900-weight headings.
 
 **Removed from Home.** The hero carousel, welcome copy, the models slide, equal-weight league
 cards and engine explanations (`components/Home/`).

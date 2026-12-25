@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 import GlobalSearch from './GlobalSearch'
-import { THEMED_ROUTES, useTheme } from '../lib/theme'
+import { CHOICES, THEMED_ROUTES, useTheme } from '../lib/theme'
 
 // Primary navigation from the homepage direction of 2026-12-25. Leagues, Esports, Predict and
 // Watch stay one click away under More so no shipped page loses its way in.
@@ -56,16 +56,16 @@ function MoreMenu() {
 }
 
 export function ThemeSwitch({ themed }: { themed: boolean }) {
-  const { theme, setTheme } = useTheme()
+  const { choice, setChoice } = useTheme()
   if (!themed) return <p className="px-4 py-3 text-xs text-lp-muted">Light theme is on the homepage for now. This page stays dark.</p>
   return (
     <div className="px-4 py-3">
-      <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">Theme</div>
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-lp-sunk p-1" role="radiogroup" aria-label="Theme">
-        {(['light', 'dark'] as const).map((t) => (
-          <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => setTheme(t)}
-            className={`rounded-md px-3 py-1.5 text-sm font-bold capitalize ${theme === t ? 'bg-lp-card text-lp-text shadow' : 'text-lp-muted hover:text-lp-text'}`}>
-            {t}
+      <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">Appearance</div>
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-lp-sunk p-1" role="radiogroup" aria-label="Appearance">
+        {CHOICES.map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={choice === c} onClick={() => setChoice(c)}
+            className={`rounded-md px-2 py-1.5 text-sm font-bold ${choice === c ? 'bg-lp-card text-lp-text shadow' : 'text-lp-muted hover:text-lp-text'}`}>
+            {c}
           </button>
         ))}
       </div>
@@ -132,7 +132,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <header className="lp-global-header sticky top-0 z-40 border-b border-lp-line bg-lp-bg/90 backdrop-blur">
         <div className="lp-global-header-inner mx-auto flex max-w-6xl items-center gap-4 px-4 lg:gap-8">
           <Link href="/" className="flex shrink-0 items-center gap-2 py-3" aria-label="Legendary Picks home">
-            <span className="rounded-md bg-lp-accent px-1.5 py-0.5 text-sm font-black italic tracking-tighter text-lp-on-accent">LP</span>
+            <span className="rounded-md bg-lp-brand px-1.5 py-0.5 text-sm font-black italic tracking-tighter text-lp-on-accent">LP</span>
             <span className="whitespace-nowrap text-lg font-black italic tracking-tight text-lp-text sm:text-xl">LEGENDARY PICKS</span>
           </Link>
           <nav className="lp-global-navigation hidden min-w-0 flex-1 items-center gap-6 text-[15px] md:flex">

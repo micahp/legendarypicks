@@ -33,33 +33,39 @@ a {
   box-sizing: border-box;
 }
 
-/* Two themes (AGENTS.md, Frontend). Pages marked .lp-theme follow html[data-theme], set
-   before paint by the bootstrap in pages/_document.tsx: the device's saved choice, else the
-   system setting. Every other page keeps the dark two-tone it was built for. Values are
-   space-separated RGB so Tailwind's lp-* colors can take an opacity. */
+/* Two themes (AGENTS.md, Frontend), reusing the palettes that already exist rather than new ones
+   (docs/specifications/MOBILE-ONBOARDING.md, "Visual system", and mobile/ui.js palette()):
+   dark is the site's existing two-tone with its green brand; light is the approved blue light
+   palette the mobile app uses. Pages marked .lp-theme follow html[data-theme], set before
+   paint by pages/_document.tsx from the device's System / Light / Dark choice. Every other
+   page keeps the dark two-tone. Values are space-separated RGB for Tailwind's lp-* colors. */
 :root {
-  --c-bg: 15 15 17;        /* page, ink-900 */
-  --c-card: 24 24 27;      /* cards, zinc-900 */
-  --c-sunk: 39 39 42;      /* chips, skeletons, table stripes, zinc-800 */
-  --c-line: 39 39 42;      /* hairlines */
-  --c-text: 244 244 245;
-  --c-muted: 161 161 170;
-  --c-accent: 77 124 255;  /* Go Pro, links, primary buttons */
-  --c-on-accent: 255 255 255;
-  --c-pos: 34 197 94;      /* cleared the line */
-  --c-neg: 248 113 113;    /* stayed under */
+  --c-bg: 15 15 17;         /* #0F0F11 ink-900, page */
+  --c-card: 24 24 27;       /* #18181B zinc-900, cards */
+  --c-sunk: 39 39 42;       /* #27272A zinc-800, chips and skeletons */
+  --c-line: 39 39 42;       /* #27272A border */
+  --c-text: 229 229 229;    /* #E5E5E5 */
+  --c-muted: 156 163 175;   /* #9CA3AF */
+  --c-brand: 34 197 94;     /* #22C55E brand emerald: LP mark, kickers */
+  --c-accent: 34 197 94;    /* #22C55E primary action (Go Pro, links) */
+  --c-on-accent: 15 15 17;  /* dark text on emerald */
+  --c-pos: 34 197 94;       /* cleared the line */
+  --c-neg: 248 113 113;     /* stayed under */
+  --c-live: 255 113 150;    /* #FF7196, the app's live color */
 }
 html[data-theme='light'] .lp-theme {
-  --c-bg: 255 255 255;
-  --c-card: 255 255 255;
-  --c-sunk: 244 244 245;
-  --c-line: 228 228 231;
-  --c-text: 17 17 19;
-  --c-muted: 82 82 91;
-  --c-accent: 20 80 245;
+  --c-bg: 255 255 255;      /* #FFFFFF */
+  --c-card: 255 255 255;    /* cards are white on white, set off by the border (the mockup) */
+  --c-sunk: 245 246 248;    /* #F5F6F8 surface */
+  --c-line: 227 227 230;    /* #E3E3E6 */
+  --c-text: 11 11 12;       /* #0B0B0C */
+  --c-muted: 83 93 108;     /* #535D6C */
+  --c-brand: 22 119 255;    /* #1677FF brand blue */
+  --c-accent: 9 89 200;     /* #0959C8 the app's action blue (contrast-checked on white) */
   --c-on-accent: 255 255 255;
   --c-pos: 22 163 74;
   --c-neg: 220 38 38;
+  --c-live: 176 24 56;      /* #B01838 */
 }
 html[data-theme='light'] body:has(.lp-theme) {
   background-color: #ffffff;
