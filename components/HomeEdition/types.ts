@@ -1,0 +1,55 @@
+// Shapes of GET /api/home/edition (backend/home_edition.py). Every piece may be empty; the
+// page hides what it cannot show and never draws a placeholder number.
+export interface Team { abbrev: string; name: string | null; nickname?: string | null; record: string | null; score: number | null; winner?: boolean | null }
+export interface SlateGame {
+  league: string; game_id: string; state: 'pre' | 'in' | 'post' | string
+  status: string | null; status_detail: string | null; start_time: string | null
+  period?: number | null; clock?: string | null; home: Team; away: Team; link: string
+}
+export interface Window { games: number; cleared: number; pushes?: number; pct: number }
+export interface Bar { date: string; opponent: string; value: number; cleared: boolean }
+export interface Lead {
+  league: string; game_id: string; header: string; headline: string; body: string
+  window_title: string; window_text: string; caveat: string; stakes: string[]
+  start_time: string; updated_at?: string; frozen: boolean; state: string
+  featured: {
+    player_id: number; player: string; team: string; market: string; market_label: string
+    line: number; provider: string; captured_at: string | null
+    windows: Window[]; chart: Bar[]; last_five: { date: string; opponent: string; value: number; diff: number }[]
+  }
+  links: { history: string; props: string; share: string }
+}
+export interface ResearchCard {
+  league: string; game_id: string; header: string; player_id: number; player: string; team: string
+  market: string; market_label: string; line: number; provider: string; captured_at: string | null
+  windows: Window[]; chart: Bar[]; history: string; frozen: boolean
+}
+export interface ResearchRow {
+  league: string; game_id: string; matchup: string; start_time: string | null
+  player_id: number; player: string; team: string; market: string; market_label: string
+  line: number; provider: string; captured_at: string | null; free: boolean
+  windows: Window[] | null; history: string
+}
+export interface StoryCard {
+  id: string; league: string; game_id: string; kind: string; title: string; excerpt?: string
+  story_time?: string; start_time?: string; link?: string
+  lead?: { headline: string; featured?: { player?: string; market_label?: string; line?: number; provider?: string; windows?: Window[] } }
+}
+export interface AroundItem { league: string; headline: string; url: string; source: string; published: string; layer: string }
+export interface TrendingItem {
+  league: string; player_id: number; player: string | null; team: string | null; market: string
+  market_label: string; line: number | null; opens: number; free: boolean; history: string
+}
+export interface Edition {
+  contract: string; generated_at: string; day: string
+  scoreboard: SlateGame[]
+  lead: Lead | null
+  discoveries: Lead[]
+  free_research: ResearchCard[]
+  stories: StoryCard[]
+  around: AroundItem[]
+  research: { leagues: { league: string; label: string; count: number }[]; total: number; free: number; rows: ResearchRow[] }
+  trending: TrendingItem[]
+  absent: Record<string, string>
+}
+export type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T }

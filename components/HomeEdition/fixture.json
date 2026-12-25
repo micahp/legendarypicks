@@ -1,0 +1,2065 @@
+{
+ "contract": "home-edition-v1",
+ "generated_at": "2026-12-25T20:43:15Z",
+ "day": "2026-12-25",
+ "scoreboard": [
+  {
+   "league": "nfl",
+   "game_id": "401873141",
+   "state": "in",
+   "status": "In Progress",
+   "status_detail": "4:39 - 4th",
+   "start_time": "2026-12-25T18:00Z",
+   "period": 4,
+   "clock": "4:39",
+   "home": {
+    "abbrev": "CHI",
+    "name": "Chicago Bears",
+    "nickname": "Bears",
+    "record": "11-3",
+    "score": 21.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "GB",
+    "name": "Green Bay Packers",
+    "nickname": "Packers",
+    "record": "8-6",
+    "score": 10.0,
+    "winner": null
+   },
+   "link": "/game/nfl/401873141"
+  },
+  {
+   "league": "nba",
+   "game_id": "401909098",
+   "state": "in",
+   "status": "In Progress",
+   "status_detail": "2:36 - 2nd",
+   "start_time": "2026-12-25T19:30Z",
+   "period": 2,
+   "clock": "2:36",
+   "home": {
+    "abbrev": "BOS",
+    "name": "Boston Celtics",
+    "nickname": "Celtics",
+    "record": "22-8",
+    "score": 55.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "MIA",
+    "name": "Miami Heat",
+    "nickname": "Heat",
+    "record": "20-10",
+    "score": 38.0,
+    "winner": null
+   },
+   "link": "/game/nba/401909098"
+  },
+  {
+   "league": "nfl",
+   "game_id": "401873142",
+   "state": "pre",
+   "status": "Scheduled",
+   "status_detail": "12/25 - 4:30 PM EST",
+   "start_time": "2026-12-25T21:30Z",
+   "period": 0,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "DEN",
+    "name": "Denver Broncos",
+    "nickname": "Broncos",
+    "record": "11-3",
+    "score": 0.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "BUF",
+    "name": "Buffalo Bills",
+    "nickname": "Bills",
+    "record": "12-2",
+    "score": 0.0,
+    "winner": null
+   },
+   "link": "/game/nfl/401873142"
+  }
+ ],
+ "lead": {
+  "league": "nfl",
+  "game_id": "401873143",
+  "header": "Los Angeles Rams at Seattle Seahawks · Fri, Dec 25 · 7:15 pm CT",
+  "headline": "Blake Corum ran for 633 yards in five games. Tonight’s line is 73.5.",
+  "body": "Corum averaged 126.6 yards over the last five games. Even the lowest total, 93 against SF, cleared 73.5 by 19.5.",
+  "window_title": "How far back you look matters.",
+  "window_text": "Corum cleared 73.5 in 5 of the last five games, 6 of the last ten and 7 of the last 20. That means Corum cleared it 2 times in the preceding 15 games.",
+  "featured": {
+   "player_id": 4775,
+   "player": "Blake Corum",
+   "team": "LAR",
+   "market": "rushing_yards",
+   "market_label": "Rushing yards",
+   "line": 73.5,
+   "side": "over",
+   "provider": "PrizePicks (via RotoWire)",
+   "provider_source": "rotowire:prizepicks",
+   "captured_at": "2026-12-25T18:35:11Z",
+   "windows": [
+    {
+     "games": 5,
+     "cleared": 5,
+     "pushes": 0,
+     "pct": 100
+    },
+    {
+     "games": 10,
+     "cleared": 6,
+     "pushes": 0,
+     "pct": 60
+    },
+    {
+     "games": 20,
+     "cleared": 7,
+     "pushes": 0,
+     "pct": 35
+    }
+   ],
+   "last_five": [
+    {
+     "date": "2026-12-20",
+     "opponent": "DAL",
+     "home": null,
+     "value": 149.0,
+     "diff": 75.5
+    },
+    {
+     "date": "2026-12-13",
+     "opponent": "SF",
+     "home": null,
+     "value": 93.0,
+     "diff": 19.5
+    },
+    {
+     "date": "2026-12-03",
+     "opponent": "KC",
+     "home": null,
+     "value": 107.0,
+     "diff": 33.5
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "GB",
+     "home": null,
+     "value": 184.0,
+     "diff": 110.5
+    },
+    {
+     "date": "2026-11-15",
+     "opponent": "ARI",
+     "home": null,
+     "value": 100.0,
+     "diff": 26.5
+    }
+   ],
+   "chart": [
+    {
+     "date": "2026-12-20",
+     "opponent": "DAL",
+     "value": 149.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-13",
+     "opponent": "SF",
+     "value": 93.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-03",
+     "opponent": "KC",
+     "value": 107.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "GB",
+     "value": 184.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-15",
+     "opponent": "ARI",
+     "value": 100.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-08",
+     "opponent": "WSH",
+     "value": 58.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-01",
+     "opponent": "LAC",
+     "value": 73.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-10-25",
+     "opponent": "LV",
+     "value": 93.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-10-18",
+     "opponent": "ARI",
+     "value": 42.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-10-12",
+     "opponent": "BUF",
+     "value": 19.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-10-04",
+     "opponent": "PHI",
+     "value": 14.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-09-27",
+     "opponent": "DEN",
+     "value": 15.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-09-21",
+     "opponent": "NYG",
+     "value": 79.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-09-10",
+     "opponent": "SF",
+     "value": 54.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-25",
+     "opponent": "SEA",
+     "value": 55.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-18",
+     "opponent": "CHI",
+     "value": 19.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-10",
+     "opponent": "CAR",
+     "value": 45.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-04",
+     "opponent": "ARI",
+     "value": 59.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-12-29",
+     "opponent": "ATL",
+     "value": 18.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-12-18",
+     "opponent": "SEA",
+     "value": 48.0,
+     "cleared": false
+    }
+   ]
+  },
+  "caveat": "Each result uses the same 73.5 threshold. These figures describe past performances. They do not show the lines offered in those games or the probability of clearing tonight’s line.",
+  "stakes": [
+   "The Seattle Seahawks enter at 9-5.",
+   "The Los Angeles Rams arrive at 8-6."
+  ],
+  "start_time": "2026-12-26T01:15:00Z",
+  "links": {
+   "history": "/player/4775?league=nfl&market=rushing_yards&line=73.5",
+   "props": "/game/nfl/401873143#props",
+   "share": "/game/nfl/401873143?story=lead"
+  },
+  "evidence": [
+   {
+    "claim": "Rushing yards line 73.5",
+    "source": "PrizePicks (via RotoWire)",
+    "observed_at": "2026-12-25T18:35:11Z"
+   },
+   {
+    "claim": "Blake Corum's results in the last 20 games",
+    "source": "Legendary Picks game logs",
+    "observed_at": null,
+    "through": "2026-12-20"
+   },
+   {
+    "claim": "Team records",
+    "source": "Scoreboard",
+    "observed_at": "2026-12-25T20:44:02Z"
+   }
+  ],
+  "logs_through": "2026-12-20",
+  "score": 1.1,
+  "excluded_providers": [
+   "bovada"
+  ],
+  "updated_at": "2026-12-25T20:43:15Z",
+  "frozen": false,
+  "state": "pre"
+ },
+ "discoveries": [
+  {
+   "league": "nba",
+   "game_id": "401909100",
+   "header": "Oklahoma City Thunder at Minnesota Timberwolves · Fri, Dec 25 · 7:00 pm CT",
+   "headline": "Isaiah Hartenstein scored 63 points in five games. Tonight’s line is 9.5.",
+   "body": "Hartenstein averaged 12.6 points over the last five games. Even the lowest total, 10 against ATL, cleared 9.5 by 0.5.",
+   "window_title": "How far back you look matters.",
+   "window_text": "Hartenstein cleared 9.5 in 5 of the last five games, 5 of the last ten and 8 of the last 20. That means Hartenstein cleared it 3 times in the preceding 15 games.",
+   "featured": {
+    "player_id": 29421,
+    "player": "Isaiah Hartenstein",
+    "team": "OKC",
+    "market": "points",
+    "market_label": "Points",
+    "line": 9.5,
+    "side": "over",
+    "provider": "PrizePicks (via RotoWire)",
+    "provider_source": "rotowire:prizepicks",
+    "captured_at": "2026-12-25T18:35:17Z",
+    "windows": [
+     {
+      "games": 5,
+      "cleared": 5,
+      "pushes": 0,
+      "pct": 100
+     },
+     {
+      "games": 10,
+      "cleared": 5,
+      "pushes": 0,
+      "pct": 50
+     },
+     {
+      "games": 20,
+      "cleared": 8,
+      "pushes": 0,
+      "pct": 40
+     }
+    ],
+    "last_five": [
+     {
+      "date": "2026-12-23",
+      "opponent": "NO",
+      "home": false,
+      "value": 13.0,
+      "diff": 3.5
+     },
+     {
+      "date": "2026-12-22",
+      "opponent": "DET",
+      "home": true,
+      "value": 19.0,
+      "diff": 9.5
+     },
+     {
+      "date": "2026-12-20",
+      "opponent": "ATL",
+      "home": false,
+      "value": 10.0,
+      "diff": 0.5
+     },
+     {
+      "date": "2026-12-18",
+      "opponent": "CHA",
+      "home": false,
+      "value": 11.0,
+      "diff": 1.5
+     },
+     {
+      "date": "2026-12-10",
+      "opponent": "PHX",
+      "home": false,
+      "value": 10.0,
+      "diff": 0.5
+     }
+    ],
+    "chart": [
+     {
+      "date": "2026-12-23",
+      "opponent": "NO",
+      "value": 13.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-12-22",
+      "opponent": "DET",
+      "value": 19.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-12-20",
+      "opponent": "ATL",
+      "value": 10.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-12-18",
+      "opponent": "CHA",
+      "value": 11.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-12-10",
+      "opponent": "PHX",
+      "value": 10.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-12-06",
+      "opponent": "LAL",
+      "value": 8.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-02",
+      "opponent": "BKN",
+      "value": 2.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-30",
+      "opponent": "BKN",
+      "value": 6.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-28",
+      "opponent": "MIL",
+      "value": 2.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-25",
+      "opponent": "MIN",
+      "value": 8.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-23",
+      "opponent": "IND",
+      "value": 18.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-22",
+      "opponent": "MIA",
+      "value": 2.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-20",
+      "opponent": "NO",
+      "value": 5.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-18",
+      "opponent": "ATL",
+      "value": 6.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-15",
+      "opponent": "SAC",
+      "value": 3.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-13",
+      "opponent": "LAC",
+      "value": 21.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-11",
+      "opponent": "POR",
+      "value": 20.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-10",
+      "opponent": "POR",
+      "value": 7.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-07",
+      "opponent": "WSH",
+      "value": 2.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-06",
+      "opponent": "MEM",
+      "value": 2.0,
+      "cleared": false
+     }
+    ]
+   },
+   "caveat": "Each result uses the same 9.5 threshold. These figures describe past performances. They do not show the lines offered in those games or the probability of clearing tonight’s line.",
+   "stakes": [
+    "The Minnesota Timberwolves enter at 21-10.",
+    "The Oklahoma City Thunder arrive at 16-14."
+   ],
+   "start_time": "2026-12-26T01:00:00Z",
+   "links": {
+    "history": "/player/29421?league=nba&market=points&line=9.5",
+    "props": "/game/nba/401909100#props",
+    "share": "/game/nba/401909100?story=lead"
+   },
+   "evidence": [
+    {
+     "claim": "Points line 9.5",
+     "source": "PrizePicks (via RotoWire)",
+     "observed_at": "2026-12-25T18:35:17Z"
+    },
+    {
+     "claim": "Isaiah Hartenstein's results in the last 20 games",
+     "source": "Legendary Picks game logs",
+     "observed_at": null,
+     "through": "2026-12-23"
+    },
+    {
+     "claim": "Team records",
+     "source": "Scoreboard",
+     "observed_at": "2026-12-25T20:43:52Z"
+    }
+   ],
+   "logs_through": "2026-12-23",
+   "score": 0.95,
+   "excluded_providers": [
+    "bovada"
+   ],
+   "updated_at": "2026-12-25T20:43:15Z",
+   "frozen": false,
+   "state": "pre"
+  },
+  {
+   "league": "nba",
+   "game_id": "401909101",
+   "header": "Denver Nuggets at Golden State Warriors · Fri, Dec 25 · 9:30 pm CT",
+   "headline": "Christian Braun has finished under 10.5 points in five straight games. Tonight’s line is 10.5.",
+   "body": "Braun averaged 7.4 points over the last five games. Even the highest total, 9 against LAL, stayed under 10.5 by 1.5.",
+   "window_title": "How far back you look matters.",
+   "window_text": "Braun cleared 10.5 in none of the last five games, 2 of the last ten and 9 of the last 20. That means Braun cleared it 9 times in the preceding 15 games.",
+   "featured": {
+    "player_id": 29327,
+    "player": "Christian Braun",
+    "team": "DEN",
+    "market": "points",
+    "market_label": "Points",
+    "line": 10.5,
+    "side": "over",
+    "provider": "PrizePicks (via RotoWire)",
+    "provider_source": "rotowire:prizepicks",
+    "captured_at": "2026-12-25T18:35:17Z",
+    "windows": [
+     {
+      "games": 5,
+      "cleared": 0,
+      "pushes": 0,
+      "pct": 0
+     },
+     {
+      "games": 10,
+      "cleared": 2,
+      "pushes": 0,
+      "pct": 20
+     },
+     {
+      "games": 20,
+      "cleared": 9,
+      "pushes": 0,
+      "pct": 45
+     }
+    ],
+    "last_five": [
+     {
+      "date": "2026-12-23",
+      "opponent": "LAL",
+      "home": false,
+      "value": 9.0,
+      "diff": -1.5
+     },
+     {
+      "date": "2026-12-21",
+      "opponent": "LAC",
+      "home": false,
+      "value": 4.0,
+      "diff": -6.5
+     },
+     {
+      "date": "2026-12-19",
+      "opponent": "LAL",
+      "home": true,
+      "value": 9.0,
+      "diff": -1.5
+     },
+     {
+      "date": "2026-12-17",
+      "opponent": "ATL",
+      "home": true,
+      "value": 6.0,
+      "diff": -4.5
+     },
+     {
+      "date": "2026-12-15",
+      "opponent": "POR",
+      "home": false,
+      "value": 9.0,
+      "diff": -1.5
+     }
+    ],
+    "chart": [
+     {
+      "date": "2026-12-23",
+      "opponent": "LAL",
+      "value": 9.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-21",
+      "opponent": "LAC",
+      "value": 4.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-19",
+      "opponent": "LAL",
+      "value": 9.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-17",
+      "opponent": "ATL",
+      "value": 6.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-15",
+      "opponent": "POR",
+      "value": 9.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-12",
+      "opponent": "UTAH",
+      "value": 19.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-12-10",
+      "opponent": "GS",
+      "value": 10.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-06",
+      "opponent": "SAC",
+      "value": 7.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-12-02",
+      "opponent": "PHI",
+      "value": 7.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-29",
+      "opponent": "TOR",
+      "value": 11.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-27",
+      "opponent": "UTAH",
+      "value": 20.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-24",
+      "opponent": "DAL",
+      "value": 15.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-22",
+      "opponent": "CHI",
+      "value": 21.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-20",
+      "opponent": "HOU",
+      "value": 19.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-18",
+      "opponent": "BOS",
+      "value": 15.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-16",
+      "opponent": "PHX",
+      "value": 10.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-14",
+      "opponent": "NO",
+      "value": 17.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-11",
+      "opponent": "MEM",
+      "value": 12.0,
+      "cleared": true
+     },
+     {
+      "date": "2026-11-09",
+      "opponent": "HOU",
+      "value": 4.0,
+      "cleared": false
+     },
+     {
+      "date": "2026-11-07",
+      "opponent": "IND",
+      "value": 6.0,
+      "cleared": false
+     }
+    ]
+   },
+   "caveat": "Each result uses the same 10.5 threshold. These figures describe past performances. They do not show the lines offered in those games or the probability of clearing tonight’s line.",
+   "stakes": [
+    "The Golden State Warriors enter at 15-15.",
+    "The Denver Nuggets arrive at 16-12."
+   ],
+   "start_time": "2026-12-26T03:30:00Z",
+   "links": {
+    "history": "/player/29327?league=nba&market=points&line=10.5",
+    "props": "/game/nba/401909101#props",
+    "share": "/game/nba/401909101?story=lead"
+   },
+   "evidence": [
+    {
+     "claim": "Points line 10.5",
+     "source": "PrizePicks (via RotoWire)",
+     "observed_at": "2026-12-25T18:35:17Z"
+    },
+    {
+     "claim": "Christian Braun's results in the last 20 games",
+     "source": "Legendary Picks game logs",
+     "observed_at": null,
+     "through": "2026-12-23"
+    },
+    {
+     "claim": "Team records",
+     "source": "Scoreboard",
+     "observed_at": "2026-12-25T20:44:07Z"
+    }
+   ],
+   "logs_through": "2026-12-23",
+   "score": 0.8053,
+   "excluded_providers": [
+    "bovada"
+   ],
+   "updated_at": "2026-12-25T20:43:15Z",
+   "frozen": false,
+   "state": "pre"
+  }
+ ],
+ "free_research": [
+  {
+   "league": "nfl",
+   "game_id": "401873143",
+   "header": "Los Angeles Rams at Seattle Seahawks · Fri, Dec 25 · 7:15 pm CT",
+   "player_id": 4775,
+   "player": "Blake Corum",
+   "team": "LAR",
+   "market": "rushing_yards",
+   "market_label": "Rushing yards",
+   "line": 73.5,
+   "provider": "PrizePicks (via RotoWire)",
+   "captured_at": "2026-12-25T18:35:11Z",
+   "windows": [
+    {
+     "games": 5,
+     "cleared": 5,
+     "pushes": 0,
+     "pct": 100
+    },
+    {
+     "games": 10,
+     "cleared": 6,
+     "pushes": 0,
+     "pct": 60
+    },
+    {
+     "games": 20,
+     "cleared": 7,
+     "pushes": 0,
+     "pct": 35
+    }
+   ],
+   "chart": [
+    {
+     "date": "2026-12-20",
+     "opponent": "DAL",
+     "value": 149.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-13",
+     "opponent": "SF",
+     "value": 93.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-03",
+     "opponent": "KC",
+     "value": 107.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "GB",
+     "value": 184.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-15",
+     "opponent": "ARI",
+     "value": 100.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-08",
+     "opponent": "WSH",
+     "value": 58.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-01",
+     "opponent": "LAC",
+     "value": 73.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-10-25",
+     "opponent": "LV",
+     "value": 93.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-10-18",
+     "opponent": "ARI",
+     "value": 42.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-10-12",
+     "opponent": "BUF",
+     "value": 19.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-10-04",
+     "opponent": "PHI",
+     "value": 14.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-09-27",
+     "opponent": "DEN",
+     "value": 15.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-09-21",
+     "opponent": "NYG",
+     "value": 79.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-09-10",
+     "opponent": "SF",
+     "value": 54.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-25",
+     "opponent": "SEA",
+     "value": 55.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-18",
+     "opponent": "CHI",
+     "value": 19.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-10",
+     "opponent": "CAR",
+     "value": 45.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-04",
+     "opponent": "ARI",
+     "value": 59.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-12-29",
+     "opponent": "ATL",
+     "value": 18.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-12-18",
+     "opponent": "SEA",
+     "value": 48.0,
+     "cleared": false
+    }
+   ],
+   "last_five": [
+    {
+     "date": "2026-12-20",
+     "opponent": "DAL",
+     "home": null,
+     "value": 149.0,
+     "diff": 75.5
+    },
+    {
+     "date": "2026-12-13",
+     "opponent": "SF",
+     "home": null,
+     "value": 93.0,
+     "diff": 19.5
+    },
+    {
+     "date": "2026-12-03",
+     "opponent": "KC",
+     "home": null,
+     "value": 107.0,
+     "diff": 33.5
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "GB",
+     "home": null,
+     "value": 184.0,
+     "diff": 110.5
+    },
+    {
+     "date": "2026-11-15",
+     "opponent": "ARI",
+     "home": null,
+     "value": 100.0,
+     "diff": 26.5
+    }
+   ],
+   "history": "/player/4775?league=nfl&market=rushing_yards&line=73.5",
+   "frozen": false
+  },
+  {
+   "league": "nba",
+   "game_id": "401909100",
+   "header": "Oklahoma City Thunder at Minnesota Timberwolves · Fri, Dec 25 · 7:00 pm CT",
+   "player_id": 29421,
+   "player": "Isaiah Hartenstein",
+   "team": "OKC",
+   "market": "points",
+   "market_label": "Points",
+   "line": 9.5,
+   "provider": "PrizePicks (via RotoWire)",
+   "captured_at": "2026-12-25T18:35:17Z",
+   "windows": [
+    {
+     "games": 5,
+     "cleared": 5,
+     "pushes": 0,
+     "pct": 100
+    },
+    {
+     "games": 10,
+     "cleared": 5,
+     "pushes": 0,
+     "pct": 50
+    },
+    {
+     "games": 20,
+     "cleared": 8,
+     "pushes": 0,
+     "pct": 40
+    }
+   ],
+   "chart": [
+    {
+     "date": "2026-12-23",
+     "opponent": "NO",
+     "value": 13.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-22",
+     "opponent": "DET",
+     "value": 19.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-20",
+     "opponent": "ATL",
+     "value": 10.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-18",
+     "opponent": "CHA",
+     "value": 11.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-10",
+     "opponent": "PHX",
+     "value": 10.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-06",
+     "opponent": "LAL",
+     "value": 8.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-02",
+     "opponent": "BKN",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-30",
+     "opponent": "BKN",
+     "value": 6.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-28",
+     "opponent": "MIL",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "MIN",
+     "value": 8.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-23",
+     "opponent": "IND",
+     "value": 18.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-22",
+     "opponent": "MIA",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-20",
+     "opponent": "NO",
+     "value": 5.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-18",
+     "opponent": "ATL",
+     "value": 6.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-15",
+     "opponent": "SAC",
+     "value": 3.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-13",
+     "opponent": "LAC",
+     "value": 21.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-11",
+     "opponent": "POR",
+     "value": 20.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-10",
+     "opponent": "POR",
+     "value": 7.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-07",
+     "opponent": "WSH",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-06",
+     "opponent": "MEM",
+     "value": 2.0,
+     "cleared": false
+    }
+   ],
+   "last_five": [
+    {
+     "date": "2026-12-23",
+     "opponent": "NO",
+     "home": false,
+     "value": 13.0,
+     "diff": 3.5
+    },
+    {
+     "date": "2026-12-22",
+     "opponent": "DET",
+     "home": true,
+     "value": 19.0,
+     "diff": 9.5
+    },
+    {
+     "date": "2026-12-20",
+     "opponent": "ATL",
+     "home": false,
+     "value": 10.0,
+     "diff": 0.5
+    },
+    {
+     "date": "2026-12-18",
+     "opponent": "CHA",
+     "home": false,
+     "value": 11.0,
+     "diff": 1.5
+    },
+    {
+     "date": "2026-12-10",
+     "opponent": "PHX",
+     "home": false,
+     "value": 10.0,
+     "diff": 0.5
+    }
+   ],
+   "history": "/player/29421?league=nba&market=points&line=9.5",
+   "frozen": false
+  },
+  {
+   "league": "nba",
+   "game_id": "401909101",
+   "header": "Denver Nuggets at Golden State Warriors · Fri, Dec 25 · 9:30 pm CT",
+   "player_id": 29327,
+   "player": "Christian Braun",
+   "team": "DEN",
+   "market": "points",
+   "market_label": "Points",
+   "line": 10.5,
+   "provider": "PrizePicks (via RotoWire)",
+   "captured_at": "2026-12-25T18:35:17Z",
+   "windows": [
+    {
+     "games": 5,
+     "cleared": 0,
+     "pushes": 0,
+     "pct": 0
+    },
+    {
+     "games": 10,
+     "cleared": 2,
+     "pushes": 0,
+     "pct": 20
+    },
+    {
+     "games": 20,
+     "cleared": 9,
+     "pushes": 0,
+     "pct": 45
+    }
+   ],
+   "chart": [
+    {
+     "date": "2026-12-23",
+     "opponent": "LAL",
+     "value": 9.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-21",
+     "opponent": "LAC",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-19",
+     "opponent": "LAL",
+     "value": 9.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-17",
+     "opponent": "ATL",
+     "value": 6.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-15",
+     "opponent": "POR",
+     "value": 9.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-12",
+     "opponent": "UTAH",
+     "value": 19.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-10",
+     "opponent": "GS",
+     "value": 10.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-06",
+     "opponent": "SAC",
+     "value": 7.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-02",
+     "opponent": "PHI",
+     "value": 7.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-29",
+     "opponent": "TOR",
+     "value": 11.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-27",
+     "opponent": "UTAH",
+     "value": 20.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-24",
+     "opponent": "DAL",
+     "value": 15.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-22",
+     "opponent": "CHI",
+     "value": 21.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-20",
+     "opponent": "HOU",
+     "value": 19.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-18",
+     "opponent": "BOS",
+     "value": 15.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-16",
+     "opponent": "PHX",
+     "value": 10.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-14",
+     "opponent": "NO",
+     "value": 17.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-11",
+     "opponent": "MEM",
+     "value": 12.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-09",
+     "opponent": "HOU",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-07",
+     "opponent": "IND",
+     "value": 6.0,
+     "cleared": false
+    }
+   ],
+   "last_five": [
+    {
+     "date": "2026-12-23",
+     "opponent": "LAL",
+     "home": false,
+     "value": 9.0,
+     "diff": -1.5
+    },
+    {
+     "date": "2026-12-21",
+     "opponent": "LAC",
+     "home": false,
+     "value": 4.0,
+     "diff": -6.5
+    },
+    {
+     "date": "2026-12-19",
+     "opponent": "LAL",
+     "home": true,
+     "value": 9.0,
+     "diff": -1.5
+    },
+    {
+     "date": "2026-12-17",
+     "opponent": "ATL",
+     "home": true,
+     "value": 6.0,
+     "diff": -4.5
+    },
+    {
+     "date": "2026-12-15",
+     "opponent": "POR",
+     "home": false,
+     "value": 9.0,
+     "diff": -1.5
+    }
+   ],
+   "history": "/player/29327?league=nba&market=points&line=10.5",
+   "frozen": false
+  },
+  {
+   "league": "nba",
+   "game_id": "401909099",
+   "header": "Philadelphia 76ers at Los Angeles Lakers · Fri, Dec 25 · 4:00 pm CT",
+   "player_id": 25189,
+   "player": "Tyrese Maxey",
+   "team": "PHI",
+   "market": "assists",
+   "market_label": "Assists",
+   "line": 5.0,
+   "provider": "PrizePicks (via RotoWire)",
+   "captured_at": "2026-12-25T12:36:16Z",
+   "windows": [
+    {
+     "games": 5,
+     "cleared": 0,
+     "pushes": 0,
+     "pct": 0
+    },
+    {
+     "games": 10,
+     "cleared": 2,
+     "pushes": 0,
+     "pct": 20
+    },
+    {
+     "games": 20,
+     "cleared": 8,
+     "pushes": 1,
+     "pct": 40
+    }
+   ],
+   "chart": [
+    {
+     "date": "2026-12-23",
+     "opponent": "HOU",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-21",
+     "opponent": "CHA",
+     "value": 3.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-17",
+     "opponent": "DAL",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-14",
+     "opponent": "ORL",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-12",
+     "opponent": "ORL",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-10",
+     "opponent": "DET",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-04",
+     "opponent": "ATL",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-12-02",
+     "opponent": "DEN",
+     "value": 7.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-01",
+     "opponent": "MEM",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-28",
+     "opponent": "HOU",
+     "value": 7.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-27",
+     "opponent": "IND",
+     "value": 6.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-25",
+     "opponent": "MIA",
+     "value": 6.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-23",
+     "opponent": "POR",
+     "value": 5.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-21",
+     "opponent": "MIL",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-16",
+     "opponent": "BKN",
+     "value": 9.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-15",
+     "opponent": "IND",
+     "value": 6.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-12",
+     "opponent": "TOR",
+     "value": 8.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-10",
+     "opponent": "BOS",
+     "value": 4.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-08",
+     "opponent": "CHI",
+     "value": 7.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-06",
+     "opponent": "CLE",
+     "value": 4.0,
+     "cleared": false
+    }
+   ],
+   "last_five": [
+    {
+     "date": "2026-12-23",
+     "opponent": "HOU",
+     "home": true,
+     "value": 2.0,
+     "diff": -3.0
+    },
+    {
+     "date": "2026-12-21",
+     "opponent": "CHA",
+     "home": false,
+     "value": 3.0,
+     "diff": -2.0
+    },
+    {
+     "date": "2026-12-17",
+     "opponent": "DAL",
+     "home": true,
+     "value": 4.0,
+     "diff": -1.0
+    },
+    {
+     "date": "2026-12-14",
+     "opponent": "ORL",
+     "home": false,
+     "value": 2.0,
+     "diff": -3.0
+    },
+    {
+     "date": "2026-12-12",
+     "opponent": "ORL",
+     "home": true,
+     "value": 2.0,
+     "diff": -3.0
+    }
+   ],
+   "history": "/player/25189?league=nba&market=assists&line=5",
+   "frozen": false
+  },
+  {
+   "league": "nfl",
+   "game_id": "401873142",
+   "header": "Buffalo Bills at Denver Broncos · Fri, Dec 25 · 3:30 pm CT",
+   "player_id": 3085,
+   "player": "Pat Bryant",
+   "team": "DEN",
+   "market": "receiving_yards",
+   "market_label": "Receiving yards",
+   "line": 60.5,
+   "provider": "PrizePicks (via RotoWire)",
+   "captured_at": "2026-12-25T18:35:11Z",
+   "windows": [
+    {
+     "games": 5,
+     "cleared": 3,
+     "pushes": 0,
+     "pct": 60
+    },
+    {
+     "games": 10,
+     "cleared": 3,
+     "pushes": 0,
+     "pct": 30
+    },
+    {
+     "games": 20,
+     "cleared": 4,
+     "pushes": 0,
+     "pct": 20
+    }
+   ],
+   "chart": [
+    {
+     "date": "2026-12-20",
+     "opponent": "LV",
+     "value": 84.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-13",
+     "opponent": "NYJ",
+     "value": 79.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-12-06",
+     "opponent": "MIA",
+     "value": 115.0,
+     "cleared": true
+    },
+    {
+     "date": "2026-11-27",
+     "opponent": "PIT",
+     "value": 42.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-22",
+     "opponent": "LV",
+     "value": 32.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-11-08",
+     "opponent": "CAR",
+     "value": 56.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-10-04",
+     "opponent": "SF",
+     "value": 47.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-09-27",
+     "opponent": "LAR",
+     "value": 44.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-09-20",
+     "opponent": "JAX",
+     "value": 0.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-09-14",
+     "opponent": "KC",
+     "value": 42.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-25",
+     "opponent": "NE",
+     "value": 2.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-17",
+     "opponent": "BUF",
+     "value": 32.0,
+     "cleared": false
+    },
+    {
+     "date": "2026-01-04",
+     "opponent": "LAC",
+     "value": 31.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-12-21",
+     "opponent": "JAX",
+     "value": 42.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-12-07",
+     "opponent": "LV",
+     "value": 32.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-11-30",
+     "opponent": "WSH",
+     "value": 42.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-11-16",
+     "opponent": "KC",
+     "value": 82.0,
+     "cleared": true
+    },
+    {
+     "date": "2025-11-06",
+     "opponent": "LV",
+     "value": 43.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-11-02",
+     "opponent": "HOU",
+     "value": 20.0,
+     "cleared": false
+    },
+    {
+     "date": "2025-10-26",
+     "opponent": "DAL",
+     "value": 40.0,
+     "cleared": false
+    }
+   ],
+   "last_five": [
+    {
+     "date": "2026-12-20",
+     "opponent": "LV",
+     "home": null,
+     "value": 84.0,
+     "diff": 23.5
+    },
+    {
+     "date": "2026-12-13",
+     "opponent": "NYJ",
+     "home": null,
+     "value": 79.0,
+     "diff": 18.5
+    },
+    {
+     "date": "2026-12-06",
+     "opponent": "MIA",
+     "home": null,
+     "value": 115.0,
+     "diff": 54.5
+    },
+    {
+     "date": "2026-11-27",
+     "opponent": "PIT",
+     "home": null,
+     "value": 42.0,
+     "diff": -18.5
+    },
+    {
+     "date": "2026-11-22",
+     "opponent": "LV",
+     "home": null,
+     "value": 32.0,
+     "diff": -28.5
+    }
+   ],
+   "history": "/player/3085?league=nfl&market=receiving_yards&line=60.5",
+   "frozen": false
+  }
+ ],
+ "stories": [
+  {
+   "id": "game:nba:401909097:recap",
+   "league": "nba",
+   "game_id": "401909097",
+   "kind": "recap",
+   "title": "San Antonio Spurs defeats New York Knicks, 93-91",
+   "excerpt": "San Antonio beat New York 93-91 at the Knicks' home venue on Christmas Day, moving the Spurs to 26-6 while dropping New York to 15-15. Victor Wembanyama led all scorers with 41 and Dylan Harper added 9 assists as San Antonio overcame Jalen Brunson's 32…",
+   "story_time": "2026-12-25T19:50:10+00:00",
+   "start_time": "2026-12-25T17:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nba/401909097"
+  },
+  {
+   "id": "game:nhl:401893004:preview",
+   "league": "nhl",
+   "game_id": "401893004",
+   "kind": "preview",
+   "title": "Vegas Golden Knights vs. San Jose Sharks: What to watch",
+   "excerpt": "San Jose brings a five-game win streak into its own building against a Vegas team that has lost three of four, including a 4-3 shootout to the Sharks on Dec. 16. Macklin Celebrini leads San Jose in both goals (16) and assists (38), and has assists in four…",
+   "story_time": "2026-12-25T13:00:18+00:00",
+   "start_time": "2026-12-27T03:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nhl/401893004"
+  },
+  {
+   "id": "game:nhl:401893002:preview",
+   "league": "nhl",
+   "game_id": "401893002",
+   "kind": "preview",
+   "title": "Vancouver Canucks vs. Calgary Flames: What to watch",
+   "excerpt": "Saturday at home, Calgary carries a five-game losing streak (0-5-0) into a matchup with the league's worst team, Vancouver, which sits at 8-29 and a .205 winning percentage. The Flames are 14-20 and ranked 29th of 32, while the Canucks are 32nd, so this is…",
+   "story_time": "2026-12-25T11:50:14+00:00",
+   "start_time": "2026-12-27T03:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nhl/401893002"
+  }
+ ],
+ "around": [
+  {
+   "league": "nba",
+   "headline": "Lakers' Luka Doncic out with quad injury for Christmas Day clash with Sixers",
+   "url": "https://www.espn.com/nba/story/_/id/50876022/lakers-luka-doncic-miss-christmas-day-clash-sixers",
+   "source": "espn-nba",
+   "published": "2026-12-25T05:29:51Z",
+   "layer": "injury"
+  },
+  {
+   "league": "nfl",
+   "headline": "Eagles LB Jeremiah Trotter Jr. carted off with knee injury, ruled out vs. Texans",
+   "url": "https://www.espn.com/nfl/story/_/id/50876393/eagles-lb-jeremiah-trotter-carted-knee-injury-vs-texans",
+   "source": "espn-nfl",
+   "published": "2026-12-25T02:48:31Z",
+   "layer": "injury"
+  }
+ ],
+ "research": {
+  "leagues": [
+   {
+    "league": "nba",
+    "label": "NBA",
+    "count": 271
+   },
+   {
+    "league": "nfl",
+    "label": "NFL",
+    "count": 218
+   }
+  ],
+  "total": 489,
+  "free": 5,
+  "rows": [
+   {
+    "league": "nfl",
+    "game_id": "401873143",
+    "matchup": "LAR at SEA",
+    "start_time": "2026-12-26T01:15Z",
+    "player_id": 4775,
+    "player": "Blake Corum",
+    "team": "LAR",
+    "market": "rushing_yards",
+    "market_label": "Rush Yds",
+    "line": 73.5,
+    "provider": "PrizePicks (via RotoWire)",
+    "captured_at": "2026-12-25T18:35:11Z",
+    "free": true,
+    "windows": [
+     {
+      "games": 5,
+      "cleared": 5,
+      "pushes": 0,
+      "pct": 100
+     },
+     {
+      "games": 10,
+      "cleared": 6,
+      "pushes": 0,
+      "pct": 60
+     },
+     {
+      "games": 20,
+      "cleared": 7,
+      "pushes": 0,
+      "pct": 35
+     }
+    ],
+    "history": "/player/4775?league=nfl&market=rushing_yards&line=73.5"
+   },
+   {
+    "league": "nfl",
+    "game_id": "401873142",
+    "matchup": "BUF at DEN",
+    "start_time": "2026-12-25T21:30Z",
+    "player_id": 3085,
+    "player": "Pat Bryant",
+    "team": "DEN",
+    "market": "receiving_yards",
+    "market_label": "Rec Yds",
+    "line": 60.5,
+    "provider": "PrizePicks (via RotoWire)",
+    "captured_at": "2026-12-25T18:35:11Z",
+    "free": true,
+    "windows": [
+     {
+      "games": 5,
+      "cleared": 3,
+      "pushes": 0,
+      "pct": 60
+     },
+     {
+      "games": 10,
+      "cleared": 3,
+      "pushes": 0,
+      "pct": 30
+     },
+     {
+      "games": 20,
+      "cleared": 4,
+      "pushes": 0,
+      "pct": 20
+     }
+    ],
+    "history": "/player/3085?league=nfl&market=receiving_yards&line=60.5"
+   },
+   {
+    "league": "nba",
+    "game_id": "401909101",
+    "matchup": "DEN at GS",
+    "start_time": "2026-12-26T03:30Z",
+    "player_id": 29327,
+    "player": "Christian Braun",
+    "team": "DEN",
+    "market": "points",
+    "market_label": "Points",
+    "line": 10.5,
+    "provider": "PrizePicks (via RotoWire)",
+    "captured_at": "2026-12-25T18:35:17Z",
+    "free": true,
+    "windows": [
+     {
+      "games": 5,
+      "cleared": 0,
+      "pushes": 0,
+      "pct": 0
+     },
+     {
+      "games": 10,
+      "cleared": 2,
+      "pushes": 0,
+      "pct": 20
+     },
+     {
+      "games": 20,
+      "cleared": 9,
+      "pushes": 0,
+      "pct": 45
+     }
+    ],
+    "history": "/player/29327?league=nba&market=points&line=10.5"
+   },
+   {
+    "league": "nba",
+    "game_id": "401909100",
+    "matchup": "OKC at MIN",
+    "start_time": "2026-12-26T01:00Z",
+    "player_id": 29421,
+    "player": "Isaiah Hartenstein",
+    "team": "OKC",
+    "market": "points",
+    "market_label": "Points",
+    "line": 9.5,
+    "provider": "PrizePicks (via RotoWire)",
+    "captured_at": "2026-12-25T18:35:17Z",
+    "free": true,
+    "windows": [
+     {
+      "games": 5,
+      "cleared": 5,
+      "pushes": 0,
+      "pct": 100
+     },
+     {
+      "games": 10,
+      "cleared": 5,
+      "pushes": 0,
+      "pct": 50
+     },
+     {
+      "games": 20,
+      "cleared": 8,
+      "pushes": 0,
+      "pct": 40
+     }
+    ],
+    "history": "/player/29421?league=nba&market=points&line=9.5"
+   },
+   {
+    "league": "nba",
+    "game_id": "401909099",
+    "matchup": "PHI at LAL",
+    "start_time": "2026-12-25T22:00Z",
+    "player_id": 25189,
+    "player": "Tyrese Maxey",
+    "team": "PHI",
+    "market": "assists",
+    "market_label": "Assists",
+    "line": 5.0,
+    "provider": "PrizePicks (via RotoWire)",
+    "captured_at": "2026-12-25T12:36:16Z",
+    "free": true,
+    "windows": [
+     {
+      "games": 5,
+      "cleared": 0,
+      "pushes": 0,
+      "pct": 0
+     },
+     {
+      "games": 10,
+      "cleared": 2,
+      "pushes": 0,
+      "pct": 20
+     },
+     {
+      "games": 20,
+      "cleared": 8,
+      "pushes": 1,
+      "pct": 40
+     }
+    ],
+    "history": "/player/25189?league=nba&market=assists&line=5"
+   },
+   {
+    "league": "nfl",
+    "game_id": "401873142",
+    "matchup": "BUF at DEN",
+    "start_time": "2026-12-25T21:30Z",
+    "player_id": 16511,
+    "player": "Bo Nix",
+    "team": "DEN",
+    "market": "passing_yards",
+    "market_label": "Pass Yds",
+    "line": 240.5,
+    "provider": "PrizePicks (via RotoWire)",
+    "captured_at": "2026-12-25T18:35:11Z",
+    "free": false,
+    "windows": null,
+    "history": "/player/16511?league=nfl&market=passing_yards&line=240.5"
+   },
+   {
+    "league": "nba",
+    "game_id": "401909099",
+    "matchup": "PHI at LAL",
+    "start_time": "2026-12-25T22:00Z",
+    "player_id": 29413,
+    "player": "Luka Doncic",
+    "team": "LAL",
+    "market": "points",
+    "market_label": "Points",
+    "line": 33.5,
+    "provider": "PrizePicks (via RotoWire)",
+    "captured_at": "2026-12-25T01:06:38Z",
+    "free": false,
+    "windows": null,
+    "history": "/player/29413?league=nba&market=points&line=33.5"
+   }
+  ]
+ },
+ "trending": [],
+ "absent": {
+  "trending": "no research opened yet today"
+ }
+}

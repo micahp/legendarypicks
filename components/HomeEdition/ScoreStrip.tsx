@@ -1,0 +1,59 @@
+import Link from 'next/link'
+import { useRef } from 'react'
+import type { SlateGame } from './types'
+import { LEAGUE_LABEL, clockCT, num } from './format'
+import { teamColor } from '../../lib/teamColors'
+
+// The horizontal scoreboard under the header (ESPN/Real style). One cell per game today.
+function TeamLine({ league, abbrev, score, show, won }: { league: string; abbrev: string; score: number | null; show: boolean; won: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="h-4 w-4 shrink-0 rounded-[4px] ring-1 ring-inset ring-white/20" style={{ background: teamColor(league, abbrev) }} aria-hidden />
+      <span className={`text-sm font-bold tracking-tight ${won ? 'text-lp-text' : show ? 'text-lp-muted' : 'text-lp-text'}`}>{abbrev}</span>
+      {show && score !== null && <span className={`ml-auto pl-3 text-sm tabular-nums ${won ? 'font-extrabold text-lp-text' : 'text-lp-muted'}`}>{num(score)}</span>}
+    </div>
+  )
+}
+
+function status(g: SlateGame) {
+  if (g.state === 'pre') return <span className="text-xs text-lp-muted">{clockCT(g.start_time)}</span>
+  if (g.state === 'in') {
+    return <span className="text-xs font-semibold text-lp-neg">{g.status_detail || 'Live'}</span>
+  }
+  return <span className="text-xs font-semibold text-lp-muted">{g.status_detail?.startsWith('Final') ? g.status_detail : 'Final'}</span>
+}
+
+export default function ScoreStrip({ games }: { games: SlateGame[] }) {
+  const rail = useRef<HTMLDivElement>(null)
+  if (!games.length) return null
+  const scroll = () => rail.current?.scrollBy({ left: rail.current.clientWidth * 0.8, behavior: 'smooth' })
+  return (
+    <section aria-label="Today's games" className="relative -mx-4 border-b border-lp-line sm:mx-0">
+      <div className="flex items-stretch">
+        <div className="hidden shrink-0 items-center pr-4 text-sm font-extrabold text-lp-text sm:flex">Today</div>
+        <div ref={rail} className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {games.map((g) => {
+            const show = g.state !== 'pre'
+            const homeWon = g.state === 'post' && (g.home.score ?? 0) > (g.away.score ?? 0)
+            const awayWon = g.state === 'post' && (g.away.score ?? 0) > (g.home.score ?? 0)
+            return (
+              <Link key={`${g.league}:${g.game_id}`} href={g.link}
+                className="min-w-[150px] shrink-0 border-l border-lp-line px-4 py-2.5 hover:bg-lp-sunk first:border-l-0 sm:first:border-l">
+                <div className="mb-1 flex items-center justify-between gap-3">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-lp-muted">{LEAGUE_LABEL[g.league] || g.league}</span>
+                  {status(g)}
+                </div>
+                <TeamLine league={g.league} abbrev={g.away.abbrev} score={g.away.score} show={show} won={awayWon} />
+                <TeamLine league={g.league} abbrev={g.home.abbrev} score={g.home.score} show={show} won={homeWon} />
+              </Link>
+            )
+          })}
+        </div>
+        <button type="button" onClick={scroll} aria-label="More games"
+          className="hidden shrink-0 items-center border-l border-lp-line px-3 text-lp-text hover:bg-lp-sunk sm:flex">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      </div>
+    </section>
+  )
+}

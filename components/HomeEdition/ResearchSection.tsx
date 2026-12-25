@@ -1,0 +1,105 @@
+import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
+import type { Edition, ResearchRow } from './types'
+import { LEAGUE_LABEL, num, recordOpen } from './format'
+import { Lock } from './Sections'
+import { teamColor } from '../../lib/teamColors'
+
+const PRO_MONTHLY = '$9.99'
+
+function Cell({ row, n }: { row: ResearchRow; n: number }) {
+  const w = row.windows?.find((x) => x.games === n)
+  if (!row.free) return <td className="px-3 py-3 text-right"><span className="inline-flex justify-end"><Lock /></span></td>
+  return <td className="px-3 py-3 text-right font-extrabold tabular-nums text-lp-text">{w ? `${w.pct}%` : '—'}</td>
+}
+
+// Research today's props: every player and market on today's board is visible and searchable.
+// The line is always shown; the windows are unlocked only on the free cards, the rest is Pro.
+export default function ResearchSection({ research }: { research: Edition['research'] }) {
+  const [q, setQ] = useState('')
+  const [league, setLeague] = useState('all')
+  const [rows, setRows] = useState<ResearchRow[]>(research.rows)
+  const [total, setTotal] = useState(research.total)
+  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
+  const first = useRef(true)
+
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    if (!q.trim() && league === 'all') { setRows(research.rows); setTotal(research.total); setState('idle'); return }
+    const ctl = new AbortController()
+    const t = setTimeout(() => {
+      setState('loading')
+      fetch(`/api/home/research?q=${encodeURIComponent(q)}&league=${league}&limit=25`, { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d) => { setRows(d.rows || []); setTotal(d.total || 0); setState('idle') })
+        .catch((e) => { if (e?.name !== 'AbortError') setState('error') })
+    }, 220)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [q, league, research.rows, research.total])
+
+  const tabs = [{ league: 'all', label: 'All', count: research.total }, ...research.leagues]
+  return (
+    <section id="research" className="scroll-mt-24 rounded-2xl border border-lp-line bg-lp-card p-5 sm:p-7">
+      <h2 className="text-3xl font-black tracking-tight text-lp-text sm:text-4xl">Research today&apos;s props</h2>
+      <label className="mt-4 flex items-center gap-2 rounded-xl border border-lp-line bg-lp-bg px-4 py-3 focus-within:border-lp-accent">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-lp-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for an athlete, team or matchup..."
+          className="w-full bg-transparent text-base text-lp-text placeholder:text-lp-muted focus:outline-none" aria-label="Search today's props" />
+      </label>
+      <div className="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.league} type="button" role="tab" aria-selected={league === t.league} onClick={() => setLeague(t.league)}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold ${league === t.league ? 'bg-lp-text text-lp-bg' : 'bg-lp-sunk text-lp-text hover:bg-lp-line'}`}>
+            {t.label} <span className="font-semibold opacity-60">{t.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="border-b border-lp-line text-left text-xs font-bold uppercase tracking-wider text-lp-muted">
+              <th className="px-3 py-2">Player</th><th className="px-3 py-2">Market</th>
+              <th className="px-3 py-2 text-right">Line</th><th className="px-3 py-2 text-right">L5</th>
+              <th className="px-3 py-2 text-right">L10</th><th className="px-3 py-2 text-right">L20</th>
+            </tr>
+          </thead>
+          <tbody className={state === 'loading' ? 'opacity-60' : ''}>
+            {rows.map((r) => (
+              <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
+                <td className="px-3 py-3">
+                  <Link href={r.history} onClick={() => recordOpen(r.league, r.player_id, r.market)} className="flex items-center gap-2 hover:underline">
+                    <span className="rounded px-1.5 py-0.5 text-[10px] font-black text-white ring-1 ring-inset ring-white/20" style={{ background: teamColor(r.league, r.team) }}>{r.team}</span>
+                    <span className="font-extrabold text-lp-text">{r.player}</span>
+                    {r.free && <span className="rounded bg-lp-accent/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-lp-accent">Free</span>}
+                  </Link>
+                  <div className="mt-0.5 pl-1 text-[11px] text-lp-muted">{LEAGUE_LABEL[r.league]} · {r.matchup} · {r.provider.replace(' (via RotoWire)', '')}</div>
+                </td>
+                <td className="px-3 py-3 text-lp-text">{r.market_label}</td>
+                <td className="px-3 py-3 text-right font-extrabold tabular-nums text-lp-text">{num(r.line)}</td>
+                <Cell row={r} n={5} /><Cell row={r} n={10} /><Cell row={r} n={20} />
+              </tr>
+            ))}
+            {!rows.length && (
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-lp-muted">
+                {state === 'error' ? 'Search is unavailable right now.' : 'No pregame lines match that search.'}
+              </td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > rows.length && <p className="mt-2 text-xs text-lp-muted">Showing {rows.length} of {total} lines. Search to find any player.</p>}
+
+      <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-lp-sunk p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="text-lg font-black text-lp-text">Unlock complete player research</div>
+          <p className="mt-1 text-sm text-lp-muted">Historical performance, sportsbook comparisons, advanced filters and matchup analysis.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="text-2xl font-black text-lp-text">{PRO_MONTHLY}<span className="text-sm font-semibold text-lp-muted">/month</span></span>
+          <Link href="/pro" className="rounded-xl bg-lp-accent px-4 py-3 text-sm font-extrabold text-lp-on-accent hover:opacity-90">Explore Legendary Pro →</Link>
+        </div>
+      </div>
+    </section>
+  )
+}

@@ -2,12 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter, self-hosted (SIL Open Font License), one variable file for weights 400-900. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 html,
 body {
   padding: 0;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen,
+  font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen,
     Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif;
+  font-feature-settings: 'tnum' 0, 'cv11' 1;
   background-color: #0f0f11;
   color: #e5e5e5;
 }
@@ -19,6 +31,38 @@ a {
 
 * {
   box-sizing: border-box;
+}
+
+/* Two themes (AGENTS.md, Frontend). Pages marked .lp-theme follow html[data-theme], set
+   before paint by the bootstrap in pages/_document.tsx: the device's saved choice, else the
+   system setting. Every other page keeps the dark two-tone it was built for. Values are
+   space-separated RGB so Tailwind's lp-* colors can take an opacity. */
+:root {
+  --c-bg: 15 15 17;        /* page, ink-900 */
+  --c-card: 24 24 27;      /* cards, zinc-900 */
+  --c-sunk: 39 39 42;      /* chips, skeletons, table stripes, zinc-800 */
+  --c-line: 39 39 42;      /* hairlines */
+  --c-text: 244 244 245;
+  --c-muted: 161 161 170;
+  --c-accent: 77 124 255;  /* Go Pro, links, primary buttons */
+  --c-on-accent: 255 255 255;
+  --c-pos: 34 197 94;      /* cleared the line */
+  --c-neg: 248 113 113;    /* stayed under */
+}
+html[data-theme='light'] .lp-theme {
+  --c-bg: 255 255 255;
+  --c-card: 255 255 255;
+  --c-sunk: 244 244 245;
+  --c-line: 228 228 231;
+  --c-text: 17 17 19;
+  --c-muted: 82 82 91;
+  --c-accent: 20 80 245;
+  --c-on-accent: 255 255 255;
+  --c-pos: 22 163 74;
+  --c-neg: 220 38 38;
+}
+html[data-theme='light'] body:has(.lp-theme) {
+  background-color: #ffffff;
 }
 
 :root {
