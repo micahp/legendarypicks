@@ -1,17 +1,20 @@
 const { HOME, TRUSTED_ORIGINS, classifyUrl } = require('./navigation.cjs');
 
-// Home and Scores open screens. Play, Explore and Profile open a sheet of destinations.
+// Home, Scores and Props open screens. Compete and Profile open a sheet of destinations.
+// Tabs from the homepage direction of 2026-12-25: Home, Scores, Props, Compete, Profile.
+// News is part of Home (its News & analysis section); the full News page, Esports and PWHL
+// stay reachable from the Profile sheet.
 const TABS = [
   { id: 'home', label: 'Home', icon: 'home', path: '/' },
   { id: 'scores', label: 'Scores', icon: 'scores', path: '/scores' },
-  { id: 'play', label: 'Play', icon: 'play', sheet: 'play' },
-  { id: 'explore', label: 'Explore', icon: 'explore', sheet: 'explore' },
+  { id: 'props', label: 'Props', icon: 'props', path: '/props' },
+  { id: 'compete', label: 'Compete', icon: 'play', sheet: 'compete' },
   { id: 'profile', label: 'Profile', icon: 'profile', sheet: 'profile' },
 ];
 
 const SHEETS = {
-  play: {
-    title: 'Play',
+  compete: {
+    title: 'Compete',
     items: [
       { label: 'UFC picks', description: 'Pick winners on the next card', path: '/leagues/ufc?tab=predict' },
       { label: 'UFC lineup', description: 'Turn your picks into a DraftKings-style lineup', path: '/leagues/ufc?tab=lineup' },
@@ -19,18 +22,13 @@ const SHEETS = {
       { label: 'Predict', description: 'Matchup predictions and models', path: '/predict' },
     ],
   },
-  explore: {
-    title: 'Explore',
+  profile: {
+    title: 'Profile',
     items: [
       { label: 'News', description: 'Conversations across leagues', path: '/news' },
-      { label: 'Props', description: 'Player prop lines and history', path: '/props' },
       { label: 'Esports', description: 'Matches, players and competitions', path: '/esports' },
       { label: 'PWHL', description: 'Standings and team rosters', path: '/leagues/pwhl' },
     ],
-  },
-  profile: {
-    title: 'Profile',
-    items: [],
     note: 'Your record, the people you follow and the communities you represent will live here. Not built yet.',
   },
 };
@@ -45,10 +43,11 @@ function pathOf(url) {
 function tabForUrl(url) {
   const path = pathOf(url);
   if (!path) return null;
-  if (path === '/') return 'home';
+  if (path === '/' || path === '/news') return 'home';
   if (/^\/(scores|game)(\/|$)/.test(path)) return 'scores';
-  if (/^\/(predict|brackets|leagues\/ufc)(\/|$)/.test(path)) return 'play';
-  return 'explore';
+  if (/^\/(props|player)(\/|$)/.test(path)) return 'props';
+  if (/^\/(predict|brackets|compete|leagues\/ufc)(\/|$)/.test(path)) return 'compete';
+  return 'profile';
 }
 
 function isRoot(url) {
