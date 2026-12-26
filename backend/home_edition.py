@@ -163,6 +163,7 @@ LOADERS: Dict[str, Callable] = {
     "games": load_games, "lead": load_lead, "stories": load_stories, "around": load_around,
     "board_props": load_board_props, "provider_health": load_provider_health,
     "trending": load_trending, "image": load_image, "espn_game_id": load_espn_game_id,
+    "history": story_lead.load_history,
 }
 
 
@@ -416,6 +417,12 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
 
     free_cards = [_research_card(l, l["frozen"]) for l in leads[:FREE_CARDS]]
     free = {(c["league"], c["player_id"], c["market"]): c for c in free_cards}
+    try:
+        # The history API serves these cards to guests when the Pro gate is on (entitlements.py).
+        import entitlements
+        entitlements.record_free_cards(con, free_cards, now)
+    except Exception as exc:
+        absent["free_cards_record"] = f"free cards not recorded: {type(exc).__name__}"
 
     try:
         stories = (L["stories"](con, now) or [])[:STORIES]
@@ -473,7 +480,7 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
 
 def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 25,
              now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
-             edition: Optional[dict] = None) -> dict:
+             edition: Optional[dict] = None, pro: bool = False) -> dict:
     """Search today's board. The free cards come from the edition, so a search never unlocks
     a row the homepage keeps locked."""
     L = {**LOADERS, **(loaders or {})}
@@ -481,4 +488,25 @@ def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 2
     edition = edition or build(con, now=now, loaders=L)
     free = {(c["league"], c["player_id"], c["market"]): c for c in edition.get("free_research") or []}
     rows = research_rows(con, now, edition.get("scoreboard") or [], L, free)
-    return {**search_rows(rows, q=q, league=league, offset=offset, limit=limit), "q": q, "league": league or "all"}
+    out = search_rows(rows, q=q, league=league, offset=offset, limit=limit)
+    if pro:
+        out["rows"] = [with_windows(r, L) for r in out["rows"]]
+    return {**out, "q": q, "league": league or "all"}
+
+
+def with_windows(row: dict, L: Dict[str, Callable]) -> dict:
+    """A Legendary Pro reader's row: the same last 5, 10 and 20 windows a free card carries,
+    computed the way story_lead computes them (each past result against today's threshold, only
+    games before this one). A row without enough games keeps whichever windows it has."""
+    if row.get("windows"):
+        return row
+    start = _parse(row.get("start_time"))
+    try:
+        history = L["history"](row["league"], row["player_id"], row["market"], float(row["line"]))
+    except Exception:
+        return {**row, "windows": []}
+    games = story_lead._history_games(history or {}, story_lead._game_day(start)) if start else []
+    values = [float(g["value"]) for g in games]
+    win = story_lead._windows(values, float(row["line"]))
+    return {**row, "windows": [{"games": n, "cleared": win[n]["cleared"], "pushes": win[n]["pushes"],
+                                "pct": round(100 * win[n]["cleared"] / n)} for n in sorted(win)]}

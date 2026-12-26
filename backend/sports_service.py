@@ -135,6 +135,8 @@ from routers import brackets as brackets_router  # noqa: E402
 app.include_router(brackets_router.router)
 from routers import compete as compete_router  # noqa: E402
 app.include_router(compete_router.router)
+from routers import billing as billing_router  # noqa: E402
+app.include_router(billing_router.router)
 # League news engine router registered above (news) — see routers/news.py.
 
 

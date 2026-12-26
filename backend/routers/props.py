@@ -1,5 +1,5 @@
 """routers/props.py — props endpoints. Handlers only; shared code lives in _core."""
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from typing import Optional
 from _core import *
@@ -325,7 +325,8 @@ def player_teammates_out(player_id: int, season: Optional[int] = Query(None)):
 @router.get("/api/props/player/{player_id}/history")
 def player_prop_history(player_id: int, market: Optional[str] = Query(None),
                         without: Optional[str] = Query(None),
-                        with_: Optional[str] = Query(None, alias="with")):
+                        with_: Optional[str] = Query(None, alias="with"),
+                        authorization: Optional[str] = Header(default=None)):
     """One row per game and market: the pregame main line and how the player did.
 
     Rows come from `prop_quotes.player_quotes` (fixed provider order, last capture before
@@ -363,6 +364,13 @@ def player_prop_history(player_id: int, market: Optional[str] = Query(None),
                 if settled else None)
     out = {"player_id": player_id, "history": history, "hit_rate": hit_rate,
            "total_settled": len(settled), "counts": "games"}
+    import entitlements
+    with closing(_db()) as gate_con:
+        allowed = entitlements.may_read_history(gate_con, authorization, player_id, market or "") if market \
+            else (not entitlements.gate_on() or entitlements.account_is_pro(authorization))
+    if not allowed:
+        return {"player_id": player_id, "locked": True, "reason": "pro", "history": [], "hit_rate": None,
+                "total_settled": len(settled), "counts": "games"}
     if filtering:
         rates, rates_n = _hit_windows([h["hit"] for h in settled])
         out.update(_filter_fields(True, without_ids, with_ids, len(kept_games),
@@ -490,7 +498,6 @@ def _history_value(raw, league, market):
         return None
 
 
-@router.get("/api/props/history")
 def prop_history(player_id: int = Query(...),
                  market: str = Query(...),
                  line: float = Query(...),
@@ -847,6 +854,47 @@ def prop_history(player_id: int = Query(...),
     }
 
 
+def locked_history(full: dict) -> dict:
+    """What a guest gets for a line that is not one of today's free cards while the Pro gate is
+    on: who and what the research covers, how many games and how recent, and no game values or
+    hit rates. `locked` is distinct from `error`, so a page can tell a subscription restriction
+    apart from missing coverage (docs/STRATEGY-monetization.md)."""
+    games = [g for g in (full.get("games") or []) if g.get("value") is not None]
+    dates = sorted(str(g.get("date"))[:10] for g in games if g.get("date"))
+    keep = ("player_id", "player", "team", "league", "market", "line", "side", "season")
+    return {**{k: full[k] for k in keep if k in full},
+            "locked": True, "reason": "pro",
+            "games_available": len(games),
+            "first_game": dates[0] if dates else None,
+            "latest_game": dates[-1] if dates else None,
+            "projection": None,
+            "hit_rate": {"l5": None, "l10": None, "l20": None, "season": None},
+            "games": []}
+
+
+@router.get("/api/props/history")
+def prop_history_route(player_id: int = Query(...),
+                       market: str = Query(...),
+                       line: float = Query(...),
+                       side: str = Query("over"),
+                       league: str = Query(...),
+                       season: Optional[int] = None,
+                       without: Optional[str] = Query(None),
+                       with_: Optional[str] = Query(None, alias="with"),
+                       authorization: Optional[str] = Header(default=None)):
+    """The prop chart's history over HTTP. Internal callers (story leads, the homepage, the
+    coverage audit) call prop_history() directly and are never gated; this route checks
+    entitlements.may_read_history first (Pro accounts, today's free cards, or the gate off)."""
+    import entitlements
+    full = prop_history(player_id=player_id, market=market, line=line, side=side, league=league,
+                        season=season, without=without, with_=with_)
+    if full.get("error"):
+        return full
+    with closing(_db()) as con:
+        allowed = entitlements.may_read_history(con, authorization, player_id, market, league)
+    return full if allowed else locked_history(full)
+
+
 @router.get("/api/props/stats")
 def prop_stats(market: Optional[str] = Query(None),
                league: Optional[str] = Query(None),
@@ -1103,7 +1151,8 @@ def props_slate(league: Optional[str] = Query(None),
 
 
 @router.get("/api/props/player/{player_id}/performance")
-def player_performance(player_id: int, market: Optional[str] = Query(None)):
+def player_performance(player_id: int, market: Optional[str] = Query(None),
+                       authorization: Optional[str] = Header(default=None)):
     """Hit rates for a player per market and side, counted in GAMES.
 
     L5 / L10 / L20 are the last 5, 10 and 20 games. Each game counts once, against the
@@ -1193,6 +1242,16 @@ def player_performance(player_id: int, market: Optional[str] = Query(None)):
         })
 
     result.sort(key=lambda x: x["total_settled"], reverse=True)
+    import entitlements
+    if entitlements.gate_on() and not entitlements.account_is_pro(authorization):
+        # Hit rates are historical prop performance: Pro, except today's free cards. The market
+        # and how many settled props stand behind it stay visible.
+        with closing(_db()) as gate_con:
+            for r in result:
+                if not entitlements.is_free(gate_con, player_id, r["market"]):
+                    r.update({"locked": True, "hit_rate_l5": None, "hit_rate_l10": None,
+                              "hit_rate_l20": None, "hit_rate_season": None,
+                              "hit_rate_weighted": None, "trend": None})
     return {"player_id": player_id, "performance": result, "counts": "games"}
 
 

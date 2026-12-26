@@ -44,7 +44,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import JSONResponse
 
 from _core import _db
@@ -421,14 +421,19 @@ def home_edition_payload():
 
 
 @router.get("/api/home/research")
-def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 25):
+def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 25,
+                  authorization: Optional[str] = Header(default=None)):
+    """Search today's board. A Legendary Pro account (entitlements.account_is_pro) gets every
+    row's windows; everyone else gets them on the free cards only."""
+    import entitlements
     import home_edition
+    pro = entitlements.account_is_pro(authorization)
     limit = max(1, min(int(limit), 50))
     offset = max(0, int(offset))
     with closing(_db()) as con:
         con.row_factory = sqlite3.Row
         return home_edition.research(con, q=q[:80], league=league[:10], offset=offset, limit=limit,
-                                     edition=_edition(con))
+                                     edition=_edition(con), pro=pro)
 
 
 @router.post("/api/home/research-open")
