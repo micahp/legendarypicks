@@ -210,7 +210,7 @@ class DatabaseScopedJobs(unittest.TestCase):
                 self.assertIn("nba_schedule", listing)
                 self.assertIn("nba_player_logs", listing)
                 self.assertNotIn("nba_sportsdataverse_logs", listing)
-                self.assertIn("skipped_scope=1 (database=prod)", listing)
+                self.assertIn("skipped_scope=3 (database=prod)", listing)
 
                 for job_id in sorted(nba_ids):
                     output = io.StringIO()
