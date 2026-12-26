@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { Bar, Window } from './types'
 import { LEAGUE_LABEL, num, stampCT } from './format'
-import { teamColor } from '../../lib/teamColors'
+import TeamChip from './TeamChip'
 
 // Last-five bars against the one threshold every result is read by, newest on the left as
 // in the mockup. Green cleared the line, the muted bar stayed under it.
@@ -65,7 +65,7 @@ export default function ResearchChartCard(p: ChartCardProps) {
         <span className="text-[11px] font-semibold text-lp-muted">{LEAGUE_LABEL[p.league] || p.league}</span>
       </div>
       <div className="mt-2 flex items-center gap-2">
-        <span className="rounded px-1.5 py-0.5 text-[11px] font-black text-white ring-1 ring-inset ring-white/20" style={{ background: teamColor(p.league, p.team) }}>{p.team}</span>
+        <TeamChip league={p.league} team={p.team} size={22} />
         <h3 className="truncate text-2xl font-black tracking-tight text-lp-text">{p.player}</h3>
       </div>
       <div className="mt-1 flex items-end justify-between gap-3">

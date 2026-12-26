@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Edition, ResearchRow } from './types'
 import { LEAGUE_LABEL, num } from './format'
 import { Lock } from './Sections'
-import { teamColor } from '../../lib/teamColors'
+import TeamChip from './TeamChip'
 
 const PRO_MONTHLY = '$9.99'
 
@@ -69,7 +69,7 @@ export default function ResearchSection({ research }: { research: Edition['resea
               <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
                 <td className="px-2 py-3 sm:px-3">
                   <Link href={r.history} className="flex flex-wrap items-center gap-x-2 gap-y-1 hover:underline">
-                    <span className="hidden rounded px-1.5 py-0.5 text-[10px] font-black text-white ring-1 ring-inset ring-white/20 sm:inline" style={{ background: teamColor(r.league, r.team) }}>{r.team}</span>
+                    <TeamChip league={r.league} team={r.team} className="max-sm:hidden" />
                     <span className="font-extrabold text-lp-text">{r.player}</span>
                     {r.free && <span className="rounded bg-lp-accent/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-lp-accent">Free</span>}
                   </Link>

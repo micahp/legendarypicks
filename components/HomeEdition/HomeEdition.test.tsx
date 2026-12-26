@@ -1,6 +1,7 @@
 import React from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import edition from './fixture.json'
+import logoIndex from '../../mobile/assets/team-logos/index.json'
 
 // Fixture: the real edition the branch built on 2026-12-25 from production data, trimmed.
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }))
@@ -9,6 +10,7 @@ import Home from '../../pages/index'
 
 function respond(url: string) {
   if (url === '/api/home/edition') return Promise.resolve({ ok: true, json: () => Promise.resolve(edition) })
+  if (url === '/team-logos/index.json') return Promise.resolve({ ok: true, json: () => Promise.resolve(logoIndex) })
   if (url.startsWith('/api/sports/picks/me')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ picks: [] }) })
   return Promise.resolve({ ok: false, json: () => Promise.resolve({}) })
 }
@@ -38,6 +40,21 @@ describe('homepage edition', () => {
     await act(async () => { render(<Home />) })
     await screen.findAllByRole('table')
     expect(screen.queryByText('Trending research')).toBeNull()
+  })
+
+  it('shows team logos on the lead, the scoreboard and the chips, never the abbreviation as a picture', async () => {
+    const { container } = await act(async () => render(<Home />))
+    await waitFor(() => expect(container.querySelector('article img.lp-team-logo')).toBeTruthy())
+    const lead = container.querySelector('article')!
+    const leadTeam = edition.lead!.featured.team
+    expect(lead.querySelector('img.lp-team-logo')!.getAttribute('src')).toMatch(/^\/team-logos\/nfl\/\d+\.webp$/)
+    expect(within(lead as HTMLElement).queryByText(leadTeam)).toBeNull()
+    for (const g of edition.scoreboard.slice(0, 3)) {
+      for (const t of [g.away, g.home]) {
+        const cell = screen.getAllByText(t.abbrev)[0].parentElement!
+        expect(cell.querySelector('img.lp-team-logo')).toBeTruthy()
+      }
+    }
   })
 
   it('says the edition could not load instead of drawing numbers', async () => {

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import type { AroundItem, Lead, ResearchCard, SlateGame, StoryCard, TrendingItem } from './types'
 import { LEAGUE_LABEL, ago, clockCT, num } from './format'
 import { LineBars } from './ResearchChart'
-import { teamColor } from '../../lib/teamColors'
+import TeamChip from './TeamChip'
+import MatchupBand, { storyTeams } from './MatchupBand'
 import EditorialPhoto from './EditorialPhoto'
 import { getDeviceId } from '../../lib/deviceId'
 
@@ -16,9 +17,9 @@ export function SectionTitle({ children, href, more = 'View all' }: { children: 
   )
 }
 
-const Chip = ({ league, team }: { league: string; team: string }) => (
-  <span className="inline-block rounded px-1.5 py-0.5 text-[10px] font-black text-white ring-1 ring-inset ring-white/20" style={{ background: teamColor(league, team) }}>{team}</span>
-)
+const Chip = TeamChip
+
+const gameOf = (games: SlateGame[], league: string, id: string) => games.find((g) => g.league === league && g.game_id === id)
 
 function Lock() {
   return (
@@ -30,7 +31,7 @@ function Lock() {
 export { Lock }
 
 // Today's stories: the News game stories, titled by their lead where one exists.
-export function TodayStories({ stories, title = "Today's stories" }: { stories: StoryCard[]; title?: string }) {
+export function TodayStories({ stories, games = [], title = "Today's stories" }: { stories: StoryCard[]; games?: SlateGame[]; title?: string }) {
   if (!stories.length) return null
   const [first, ...rest] = stories
   return (
@@ -42,7 +43,9 @@ export function TodayStories({ stories, title = "Today's stories" }: { stories: 
           return (
             <Link key={s.id} href={s.link || `/game/${s.league}/${s.game_id}`}
               className={`group overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4 hover:border-lp-accent/50 ${i === 0 ? 'sm:col-span-2' : ''}`}>
-              {s.image && <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={s.image} /></div>}
+              {s.image
+                ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={s.image} /></div>
+                : <MatchupBand league={s.league} game={gameOf(games, s.league, s.game_id)} names={storyTeams(s)} className="-mx-4 -mt-4 mb-3" />}
               <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
                 <span>{LEAGUE_LABEL[s.league] || s.league}</span><span>·</span>
                 <span>{s.kind === 'recap' ? 'Recap' : 'Preview'}</span>
@@ -64,7 +67,7 @@ export function TodayStories({ stories, title = "Today's stories" }: { stories: 
 }
 
 // Statistical discoveries: the other games' leads, each with its last-five chart.
-export function Discoveries({ leads }: { leads: Lead[] }) {
+export function Discoveries({ leads, games = [] }: { leads: Lead[]; games?: SlateGame[] }) {
   if (!leads.length) return null
   return (
     <section>
@@ -76,7 +79,9 @@ export function Discoveries({ leads }: { leads: Lead[] }) {
           const wl = f.windows[f.windows.length - 1]
           return (
             <article key={`${l.league}:${l.game_id}`} className="flex flex-col overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4">
-              {l.images?.story && <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={l.images.story} /></div>}
+              {l.images?.story
+                ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={l.images.story} /></div>
+                : <MatchupBand league={l.league} game={gameOf(games, l.league, l.game_id)} className="-mx-4 -mt-4 mb-3" />}
               <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
                 <span>{LEAGUE_LABEL[l.league]}</span><span>·</span>
                 <span>{l.frozen ? 'Before the game' : `${clockCT(l.start_time)} CT`}</span>

@@ -82,7 +82,11 @@ cards and engine explanations (`components/Home/`).
 
 ## Images (library first)
 
-Every card image comes from the reviewed catalog through `backend/editorial_images.py`, never from a generator during a request. The lead uses the `hero` slot on desktop and the `mobile` slot on phones. Discoveries and story cards use `story`. Each slot has its own verdict, so the Corum illustration shows on desktop while phones keep the team color until someone reviews the mobile slot. See [the image library README](../research/editorial-images/README.md#homepage-integration-built-december-26).
+Every card image comes from the reviewed catalog through `backend/editorial_images.py`, never from a generator during a request. The lead uses the `hero` slot on desktop and the `mobile` slot on phones. Discoveries and story cards use `story`. Each slot has its own verdict and focal point (`scripts/editorial_images.py review --slot mobile=as-is --focal mobile=76,20`, checked on the `preview` sheet). The Corum illustration is reviewed for both hero and mobile, and still shows only with the test-only switch. See [the image library README](../research/editorial-images/README.md#homepage-integration-built-december-26).
+
+## Team logos
+
+Wherever the homepage names a team (scoreboard, chips, Today's games, research rows) it shows the team's logo from the mobile app's bundle (`mobile/assets/team-logos`, 1,229 files). `scripts/sync-team-logos.mjs` copies them to `public/team-logos` before `next dev` and `next build`, and `lib/teamLogos.ts` resolves a team the same way `mobile/teamLogos.cjs` does (a test checks every name). Where a card has no approved image, the lead shows the team logo on the team color, and story and discovery cards show both teams' logos. A team without a logo keeps its colored abbreviation chip; a card never shows a bare color block.
 
 ## Not built
 

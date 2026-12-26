@@ -3,7 +3,9 @@
   "version": "10.5.2",
   "private": true,
   "scripts": {
+    "predev": "node scripts/sync-team-logos.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/sync-team-logos.mjs",
     "build": "next build",
     "start": "next start",
     "dev:backend": "cd backend && venv/bin/python -m uvicorn sports_service:app --reload",

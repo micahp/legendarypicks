@@ -3,12 +3,14 @@ import { useRef } from 'react'
 import type { SlateGame } from './types'
 import { LEAGUE_LABEL, clockCT, num } from './format'
 import { teamColor } from '../../lib/teamColors'
+import TeamLogo from '../TeamLogo'
 
 // The horizontal scoreboard under the header (ESPN/Real style). One cell per game today.
 function TeamLine({ league, abbrev, score, show, won }: { league: string; abbrev: string; score: number | null; show: boolean; won: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="h-4 w-4 shrink-0 rounded-[4px] ring-1 ring-inset ring-white/20" style={{ background: teamColor(league, abbrev) }} aria-hidden />
+      <TeamLogo league={league} team={abbrev} size={18}
+        fallback={<span className="h-[18px] w-[18px] shrink-0 rounded-[4px] ring-1 ring-inset ring-white/20" style={{ background: teamColor(league, abbrev) }} aria-hidden />} />
       <span className={`text-sm font-bold tracking-tight ${won ? 'text-lp-text' : show ? 'text-lp-muted' : 'text-lp-text'}`}>{abbrev}</span>
       {show && score !== null && <span className={`ml-auto pl-3 text-sm tabular-nums ${won ? 'font-extrabold text-lp-text' : 'text-lp-muted'}`}>{num(score)}</span>}
     </div>

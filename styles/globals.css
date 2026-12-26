@@ -119,3 +119,8 @@ html[data-theme='light'] body:has(.lp-theme) {
 .lp-scroll::-webkit-scrollbar-track { background: transparent; }
 .lp-scroll::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 9999px; }
 .lp-scroll::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+/* Team logos the app marks as low contrast get a pad (mobile/teamLogos.cjs logoBackground). */
+html:not([data-theme='light']) .lp-team-logo[data-contrast='dark'] { background: #F5F6F8; padding: 2px; border-radius: 4px; }
+html[data-theme='light'] .lp-team-logo[data-contrast='light']:not([data-surface='dark']) { background: #27272A; padding: 2px; border-radius: 4px; }
+.lp-team-logo[data-surface='dark'][data-contrast='dark'] { background: #F5F6F8; padding: 8px; border-radius: 16px; }

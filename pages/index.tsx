@@ -97,8 +97,8 @@ function EditionView({ e }: { e: Edition }) {
         )}
         <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
           <div className="min-w-0 space-y-10">
-            <TodayStories stories={e.stories} />
-            <Discoveries leads={e.discoveries} />
+            <TodayStories stories={e.stories} games={e.scoreboard} />
+            <Discoveries leads={e.discoveries} games={e.scoreboard} />
             <AroundTheLeagues items={e.around} />
           </div>
           <aside className="min-w-0 space-y-8">
@@ -117,12 +117,12 @@ function EditionView({ e }: { e: Edition }) {
         {card && <ResearchChartCard {...card} />}
         <FreeResearchToday cards={e.free_research} />
         <ResearchSection research={e.research} />
-        <TodayStories stories={previews} />
-        <Discoveries leads={e.discoveries} />
+        <TodayStories stories={previews} games={e.scoreboard} />
+        <Discoveries leads={e.discoveries} games={e.scoreboard} />
         <TrendingResearch items={e.trending} />
         <TodaysGames games={live} />
         <AroundTheLeagues items={e.around} />
-        <TodayStories stories={recaps} title="Final scores" />
+        <TodayStories stories={recaps} games={e.scoreboard} title="Final scores" />
         <YourPicks />
       </div>
     </>
