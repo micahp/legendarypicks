@@ -247,7 +247,9 @@ def _image(con, L, league: str, player_id, team: Optional[str], opponent: Option
         out = L["image"](con, {"league": league, "player": str(player_id), "team": team,
                                "opponent": opponent, "slot": slot}, now)
     except Exception as exc:
-        absent["images"] = f"image library unavailable: {type(exc).__name__}"
+        # Named in absent so the payload shows why the page fell back to logos, e.g.
+        # "image library unavailable: catalog missing at /data/editorial-images/catalog.json".
+        absent["images"] = f"image library unavailable: {exc or type(exc).__name__}"
         return None
     return out.get("image")
 
