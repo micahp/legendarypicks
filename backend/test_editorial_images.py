@@ -107,3 +107,32 @@ def test_the_python_rules_match_the_offline_prototype(media, tmp_path):
     ours = [ei.lookup(REQ, items=[r], now=NOW, media=RESEARCH, allow_test_only=False)["matches"][0]["action"]
             for r in rows]
     assert out == ours
+
+
+def test_the_tools_crop_without_generating_and_clear_only_with_a_reviewer(tmp_path):
+    """scripts/editorial_images.py: crop keeps provenance, review refuses an unnamed clearance,
+    and the cleared crop is then reused by the homepage lookup."""
+    import hashlib, os
+    (tmp_path / "orig").mkdir(); (tmp_path / "media").mkdir()
+    shutil.copy(RESEARCH / "corum-hero.png", tmp_path / "orig" / "o.png")
+    digest = hashlib.sha256((tmp_path / "orig" / "o.png").read_bytes()).hexdigest()
+    (tmp_path / "cat.json").write_text(json.dumps([{
+        "id": "o", "league": "nfl", "player": "4775", "team": "LAR", "opponent": "SEA", "kind": "photo",
+        "file": "o.png", "stored": "originals", "sha256": digest, "source": "test", "credit": "test",
+        "rights": "pending", "slots": {"hero": "review"}}]))
+    env = {**os.environ, "LP_EDITORIAL_CATALOG": str(tmp_path / "cat.json"),
+           "LP_EDITORIAL_MEDIA": str(tmp_path / "media"), "LP_EDITORIAL_ORIGINALS": str(tmp_path / "orig"),
+           "LP_EDITORIAL_PREVIEWS": str(tmp_path / "prev")}
+    tool = [sys.executable, str(ROOT / "scripts" / "editorial_images.py")]
+    run = lambda *a, ok=True: subprocess.run(tool + list(a), env=env, capture_output=True, text=True, check=ok)
+    run("crop", "--parent", "o", "--id", "c", "--box", "200,0,1400,788", "--focal", "60,30", "--slot", "hero",
+        "--opponent", "*")
+    row = [r for r in json.loads((tmp_path / "cat.json").read_text()) if r["id"] == "c"][0]
+    assert row["parent"] == "o" and row["crop"]["of"] == [1672, 941] and row["rights"] == "pending"
+    assert "No other edits" in row["changes"]
+    assert run("review", "--id", "c", "--slot", "hero=as-is", "--rights", "cleared", ok=False).returncode != 0
+    run("review", "--id", "c", "--slot", "hero=as-is", "--rights", "cleared", "--reviewer", "unit test")
+    items = json.loads((tmp_path / "cat.json").read_text())
+    out = ei.lookup(REQ, items=items, now=NOW, media=tmp_path / "media", allow_test_only=False)
+    assert (out["action"], out["selected"]) == ("reuse", "c")
+    assert [m["action"] for m in out["matches"] if m["id"] == "o"] == ["review"]  # the original is not served

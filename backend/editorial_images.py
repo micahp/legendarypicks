@@ -167,14 +167,15 @@ def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
 
 def main(argv: List[str]) -> int:
     """python backend/editorial_images.py LEAGUE PLAYER TEAM OPPONENT SLOT [--log DB]"""
-    args = [a for a in argv if not a.startswith("--")]
+    db = argv[argv.index("--log") + 1] if "--log" in argv else None
+    args = [a for a in argv if not a.startswith("--") and a != db]
     if len(args) != 5:
         print(main.__doc__)
         return 2
     request = dict(zip(KEYS, args))
     con = None
-    if "--log" in argv:
-        con = sqlite3.connect(argv[argv.index("--log") + 1])
+    if db:
+        con = sqlite3.connect(db)
     out = resolve(con, request)
     if con is not None:
         row = con.execute("SELECT COUNT(*), COALESCE(SUM(generated), 0) FROM editorial_image_lookups "
