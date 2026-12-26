@@ -162,6 +162,13 @@ def logout(authorization: str | None = Header(default=None)):
 def delete_account(authorization: str | None = Header(default=None)):
     with transaction() as c:
         u = user(c, authorization)
+        # A renewing Legendary Pro subscription would keep charging an account that no longer
+        # exists, so it has to be cancelled first (backend/billing_store.py).
+        has_subs = c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='subscriptions'").fetchone()
+        sub = c.execute("SELECT status, period_end, cancel_at_period_end FROM subscriptions WHERE user_id=?",
+                        (u["id"],)).fetchone() if has_subs else None
+        if sub and sub["status"] in ("active", "trialing", "past_due") and not sub["cancel_at_period_end"]:
+            raise HTTPException(409, "Cancel Legendary Pro on the Pro page before deleting your account.")
         c.execute("DELETE FROM users WHERE id=?", (u["id"],))
     return {"ok": True}
 

@@ -11,6 +11,15 @@ const API_BASE = resolveApiBase(process.env.EXPO_PUBLIC_LP_API_BASE);
 const cache = new Map();
 const MAX_CACHE_ENTRIES = 64;
 
+// The signed-in account's session, set by AuthProvider. Sent with GET requests so an account
+// with Legendary Pro (bought on the web) gets full prop history in the app. Cached responses are
+// kept per session, so signing in or out never serves the other state's history.
+let authToken = null;
+function setAuthToken(token) {
+  if (token !== authToken) cache.clear();
+  authToken = token || null;
+}
+
 async function readJson(path, fetcher = fetch, parentSignal) {
   if (!API_BASE) throw new Error('Invalid API base. Set EXPO_PUBLIC_LP_API_BASE to an HTTPS /api URL.');
   if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Invalid API path');
@@ -20,7 +29,9 @@ async function readJson(path, fetcher = fetch, parentSignal) {
   else parentSignal?.addEventListener('abort', abort, {once:true});
   const timer = setTimeout(abort, 12000);
   try {
-    const response = await fetcher(API_BASE + path, {method:'GET',headers:{Accept:'application/json'},signal:controller.signal});
+    const headers = {Accept:'application/json'};
+    if (authToken) headers.Authorization = 'Bearer ' + authToken;
+    const response = await fetcher(API_BASE + path, {method:'GET',headers,signal:controller.signal});
     if (!response.ok) {
       const error = new Error('HTTP ' + response.status);
       error.status = response.status;
@@ -82,4 +93,4 @@ async function requestJson(path, { method = 'GET', body, headers = {}, signal } 
   }
 }
 
-module.exports = { API_BASE, resolveApiBase, readJson, getJson, requestJson };
+module.exports = { API_BASE, resolveApiBase, readJson, getJson, requestJson, setAuthToken };

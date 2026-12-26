@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { requestJson } from './apiClient.cjs';
+import { requestJson, setAuthToken } from './apiClient.cjs';
 import { createAuth } from './authSession.cjs';
 import { themedSheet, useTint } from './themed';
 
@@ -10,6 +10,11 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [auth] = useState(() => createAuth({ storage: SecureStore, request: requestJson }));
   useEffect(() => { auth.init(); }, [auth]);
+  // Prop history requests carry the session, so Pro bought on the web unlocks here too.
+  useEffect(() => {
+    setAuthToken(auth.getState().token);
+    return auth.subscribe(state => setAuthToken(state.token));
+  }, [auth]);
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }
 

@@ -294,6 +294,10 @@ function BoardCard({ entry, selectedKey, onSelect, league, date }) {
         <View style={styles.chartSection}>
           {hasChart ? (
             <NativePropChart data={h.raw} />
+          ) : h?.raw?.locked ? (
+            // The Pro gate (backend/entitlements.py). No purchase button or link in the app:
+            // Pro is bought on the web, and a signed-in Pro account unlocks this chart.
+            <Text style={styles.meta}>Full history is part of Legendary Pro. If you have Pro, sign in on Profile with the same email.</Text>
           ) : formApplies(card.league || league, hasChart) ? (
             <RecentForm league={card.league || league} playerId={card.playerId} name={card.player} hasHistory={hasChart} />
           ) : (

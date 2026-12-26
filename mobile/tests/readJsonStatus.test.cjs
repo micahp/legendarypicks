@@ -21,3 +21,15 @@ test('readJson returns the body on success', async () => {
   const fetcher = async () => response(200, { ok: true });
   assert.deepEqual(await readJson('/news', fetcher), { ok: true });
 });
+
+test('readJson sends the signed-in session, so Pro bought on the web unlocks history in the app', async () => {
+  const { setAuthToken } = require('../apiClient.cjs');
+  const seen = [];
+  const fetcher = async (url, init) => { seen.push(init.headers.Authorization); return response(200, {}); };
+  await readJson('/props/history?player_id=1', fetcher);
+  setAuthToken('abc123');
+  await readJson('/props/history?player_id=1', fetcher);
+  setAuthToken(null);
+  await readJson('/props/history?player_id=1', fetcher);
+  assert.deepEqual(seen, [undefined, 'Bearer abc123', undefined]);
+});
