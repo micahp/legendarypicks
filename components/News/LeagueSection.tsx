@@ -7,26 +7,9 @@
  * cards above it, and the relative-time format. pages/news.tsx now imports from
  * here, so the two surfaces cannot drift.
  */
-export const LEAGUE_LABELS: Record<string, string> = {
-  nfl: 'NFL',
-  mlb: 'MLB',
-  nba: 'NBA',
-  nhl: 'NHL',
-  mls: 'MLS',
-  ncaaf: 'NCAAF',
-  ufc: 'UFC',
-  atp: 'ATP',
-  wta: 'WTA',
-  tennis: 'Tennis',
-  esports: 'Esports',
-  wc: 'FIFA World Cup',
-}
-
-
-export function leagueLabel(lg: string): string {
-  return LEAGUE_LABELS[lg] || lg.toUpperCase()
-}
-
+import { leagueLabel, relativeTime } from './newsLabels'
+import { EditorialSection, useEditorialFeed } from './EditorialFeed'
+export { LEAGUE_LABELS, leagueLabel, relativeTime } from './newsLabels'
 
 export type NewsItem = {
   id: number
@@ -90,26 +73,6 @@ export function combineTennisNews(atp: LeagueNews | null, wta: LeagueNews | null
     granular: uniqueBy(feeds.flatMap(feed => feed.granular), item => item.id),
     other: feeds.reduce((total, feed) => total + feed.other, 0),
   }
-}
-
-
-export function relativeTime(iso: string): string {
-  if (!iso) return ''
-  const t = new Date(iso).getTime()
-  if (Number.isNaN(t)) return ''
-  const diff = Date.now() - t
-  const min = Math.floor(diff / 60000)
-  if (min < 1) return 'now'
-  if (min < 60) return `${min}m`
-  const hr = Math.floor(min / 60)
-  if (hr < 24) return `${hr}h`
-  const day = Math.floor(hr / 24)
-  if (day < 7) return `${day}d`
-  const wk = Math.floor(day / 7)
-  if (wk < 5) return `${wk}w`
-  const mo = Math.floor(day / 30)
-  if (mo < 12) return `${mo}mo`
-  return `${Math.floor(day / 365)}y`
 }
 
 
@@ -180,26 +143,15 @@ export function LeagueSection({ league, data, showLeague = false }: {
   data: LeagueNews
   showLeague?: boolean
 }) {
-  // One flat news list: narrative headlines + trades/staff/injuries mixed,
-  // newest first, no layer tags (Micah, 2026-08-08).
-  const news = [...data.narratives, ...data.granular].sort(
-    (a, b) => new Date(b.published).getTime() - new Date(a.published).getTime()
-  )
+  const editorial = useEditorialFeed(league)
   return (
-    <section className="space-y-3">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-zinc-100">
-        <span>{leagueLabel(league)}</span>
-      </h2>
-      {data.conversations.map((c) => <AiNarrativeCard key={c.conv_id} ai={c} showLeague={showLeague} />)}
-      {news.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">More news</h3>
-          {news.map((n) => <NewsCard key={n.id} item={n} showLeague={showLeague} />)}
-        </div>
-      )}
-      {data.conversations.length === 0 && news.length === 0 && (
-        <p className="text-sm text-zinc-600">No classified news yet for {leagueLabel(league)}.</p>
-      )}
+    <section className="space-y-6">
+      <h2 className="text-lg font-bold text-zinc-100">{leagueLabel(league)}</h2>
+      <EditorialSection feed={editorial} />
+      {data.conversations.length > 0 && <div className="space-y-3">
+        <h3 className="text-lg font-bold text-zinc-100">Analysis</h3>
+        {data.conversations.map(c => <AiNarrativeCard key={c.conv_id} ai={c} showLeague={showLeague} />)}
+      </div>}
     </section>
   )
 }

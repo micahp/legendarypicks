@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 import { PULSE, SKELETON_COLOR } from './skeletonSpec.cjs';
+import { useTint } from './themed';
 
 // One pulse shared by every bar in a preview, so the bars breathe together
 // like the web's animate-pulse blocks. Reduce Motion turns the pulse off.
@@ -39,5 +40,6 @@ export function SkeletonCard({ label, style, children }) {
 }
 
 export function Bar({ width = '100%', height = 12, radius = 4, style }) {
-  return <View style={[{ width, height, borderRadius: radius, backgroundColor: SKELETON_COLOR }, style]} />;
+  const tint = useTint();
+  return <View style={[{ width, height, borderRadius: radius, backgroundColor: tint(SKELETON_COLOR, 'fill') }, style]} />;
 }

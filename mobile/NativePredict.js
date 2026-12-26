@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { requestJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
 import SportIcon from './SportIcon';
+import TeamLogo from './TeamLogo';
 import {
   EMPTY_RECORD, predictSportGroups, dayLabel, timeLabel, groupMatchesByDay, isLocked, recordForTitle,
   adaptUfcSlate, normalizeUfcPicks, normalizeUfcCrowd, pickSideName, pickTeams, crowdFavorite, settledPicks, leagueQuery,
 } from './predictLogic.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Native Predict, mirroring pages/predict.tsx: sport and competition menus, esports title rail,
 // matches grouped by day, pick buttons, crowd split for picks you made, your record, and history.
 const GROUPS = predictSportGroups();
 
 export default function NativePredict({ navigate }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [sportKey, setSportKey] = useState('esports');
   const [competition, setCompetition] = useState(undefined);
   const [title, setTitle] = useState(undefined);
@@ -163,7 +167,7 @@ export default function NativePredict({ navigate }) {
           return (
             <Pressable key={g.key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, expanded: active && menuOpen }}
               onPress={() => chooseSport(g)} style={[styles.sportChip, active && styles.sportChipOn]}>
-              <SportIcon sport={g.key} size={16} color={active ? '#6ee7b7' : '#a1a1aa'} />
+              <SportIcon sport={g.key} size={16} color={tint(active ? '#6ee7b7' : '#a1a1aa')} />
               <Text style={[styles.sportChipText, active && styles.sportChipTextOn]}>{label}</Text>
               {hasMenu && active ? <Text style={styles.caret}>▾</Text> : null}
             </Pressable>
@@ -192,7 +196,7 @@ export default function NativePredict({ navigate }) {
 
       <Text style={styles.sectionLabel}>{selectedLabel} matches</Text>
       {loading ? (
-        <ActivityIndicator color="#22c55e" style={styles.pad24} />
+        <ActivityIndicator color={tint('#22c55e')} style={styles.pad24} />
       ) : !fetchError && slate && slate.matches.length === 0 ? (
         <Text style={styles.muted}>
           {slate.building ? `Still loading the latest ${selectedLabel} slate — check back in a moment.` : `No open ${selectedLabel} games in the stored slate right now.`}
@@ -218,9 +222,11 @@ export default function NativePredict({ navigate }) {
                     </Pressable>
                   </View>
                   <View style={styles.teams}>
-                    <TeamLine name={match.teamA} logo={match.logoA} seed={match.seedA} />
+                    <TeamLine league={isEsports ? (match.title === 'Call of Duty' ? 'cod' : 'esports') : match.league}
+                      name={match.teamA} logo={match.logoA} seed={match.seedA} />
                     <Text style={styles.vs}>vs</Text>
-                    <TeamLine name={match.teamB} logo={match.logoB} seed={match.seedB} align="right" />
+                    <TeamLine league={isEsports ? (match.title === 'Call of Duty' ? 'cod' : 'esports') : match.league}
+                      name={match.teamB} logo={match.logoB} seed={match.seedB} align="right" />
                   </View>
                   <View style={styles.actions}>
                     {existing ? (
@@ -292,16 +298,18 @@ export default function NativePredict({ navigate }) {
   );
 }
 
-function TeamLine({ name, logo, seed, align }) {
+function TeamLine({ league, name, logo, seed, align }) {
+  const styles = useStyles();
   return (
     <View style={[styles.teamLine, align === 'right' && styles.teamLineRight]}>
-      {logo ? <Image source={{ uri: logo }} style={styles.logo} /> : null}
+      <TeamLogo league={league} team={{ name, logo }} />
       <Text style={styles.teamName} numberOfLines={2}>{seed ? `(${seed}) ` : ''}{name}</Text>
     </View>
   );
 }
 
 function PickButton({ label, onPress, disabled }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
       style={[styles.pickButton, disabled && styles.disabled]}>
@@ -311,6 +319,7 @@ function PickButton({ label, onPress, disabled }) {
 }
 
 function Pill({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.pill, on && styles.pillOn]}>
       <Text style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
@@ -318,7 +327,7 @@ function Pill({ label, on, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   pad: { padding: 16, gap: 10 },
   pad24: { marginVertical: 24 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
@@ -361,7 +370,6 @@ const styles = StyleSheet.create({
   teams: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   teamLine: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   teamLineRight: { justifyContent: 'flex-end' },
-  logo: { width: 24, height: 24, borderRadius: 4 },
   teamName: { color: '#f4f4f5', fontSize: 14, fontWeight: '600', flexShrink: 1 },
   vs: { color: '#52525b', fontSize: 12 },
   actions: { gap: 8 },

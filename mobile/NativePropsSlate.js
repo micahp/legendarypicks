@@ -4,10 +4,14 @@ import { getJson } from './apiClient.cjs';
 import { groupSlateOffers, realOdds, marketLabel, nbaSeasonEndYear, addLeagueParam } from './propsLogic.cjs';
 import NativePropChart from './NativePropChart';
 import RecentForm from './NativePropForm';
+import TeamLogo from './TeamLogo';
+import { themedSheet, useTint } from './themed';
 
 // Slate tab (SlateTab in pages/props.tsx): today's games. Tap a game for its players and offers;
 // tap an offer side for that player's hit-rate chart.
 export default function NativePropsSlate({ league, date, onPlayer }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [games, setGames] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -63,7 +67,7 @@ export default function NativePropsSlate({ league, date, onPlayer }) {
       .catch(() => setChart(current => (current?.key === key ? { ...current, loading: false, data: null } : current)));
   };
 
-  if (loading) return <ActivityIndicator style={styles.pad} color="#22c55e" />;
+  if (loading) return <ActivityIndicator style={styles.pad} color={tint('#22c55e')} />;
   if (error) return <Text style={styles.muted}>{error}</Text>;
   if (!games.length) return <Text style={styles.muted}>No games with props for this selection.</Text>;
 
@@ -79,11 +83,17 @@ export default function NativePropsSlate({ league, date, onPlayer }) {
           <View style={styles.card}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => toggleGame(game.game_id)}>
               <Text style={styles.league}>{String(game.league || '').toUpperCase()}{game.start_time ? ' · ' + timeOf(game.start_time) : ''}</Text>
-              <Text style={styles.title}>{game.away} @ {game.home}</Text>
+              <View style={styles.matchup}>
+                <TeamLogo league={game.league} team={{ name: game.away }} size={20} />
+                <Text style={styles.title}>{game.away}</Text>
+                <Text style={styles.muted}>@</Text>
+                <TeamLogo league={game.league} team={{ name: game.home }} size={20} />
+                <Text style={styles.title}>{game.home}</Text>
+              </View>
               <Text style={styles.muted}>{game.prop_count} props · {open ? 'hide' : 'show players'}</Text>
             </Pressable>
             {open && (
-              info?.loading ? <ActivityIndicator color="#22c55e" /> :
+              info?.loading ? <ActivityIndicator color={tint('#22c55e')} /> :
               info?.failed ? <Text style={styles.muted}>Props for this game could not be loaded.</Text> :
               !info?.players?.length ? <Text style={styles.muted}>No player props posted for this game yet.</Text> :
               info.players.map(player => (
@@ -98,6 +108,8 @@ export default function NativePropsSlate({ league, date, onPlayer }) {
 }
 
 function PlayerOffers({ game, player, chart, openChart, onPlayer }) {
+  const styles = useStyles();
+  const tint = useTint();
   const markets = useMemo(() => groupSlateOffers(player.props || []), [player.props]);
   return (
     <View style={styles.player}>
@@ -127,7 +139,7 @@ function PlayerOffers({ game, player, chart, openChart, onPlayer }) {
             )}
             {chart?.key && (chart.key === overKey || chart.key === underKey) && (
               <View style={styles.chart}>
-                {chart.loading ? <ActivityIndicator color="#22c55e" /> :
+                {chart.loading ? <ActivityIndicator color={tint('#22c55e')} /> :
                   chart.data ? <NativePropChart data={chart.data} /> :
                   <Text style={styles.muted}>No history for this line.</Text>}
               </View>
@@ -145,12 +157,13 @@ function timeOf(value) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   pad: { marginTop: 24 },
   list: { padding: 16, gap: 12 },
   card: { backgroundColor: '#18181b', borderRadius: 12, padding: 14, gap: 10 },
   league: { color: '#a1a1aa', fontSize: 11, fontWeight: '700' },
   title: { color: '#e5e5e5', fontSize: 16, fontWeight: '700' },
+  matchup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
   muted: { color: '#71717a', fontSize: 12, paddingHorizontal: 16 },
   player: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a', paddingTop: 10, gap: 8 },
   playerName: { color: '#e5e5e5', fontSize: 14, fontWeight: '700' },

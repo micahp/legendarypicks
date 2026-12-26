@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 import bracket_challenge as bc
+import send_competition_notifications as push
 from routers import compete, pwhl
 
 
@@ -59,6 +60,10 @@ class CompetitionTests(unittest.TestCase):
         for h, name in ((a, "Alice"), (b, "Bob")):
             self.assertEqual(self.client.patch("/api/compete/me", headers=h, json={"name": name}).status_code, 200)
             self.assertEqual(self.client.put("/api/compete/bracket", headers=h, json={"picks": self.picks}).status_code, 200)
+        other_session = self.login("a@example.com")
+        self.assertNotEqual(a, other_session)
+        with TestClient(self.client.app) as other_client:
+            self.assertEqual(other_client.get("/api/compete/bracket", headers=other_session).json()["picks"], self.picks)
         g = self.client.post("/api/compete/groups", headers=a, json={"name": "Friends"}).json()
         self.assertEqual(self.client.get("/api/compete/leaderboard", headers=outsider, params={"group": g["id"]}).status_code, 404)
         self.assertEqual(self.client.post("/api/compete/groups/join", headers=b, json={"token": g["invite"]}).status_code, 200)
@@ -100,6 +105,36 @@ class CompetitionTests(unittest.TestCase):
         self.assertEqual(self.client.put("/api/compete/bracket", headers=a, json={"picks": self.picks}).status_code, 200)
         self.m["teams"][0]["id"] = "replacement"
         self.assertEqual(self.client.get("/api/compete/leaderboard", headers=a).status_code, 409)
+
+
+    def test_push_receipts_survive_registration_and_revoke_invalid_device(self):
+        account = self.login("a@example.com")
+        uid = self.client.get("/api/compete/me", headers=account).json()["id"]
+        token = "ExpoPushToken[test_device_token]"
+        body = {"token": token}
+        self.assertEqual(self.client.put("/api/compete/push", headers=account, json=body).status_code, 200)
+        tickets = ["first-ticket", "second-ticket"]
+        for ticket in tickets:
+            with patch.object(push, "expo_post", return_value={"id": ticket, "status": "ok"}) as send:
+                push.send_event({"token": token, "user_id": uid}, ticket, "Title", "Body")
+                self.assertEqual(send.call_args.args[1]["data"], {"screen": "brackets"})
+        self.assertEqual(self.client.put("/api/compete/push", headers=account, json=body).status_code, 200)
+        with patch.object(push, "expo_post") as poll:
+            push.check_receipts(int(time.time()))
+            poll.assert_not_called()
+        now = int(time.time()) + push.RECEIPT_DELAY
+        with patch.object(push, "expo_post", return_value={tickets[0]: {"status": "ok"}}) as poll:
+            push.check_receipts(now)
+            self.assertEqual(set(poll.call_args.args[1]["ids"]), set(tickets))
+        with compete.store.transaction() as c:
+            self.assertEqual(c.execute("SELECT outcome FROM push_receipts WHERE ticket=?", (tickets[0],)).fetchone()[0], "ok")
+        with patch.object(push, "expo_post", return_value={tickets[1]: {
+            "status": "error", "details": {"error": "DeviceNotRegistered"}
+        }}) as poll:
+            push.check_receipts(now)
+            poll.assert_called_once_with("getReceipts", {"ids": [tickets[1]]})
+        with compete.store.transaction() as c:
+            self.assertIsNone(c.execute("SELECT token FROM push_devices WHERE token=?", (token,)).fetchone())
 
 
 class PwhlTests(unittest.TestCase):

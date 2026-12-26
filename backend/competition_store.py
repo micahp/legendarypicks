@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS push_devices(token TEXT PRIMARY KEY, user_id TEXT NOT
  REFERENCES users(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS push_sent(token TEXT NOT NULL REFERENCES push_devices(token) ON DELETE CASCADE,
  event TEXT NOT NULL, PRIMARY KEY(token,event));
+CREATE TABLE IF NOT EXISTS push_receipts(ticket TEXT PRIMARY KEY, token TEXT NOT NULL,
+ event TEXT NOT NULL, accepted INTEGER NOT NULL, outcome TEXT,
+ FOREIGN KEY(token,event) REFERENCES push_sent(token,event) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS push_receipts_pending ON push_receipts(accepted) WHERE outcome IS NULL;
 CREATE TABLE IF NOT EXISTS members(group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(group_id,user_id));
 """

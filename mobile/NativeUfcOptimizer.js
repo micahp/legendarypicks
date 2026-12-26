@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View,
+  ActivityIndicator, Linking, Modal, Pressable, ScrollView, Share, Switch, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -8,6 +8,7 @@ import { requestJson } from './apiClient.cjs';
 import {
   UFC_DK_SALARY_CAP, lineupsToCsv, optimizeUfcLineups, parseDraftKingsMmaCsv, selectNextDraftKingsSlate,
 } from './ufcOptimizer.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Native UFC lineup optimizer. Mirrors components/Leagues/UfcOptimizerTab.tsx,
 // UfcFighterOverlay.tsx and UfcSlateRail.tsx. The optimizer itself is ufcOptimizer.cjs.
@@ -59,6 +60,8 @@ const withoutId = (set, id) => { const next = new Set(set); next.delete(id); ret
 const withId = (set, id) => { const next = new Set(set); next.add(id); return next; };
 
 export default function NativeUfcOptimizer() {
+  const styles = useStyles();
+  const tint = useTint();
   const [slate, setSlate] = useState(null);
   const [sourceName, setSourceName] = useState('');
   const [poolLoading, setPoolLoading] = useState(true);
@@ -244,7 +247,7 @@ export default function NativeUfcOptimizer() {
         {showPaste && (
           <View style={styles.gap}>
             <TextInput value={csvText} onChangeText={setCsvText} multiline autoCapitalize="none" autoCorrect={false}
-              placeholder="Name,ID,Salary,Game Info,AvgPointsPerGame" placeholderTextColor="#52525b"
+              placeholder="Name,ID,Salary,Game Info,AvgPointsPerGame" placeholderTextColor={tint('#52525b')}
               style={styles.csv} accessibilityLabel="DraftKings CSV contents" />
             <Pressable accessibilityRole="button" onPress={() => loadCsv(csvText, 'Pasted DraftKings CSV')} style={styles.secondary}>
               <Text style={styles.secondaryText}>Load pasted slate</Text>
@@ -258,7 +261,7 @@ export default function NativeUfcOptimizer() {
             <Text style={styles.link}>Check again</Text>
           </Pressable>
         )}
-        {poolLoading && <ActivityIndicator color="#22c55e" />}
+        {poolLoading && <ActivityIndicator color={tint('#22c55e')} />}
       </View>
 
       {slate && (
@@ -330,7 +333,7 @@ export default function NativeUfcOptimizer() {
           <View style={styles.card}>
             <Text style={styles.player}>Fighter pool{selectedFight ? ` · ${visible.length}` : ''}</Text>
             <Text style={styles.faint}>Lock, exclude, or edit the score the optimizer maximizes.</Text>
-            <TextInput value={search} onChangeText={setSearch} placeholder="Find fighter" placeholderTextColor="#52525b"
+            <TextInput value={search} onChangeText={setSearch} placeholder="Find fighter" placeholderTextColor={tint('#52525b')}
               autoCorrect={false} accessibilityLabel="Find fighter" style={styles.search} />
             {visible.map(fighter => {
               const locked = lockedIds.has(fighter.id);
@@ -354,10 +357,10 @@ export default function NativeUfcOptimizer() {
                       accessibilityLabel={`Target for ${fighter.name}`} style={styles.target} />
                     <Text style={styles.message}>Lock</Text>
                     <Switch value={locked} onValueChange={value => setLocked(fighter.id, value)}
-                      accessibilityLabel={`Lock ${fighter.name}`} trackColor={{ true: '#22c55e' }} />
+                      accessibilityLabel={`Lock ${fighter.name}`} trackColor={{ true: tint('#22c55e', 'fill') }} />
                     <Text style={styles.message}>Exclude</Text>
                     <Switch value={excluded} onValueChange={value => setExcluded(fighter.id, value)}
-                      accessibilityLabel={`Exclude ${fighter.name}`} trackColor={{ true: '#ef4444' }} />
+                      accessibilityLabel={`Exclude ${fighter.name}`} trackColor={{ true: tint('#ef4444', 'fill') }} />
                   </View>
                 </View>
               );
@@ -418,6 +421,7 @@ export default function NativeUfcOptimizer() {
 }
 
 function Choice({ label, options, value, format, onChange }) {
+  const styles = useStyles();
   return (
     <View style={styles.gap}>
       <Text style={styles.label}>{label.toUpperCase()}</Text>
@@ -431,6 +435,7 @@ function Choice({ label, options, value, format, onChange }) {
 }
 
 function Chip({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
       style={[styles.chip, on && styles.chipOn]}>
@@ -440,6 +445,7 @@ function Chip({ label, on, onPress }) {
 }
 
 function Stat({ label, value }) {
+  const styles = useStyles();
   return (
     <View style={styles.stat}>
       <Text style={styles.label}>{label.toUpperCase()}</Text>
@@ -448,7 +454,7 @@ function Stat({ label, value }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   page: { padding: 16, gap: 12 },
   card: { backgroundColor: '#18181b', borderRadius: 12, padding: 14, gap: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
