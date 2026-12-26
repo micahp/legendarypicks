@@ -315,16 +315,22 @@ class RollingHitRateUsesTheNewestGames(unittest.TestCase):
         con = sqlite3.connect(handle.name)
         con.executescript(
             """
+            CREATE TABLE prop_games(id INTEGER PRIMARY KEY, league TEXT, date TEXT, home TEXT,
+              away TEXT, start_time TEXT);
             CREATE TABLE props(id INTEGER PRIMARY KEY, game_id INTEGER, player_id INTEGER,
-              market TEXT, line REAL, side TEXT, captured_at TEXT);
+              market TEXT, line REAL, side TEXT, source TEXT, captured_at TEXT, odds INTEGER);
             CREATE TABLE prop_results(prop_id INTEGER, actual_value REAL, hit INTEGER,
               settled_at TEXT);
             """
         )
-        # 25 settled props, day 1 oldest. The 5 oldest hit; the 20 newest all miss.
+        # 25 settled games, day 1 oldest. The 5 oldest hit; the 20 newest all miss.
         for day in range(1, 26):
-            con.execute("INSERT INTO props VALUES(?,?,?,?,?,?,?)",
-                        (day, 100 + day, 7, "points", 20.5, "over", "2026-09-%02dT12:00:00" % day))
+            con.execute("INSERT INTO prop_games VALUES(?,?,?,?,?,?)",
+                        (100 + day, "nba", "2026-09-%02d" % day, "H", "A",
+                         "2026-09-%02dT23:00:00Z" % day))
+            con.execute("INSERT INTO props VALUES(?,?,?,?,?,?,?,?,?)",
+                        (day, 100 + day, 7, "points", 20.5, "over", "rotowire:draftkings-sb",
+                         "2026-09-%02dT12:00:00+00:00" % day, -110))
             con.execute("INSERT INTO prop_results VALUES(?,?,?,?)",
                         (day, 25.0 if day <= 5 else 10.0, 1 if day <= 5 else 0, "x"))
         con.commit()

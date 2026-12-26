@@ -18,13 +18,13 @@ def api(monkeypatch):
     os.close(fd)
     con = sqlite3.connect(path)
     con.executescript("""
-        CREATE TABLE prop_games(id INTEGER PRIMARY KEY, espn_event_id TEXT);
+        CREATE TABLE prop_games(id INTEGER PRIMARY KEY, espn_event_id TEXT, start_time TEXT);
         CREATE TABLE players(id INTEGER PRIMARY KEY, name TEXT, team TEXT);
         CREATE TABLE props(id INTEGER PRIMARY KEY, game_id INTEGER, player_id INTEGER,
                            market TEXT, line REAL, side TEXT, captured_at TEXT);
         CREATE TABLE prop_results(prop_id INTEGER, actual_value REAL, hit INTEGER,
                                   settled_at TEXT);
-        INSERT INTO prop_games VALUES (1, '999');
+        INSERT INTO prop_games VALUES (1, '999', '2026-08-09T01:00:00Z');
         INSERT INTO players VALUES (10, 'Aaron Judge', 'NYY');
         INSERT INTO players VALUES (11, '', '');
         INSERT INTO props VALUES (103, 1, 11, 'total_doubles', 0.5, 'over', '2026-08-09T00:00Z');
@@ -138,3 +138,21 @@ def test_leaders_exclude_unsettled_and_nameless_rows(api):
 def test_leaders_cap_at_three(api):
     out = api("mlb", "999")
     assert len(out["leaders"]) <= 3
+
+
+def test_a_line_last_seen_after_the_start_is_left_out(api):
+    """An in-game line (or a pregame line whose sighting a rescrape moved past the start)
+    is not what the game was played against, and MAX(captured_at) would have picked it."""
+    import _core
+    con = sqlite3.connect(_core.DB)
+    con.executescript("""
+        INSERT INTO props VALUES (106, 1, 10, 'total_bases', 0.5, 'over', '2026-08-09T02:10:00Z');
+        INSERT INTO prop_results VALUES (106, 3.0, 1, '2026-08-09T04:00Z');
+        INSERT INTO props VALUES (107, 1, 10, 'runs', 0.5, 'over', '2026-08-09T01:40:00+00:00');
+        INSERT INTO prop_results VALUES (107, 1.0, 1, '2026-08-09T04:00Z');
+    """)
+    con.commit()
+    con.close()
+    props = {p["market"]: p for p in api("mlb", "999")["players"][0]["props"]}
+    assert props["total_bases"]["line"] == 1.5     # the pregame line, not the 0.5 seen in-game
+    assert "runs" not in props
