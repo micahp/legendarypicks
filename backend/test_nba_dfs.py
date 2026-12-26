@@ -288,6 +288,32 @@ class Scoring(Seeded):
         stats.store_summary(self.c, GAME_A, GAME_A, benched("final", "COACH'S DECISION"), observed_at=final)
         self.assertEqual(randle(final)["reason"], "COACH'S DECISION")
 
+    def test_out_player_is_flagged_in_the_lobby_and_not_playing_now(self):
+        payload = box("A", "live")
+        for block in payload["boxscore"]["players"]:
+            for row in block["statistics"][0]["athletes"]:
+                if row["athlete"]["displayName"] == "Julius Randle":
+                    row.update(didNotPlay=True, reason="COACH'S DECISION", stats=[])
+        stats.store_summary(self.c, GAME_A, GAME_A, payload, observed_at=LIVE_A)
+        now = LIVE_A + timedelta(minutes=1)
+
+        def counts():
+            row = next(r for r in entries.leaderboard_view(self.c, DAY, now, owner=self.a)["rows"] if r["you"])
+            return (entries.live_entry(self.c, DAY, self.a, now)["players_live"], row["players_live"],
+                    entries.my_contests(self.c, self.a, now)["live"][0]["players_live"])
+
+        def flagged():
+            slate = next(s for s in entries.lobby(self.c, now, self.a)["slates"])
+            return [(p["name"], p["locked"]) for p in slate["out_players"]]
+
+        self.assertEqual((counts(), flagged()), ((7, 7, 7), []))
+        self.injury("Julius Randle", "NY", "Out")
+        self.injury("B Mitchell Robinson", "BOS", "Out")
+        self.injury("Jalen Brunson", "NY", "Out")  # listed Out, but the box shows Brunson playing
+        self.assertEqual(counts(), (6, 6, 6))
+        self.assertEqual(flagged(), [("Julius Randle", True), ("Jalen Brunson", True), ("B Mitchell Robinson", False)])
+        self.assertEqual(entries.lobby(self.c, now)["slates"][0]["out_players"], [], "only your own lineup is flagged")
+
     def test_tipped_game_without_a_read_withholds_ranks(self):
         stats.store_summary(self.c, GAME_A, GAME_A, box("A", "live"), observed_at=LIVE_A)
         later = TIP_B + timedelta(minutes=30)
@@ -335,6 +361,21 @@ class Scoring(Seeded):
         self.assertEqual(today["finalize"]["status"], "finalized")
         refresh_nba_dfs.run(self.c, FINAL + timedelta(minutes=3), apply=True, fetch_summary=fetch)
         self.assertEqual(len(calls), 2, "a final read is not repeated inside the hourly recheck")
+
+    def test_games_on_from_first_tip_until_final_and_settled(self):
+        self.c.row_factory = entries.sqlite3.Row
+        row = entries.stored_slate(self.c, DAY)
+        first, last = entries._parse(row["first_lock"]), entries._parse(row["last_lock"])
+        on = lambda now: refresh_nba_dfs.games_on(self.c, now)
+        self.assertEqual(on(first - timedelta(seconds=1)), [])
+        self.assertEqual(on(first), ["2023-03-20"])
+        self.assertEqual(on(last + refresh_nba_dfs.GAMES_ON_LIMIT), [], "a game that never ends does not hold it on")
+        stats.store_summary(self.c, GAME_A, GAME_A, box("A"), observed_at=FINAL)
+        self.assertEqual(on(FINAL), ["2023-03-20"], "one game is still not final")
+        stats.store_summary(self.c, GAME_B, GAME_B, box("B"), observed_at=FINAL)
+        self.assertEqual(on(FINAL), ["2023-03-20"], "final but not settled")
+        entries.finalize(self.c, DAY, FINAL)
+        self.assertEqual(on(FINAL), [])
 
 
 if __name__ == "__main__":

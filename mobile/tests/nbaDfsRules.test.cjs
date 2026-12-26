@@ -87,3 +87,9 @@ test('My Contests opens on the first tab with a contest, live first', () => {
   assert.equal(R.contestTab({ upcoming: [], live: [], completed: [1] }), 'Completed');
   assert.equal(R.contestTab(null), 'Live');
 });
+
+test('the lobby names an Out player you drafted and says if a swap is still possible', () => {
+  const p = { name: 'Rui Hachimura', start_at: '2026-12-26T22:00:00Z' };
+  assert.equal(R.outWarning({ ...p, locked: false }), 'Rui Hachimura is Out. Swap before 5:00 PM ET.');
+  assert.equal(R.outWarning({ ...p, locked: true }), 'Rui Hachimura is Out. Too late to swap.');
+});

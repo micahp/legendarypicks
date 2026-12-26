@@ -142,6 +142,7 @@ function gameLine(game) {
 const REASONS = { not_entered: 'Has not checked in yet', inactive_not_listed: 'Inactive', listed_no_stats: 'No stats',
   not_listed: 'Not on the live box score' };
 function reasonLabel(code) { return REASONS[code] || (code ? String(code).toLowerCase().replace(/^./, c => c.toUpperCase()) : ''); }
+function outWarning(p) { return `${p.name} is Out. ${p.locked ? 'Too late to swap.' : `Swap before ${etTime(p.start_at)}.`}`; }
 function ordinal(n) {
   if (!n) return '—';
   const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
@@ -152,5 +153,5 @@ module.exports = {
   ROUTE, SLOTS, LEAVES, ACCEPTS, CAP, TABS, route, previewEnabled,
   SLATES_PATH, MY_CONTESTS_PATH, poolPath, entryPath, livePath, leaderboardPath, draftKey, normalizePool,
   canFill, autoSlot, salaryUsed, remaining, openSlots, avgRemaining, isLocked, isOut, addBlock, addPlayer, removePlayer,
-  lineupProblem, cleanDraft, filterPlayers, money, fpts, etTime, etDay, dayLabel, contestTab, matchup, statLine, gameLine, reasonLabel, ordinal,
+  lineupProblem, cleanDraft, filterPlayers, money, fpts, etTime, etDay, dayLabel, contestTab, matchup, statLine, gameLine, reasonLabel, ordinal, outWarning,
 };

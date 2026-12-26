@@ -268,6 +268,16 @@ def _blocked(injury_map) -> dict[int, str]:
     return {pid: "Out" for pid, i in injury_map.items() if i["status"] == "Out"}
 
 
+def _out(injury) -> bool:
+    return bool(injury and injury["status"] == "Out")
+
+
+def _players_live(contributions, injury_map) -> int:
+    """Players in a live game, without those ruled Out (one with a stat is playing, whatever the report says)."""
+    return sum(1 for c in contributions if c.state == "live"
+               and not (_out(injury_map.get(c.player_id)) and not any((c.stats or {}).values())))
+
+
 # --- views ------------------------------------------------------------------------------------------
 
 def _state(row, now, final: bool) -> str:
@@ -315,10 +325,19 @@ def slate_summary(connection, row, now, owner: str | None = None) -> dict:
     games = _game_states(connection, row, now)
     finalized = is_finalized(connection, row["id"])
     mine = next((e for e in entries if owner and e["owner_key"] == owner), None)
+    out_players = []
+    if mine and not finalized:
+        hurt, players = injuries(connection, date.fromisoformat(row["day"])), _players(connection, row["id"])
+        for pid in json.loads(mine["picks"]).values():
+            if _out(hurt.get(pid)):
+                game = games[players[pid]["game_id"]]
+                out_players.append({"player_id": pid, "name": players[pid]["name"],
+                                    "start_at": game["start_at"], "locked": game["locked"]})
     return {"id": row["id"], "day": row["day"], "first_lock": row["first_lock"], "last_lock": row["last_lock"],
             "state": _state(row, now, finalized), "salary_cap": row["salary_cap"],
             "scoring_version": row["scoring_version"], "entries": len(entries),
-            "games": list(games.values()), "entry_id": mine["id"] if mine else None, "as_of": _iso(now)}
+            "games": list(games.values()), "entry_id": mine["id"] if mine else None,
+            "out_players": out_players, "as_of": _iso(now)}
 
 
 def lobby(connection, now: datetime, owner: str | None = None) -> dict:
@@ -501,7 +520,7 @@ def live_entry(connection, day: date, owner: str, now: datetime) -> dict:
             "rank": mine.rank, "entries": len(entries), "salary_used": salary,
             "salary_left": int(row["salary_cap"]) - salary,
             "players_left": sum(1 for s in slots if not s["locked"]),
-            "players_live": sum(1 for s in slots if s["state"] == "live"), "slots": slots,
+            "players_live": _players_live(mine.score.contributions, hurt), "slots": slots,
             "ranks_withheld": None if mine.rank is not None else _withheld(row, now)}
 
 
@@ -526,8 +545,10 @@ def leaderboard_view(connection, day: date, now: datetime, *, owner: str | None 
     else:
         ranked.sort(key=lambda s: by_id[s.entry_id]["created_at"])
 
+    hurt = injuries(connection, day)
+
     def view(s):
-        live = sum(1 for c in s.score.contributions if c.state == "live")
+        live = _players_live(s.score.contributions, hurt)
         left = sum(1 for c in s.score.contributions if c.state in {"scheduled", "delayed"})
         return {"entry_id": s.entry_id, "rank": s.rank, "name": by_id[s.entry_id]["display_name"],
                 "points": _pts(s.score.points), "final": s.score.final, "you": s.entry_id == mine,
@@ -560,7 +581,8 @@ def my_contests(connection, owner: str, now: datetime) -> dict:
         mine = next(s for s in standings if s.entry_id == e["id"])
         item.update({"points": _pts(mine.score.points), "rank": mine.rank,
                      "players_left": sum(1 for c in mine.score.contributions if c.state in {"scheduled", "delayed"}),
-                     "players_live": sum(1 for c in mine.score.contributions if c.state == "live")})
+                     "players_live": _players_live(mine.score.contributions,
+                                                   injuries(connection, date.fromisoformat(row["day"])))})
         out["completed" if summary["state"] == "final" else "live"].append(item)
     return out
 

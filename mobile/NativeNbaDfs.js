@@ -8,7 +8,7 @@ import {
   ROUTE, SLOTS, TABS, route, previewEnabled, SLATES_PATH, MY_CONTESTS_PATH, poolPath, entryPath, livePath,
   leaderboardPath, draftKey, normalizePool, addBlock, addPlayer, removePlayer, remaining, avgRemaining, salaryUsed,
   openSlots, lineupProblem, cleanDraft, filterPlayers, isLocked, isOut, money, fpts, etTime, etDay, contestTab, dayLabel, matchup,
-  statLine, gameLine, reasonLabel, ordinal,
+  statLine, gameLine, reasonLabel, ordinal, outWarning,
 } from './nbaDfsRules.cjs';
 
 export const NBA_PREVIEW_ENABLED = previewEnabled(typeof __DEV__ !== 'undefined' && __DEV__, process.env.EXPO_PUBLIC_LP_NBA_LINEUP_PREVIEW);
@@ -89,6 +89,7 @@ function SlateCard({ slate, today, open }) {
       <T bold size={13} color={started && slate.state !== 'final' ? c.live : c.action}>{status}</T>
     </View>
     <GameStrip games={slate.games} />
+    {(slate.out_players || []).map(p => <T key={p.player_id} size={13} color={c.live}>{outWarning(p)}</T>)}
     {!started && <Button primary label={slate.entry_id ? 'Edit lineup' : 'Draft team'} onPress={() => open(route('draft', { day: slate.day }))} />}
     {started && slate.entry_id && <Button primary label={slate.state === 'final' ? 'View results' : 'View live'} onPress={() => open(route('live', { day: slate.day }))} />}
     {started && !slate.entry_id && <><T size={13} color={c.muted}>Entries closed at the first tip-off.</T><Button plain label="Leaderboard" onPress={() => open(route('live', { day: slate.day, tab: 'Leaderboard' }))} /></>}
@@ -99,7 +100,7 @@ function Lobby({ record, open }) {
   const lobby = useRemote(SLATES_PATH, record.device, { every: 60000 });
   const today = lobby.data?.as_of && etDay(lobby.data.as_of);
   return <>
-    <Top heading="NBA Daily Fantasy" subtitle="DraftKings-style classic · real players, real salaries" />
+    <Top heading="NBA Daily Fantasy" subtitle="DraftKings-style classic · salaries from recent fantasy points" />
     <Tabs options={['Lobby', 'My Contests']} value="Lobby" choose={v => v === 'My Contests' && open(route('contests'))} />
     {lobby.status === 'loading' || lobby.status === 'error' ? <Waiting state={lobby} label="today's slates" /> : <>
       {!lobby.data.slates.length && <T color={c.muted}>No NBA contest is open right now. Slates open the day before their games.</T>}
