@@ -293,6 +293,7 @@ class Scoring(Seeded):
         for block in payload["boxscore"]["players"]:
             for row in block["statistics"][0]["athletes"]:
                 if row["athlete"]["displayName"] == "Julius Randle":
+                    randle_stats = row["stats"]
                     row.update(didNotPlay=True, reason="COACH'S DECISION", stats=[])
         stats.store_summary(self.c, GAME_A, GAME_A, payload, observed_at=LIVE_A)
         now = LIVE_A + timedelta(minutes=1)
@@ -311,7 +312,14 @@ class Scoring(Seeded):
         self.injury("B Mitchell Robinson", "BOS", "Out")
         self.injury("Jalen Brunson", "NY", "Out")  # listed Out, but the box shows Brunson playing
         self.assertEqual(counts(), (6, 6, 6))
-        self.assertEqual(flagged(), [("Julius Randle", True), ("Jalen Brunson", True), ("B Mitchell Robinson", False)])
+        self.assertEqual(flagged(), [("Julius Randle", True), ("B Mitchell Robinson", False)])
+        for block in payload["boxscore"]["players"]:  # Randle checks in: a minute played, no counting stat yet
+            for line in block["statistics"][0]["athletes"]:
+                if line["athlete"]["displayName"] == "Julius Randle":
+                    line.update(didNotPlay=False, stats=["0-0" if "-" in v else "0" for v in randle_stats])
+        now = LIVE_A + timedelta(minutes=4)
+        stats.store_summary(self.c, GAME_A, GAME_A, payload, observed_at=LIVE_A + timedelta(minutes=3))
+        self.assertEqual((counts(), flagged()), ((7, 7, 7), [("B Mitchell Robinson", False)]))
         self.assertEqual(entries.lobby(self.c, now)["slates"][0]["out_players"], [], "only your own lineup is flagged")
 
     def test_tipped_game_without_a_read_withholds_ranks(self):
@@ -362,7 +370,7 @@ class Scoring(Seeded):
         refresh_nba_dfs.run(self.c, FINAL + timedelta(minutes=3), apply=True, fetch_summary=fetch)
         self.assertEqual(len(calls), 2, "a final read is not repeated inside the hourly recheck")
 
-    def test_games_on_from_first_tip_until_final_and_settled(self):
+    def test_games_on_from_first_tip_until_the_last_final(self):
         self.c.row_factory = entries.sqlite3.Row
         row = entries.stored_slate(self.c, DAY)
         first, last = entries._parse(row["first_lock"]), entries._parse(row["last_lock"])
@@ -373,9 +381,9 @@ class Scoring(Seeded):
         stats.store_summary(self.c, GAME_A, GAME_A, box("A"), observed_at=FINAL)
         self.assertEqual(on(FINAL), ["2023-03-20"], "one game is still not final")
         stats.store_summary(self.c, GAME_B, GAME_B, box("B"), observed_at=FINAL)
-        self.assertEqual(on(FINAL), ["2023-03-20"], "final but not settled")
-        entries.finalize(self.c, DAY, FINAL)
         self.assertEqual(on(FINAL), [])
+        self.c.execute("UPDATE nba_weekly_game_observations SET state='postponed' WHERE game_id=?", (GAME_B,))
+        self.assertEqual(on(FINAL), [], "a postponed game ends the night too")
 
 
 if __name__ == "__main__":

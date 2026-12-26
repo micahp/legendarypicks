@@ -76,7 +76,8 @@ def test_nba_dfs_live_runs_every_3_minutes_only_while_games_are_on():
     timer = _uncommented((UNITS / "legendarypicks-nba-dfs-live.timer").read_text())
     assert "refresh_nba_dfs.py --games-on" in service.split("ExecCondition=")[1].splitlines()[0]
     assert "refresh_nba_dfs.py --apply" in service.split("ExecStart=")[1].splitlines()[0]
-    assert "flock -w" in service and "legendarypicks-provider-espn.lock" in service
+    assert "0|3) exit" in service and "exit 255" in service  # a crashed gate alerts
+    assert "flock -n -E 75" in service and "legendarypicks-provider-espn.lock" in service
     assert "picks.dev.db" in service and "picks.db" not in service
-    assert "OnCalendar=*-*-* *:00/3:25" in timer
+    assert "OnCalendar=*-*-* *:00/3:05" in timer
     assert "OnUnitActiveSec=" not in timer

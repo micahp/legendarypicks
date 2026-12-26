@@ -24,7 +24,7 @@ Set once when a slate is built (before its first tip) and frozen for that slate:
 
 Tables `nba_dfs_slates`, `nba_dfs_slate_players` (frozen pool: game, opponent, positions, salary, FPPG), `nba_dfs_entries` (one per device per slate; `account_id` empty until shared sign-in binds it), `nba_dfs_entry_history`, `nba_dfs_results` and `nba_dfs_result_history` (final standings with revisions after stat corrections). Box score stats stay in `nba_weekly_player_game_stats` (now with made threes, `fg3m`).
 
-Registry job `nba_dfs_live_stats` (every 3 minutes, ESPN host lock) runs `refresh_nba_dfs.py --apply`: builds today's and tomorrow's slates if their first tip is ahead, reads each started unsettled game of yesterday and today once, then settles finished slates. The registry runner fires only twice an hour, so on dev `legendarypicks-nba-dfs-live.timer` (`ops/systemd/`) runs the same command every 3 minutes from a slate's first tip until its games are final and settled; `refresh_nba_dfs.py --games-on` decides, from the database only. It stops 6 hours after the last tip even if a game never reads final.
+Registry job `nba_dfs_live_stats` (every 3 minutes, ESPN host lock) runs `refresh_nba_dfs.py --apply`: builds today's and tomorrow's slates if their first tip is ahead, reads each started unsettled game of yesterday and today once, then settles finished slates. The registry runner fires only twice an hour, so on dev `legendarypicks-nba-dfs-live.timer` (`ops/systemd/`) runs the same command every 3 minutes from a slate's first tip until its games are final (or postponed); `refresh_nba_dfs.py --games-on` decides, from the database only. It stops 6 hours after the last tip even if a game never reads final.
 
 ## API (`backend/routers/nba_dfs.py`, database only, device id in `X-Device-Id`)
 
@@ -33,7 +33,7 @@ Registry job `nba_dfs_live_stats` (every 3 minutes, ESPN host lock) runs `refres
 | `GET /api/nba/dfs/slates` | Lobby: today's and tomorrow's slates, games, start, entries, your entry, your drafted players who are Out |
 | `GET /api/nba/dfs/slates/{day}/pool` | Players with positions, salary, FPPG, opponent, start, injury letter, addable, % drafted after first tip |
 | `GET/PUT /api/nba/dfs/slates/{day}/entry` | Your lineup; enter or late swap |
-| `GET /api/nba/dfs/slates/{day}/live` | Your lineup scored: per slot game, stat line, FPTS, % drafted, Out flag; total, rank, players left, players in a live game (an Out player is not counted) |
+| `GET /api/nba/dfs/slates/{day}/live` | Your lineup scored: per slot game, stat line, FPTS, % drafted, Out flag; total, rank, players left, players in a live game (an Out player who has not checked in is not counted) |
 | `GET /api/nba/dfs/slates/{day}/leaderboard` | Names, points and ranks (no one's picks) |
 | `GET /api/nba/dfs/my-contests` | Your entries: upcoming, live, completed |
 

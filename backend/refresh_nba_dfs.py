@@ -13,7 +13,7 @@
 
     python refresh_nba_dfs.py            # dry run: lists the games it would read
     python refresh_nba_dfs.py --apply
-    python refresh_nba_dfs.py --games-on # exit 0 while a slate's games are on, 1 otherwise; reads only the database
+    python refresh_nba_dfs.py --games-on # exit 0 while a slate's games are on, 3 otherwise; reads only the database
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ _ENDED = {"final", "void", "postponed"}
 
 
 def games_on(connection, now: datetime) -> list[str]:
-    """Slate days between their first tip and their last final (and settled, if anyone entered)."""
+    """Slate days between their first tip and their last final. The run that reads the last final settles it."""
     connection.row_factory = sqlite3.Row
     has = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nba_dfs_slates'").fetchone()
     if not has:
@@ -50,8 +50,7 @@ def games_on(connection, now: datetime) -> list[str]:
         if row is None or not entries._parse(row["first_lock"]) <= now < entries._parse(row["last_lock"]) + GAMES_ON_LIMIT:
             continue
         states = [g["state"] for g in entries._game_states(connection, row, now).values()]
-        unsettled = entries._entries(connection, row["id"]) and not entries.is_finalized(connection, row["id"])
-        if unsettled or not all(s in _ENDED for s in states):
+        if not all(s in _ENDED for s in states):
             on.append(day.isoformat())
     return on
 
@@ -87,7 +86,7 @@ def main(argv=None) -> int:
     parser.add_argument("--recheck-finals", action="store_true",
                         help="re-read finals past the correction window once (operator correction sweep)")
     parser.add_argument("--games-on", action="store_true",
-                        help="only report whether a slate's games are on (exit 0) or not (exit 1)")
+                        help="only report whether a slate's games are on (exit 0) or not (exit 3)")
     args = parser.parse_args(argv)
     now = datetime.now(timezone.utc)
     if args.games_on:
@@ -97,7 +96,7 @@ def main(argv=None) -> int:
         finally:
             connection.close()
         print("games on: " + (", ".join(on) or "none"))
-        return 0 if on else 1
+        return 0 if on else 3  # not 1: a crash exits 1 and must not read as "no games"
     connection = sqlite3.connect(args.db, timeout=30)
     try:
         if args.apply:
