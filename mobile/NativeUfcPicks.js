@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bar, SkeletonCard } from './Skeleton';
 import { requestJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
+import { themedSheet } from './themed';
 
 // Native UFC Pick'em. Mirrors components/Leagues/PredictTab.tsx and
 // hooks/useUfcPredictData.ts: pick a winner, optionally a method, see the crowd split.
@@ -24,6 +25,7 @@ const cardDate = value => {
 };
 
 export default function NativeUfcPicks({ onBuildLineup, reloadKey = 0 }) {
+  const styles = useStyles();
   const [fights, setFights] = useState([]);
   const [myPicks, setMyPicks] = useState([]);
   const [record, setRecord] = useState(null);
@@ -275,6 +277,7 @@ export default function NativeUfcPicks({ onBuildLineup, reloadKey = 0 }) {
 
 // Loading previews in the web's style: the card's own footprint, zinc-800 bars, no numbers.
 function FightSkeleton() {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <View style={styles.row}><Bar width={90} height={13} /><Bar width={70} height={13} /></View>
@@ -291,6 +294,7 @@ function FightSkeleton() {
 }
 
 function CardSkeleton() {
+  const styles = useStyles();
   return (
     <SkeletonCard label="Loading the UFC card" style={styles.page0}>
       <View style={styles.cardHeading}>
@@ -310,6 +314,7 @@ function CardSkeleton() {
 }
 
 function CrowdSkeleton() {
+  const styles = useStyles();
   return (
     <SkeletonCard label="Loading the crowd split" style={styles.crowd}>
       <Bar width={110} height={13} />
@@ -320,6 +325,7 @@ function CrowdSkeleton() {
 }
 
 function Crowd({ fight, split }) {
+  const styles = useStyles();
   if (!split) return <CrowdSkeleton />;
   if (split.total === 0 || split.shareHome === null) return <Text style={styles.faint}>Waiting for the first crowd pick.</Text>;
   const home = Math.round(split.shareHome * 100);
@@ -342,13 +348,14 @@ function Crowd({ fight, split }) {
 }
 
 function HistoryResult({ pick }) {
+  const styles = useStyles();
   if (pick.result === 'win') return <Text style={styles.streakWin}>Won +{(pick.points ?? 0).toFixed(1)}</Text>;
   if (pick.result === 'loss') return <Text style={styles.streakLoss}>Lost</Text>;
   if (pick.result === 'void') return <Text style={styles.message}>Void</Text>;
   return <Text style={styles.faint}>Pending</Text>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   page: { padding: 16, gap: 12 },
   header: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, backgroundColor: '#18181b', borderRadius: 12, padding: 14 },
   headerText: { flex: 1, gap: 4 },

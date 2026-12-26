@@ -1,13 +1,14 @@
 """Command-line entry point for the league-news collector."""
 import argparse
 
-from news_classifier import classify
+from news_classifier import classify, classify_publisher
 
 from .collect import (
     ALL_BLUESKY_QUERIES,
     OPEN_QUERIES,
     collect_bluesky,
     collect_news_search,
+    collect_open_news,
     collect_x,
     tag_conversations,
 )
@@ -19,6 +20,7 @@ from .fetch import (
     collect_espn,
     collect_rss,
     fetch_espn_story,
+    enrich_open_graph,
 )
 from .store import reclassify_existing, repair_stored_text, upsert
 from .trending import trending_queries
@@ -37,11 +39,34 @@ def main():
                     help="re-clean stored headline/body + normalize published (no network)")
     ap.add_argument("--sync-conversations", action="store_true",
                     help="write the built-in conversation defaults into the DB")
+    ap.add_argument("--articles-only", action="store_true",
+                    help="fresh broad publisher RSS + news search; no ESPN/social/model requests")
     ap.add_argument("--x-only", action="store_true",
                     help="collect only the X timelines (cheap, run hourly)")
     ap.add_argument("--ingest-story", default="",
                     help="ESPN article URL or id -> full body into news_items")
     args = ap.parse_args()
+
+    if args.articles_only:
+        # The existing ESPN nightly fetch remains unchanged pending a measured
+        # shared request budget. This faster lane uses independent publishers.
+        items = ([] if args.no_rss else collect_rss()) + collect_open_news()
+        errors = [it for it in items if not it.get("url")]
+        for it in errors:
+            print("PUBLISHER FETCH FAILURE:", it["source"], it["headline"][:150])
+        items = [it for it in items if it.get("url") and it.get("headline")]
+        for it in items:
+            it.update(classify(it["headline"] + " " + it["body"], it.get("league_hint")))
+        tag_conversations(items)
+        enrich_open_graph(items)
+        if not args.dry_run:
+            inserted, refreshed = upsert(items)
+            print("publisher lane: %d new / %d refreshed" % (inserted, refreshed))
+        classified = sum(it["league"] != "unclassified" for it in items)
+        print("publisher lane: %d usable, %d classified, %d failures" % (len(items), classified, len(errors)))
+        if errors or not classified:
+            raise SystemExit(1)
+        return
 
     if args.x_only:
         # X accounts post far faster than the nightly cadence: @UnderdogNFL
@@ -167,7 +192,7 @@ def main():
         # An account that IS a league desk tells us the league outright.
         if it.get("league_hint"):
             src_league = it["league_hint"]
-        cls = classify(it["headline"] + " " + it["body"], src_league)
+        cls = classify_publisher(it["headline"] + " " + it["body"], it["source"], src_league)
         it.update(cls)
 
     print("  matched %d x posts to a conversation" % tag_conversations(all_items))

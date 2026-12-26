@@ -144,6 +144,26 @@ JOBS: List[Dict[str, object]] = [
         }],
     },
     {
+        "id": "nba_injury_report",
+        "databases": ["dev", "prod"],
+        # The NBA's official injury report, a PDF the league publishes every 15 minutes. Two
+        # requests a run (the day's report list, then the newest PDF); a report already stored
+        # is not fetched again. Feeds player status in the NBA weekly lineup pool. Parsing
+        # needs `pdftotext` (poppler-utils) on the host.
+        "cadence_min": 30,
+        "timeout_sec": 300,
+        "host_lock": "nba_com",
+        "steps": [["ingest_nba_injury_report.py", "--apply"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "ingest_runs",
+            "date_column": "finished_at",
+            "where": "provider = 'nba_injury_report' AND status = 'ok'",
+            "stale_hours": 2,
+            "label": "NBA official injury report",
+        }],
+    },
+    {
         "id": "nba_player_logs",
         "databases": ["dev", "prod"],
         # Recent ESPN boxscores are re-read with a 14-day overlap so late stat

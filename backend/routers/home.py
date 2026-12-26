@@ -395,3 +395,53 @@ def home_featured():
             _cache["payload"] = featured_payload(con, fp=fp)
         _cache["at"] = time.monotonic()
     return JSONResponse(_cache["payload"], headers={"X-LP-Data-Source": "db"})
+
+
+# ── the homepage edition: pregame stories and prop research (home_edition.py) ─────────────
+
+EDITION_CACHE_SECONDS = 60
+_edition_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
+
+
+def _edition(con) -> Dict[str, Any]:
+    import time
+    import home_edition
+    if _edition_cache["payload"] is None or time.monotonic() - _edition_cache["at"] > EDITION_CACHE_SECONDS:
+        _edition_cache["payload"] = home_edition.build(con)
+        _edition_cache["at"] = time.monotonic()
+    return _edition_cache["payload"]
+
+
+@router.get("/api/home/edition")
+def home_edition_payload():
+    with closing(_db()) as con:
+        con.row_factory = sqlite3.Row
+        payload = _edition(con)
+    return JSONResponse(payload, headers={"X-LP-Data-Source": "db"})
+
+
+@router.get("/api/home/research")
+def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 25):
+    import home_edition
+    limit = max(1, min(int(limit), 50))
+    offset = max(0, int(offset))
+    with closing(_db()) as con:
+        con.row_factory = sqlite3.Row
+        return home_edition.research(con, q=q[:80], league=league[:10], offset=offset, limit=limit,
+                                     edition=_edition(con))
+
+
+@router.post("/api/home/research-open")
+def home_research_open(body: Dict[str, Any]):
+    """Count one opened research chart (the Trending research section reads these)."""
+    import home_edition
+    try:
+        player_id = int(body.get("player_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="player_id must be a number")
+    with closing(_db()) as con:
+        ok = home_edition.record_open(con, str(body.get("league") or ""), player_id,
+                                      str(body.get("market") or ""), dt.datetime.now(dt.timezone.utc))
+    if not ok:
+        raise HTTPException(status_code=400, detail="not a prop key")
+    return {"ok": True}

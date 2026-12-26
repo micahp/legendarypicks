@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getJson } from './apiClient.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Recent form under a player's props. UFC shows fights (FightForm.tsx); soccer shows matches (MatchForm.tsx).
 const SOCCER = new Set(['lcup', 'ligamx', 'mls', 'soccer']);
@@ -25,6 +26,8 @@ export default function RecentForm({ league, playerId, name, hasHistory = false 
 
 // UFC form is open by default and loads on mount (FightForm.tsx); soccer form is collapsed until opened (MatchForm.tsx).
 function FormPanel({ soccer, playerId, name }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [open, setOpen] = useState(!soccer);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -57,7 +60,7 @@ function FormPanel({ soccer, playerId, name }) {
         <Text style={styles.muted}>{open ? '▾' : '▸'}</Text>
       </Pressable>
       {open && (
-        loading || (!data && !error) ? <ActivityIndicator color="#22c55e" /> :
+        loading || (!data && !error) ? <ActivityIndicator color={tint('#22c55e')} /> :
         error ? <Text style={styles.muted}>{name ? name + ': ' : ''}recent form could not be loaded.</Text> :
         items.length === 0 ? <Text style={styles.muted}>{soccer ? 'No completed matches are available yet.' : 'No completed UFC fights are available.'}</Text> :
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
@@ -84,7 +87,7 @@ function FormPanel({ soccer, playerId, name }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   panel: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a', paddingTop: 8, gap: 8 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 36 },
   headText: { color: '#d4d4d8', fontSize: 13, fontWeight: '700' },

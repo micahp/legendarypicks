@@ -13,7 +13,7 @@ from paced_http import Fetcher
 
 from .conversations import CONVERSATION_QUERIES, load_conversations
 from .creds import _BSKY_GIVE_UP, _bsky_token
-from .fetch import CACHE_DIR, _clean, _iso
+from .fetch import CACHE_DIR, _clean, _iso, rss_image
 
 # OPEN queries — deliberately tied to NO conversation. Every social row used to
 # come from a seed, which meant the corpus's chatter could only ever be about
@@ -399,8 +399,32 @@ def collect_news_search(conversations=None):
             # (2026-08-10).
             out.append({"source": publisher.lower()[:40],
                         "headline": title, "body": "", "url": txt("link"),
-                        "published": _iso(txt("pubDate"))})
+                        "published": _iso(txt("pubDate")), "image_url": rss_image(it),
+                        "league_hint": conv.get("league_hint")})
     return out
+
+def collect_open_news():
+    """Broad league discovery, independent of any conversation or model."""
+    terms = {"nfl": "NFL", "mlb": "MLB", "nba": "NBA", "nhl": "NHL",
+             "mls": "MLS soccer", "ncaaf": "college football", "ufc": "UFC",
+             "atp": "ATP tennis", "wta": "WTA tennis", "ligamx": "Liga MX", "esports": "esports"}
+    items = collect_news_search([{"id": "open-" + league, "seed": term + " when:1d",
+                                  "league_hint": league} for league, term in terms.items()])
+    # A result returned for several league queries is not uniquely associated
+    # with any one of them. Let the text classifier decide instead.
+    by_url = {}
+    errors = []
+    for item in items:
+        url = item.get("url")
+        if not url:
+            errors.append(item)
+            continue
+        if url not in by_url:
+            by_url[url] = item
+        elif by_url[url].get("league_hint") != item.get("league_hint"):
+            by_url[url]["league_hint"] = None
+    return list(by_url.values()) + errors
+
 
 def tag_conversations(items):
     """Attach X posts to the conversations they are actually about.
@@ -512,3 +536,4 @@ def collect_bluesky(extra_queries=()):
     print("  bluesky: %d/%d queries issued (%s)"
           % (spent, len(queries), "authenticated" if token else "UNAUTHENTICATED"))
     return items
+

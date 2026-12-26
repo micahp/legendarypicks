@@ -4,6 +4,8 @@ import { getJson } from './apiClient.cjs';
 import { dayBuckets, dayKey } from './homeData.cjs';
 import stations from './radio-listen.json';
 import NativeRadioButton from './NativeRadioButton';
+import TeamLogo from './TeamLogo';
+import { themedSheet, useTint } from './themed';
 
 const leagues = ['nba', 'mlb', 'nhl', 'pwhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'atp', 'wta', 'cod', 'ufc', 'wc'];
 const sports = {
@@ -17,7 +19,7 @@ const sports = {
   MMA: ['ufc'],
   Esports: ['cod'],
 };
-const detailLeagues = new Set(['nba', 'nhl', 'mlb', 'nfl', 'wc', 'lcup', 'mls']);
+const detailLeagues = new Set(['nba', 'nhl', 'mlb', 'nfl', 'ncaaf', 'wc', 'lcup', 'mls']);
 const leaguePriority = ['nba', 'mlb', 'nhl', 'pwhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'cod', 'wc', 'atp', 'wta', 'ufc'];
 const soccerLeagues = new Set(sports.Soccer);
 const finishLabels = { Submission: 'SUB', Decision: 'DEC', Draw: 'DRAW', 'No Contest': 'NC' };
@@ -74,7 +76,8 @@ function rowStatus(game, league, status) {
   return detail || published || 'Time unavailable';
 }
 
-function renderGame({ item, section, index }, openGame, blackouts) {
+function GameRow({ item, section, index, openGame, blackouts }) {
+  const s = useStyles();
   const { league } = section;
   const destination = gameDestination(league, item);
   const Row = destination ? Pressable : View;
@@ -109,6 +112,7 @@ function renderGame({ item, section, index }, openGame, blackouts) {
         const dimmed = !!winner && winner !== side;
         const pending = ['pending', 'unavailable'].includes(team.participant?.state);
         return <View key={side} style={s.team}>
+          <TeamLogo league={league} team={team} />
           <Text style={[s.teamName, (dimmed || pending) && s.meta]}>{teamLabel(team, tennis)}</Text>
           {sets.length > 0 ? sets.map((set, i) => <Text key={i} style={[s.score, s.set]}>
             {set?.[column] ?? '—'}
@@ -177,6 +181,8 @@ async function getLeagueGames(league, day, signal) {
 }
 
 export default function NativeScores({ active, openGame }) {
+  const s = useStyles();
+  const tint = useTint();
   const [sport, setSport] = useState('All');
   const [day, setDay] = useState(() => dayKey(new Date()));
   const [liveOnly, setLiveOnly] = useState(false);
@@ -289,7 +295,7 @@ export default function NativeScores({ active, openGame }) {
           else { setDay(today); setLiveOnly(true); }
         }}><Text style={[s.text, s.liveText]}>● Live {liveGames.length > 0 ? liveGames.length : ''}</Text></Pressable>}
     </View>
-    {!!jump && <ActivityIndicator color="#22c55e" />}
+    {!!jump && <ActivityIndicator color={tint('#22c55e')} />}
     {jumpError && <Text style={s.notice}>Schedule lookup unavailable. Showing the adjacent day.</Text>}
     {unavailable && <Pressable accessibilityRole="button" onPress={refresh}><Text style={s.notice}>Some scores are unavailable. Tap to retry.</Text></Pressable>}
     <SectionList sections={sections} refreshing={refreshing} onRefresh={refresh}
@@ -298,12 +304,12 @@ export default function NativeScores({ active, openGame }) {
       renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={s.section}>
         {[label(section.league), section.group].filter(Boolean).join(' · ')}
       </Text>}
-      renderItem={row => renderGame(row, openGame, blackouts)}
+      renderItem={row => <GameRow {...row} openGame={openGame} blackouts={blackouts} />}
     />
   </View>;
 }
 
-const s = StyleSheet.create({
+const useStyles = themedSheet({
   root: { flex: 1 },
   title: { color: '#e5e5e5', fontSize: 27, fontWeight: '800', margin: 16 },
   controls: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 8, gap: 8 },

@@ -8,6 +8,7 @@ import {
 import { SAMPLE_BOARDS } from './previewContent.cjs';
 import { UFC_DK_ROSTER_SIZE, UFC_DK_SALARY_CAP, optimizeUfcLineups } from './ufcOptimizer.cjs';
 import { loadCard, loadPool } from './ufcData';
+import { themedSheet } from './themed';
 
 // Picks -> lineup. Starts from the winners you picked, priced from the published
 // DraftKings pool, and lets the existing optimizer fill the open spots.
@@ -17,6 +18,7 @@ const money = value => '$' + Math.round(value).toLocaleString('en-US');
 const points = value => (typeof value === 'number' && Number.isFinite(value) ? value.toFixed(1) : '—');
 
 export default function NativeUfcLineup({ onOpenPicks, onOpenOptimizer, reloadKey = 0 }) {
+  const s = useStyles();
   const [slate, setSlate] = useState(null);
   const [card, setCard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -184,6 +186,7 @@ export default function NativeUfcLineup({ onOpenPicks, onOpenOptimizer, reloadKe
 
 // Loading preview in the web's style: the lineup's own footprint, zinc-800 bars, no numbers.
 function LineupSkeleton() {
+  const s = useStyles();
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.title}>Your lineup</Text>
@@ -213,6 +216,7 @@ function LineupSkeleton() {
 
 // One lineup, several boards. No scoring or affiliations exist yet, so ranks show a dash.
 export function UfcBoards() {
+  const s = useStyles();
   return (
     <View style={s.boards}>
       <View style={s.rowBetween}>
@@ -237,6 +241,7 @@ export function UfcBoards() {
 
 // Fighter list for an empty slot.
 function AddFighterSheet({ visible, onClose, ids, fighters, onAdd, metricLabel }) {
+  const s = useStyles();
   const list = addableFighters(ids, fighters);
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -266,7 +271,7 @@ function AddFighterSheet({ visible, onClose, ids, fighters, onAdd, metricLabel }
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themedSheet({
   page: { padding: 16, gap: 12, paddingBottom: 32 },
   skeleton: { gap: 12 },
   skeletonFoot: { marginBottom: 6 },

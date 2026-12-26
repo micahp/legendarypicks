@@ -12,11 +12,26 @@ const nativeShellBootstrap = `
   })();
 `
 
+// Theme before first paint, so a light-theme visitor never sees a dark flash: the device's
+// saved choice (lib/theme.ts), else the system setting.
+const themeBootstrap = `
+  (function () {
+    try {
+      var saved = window.localStorage.getItem('lp-theme');
+      var theme = saved === 'light' || saved === 'dark' ? saved
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (_) { document.documentElement.setAttribute('data-theme', 'dark'); }
+  })();
+`
+
 export default function Document() {
   return (
     <Html>
       <Head>
         <script dangerouslySetInnerHTML={{ __html: nativeShellBootstrap }} />
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+        <link rel="preload" href="/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </Head>
       <body>
         <Main />

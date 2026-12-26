@@ -60,7 +60,7 @@ function isRoot(url) {
 function destination(path) {
   const known = [...TABS, ...SHEET_ITEMS].some(item => item.path && item.path === path);
   const detail = typeof path === 'string' && (/^\/player\/[A-Za-z0-9_.%-]+$/.test(path) ||
-    /^\/game\/(nba|nfl|ncaaf|nhl|ufc)\/[A-Za-z0-9_.%-]+$/.test(path) ||
+    /^\/game\/(nba|nfl|ncaaf|nhl|mlb|mls|wc|lcup|ufc|call-of-duty)\/[A-Za-z0-9_.%-]+$/.test(path) ||
     /^\/leagues\/ufc\?tab=(predict|optimizer|lineup|boards)$/.test(path));
   return known || detail ? HOME.replace(/\/$/, '') + path : null;
 }

@@ -1,12 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { HOME, ORIGIN, classifyUrl, classifyNavigation, resolveOrigin } = require('../navigation.cjs');
+const { HOME, resolveOrigin, classifyUrl, classifyNavigation } = require('../navigation.cjs');
 
 test('first-party routes stay in the wrapper', () => {
   for (const path of ['', 'scores', 'props', 'leagues', 'news', 'esports', 'predict', 'brackets', 'player/123?league=ufc#stats']) {
     assert.equal(classifyUrl(HOME + path), 'internal');
   }
-  assert.equal(classifyUrl('https://www.legendarypicks.xyz/'), ORIGIN === 'https://legendarypicks.xyz' || ORIGIN === 'https://www.legendarypicks.xyz' ? 'internal' : 'external');
+  assert.equal(classifyUrl('https://www.legendarypicks.xyz/'), 'internal');
 });
 
 test('external hosts and insecure or nonstandard first-party origins stay outside', () => {
@@ -28,6 +28,123 @@ test('external media subframes can load without opening a browser', () => {
   assert.equal(classifyNavigation({ url: 'file:///etc/passwd', isTopFrame: false }), 'block');
   assert.equal(classifyNavigation({ url: 'https://example.com/', isTopFrame: true }), 'external');
   assert.equal(classifyNavigation({ url: 'https://example.com/' }), 'external');
+});
+
+const { rank, games } = require('../pilot.cjs');
+
+test('Houston pilot distinguishes neighborhood, school era and explicit follows', () => {
+  const p = { inputs: [{kind:'place', name:'Alief'}], interests:[], follows:[], known:[], hidden:[] };
+  assert.equal(rank(p)[0].id, 'reyes');
+  p.inputs[0].name = 'Buda';
+  assert.ok(rank(p).every(s => !s.score));
+  p.inputs.push({kind:'school',name:'UT Austin',start:'2013',end:'2017'});
+  assert.equal(rank(p)[0].name, 'Jarrett Allen');
+  p.hidden.push('nba:4066328');
+  p.known.push('hills');
+  assert.deepEqual(rank(p).filter(s=>s.score).map(s=>s.id), ['gideon']);
+  assert.deepEqual(p.follows, []);
+});
+
+test('score states respect provider delays and require offset timestamps', () => {
+  const g = {game_id:'1', home:{name:'A',score:0}, away:{name:'B',score:0},date:'2026-12-12T01:00Z'};
+  const rows = games([{...g,state:'pre'}, {...g,state:'in'}, {...g,state:'post',completed:true},
+    {...g,state:'in',status:'Delayed'}, {...g,date:'2026-12-12'}], 'nba');
+  assert.deepEqual(rows.map(r=>r.state), ['Scheduled','Live','Final','Delayed']);
+  assert.equal(rows[0].title,'B at A');
+});
+
+const {
+  states,
+  preferences,
+  searchDirectory,
+  schoolFor,
+} = require("../directory.cjs");
+const { region, scoreboard } = require("../coverage.cjs");
+
+test("all states and DC resolve by name and abbreviation, with cities scoped to the selected state", () => {
+  assert.equal(Object.keys(states).length, 51);
+  for (const [code, name] of Object.entries(states)) {
+    for (const query of [code.toLowerCase(), name])
+      assert.equal(searchDirectory("state", query)[0].id, code);
+    assert.ok(searchDirectory("city", "", code).length > 0);
+  }
+  for (const [code, query, name] of [
+    ["TX", "hou", "Houston"],
+    ["TX", "Houston, TX", "Houston"],
+    ["TX", "Ft Worth", "Fort Worth"],
+    ["MN", "Saint Paul", "St. Paul"],
+    ["NM", "Espanola", "Española"],
+    ["MN", "Minneapolis", "Minneapolis"],
+    ["IL", "Springfield", "Springfield"],
+    ["MO", "Springfield", "Springfield"],
+  ]) {
+    const first = searchDirectory("city", query, code)[0];
+    assert.equal(first.name, name);
+    assert.equal(first.detail, code);
+  }
+  assert.deepEqual(searchDirectory("city", "Minneapolis", "TX"), []);
+  assert.deepEqual(searchDirectory("city", "Houston", ""), []);
+});
+
+test("school search matches campus names, mascots and acronyms across state lines", () => {
+  for (const [id, queries] of Object.entries({
+    228778: [
+      "ut austin",
+      "UT",
+      "University of Texas at Austin",
+      "longhorns",
+      "Texas Longhorns",
+    ],
+    228723: ["Texas A&M", "Texas A and M", "TAMU"],
+    225511: ["University of Houston", "UH", "U of H"],
+    225432: ["UHD", "University of Houston Downtown"],
+    229027: ["UT San Antonio", "UTSA"],
+    110662: ["UCLA"],
+    174066: ["Minnesota Twin Cities"],
+  })) {
+    for (const q of queries)
+      assert.equal(searchDirectory("school", q, "TX")[0]?.id, id, q);
+  }
+  assert.deepEqual(searchDirectory("school", "xyzzy missing school", "TX"), []);
+});
+
+test("school and team connections follow distinct IDs and survive reloading guest preferences", () => {
+  const p = preferences({
+    step: "Home",
+    inputs: [{ kind: "school", name: "UT Austin" }],
+    interests: ["Now/Basketball"],
+    follows: ["hills"],
+    theme: "Dark",
+  });
+  assert.equal(p.inputs[0].schoolId, "228778");
+  assert.deepEqual(p.sports, ["NBA"]);
+  p.homeState = "MN";
+  p.inputs.push(schoolFor("225511"));
+  assert.deepEqual(preferences(JSON.parse(JSON.stringify(p))), p);
+  const state = region(p),
+    ut = region(p, p.inputs[0]),
+    uh = region(p, p.inputs[1]);
+  assert.ok(ut.people.some((a) => a.name === "Bijan Robinson"));
+  assert.ok(ut.people.some((a) => a.name === "Kevin Durant"));
+  assert.ok(!uh.people.some((a) => a.name === "Kevin Durant"));
+  assert.equal(ut.people[0].league, "nba");
+  const rows = [
+    "Texas Longhorns",
+    "Houston Cougars",
+    "Minnesota Vikings",
+    "Houston Texans",
+  ].map((team) => ({
+    teams: [team, "Opponent"],
+    league: "nfl",
+    state: "Final",
+    time: 1,
+  }));
+  for (const [area, index] of [
+    [state, 2],
+    [ut, 0],
+    [uh, 1],
+  ])
+    assert.deepEqual(scoreboard(rows, p, area), [rows[index]]);
 });
 
 const { TABS, SHEETS, SHEET_ITEMS, pathOf, tabForUrl, isRoot, destination, nativeHome, readRouteMessage, navigationScript, SHELL_SCRIPT } = require('../tabs.cjs');

@@ -5,9 +5,12 @@ import html
 import os
 import re
 import urllib.request
+import urllib.parse
+from html.parser import HTMLParser
 import xml.etree.ElementTree as ET
 
 from paced_http import Fetcher
+from news_editorial import https_image
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 
@@ -68,6 +71,103 @@ RSS_FEEDS = [
 _ESPN_FETCHER = Fetcher(min_interval=0.5, retry_waits=(), cache_dir=CACHE_DIR,
                         cache_ttl=3600, host_budget=20,
                         headers={"User-Agent": "curl/8.5.0"})
+
+_RSS_FETCHER = Fetcher(min_interval=1.0, retry_waits=(), cache_dir=CACHE_DIR,
+                       cache_ttl=3600, host_budget=4)
+
+def espn_image(article):
+    for image in article.get("images") or []:
+        if isinstance(image, dict):
+            url = https_image(image.get("url") or image.get("href"))
+            if url:
+                return url
+    for field, image_field in (("athletes", "headshot"), ("teams", "logo")):
+        entities = article.get(field)
+        if isinstance(entities, list) and len(entities) == 1 and isinstance(entities[0], dict):
+            entity = entities[0]
+            metadata = entity.get(image_field)
+            if entity.get("id") and isinstance(metadata, dict):
+                url = https_image(metadata.get("href") or metadata.get("url"))
+                if url:
+                    return url
+    return None
+
+class _OpenGraphParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.image = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "meta" or self.image:
+            return
+        attrs = dict(attrs)
+        if (attrs.get("property") or "").lower() in ("og:image", "og:image:secure_url"):
+            self.image = https_image(attrs.get("content"))
+
+
+def parse_og_image(html_text):
+    parser = _OpenGraphParser()
+    parser.feed(html_text)
+    return parser.image
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Never follow a publisher redirect to an unapproved origin.
+        return None
+
+
+def enrich_open_graph(items):
+    """Opt-in only: configured hosts must permit HTML and image use.
+
+    Fixed bounded attempts, no requests from API/browser, no redirects, and
+    no guessing image URLs. The existing RSS/API metadata always wins.
+    """
+    allowed = {host.strip().lower() for host in
+               os.environ.get("LP_NEWS_OG_ALLOWED_HOSTS", "").split(",") if host.strip()}
+    if not allowed:
+        return
+    opener = urllib.request.build_opener(_NoRedirect())
+    attempts = 0
+    seen = set()
+    for item in items:
+        if attempts >= 8:
+            break
+        link = item.get("url", "")
+        if item.get("image_url") or link in seen:
+            continue
+        try:
+            parsed = urllib.parse.urlsplit(link)
+            if (parsed.scheme != "https" or parsed.hostname not in allowed
+                    or parsed.username or parsed.password or parsed.port not in (None, 443)):
+                continue
+            seen.add(link)
+            attempts += 1
+            request = urllib.request.Request(link, headers={"User-Agent": "LegendaryPicks News metadata"})
+            with opener.open(request, timeout=6) as response:
+                if response.headers.get_content_type() != "text/html":
+                    continue
+                image = parse_og_image(response.read(131072).decode("utf-8", "replace"))
+                if image:
+                    item["image_url"] = image
+        except (OSError, ValueError) as exc:
+            print("OG metadata unavailable:", item.get("source"), str(exc)[:120])
+
+
+def rss_image(item):
+    media = "{http://search.yahoo.com/mrss/}"
+    for tag in (media + "content", media + "thumbnail", "enclosure",
+                "{http://www.w3.org/2005/Atom}link"):
+        for el in item.iter(tag):
+            if tag == "enclosure" or tag.endswith("}link"):
+                if not (el.get("type") or "").startswith("image/"):
+                    continue
+            if el.get("medium") not in (None, "image"):
+                continue
+            url = https_image(el.get("url") or el.get("href"))
+            if url:
+                return url
+    return None
 
 _TAG_RE = re.compile(r"<[a-zA-Z/!][^>]{0,200}>")
 
@@ -154,6 +254,7 @@ def fetch_espn_story(url_or_id):
         "body": body or _clean(h.get("description", "")),
         "url": web or "https://www.espn.com/story/_/id/%s" % story_id,
         "published": _iso(h.get("published", "")),
+        "image_url": espn_image(h),
     }
 
 def collect_espn(leagues):
@@ -170,6 +271,7 @@ def collect_espn(leagues):
                     "url": (a.get("links", {}).get("web", {}).get("href")
                             or a.get("link", {}).get("href") or ""),
                     "published": _iso(a.get("published", "")),
+                    "image_url": espn_image(a),
                 })
         except Exception as e:
             items.append({"source": "espn-" + league, "headline": "FETCH ERROR: %s" % e,
@@ -180,7 +282,7 @@ def collect_rss():
     items = []
     for name, url in RSS_FEEDS:
         try:
-            root = ET.fromstring(_http_text(url))
+            root = ET.fromstring(_RSS_FETCHER.text(url))
             # RSS 2.0 <item> or Atom <entry> (SB Nation is Atom).
             for it in list(root.iter("item")) + list(root.iter("{http://www.w3.org/2005/Atom}entry")):
                 def txt(tag):
@@ -188,7 +290,7 @@ def collect_rss():
                     if el is None:
                         el = it.find("{http://www.w3.org/2005/Atom}" + tag)
                     return (el.text or "").strip() if el is not None else ""
-                title, link, desc = txt("title"), txt("link"), txt("summary")
+                title, link, desc = txt("title"), txt("link"), txt("summary") or txt("description")
                 if not title:
                     continue
                 if not link:
@@ -197,8 +299,10 @@ def collect_rss():
                         link = link_el.get("href", "")
                 items.append({"source": name, "headline": _clean(title),
                               "body": _clean(desc), "url": link,
-                              "published": _iso(txt("pubDate") or txt("updated"))})
+                              "published": _iso(txt("pubDate") or txt("published") or txt("updated")),
+                              "image_url": rss_image(it)})
         except Exception as e:
             items.append({"source": name, "headline": "FETCH ERROR: %s" % e,
                           "body": "", "url": "", "published": ""})
     return items
+

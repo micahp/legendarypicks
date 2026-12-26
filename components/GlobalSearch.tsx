@@ -49,7 +49,7 @@ export default function GlobalSearch() {
       {/* Mobile: search icon that toggles the input */}
       <button
         type="button" onClick={() => setMobileOpen(o => !o)} aria-label="Search players"
-        className="sm:hidden p-1.5 text-zinc-400 hover:text-zinc-200">
+        className="sm:hidden p-1.5 text-lp-muted hover:text-lp-text">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
@@ -61,15 +61,15 @@ export default function GlobalSearch() {
           ref={inputRef} type="text" value={q} onChange={e => setQ(e.target.value)} onKeyDown={onKey}
           onFocus={() => results.length > 0 && setOpen(true)}
           placeholder="Search players…"
-          className="w-full px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 placeholder-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="w-full px-3 py-1.5 rounded-lg border border-lp-line bg-lp-card text-lp-text placeholder:text-lp-muted text-sm focus:outline-none focus:ring-2 focus:ring-lp-accent"
         />
         {open && results.length > 0 && (
-          <div className="absolute top-full right-0 mt-1 w-64 rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl z-50 overflow-hidden">
+          <div className="absolute top-full right-0 mt-1 w-64 rounded-xl border border-lp-line bg-lp-card shadow-xl z-50 overflow-hidden">
             {results.slice(0, 8).map((p, i) => (
               <button key={p.id} onClick={() => go(p.id)} onMouseEnter={() => setActive(i)}
-                className={`w-full text-left px-4 py-2.5 flex justify-between items-center text-sm ${i === active ? 'bg-zinc-800' : 'hover:bg-zinc-800'}`}>
+                className={`w-full text-left px-4 py-2.5 flex justify-between items-center text-sm ${i === active ? 'bg-lp-sunk' : 'hover:bg-lp-sunk'}`}>
                 <span className="font-medium">{p.name}</span>
-                <span className="text-xs text-zinc-500">{p.team ? `${p.team} · ` : ''}{p.league?.toUpperCase()}</span>
+                <span className="text-xs text-lp-muted">{p.team ? `${p.team} · ` : ''}{p.league?.toUpperCase()}</span>
               </button>
             ))}
           </div>

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import NativeUfcPicks from './NativeUfcPicks';
 import NativeUfcLineup, { UfcBoards } from './NativeUfcLineup';
 import NativeUfcOptimizer from './NativeUfcOptimizer';
+import { themedSheet } from './themed';
 
 // Picks -> Lineup -> Boards on one screen. The full optimizer opens from Lineup and
 // keeps the Lineup segment selected. `route` is a new object on every navigation,
@@ -13,6 +14,7 @@ const SEGMENTS = [['predict', 'Picks'], ['lineup', 'Lineup'], ['boards', 'Leader
 const viewFor = tab => (['predict', 'lineup', 'boards', 'optimizer'].includes(tab) ? tab : 'predict');
 
 export default function NativeUfc({ route }) {
+  const styles = useStyles();
   const initial = viewFor(route?.tab);
   const [view, setView] = useState(initial);
   const [started, setStarted] = useState(() => ({ [initial]: true }));
@@ -63,7 +65,7 @@ export default function NativeUfc({ route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   screen: { flex: 1 },
   hidden: { display: 'none' },
   page: { padding: 16, paddingBottom: 32 },

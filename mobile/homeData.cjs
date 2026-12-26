@@ -26,8 +26,12 @@ function bracketAction(data) {
   if (data?.state === 'projected') return 'Practice your bracket';
   if (data?.state !== 'official') return null;
   if (data.entriesOpen) return 'Enter bracket challenge';
-  if (data.entriesOpen) return 'Explore the bracket';
   return 'View bracket & results';
+}
+// The prop stays featured only until its game starts.
+function featuredProp(data, now) {
+  const prop = data?.prop;
+  return prop?.player && prop.player_id != null && Date.parse(prop.matchup?.start_time) > now ? prop : null;
 }
 function poolOpen(data, now) {
   const lock = Date.parse(data?.slate?.lockAt);
@@ -58,4 +62,4 @@ function gamesForToday(rows, date) {
     (a.state==='post' ? Date.parse(b.date)-Date.parse(a.date) : Date.parse(a.date)-Date.parse(b.date)) ||
     String(a.game_id).localeCompare(String(b.game_id))).slice(0,8);
 }
-module.exports = {API_BASE,resolveApiBase,HOME_PATHS,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,poolOpen,conversations,gamesForToday};
+module.exports = {API_BASE,resolveApiBase,HOME_PATHS,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,featuredProp,poolOpen,conversations,gamesForToday};

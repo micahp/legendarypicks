@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestJson } from './apiClient.cjs';
 import CompetitionPanel from './CompetitionPanel';
+import TeamLogo from './TeamLogo';
 import { CFP_ROUNDS, CFP_POINTS, cfpDraw, participants, validate, select, modelBracket } from './bracketEngine.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Native CFB Bracket Challenge (the 2026 CFP bracket). Mirrors pages/brackets/index.tsx:
 // pick the 11 games, fill from seeds or the model, and compete through an account.
@@ -16,6 +18,8 @@ const when = value => {
 };
 
 export default function NativeBracket() {
+  const styles = useStyles();
+  const tint = useTint();
   const [tournament, setTournament] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(null);
@@ -144,7 +148,7 @@ export default function NativeBracket() {
       </View>
 
       {notice && <Text style={styles.warn}>{notice}</Text>}
-      {!loaded && <ActivityIndicator color="#22c55e" />}
+      {!loaded && <ActivityIndicator color={tint('#22c55e')} />}
 
       {loaded && !active && (
         <View style={styles.card}>
@@ -214,7 +218,10 @@ export default function NativeBracket() {
                       style={[styles.team, picked && styles.teamOn, !pickable && styles.disabled]}>
                       {team
                         ? <>
-                            <Text style={[styles.teamName, picked && styles.teamNameOn]}>{team.seed} {team.name}</Text>
+                            <View style={styles.teamHeading}>
+                              <TeamLogo league="ncaaf" team={team} />
+                              <Text style={[styles.teamName, picked && styles.teamNameOn]}>{team.seed} {team.name}</Text>
+                            </View>
                             <Text style={styles.faint}>{team.record || ''}{team.committeeRank ? ` · No. ${team.committeeRank}` : ''}{won === teamId ? ' · Won' : ''}</Text>
                           </>
                         : <Text style={styles.faint}>Winner of an earlier game</Text>}
@@ -237,6 +244,7 @@ export default function NativeBracket() {
 }
 
 function Action({ label, onPress, disabled }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={!!disabled}
       onPress={onPress} style={[styles.action, disabled && styles.disabled]}>
@@ -246,6 +254,7 @@ function Action({ label, onPress, disabled }) {
 }
 
 function Toggle({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.action, on && styles.chipOn]}>
       <Text style={styles.actionText}>{label}</Text>
@@ -254,6 +263,7 @@ function Toggle({ label, on, onPress }) {
 }
 
 function Chip({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
@@ -261,7 +271,7 @@ function Chip({ label, on, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   page: { padding: 16, gap: 12 },
   card: { backgroundColor: '#18181b', borderRadius: 12, padding: 14, gap: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
@@ -269,7 +279,8 @@ const styles = StyleSheet.create({
   kicker: { color: '#4ade80', fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   title: { color: '#e5e5e5', fontSize: 24, fontWeight: '700' },
   player: { color: '#e5e5e5', fontSize: 16, fontWeight: '700' },
-  teamName: { color: '#e5e5e5', fontSize: 15, fontWeight: '600' },
+  teamHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  teamName: { color: '#e5e5e5', fontSize: 15, fontWeight: '600', flexShrink: 1 },
   teamNameOn: { color: '#bbf7d0' },
   message: { color: '#9ca3af', fontSize: 14 },
   faint: { color: '#71717a', fontSize: 12 },

@@ -284,9 +284,11 @@ class PushToken(BaseModel):
 def register_push(body: PushToken, authorization: str | None = Header(default=None)):
     with transaction() as c:
         u = user(c, authorization)
+        c.execute("""DELETE FROM push_sent WHERE token=? AND EXISTS
+          (SELECT 1 FROM push_devices WHERE token=? AND user_id!=?)""",
+                  (body.token, body.token, u["id"]))
         c.execute("""INSERT INTO push_devices VALUES (?,?) ON CONFLICT(token)
           DO UPDATE SET user_id=excluded.user_id""", (body.token, u["id"]))
-        c.execute("DELETE FROM push_sent WHERE token=?", (body.token,))
     return {"ok": True}
 
 

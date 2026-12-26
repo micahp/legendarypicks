@@ -1,6 +1,28 @@
-# Legendary Picks mobile — native Home
+# Legendary Picks mobile
 
-Home and navigation are React Native code in this directory. Native Home launches without a web frontend and reads the existing API directly. Other tabs and deeper tools are temporarily WebView-based and open only when selected. No personalized onboarding or native contest submission is implemented here.
+Expo opens native state, hometown, school and sport onboarding. Guest preferences, follows, and game picks stay in SQLite on the device. There is no account sync or pick settlement. Location is optional and used only to suggest a city. A user must confirm before it changes their saved home. Native screens use the LP API for games, player profiles, prop history, news and the college playoff field. Source articles open externally.
+
+Search works offline. The city list includes the [2024 Census places and towns](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2024.html), Alief and New York City boroughs. Schools use [IPEDS HD2024](https://nces.ed.gov/ipeds/datacenter/data/HD2024.zip) active two- and four-year institutions in the states and DC, plus Elsik High School. Campus IDs link to the LP college football team names in collegeTeams.json. Search coverage exceeds sports coverage.
+
+The athlete snapshot uses [Sleeper player records](https://docs.sleeper.com/#players) from Dec 13, 2026, matched to LP by league, team and unique normalized player name. Each row holds LP ID, name, league, team and optional school ID. This is a partial snapshot of NFL and NBA affiliations. Refresh it before relying on later rosters. State players represent local team markets. A school connection represents an affiliation, without implying graduation.
+
+[Mobile release ledger](RELEASES.md)
+
+## Native sports tools
+
+Home, Scores and Props are tabs. Play links to UFC picks and lineups, the Bracket Challenge and Predict. More opens a sheet with Leagues, News, Predict, Esports, the Bracket Challenge and UFC picks (`MORE` in `nativeRoutes.cjs`). These screens use the existing Legendary Picks API. Their deeper routes link into the native app where supported.
+
+The native request client uses `https://legendarypicks.xyz/api` by default. An optional `EXPO_PUBLIC_LP_API_BASE` may point to another authorized HTTPS `/api` host. `EXPO_PUBLIC_LP_WEB_ORIGIN` configures first-party web links separately. Neither setting is a secret.
+
+The app stores guest preferences and follows in Expo SQLite, local competition identifiers in AsyncStorage and the shared sign-in session in SecureStore. CFP entries are account-owned. Expo Audio powers game radio, and the UFC optimizer can import a lineup file through the document picker.
+
+## NBA weekly lineup internal preview
+
+The offline NBA lineup example is available in development builds with
+`EXPO_PUBLIC_LP_NBA_LINEUP_PREVIEW=1`. It uses synthetic entries, scoring and
+rankings. The V0.3 release does not expose this route. The real pool, submission
+and scoring source is tracked in the [mobile release ledger](RELEASES.md) for
+V0.4.
 
 ## Run on a device
 
@@ -23,13 +45,12 @@ npx expo login
 
 Sign in to the same Expo account in Expo Go on your phone. The dependency
 check and tests are development checks, not a physical-device smoke test.
-There is no committed mobile lockfile at the time of this documentation update;
-use npm install rather than npm ci for a fresh checkout. Do not alter root
-dependencies or restart the managed LP web/backend services.
+The lockfile is committed. Do not alter root dependencies or restart the
+managed LP web/backend services.
 
 ### Optional environment overrides
 
-No environment file is required. Native Home reads `https://legendarypicks.xyz/api` by default, using GET requests. To use a different authorized HTTPS API, set `EXPO_PUBLIC_LP_API_BASE` in `mobile/.env.local`. The optional `EXPO_PUBLIC_LP_WEB_ORIGIN` affects legacy web tools only (defaults to the public site). These are independent settings; neither is a secret. Expo's Metro tunnel is not an API or frontend tunnel.
+No environment file is required. Native Home reads `https://legendarypicks.xyz/api` by default, using GET requests. To use a different authorized HTTPS API, set `EXPO_PUBLIC_LP_API_BASE` in `mobile/.env.local`. The optional `EXPO_PUBLIC_LP_WEB_ORIGIN` sets which web links count as first-party (defaults to the public site). These are independent settings; neither is a secret. Expo's Metro tunnel is not an API or frontend tunnel.
 
 ### Start Metro
 
@@ -63,7 +84,7 @@ the chosen start command; reinstall dependencies only when needed.
   or guess a scheme/port from a successful HTTPS request. The remote server
   need not be listed under Development Servers or Projects.
 
-Once Metro and the phone are connected, edit `NativeHome.js` or `App.js` and reload/Fast Refresh. No Next.js deployment is needed for native changes. Only explicitly opened legacy web tools depend on a web frontend deployment.
+Once Metro and the phone are connected, edit a screen and reload/Fast Refresh. No Next.js deployment is needed for native changes.
 
 ### Troubleshooting
 
@@ -85,9 +106,15 @@ Optional local simulators: `npm run ios` (macOS/Xcode) or
 
 ## Native Home and navigation
 
-Native Home (For You) renders from `NativeHome.js`. It is one scroll of sections, with no tabs or filters on the page. The first section, Get in the game, is a row of cards: UFC (only while a card is open for picks within a week) and the Bracket Challenge, whose state comes from `/api/brackets/cfp-2026`. With a UFC card open, the main event follows: pick a winner (saved with `POST /api/ufc/picks`, same device ID as the picks screen) and see the real crowd split from `/api/ufc/crowd` once you've picked. Live & upcoming, News & analysis, Fighters to watch and Featured player use the scoreboard, news, game story and featured APIs through `homeData.cjs`. Your people, Discover, Fan voices and the community boards are labeled samples from `previewContent.cjs`; there is no follow, community or poll API yet. Selection rules live in `forYou.cjs` (tested in `tests/forYou.test.cjs`). Pull to refresh. While the crowd split loads, Home shows a loading preview instead of a spinner that keeps its real footprint with pulsing zinc-800 bars, the web's skeleton rule (`Skeleton.js`, spec and state rule in `skeletonSpec.cjs`, tested in `tests/skeletonSpec.test.cjs`). A refresh keeps what is already on screen. UFC Pick'em shows the same kind of preview for the card, the fights, your record and each crowd split, and your record reads `—` when it can't be loaded rather than 0–0. The lineup shows a preview of the salary bar, six roster rows and the buttons while the pool loads.
+Native Home (For You) renders from `NativeHome.js`. It is one scroll of sections, with no tabs or filters on the page. The first section, Get in the game, is a row of cards: UFC (only while a card is open for picks within a week) and the Bracket Challenge, whose state comes from `/api/brackets/cfp-2026`. With a UFC card open, the main event follows: pick a winner (saved with `POST /api/ufc/picks`, same device ID as the picks screen) and see the real crowd split from `/api/ufc/crowd` once you've picked. Live & upcoming, News & analysis, Fighters to watch and Featured player use the scoreboard, news, game story and featured APIs through `homeData.cjs`. Your people shows athletes followed on this device. The example discovery story, fan poll and community boards are labeled previews. Athlete follows and preferences are stored on the phone. Selection rules live in `forYou.cjs` (tested in `tests/forYou.test.cjs`). Pull to refresh. While the crowd split loads, Home shows a loading preview instead of a spinner that keeps its real footprint with pulsing zinc-800 bars, the web's skeleton rule (`Skeleton.js`, spec and state rule in `skeletonSpec.cjs`, tested in `tests/skeletonSpec.test.cjs`). A refresh keeps what is already on screen. UFC Pick'em shows the same kind of preview for the card, the fights, your record and each crowd split, and your record reads `—` when it can't be loaded rather than 0–0. The lineup shows a preview of the salary bar, six roster rows and the buttons while the pool loads.
 
-Tabs are Home, Scores, Play, Explore and Profile (`tabs.cjs`, icons in `TabIcon.js`). Play opens a sheet with UFC picks, UFC lineup, Bracket Challenge and Predict; Explore opens News, Props, Esports and refresh; Profile is a placeholder note. The UFC screen (`NativeUfc.js`) has Picks, Lineup and Leaderboards. Lineup (`NativeUfcLineup.js`) starts from your picked winners matched by name into the published DraftKings pool, can fill open spots with the existing optimizer, and saves on the phone only. Leaderboards show board names with no ranks until scoring exists. Other destinations still open existing web tools on demand. Verify the physical device, actual API payloads, navigation and event-lock behavior before claiming completion.
+The shell is `Mobile.js`. Tabs are Home, Scores, Props, Play, Profile and More. More opens a sheet. The others stay mounted after the first visit. Other screens open on top with a Back button. `screenFor` in `nativeRoutes.cjs` turns a path such as `/game/nba/1` or `/leagues/ufc?tab=lineup` into a tab or a screen. Leagues (`NativeLeagues.js`, `leagues.cjs`) lists every league and opens its standings, stat leaders or rankings. There is no WebView shell. `tabs.cjs` holds its old route rules and is used only by tests.
+
+Home shows the reader's own state, schools and extra leagues between Live & upcoming and News & analysis. They come from onboarding (`HomeAreas` in `Boards.js`). Scores (`NativeScores.js`) and Props (`NativeProps.js`) are the full live boards for every league. Play lists UFC picks, UFC lineup, Bracket Challenge, Predict and your saved game picks. Search opens the people and team search (`Explore` in `Details.js`).
+
+Screens written for the dark design use `themedSheet` and `useTint` from `themed.js`. Dark colors stay as written. Light colors come from the tables in `themeColors.cjs`. A new color in one of these screens needs a row there (tested in `tests/mergedShell.test.cjs`).
+
+The UFC screen (`NativeUfc.js`) has Picks, Lineup and Leaderboards. Lineup (`NativeUfcLineup.js`) starts from your picked winners matched by name into the published DraftKings pool, can fill open spots with the existing optimizer, and saves on the phone only. Leaderboards show board names with no ranks until scoring exists.
 
 ## Internal builds
 
@@ -109,30 +136,3 @@ npx eas-cli@latest build --platform ios --profile preview
 An Apple Developer account and registered devices are needed for ad hoc iOS
 distribution. The existing 512px web icon is reused for this preview; verify
 generated assets and supply store-quality artwork before submission.
-
-## Acceptance checks (not yet run on native devices)
-
-- Compare the exact deployed website against the wrapper on iOS and Android.
-  Open Home, Scores, Props, Leagues, News, Esports, Predict, Brackets, search,
-  a game, a player, and all existing UFC optimizer/leaderboard and fantasy
-  entry points that actually exist in that deployment. Record each URL and
-  observable result; distinguish missing web features from wrapper failures.
-- Check relative API requests, loading/empty/live/final states, keyboard,
-  390px layout, safe areas, larger text, scroll, rotation, back/forward
-  (including Next client-side routes), refresh and foreground/relaunch.
-- Check external news links, same-origin popups, embedded video/audio and
-  fullscreen playback. Subframe callbacks vary by platform; verify real media.
-  External top-level HTTP(S) links open the system browser; other schemes are
-  deliberately blocked. No arbitrary JS message bridge or native permissions.
-- Check loss of connectivity, HTTP 4xx/5xx, retry and renderer termination.
-  Retry remounts the WebView on error and can lose page-local state/history.
-  Verify cookies, site storage and any supported sign-in flow across relaunch.
-- Record actual content and errors, not just HTTP status or a green unit test.
-  Compare startup and interactions with mobile Safari/Chrome.
-
-This wrapper preserves the current dark web palette; it does not implement
-light mode, personalized onboarding/feed, native fantasy, notifications or
-new backend services. It is not an App Store-ready release. Apple guideline
-4.2 requires functionality beyond a repackaged website; review odds/contest
-features, privacy, content rights, age ratings, and store rules before a
-public submission. No production deployment or model changes are needed.

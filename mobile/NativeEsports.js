@@ -6,6 +6,8 @@ import {
   PARENT_HOST, buildBroadcastViews, clockLabel, fmtCountdown, fmtViewers, groupByLocalDay, liveMatchKey,
   playableSources, playerDocument, splitSchedule, watchLabel,
 } from './esportsLogic.cjs';
+import { themedSheet, useTint } from './themed';
+import TeamLogo from './TeamLogo';
 
 // Native Esports, live watch only: the broadcasts on air now, their embedded players, Up Next, and
 // the rest of the live board. The league desk, MSI and EWC modules and the upcoming schedule stay on the web.
@@ -13,6 +15,8 @@ const POLL_MS = 10_000;
 const PLAYER_BASE = `https://${PARENT_HOST}`;
 
 export default function NativeEsports({ navigate }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [upcoming, setUpcoming] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -84,7 +88,7 @@ export default function NativeEsports({ navigate }) {
       </View>
 
       {!loaded ? (
-        <ActivityIndicator color="#22c55e" style={styles.spinner} />
+        <ActivityIndicator color={tint('#22c55e')} style={styles.spinner} />
       ) : loadError && !upcoming ? (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{loadError}</Text>
@@ -155,8 +159,8 @@ export default function NativeEsports({ navigate }) {
             <View style={styles.upNext}>
               <View style={styles.upNextCopy}>
                 <Text style={styles.upNextLabel}>Up Next</Text>
-                <Text style={styles.upNextTeam}>{featured.upNext.teamA}</Text>
-                <Text style={styles.upNextTeam}>{featured.upNext.teamB}</Text>
+                <EsportsTeam match={featured.upNext} side="A" style={styles.upNextTeam} size={18} />
+                <EsportsTeam match={featured.upNext} side="B" style={styles.upNextTeam} size={18} />
               </View>
               {featured.upNext.startTime ? (
                 <View style={styles.countdown}>
@@ -201,7 +205,7 @@ export default function NativeEsports({ navigate }) {
           {upcoming.error ? <Text style={styles.muted}>Schedule unavailable right now — retrying.</Text> : null}
           {!upcoming.error && upcoming.building && slate.length === 0 ? (
             <View style={styles.building}>
-              <ActivityIndicator color="#ef4444" />
+              <ActivityIndicator color={tint('#ef4444')} />
               <Text style={styles.muted}>Building the board. Pulling live matches, schedule, and results.</Text>
             </View>
           ) : null}
@@ -241,6 +245,7 @@ export default function NativeEsports({ navigate }) {
 
 // One scheduled or finished match, as on the web's Schedule & Results list.
 function ScheduleRow({ m }) {
+  const styles = useStyles();
   const finished = !!m.finished;
   const edge = m.model?.edge;
   const strongEdge = edge && Math.abs(edge) >= 4;
@@ -254,12 +259,12 @@ function ScheduleRow({ m }) {
       </View>
       <View style={styles.rowMain}>
         <View style={styles.rowTeamLine}>
-          <Text style={[styles.rowTeam, lineClass('a')]} numberOfLines={1}>{m.teamA}</Text>
+          <EsportsTeam match={m} side="A" style={[styles.rowTeam, lineClass('a')]} size={20} />
           {finished && m.score ? <Text style={styles.rowScore}>{m.score.a ?? '–'}</Text> : null}
         </View>
         <Text style={styles.vs}>v</Text>
         <View style={styles.rowTeamLine}>
-          <Text style={[styles.rowTeam, lineClass('b')]} numberOfLines={1}>{m.teamB}</Text>
+          <EsportsTeam match={m} side="B" style={[styles.rowTeam, lineClass('b')]} size={20} />
           {finished && m.score ? <Text style={styles.rowScore}>{m.score.b ?? '–'}</Text> : null}
         </View>
         <View style={styles.meta}>
@@ -290,24 +295,39 @@ function isPlayable(watch) {
   return playableSources(watch).length > 0;
 }
 
+function EsportsTeam({ match, side, style, size }) {
+  const styles = useStyles();
+  const team = { name: match['team' + side], logo: match['logo' + side] };
+  const league = match.title === 'Call of Duty' ? 'cod' : 'esports';
+  return (
+    <View style={styles.teamIdentity}>
+      <TeamLogo league={league} team={team} size={size} />
+      <Text style={style} numberOfLines={1}>{team.name}</Text>
+    </View>
+  );
+}
+
 function MatchTeams({ match, compact = false }) {
+  const styles = useStyles();
   const scoreA = match.score?.a;
   const scoreB = match.score?.b;
   return (
     <View style={[styles.teams, compact && styles.teamsCompact]}>
       <View style={styles.teamRow}>
-        <Text style={[styles.teamName, compact && styles.teamNameCompact, match.finished && match.winner === 'b' && styles.dim]} numberOfLines={1}>{match.teamA}</Text>
+        <EsportsTeam match={match} side="A" size={compact ? 20 : 26}
+          style={[styles.teamName, compact && styles.teamNameCompact, match.finished && match.winner === 'b' && styles.dim]} />
         {match.score ? <Text style={styles.score}>{scoreA ?? '–'}</Text> : null}
       </View>
       <View style={styles.teamRow}>
-        <Text style={[styles.teamName, compact && styles.teamNameCompact, match.finished && match.winner === 'a' && styles.dim]} numberOfLines={1}>{match.teamB}</Text>
+        <EsportsTeam match={match} side="B" size={compact ? 20 : 26}
+          style={[styles.teamName, compact && styles.teamNameCompact, match.finished && match.winner === 'a' && styles.dim]} />
         {match.score ? <Text style={styles.score}>{scoreB ?? '–'}</Text> : null}
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   pad: { padding: 16, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -333,6 +353,7 @@ const styles = StyleSheet.create({
   teams: { gap: 6 },
   teamsCompact: { gap: 4 },
   teamRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  teamIdentity: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
   teamName: { color: '#f4f4f5', fontSize: 17, fontWeight: '700', flexShrink: 1 },
   teamNameCompact: { fontSize: 14 },
   dim: { color: '#71717a' },

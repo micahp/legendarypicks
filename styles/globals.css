@@ -2,12 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter, self-hosted (SIL Open Font License), one variable file for weights 400-900. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 html,
 body {
   padding: 0;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen,
+  font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen,
     Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif;
+  font-feature-settings: 'tnum' 0, 'cv11' 1;
   background-color: #0f0f11;
   color: #e5e5e5;
 }
@@ -19,6 +31,44 @@ a {
 
 * {
   box-sizing: border-box;
+}
+
+/* Two themes (AGENTS.md, Frontend), reusing the palettes that already exist rather than new ones
+   (docs/specifications/MOBILE-ONBOARDING.md, "Visual system", and mobile/ui.js palette()):
+   dark is the site's existing two-tone with its green brand; light is the approved blue light
+   palette the mobile app uses. Pages marked .lp-theme follow html[data-theme], set before
+   paint by pages/_document.tsx from the device's System / Light / Dark choice. Every other
+   page keeps the dark two-tone. Values are space-separated RGB for Tailwind's lp-* colors. */
+:root {
+  --c-bg: 15 15 17;         /* #0F0F11 ink-900, page */
+  --c-card: 24 24 27;       /* #18181B zinc-900, cards */
+  --c-sunk: 39 39 42;       /* #27272A zinc-800, chips and skeletons */
+  --c-line: 39 39 42;       /* #27272A border */
+  --c-text: 229 229 229;    /* #E5E5E5 */
+  --c-muted: 156 163 175;   /* #9CA3AF */
+  --c-brand: 34 197 94;     /* #22C55E brand emerald: LP mark, kickers */
+  --c-accent: 34 197 94;    /* #22C55E primary action (Go Pro, links) */
+  --c-on-accent: 15 15 17;  /* dark text on emerald */
+  --c-pos: 34 197 94;       /* cleared the line */
+  --c-neg: 248 113 113;     /* stayed under */
+  --c-live: 255 113 150;    /* #FF7196, the app's live color */
+}
+html[data-theme='light'] .lp-theme {
+  --c-bg: 255 255 255;      /* #FFFFFF */
+  --c-card: 255 255 255;    /* cards are white on white, set off by the border (the mockup) */
+  --c-sunk: 245 246 248;    /* #F5F6F8 surface */
+  --c-line: 227 227 230;    /* #E3E3E6 */
+  --c-text: 11 11 12;       /* #0B0B0C */
+  --c-muted: 83 93 108;     /* #535D6C */
+  --c-brand: 22 119 255;    /* #1677FF brand blue */
+  --c-accent: 9 89 200;     /* #0959C8 the app's action blue (contrast-checked on white) */
+  --c-on-accent: 255 255 255;
+  --c-pos: 22 163 74;
+  --c-neg: 220 38 38;
+  --c-live: 176 24 56;      /* #B01838 */
+}
+html[data-theme='light'] body:has(.lp-theme) {
+  background-color: #ffffff;
 }
 
 :root {
@@ -69,3 +119,8 @@ a {
 .lp-scroll::-webkit-scrollbar-track { background: transparent; }
 .lp-scroll::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 9999px; }
 .lp-scroll::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+/* Team logos the app marks as low contrast get a pad (mobile/teamLogos.cjs logoBackground). */
+html:not([data-theme='light']) .lp-team-logo[data-contrast='dark'] { background: #F5F6F8; padding: 2px; border-radius: 4px; }
+html[data-theme='light'] .lp-team-logo[data-contrast='light']:not([data-surface='dark']) { background: #27272A; padding: 2px; border-radius: 4px; }
+.lp-team-logo[data-surface='dark'][data-contrast='dark'] { background: #F5F6F8; padding: 8px; border-radius: 16px; }

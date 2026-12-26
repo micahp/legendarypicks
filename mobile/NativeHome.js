@@ -2,17 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
 import { feedKey, gameStories, gameStoryLabel, homeFeed } from './gameStoryFeed.cjs';
-import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, eligibleFights, gamesForToday, readJson } from './homeData.cjs';
+import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, eligibleFights, featuredProp, gamesForToday, readJson } from './homeData.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
-import { SAMPLE_DISCOVER, SAMPLE_PEOPLE } from './previewContent.cjs';
-import TabIcon from './TabIcon';
+import { SAMPLE_DISCOVER } from './previewContent.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
+import { themedSheet, useTint } from './themed';
+import TeamLogo from './TeamLogo';
 
 // For You, one scroll of sections. The live ones are the game cards (UFC only while a
 // card is open for picks), the main event pick with the real crowd split, games, fighters,
-// the featured player and news. The people, discovery and fan blocks are labeled previews
-// until follows, communities and polls have an API.
+// the featured player and news. `children` are the reader's own places and schools.
 const C = { bg: '#0f0f11', panel: '#18181b', line: '#27272a', text: '#e5e5e5', muted: '#9ca3af', faint: '#71717a', green: '#22c55e' };
 const lastName = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
 const kickerDay = (lockAt, now) => {
@@ -25,6 +25,7 @@ const kickerDay = (lockAt, now) => {
 const dateText = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 
 function Section({ title, link, onPress, children }) {
+  const s = useStyles();
   return (
     <View style={s.section}>
       <View style={s.rowBetween}>
@@ -37,6 +38,7 @@ function Section({ title, link, onPress, children }) {
 }
 
 function Action({ label, onPress, secondary = false }) {
+  const s = useStyles();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[s.action, secondary && s.actionSecondary]}>
       <Text style={[s.actionText, secondary && s.link]}>{label}</Text>
@@ -45,12 +47,14 @@ function Action({ label, onPress, secondary = false }) {
 }
 
 function Preview({ label = 'Preview' }) {
+  const s = useStyles();
   return <Text style={s.preview}>{label}</Text>;
 }
 
 // Loading previews: same footprint as the card they stand in for, bars only,
 // the way the web's QuietCard and skeletons do it. They never show a number.
 function CrowdSkeleton() {
+  const s = useStyles();
   return (
     <SkeletonCard label="Loading what other fans picked" style={s.split}>
       <View style={s.rowBetween}><Bar width="30%" height={13} /><Bar width="30%" height={13} /></View>
@@ -60,10 +64,11 @@ function CrowdSkeleton() {
   );
 }
 
-export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0 }) {
+export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, children }) {
+  const s = useStyles();
+  const tint = useTint();
   const [refresh, setRefresh] = useState(0);
   const [card, setCard] = useState(null);
-  const [cardError, setCardError] = useState(null);
   const [pool, setPool] = useState({ ready: false, pending: true, failed: false });
   const [bracket, setBracket] = useState({ data: null, status: null, pending: true });
   const [crowd, setCrowd] = useState({ data: null, pending: false, failed: false });
@@ -81,7 +86,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 
   useEffect(() => {
     const controller = new AbortController();
-    setBusy(true); setCardError(null); setSaveError(null);
+    setBusy(true); setSaveError(null);
     setPool(prev => ({ ...prev, pending: true }));
     setBracket(prev => ({ ...prev, pending: true }));
     Promise.allSettled([
@@ -92,11 +97,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       getJson('/brackets/cfp-2026', { signal: controller.signal })
         .then(data => { if (!controller.signal.aborted) setBracket({ data, status: null, pending: false }); })
         .catch(error => { if (!controller.signal.aborted) setBracket({ data: null, status: error.status || 'error', pending: false }); }),
-    ]).then(([cardResult]) => {
-      if (controller.signal.aborted) return;
-      if (cardResult.status === 'rejected') setCardError('The UFC card could not be loaded. Pull to refresh.');
-      setBusy(false);
-    });
+    ]).then(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
   }, [refresh, refreshToken]);
 
@@ -161,26 +162,18 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const date = new Date(clock);
   const openFights = eligibleFights(card, clock);
   const fights = openFights.filter(f => f.fightKey !== hero?.fightKey);
-  const prop = data.featured?.prop;
+  const prop = featuredProp(data.featured, clock);
   const games = gamesForToday(data.games || [], date);
   const news = homeFeed(conversations(data.news), gameStories(data.gameStories, clock));
 
   return (
     <ScrollView style={s.root} contentContainerStyle={s.content}
-      refreshControl={<RefreshControl refreshing={(busy || feedBusy) && !!card} onRefresh={() => setRefresh(x => x + 1)} tintColor={C.green} />}>
-      <View style={s.header}>
-        <View style={s.mark}><Text style={s.markText}>LP</Text></View>
-        <View style={s.headerActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Explore" onPress={() => openSheet('explore')} style={s.iconButton}>
-            <TabIcon name="search" color={C.text} size={22} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => openSheet('profile')} style={s.iconButton}>
-            <TabIcon name="profile" color={C.text} size={22} />
-          </Pressable>
-        </View>
-      </View>
+      refreshControl={<RefreshControl refreshing={(busy || feedBusy) && !!card} onRefresh={() => setRefresh(x => x + 1)} tintColor={tint(C.green)} />}>
       <Text style={s.date}>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
-      <Text style={s.title}>For You</Text>
+      <View style={s.rowBetween}>
+        <Text accessibilityRole="header" style={s.title}>For You</Text>
+        {onPersonalize && <Pressable accessibilityRole="button" onPress={onPersonalize} style={s.touch}><Text style={s.link}>Personalize</Text></Pressable>}
+      </View>
       {!API_BASE && <Text style={s.warning}>Invalid API base. Configure a valid HTTPS API URL.</Text>}
 
       <Section title="Get in the game">
@@ -202,7 +195,6 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
           </View>
         </ScrollView>
       </Section>
-      {cardError && <Text style={s.warning}>{cardError}</Text>}
 
       {/* Pick the main event. */}
       {hero && (
@@ -248,17 +240,22 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         {!games.length && !failed.games && <Text style={s.muted}>{feedBusy ? 'Loading games…' : 'No eligible games in this preview today.'}</Text>}
         {games.map(g => (
           <Pressable accessibilityRole="button" key={g.league + ':' + g.game_id} style={s.game}
-            onPress={() => navigate('/game/' + g.league + '/' + encodeURIComponent(String(g.game_id)))}>
+            onPress={() => navigate('/game/' + g.league + '/' + encodeURIComponent(String(g.game_id)), g)}>
             <Text style={s.kicker}>{g.league.toUpperCase()} · {g.state === 'in' ? 'LIVE' : g.state === 'post' ? 'FINAL' : dateText(g.date) || 'Scheduled'}</Text>
             {[g.away, g.home].map((team, i) => (
               <View key={i} style={s.rowBetween}>
-                <Text style={s.body}>{team.name}</Text>
+                <View style={s.matchTeam}>
+                  <TeamLogo league={g.league} team={team} />
+                  <Text style={[s.body, s.matchTeamName]}>{team.name}</Text>
+                </View>
                 {g.state !== 'pre' && team.score !== null && team.score !== undefined && team.score !== '' && <Text style={s.body}>{String(team.score)}</Text>}
               </View>
             ))}
           </Pressable>
         ))}
       </Section>
+
+      {children}
 
       <Section title="News & analysis" link="News" onPress={() => navigate('/news')}>
         {failed.news && <Text style={s.warning}>Conversations unavailable. Pull to refresh.</Text>}
@@ -286,9 +283,10 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </Section>
       )}
 
-      {prop?.player && prop.player_id != null && (
+      {prop && (
         <Section title="Featured player">
           <Pressable accessibilityRole="button" style={s.game} onPress={() => navigate('/player/' + encodeURIComponent(String(prop.player_id)))}>
+            <Text style={s.kicker}>{[prop.matchup.away, prop.matchup.home].filter(Boolean).join(' at ')} · {dateText(prop.matchup.start_time)}</Text>
             <Text style={s.cardTitle}>{prop.player}</Text>
             <Text style={s.muted}>{[prop.team, String(prop.market || '').replace(/_/g, ' '), prop.line != null ? 'Line ' + prop.line : null].filter(Boolean).join(' · ')}</Text>
             {Array.isArray(prop.games) && prop.games.length > 0 && <Text style={s.body}>Recent values: {prop.games.slice(-5).map(g => g.value == null ? '—' : String(g.value)).join(' · ')}</Text>}
@@ -296,14 +294,13 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </Section>
       )}
 
-      <View style={s.sectionHead}><Text style={s.heading}>Your people</Text><Preview label="Sample" /></View>
+      <View style={s.sectionHead}><Text style={s.heading}>Your people</Text></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>
-        {SAMPLE_PEOPLE.map(person => (
-          <View key={person.id} style={s.person} accessible accessibilityLabel={person.name + ', sample'}>
-            <View style={s.avatar}><Text style={s.avatarText}>{person.initials}</Text></View>
+        {people.map(person => (
+          <Pressable key={person.id} style={s.person} accessibilityRole="button" onPress={() => openPlayer(person)}>
+            <View style={s.avatar}><Text style={s.avatarText}>{person.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</Text></View>
             <Text style={s.personName} numberOfLines={1}>{person.name}</Text>
-            <Text style={s.faint} numberOfLines={1}>{person.note}</Text>
-          </View>
+          </Pressable>
         ))}
         <Pressable accessibilityRole="button" onPress={() => openSheet('explore')} style={s.person}>
           <View style={[s.avatar, s.avatarAdd]}><Text style={s.addText}>+</Text></View>
@@ -347,14 +344,11 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themedSheet({
+  matchTeam: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  matchTeamName: { flexShrink: 1 },
   root: { flex: 1, backgroundColor: C.bg },
   content: { padding: 20, gap: 14, paddingBottom: 32 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  mark: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-  markText: { color: C.bg, fontWeight: '900', fontSize: 14 },
-  headerActions: { flexDirection: 'row', gap: 4 },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   date: { color: C.muted, fontSize: 14, marginTop: 4 },
   title: { color: C.text, fontSize: 34, fontWeight: '800', marginTop: -8 },
   section: { gap: 10, marginTop: 8 },

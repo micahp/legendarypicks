@@ -304,7 +304,8 @@ def test_kick_skips_games_beyond_the_horizon(monkeypatch, harness, exercise_stor
         {"game_id": "far", "home": {"abbrev": "MIA"}, "away": {"abbrev": "TOR"}, "state": "pre", "date": _far()},
         {"game_id": "soon", "home": {"abbrev": "MIA"}, "away": {"abbrev": "TOR"}, "state": "pre", "date": _soon()},
     ])
-    assert len(started) == 1
+    # Story generations only; the story-lead warmer runs on its own thread.
+    assert len([t for t in started if "kick_game_stories" in t.__qualname__]) == 1
 
 
 def test_scoreboard_ingest_rechecks_cached_deterministic_previews(

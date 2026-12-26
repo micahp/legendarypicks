@@ -2,10 +2,27 @@
   "expo": {
     "name": "Legendary Picks",
     "slug": "legendary-picks",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-audio",
+      "expo-asset",
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Suggest a city for your hometown. You choose whether to use it.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false,
+          "isIosReducedAccuracyByDefault": true
+        }
+      ],
+      "expo-image"
+    ],
     "platforms": [
       "ios",
       "android"
@@ -21,11 +38,6 @@
       "image": "./assets/icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#0f0f11"
-    },
-    "plugins": [
-      "expo-audio",
-      "expo-asset",
-      "expo-notifications"
-    ]
+    }
   }
 }

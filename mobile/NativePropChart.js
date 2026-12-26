@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { getJson } from './apiClient.cjs';
+import { themedSheet, useTint } from './themed';
 
 // Native port of components/Props/PropChart.tsx: one bar per game against the line,
 // green for a hit and red for a miss, with value, opponent and date under each bar.
@@ -21,6 +22,8 @@ const shortDate = iso => {
 const pctText = value => (value === null || value === undefined ? '—' : Math.round(value * 100) + '%');
 
 export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
+  const styles = useStyles();
+  const tint = useTint();
   const [win, setWin] = useState(initialWindow);
   const [venue, setVenue] = useState('all');
   const [vsOpp, setVsOpp] = useState(false);
@@ -166,7 +169,7 @@ export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
               <Chip key={t.player_id} label={`${t.name} (${t.games_out})`} on={without === t.player_id} onPress={() => setWithout(t.player_id)} />
             ))}
           </View>
-          {without !== null && filterLoading && <ActivityIndicator color="#22c55e" />}
+          {without !== null && filterLoading && <ActivityIndicator color={tint('#22c55e')} />}
           {without !== null && filterFailed && <Text style={styles.bad}>Could not load the sample without {selectedName}.</Text>}
           {without !== null && filtered && !filterLoading && (
             <Text style={styles.muted}>
@@ -191,12 +194,12 @@ export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
                   const x = i * (BAR_W + GAP);
                   if (g.status === 'dnp' || g.value === null || g.value === undefined) {
                     return (
-                      <View key={i} style={[styles.marker, { left: x + BAR_W / 2 - 4, top: PAD_TOP + CHART_H - 6, backgroundColor: g.status === 'dnp' ? '#71717a' : '#f59e0b' }]} />
+                      <View key={i} style={[styles.marker, { left: x + BAR_W / 2 - 4, top: PAD_TOP + CHART_H - 6, backgroundColor: tint(g.status === 'dnp' ? '#71717a' : '#f59e0b', 'fill') }]} />
                     );
                   }
                   const barH = Math.max(3, CHART_H * (g.value - minVal) / range);
                   return (
-                    <View key={i} style={[styles.bar, { left: x, top: PAD_TOP + CHART_H - barH, height: barH, backgroundColor: isHit(g.value) ? GREEN : RED }]} />
+                    <View key={i} style={[styles.bar, { left: x, top: PAD_TOP + CHART_H - barH, height: barH, backgroundColor: tint(isHit(g.value) ? GREEN : RED, 'fill') }]} />
                   );
                 })}
               </View>
@@ -223,6 +226,7 @@ export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
 }
 
 function Chip({ label, on, onPress }) {
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
       style={[styles.chip, on && styles.chipOn]}>
@@ -231,7 +235,7 @@ function Chip({ label, on, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet({
   wrap: { gap: 10 },
   wrapInner: { gap: 6 },
   headline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
