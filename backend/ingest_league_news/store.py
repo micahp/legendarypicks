@@ -44,6 +44,7 @@ def upsert(items, dry_run=False):
           published TEXT NOT NULL DEFAULT '',
           key_player TEXT,
           conv_id TEXT,
+          image_url TEXT,
           first_seen TEXT NOT NULL DEFAULT (datetime('now')));
         """)
         con.commit()
