@@ -6,8 +6,11 @@ import { trackPickMade } from '../lib/analytics'
 import { groupSportNavigation, leagueNavigationLabel, SportGroup } from '../components/Navigation/sports'
 import SportIcon from '../components/SportIcon'
 import HorizontalScrollRail from '../components/HorizontalScrollRail'
+import TeamLogo from '../components/TeamLogo'
+import { esportsLogoLeague } from '../lib/teamLogos.cjs'
 
 type Side = 'A' | 'B' | 'D'
+
 interface Match { matchKey: string; teamA: string; teamB: string; title: string; league: string; startTime: number | null; logoA: string | null; logoB: string | null; seedA?: number | null; seedB?: number | null; live: boolean; finished: boolean; allowDraw?: boolean; favorite?: { name: string; pct: number } | null }
 interface TitleOption { slug: string; label: string; match_count: number; live_count: number; result_count: number; next_start: number | null }
 interface PredictSlate { schema_version: string; selected_title: { slug: string; label: string }; titles: TitleOption[]; matches: Match[]; match_count: number; has_more: boolean; building: boolean; error: string | null; source: string | null }
@@ -229,7 +232,7 @@ export default function PredictPage() {
         const locked = match.live || match.finished || match.startTime === null || match.startTime <= Date.now()
         return <div key={match.matchKey} className="mb-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
           <div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">{match.live ? <span className="text-[#ff3d71]">LIVE</span> : timeLabel(match.startTime)}{allEsports && <span className="ml-2 text-zinc-400">{match.title}</span>}</div><a href={isEsports ? '/esports' : '/scores'} className="shrink-0 text-[11px] font-medium uppercase tracking-wider text-zinc-500 hover:text-zinc-200">{isEsports ? 'Watch' : 'Scores'} ↗</a></div>
-          <div className="flex items-center justify-between gap-3"><TeamLine name={match.teamA} logo={match.logoA} seed={match.seedA} /><span className="text-xs text-zinc-600">vs</span><TeamLine name={match.teamB} logo={match.logoB} seed={match.seedB} /></div>
+          <div className="flex items-center justify-between gap-3"><TeamLine league={isEsports ? esportsLogoLeague(match.title) : match.league} name={match.teamA} logo={match.logoA} seed={match.seedA} /><span className="text-xs text-zinc-600">vs</span><TeamLine league={isEsports ? esportsLogoLeague(match.title) : match.league} name={match.teamB} logo={match.logoB} seed={match.seedB} /></div>
           <div className="mt-3">{existing ? <><div className="text-sm"><span className="text-zinc-500">You picked </span><span className="font-semibold text-zinc-50">{existing.side === 'D' ? 'Draw' : existing.side === 'A' ? match.teamA : match.teamB}</span></div><CrowdReveal match={match} crowd={crowd[match.matchKey]} /></> : locked ? <p className="text-sm text-zinc-500">{match.live ? 'Picks closed — game in progress.' : 'Picks closed.'}</p> : <div className={`grid gap-3 ${match.allowDraw ? 'grid-cols-3' : 'grid-cols-2'}`}><PickButton disabled={submittingKey === match.matchKey} onClick={() => makePick(match, 'A')}>Pick {match.teamA}</PickButton>{match.allowDraw && <PickButton disabled={submittingKey === match.matchKey} onClick={() => makePick(match, 'D')}>Pick Draw</PickButton>}<PickButton disabled={submittingKey === match.matchKey} onClick={() => makePick(match, 'B')}>Pick {match.teamB}</PickButton></div>}</div>
         </div>
       })}</section>) : null}
@@ -325,7 +328,7 @@ function PredictionSportPills({ groups, selectedGroup, selectedLeague, onSelectG
 }
 function FilterPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) { return <button type="button" onClick={onClick} className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${active ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-zinc-800 bg-zinc-900/60 text-zinc-500 hover:text-zinc-300'}`}>{children}</button> }
 function PickButton({ disabled, onClick, children }: { disabled: boolean; onClick: () => void; children: React.ReactNode }) { return <button disabled={disabled} onClick={onClick} className="rounded-lg border border-zinc-700 bg-zinc-800/60 px-3 py-2 text-sm font-semibold text-zinc-200 hover:border-zinc-500 hover:text-zinc-50 disabled:cursor-not-allowed disabled:opacity-50">{children}</button> }
-function TeamLine({ name, logo, seed }: { name: string; logo: string | null; seed?: number | null }) { return <div className="flex min-w-0 items-center gap-2">{logo && <img src={logo} alt="" className="h-6 w-6 rounded-sm object-contain" />}<span className="truncate text-sm font-semibold text-zinc-100">{seed ? `(${seed}) ` : ''}{name}</span></div> }
+function TeamLine({ league, name, logo, seed }: { league: string; name: string; logo: string | null; seed?: number | null }) { return <div className="flex min-w-0 items-center gap-2"><TeamLogo league={league} team={{ name, logo }} /><span className="truncate text-sm font-semibold text-zinc-100">{seed ? `(${seed}) ` : ''}{name}</span></div> }
 function MatchSkeleton() { return <div className="space-y-3" role="status" aria-label="Loading matches">{Array.from({ length: 4 }).map((_, index) => <div key={index} className="animate-pulse rounded-xl border border-zinc-800 bg-zinc-900 p-4" style={{ opacity: 1 - index * 0.18 }}><div className="flex items-center justify-between gap-4"><div className="flex-1 space-y-2"><div className="h-3.5 w-1/3 rounded bg-zinc-800" /><div className="h-3 w-1/2 rounded bg-zinc-800/70" /></div><div className="h-8 w-24 rounded-lg bg-zinc-800" /></div></div>)}</div> }
 function CrowdReveal({ match, crowd }: { match: Match; crowd?: CrowdT }) {
   if (!crowd) return null

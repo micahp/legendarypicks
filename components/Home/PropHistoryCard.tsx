@@ -1,3 +1,4 @@
+import TeamLogo from '../TeamLogo'
 import React from 'react'
 import type { FeaturedProp } from './types'
 import { asOfText, gameDate, marketLabel, pct, unitWord } from './format'
@@ -43,7 +44,10 @@ export default function PropHistoryCard({ prop }: { prop: FeaturedProp | null | 
   return (
     <div className={cardBase} aria-label="Example prop history">
       <div className="mb-3 flex flex-col gap-0.5 text-sm">
-        <b className="text-base">{prop.player}</b>
+        <b className="flex items-center gap-2 text-base">
+          <TeamLogo league="nfl" team={{ abbrev: prop.team }} size={22} />
+          {prop.player}
+        </b>
         <span className="text-xs text-zinc-400">{subtitle}</span>
       </div>
       <div className="mb-3 grid grid-cols-2 gap-2 tabular-nums min-[521px]:grid-cols-4">

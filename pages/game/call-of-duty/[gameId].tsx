@@ -3,6 +3,7 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 
+import TeamLogo from '../../../components/TeamLogo'
 import BoothFeed from '../../../components/Game/BoothFeed'
 import { SHOW_BOOTH } from '../../../lib/featureFlags'
 
@@ -92,12 +93,6 @@ type CodContext = {
   limitations?: string[]
 }
 
-function TeamLogo({ src, name, size = 'h-12 w-12' }: { src?: string | null; name: string; size?: string }) {
-  return src
-    ? <img src={src} alt={`${name} logo`} className={`${size} shrink-0 object-contain`} />
-    : <span aria-hidden className={`${size} shrink-0 rounded-lg bg-zinc-800`} />
-}
-
 function SectionHeader({ eyebrow, title, meta }: { eyebrow: string; title: string; meta?: string }) {
   return (
     <div className="space-y-2">
@@ -169,7 +164,7 @@ function MatchHeader({ context }: { context: CodContext }) {
       <div className="grid items-center gap-5 px-4 py-6 sm:grid-cols-[1fr_auto_1fr] sm:px-6 sm:py-8">
         {[teamA, teamB].map((team, index) => (
           <div key={team.id} className={`flex items-center gap-3 ${index === 1 ? 'sm:flex-row-reverse sm:text-right' : ''}`}>
-            <TeamLogo src={team.logo} name={team.name} />
+            <TeamLogo league="cdl" team={team} size={48} />
             <div className="min-w-0">
               <div className={`truncate text-lg font-bold ${context.finished && !team.winner ? 'text-zinc-500' : 'text-zinc-100'}`}>{team.name}</div>
               <div className="mt-1 font-mono text-[10px] uppercase tracking-wider text-zinc-600">{team.acronym || 'CDL'}</div>
@@ -245,7 +240,7 @@ function TeamFormCard({ team }: { team: Team }) {
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <TeamLogo src={team.logo} name={team.name} size="h-7 w-7" />
+          <TeamLogo league="cdl" team={team} size={28} />
           <div>
             <h3 className="truncate text-sm font-semibold text-zinc-100">{team.name}</h3>
             <p className="font-mono text-[9px] uppercase tracking-wider text-zinc-600">Before this match</p>

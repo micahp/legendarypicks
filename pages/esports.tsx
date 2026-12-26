@@ -3,7 +3,9 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { trackStreamWatched } from '../lib/analytics'
 import LiveDot from '../components/LiveDot'
-import { Eyebrow, SectionHeader, TeamCrest } from '../components/Esports/primitives'
+import TeamLogo from '../components/TeamLogo'
+import { esportsLogoLeague } from '../lib/teamLogos.cjs'
+import { Eyebrow, SectionHeader } from '../components/Esports/primitives'
 
 /* ---------------- types ---------------- */
 type Player = { name: string; rating: number | null; clock: number | null }
@@ -54,11 +56,11 @@ function SeriesStrip({ m }: { m: LiveMatch }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-zinc-800 bg-zinc-900/40 px-4 py-3">
       <div className="flex items-center gap-3">
-        <TeamCrest src={a?.image} size="h-7 w-7" />
+        <TeamLogo league="esports" team={{ name: a?.name, logo: a?.image }} size={28} />
         <span className={`text-sm font-semibold ${aw > bw ? 'text-zinc-50' : 'text-zinc-400'}`}>{a?.code}</span>
         <span className="font-mono text-2xl font-bold tabular-nums text-zinc-100">{aw} <span className="text-zinc-600">–</span> {bw}</span>
         <span className={`text-sm font-semibold ${bw > aw ? 'text-zinc-50' : 'text-zinc-400'}`}>{b?.code}</span>
-        <TeamCrest src={b?.image} size="h-7 w-7" />
+        <TeamLogo league="esports" team={{ name: b?.name, logo: b?.image }} size={28} />
       </div>
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2.5">
@@ -84,7 +86,7 @@ function PlayerRoster({ team }: { team: LiveTeam }) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
       <div className="mb-1 flex items-center gap-2 px-1 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
-        <TeamCrest src={team.image} size="h-4 w-4" />{team.code}
+        <TeamLogo league="esports" team={{ name: team.name, logo: team.image }} size={16} />{team.code}
       </div>
       <div className="divide-y divide-zinc-800/70">
         {ps.map((p, i) => (
@@ -108,7 +110,7 @@ function LiveStatTeam({ t, lead }: { t: LiveTeam; lead: boolean }) {
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <TeamCrest src={t.image} />
+          <TeamLogo league="esports" team={{ name: t.name, logo: t.image }} />
           <span className={`truncate text-sm font-semibold ${lead ? 'text-zinc-50' : 'text-zinc-300'}`}>{t.name}</span>
         </div>
         <span className="font-mono text-lg font-bold tabular-nums text-zinc-100">{t.kills ?? 0}</span>
@@ -394,13 +396,13 @@ function UpMatchRow({ m, host }: { m: UpMatch; host: string }) {
         <div className="min-w-0 flex-1">
           <div className="text-sm text-zinc-200 leading-snug">
             <div className={`flex items-center gap-1.5 font-medium ${m.finished ? (m.winner === 'a' ? 'text-zinc-200' : 'text-zinc-500') : ''}`}>
-              {m.logoA ? <TeamCrest src={m.logoA} size="h-4 w-4" /> : null}
+              <TeamLogo league={esportsLogoLeague(m.title)} team={{ name: m.teamA, logo: m.logoA }} size={16} />
               <span className="truncate">{m.teamA}</span>
               {m.finished && m.score ? <span className="ml-auto font-mono text-sm font-bold tabular-nums text-zinc-200">{m.score.a ?? '–'}</span> : null}
             </div>
             <div className="text-zinc-600 text-[11px]">v</div>
             <div className={`flex items-center gap-1.5 font-medium ${m.finished ? (m.winner === 'b' ? 'text-zinc-200' : 'text-zinc-500') : ''}`}>
-              {m.logoB ? <TeamCrest src={m.logoB} size="h-4 w-4" /> : null}
+              <TeamLogo league={esportsLogoLeague(m.title)} team={{ name: m.teamB, logo: m.logoB }} size={16} />
               <span className="truncate">{m.teamB}</span>
               {m.finished && m.score ? <span className="ml-auto font-mono text-sm font-bold tabular-nums text-zinc-200">{m.score.b ?? '–'}</span> : null}
             </div>
@@ -926,14 +928,14 @@ export function LiveCard({ m, host, featured = false, onPromote, upNext = null, 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              {m.logoA ? <TeamCrest src={m.logoA} size="h-5 w-5" /> : null}
+              <TeamLogo league={esportsLogoLeague(m.title)} team={{ name: m.teamA, logo: m.logoA }} size={20} />
               <span className={`truncate text-sm font-semibold ${m.finished && m.winner === 'b' ? 'text-zinc-500' : 'text-zinc-100'}`}>{m.teamA}</span>
             </div>
             {m.score ? <span className={`font-mono text-sm font-bold tabular-nums ${m.finished && m.winner === 'b' ? 'text-zinc-500' : 'text-zinc-100'}`}>{m.score.a ?? '–'}</span> : null}
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              {m.logoB ? <TeamCrest src={m.logoB} size="h-5 w-5" /> : null}
+              <TeamLogo league={esportsLogoLeague(m.title)} team={{ name: m.teamB, logo: m.logoB }} size={20} />
               <span className={`truncate text-sm font-semibold ${m.finished && m.winner === 'a' ? 'text-zinc-500' : 'text-zinc-100'}`}>{m.teamB}</span>
             </div>
             {m.score ? <span className={`font-mono text-sm font-bold tabular-nums ${m.finished && m.winner === 'a' ? 'text-zinc-500' : 'text-zinc-100'}`}>{m.score.b ?? '–'}</span> : null}
@@ -1037,14 +1039,14 @@ function MsiLiveCard({ m, onPromote }: { m: LiveMatch; onPromote: () => void }) 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              {teamA?.image ? <TeamCrest src={teamA.image} size="h-5 w-5" /> : null}
+              <TeamLogo league="esports" team={{ name: teamA?.name, logo: teamA?.image }} size={20} />
               <span className="truncate text-sm font-semibold text-zinc-100">{teamA?.name || teamA?.code || 'TBD'}</span>
             </div>
             <span className="font-mono text-sm font-bold tabular-nums text-zinc-100">{teamA?.wins ?? 0}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              {teamB?.image ? <TeamCrest src={teamB.image} size="h-5 w-5" /> : null}
+              <TeamLogo league="esports" team={{ name: teamB?.name, logo: teamB?.image }} size={20} />
               <span className="truncate text-sm font-semibold text-zinc-100">{teamB?.name || teamB?.code || 'TBD'}</span>
             </div>
             <span className="font-mono text-sm font-bold tabular-nums text-zinc-100">{teamB?.wins ?? 0}</span>
