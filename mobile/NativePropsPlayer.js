@@ -116,7 +116,7 @@ function Performance({ player }) {
               <Text style={styles.td}>{pct(r.hit_rate_weighted)}</Text>
             </View>
           ))}
-          <Text style={styles.muted}>How to read this: hit rate is the share of settled games where the player cleared the line. Small samples move a lot.</Text>
+          <Text style={styles.muted}>How to read this: hit rate is the share of finished games where the player cleared that game's last pregame line. Each game counts once; alternate and in-game lines never count. Small samples move a lot.</Text>
         </View>
       )}
     </View>
