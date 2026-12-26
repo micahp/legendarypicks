@@ -20,7 +20,7 @@
         "y": 30
       },
       "mobile": {
-        "x": 76,
+        "x": 60,
         "y": 20
       }
     },
@@ -28,7 +28,7 @@
       "hero": "as-is",
       "mobile": "as-is"
     },
-    "reason": "Composition benchmark only. Likeness and publication clearance unverified. Desktop hero and phone lead both checked with the preview sheet (phone keeps the helmet, number and ball in view at 358x340 and 358x460). Not stored in public/: the sandbox proof links it in by hand."
+    "reason": "Composition benchmark only. Likeness and publication clearance unverified. Desktop hero and phone lead checked on the preview sheet; the phone focal point is 60,20 so the whole ball, the helmet and the number stay in view at 358x340 and 358x460 (Micah's review, Dec 26). Not stored in public/: the sandbox proof links it in by hand."
   },
   {
     "id": "corum-cleveland",

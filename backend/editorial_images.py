@@ -29,6 +29,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import logging
 import os
 import sqlite3
 import sys
@@ -47,11 +48,51 @@ ORDER = ("reuse", "crop", "background", "review", "reference-only")
 KEYS = ("league", "player", "team", "opponent", "slot")
 
 
-def load_catalog(path: Path = CATALOG) -> List[Dict[str, Any]]:
+log = logging.getLogger("editorial_images")
+
+
+class CatalogUnavailable(RuntimeError):
+    """The catalog file is missing or unreadable. Raised, never swallowed: an empty catalog
+    would quietly show team logos in place of every approved photo."""
+
+
+def load_catalog(path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    path = Path(CATALOG if path is None else path)
     try:
-        return json.loads(Path(path).read_text())
+        items = json.loads(path.read_text())
     except FileNotFoundError:
-        return []
+        log.error("editorial image catalog missing at %s; no library image can be served", path)
+        raise CatalogUnavailable(f"catalog missing at {path}")
+    except (OSError, ValueError) as exc:
+        log.error("editorial image catalog unreadable at %s: %s", path, exc)
+        raise CatalogUnavailable(f"catalog unreadable at {path}: {type(exc).__name__}")
+    if not isinstance(items, list):
+        log.error("editorial image catalog at %s is not a list", path)
+        raise CatalogUnavailable(f"catalog at {path} is not a list")
+    return items
+
+
+def catalog_status(path: Optional[Path] = None, media: Optional[Path] = None) -> Dict[str, Any]:
+    """For /api/health: is the catalog there, how many rows, and does every approved row's
+    file exist in the media folder? ok is False when the catalog is missing or a cleared
+    image's file is absent, so a deployment that cannot serve approved photos says so."""
+    path = Path(CATALOG if path is None else path)
+    media = Path(MEDIA if media is None else media)
+    out: Dict[str, Any] = {"ok": False, "catalog": str(path), "media": str(media),
+                           "entries": 0, "cleared": 0, "missing_files": [], "error": None}
+    try:
+        items = load_catalog(path)
+    except CatalogUnavailable as exc:
+        out["error"] = str(exc)
+        return out
+    cleared = [i for i in items if i.get("rights") == "cleared"]
+    out["entries"], out["cleared"] = len(items), len(cleared)
+    out["missing_files"] = [i.get("id") for i in cleared
+                            if not (i.get("file") and (media / i["file"]).is_file())]
+    if out["missing_files"]:
+        out["error"] = f"{len(out['missing_files'])} cleared image file(s) missing from {media}"
+    out["ok"] = not out["error"]
+    return out
 
 
 def sha256_of(path: Path) -> str:

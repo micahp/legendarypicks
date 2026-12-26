@@ -34,6 +34,12 @@ services:
       # — Kick-hosted matches show as live but with no viewer count on the board.
       KICK_CLIENT_ID: "${KICK_CLIENT_ID:-}"
       KICK_CLIENT_SECRET: "${KICK_CLIENT_SECRET:-}"
+      # Homepage image library (editorial_images.py). The backend image is built from
+      # ./backend only, so the catalog and the published images come in by the read-only
+      # binds below. Named here so the paths never depend on where the code sits; a missing
+      # catalog shows as "degraded" on /api/health instead of quiet team-logo fallbacks.
+      LP_EDITORIAL_CATALOG: "/data/editorial-images/catalog.json"
+      LP_EDITORIAL_MEDIA: "/public/editorial"
       # ESPN response cache. Without this the container runs with cache_dir=""
       # and only paced_http's in-memory cache is live — per process, and gone on
       # every restart, so each deploy cold-started every ESPN surface. ESPN's
@@ -63,6 +69,11 @@ services:
       - ./docs:/docs:ro
       # NHL feed for the Bovada refresh and previews. Read-only; the feed path resolves to /research.
       - ./research:/research:ro
+      # Image library: the reviewed catalog and the files it publishes. Read-only, same
+      # pattern as ./docs. The frontend serves the same files from its build of public/,
+      # so a newly published image needs the frontend rebuilt, like any public file.
+      - ./data/editorial-images:/data/editorial-images:ro
+      - ./public/editorial:/public/editorial:ro
       # Cache only. Capped so a runaway writer fills a bounded volume instead of
       # the host disk — the old cache reached 134MB with no eviction at all.
       - type: volume

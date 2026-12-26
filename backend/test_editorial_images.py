@@ -136,3 +136,55 @@ def test_the_tools_crop_without_generating_and_clear_only_with_a_reviewer(tmp_pa
     out = ei.lookup(REQ, items=items, now=NOW, media=tmp_path / "media", allow_test_only=False)
     assert (out["action"], out["selected"]) == ("reuse", "c")
     assert [m["action"] for m in out["matches"] if m["id"] == "o"] == ["review"]  # the original is not served
+
+
+# --------------------------------------------------------------------- a missing catalog
+
+def test_a_missing_catalog_fails_loudly_instead_of_returning_nothing(tmp_path, monkeypatch, caplog):
+    gone = tmp_path / "nowhere" / "catalog.json"
+    monkeypatch.setattr(ei, "CATALOG", gone)
+    with caplog.at_level("ERROR", logger="editorial_images"):
+        with pytest.raises(ei.CatalogUnavailable, match="catalog missing at"):
+            ei.lookup(REQ, now=NOW)
+    assert any(str(gone) in r.getMessage() for r in caplog.records)
+    status = ei.catalog_status(media=tmp_path)
+    assert status["ok"] is False and str(gone) in status["error"]
+
+
+def test_an_unreadable_catalog_fails_loudly_too(tmp_path):
+    bad = tmp_path / "catalog.json"
+    bad.write_text("{not json")
+    with pytest.raises(ei.CatalogUnavailable, match="unreadable"):
+        ei.load_catalog(bad)
+    bad.write_text('{"items": []}')
+    with pytest.raises(ei.CatalogUnavailable, match="not a list"):
+        ei.load_catalog(bad)
+
+
+def test_status_flags_a_cleared_image_whose_file_is_not_deployed(tmp_path, media):
+    cat = tmp_path / "catalog.json"
+    rows = [{"id": "here", "rights": "cleared", "file": "corum-hero.png"},
+            {"id": "gone", "rights": "cleared", "file": "absent.jpg"},
+            {"id": "lead", "rights": "pending", "file": "absent.jpg"}]
+    cat.write_text(json.dumps(rows))
+    status = ei.catalog_status(cat, media)
+    assert (status["entries"], status["cleared"], status["missing_files"], status["ok"]) == (3, 2, ["gone"], False)
+    cat.write_text(json.dumps(rows[:1] + rows[2:]))
+    assert ei.catalog_status(cat, media)["ok"] is True
+
+
+def test_the_homepage_names_the_missing_catalog_and_health_says_degraded(tmp_path, monkeypatch):
+    import home_edition
+    gone = tmp_path / "catalog.json"
+    monkeypatch.setattr(ei, "CATALOG", gone)
+    absent = {}
+    img = home_edition._image(None, {"image": home_edition.load_image}, "nfl", 4775, "LAR", "SEA",
+                              "hero", NOW, absent)
+    assert img is None and absent["images"] == f"image library unavailable: catalog missing at {gone}"
+
+    from routers.games import misc
+    monkeypatch.setattr(misc, "_db", lambda: sqlite3.connect(":memory:"))
+    info = misc.health()
+    assert info["status"] == "degraded" and str(gone) in info["editorial_images"]["error"]
+    monkeypatch.setattr(ei, "CATALOG", ROOT / "data" / "editorial-images" / "catalog.json")
+    assert misc.health()["editorial_images"]["ok"] is True
