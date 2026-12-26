@@ -4,6 +4,8 @@
 
 ## Status and scope
 
+**Superseded in the app (2026-12-24):** the owner replaced the weekly lineup with DraftKings-style daily fantasy. The app now shows [NBA daily fantasy](NBA-DAILY-FANTASY.md). The weekly core and pool route below stay in the backend; no screen uses them.
+
 Database-independent implementation in `backend/nba_weekly_lineups.py`. The module is pure, standard library only, with no import into the serving application. It is **not a deployed contest**, authenticated API, migration, live data pipeline, or mobile implementation. Synthetic contract tests cover the core rules, not source population or provider completeness. This work is based on `dev` at `34c9ee4c731e2037bce161552c61f1f46d346032`.
 
 The objective is a recurring NBA competition where a user's submitted lineup receives exactly one contribution for each eligible player/game, with auditable live and final ranks. There must not be a second sports-data ingestion stack or a separate NBA account system.

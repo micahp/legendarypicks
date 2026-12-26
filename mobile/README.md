@@ -16,13 +16,13 @@ The native request client uses `https://legendarypicks.xyz/api` by default. An o
 
 The app stores guest preferences and follows in Expo SQLite, local competition identifiers in AsyncStorage and the shared sign-in session in SecureStore. CFP entries are account-owned. Expo Audio powers game radio, and the UFC optimizer can import a lineup file through the document picker.
 
-## NBA weekly lineup internal preview
+## NBA Daily Fantasy internal preview
 
-The offline NBA lineup example is available in development builds with
-`EXPO_PUBLIC_LP_NBA_LINEUP_PREVIEW=1`. It uses synthetic entries, scoring and
-rankings. The V0.3 release does not expose this route. The real pool, submission
-and scoring source is tracked in the [mobile release ledger](RELEASES.md) for
-V0.4.
+NBA Daily Fantasy is available in development builds with
+`EXPO_PUBLIC_LP_NBA_LINEUP_PREVIEW=1`. It uses real slates, entries and live
+scoring from the API, so the API base must point to a server that has the
+`/nba/dfs` routes. The V0.3 release does not expose this route. Its release is
+tracked in the [mobile release ledger](RELEASES.md) for V0.4.
 
 ## Run on a device
 

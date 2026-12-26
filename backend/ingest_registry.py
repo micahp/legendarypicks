@@ -164,6 +164,29 @@ JOBS: List[Dict[str, object]] = [
         }],
     },
     {
+        "id": "nba_dfs_live_stats",
+        "databases": ["dev", "prod"],
+        # NBA daily fantasy. Builds tomorrow's slate (salaries frozen before its first tip), then reads
+        # one ESPN summary per started, unsettled game per run (the same summary the game page reads,
+        # through the same cached fetcher); a completed summary already in game_summaries is reused
+        # with no request; no live game means no request. Then settles finished slates. Shares ESPN's
+        # host lock with every ESPN job. This runner only fires twice an hour and skips a busy lock, so
+        # while a slate's games are on legendarypicks-nba-dfs-live.timer runs the same script every 3
+        # minutes; this entry builds slates and picks up corrections the rest of the day.
+        "cadence_min": 3,
+        "timeout_sec": 300,
+        "host_lock": "espn",
+        "steps": [["refresh_nba_dfs.py", "--apply"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "ingest_runs",
+            "date_column": "finished_at",
+            "where": "provider = 'nba_dfs_live_stats' AND status = 'ok'",
+            "stale_hours": 1,
+            "label": "NBA daily fantasy live stats",
+        }],
+    },
+    {
         "id": "nba_player_logs",
         "databases": ["dev", "prod"],
         # Recent ESPN boxscores are re-read with a 14-day overlap so late stat

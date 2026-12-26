@@ -3,10 +3,13 @@
 Callers must resolve publisher identities to canonical IDs and supply a complete,
 versioned slate and eligibility snapshot. Scores are exact integer tenths of FP.
 """
+
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from collections.abc import Mapping, Iterable
-from zoneinfo import ZoneInfo
+from zone_info import ZoneInfo
 
 SCORING_VERSION = "nba-fp-2025-08-23-v1"
 # The owner's 2025-08-23 scoring decision; canonical ESPN NBA log keys.

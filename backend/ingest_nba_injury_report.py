@@ -34,7 +34,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
-from zoneinfo import ZoneInfo
+from zone_info import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paced_http  # noqa: E402

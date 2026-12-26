@@ -1,0 +1,20 @@
+[Unit]
+Description=Score NBA daily fantasy on dev while a slate's games are on
+After=network-online.target
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/legendarypicks/backend
+Environment=LP_DB_PATH=/root/legendarypicks/backend/data/picks.dev.db
+Environment=LP_ESPN_CACHE_DIR=/root/legendarypicks/backend/.espn-cache
+Nice=10
+# From a slate's first tip until its games are final. Outside that the unit is skipped: no request, no write.
+# Exit 3 is "no games". Any other failure becomes 255, which fails the unit and alerts instead of skipping.
+ExecCondition=/bin/sh -c '/root/legendarypicks/backend/venv/bin/python refresh_nba_dfs.py --games-on; rc=$$?; case $$rc in 0|3) exit $$rc;; *) exit 255;; esac'
+# Tries the ESPN host lock the ingest runner uses every 5 s for up to 10 minutes. It polls instead of queueing:
+# a queued waiter takes the lock between two of the runner's ESPN jobs, and the runner skips a busy lock.
+ExecStart=/bin/sh -c 'n=0; while [ $$n -lt 120 ]; do flock -n -E 75 /run/lock/legendarypicks-provider-espn.lock /root/legendarypicks/backend/venv/bin/python refresh_nba_dfs.py --apply; rc=$$?; [ $$rc -ne 75 ] && exit $$rc; n=$$((n+1)); sleep 5; done; echo "ESPN lock busy for 10 minutes" >&2; exit 75'
+TimeoutStartSec=900
