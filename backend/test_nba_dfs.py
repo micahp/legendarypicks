@@ -161,6 +161,14 @@ class Salaries(Seeded):
 
 
 class SlatesAndEntries(Seeded):
+    def test_a_day_the_lobby_does_not_offer_yet_is_not_frozen(self):
+        early = BEFORE - timedelta(days=2)
+        with self.assertRaises(entries.EntryError) as refused:
+            entries.pool_view(self.c, DAY, early)
+        self.assertEqual(refused.exception.code, "no_slate")
+        self.assertIsNone(entries.stored_slate(self.c, DAY))
+        self.assertIsNotNone(entries.build_slate(self.c, DAY, BEFORE - timedelta(days=1)))
+
     def test_slate_freezes_pool_with_positions_and_is_never_built_after_first_tip(self):
         self.assertIsNone(entries.build_slate(self.c, DAY, TIP_A))
         row = entries.build_slate(self.c, DAY, BEFORE)
