@@ -1,8 +1,7 @@
 import React, { useContext, useState, useEffect } from "react";
 import { View, Share, Linking, Alert } from "react-native";
 import { Theme, T, Item, Button, Search, wrap } from "./ui";
-import { usePickRecord, useReloadWhenActive, PickRow, RecordNumbers } from "./PickRecord";
-import { phoneOnlyPicks, streakText, teamForSide } from "./pickRecord.cjs";
+import { usePickRecord, useReloadWhenActive } from "./PickRecord";
 import { logOnce } from "./participation";
 import { Notice } from "./Boards";
 import { athletes, followedAthletes } from "./coverage.cjs";
@@ -224,71 +223,6 @@ export function Game({ game, follow, active }) {
   );
 }
 
-function YourRecord({ p, jump }) {
-  const c = useContext(Theme);
-  const record = usePickRecord();
-  const now = Date.now();
-  const ahead = record.picks
-    .filter((x) => !x.result)
-    .sort((a, b) => (a.lockAt || 0) - (b.lockAt || 0));
-  const graded = record.picks
-    .filter((x) => x.result)
-    .sort((a, b) => b.settledAt - a.settledAt);
-  const { ungraded } = phoneOnlyPicks(p.picks, record.picks, now);
-  const empty = record.status === "ready" && !record.picks.length;
-  return (
-    <>
-      <T bold size={22}>
-        Your record
-      </T>
-      {record.status === "loading" && !record.picks.length && <T color={c.muted}>Loading your picks…</T>}
-      {record.status === "error" && (
-        <Button label="Couldn’t load your picks · Retry" onPress={record.reload} />
-      )}
-      {record.status === "ready" && (
-        <View style={{ gap: 4 }}>
-          <RecordNumbers record={record.record} />
-          {!!streakText(record.record) && <T color={c.muted}>{streakText(record.record)}</T>}
-        </View>
-      )}
-      {!!record.failed.length && record.status === "ready" && (
-        <T color={c.muted}>
-          {"Couldn’t load your " + record.failed.map((x) => ({ sports: "game", ufc: "UFC", esports: "esports" })[x]).join(" and ") + " picks just now."}
-        </T>
-      )}
-      {empty && <T color={c.muted}>Pick a winner from any upcoming game in Scores. Each pick is graded after the final and adds to your record.</T>}
-      {!!ahead.length && (
-        <>
-          <T bold size={18}>Coming up</T>
-          <View>{ahead.map((x) => <PickRow key={x.key} pick={x} now={now} />)}</View>
-        </>
-      )}
-      {!!graded.length && (
-        <>
-          <T bold size={18}>Results</T>
-          <View>{graded.map((x) => <PickRow key={x.key} pick={x} now={now} />)}</View>
-        </>
-      )}
-      {!!ungraded.length && (
-        <>
-          <T bold size={18}>Earlier picks on this phone</T>
-          <T color={c.muted}>These were saved before picks were graded, so they don’t count toward your record.</T>
-          <View>
-            {ungraded.map(({ team, game }) => (
-              <Item
-                key={game.id}
-                title={team}
-                subtitle={game.teams.join(" at ") + " · " + new Date(game.time).toLocaleDateString()}
-              />
-            ))}
-          </View>
-        </>
-      )}
-      <Button primary label="Pick a game" onPress={() => jump("Scores")} />
-    </>
-  );
-}
-
 function CompetitionCard({ item, open }) {
   const c = useContext(Theme);
   const tone = item.status === "live" ? c.live : item.status === "open" ? c.action : c.muted;
@@ -300,59 +234,10 @@ function CompetitionCard({ item, open }) {
       {item.kind === "dfs" && (
         <Button label={item.status === "open" ? "Build a lineup" : "View contest"} onPress={() => open(nbaPreviewRoute())} />
       )}
+      {item.kind === "picks" && (
+        <Button label={item.status === "locked" || item.status === "final" ? "See picks" : "Make picks"} onPress={() => open({ type: "Predict", league: item.league })} />
+      )}
     </View>
-  );
-}
-
-const clock = (time) => new Date(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-
-// The next games to pick, right here: the next competition starts from Play.
-function NextPicks({ items }) {
-  const c = useContext(Theme);
-  const record = usePickRecord();
-  const [saving, setSaving] = useState(null);
-  const [notice, setNotice] = useState("");
-  const now = Date.now();
-  const upcoming = items
-    .filter((i) => i.kind === "picks")
-    .flatMap((i) => i.matches)
-    .filter((m) => !m.live && !m.finished && m.startTime > now)
-    .sort((a, b) => a.startTime - b.startTime)
-    .slice(0, 10);
-  if (!upcoming.length) return null;
-  const mine = new Map(record.picks.map((x) => [x.key, x]));
-  const choose = async (m, team) => {
-    setSaving(m.matchKey + team);
-    setNotice("");
-    try {
-      await record.choose({ league: m.league, game_id: m.gameId, teams: [m.teamA, m.teamB], time: m.startTime, state: "Scheduled" }, team);
-    } catch (error) {
-      setNotice(error.message);
-    } finally {
-      setSaving(null);
-    }
-  };
-  return (
-    <>
-      <T bold size={22}>Pick the next games</T>
-      <T color={c.muted}>Each pick locks at tip-off and is graded after the final.</T>
-      {upcoming.map((m) => {
-        const pick = mine.get(m.matchKey);
-        const chosen = pick && teamForSide(pick);
-        return (
-          <View key={m.matchKey} style={{ gap: 6, paddingVertical: 10, borderTopWidth: 1, borderColor: c.line }}>
-            <T size={14} bold color={c.muted}>{m.title} · {clock(m.startTime)}</T>
-            <View style={wrap}>
-              {[m.teamA, m.teamB].map((team) => (
-                <Button key={team} label={saving === m.matchKey + team ? "Saving…" : team} selected={chosen === team}
-                  onPress={() => !saving && choose(m, team)} />
-              ))}
-            </View>
-          </View>
-        );
-      })}
-      {!!notice && <T color={c.live}>{notice}</T>}
-    </>
   );
 }
 
@@ -362,7 +247,6 @@ export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = fals
   useReloadWhenActive(active);
   useEffect(() => {
     if (active && record.items.length) logOnce("play-competitions", "competition_seen", "play");
-    if (active && record.status === "ready") logOnce("play-record", "record_seen", "play");
   }, [active, record.items.length, record.status]);
   const items = record.items;
   return (
@@ -378,8 +262,6 @@ export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = fals
           <CompetitionCard key={item.id} item={item} open={open} />
         ))}
       </View>
-      <NextPicks items={items} />
-      <YourRecord p={p} jump={jump} />
       <T bold size={22}>
         More ways to play
       </T>
@@ -388,7 +270,7 @@ export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = fals
           ["UFC picks", "Pick winners on the next card", "/leagues/ufc?tab=predict"],
           ["UFC lineup", "Turn your picks into a DraftKings-style lineup", "/leagues/ufc?tab=lineup"],
           ["Bracket Challenge", "College football playoff bracket", "/brackets"],
-          ["Predict", "Matchup predictions and models", "/predict"],
+          ["Predict", "Pick winners in every sport, your record and history", "/predict"],
         ].map(([title, subtitle, path]) => (
           <Item key={path} title={title} subtitle={subtitle} onPress={() => navigate(path)} />
         ))}

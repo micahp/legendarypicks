@@ -8,16 +8,27 @@ import {
   adaptUfcSlate, normalizeUfcPicks, normalizeUfcCrowd, pickSideName, pickTeams, crowdFavorite, settledPicks, leagueQuery,
 } from './predictLogic.cjs';
 import { themedSheet, useTint } from './themed';
+import { usePickRecord } from './PickRecord';
+import { liveText, finalText } from './pickRecord.cjs';
+import { logEvent } from './participation';
 
 // Native Predict, mirroring pages/predict.tsx: sport and competition menus, esports title rail,
 // matches grouped by day, pick buttons, crowd split for picks you made, your record, and history.
 const GROUPS = predictSportGroups();
 
-export default function NativePredict({ navigate }) {
+const groupFor = league => GROUPS.find(g => g.competitions.some(c => c.league === league));
+
+export default function NativePredict({ navigate, initialLeague }) {
   const styles = useStyles();
   const tint = useTint();
-  const [sportKey, setSportKey] = useState('esports');
-  const [competition, setCompetition] = useState(undefined);
+  // Picks go to the account when signed in, and the shared record (Home, Profile) reloads after each one.
+  const shared = usePickRecord();
+  // Opens on the league asked for, else on the league of your latest pick, else esports as before.
+  const latest = [...(shared.picks || [])].sort((a, b) => (b.startTime || 0) - (a.startTime || 0))[0];
+  const startLeague = groupFor(initialLeague) ? initialLeague : latest && groupFor(latest.league) ? latest.league : null;
+  const startGroup = groupFor(startLeague);
+  const [sportKey, setSportKey] = useState(startGroup ? startGroup.key : 'esports');
+  const [competition, setCompetition] = useState(startGroup && startGroup.competitions.length > 1 ? startLeague : undefined);
   const [title, setTitle] = useState(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const [slate, setSlate] = useState(null);
@@ -57,10 +68,11 @@ export default function NativePredict({ navigate }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sportKey, competition, title, leagueKey, reloadTick]);
 
+  const pickHeaders = async () => (shared.headers ? shared.headers() : { 'X-Device-Id': await getDeviceId() });
+
   const loadPicks = async (signal) => {
-    const deviceId = await getDeviceId();
     const path = isEsports ? '/esports/picks/me' : isUfc ? '/ufc/picks/me' : `/sports/picks/me?${leagueQuery(selectedLeagues)}`;
-    const data = await requestJson(path, { headers: { 'X-Device-Id': deviceId }, signal });
+    const data = await requestJson(path, { headers: await pickHeaders(), signal });
     if (signal && signal.aborted) return;
     setMyPicks(isUfc ? normalizeUfcPicks(data) : (data.picks || []));
     setApiRecord(data.record || EMPTY_RECORD);
@@ -96,14 +108,15 @@ export default function NativePredict({ navigate }) {
     setSubmittingKey(match.matchKey);
     setNotice(null);
     try {
-      const deviceId = await getDeviceId();
       const path = isUfc ? '/ufc/picks' : isEsports ? '/esports/picks' : '/sports/picks';
       const body = isUfc
         ? { fightKey: match.matchKey, side: side === 'A' ? 'away' : 'home', method: null }
         : isEsports ? { matchKey: match.matchKey, side, lockAt: match.startTime }
         : { league: match.league, matchKey: match.matchKey, side };
-      await requestJson(path, { method: 'POST', headers: { 'X-Device-Id': deviceId }, body });
+      await requestJson(path, { method: 'POST', headers: await pickHeaders(), body });
+      logEvent('pick_made', 'predict');
       await loadPicks();
+      shared.reload();
     } catch (error) {
       setNotice(error.message || 'Your pick was not saved. Try again.');
     } finally {
@@ -229,6 +242,8 @@ export default function NativePredict({ navigate }) {
                     {existing ? (
                       <>
                         <Text style={styles.muted}>You picked <Text style={styles.picked}>{pickSideName(existing.side, match)}</Text></Text>
+                        {liveText(existing) ? <Text style={styles.standing}>{liveText(existing)}</Text>
+                          : !locked && match.startTime ? <Text style={styles.crowdSmall}>Locks at {timeLabel(match.startTime)}</Text> : null}
                         {fav && fav.tooFew ? <Text style={styles.crowdSmall}>Be the first to pick this one.</Text> : null}
                         {fav && !fav.tooFew ? (
                           <View style={styles.crowdBox}>
@@ -264,10 +279,13 @@ export default function NativePredict({ navigate }) {
         const names = pickTeams(pick);
         return (
           <View key={`${pick.league || sportKey}:${pick.matchKey}`} style={styles.historyRow}>
-            <Text style={styles.historyName}>
-              {pickSideName(pick.side, names)}
-              <Text style={styles.muted}> · {isEsports ? names.title : String(pick.league || '').toUpperCase()}</Text>
-            </Text>
+            <View style={styles.historyCopy}>
+              <Text style={styles.historyName}>
+                {pickSideName(pick.side, names)}
+                <Text style={styles.muted}> · {isEsports ? names.title : String(pick.league || '').toUpperCase()}</Text>
+              </Text>
+              {finalText(pick) ? <Text style={styles.crowdSmall}>{finalText(pick)}</Text> : null}
+            </View>
             {pick.result === 'win' ? <Text style={styles.won}>Won +{(pick.points ?? 0).toFixed(1)}</Text> : null}
             {pick.result === 'loss' ? <Text style={styles.lost}>Lost</Text> : null}
             {pick.result === 'void' ? <Text style={styles.muted}>Void</Text> : null}
@@ -326,6 +344,8 @@ function Pill({ label, on, onPress }) {
 
 const useStyles = themedSheet({
   pad: { padding: 16, gap: 10 },
+  standing: { color: '#6ee7b7', fontSize: 13, fontWeight: '700' },
+  historyCopy: { flex: 1, gap: 2 },
   pad24: { marginVertical: 24 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   headerCopy: { flex: 1, gap: 4 },

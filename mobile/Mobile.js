@@ -361,7 +361,7 @@ function Screen({ screen, ...props }) {
   const { open, navigate, openExternal } = props;
   switch (screen.type) {
     case "Home":
-      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => props.jump("Play")} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
+      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => navigate("/predict")} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
         people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })}
         openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":
@@ -389,7 +389,7 @@ function Screen({ screen, ...props }) {
     case "Profile":
       return <Profile {...props} />;
     case "Predict":
-      return <NativePredict navigate={navigate} />;
+      return <NativePredict navigate={navigate} initialLeague={screen.league} />;
     case "Esports":
       return <NativeEsports navigate={navigate} />;
     case "Watch":
@@ -477,10 +477,10 @@ function Profile({ p, save, edit, follow, open, jump, active }) {
           subtitle={picks.status === "ready"
             ? [recordText(picks.record), streakText(picks.record)].filter(Boolean).join(" · ")
             : picks.status === "error" ? "Couldn’t load your picks" : "Loading…"}
-          onPress={() => jump("Play")}
+          onPress={() => open({ type: "Predict" })}
         />
         {recordByLeague(picks.picks).map((row) => (
-          <Item key={row.league} title={row.label} subtitle={`${row.wins}-${row.losses}${row.voids ? "-" + row.voids : ""}`} onPress={() => jump("Play")} />
+          <Item key={row.league} title={row.label} subtitle={`${row.wins}-${row.losses}${row.voids ? "-" + row.voids : ""}`} onPress={() => open({ type: "Predict", league: row.league })} />
         ))}
         {picks.dfsEnabled && <DfsRecord contests={picks.myContests} open={open} />}
       </View>

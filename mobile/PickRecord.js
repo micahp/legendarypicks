@@ -124,9 +124,10 @@ export function PickRecordProvider({ phonePicks, dfsEnabled = false, children })
       cohort: contests.cohort,
       dfsEnabled,
       reload,
+      headers,
       choose,
     };
-  }, [state, contests, reload, choose, dfsEnabled]);
+  }, [state, contests, reload, choose, dfsEnabled, headers]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
