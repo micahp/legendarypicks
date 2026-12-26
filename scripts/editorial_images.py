@@ -49,7 +49,8 @@ MAX_WIDTH = 1800  # published derivatives are resized down to this width
 # The card shapes Home Edition draws (CSS px): name -> (width, height). Desktop at 1440 wide,
 # phone at 390 wide.
 SLOTS = {
-    "hero": [("desktop", 780, 420), ("phone", 358, 340)],
+    "hero": [("desktop", 780, 420), ("tablet", 720, 420)],
+    "mobile": [("phone", 358, 340), ("phone, long headline", 358, 460)],
     "story": [("desktop", 340, 191), ("phone", 358, 201)],
 }
 
@@ -214,6 +215,12 @@ def cmd_review(a):
         if verdict not in ("as-is", "crop", "background", "review", "reference-only", "reject"):
             sys.exit(f"unknown verdict {verdict}")
         row.setdefault("slots", {})[slot] = verdict
+    for pair in a.focal or []:
+        slot, xy = pair.split("=")
+        x, y = (float(v) for v in xy.split(","))
+        if not (0 <= x <= 100 and 0 <= y <= 100):
+            sys.exit("a focal point is two percentages, x,y")
+        row.setdefault("focal", {})[slot] = {"x": int(x) if x.is_integer() else x, "y": int(y) if y.is_integer() else y}
     if a.rights:
         if a.rights == "cleared" and not (a.reviewer and row.get("credit") and row.get("source")):
             sys.exit("clearing needs a named reviewer, a credit and a source")
@@ -258,6 +265,7 @@ def main(argv=None):
     r.add_argument("--reviewer")
     r.add_argument("--expires")
     r.add_argument("--reason")
+    r.add_argument("--focal", action="append", help="slot=x,y: the point (percent) kept in view in that slot")
     r.add_argument("--publish", action="store_true", help="serve an imported original unchanged")
     a = p.parse_args(argv)
     {"import": cmd_import, "crop": cmd_crop, "preview": cmd_preview, "review": cmd_review}[a.cmd](a)

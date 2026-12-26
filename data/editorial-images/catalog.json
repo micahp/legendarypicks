@@ -1,42 +1,85 @@
 [
   {
     "id": "corum-reconstruction",
-    "league": "nfl", "player": "4775", "team": "LAR", "opponent": "SEA",
-    "kind": "illustration", "file": "corum-hero.png",
+    "league": "nfl",
+    "player": "4775",
+    "team": "LAR",
+    "opponent": "SEA",
+    "kind": "illustration",
+    "file": "corum-hero.png",
     "sha256": "cc6bdc08ebe768411be9347735ebf5e92ab2ca8cd2ae310ee58cea7c30cbb08b",
-    "width": 1672, "height": 941,
-    "source": "docs/research/editorial-images/homepage.webp", "prompt": "docs/research/editorial-images/prompt.txt",
-    "rights": "test-only", "credit": "AI illustration",
-    "focal": {"hero": {"x": 62, "y": 30}},
-    "slots": {"hero": "as-is", "mobile": "review"},
-    "reason": "Desktop composition benchmark only. Likeness and publication clearance unverified. Not stored in public/: the sandbox proof links it in by hand."
+    "width": 1672,
+    "height": 941,
+    "source": "docs/research/editorial-images/homepage.webp",
+    "prompt": "docs/research/editorial-images/prompt.txt",
+    "rights": "test-only",
+    "credit": "AI illustration",
+    "focal": {
+      "hero": {
+        "x": 62,
+        "y": 30
+      },
+      "mobile": {
+        "x": 76,
+        "y": 20
+      }
+    },
+    "slots": {
+      "hero": "as-is",
+      "mobile": "as-is"
+    },
+    "reason": "Composition benchmark only. Likeness and publication clearance unverified. Desktop hero and phone lead both checked with the preview sheet (phone keeps the helmet, number and ball in view at 358x340 and 358x460). Not stored in public/: the sandbox proof links it in by hand."
   },
   {
-    "id": "corum-cleveland", "league": "nfl", "player": "4775", "team": "LAR", "opponent": "CLE",
+    "id": "corum-cleveland",
+    "league": "nfl",
+    "player": "4775",
+    "team": "LAR",
+    "opponent": "CLE",
     "kind": "photo",
     "source": "https://commons.wikimedia.org/wiki/File:Blake_Corum_-_Preseason_2025_Los_Angeles_Rams_at_Cleveland_Browns_(cropped).jpg",
     "original": "https://commons.wikimedia.org/wiki/File:Preseason_2025_Los_Angeles_Rams_at_Cleveland_Browns.jpg",
-    "author": "Erik Drost", "license": "https://creativecommons.org/licenses/by/4.0/",
-    "rights": "pending", "credit": "Erik Drost, CC BY 4.0",
-    "slots": {"hero": "review"},
+    "author": "Erik Drost",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "rights": "pending",
+    "credit": "Erik Drost, CC BY 4.0",
+    "slots": {
+      "hero": "review"
+    },
     "reason": "Check the wider original before editing. Cleveland game, not Seattle: usable for SEA only as a reviewed opponent-neutral crop."
   },
   {
-    "id": "doncic-cleveland", "league": "nba", "player": "29413", "team": "LAL", "opponent": "CLE",
+    "id": "doncic-cleveland",
+    "league": "nba",
+    "player": "29413",
+    "team": "LAL",
+    "opponent": "CLE",
     "kind": "photo",
     "source": "https://commons.wikimedia.org/wiki/File:Luka_Doncic_and_Nae%27Qwan_Tomlin_(55095317361).jpg",
-    "author": "Erik Drost", "license": "https://creativecommons.org/licenses/by/4.0/",
-    "rights": "pending", "credit": "Erik Drost, CC BY 4.0",
-    "slots": {"story": "review"},
+    "author": "Erik Drost",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "rights": "pending",
+    "credit": "Erik Drost, CC BY 4.0",
+    "slots": {
+      "story": "review"
+    },
     "reason": "Try the landscape original unchanged in the story card first. A crop without Tomlin could be reviewed as opponent-neutral."
   },
   {
-    "id": "ovechkin-flyers", "league": "nhl", "player": "25921", "team": "WSH", "opponent": "PHI",
+    "id": "ovechkin-flyers",
+    "league": "nhl",
+    "player": "25921",
+    "team": "WSH",
+    "opponent": "PHI",
     "kind": "photo",
     "source": "https://commons.wikimedia.org/wiki/File:Alexander_Ovechkin_in_2026.jpg",
-    "author": "Quintin Soloviev", "license": "https://creativecommons.org/licenses/by/4.0/",
-    "rights": "pending", "credit": "Quintin Soloviev, CC BY 4.0",
-    "slots": {"story": "review"},
+    "author": "Quintin Soloviev",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "rights": "pending",
+    "credit": "Quintin Soloviev, CC BY 4.0",
+    "slots": {
+      "story": "review"
+    },
     "reason": "Check a landscape crop of the portrait keeps the stick and helmet before extending the background."
   }
 ]
