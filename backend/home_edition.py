@@ -29,6 +29,7 @@ A piece that cannot be computed is empty and `absent` names it with a reason.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional
@@ -84,8 +85,8 @@ def _parse(value) -> Optional[dt.datetime]:
 
 def load_games(lg: str, day: str) -> list:
     from routers.games.scoreboard import get_games
-    games = get_games(lg, day)
-    return games if isinstance(games, list) else []
+    # The route function returns the HTTP response, not the list inside it.
+    return json.loads(get_games(lg, day).body)
 
 
 def load_espn_game_id(con, lg: str, game_id: str) -> Optional[str]:

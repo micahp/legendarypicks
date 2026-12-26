@@ -210,3 +210,12 @@ def test_a_finished_nfl_day_keyed_by_nflverse_ids_still_finds_its_leads():
     ed = build(w)
     assert ed["lead"]["featured"]["player"] == "Blake Corum"
     assert any(g["game_id"] == "401873143" and g["link"] == "/game/nfl/401873143" for g in ed["scoreboard"])
+
+
+def test_games_come_out_of_the_scoreboard_route_response(monkeypatch):
+    """The route answers with a JSONResponse. Reading it as a list blanked the whole page."""
+    from routers.games import scoreboard as route
+    game = _game("nba", "1", "2026-12-26T01:15:00Z", "pre", "BOS", "NYK")
+    monkeypatch.setattr(route, "_scoreboard_snapshot", lambda lg, day: ([game], 5))
+    day = dt.date.today().isoformat()
+    assert [g["game_id"] for g in home_edition.load_games("nba", day)] == ["1"]
