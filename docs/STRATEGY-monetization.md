@@ -98,6 +98,8 @@ fees, refunds and expenses.
 At this price, 101 monthly subscribers clear $1,000 in gross monthly revenue.
 Track annual payments separately so an upfront payment does not inflate monthly revenue.
 
+How checkout, accounts, the paywall and its security work: [Pro checkout](specifications/PRO-CHECKOUT.md).
+
 ## Run the experiment for 30 days
 
 Pause discretionary feature development during the pilot. Keep reliability, data

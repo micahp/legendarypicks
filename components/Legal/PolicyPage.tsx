@@ -2,7 +2,7 @@ import Head from 'next/head'
 import Link from 'next/link'
 
 // Shared layout for the Terms, Privacy and Refund pages that Stripe asks a seller to publish.
-// The wording is Micah's to approve before checkout goes live (docs/specifications/PRO-CHECKOUT.md).
+// The wording is the owner's to approve before checkout goes live (docs/specifications/PRO-CHECKOUT.md).
 export const SELLER = 'Innovative Hype LLC'
 export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_LP_SUPPORT_EMAIL || ''
 export const UPDATED = 'December 26, 2026'
