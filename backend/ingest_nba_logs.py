@@ -155,6 +155,9 @@ def ingest(start: str, end: str, season=None, dry_run=False) -> int:
     con.row_factory = sqlite3.Row
     try:
         ensure_table(con)
+        # Created by the NBA daily fantasy job. Without it (production, for now) no position is kept.
+        keep_positions = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nba_espn_positions'").fetchone()
         espn_to_player, ambiguous_ids = load_unique_source_id_map(
             con, league="nba", id_column="espn_id"
         )
@@ -230,9 +233,10 @@ def ingest(start: str, end: str, season=None, dry_run=False) -> int:
                              date_string, team, opponent, home_away, json.dumps(stats),
                              "espn", source_id, phase),
                         )
-                        record_espn_position(
-                            con, player_id, (athlete.get("position") or {}).get("abbreviation"),
-                            source_id, date_string, "espn_boxscore")
+                        if keep_positions:
+                            record_espn_position(
+                                con, player_id, (athlete.get("position") or {}).get("abbreviation"),
+                                source_id, date_string, "espn_boxscore")
                         resolved += 1
                         ingested += 1
         con.commit()

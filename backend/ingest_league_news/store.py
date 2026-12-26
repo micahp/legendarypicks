@@ -2,9 +2,21 @@
 import os
 
 from news_classifier import classify_publisher
-from news_editorial import ensure_image_column, https_image
+from news_editorial import has_image_column, https_image
 
 from .fetch import _clean, _iso
+
+
+def images_ready():
+    """True once the API that reads article images has started on this database."""
+    import sqlite3
+    con = sqlite3.connect(os.environ.get("LP_DB_PATH") or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "picks.db"))
+    try:
+        return has_image_column(con)
+    finally:
+        con.close()
+
 
 def upsert(items, dry_run=False):
     if not items:
@@ -37,7 +49,8 @@ def upsert(items, dry_run=False):
         con.commit()
         con.close()
     con = sqlite3.connect(db_path)
-    ensure_image_column(con)
+    # The API adds image_url when it starts. Until then this database is written without images.
+    images = has_image_column(con)
     inserted = updated = 0
     rows_before = con.execute("SELECT count(*) FROM news_items").fetchone()[0]
     written = 0
@@ -48,17 +61,18 @@ def upsert(items, dry_run=False):
             continue
         before = con.total_changes  # noqa: F841 (kept for the delta below)
         con.execute(
-            """INSERT INTO news_items(league, layer, source, headline, body, url, published, key_player, conv_id, image_url)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO news_items(league, layer, source, headline, body, url, published, key_player, conv_id%s)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?%s)
                ON CONFLICT(url) DO UPDATE SET
                  league=CASE WHEN excluded.league = 'unclassified' THEN news_items.league ELSE excluded.league END,
                  headline=excluded.headline, body=excluded.body,
                  published=excluded.published,
                  layer=excluded.layer, key_player=excluded.key_player, source=excluded.source,
-                 conv_id=excluded.conv_id,
-                 image_url=COALESCE(excluded.image_url, news_items.image_url)""",
+                 conv_id=excluded.conv_id%s""" % ((", image_url", ", ?",
+                   ", image_url=COALESCE(excluded.image_url, news_items.image_url)") if images else ("", "", "")),
             (it["league"], it["layer"], it["source"], it["headline"], it["body"],
-             it["url"], it["published"], it.get("key_player"), it.get("conv_id"), https_image(it.get("image_url"))),
+             it["url"], it["published"], it.get("key_player"), it.get("conv_id"))
+            + ((https_image(it.get("image_url")),) if images else ()),
         )
         written += 1
         # NOT total_changes: SQLite counts an ON CONFLICT DO UPDATE as one

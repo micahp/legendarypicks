@@ -22,7 +22,7 @@ from .fetch import (
     fetch_espn_story,
     enrich_open_graph,
 )
-from .store import reclassify_existing, repair_stored_text, upsert
+from .store import images_ready, reclassify_existing, repair_stored_text, upsert
 from .trending import trending_queries
 
 def main():
@@ -48,6 +48,10 @@ def main():
     args = ap.parse_args()
 
     if args.articles_only:
+        if not args.dry_run and not images_ready():
+            print("publisher lane: SKIPPED, this database has no news_items.image_url yet "
+                  "(the API adds it when it is released there)")
+            return
         # The existing ESPN nightly fetch remains unchanged pending a measured
         # shared request budget. This faster lane uses independent publishers.
         items = ([] if args.no_rss else collect_rss()) + collect_open_news()

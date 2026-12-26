@@ -11,6 +11,7 @@ live in _core.py. See docs/RETRO-2026-06-27.md for why the 2125-line god-file wa
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import os
+from contextlib import closing
 
 
 # --- esports API keys: self-hydrate BEFORE importing routers ------------------------------------
@@ -49,7 +50,8 @@ def _hydrate_esports_keys():
 _hydrate_esports_keys()
 
 import espn_client as espn  # noqa: E402  (must import after key hydration; grid.py reads its key at import)
-from _core import ALLOWED_ORIGINS, _normalize_name  # noqa: E402  (_normalize_name re-exported for ingest scripts)
+from _core import ALLOWED_ORIGINS, _db, _normalize_name  # noqa: E402  (_normalize_name re-exported for ingest scripts)
+from news_editorial import ensure_image_column  # noqa: E402
 from routers import (  # noqa: E402
     games,
     players,
@@ -78,6 +80,10 @@ from routers import (  # noqa: E402
     fbs_model,
     home,
 )
+
+with closing(_db()) as _con:
+    ensure_image_column(_con)
+    _con.commit()
 
 app = FastAPI(title="Legendary Picks Sports API", description="Multi-league sports data (ESPN)", version="2.0.0")
 print(f"DEBUG: espn_client leagues: {sorted(espn.LEAGUES)}")

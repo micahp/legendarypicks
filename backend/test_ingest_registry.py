@@ -197,7 +197,7 @@ class DatabaseScopedJobs(unittest.TestCase):
                 )
                 selected_ids = {job["id"] for job in selected}
                 excluded_ids = {job["id"] for job in excluded}
-                nba_ids = {"nba_sportsdataverse_logs"}
+                nba_ids = {"nba_sportsdataverse_logs", "nba_injury_report", "nba_dfs_live_stats"}
                 self.assertTrue(nba_ids.isdisjoint(selected_ids))
                 self.assertTrue(nba_ids.issubset(excluded_ids))
                 self.assertIn("nba_schedule", selected_ids)
