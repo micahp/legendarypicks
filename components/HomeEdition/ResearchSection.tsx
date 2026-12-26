@@ -4,17 +4,19 @@ import type { Edition, ResearchRow } from './types'
 import { LEAGUE_LABEL, num } from './format'
 import { Lock } from './Sections'
 import TeamChip from './TeamChip'
+import { authFetch, useAccount } from '../../lib/session'
 
 const PRO_MONTHLY = '$9.99'
 
 function Cell({ row, n }: { row: ResearchRow; n: number }) {
   const w = row.windows?.find((x) => x.games === n)
-  if (!row.free) return <td className="px-1.5 py-3 text-right sm:px-3"><span className="inline-flex justify-end"><Lock /></span></td>
+  if (!row.free && !row.windows?.length) return <td className="px-1.5 py-3 text-right sm:px-3"><span className="inline-flex justify-end"><Lock /></span></td>
   return <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{w ? `${w.pct}%` : '—'}</td>
 }
 
 // Research today's props: every player and market on today's board is visible and searchable.
-// The line is always shown; the windows are unlocked only on the free cards, the rest is Pro.
+// The line is always shown; the windows are unlocked on the free cards, and on every row for a
+// Legendary Pro account (GET /api/home/research with its session returns them).
 export default function ResearchSection({ research }: { research: Edition['research'] }) {
   const [q, setQ] = useState('')
   const [league, setLeague] = useState('all')
@@ -22,20 +24,22 @@ export default function ResearchSection({ research }: { research: Edition['resea
   const [total, setTotal] = useState(research.total)
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
   const first = useRef(true)
+  const { pro } = useAccount()
 
   useEffect(() => {
-    if (first.current) { first.current = false; return }
-    if (!q.trim() && league === 'all') { setRows(research.rows); setTotal(research.total); setState('idle'); return }
+    if (first.current && !pro) { first.current = false; return }
+    first.current = false
+    if (!pro && !q.trim() && league === 'all') { setRows(research.rows); setTotal(research.total); setState('idle'); return }
     const ctl = new AbortController()
     const t = setTimeout(() => {
       setState('loading')
-      fetch(`/api/home/research?q=${encodeURIComponent(q)}&league=${league}&limit=25`, { signal: ctl.signal })
+      authFetch(`/api/home/research?q=${encodeURIComponent(q)}&league=${league}&limit=25`, { signal: ctl.signal })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((d) => { setRows(d.rows || []); setTotal(d.total || 0); setState('idle') })
         .catch((e) => { if (e?.name !== 'AbortError') setState('error') })
     }, 220)
     return () => { clearTimeout(t); ctl.abort() }
-  }, [q, league, research.rows, research.total])
+  }, [q, league, research.rows, research.total, pro])
 
   const tabs = [{ league: 'all', label: 'All', count: research.total }, ...research.leagues]
   return (
@@ -90,7 +94,7 @@ export default function ResearchSection({ research }: { research: Edition['resea
       </div>
       {total > rows.length && <p className="mt-2 text-xs text-lp-muted">Showing {rows.length} of {total} lines. Search to find any player.</p>}
 
-      <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-lp-sunk p-5 sm:flex-row sm:items-center sm:justify-between">
+      {!pro && <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-lp-sunk p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="text-lg font-black text-lp-text">Unlock complete player research</div>
           <p className="mt-1 text-sm text-lp-muted">Historical performance, sportsbook comparisons, advanced filters and matchup analysis.</p>
@@ -99,7 +103,7 @@ export default function ResearchSection({ research }: { research: Edition['resea
           <span className="text-2xl font-black text-lp-text">{PRO_MONTHLY}<span className="text-sm font-semibold text-lp-muted">/month</span></span>
           <Link href="/pro" className="rounded-xl bg-lp-accent px-4 py-3 text-sm font-extrabold text-lp-on-accent hover:opacity-90">Explore Legendary Pro →</Link>
         </div>
-      </div>
+      </div>}
     </section>
   )
 }

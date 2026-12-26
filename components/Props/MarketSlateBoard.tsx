@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import FightForm from './FightForm'
 import MatchForm from './MatchForm'
 import PropChart, { nbaSeasonEndYear, PropHistory } from './PropChart'
+import LockedResearch from './LockedResearch'
+import { authFetch } from '../../lib/session'
 import HorizontalScrollRail from '../HorizontalScrollRail'
 import { uniqueLineOptions } from './lineOptions'
 import { isPickem } from './odds'
@@ -55,6 +57,8 @@ function historyKey(row: ActiveBoardRow): string {
 interface HistoryState {
   loading: boolean
   data: PropHistory | null
+  // The Pro gate held this line back: what research exists, shown as a locked preview.
+  locked?: PropHistory | null
 }
 
 interface MarketOption {
@@ -663,7 +667,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll,
       })
       const season = row.league === 'nba' ? nbaSeasonEndYear(row.date) : null
       if (season !== null) params.set('season', String(season))
-      fetch(`/api/props/history?${params}`, { signal: controller.signal })
+      authFetch(`/api/props/history?${params}`, { signal: controller.signal })
         .then(response => {
           if (!response.ok) throw new Error(`History request failed (${response.status})`)
           return response.json()
@@ -673,7 +677,8 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll,
           const history = !data.error && Array.isArray(data.games) && data.games.length
             ? data as PropHistory
             : null
-          setHistoryByRow(current => ({ ...current, [key]: { loading: false, data: history } }))
+          const locked = data?.locked ? data as PropHistory : null
+          setHistoryByRow(current => ({ ...current, [key]: { loading: false, data: history, locked } }))
         })
         .catch(err => {
           if (err.name === 'AbortError' || historyRequest.current !== requestId) return
@@ -926,7 +931,9 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll,
                 <div className="min-w-0 md:text-right">
                   {isUfc && !isUfcNumeric ? (
                     <p className="text-xs text-zinc-600">Method-of-victory market</p>
-                  ) : historyState?.loading ? <LoadingEvidence /> : history ? (
+                  ) : historyState?.loading ? <LoadingEvidence /> : historyState?.locked ? (
+                    <LockedResearch info={{ ...historyState.locked, locked: true }} compact />
+                  ) : history ? (
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-1.5 md:justify-end">
                         <RateChip label="L5" value={history.hit_rate.l5} sample={history.hit_rate_n?.l5} required={5} />
@@ -965,6 +972,10 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll,
               ) : history?.games.length ? (
                 <div data-market-chart className="min-w-0 overflow-hidden border-t border-zinc-800 bg-zinc-950/40 p-3 sm:p-4">
                   <PropChart data={history} />
+                </div>
+              ) : historyState?.locked ? (
+                <div data-market-chart className="min-w-0 overflow-hidden border-t border-zinc-800 bg-zinc-950/40 p-3 sm:p-4">
+                  <LockedResearch info={{ ...historyState.locked, locked: true }} />
                 </div>
               ) : (row.league === 'lcup' || row.league === 'ligamx') ? (
                 // No chart because we hold no logs for this player: Liga MX has

@@ -6,6 +6,8 @@ import PropChart, { nbaSeasonEndYear, PropHistory } from '../components/Props/Pr
 import SportIcon from '../components/SportIcon'
 import SlatePlayerOffers from '../components/Props/SlatePlayerOffers'
 import HorizontalScrollRail from '../components/HorizontalScrollRail'
+import { authFetch } from '../lib/session'
+import LockedResearch from '../components/Props/LockedResearch'
 import {
   leagueNavigationLabel,
   SportGroup,
@@ -33,6 +35,7 @@ interface PerfRow {
   hit_rate_l5: number | null; hit_rate_l10: number | null
   hit_rate_l20: number | null; hit_rate_season: number | null
   hit_rate_weighted: number; trend: string
+  locked?: boolean  // Pro gate: the market and its settled count show, the rates do not
 }
 
 type Tab = 'props' | 'performance' | 'matchups' | 'model'
@@ -255,10 +258,10 @@ function GamePlayerProps({ game }: { game: SlateGame }) {
       const params = new URLSearchParams({ player_id: String(playerId), market, line: String(line), side, league: game.league })
       const season = game.league === 'nba' ? nbaSeasonEndYear(game.date) : null
       if (season !== null) params.set('season', String(season))
-      const response = await fetch(`/api/props/history?${params}`, { signal: controller.signal })
+      const response = await authFetch(`/api/props/history?${params}`, { signal: controller.signal })
       if (!response.ok) throw new Error(String(response.status))
       const data = await response.json()
-      if (!controller.signal.aborted) setPropChart(data.games?.length ? data : null)
+      if (!controller.signal.aborted) setPropChart(data.games?.length || data.locked ? data : null)
     } catch {
       if (!controller.signal.aborted) setPropChart(null)
     } finally {
@@ -397,7 +400,7 @@ function PerformanceTab({ query, setQuery, selectedPlayer, setSelectedPlayer }: 
   useEffect(() => {
     if (!selectedPlayer) return
     setLoading(true); setStats(null)
-    fetch(`/api/props/player/${selectedPlayer.id}/performance`)
+    authFetch(`/api/props/player/${selectedPlayer.id}/performance`)
       .then(r => r.json()).then(d => { setPerf(d.performance || []); setLoading(false) })
       .catch(() => setLoading(false))
     // Also fetch advanced stats
@@ -623,12 +626,16 @@ function PerformanceTab({ query, setQuery, selectedPlayer, setSelectedPlayer }: 
                       <td className="px-4 py-2.5 font-medium">{r.market.replace(/_/g, ' ')}</td>
                       <td className="px-3 py-2.5 text-center"><span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${r.side === 'over' ? 'bg-emerald-900/30 text-emerald-300' : 'bg-red-900/30 text-red-300'}`}>{r.side.toUpperCase()}</span></td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{r.total_settled}</td>
+                      {r.locked ? (
+                        <td colSpan={6} className="px-3 py-2.5 text-right"><LockedResearch info={{ locked: true }} compact /></td>
+                      ) : <>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{r.hit_rate_l5 !== null ? (r.hit_rate_l5 * 100).toFixed(0) + '%' : '—'}</td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{r.hit_rate_l10 !== null ? (r.hit_rate_l10 * 100).toFixed(0) + '%' : '—'}</td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{r.hit_rate_l20 !== null ? (r.hit_rate_l20 * 100).toFixed(0) + '%' : '—'}</td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{r.hit_rate_season !== null ? (r.hit_rate_season * 100).toFixed(0) + '%' : '—'}</td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold"><span className={r.hit_rate_weighted >= 0.5 ? 'text-emerald-300' : 'text-red-300'}>{(r.hit_rate_weighted * 100).toFixed(0)}%</span></td>
                       <td className="px-3 py-2.5 text-center text-lg">{r.trend}</td>
+                      </>}
                     </tr>
                   ))}
                 </tbody>

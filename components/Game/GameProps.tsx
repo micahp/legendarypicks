@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PropChart, { PropHistory } from '../Props/PropChart'
 import { GamePropPlayer, Prop } from './useGameProps'
+import { authFetch } from '../../lib/session'
 
 export type { Prop }
 
@@ -55,9 +56,9 @@ export default function GameProps({
     setOpenKey(key); setChart(null)
     try {
       const params = new URLSearchParams({ player_id: String(pid), market: pr.market, line: String(pr.line), side: pr.side, league })
-      const r = await fetch(`/api/props/history?${params}`)
+      const r = await authFetch(`/api/props/history?${params}`)
       const d = await r.json()
-      setChart(d.games?.length ? d : null)
+      setChart(d.games?.length || d.locked ? d : null)
     } catch { setChart(null) }
   }
 

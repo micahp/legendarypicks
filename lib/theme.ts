@@ -53,4 +53,4 @@ export function useTheme(): { choice: Choice | null; setChoice: (c: Choice) => v
 }
 
 // Routes rebuilt for both themes. Every other page keeps the dark two-tone until it is converted.
-export const THEMED_ROUTES = new Set(['/', '/compete', '/pro'])
+export const THEMED_ROUTES = new Set(['/', '/compete', '/pro', '/pro/welcome', '/terms', '/privacy', '/refunds'])

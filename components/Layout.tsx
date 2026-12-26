@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 import GlobalSearch from './GlobalSearch'
 import { CHOICES, THEMED_ROUTES, useTheme } from '../lib/theme'
+import { useAccount } from '../lib/session'
 
 // Primary navigation from the homepage direction of 2026-12-25. Leagues, Esports, Predict and
 // Watch stay one click away under More so no shipped page loses its way in.
@@ -76,6 +77,7 @@ export function ThemeSwitch({ themed }: { themed: boolean }) {
 function ProfileMenu({ themed, up = false }: { themed: boolean; up?: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useOutside(open, () => setOpen(false))
+  const account = useAccount()
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-label="Profile and settings" aria-expanded={open} onClick={() => setOpen((v) => !v)}
@@ -86,12 +88,26 @@ function ProfileMenu({ themed, up = false }: { themed: boolean; up?: boolean }) 
         <ThemeSwitch themed={themed} />
         <div className="border-t border-lp-line">
           <Link href="/compete" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm font-semibold text-lp-text hover:bg-lp-sunk">Your picks</Link>
-          <Link href="/pro" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm font-semibold text-lp-text hover:bg-lp-sunk">Legendary Pro</Link>
+          <Link href="/pro" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm font-semibold text-lp-text hover:bg-lp-sunk">
+            {account.pro ? 'Legendary Pro: manage' : 'Legendary Pro'}
+          </Link>
+          {account.signedIn && (
+            <button type="button" onClick={() => { setOpen(false); account.signOut() }} className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-lp-text hover:bg-lp-sunk">Sign out</button>
+          )}
         </div>
-        <p className="border-t border-lp-line px-4 py-3 text-xs text-lp-muted">Picks and settings are saved on this device. Accounts are not on the web yet.</p>
+        <p className="border-t border-lp-line px-4 py-3 text-xs text-lp-muted">
+          {account.signedIn ? `Signed in${account.pro ? ' with Legendary Pro' : ''}. Picks and settings are saved on this device.`
+            : 'Picks and settings are saved on this device. Sign in on the Pro page to use Legendary Pro.'}
+        </p>
       </div>
     </div>
   )
+}
+
+function ProButton() {
+  const { pro } = useAccount()
+  if (pro) return <Link href="/pro" className="whitespace-nowrap rounded-lg border border-lp-accent px-3 py-1.5 text-sm font-extrabold text-lp-accent hover:opacity-90">Pro</Link>
+  return <Link href="/pro" className="whitespace-nowrap rounded-lg bg-lp-accent px-3 py-1.5 text-sm font-extrabold text-lp-on-accent hover:opacity-90">Go Pro</Link>
 }
 
 const TAB_ICONS: Record<string, JSX.Element> = {
@@ -149,7 +165,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <div className="lp-global-search"><GlobalSearch /></div>
-            <Link href="/pro" className="whitespace-nowrap rounded-lg bg-lp-accent px-3 py-1.5 text-sm font-extrabold text-lp-on-accent hover:opacity-90">Go Pro</Link>
+            <ProButton />
             <div className="hidden md:block"><ProfileMenu themed={themed} /></div>
           </div>
         </div>
@@ -158,6 +174,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <footer className="lp-global-footer border-t border-lp-line py-8 pb-24 md:pb-8">
         <div className="mx-auto max-w-6xl px-4 text-sm text-lp-muted">
           © {new Date().getFullYear()} Legendary Picks. Not affiliated with or endorsed by any professional sports league, team, or player.
+          <span className="mt-2 block"><Link href="/terms" className="hover:text-lp-accent">Terms</Link> · <Link href="/privacy" className="hover:text-lp-accent">Privacy</Link> · <Link href="/refunds" className="hover:text-lp-accent">Refunds</Link></span>
         </div>
       </footer>
       <BottomNav pathname={pathname} themed={themed} />
