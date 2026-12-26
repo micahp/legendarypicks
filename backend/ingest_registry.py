@@ -170,7 +170,9 @@ JOBS: List[Dict[str, object]] = [
         # one ESPN summary per started, unsettled game per run (the same summary the game page reads,
         # through the same cached fetcher); a completed summary already in game_summaries is reused
         # with no request; no live game means no request. Then settles finished slates. Shares ESPN's
-        # host lock with every ESPN job.
+        # host lock with every ESPN job. This runner only fires twice an hour and skips a busy lock, so
+        # while a slate's games are on legendarypicks-nba-dfs-live.timer runs the same script every 3
+        # minutes; this entry builds slates and picks up corrections the rest of the day.
         "cadence_min": 3,
         "timeout_sec": 300,
         "host_lock": "espn",

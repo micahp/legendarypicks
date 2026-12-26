@@ -13,6 +13,7 @@
 
     python refresh_nba_dfs.py            # dry run: lists the games it would read
     python refresh_nba_dfs.py --apply
+    python refresh_nba_dfs.py --games-on # exit 0 while a slate's games are on, 1 otherwise; reads only the database
 """
 from __future__ import annotations
 
@@ -31,6 +32,28 @@ import nba_weekly_stats as stats  # noqa: E402
 from ingest_nba_schedule import fill_espn_ids  # noqa: E402
 
 DB = os.environ.get("LP_DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "picks.db")
+
+# The timer stops this long after a slate's last tip even if a game never reads final (suspended, or no read).
+GAMES_ON_LIMIT = timedelta(hours=6)
+_ENDED = {"final", "void", "postponed"}
+
+
+def games_on(connection, now: datetime) -> list[str]:
+    """Slate days between their first tip and their last final (and settled, if anyone entered)."""
+    connection.row_factory = sqlite3.Row
+    has = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nba_dfs_slates'").fetchone()
+    if not has:
+        return []
+    today, on = entries.et_day(now), []
+    for day in (today - timedelta(days=1), today):
+        row = entries.stored_slate(connection, day)
+        if row is None or not entries._parse(row["first_lock"]) <= now < entries._parse(row["last_lock"]) + GAMES_ON_LIMIT:
+            continue
+        states = [g["state"] for g in entries._game_states(connection, row, now).values()]
+        unsettled = entries._entries(connection, row["id"]) and not entries.is_finalized(connection, row["id"])
+        if unsettled or not all(s in _ENDED for s in states):
+            on.append(day.isoformat())
+    return on
 
 
 def run(connection, now: datetime, *, apply: bool, fetch_summary=None, recheck_finals: bool = False) -> dict:
@@ -63,8 +86,18 @@ def main(argv=None) -> int:
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--recheck-finals", action="store_true",
                         help="re-read finals past the correction window once (operator correction sweep)")
+    parser.add_argument("--games-on", action="store_true",
+                        help="only report whether a slate's games are on (exit 0) or not (exit 1)")
     args = parser.parse_args(argv)
     now = datetime.now(timezone.utc)
+    if args.games_on:
+        connection = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True, timeout=30)
+        try:
+            on = games_on(connection, now)
+        finally:
+            connection.close()
+        print("games on: " + (", ".join(on) or "none"))
+        return 0 if on else 1
     connection = sqlite3.connect(args.db, timeout=30)
     try:
         if args.apply:

@@ -69,3 +69,14 @@ def test_no_per_ingest_soccer_unit_survives():
     """The dropped units must stay dropped: installing both would double the ESPN spend."""
     assert not (UNITS / "legendarypicks-soccer-logs.service").exists()
     assert not (UNITS / "legendarypicks-soccer-logs.timer").exists()
+
+
+def test_nba_dfs_live_runs_every_3_minutes_only_while_games_are_on():
+    service = _uncommented((UNITS / "legendarypicks-nba-dfs-live.service").read_text())
+    timer = _uncommented((UNITS / "legendarypicks-nba-dfs-live.timer").read_text())
+    assert "refresh_nba_dfs.py --games-on" in service.split("ExecCondition=")[1].splitlines()[0]
+    assert "refresh_nba_dfs.py --apply" in service.split("ExecStart=")[1].splitlines()[0]
+    assert "flock -w" in service and "legendarypicks-provider-espn.lock" in service
+    assert "picks.dev.db" in service and "picks.db" not in service
+    assert "OnCalendar=*-*-* *:00/3:25" in timer
+    assert "OnUnitActiveSec=" not in timer

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for live NBA daily fantasy games every 3 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/3:25
+AccuracySec=1s
+Persistent=false
+Unit=legendarypicks-nba-dfs-live.service
+
+[Install]
+WantedBy=timers.target
