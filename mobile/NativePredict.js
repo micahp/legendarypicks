@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { requestJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
 import SportIcon from './SportIcon';
+import TeamLogo from './TeamLogo';
 import {
   EMPTY_RECORD, predictSportGroups, dayLabel, timeLabel, groupMatchesByDay, isLocked, recordForTitle,
   adaptUfcSlate, normalizeUfcPicks, normalizeUfcCrowd, pickSideName, pickTeams, crowdFavorite, settledPicks, leagueQuery,
@@ -221,9 +222,11 @@ export default function NativePredict({ navigate }) {
                     </Pressable>
                   </View>
                   <View style={styles.teams}>
-                    <TeamLine name={match.teamA} logo={match.logoA} seed={match.seedA} />
+                    <TeamLine league={isEsports ? (match.title === 'Call of Duty' ? 'cod' : 'esports') : match.league}
+                      name={match.teamA} logo={match.logoA} seed={match.seedA} />
                     <Text style={styles.vs}>vs</Text>
-                    <TeamLine name={match.teamB} logo={match.logoB} seed={match.seedB} align="right" />
+                    <TeamLine league={isEsports ? (match.title === 'Call of Duty' ? 'cod' : 'esports') : match.league}
+                      name={match.teamB} logo={match.logoB} seed={match.seedB} align="right" />
                   </View>
                   <View style={styles.actions}>
                     {existing ? (
@@ -295,11 +298,11 @@ export default function NativePredict({ navigate }) {
   );
 }
 
-function TeamLine({ name, logo, seed, align }) {
+function TeamLine({ league, name, logo, seed, align }) {
   const styles = useStyles();
   return (
     <View style={[styles.teamLine, align === 'right' && styles.teamLineRight]}>
-      {logo ? <Image source={{ uri: logo }} style={styles.logo} /> : null}
+      <TeamLogo league={league} team={{ name, logo }} />
       <Text style={styles.teamName} numberOfLines={2}>{seed ? `(${seed}) ` : ''}{name}</Text>
     </View>
   );
@@ -367,7 +370,6 @@ const useStyles = themedSheet({
   teams: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   teamLine: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   teamLineRight: { justifyContent: 'flex-end' },
-  logo: { width: 24, height: 24, borderRadius: 4 },
   teamName: { color: '#f4f4f5', fontSize: 14, fontWeight: '600', flexShrink: 1 },
   vs: { color: '#52525b', fontSize: 12 },
   actions: { gap: 8 },

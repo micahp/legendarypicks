@@ -4,6 +4,7 @@ import { getJson } from './apiClient.cjs';
 import { dayBuckets, dayKey } from './homeData.cjs';
 import stations from './radio-listen.json';
 import NativeRadioButton from './NativeRadioButton';
+import TeamLogo from './TeamLogo';
 import { themedSheet, useTint } from './themed';
 
 const leagues = ['nba', 'mlb', 'nhl', 'pwhl', 'nfl', 'unl', 'friendlies', 'lcup', 'mls', 'ligamx', 'ncaaf', 'atp', 'wta', 'cod', 'ufc', 'wc'];
@@ -111,6 +112,7 @@ function GameRow({ item, section, index, openGame, blackouts }) {
         const dimmed = !!winner && winner !== side;
         const pending = ['pending', 'unavailable'].includes(team.participant?.state);
         return <View key={side} style={s.team}>
+          <TeamLogo league={league} team={team} />
           <Text style={[s.teamName, (dimmed || pending) && s.meta]}>{teamLabel(team, tennis)}</Text>
           {sets.length > 0 ? sets.map((set, i) => <Text key={i} style={[s.score, s.set]}>
             {set?.[column] ?? '—'}

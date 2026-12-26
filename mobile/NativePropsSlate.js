@@ -4,6 +4,7 @@ import { getJson } from './apiClient.cjs';
 import { groupSlateOffers, realOdds, marketLabel, nbaSeasonEndYear, addLeagueParam } from './propsLogic.cjs';
 import NativePropChart from './NativePropChart';
 import RecentForm from './NativePropForm';
+import TeamLogo from './TeamLogo';
 import { themedSheet, useTint } from './themed';
 
 // Slate tab (SlateTab in pages/props.tsx): today's games. Tap a game for its players and offers;
@@ -82,7 +83,13 @@ export default function NativePropsSlate({ league, date, onPlayer }) {
           <View style={styles.card}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => toggleGame(game.game_id)}>
               <Text style={styles.league}>{String(game.league || '').toUpperCase()}{game.start_time ? ' · ' + timeOf(game.start_time) : ''}</Text>
-              <Text style={styles.title}>{game.away} @ {game.home}</Text>
+              <View style={styles.matchup}>
+                <TeamLogo league={game.league} team={{ name: game.away }} size={20} />
+                <Text style={styles.title}>{game.away}</Text>
+                <Text style={styles.muted}>@</Text>
+                <TeamLogo league={game.league} team={{ name: game.home }} size={20} />
+                <Text style={styles.title}>{game.home}</Text>
+              </View>
               <Text style={styles.muted}>{game.prop_count} props · {open ? 'hide' : 'show players'}</Text>
             </Pressable>
             {open && (
@@ -156,6 +163,7 @@ const useStyles = themedSheet({
   card: { backgroundColor: '#18181b', borderRadius: 12, padding: 14, gap: 10 },
   league: { color: '#a1a1aa', fontSize: 11, fontWeight: '700' },
   title: { color: '#e5e5e5', fontSize: 16, fontWeight: '700' },
+  matchup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
   muted: { color: '#71717a', fontSize: 12, paddingHorizontal: 16 },
   player: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a', paddingTop: 10, gap: 8 },
   playerName: { color: '#e5e5e5', fontSize: 14, fontWeight: '700' },

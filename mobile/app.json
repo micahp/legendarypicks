@@ -20,7 +20,8 @@
           "locationFullAccuracyPermission": false,
           "isIosReducedAccuracyByDefault": true
         }
-      ]
+      ],
+      "expo-image"
     ],
     "platforms": [
       "ios",

@@ -8,6 +8,7 @@ import { SAMPLE_DISCOVER } from './previewContent.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 import { themedSheet, useTint } from './themed';
+import TeamLogo from './TeamLogo';
 
 // For You, one scroll of sections. The live ones are the game cards (UFC only while a
 // card is open for picks), the main event pick with the real crowd split, games, fighters,
@@ -243,7 +244,10 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
             <Text style={s.kicker}>{g.league.toUpperCase()} · {g.state === 'in' ? 'LIVE' : g.state === 'post' ? 'FINAL' : dateText(g.date) || 'Scheduled'}</Text>
             {[g.away, g.home].map((team, i) => (
               <View key={i} style={s.rowBetween}>
-                <Text style={s.body}>{team.name}</Text>
+                <View style={s.matchTeam}>
+                  <TeamLogo league={g.league} team={team} />
+                  <Text style={[s.body, s.matchTeamName]}>{team.name}</Text>
+                </View>
                 {g.state !== 'pre' && team.score !== null && team.score !== undefined && team.score !== '' && <Text style={s.body}>{String(team.score)}</Text>}
               </View>
             ))}
@@ -341,6 +345,8 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 }
 
 const useStyles = themedSheet({
+  matchTeam: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  matchTeamName: { flexShrink: 1 },
   root: { flex: 1, backgroundColor: C.bg },
   content: { padding: 20, gap: 14, paddingBottom: 32 },
   date: { color: C.muted, fontSize: 14, marginTop: 4 },

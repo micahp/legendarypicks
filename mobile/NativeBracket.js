@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requestJson } from './apiClient.cjs';
 import CompetitionPanel from './CompetitionPanel';
+import TeamLogo from './TeamLogo';
 import { CFP_ROUNDS, CFP_POINTS, cfpDraw, participants, validate, select, modelBracket } from './bracketEngine.cjs';
 import { themedSheet, useTint } from './themed';
 
@@ -217,7 +218,10 @@ export default function NativeBracket() {
                       style={[styles.team, picked && styles.teamOn, !pickable && styles.disabled]}>
                       {team
                         ? <>
-                            <Text style={[styles.teamName, picked && styles.teamNameOn]}>{team.seed} {team.name}</Text>
+                            <View style={styles.teamHeading}>
+                              <TeamLogo league="ncaaf" team={team} />
+                              <Text style={[styles.teamName, picked && styles.teamNameOn]}>{team.seed} {team.name}</Text>
+                            </View>
                             <Text style={styles.faint}>{team.record || ''}{team.committeeRank ? ` · No. ${team.committeeRank}` : ''}{won === teamId ? ' · Won' : ''}</Text>
                           </>
                         : <Text style={styles.faint}>Winner of an earlier game</Text>}
@@ -275,7 +279,8 @@ const useStyles = themedSheet({
   kicker: { color: '#4ade80', fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   title: { color: '#e5e5e5', fontSize: 24, fontWeight: '700' },
   player: { color: '#e5e5e5', fontSize: 16, fontWeight: '700' },
-  teamName: { color: '#e5e5e5', fontSize: 15, fontWeight: '600' },
+  teamHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  teamName: { color: '#e5e5e5', fontSize: 15, fontWeight: '600', flexShrink: 1 },
   teamNameOn: { color: '#bbf7d0' },
   message: { color: '#9ca3af', fontSize: 14 },
   faint: { color: '#71717a', fontSize: 12 },

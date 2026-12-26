@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useContext } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Theme } from './ui';
+import TeamLogo from './TeamLogo';
 import { getJson } from './apiClient.cjs';
 import { list, scalar, present, tabsFor, tabPaths, header, snapshotStats, collapseProps, SNAPSHOT } from './gameDetail.cjs';
 
@@ -151,6 +152,7 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
     {!!date&&<Text style={s.muted}>{date}</Text>}
     <View style={s.group}>
       {teams.map((team,index)=><View key={index} style={s.row}>
+        <TeamLogo league={league} team={team} size={36} />
         <View style={{flex:1}}><Text style={s.team}>{scalar(team.name)||'Participant unavailable'}</Text>
           {!!team.record&&<Text style={s.muted}>{team.record}</Text>}</View>
         {played&&<Text style={s.score}>{value(team.score)}</Text>}

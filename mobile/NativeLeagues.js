@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { View, Pressable, ScrollView } from "react-native";
 import SportIcon from "./SportIcon";
+import TeamLogo from "./TeamLogo";
 import { Notice } from "./Boards";
 import { useResource } from "./data";
 import { Theme, T, Button, Dropdown, Icon, Item, Segments, horizontal } from "./ui";
@@ -75,7 +76,7 @@ function Seasons({ id, data, choose }) {
     />
   );
 }
-function Row({ rank, name, detail, values, onPress, header }) {
+function Row({ rank, name, detail, values, onPress, header, league, team }) {
   const c = useContext(Theme);
   const Container = onPress ? Pressable : View;
   const color = header ? c.muted : c.fg;
@@ -91,6 +92,7 @@ function Row({ rank, name, detail, values, onPress, header }) {
       <T size={14} color={c.muted} style={{ width: 26 }}>
         {rank}
       </T>
+      {team && <TeamLogo league={league} team={team} />}
       <View style={{ flex: 1 }}>
         <T size={header ? 13 : 15} bold={!header} color={color}>
           {name}
@@ -144,6 +146,8 @@ function Standings({ id, open }) {
               key={row.abbrev || row.name}
               rank={row.rank}
               name={row.name || row.abbrev}
+              league={id}
+              team={row}
               values={columns.map(([, key]) => standingsValue(row, key))}
               onPress={
                 id === "pwhl" ? () => open({ type: "Roster", team: { id: row.team_id, name: row.name } }) : undefined
@@ -320,9 +324,10 @@ export function Roster({ team }) {
   const players = resource.data || [];
   return (
     <>
-      <T size={34} bold>
-        {team.name}
-      </T>
+      <View style={[horizontal, { gap: 10 }]}>
+        <TeamLogo league="pwhl" team={team} size={44} />
+        <T size={34} bold style={{ flexShrink: 1 }}>{team.name}</T>
+      </View>
       {players.length ? (
         <View>
           <Row header name="Player" values={["Position"]} />

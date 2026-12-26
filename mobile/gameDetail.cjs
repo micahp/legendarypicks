@@ -27,6 +27,9 @@ function header(detail, game = {}) {
     start: detail?.start_time || game.date || game.time,
     teams: ['away','home'].map((side,i)=>({
       name: scalar(game[side]?.name || detail?.context?.[side+'_team'] || game.teams?.[i]),
+      abbrev: scalar(game[side]?.abbrev || detail?.context?.[side+'_abbrev']),
+      participant: game[side]?.participant,
+      logo: game[side]?.logo,
       score: played ? scores?.[side] ?? (sameState ? game[side]?.score ?? game.scores?.[i] : null) : null,
       record: scalar(game[side]?.record),
     })),
