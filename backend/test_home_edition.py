@@ -170,3 +170,43 @@ def test_a_league_outage_is_named_not_blank():
     ed = build(w)
     assert ed["absent"]["scoreboard_nba"].startswith("scoreboard read failed")
     assert {g["league"] for g in ed["scoreboard"]} == {"nfl"}
+
+
+def test_images_come_from_the_library_by_player_team_opponent_and_slot():
+    import editorial_images
+    w = world()
+    seen = []
+
+    def image(con, request, now):
+        seen.append(request)
+        approved = {("4775", "SEA", "hero")}
+        key = (request["player"], request["opponent"], request["slot"])
+        return {"image": {"id": "x", "url": "/editorial/x.jpg"} if key in approved else None}
+    w["loaders"]["image"] = image
+    ed = build(w)
+    assert ed["lead"]["images"] == {"hero": {"id": "x", "url": "/editorial/x.jpg"}, "mobile": None}
+    assert all(d["images"] == {"story": None} for d in ed["discoveries"])
+    # the opponent is the other team in the game, read from the scoreboard
+    assert {"league": "nfl", "player": "4775", "team": "LAR", "opponent": "SEA", "slot": "hero"} in seen
+    assert {"league": "nba", "player": "9", "team": "PHI", "opponent": "LAL", "slot": "story"} in seen
+
+
+def test_a_library_failure_leaves_the_page_on_team_colors():
+    w = world()
+    def broken(con, request, now):
+        raise OSError("catalog unreadable")
+    w["loaders"]["image"] = broken
+    ed = build(w)
+    assert ed["lead"]["images"]["hero"] is None and ed["absent"]["images"].startswith("image library unavailable")
+
+
+def test_a_finished_nfl_day_keyed_by_nflverse_ids_still_finds_its_leads():
+    w = world()
+    w["games"]["nfl"][1]["game_id"] = "2026_16_LA_SEA"
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE nfl_schedule(game_id TEXT, espn REAL)")
+    con.execute("INSERT INTO nfl_schedule VALUES ('2026_16_LA_SEA', 401873143.0)")
+    w["con"] = con
+    ed = build(w)
+    assert ed["lead"]["featured"]["player"] == "Blake Corum"
+    assert any(g["game_id"] == "401873143" and g["link"] == "/game/nfl/401873143" for g in ed["scoreboard"])

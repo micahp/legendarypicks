@@ -80,9 +80,13 @@ cards and engine explanations (`components/Home/`).
 | Mobile feed in order and bottom navigation with News folded into Home | Built for the web at phone width |
 | Light and dark themes with a toggle | Built for Home, Compete and Pro |
 
+## Images (library first)
+
+Every card image comes from the reviewed catalog through `backend/editorial_images.py`, never from a generator during a request. The lead uses the `hero` slot on desktop and the `mobile` slot on phones. Discoveries and story cards use `story`. Each slot has its own verdict, so the Corum illustration shows on desktop while phones keep the team color until someone reviews the mobile slot. See [the image library README](../research/editorial-images/README.md#homepage-integration-built-december-26).
+
 ## Not built
 
 - Checkout, the paywall and returning a subscriber to the selected player (needs a payment account).
-- Licensed photography and player headshots.
+- Cleared photographs. The catalog holds Commons leads still awaiting import and review. No headshots yet.
 - Follows ("Your athletes") and web accounts.
 - The box-score lag check and stakes lines in the sandbox proof (they run in the real backend).

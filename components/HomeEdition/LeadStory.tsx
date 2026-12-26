@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Lead } from './types'
 import { LEAGUE_LABEL, kickerTime } from './format'
 import { teamColor } from '../../lib/teamColors'
+import EditorialPhoto from './EditorialPhoto'
 
 // The lead: the day's most interesting verified comparison, written by story_lead.py.
 // No licensed editorial photo source exists, so the panel is the player's team color with
@@ -30,12 +31,16 @@ export default function LeadStory({ lead }: { lead: Lead }) {
   const f = lead.featured
   const color = teamColor(lead.league, f.team)
   const matchup = lead.header.split(' · ')[0]
+  const hero = lead.images?.hero || null
+  const mobile = lead.images?.mobile || null
   return (
     <article className="relative flex min-h-[340px] flex-col overflow-hidden rounded-2xl text-white sm:min-h-[420px]"
       style={{ background: `linear-gradient(135deg, ${color} 0%, ${color} 35%, #0b0b0d 100%)` }}>
-      <div aria-hidden className="pointer-events-none absolute -right-6 -top-10 select-none text-[220px] font-black leading-none tracking-tighter text-white/10 sm:text-[300px]">
+      <div aria-hidden className={`pointer-events-none absolute -right-6 -top-10 select-none text-[220px] font-black leading-none tracking-tighter text-white/10 sm:text-[300px] ${hero ? 'md:hidden' : ''} ${mobile ? 'max-md:hidden' : ''}`}>
         {f.team}
       </div>
+      {hero && <EditorialPhoto image={hero} overlay className="hidden md:block" />}
+      {mobile && <EditorialPhoto image={mobile} overlay className="md:hidden" />}
       <div className="relative mt-auto space-y-3 p-5 sm:p-7">
         <div className="text-xs font-extrabold uppercase tracking-wider text-white/85">
           {LEAGUE_LABEL[lead.league] || lead.league} / {kickerTime(lead)}

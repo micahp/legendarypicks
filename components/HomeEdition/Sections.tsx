@@ -4,6 +4,7 @@ import type { AroundItem, Lead, ResearchCard, SlateGame, StoryCard, TrendingItem
 import { LEAGUE_LABEL, ago, clockCT, num } from './format'
 import { LineBars } from './ResearchChart'
 import { teamColor } from '../../lib/teamColors'
+import EditorialPhoto from './EditorialPhoto'
 import { getDeviceId } from '../../lib/deviceId'
 
 export function SectionTitle({ children, href, more = 'View all' }: { children: React.ReactNode; href?: string; more?: string }) {
@@ -40,7 +41,8 @@ export function TodayStories({ stories, title = "Today's stories" }: { stories: 
           const teams = s.title.split(/ vs\. | defeats | at /)
           return (
             <Link key={s.id} href={s.link || `/game/${s.league}/${s.game_id}`}
-              className={`group rounded-2xl border border-lp-line bg-lp-card p-4 hover:border-lp-accent/50 ${i === 0 ? 'sm:col-span-2' : ''}`}>
+              className={`group overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4 hover:border-lp-accent/50 ${i === 0 ? 'sm:col-span-2' : ''}`}>
+              {s.image && <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={s.image} /></div>}
               <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
                 <span>{LEAGUE_LABEL[s.league] || s.league}</span><span>·</span>
                 <span>{s.kind === 'recap' ? 'Recap' : 'Preview'}</span>
@@ -73,7 +75,8 @@ export function Discoveries({ leads }: { leads: Lead[] }) {
           const w5 = f.windows.find((w) => w.games === 5)
           const wl = f.windows[f.windows.length - 1]
           return (
-            <article key={`${l.league}:${l.game_id}`} className="flex flex-col rounded-2xl border border-lp-line bg-lp-card p-4">
+            <article key={`${l.league}:${l.game_id}`} className="flex flex-col overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4">
+              {l.images?.story && <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={l.images.story} /></div>}
               <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
                 <span>{LEAGUE_LABEL[l.league]}</span><span>·</span>
                 <span>{l.frozen ? 'Before the game' : `${clockCT(l.start_time)} CT`}</span>

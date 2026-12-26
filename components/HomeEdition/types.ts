@@ -6,12 +6,20 @@ export interface SlateGame {
   status: string | null; status_detail: string | null; start_time: string | null
   period?: number | null; clock?: string | null; home: Team; away: Team; link: string
 }
+// An approved image from the library (backend/editorial_images.py). Null means none is
+// approved for that player, team, opponent and slot: the card keeps its team color.
+export interface EditorialImage {
+  id: string; url: string; focal: { x: number; y: number }; width?: number | null; height?: number | null
+  credit: string | null; license?: string | null; source?: string | null; kind: string
+  changes?: string | null; disclosure: string | null; test_only: boolean
+}
 export interface Window { games: number; cleared: number; pushes?: number; pct: number }
 export interface Bar { date: string; opponent: string; value: number; cleared: boolean }
 export interface Lead {
   league: string; game_id: string; header: string; headline: string; body: string
   window_title: string; window_text: string; caveat: string; stakes: string[]
   start_time: string; updated_at?: string; frozen: boolean; state: string
+  images?: Record<string, EditorialImage | null>
   featured: {
     player_id: number; player: string; team: string; market: string; market_label: string
     line: number; provider: string; captured_at: string | null
@@ -33,6 +41,7 @@ export interface ResearchRow {
 export interface StoryCard {
   id: string; league: string; game_id: string; kind: string; title: string; excerpt?: string
   story_time?: string; start_time?: string; link?: string
+  image?: EditorialImage | null
   lead?: { headline: string; featured?: { player?: string; market_label?: string; line?: number; provider?: string; windows?: Window[] } }
 }
 export interface AroundItem { league: string; headline: string; url: string; source: string; published: string; layer: string }

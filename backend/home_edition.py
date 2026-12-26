@@ -88,6 +88,24 @@ def load_games(lg: str, day: str) -> list:
     return games if isinstance(games, list) else []
 
 
+def load_espn_game_id(con, lg: str, game_id: str) -> Optional[str]:
+    """ESPN's event id for a scoreboard row that carries another id.
+
+    /api/{league}/games serves a finished NFL day from team_game_results, whose ids are
+    nflverse's (2026_16_LA_SEA). Story leads, game pages and game stories key on ESPN's event
+    id, so the edition resolves the row through nfl_schedule.espn (AGENTS.md: resolve NFL
+    scoreboard ids against nfl_schedule.espn). A day counts as finished by the server's UTC
+    date, so this happens on the evening of a CT game day, while late games are still live."""
+    if lg != "nfl" or str(game_id).isdigit():
+        return None
+    try:
+        row = con.execute("SELECT espn FROM nfl_schedule WHERE game_id=? AND espn IS NOT NULL",
+                          (str(game_id),)).fetchone()
+    except sqlite3.Error:
+        return None
+    return str(int(row[0])) if row and str(row[0]).replace(".0", "").isdigit() else None
+
+
 def load_lead(con, lg: str, game_id: str, now: dt.datetime) -> dict:
     return story_lead.get_lead(con, lg, game_id, now=now)
 
@@ -121,6 +139,12 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict:
     return story_lead.load_provider_health(con, lg, now)
 
 
+def load_image(con, request: dict, now: dt.datetime) -> dict:
+    """The library-first image for one slot (editorial_images.py). Never generates."""
+    import editorial_images
+    return editorial_images.resolve(con, request, now=now)
+
+
 def load_trending(con, day: str) -> list:
     _ensure_opens(con)
     names = ("pl.name", "pl.team", "LEFT JOIN players pl ON pl.id = o.player_id")
@@ -137,7 +161,7 @@ def load_trending(con, day: str) -> list:
 LOADERS: Dict[str, Callable] = {
     "games": load_games, "lead": load_lead, "stories": load_stories, "around": load_around,
     "board_props": load_board_props, "provider_health": load_provider_health,
-    "trending": load_trending,
+    "trending": load_trending, "image": load_image, "espn_game_id": load_espn_game_id,
 }
 
 
@@ -205,6 +229,26 @@ def _score_of(lead: dict) -> float:
     if 5 not in win:
         return 0.0
     return story_lead._score(win)
+
+
+def _opponent(game: dict, team: Optional[str]) -> Optional[str]:
+    home, away = (game.get("home") or {}).get("abbrev"), (game.get("away") or {}).get("abbrev")
+    return away if team == home else home if team == away else None
+
+
+def _image(con, L, league: str, player_id, team: Optional[str], opponent: Optional[str], slot: str,
+           now: dt.datetime, absent: dict) -> Optional[dict]:
+    """Library first: an approved image for this player, team, opponent and slot, or None
+    (the page keeps its team-color treatment). The opponent comes from the game, never a file."""
+    if not (player_id and team and opponent):
+        return None
+    try:
+        out = L["image"](con, {"league": league, "player": str(player_id), "team": team,
+                               "opponent": opponent, "slot": slot}, now)
+    except Exception as exc:
+        absent["images"] = f"image library unavailable: {type(exc).__name__}"
+        return None
+    return out.get("image")
 
 
 def _research_card(lead: dict, frozen: bool) -> dict:
@@ -330,6 +374,10 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     for lg in SLATE_LEAGUES:
         try:
             games_by_league[lg] = L["games"](lg, day) or []
+            for g in games_by_league[lg]:
+                espn_id = L["espn_game_id"](con, lg, str(g.get("game_id")))
+                if espn_id:
+                    g["game_id"] = espn_id
         except Exception as exc:  # one league's outage never blanks the page
             games_by_league[lg] = []
             absent[f"scoreboard_{lg}"] = f"scoreboard read failed: {type(exc).__name__}"
@@ -350,6 +398,13 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         frozen = bool(out.get("frozen"))
         leads.append({**lead, "frozen": frozen, "state": g["state"], "rank_score": _score_of(lead)})
     leads.sort(key=lambda l: (l["frozen"], -l["rank_score"], l.get("start_time") or ""))
+    games = {(g["league"], g["game_id"]): g for g in slate}
+    for i, l in enumerate(leads):
+        f = l.get("featured") or {}
+        opp = _opponent(games.get((l["league"], str(l["game_id"]))) or {}, f.get("team"))
+        slots = ("hero", "mobile") if i == 0 else ("story",)
+        l["images"] = {slot: _image(con, L, l["league"], f.get("player_id"), f.get("team"), opp, slot, now, absent)
+                       for slot in slots}
     lead = leads[0] if leads else None
     if lead is None:
         absent["lead"] = ("no game today has a verified featured prop" if slate
@@ -364,6 +419,12 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     except Exception as exc:
         stories = []
         absent["stories"] = f"game stories unavailable: {type(exc).__name__}"
+    for st in stories:
+        f = ((st.get("lead") or {}).get("featured") or {})
+        game = games.get((st.get("league"), str(st.get("game_id"))))
+        if game and f.get("player_id"):
+            st["image"] = _image(con, L, st["league"], f["player_id"], f.get("team"),
+                                 _opponent(game, f.get("team")), "story", now, absent)
 
     try:
         around = (L["around"](con, now) or [])[:AROUND]

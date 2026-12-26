@@ -55,6 +55,30 @@ For the separate replication experiment, retain three outputs per arm. A uses th
 
 For each attempt log inputs, exact prompt, provider and model if exposed, elapsed time, cost if known, rejection reason and both rendered previews. Score likeness /25, realism /20, anatomy /15, uniform /15, composition /15 and matchup /10. Proposed pass is 85/100 with no identity, anatomy, uniform or context errors. Check against real photographs. A score cannot clear rights. Compare accepted cost and time against unchanged and cropped photos. Stop escalating an individual card once a simpler treatment passes. Test a player with no mockup before automating. Repeat with Cook, Nix and Maxey after verifying teams for the date.
 
+## Homepage integration (built December 26)
+
+The rules above now run in the homepage. They do not replace this offline prototype, and a parity test keeps both in step.
+
+- `backend/editorial_images.py` makes the same decision as `library.mjs` for the same row. It keys on Home Edition's real player id (Corum `4775`, Dončić `29413`, Ovechkin `25921`). It never generates, downloads or edits. Each lookup is logged in `editorial_image_lookups` with `generated = 0`.
+- `data/editorial-images/catalog.json` is the reviewed catalog. Cleared files are served from `public/editorial/`. Imported originals stay in `backend/data/editorial-originals/` and are never served.
+- `backend/home_edition.py` resolves the lead (`hero`, `mobile`), the discoveries and the story cards (`story`). It takes the opponent from the game. A miss keeps the team-color card.
+- `components/HomeEdition/EditorialPhoto.tsx` draws the image at its focal point with the credit, plus "AI illustration" when the image is synthetic.
+- `scripts/editorial_images.py` has four commands. `import` fetches a Commons original with its author, license and date (Creative Commons or public domain only, sha1 checked). `crop` makes a non-generative crop and records the box and focal point. `preview` renders each slot at real card widths. `review` records verdicts, rights and the reviewer, and clearing needs a named reviewer. `review --publish` serves an original unchanged.
+- `LP_EDITORIAL_ALLOW_TEST_ONLY=1` is a sandbox-only switch. It lets a test-only `as-is` row render, labeled "Test only". Production never sets it.
+
+Next for Dončić and Ovechkin, on a host that can reach Wikimedia:
+
+```sh
+python scripts/editorial_images.py import --commons "File:Luka_Doncic_and_Nae'Qwan_Tomlin_(55095317361).jpg" \
+  --id doncic-cle-original --league nba --player 29413 --team LAL --opponent CLE
+python scripts/editorial_images.py import --commons "File:Alexander_Ovechkin_in_2026.jpg" \
+  --id ovechkin-2026-original --league nhl --player 25921 --team WSH --opponent PHI
+python scripts/editorial_images.py preview --id doncic-cle-original   # unchanged first
+python scripts/editorial_images.py preview --id ovechkin-2026-original
+```
+
+Then crop only where the unchanged original fails its slot. For example, crop Dončić without Tomlin, proposed as `--opponent '*'`, or make a landscape Ovechkin crop that keeps the stick and helmet. Preview the crop. A person then records the verdict with `review`. Rerun the same lookup in a fresh process and expect the same selected id with zero generation.
+
 ## Integration boundary
 
 This is an offline catalog, not a live homepage service. For production, keep files in durable media storage and persist the reviewed metadata. Resolve the selected asset before serving the edition in backend/home_edition.py. Pass only approved URLs, focal points, credit and disclosure through components/HomeEdition/types.ts to LeadStory.tsx and Sections.tsx. Keep the team-color fallback on misses. Never call a generator during page requests. Verify the rendered page on desktop and mobile, expired rights, team changes and a second request with zero additional generation.

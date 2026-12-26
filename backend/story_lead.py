@@ -669,7 +669,8 @@ def stored_headlines(con, keys: list[tuple[str, str]]) -> dict[tuple[str, str], 
         f = lead.get("featured") or {}
         out[(lg, str(gid))] = {
             "headline": lead.get("headline"), "body": lead.get("body"),
-            "featured": {"player": f.get("player"), "market_label": f.get("market_label"),
+            "featured": {"player": f.get("player"), "player_id": f.get("player_id"), "team": f.get("team"),
+                         "market_label": f.get("market_label"),
                          "line": f.get("line"), "provider": f.get("provider"),
                          "windows": f.get("windows")},
             "updated_at": row["built_at"] if isinstance(row, sqlite3.Row) else row[1],
