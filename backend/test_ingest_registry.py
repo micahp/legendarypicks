@@ -197,11 +197,13 @@ class DatabaseScopedJobs(unittest.TestCase):
                 )
                 selected_ids = {job["id"] for job in selected}
                 excluded_ids = {job["id"] for job in excluded}
-                nba_ids = {"nba_sportsdataverse_logs", "nba_injury_report", "nba_dfs_live_stats"}
+                nba_ids = {"nba_sportsdataverse_logs"}
                 self.assertTrue(nba_ids.isdisjoint(selected_ids))
                 self.assertTrue(nba_ids.issubset(excluded_ids))
                 self.assertIn("nba_schedule", selected_ids)
                 self.assertIn("nba_player_logs", selected_ids)
+                self.assertIn("nba_injury_report", selected_ids)
+                self.assertIn("nba_dfs_live_stats", selected_ids)
 
                 output = io.StringIO()
                 with contextlib.redirect_stdout(output):
@@ -210,7 +212,7 @@ class DatabaseScopedJobs(unittest.TestCase):
                 self.assertIn("nba_schedule", listing)
                 self.assertIn("nba_player_logs", listing)
                 self.assertNotIn("nba_sportsdataverse_logs", listing)
-                self.assertIn("skipped_scope=3 (database=prod)", listing)
+                self.assertIn("skipped_scope=1 (database=prod)", listing)
 
                 for job_id in sorted(nba_ids):
                     output = io.StringIO()

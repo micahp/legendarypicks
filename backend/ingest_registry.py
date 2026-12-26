@@ -145,8 +145,7 @@ JOBS: List[Dict[str, object]] = [
     },
     {
         "id": "nba_injury_report",
-        # Dev only until the API that serves this is released to production.
-        "databases": ["dev"],
+        "databases": ["dev", "prod"],
         # The NBA's official injury report, a PDF the league publishes every 15 minutes. Two
         # requests a run (the day's report list, then the newest PDF); a report already stored
         # is not fetched again. Feeds player status in the NBA weekly lineup pool. Parsing
@@ -166,8 +165,7 @@ JOBS: List[Dict[str, object]] = [
     },
     {
         "id": "nba_dfs_live_stats",
-        # Dev only until the API that serves this is released to production.
-        "databases": ["dev"],
+        "databases": ["dev", "prod"],
         # NBA daily fantasy. Builds tomorrow's slate (salaries frozen before its first tip), then reads
         # one ESPN summary per started, unsettled game per run (the same summary the game page reads,
         # through the same cached fetcher); a completed summary already in game_summaries is reused
