@@ -1,4 +1,6 @@
 """routers/games/game_detail.py — per-game detail, boxscore, pbp, info, roster."""
+import logging
+
 from fastapi import HTTPException, Query
 from typing import Optional
 from _core import *
@@ -451,6 +453,12 @@ def get_game_boxscore(league: str, game_id: str):
     return {"available": True, "teams": teams, "players": players}
 
 
+@router.get("/api/nfl/game/{game_id}/highlights")
+def nfl_highlights(game_id: str):
+    from nfl_highlights import read
+    return read(game_id)
+
+
 @router.get("/api/{league}/game/{game_id}/playbyplay")
 def get_game_playbyplay(league: str, game_id: str):
     """Live per-tab play-by-play: chrono plays (US sports) or key events (soccer)."""
@@ -458,8 +466,18 @@ def get_game_playbyplay(league: str, game_id: str):
     if lg in ("atp", "wta", "ufc", "cod"):
         return {"available": False}
 
+    # Final settlement snapshots can already contain the full drive list.
+    # Keep the old fallback for live games and incomplete stored payloads.
+    sm = None
+    if lg == "nfl":
+        from nfl_highlights import stored_final
+        try:
+            with closing(_db()) as con:
+                sm = stored_final(con, game_id)
+        except sqlite3.Error:
+            logging.getLogger(__name__).warning("NFL stored summary unavailable", exc_info=True)
     try:
-        sm = espn.summary(league, game_id)
+        sm = sm or espn.summary(league, game_id)
     except Exception:
         return {"available": False}
 
@@ -535,6 +553,7 @@ def get_game_playbyplay(league: str, game_id: str):
 
         clock = (p.get("clock") or {}).get("displayValue", "")
         current_plays.append({
+            **({"playId": str(p["id"])} if lg == "nfl" and p.get("id") else {}),
             "clock": clock,
             "text": p.get("text", ""),
             "scoreAway": p.get("awayScore"),

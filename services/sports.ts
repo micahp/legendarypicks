@@ -537,6 +537,11 @@ export const SportsService = {
     }
   },
 
+  getNFLHighlights: async (gameId: string) => {
+    const res = await axios.get(`${API_BASE_URL}/nfl/game/${gameId}/highlights`)
+    return res.data
+  },
+
   getPlayByPlay: async (league: string, gameId: string) => {
     try {
       const res = await axios.get(`${API_BASE_URL}/${league}/game/${gameId}/playbyplay`)

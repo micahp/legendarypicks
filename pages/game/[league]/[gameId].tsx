@@ -10,6 +10,7 @@ import ScoreStrip from '../../../components/Game/ScoreStrip'
 import TabBar from '../../../components/Game/TabBar'
 import { NBABoxScore, NHLBoxScore, MLBBoxScore, NFLBoxScore } from '../../../components/Game/BoxScore'
 import SoccerBoxScore from '../../../components/Game/SoccerBoxScore'
+import Highlights, { useHighlights } from '../../../components/Game/Highlights'
 import PlayByPlay from '../../../components/Game/PlayByPlay'
 import GameInfo from '../../../components/Game/GameInfo'
 import GameProps from '../../../components/Game/GameProps'
@@ -271,7 +272,11 @@ export default function GameDetailPage() {
   // reads — dev only, behind SHOW_BOOTH. Production does not run the broadcast
   // capture the tab reads from, so there it would open onto nothing.
   const showBooth = SHOW_BOOTH && (lg === 'wc' || lg === 'lcup')
-  const tabDefs = showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
+  const feed = useHighlights(lg === 'nfl' && (tab === 'highlights' || tab === 'playbyplay') ? gameId : undefined,
+    detail?.state === 'in')
+  const tabDefs = lg === 'nfl'
+    ? [...TAB_DEFS.slice(0, 3), { key: 'highlights' as Tab, label: feed?.clips.length ? `Highlights (${feed.clips.length})` : 'Highlights' }, ...TAB_DEFS.slice(3)]
+    : showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
   const usesDetail = usesDetailEndpoint(lg)
   const usesPerTab = usesPerTabEndpoints(lg)
 
@@ -409,6 +414,7 @@ export default function GameDetailPage() {
 
           {/* Tab content card */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-6">
+            {lg === 'nfl' && tab === 'highlights' && <Highlights feed={feed} />}
             {tab === 'boxscore' && (
               usesDetail ? (
                 // NBA/NHL: existing detail path
@@ -450,7 +456,7 @@ export default function GameDetailPage() {
                 ) : isSoccer(lg) ? (
                   <PlayByPlay soccerData={tabData.soccerPbp || undefined} />
                 ) : (
-                  <PlayByPlay data={tabData.pbp || undefined} />
+                  <PlayByPlay data={tabData.pbp || undefined} clips={feed?.clips} />
                 )
               ) : (
                 <p className="text-zinc-500 text-sm">No play-by-play data.</p>

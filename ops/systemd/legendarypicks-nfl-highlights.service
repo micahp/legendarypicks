@@ -1,0 +1,11 @@
+[Unit]
+Description=Update NFL highlight links from recently active games
+After=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks/backend
+ExecStart=/usr/bin/python3 /root/legendarypicks/backend/nfl_highlights.py
+TimeoutStartSec=300
+Nice=10
