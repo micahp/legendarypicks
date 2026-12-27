@@ -9,6 +9,7 @@ import io
 import json
 import random
 import sqlite3
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -48,9 +49,10 @@ class FakeNet(pipe.Transport):
     """Commons answers from `files`; the vision model answers from `verdicts` by file title; the
     image model returns `generated`; the validator fails the first `fail_validations` checks."""
 
-    def __init__(self, files, verdicts, generated=None, fail_validations=0):
+    def __init__(self, files, verdicts, generated=None, fail_validations=0, team_files=(), ball_counts=(1, 1)):
         super().__init__(api_key="test")
-        self.files, self.verdicts = files, verdicts
+        # team_files answer only the team-and-season search (Commons filing a photo under the team)
+        self.files, self.verdicts, self.team_files, self.ball_counts = files, verdicts, list(team_files), ball_counts
         self.generated = generated or picture(seed=9)
         self.fail_validations = fail_validations
         self.calls = {"image": 0, "vision": 0, "validate": 0}
@@ -61,15 +63,18 @@ class FakeNet(pipe.Transport):
             return self.edition
         if "list=categorymembers" in url or "list=search" in url:
             key = "categorymembers" if "categorymembers" in url else "search"
-            return {"query": {key: [{"title": f["title"]} for f in self.files]}}
+            team = "Pacers" in urllib.parse.unquote_plus(url)
+            return {"query": {key: [{"title": f["title"]} for f in (self.team_files if team else self.files)]}}
+        asked = urllib.parse.unquote_plus(url)
+        pool = [f for f in self.files + self.team_files if f["title"] in asked]
         return {"query": {"pages": {str(i): {"title": f["title"], "imageinfo": [{
             "mime": "image/jpeg", "url": "https://upload/" + f["title"], "thumburl": "https://upload/" + f["title"],
             "descriptionurl": "https://commons/" + f["title"], "width": 1600, "height": 900, "sha1": "x",
-            "extmetadata": {k: {"value": v} for k, v in f["meta"].items()}}]} for i, f in enumerate(self.files)}}}
+            "extmetadata": {k: {"value": v} for k, v in f["meta"].items()}}]} for i, f in enumerate(pool)}}}
 
     def get_bytes(self, url):
         title = url.split("/", 3)[-1]
-        return next(f["bytes"] for f in self.files if f["title"] == title)
+        return next(f["bytes"] for f in self.files + self.team_files if f["title"] == title)
 
     def chat(self, payload):
         model, text = payload["model"], payload["messages"][0]["content"][0]["text"]
@@ -80,18 +85,18 @@ class FakeNet(pipe.Transport):
         if model == pipe.VALIDATOR_MODEL:
             self.calls["validate"] += 1
             if "independent checker" not in text:
-                body = {"face_point": [0.7, 0.3]}
+                body = {"face_point": [0.7, 0.3], "ball_count": self.ball_counts[0]}
             else:
                 ok = self.fail_validations <= 0
                 self.fail_validations -= 1
                 body = {"likeness": 0.9 if ok else 0.4, "uniform_team_correct": True, "jersey_number_correct": True,
-                        "anatomy_ok": ok, "ball_ok": True, "equipment_ok": True, "artifacts_ok": True,
+                        "anatomy_ok": ok, "ball_ok": True, "ball_count": self.ball_counts[1], "equipment_ok": True, "artifacts_ok": True,
                         "opponent_neutral_ok": True, "face_clipped": {"hero": False, "mobile": False},
                         "headline_readable": {"hero": True, "mobile": True}, "confidence": 0.9 if ok else 0.5,
                         "pass": ok, "reasons": [] if ok else ["extra finger on left hand"]}
             return {"choices": [{"message": {"content": json.dumps(body)}}], "usage": {"cost": 0.004}}
         self.calls["vision"] += 1
-        title = next(f["title"] for f in self.files if f["title"] in text)
+        title = next(f["title"] for f in self.files + self.team_files if f["title"] in text)
         return {"choices": [{"message": {"content": json.dumps(self.verdicts[title])}}], "usage": {"cost": 0.002}}
 
 
@@ -425,3 +430,76 @@ def test_refocus_recomputes_focal_points_for_free(tmp_path):
     assert out["b"]["refocused"] is False
     stored = json.loads(con.execute("SELECT focal_json FROM athlete_images WHERE id='a'").fetchone()[0])
     assert set(stored) == {"hero", "mobile", "story"}
+
+
+def test_a_real_photo_filed_under_the_team_wins_over_an_illustration(con, media):
+    """Dec 26: Commons had current photos of Doncic and Ovechkin, but only the team-and-season
+    search found them, and the pipeline generated anyway. A team-search photo of the athlete in
+    the current uniform is now published before any generation."""
+    celtics = {"title": CELTICS, "meta": CC_BY, "bytes": picture(seed=2)}
+    pacers = {"title": "File:Pacers vs Knicks 2026 (1).jpg", "meta": CC_BY, "bytes": picture(seed=5)}
+    net = FakeNet([celtics], {CELTICS: verdict(correct_team=False, correct_uniform=False, recommended_action="generate"),
+                              pacers["title"]: verdict()}, team_files=[pacers])
+    nesmith_job(con)
+    out = pipe.work(con, t=net, now=NOW)
+    assert out[0]["status"] == "done" and out[0]["level"] == 1
+    assert net.calls["image"] == 0
+    asset = lib._rows(con, "SELECT * FROM athlete_images WHERE status='usable'")[0]
+    assert asset["kind"] == "photo" and asset["source_title"] == pacers["title"]
+
+
+def test_a_team_photo_of_someone_else_is_only_a_uniform_reference(con, media):
+    celtics = {"title": CELTICS, "meta": CC_BY, "bytes": picture(seed=2)}
+    other = {"title": "File:Tyrese Haliburton 2026.jpg", "meta": CC_BY, "bytes": picture(seed=6)}
+    net = FakeNet([celtics], {CELTICS: verdict(correct_team=False, correct_uniform=False, recommended_action="generate"),
+                              other["title"]: verdict(identity_confidence=0.1, uniform_reference_usable=True)},
+                  team_files=[other])
+    nesmith_job(con)
+    out = pipe.work(con, t=net, now=NOW)
+    assert out[0]["level"] == 5 and net.calls["image"] == 1
+    asset = lib._rows(con, "SELECT * FROM athlete_images WHERE status='usable'")[0]
+    assert "current uniform design" in asset["prompt"]
+
+
+@pytest.mark.parametrize("counts", [(2, 1), (1, 2), (None, 1), ("two", 1)])
+def test_an_image_with_two_balls_or_an_uncounted_ball_is_rejected(con, media, monkeypatch, counts):
+    """The Dec 26 Corum image passed with a football in each arm. Both counts must say one."""
+    monkeypatch.setattr(pipe, "MAX_GENERATIONS", 1)
+    celtics = {"title": CELTICS, "meta": CC_BY, "bytes": picture(seed=2)}
+    net = FakeNet([celtics], {CELTICS: verdict(correct_team=False, correct_uniform=False, recommended_action="generate")},
+                  ball_counts=counts)
+    nesmith_job(con)
+    out = pipe.work(con, t=net, now=NOW)
+    assert out[0]["status"] == "fallback"
+    rejected = lib._rows(con, "SELECT * FROM athlete_images WHERE status='rejected'")[0]
+    assert "failed ball" in rejected["rejection"]
+
+
+def test_ball_count_rule():
+    assert pipe.ball_count_ok(1, 1, "1") and pipe.ball_count_ok(None, 3)
+    assert not pipe.ball_count_ok(1, 1, 2) and not pipe.ball_count_ok(1, None)
+
+
+def test_recheck_rejects_a_saved_image_with_two_balls_and_queues_it_again(con, media):
+    celtics = {"title": CELTICS, "meta": CC_BY, "bytes": picture(seed=2)}
+    net = FakeNet([celtics], {CELTICS: verdict(correct_team=False, correct_uniform=False, recommended_action="generate")})
+    nesmith_job(con)
+    pipe.work(con, t=net, now=NOW)
+    net.ball_counts = (2, 2)
+    out = pipe.recheck(con, t=net, budget=pipe.Budget(con, run_limit=0.1), media=media)
+    assert out[0]["passed"] is False and "failed ball" in out[0]["reasons"][0]
+    assert not lib._rows(con, "SELECT 1 FROM athlete_images WHERE status='usable'")
+    assert lib._rows(con, "SELECT status FROM image_jobs")[0]["status"] == "queued"
+    assert net.calls["image"] == 1  # the recheck itself generates nothing
+
+
+def test_retire_takes_an_image_out_and_queues_the_athlete(con, media):
+    celtics = {"title": CELTICS, "meta": CC_BY, "bytes": picture(seed=2)}
+    net = FakeNet([celtics], {CELTICS: verdict(correct_team=False, correct_uniform=False, recommended_action="generate")})
+    nesmith_job(con)
+    pipe.work(con, t=net, now=NOW)
+    asset = lib._rows(con, "SELECT id FROM athlete_images WHERE status='usable'")[0]["id"]
+    assert pipe.retire(con, asset, "real photo missed")["retired"]
+    row = lib._rows(con, "SELECT status, rejection FROM athlete_images WHERE id=?", (asset,))[0]
+    assert row == {"status": "rejected", "rejection": "retired: real photo missed"}
+    assert pipe.retire(con, asset, "again")["retired"] is False

@@ -77,6 +77,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # A reference must look like the athlete before it is used for anything.
 IDENTITY_MIN = 0.85
+# Balls or pucks the action shows, by league. Two independent counts (the face call and the full
+# verdict) must both match: the Dec 26 Corum image passed with a football in each arm.
+BALLS = {"nba": 1, "nfl": 1, "ncaaf": 1, "nhl": 1, "mlb": None}
+TEAM_SEARCH_LIMIT = 10  # team-and-season photos checked for the athlete and for a uniform reference
 # A finished image must pass every one of these (see validate()).
 LIKENESS_MIN = 0.75
 CONFIDENCE_MIN = 0.7
@@ -424,7 +428,9 @@ are the illustration cropped exactly as the site's desktop lead (headline drawn 
 band (the headline sits below it) and story cards show it.
 Return ONLY a JSON object: likeness (0-1, same person as the reference), uniform_team_correct (bool),
 jersey_number_correct (bool or null when no number is required), anatomy_ok (hands, fingers, limbs, face),
-ball_ok (one correct ball, plausible position or null if no ball belongs), equipment_ok, artifacts_ok
+ball_ok (exactly one correct ball or puck, plausible position, or null if none belongs), ball_count (integer:
+count every ball or puck visible anywhere in the FIRST image, held, loose, in the air or in the background;
+look for a second ball in the other hand or tucked under an arm), equipment_ok, artifacts_ok
 (no garbled text, melted shapes or extra limbs), opponent_neutral_ok, face_clipped (object: slot name -> bool, true when the face is cut off or covered by type),
 headline_readable (object: slot name -> bool), face_point ([x,y] fractions of the FIRST image),
 confidence (0-1), pass (bool), reasons (list of short strings for every failure)."""
@@ -455,7 +461,8 @@ def athlete_facts(con, job: Dict[str, Any], now: dt.datetime) -> Dict[str, Any]:
               "nhl": "skating with the puck at full speed", "ncaaf": "running with the ball in open field"
               }.get(job["league"], "in game action")
     return {"name": name or f"player {job['player_id']}", "number": str(number) if number else None,
-            "season": season, "team_name": job.get("team_name") or job["team"], "action": action}
+            "season": season, "team_name": job.get("team_name") or job["team"], "action": action,
+            "league": job["league"]}
 
 
 # ---------------------------------------------------------------------------- pipeline
@@ -483,7 +490,8 @@ def evaluate_references(con, t, budget, job, facts, candidates, purpose) -> List
                 verdict, cost = ask_json(t, budget, VISION_MODEL, "vision", EVALUATE.format(
                     name=facts["name"], league=job["league"].upper(), team_name=facts["team_name"],
                     number=facts["number"] or "unknown", season=facts["season"],
-                    purpose="identity of the athlete" if purpose == "identity" else "current team uniform",
+                    purpose="identity of the athlete" if purpose == "identity" else
+                    f"current team uniform, and whether this is {facts['name']}",
                     context=(c["title"] + " — " + c["description"] + " " + c["date"])[:500]),
                     [data_url(row["bytes"])])
                 verdict.update({"player_id": int(job["player_id"]) if str(job["player_id"]).isdigit() else job["player_id"],
@@ -535,6 +543,20 @@ def treatment_for(ref: Dict[str, Any]) -> Optional[int]:
     return 1
 
 
+def ball_count_ok(expected: Optional[int], *counts: Any) -> bool:
+    """Every count given must be a number equal to `expected`; a missing or unreadable count
+    fails, because a validator that did not count has not checked. No expectation passes."""
+    if expected is None:
+        return True
+    for c in counts:
+        try:
+            if int(c) != expected:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
 def focal_points(size: Tuple[int, int], face: List[float]) -> Dict[str, Dict[str, float]]:
     return {slot: lib.focal_for(boxes[-1], size, face) for slot, boxes in lib.SLOT_BOXES.items()}
 
@@ -546,9 +568,12 @@ def validate(con, t, budget, job, facts, data: bytes, identity: Optional[bytes],
     Image = _pil()[0]
     size = Image.open(io.BytesIO(data)).size
     first, cost1 = ask_json(t, budget, VALIDATOR_MODEL, "validate",
-                            "Return ONLY JSON {\"face_point\": [x, y]} giving the main athlete's face centre as "
-                            "fractions of the image.", [data_url(data)])
+                            "Return ONLY JSON {\"face_point\": [x, y], \"ball_count\": n} giving the main athlete's "
+                            "face centre as fractions of the image, and the number of balls or pucks visible anywhere "
+                            "in it (count each one: held, tucked under an arm, loose, in the air, in the background).",
+                            [data_url(data)])
     face = first.get("face_point") or [0.5, 0.3]
+    expected = BALLS.get(job["league"])
     focal = focal_points(size, face)
     comps = card_composites(data, focal, headline)
     note = f"No. {facts['number']}" if require_number and facts["number"] else "jersey number not checked"
@@ -562,7 +587,8 @@ def validate(con, t, budget, job, facts, data: bytes, identity: Optional[bytes],
         "likeness": verdict.get("likeness", 0) >= LIKENESS_MIN if identity else True,
         "uniform": bool(verdict.get("uniform_team_correct")),
         "number": verdict.get("jersey_number_correct") is not False if require_number else True,
-        "anatomy": bool(verdict.get("anatomy_ok")), "ball": verdict.get("ball_ok") is not False,
+        "anatomy": bool(verdict.get("anatomy_ok")), "ball": verdict.get("ball_ok") is not False
+        and ball_count_ok(expected, first.get("ball_count"), verdict.get("ball_count")),
         "equipment": verdict.get("equipment_ok") is not False, "artifacts": bool(verdict.get("artifacts_ok")),
         "opponent": verdict.get("opponent_neutral_ok") is not False,
         "faces": not any((verdict.get("face_clipped") or {}).values()) and all(clear.values()),
@@ -616,6 +642,9 @@ def _store(con, job, facts, *, status, kind, level, file, sha, size, ref=None, p
     return asset_id
 
 
+VENUE = {"nba": "courtside", "nfl": "sideline", "ncaaf": "sideline", "nhl": "rinkside", "mlb": "field-level"}
+
+
 def generation_prompt(facts, identity_titles: List[str], uniform: bool) -> str:
     number = f"No. {facts['number']} " if facts["number"] else ""
     refs = ("The first reference image shows the athlete's face, hairline, skin tone and build: keep his "
@@ -624,11 +653,13 @@ def generation_prompt(facts, identity_titles: List[str], uniform: bool) -> str:
     return (
         f"Create a realistic editorial sports photograph of {facts['name']} in the {facts['team_name']} "
         f"{facts['season']} game uniform {number}{facts['action']}. " + refs + uni +
-        "Professional courtside sports photography: telephoto lens, shallow depth of field, crisp focus on the "
+        f"Professional {VENUE.get(facts.get('league'), 'game')} sports photography: telephoto lens, shallow depth of field, crisp focus on the "
         "athlete, natural arena lighting, motion frozen. Opponent-neutral: any defender wears a plain dark "
-        "uniform with no logos, names or numbers and is partly out of focus; no crowd signage text. Landscape "
+        "uniform with no logos, names or numbers and is partly out of focus. Background signs, boards and banners "
+        "are soft blurred shapes with no letters at all. Landscape "
         "16:9 framing with the athlete right of centre, face in the upper half, and calm, darker space in the "
-        "lower left for a headline. Correct anatomy (five fingers per hand), one ball, no text or watermark "
+        "lower left for a headline. Correct anatomy (five fingers per hand). Exactly one ball or puck in the whole "
+        "picture, in the athlete's hands or stick, never a second one under an arm or in the air. No text or watermark "
         "added to the image other than the uniform's own lettering and number.")
 
 
@@ -651,50 +682,76 @@ def process(con, job: Dict[str, Any], t: Transport, budget: Budget, media: Optio
     found = discover(t, f'"{facts["name"]}"', category=facts["name"])
     _attempt(con, job["id"], "discover", detail={"query": facts["name"], "found": [c["title"] for c in found]}, ok=bool(found))
     refs = evaluate_references(con, t, budget, job, facts, found, "identity")
+    # Levels 1-4: a real photograph of the athlete in the current uniform. Real photos always
+    # come before an illustration: first those from the athlete's own search, then any of the
+    # athlete in the team-and-season search (Commons often files a current photo under the
+    # team, not the name: Doncic and Ovechkin, Dec 26).
+    def try_photos(candidates):
+        ranked = sorted(((treatment_for(r), r) for r in candidates if treatment_for(r) is not None),
+                        key=lambda x: x[0])
+        for level, ref in ranked:
+            try:
+                if level == 1:
+                    data, model, cost, prompt = ref["bytes"], None, 0.0, None
+                elif level == 2:
+                    Image = _pil()[0]
+                    im = Image.open(io.BytesIO(ref["bytes"])).convert("RGB")
+                    x0, y0, x1, y1 = ref["verdict"]["subject_box"]
+                    cx, cy = (x0 + x1) / 2 * im.width, (y0 + y1) / 2 * im.height
+                    ch = min(im.height, (y1 - y0) * im.height * 1.6)
+                    cw = min(im.width, ch * 16 / 9)
+                    left = max(0, min(im.width - cw, cx - cw / 2))
+                    top = max(0, min(im.height - ch, cy - ch * 0.45))
+                    buf = io.BytesIO()
+                    im.crop((int(left), int(top), int(left + cw), int(top + ch))).save(buf, "JPEG", quality=92)
+                    data, model, cost, prompt = buf.getvalue(), None, 0.0, None
+                else:
+                    prompt = ("Extend this photograph's background to a 16:9 landscape frame so the athlete sits right of "
+                              "centre with calm space on the left. Do not change the athlete, the uniform or the ball."
+                              if level == 3 else
+                              "Keep this athlete, pose, uniform and ball exactly; replace only the surroundings with a "
+                              "realistic, softly lit professional arena background, 16:9, calm space lower left.")
+                    data, cost = make_image(t, budget, prompt, [data_url(ref["bytes"], 1600)])
+                    model = IMAGE_MODEL
+                    _attempt(con, job["id"], "edit", candidate=ref["title"], treatment=f"level {level}", model=model,
+                             cost=cost, generated=1, ok=True)
+                ok, verdict, focal, vcost = validate(con, t, budget, job, facts, data, ref["bytes"], headline, False)
+                _attempt(con, job["id"], "validate", candidate=ref["title"], treatment=f"level {level}",
+                         model=VALIDATOR_MODEL, cost=vcost, ok=ok, detail=verdict)
+                file, sha, size = _save(media, job, data, rejected=not ok)
+                asset = _store(con, job, facts, status="usable" if ok else "rejected",
+                               kind={1: "photo", 2: "crop"}.get(level, "edit"), level=level, file=file, sha=sha,
+                               size=size, ref=ref, prompt=prompt, model=model, cost=cost + vcost, validation=verdict,
+                               focal=focal, rejection=None if ok else "; ".join(verdict["reasons"])[:500])
+                if ok:
+                    return {"status": "done", "asset_id": asset, "level": level, "cost": budget.spent - start,
+                            "source": ref.get("purpose")}
+            except BudgetExhausted:
+                raise
+            except Exception as exc:
+                _attempt(con, job["id"], "treat", candidate=ref["title"], treatment=f"level {level}", ok=False,
+                         detail={"error": f"{type(exc).__name__}: {exc}"})
+        return None
+
     usable_refs = [r for r in refs if (r.get("verdict") or {}).get("identity_confidence", 0) >= IDENTITY_MIN]
-    # Levels 1-4: a real photograph of the athlete in the current uniform.
-    ranked = sorted(((treatment_for(r), r) for r in usable_refs if treatment_for(r) is not None), key=lambda x: x[0])
-    for level, ref in ranked:
-        try:
-            if level == 1:
-                data, model, cost, prompt = ref["bytes"], None, 0.0, None
-            elif level == 2:
-                Image = _pil()[0]
-                im = Image.open(io.BytesIO(ref["bytes"])).convert("RGB")
-                x0, y0, x1, y1 = ref["verdict"]["subject_box"]
-                cx, cy = (x0 + x1) / 2 * im.width, (y0 + y1) / 2 * im.height
-                ch = min(im.height, (y1 - y0) * im.height * 1.6)
-                cw = min(im.width, ch * 16 / 9)
-                left = max(0, min(im.width - cw, cx - cw / 2))
-                top = max(0, min(im.height - ch, cy - ch * 0.45))
-                buf = io.BytesIO()
-                im.crop((int(left), int(top), int(left + cw), int(top + ch))).save(buf, "JPEG", quality=92)
-                data, model, cost, prompt = buf.getvalue(), None, 0.0, None
-            else:
-                prompt = ("Extend this photograph's background to a 16:9 landscape frame so the athlete sits right of "
-                          "centre with calm space on the left. Do not change the athlete, the uniform or the ball."
-                          if level == 3 else
-                          "Keep this athlete, pose, uniform and ball exactly; replace only the surroundings with a "
-                          "realistic, softly lit professional arena background, 16:9, calm space lower left.")
-                data, cost = make_image(t, budget, prompt, [data_url(ref["bytes"], 1600)])
-                model = IMAGE_MODEL
-                _attempt(con, job["id"], "edit", candidate=ref["title"], treatment=f"level {level}", model=model,
-                         cost=cost, generated=1, ok=True)
-            ok, verdict, focal, vcost = validate(con, t, budget, job, facts, data, ref["bytes"], headline, False)
-            _attempt(con, job["id"], "validate", candidate=ref["title"], treatment=f"level {level}",
-                     model=VALIDATOR_MODEL, cost=vcost, ok=ok, detail=verdict)
-            file, sha, size = _save(media, job, data, rejected=not ok)
-            asset = _store(con, job, facts, status="usable" if ok else "rejected",
-                           kind={1: "photo", 2: "crop"}.get(level, "edit"), level=level, file=file, sha=sha,
-                           size=size, ref=ref, prompt=prompt, model=model, cost=cost + vcost, validation=verdict,
-                           focal=focal, rejection=None if ok else "; ".join(verdict["reasons"])[:500])
-            if ok:
-                return {"status": "done", "asset_id": asset, "level": level, "cost": budget.spent - start}
-        except BudgetExhausted:
-            raise
-        except Exception as exc:
-            _attempt(con, job["id"], "treat", candidate=ref["title"], treatment=f"level {level}", ok=False,
-                     detail={"error": f"{type(exc).__name__}: {exc}"})
+    done = try_photos(usable_refs)
+    if done:
+        return done
+    seen = {r["url"] for r in refs}
+    try:
+        team_found = [c for c in discover(t, f'"{facts["team_name"]}" {facts["season"][:4]}', limit=TEAM_SEARCH_LIMIT)
+                      if c["url"] not in seen]
+    except Exception as exc:  # the team search is optional; the identity checks are already paid for
+        team_found = []
+        _attempt(con, job["id"], "discover", ok=False, detail={"error": f"team search: {exc}"})
+    _attempt(con, job["id"], "discover", detail={"query": f"{facts['team_name']} {facts['season'][:4]}",
+                                                 "found": [c["title"] for c in team_found]}, ok=bool(team_found))
+    team_refs = evaluate_references(con, t, budget, job, facts, team_found, "uniform")
+    athlete_in_team = [r for r in team_refs if (r.get("verdict") or {}).get("identity_confidence", 0) >= IDENTITY_MIN]
+    done = try_photos(athlete_in_team)
+    if done:
+        return done
+    usable_refs += athlete_in_team
     # Level 5: a new illustration from an identity reference and, if found, a current-uniform reference.
     identity = sorted((r for r in usable_refs if (r.get("verdict") or {}).get("identity_reference_usable")),
                       key=lambda r: -(r["verdict"].get("identity_confidence") or 0))
@@ -702,13 +759,8 @@ def process(con, job: Dict[str, Any], t: Transport, budget: Budget, media: Optio
         _attempt(con, job["id"], "decide", ok=False, detail={"reason": "no usable identity reference; logo kept"})
         return {"status": "fallback", "asset_id": None, "level": 6, "cost": budget.spent - start,
                 "reason": "no usable identity reference"}
-    try:
-        uniforms = discover(t, f'"{facts["team_name"]}" {facts["season"][:4]}', limit=4)
-    except Exception as exc:  # the uniform photo is optional; the identity checks are already paid for
-        uniforms = []
-        _attempt(con, job["id"], "discover", ok=False, detail={"error": f"uniform search: {exc}"})
-    uniform_refs = [r for r in evaluate_references(con, t, budget, job, facts, uniforms, "uniform")
-        if (r.get("verdict") or {}).get("uniform_reference_usable") and (r.get("verdict") or {}).get("correct_uniform")]
+    uniform_refs = [r for r in team_refs + refs
+                    if (r.get("verdict") or {}).get("uniform_reference_usable") and (r.get("verdict") or {}).get("correct_uniform")]
     prompt = generation_prompt(facts, [identity[0]["title"]], bool(uniform_refs))
     images = [data_url(identity[0]["bytes"], 1600)] + ([data_url(uniform_refs[0]["bytes"], 1280)] if uniform_refs else [])
     last = "no generation attempted"
@@ -852,6 +904,62 @@ def report(con, league: str, player_id: str) -> Dict[str, Any]:
     }
 
 
+def recheck(con, t: Optional[Transport] = None, budget: Optional[Budget] = None,
+            media: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Run the newer checks on images already marked usable: a ball count from the validator
+    (one small call each) and the free face-in-window check. A failure becomes `rejected` with
+    its reasons, and the athlete is queued again, so the next run makes a better image."""
+    t = t or Transport()
+    budget = budget or Budget(con)
+    media = Path(lib.MEDIA if media is None else media)
+    Image = _pil()[0]
+    out = []
+    for row in lib._rows(con, "SELECT * FROM athlete_images WHERE status = 'usable' AND test_only = 0"):
+        path = media / row["file"]
+        if not path.is_file():
+            out.append({"id": row["id"], "checked": False, "why": "file missing"})
+            continue
+        data = path.read_bytes()
+        first, cost = ask_json(t, budget, VALIDATOR_MODEL, "validate",
+                               "Return ONLY JSON {\"face_point\": [x, y], \"ball_count\": n} giving the main "
+                               "athlete's face centre as fractions of the image, and the number of balls or pucks "
+                               "visible anywhere in it (count each one: held, tucked under an arm, loose, in the "
+                               "air, in the background).", [data_url(data)])
+        face = first.get("face_point") or [0.5, 0.3]
+        size = Image.open(io.BytesIO(data)).size
+        focal = focal_points(size, face)
+        clear = face_clear(size, focal, face)
+        reasons = ([] if ball_count_ok(BALLS.get(row["league"]), first.get("ball_count"))
+                   else [f"failed ball: counted {first.get('ball_count')}"])
+        reasons += [f"face covered or cut off in {k}" for k, ok in clear.items() if not ok]
+        _attempt(con, None, "recheck", candidate=row["id"], model=VALIDATOR_MODEL, cost=cost, ok=not reasons,
+                 detail={"ball_count": first.get("ball_count"), "face_point": face, "face_clear": clear})
+        if reasons:
+            con.execute("UPDATE athlete_images SET status = 'rejected', rejection = ? WHERE id = ?",
+                        ("recheck: " + "; ".join(reasons), row["id"]))
+            con.execute("UPDATE image_jobs SET status = 'queued', next_attempt_at = NULL "
+                        "WHERE league = ? AND player_id = ?", (row["league"], str(row["player_id"])))
+        con.commit()
+        out.append({"id": row["id"], "player": row["player"], "passed": not reasons, "reasons": reasons,
+                    "ball_count": first.get("ball_count"), "cost_usd": cost})
+    return out
+
+
+def retire(con, asset_id: str, reason: str) -> Dict[str, Any]:
+    """Take one usable image out of service (kept on disk and in the table as `rejected`) and
+    queue its athlete again. For an illustration made while a real photo was missed."""
+    row = (lib._rows(con, "SELECT league, player_id FROM athlete_images WHERE id = ? AND status = 'usable'",
+                     (asset_id,)) or [None])[0]
+    if not row:
+        return {"id": asset_id, "retired": False, "why": "no usable image with that id"}
+    con.execute("UPDATE athlete_images SET status = 'rejected', rejection = ? WHERE id = ?",
+                ("retired: " + reason, asset_id))
+    con.execute("UPDATE image_jobs SET status = 'queued', next_attempt_at = NULL WHERE league = ? AND player_id = ?",
+                (row["league"], str(row["player_id"])))
+    con.commit()
+    return {"id": asset_id, "retired": True}
+
+
 def refocus(con) -> List[Dict[str, Any]]:
     """Recompute stored focal points for the current card windows from each image's recorded
     face point, at no cost (no model calls). Run after SLOT_BOXES change. An image with no
@@ -893,6 +1001,11 @@ def main(argv: List[str]) -> int:
     r.add_argument("--player-id", required=True)
     sub.add_parser("status")
     sub.add_parser("refocus")
+    rc = sub.add_parser("recheck")
+    rc.add_argument("--budget-usd", type=float, default=0.10)
+    rt = sub.add_parser("retire")
+    rt.add_argument("asset_id")
+    rt.add_argument("--reason", required=True)
     a = p.parse_args(argv)
     if a.db:
         con = sqlite3.connect(a.db)
@@ -915,6 +1028,11 @@ def main(argv: List[str]) -> int:
         out = report(con, a.league, a.player_id)
     elif a.cmd == "refocus":
         out = refocus(con)
+    elif a.cmd == "recheck":
+        budget = Budget(con, run_limit=a.budget_usd)
+        out = {"results": recheck(con, budget=budget), "spent_usd": round(budget.spent, 4)}
+    elif a.cmd == "retire":
+        out = retire(con, a.asset_id, a.reason)
     else:
         out = lib.library_status(con)
     print(json.dumps(out, indent=2, default=str))
