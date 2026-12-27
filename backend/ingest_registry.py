@@ -170,10 +170,11 @@ JOBS: List[Dict[str, object]] = [
         # one ESPN summary per started, unsettled game per run (the same summary the game page reads,
         # through the same cached fetcher); a completed summary already in game_summaries is reused
         # with no request; no live game means no request. Then settles finished slates. Shares ESPN's
-        # host lock with every ESPN job. This runner only fires twice an hour and skips a busy lock, so
-        # while a slate's games are on legendarypicks-nba-dfs-live.timer runs the same script every 3
-        # minutes; this entry builds slates and picks up corrections the rest of the day.
-        "cadence_min": 3,
+        # host lock with every ESPN job. Prod is scored hourly (Micah, 2026-12-26). This runner fires twice
+        # an hour, and its prod half starts 17 to 42 minutes after the last one (99% of 723), so 45 takes
+        # every second firing; 60 would have slipped to 90 on 102 of them. On dev, legendarypicks-nba-dfs-live.timer
+        # also runs the same script every 3 minutes while a slate's games are on.
+        "cadence_min": 45,
         "timeout_sec": 300,
         "host_lock": "espn",
         "steps": [["refresh_nba_dfs.py", "--apply"]],
@@ -182,7 +183,7 @@ JOBS: List[Dict[str, object]] = [
             "table": "ingest_runs",
             "date_column": "finished_at",
             "where": "provider = 'nba_dfs_live_stats' AND status = 'ok'",
-            "stale_hours": 1,
+            "stale_hours": 2,
             "label": "NBA daily fantasy live stats",
         }],
     },

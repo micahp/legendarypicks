@@ -184,6 +184,12 @@ class OneEngineNotTwo(unittest.TestCase):
 
 
 class DatabaseScopedJobs(unittest.TestCase):
+    def test_prod_fantasy_scoring_takes_every_second_firing(self):
+        job = next(j for j in ingest_registry.JOBS if j["id"] == "nba_dfs_live_stats")
+        floor = job["cadence_min"] - run_props_ingest.CADENCE_EARLY_TOLERANCE_MIN
+        self.assertGreater(floor, 42.4)     # 99th percentile gap between prod firings, 2026-12-12 to 12-26
+        self.assertLess(floor, 44.7)        # shortest gap across two firings
+
     def test_prod_selects_nba_schedule_but_not_sportsdataverse(self):
         import contextlib
         import io
