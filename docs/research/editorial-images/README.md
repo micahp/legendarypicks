@@ -82,3 +82,9 @@ Then crop only where the unchanged original fails its slot. For example, crop Do
 ## Integration boundary
 
 This is an offline catalog, not a live homepage service. For production, keep files in durable media storage and persist the reviewed metadata. Resolve the selected asset before serving the edition in backend/home_edition.py. Pass only approved URLs, focal points, credit and disclosure through components/HomeEdition/types.ts to LeadStory.tsx and Sections.tsx. Keep the team-color fallback on misses. Never call a generator during page requests. Verify the rendered page on desktop and mobile, expired rights, team changes and a second request with zero additional generation.
+
+## Players who need images (December 26)
+
+`players-needing-images.csv` lists every player on the LP prop board (NFL, NBA, NHL, NCAAF) from December 20 to 26, 1,595 players, read from the production API with `scripts/editorial_image_needs.py`. Each row gives the league, team, LP player id, name, days on the board and prop lines in those 7 days, whether the player led the homepage or a discovery and had a free card on December 26, and what the library holds for them. 1,592 have no image. Rows are ordered within each league by today's leads first, then days on the board, so the top of each league is the order to fill. Rerun the script on the server to refresh it.
+
+Aaron Nesmith (nba, 25160), the December 26 lead, has no free Pacers-era photo that this search found. The only Commons photo, `File:Aaron Nesmith (51688510120).jpg`, shows him with the Boston Celtics in 2021, so if imported it belongs under team BOS, where it never serves a Pacers lead.
