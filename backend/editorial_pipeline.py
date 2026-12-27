@@ -572,7 +572,8 @@ def validate(con, t, budget, job, facts, data: bytes, identity: Optional[bytes],
     reasons += [f"failed {k}" for k, ok in checks.items() if not ok]
     passed = all(checks.values())
     reasons += [f"face covered or cut off in {k}" for k, ok in clear.items() if not ok]
-    return passed, {**verdict, "checks": checks, "contrast": contrast, "face_clear": clear, "reasons": reasons}, focal, cost1 + cost2
+    return passed, {**verdict, "face_point": face, "checks": checks, "contrast": contrast, "face_clear": clear,
+                    "reasons": reasons}, focal, cost1 + cost2
 
 
 def _save(media: Path, job, data: bytes, rejected: bool = False) -> Tuple[str, str, Tuple[int, int]]:
@@ -851,6 +852,24 @@ def report(con, league: str, player_id: str) -> Dict[str, Any]:
     }
 
 
+def refocus(con) -> List[Dict[str, Any]]:
+    """Recompute stored focal points for the current card windows from each image's recorded
+    face point, at no cost (no model calls). Run after SLOT_BOXES change. An image with no
+    recorded face point is left as it is and listed."""
+    out = []
+    for row in lib._rows(con, "SELECT id, width, height, focal_json, validation_json FROM athlete_images "
+                       "WHERE status = 'usable'"):
+        face = (json.loads(row["validation_json"] or "{}") or {}).get("face_point")
+        if not (isinstance(face, list) and len(face) == 2 and row["width"] and row["height"]):
+            out.append({"id": row["id"], "refocused": False, "why": "no recorded face point"})
+            continue
+        focal = focal_points((row["width"], row["height"]), face)
+        con.execute("UPDATE athlete_images SET focal_json = ? WHERE id = ?", (json.dumps(focal), row["id"]))
+        out.append({"id": row["id"], "refocused": True, "before": json.loads(row["focal_json"] or "{}"), "after": focal})
+    con.commit()
+    return out
+
+
 def main(argv: List[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -873,6 +892,7 @@ def main(argv: List[str]) -> int:
     r.add_argument("--league", required=True)
     r.add_argument("--player-id", required=True)
     sub.add_parser("status")
+    sub.add_parser("refocus")
     a = p.parse_args(argv)
     if a.db:
         con = sqlite3.connect(a.db)
@@ -893,6 +913,8 @@ def main(argv: List[str]) -> int:
         out = {"results": work(con, a.max_jobs, budget=budget), "spent_usd": round(budget.spent, 4)}
     elif a.cmd == "report":
         out = report(con, a.league, a.player_id)
+    elif a.cmd == "refocus":
+        out = refocus(con)
     else:
         out = lib.library_status(con)
     print(json.dumps(out, indent=2, default=str))

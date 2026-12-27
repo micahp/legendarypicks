@@ -409,3 +409,19 @@ def test_face_under_the_desktop_headline_fails_for_free():
     assert all(clear.values()), clear
     x, y = pipe.face_in_window((780, 420), size, pipe.focal_points(size, up_right)["hero"], up_right)
     assert abs(x - 0.7) < 0.01 and 0.25 < y < 0.35  # a 16:9 image has no width to spare in the lead
+
+
+def test_refocus_recomputes_focal_points_for_free(tmp_path):
+    con = sqlite3.connect(tmp_path / "r.db")
+    lib.init(con)
+    con.execute("INSERT INTO athlete_images (id, league, player_id, player, team, status, kind, file, width, height,"
+                " focal_json, validation_json, created_at) VALUES ('a','nba','1','X','IND','usable','illustration',"
+                "'a.jpg',1344,768,?,?, '2026-12-26')",
+                (json.dumps({"mobile": {"x": 50, "y": 10}}), json.dumps({"face_point": [0.6, 0.3]})))
+    con.execute("INSERT INTO athlete_images (id, league, player_id, player, team, status, kind, file, width, height,"
+                " created_at) VALUES ('b','nba','2','Y','IND','usable','photo','b.jpg',1344,768,'2026-12-26')")
+    out = {r["id"]: r for r in pipe.refocus(con)}
+    assert out["a"]["refocused"] and out["a"]["after"] == pipe.focal_points((1344, 768), [0.6, 0.3])
+    assert out["b"]["refocused"] is False
+    stored = json.loads(con.execute("SELECT focal_json FROM athlete_images WHERE id='a'").fetchone()[0])
+    assert set(stored) == {"hero", "mobile", "story"}
