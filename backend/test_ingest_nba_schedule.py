@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -80,6 +81,28 @@ def test_crosswalk_uses_stored_ids_only():
     matched = sched.crosswalk(games, {("2025-10-22", "ATL", "TOR"): "401809935"},
                               [("2026-10-20", "Detroit Pistons", "Boston Celtics", "401909088")])
     assert matched == 2 and [g["espn"] for g in games] == ["401909088", "401809935", None]
+
+
+def test_open_refresh_fills_espn_ids_from_stored_scoreboards(tmp_path):
+    db = tmp_path / "picks.dev.db"
+    _seed(db, [("0022600001", "20261025/PHIDET", 1, None, None),
+               ("0022600002", "20261025/MINTOR", 1, None, None)])
+    connection = sqlite3.connect(db)
+    connection.execute("CREATE TABLE scoreboard_snapshots(league, game_date, game_id, payload)")
+
+    def event(event_id, away, home, date="2026-10-25"):
+        connection.execute("INSERT INTO scoreboard_snapshots VALUES ('nba',?,?,?)", (date, event_id, json.dumps(
+            {"home": {"abbrev": home}, "away": {"abbrev": away}})))
+    event("401900001", "PHI", "DET")
+    event("401900009", "PHI", "DET", date="2026-10-26")   # another day: not this game
+    event("401900002", "MIN", "TOR")
+    event("401900003", "MIN", "TOR")                      # two events for one game: ambiguous, left empty
+    connection.commit()
+    report = sched.refresh_open(str(db), apply=True, fetch_game=lambda gid: None, today="2026-10-25")
+    assert report["espn_filled"] == 1
+    assert connection.execute("SELECT game_id, espn FROM nba_schedule ORDER BY game_id").fetchall() == [
+        ("0022600001", "401900001"), ("0022600002", None)]
+    connection.close()
 
 
 def test_publish_upserts_and_keeps_known_espn(tmp_path):

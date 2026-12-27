@@ -72,6 +72,11 @@ import urllib.parse
 import urllib.request
 from typing import Dict, Iterable, List, Optional, Tuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from prop_quotes import (  # noqa: E402  the one rule for "the line", shared with the app
+    USABLE, base_market, choose_main_line, devig_over, evaluate_unit, implied, parse_ts,
+    result_status)
+
 UTC = dt.timezone.utc
 
 VERDICTS = (
@@ -85,58 +90,11 @@ VERDICTS = (
     "unsettled",         # main line found, game started, no result stored
     "no_start_time",     # the game has no stored start time, so no cutoff exists
 )
-USABLE = ("usable", "usable_push")
 AGE_BUCKETS = ((30, "0-30 min"), (120, "30 min-2 h"), (360, "2-6 h"), (1440, "6-24 h"),
                (None, "over 24 h"))
 
 
 # ── small helpers ────────────────────────────────────────────────────────────────
-
-def parse_ts(value) -> Optional[dt.datetime]:
-    if not value:
-        return None
-    text = str(value).strip().replace("Z", "+00:00")
-    try:
-        out = dt.datetime.fromisoformat(text)
-    except ValueError:
-        return None
-    return out if out.tzinfo else out.replace(tzinfo=UTC)
-
-
-def base_market(market: str) -> str:
-    """`total_bases___player_slug` -> `total_bases`, the key the board groups by."""
-    return str(market or "").split("___", 1)[0]
-
-
-def implied(odds) -> Optional[float]:
-    if odds is None:
-        return None
-    try:
-        o = float(odds)
-    except (TypeError, ValueError):
-        return None
-    if o == 0:
-        return None
-    return -o / (-o + 100.0) if o < 0 else 100.0 / (o + 100.0)
-
-
-def devig_over(over_odds, under_odds) -> Optional[float]:
-    io, iu = implied(over_odds), implied(under_odds)
-    if io is None or iu is None or io + iu <= 0:
-        return None
-    return io / (io + iu)
-
-
-def result_status(actual_value, hit, settled_at) -> str:
-    """Same four states /api/props returns, so --db and --api agree row for row."""
-    if hit is not None:
-        return "graded"
-    if actual_value is not None:
-        return "push"
-    if settled_at is not None:
-        return "void"
-    return "pending"
-
 
 def age_bucket(minutes: float) -> str:
     for limit, label in AGE_BUCKETS:
@@ -263,42 +221,6 @@ def load_api(base: str, leagues: List[str], dates: Iterable[str],
 
 # ── the audit itself ─────────────────────────────────────────────────────────────
 
-def choose_main_line(pregame: List[Dict]) -> Tuple[Optional[float], str, Dict]:
-    """(line, reason, detail) from one unit's pregame rows. Line None means no main line.
-
-    Only the provider's LAST pregame capture is considered: earlier lines were pulled
-    before tip, so they were not on offer at the cutoff.
-    """
-    by_line = collections.defaultdict(dict)  # line -> side -> row
-    for row in pregame:
-        prior = by_line[row["line"]].get(row["side"])
-        if prior is None or parse_ts(row["captured_at"]) > parse_ts(prior["captured_at"]):
-            by_line[row["line"]][row["side"]] = row
-    last_seen = {line: max(parse_ts(r["captured_at"]) for r in sides.values())
-                 for line, sides in by_line.items()}
-    newest = max(last_seen.values())
-    final = [line for line, seen in last_seen.items() if seen == newest]
-    detail = {"lines_pregame": len(by_line), "lines_in_last_capture": len(final),
-              "last_capture": newest.isoformat()}
-    if len(final) == 1:
-        sides = by_line[final[0]]
-        reason = "single_line" if len(sides) == 2 else "single_line_one_sided"
-        return final[0], reason, detail
-    two_sided = [line for line in final if {"over", "under"} <= set(by_line[line])]
-    scored = []
-    for line in two_sided:
-        p = devig_over(by_line[line]["over"].get("odds"), by_line[line]["under"].get("odds"))
-        if p is not None:
-            scored.append((abs(p - 0.5), line))
-    if not scored:
-        return None, "several_lines_no_odds", detail
-    scored.sort()
-    if len(scored) > 1 and scored[0][0] == scored[1][0]:
-        return None, "tie_for_main_line", detail
-    detail["main_line_over_prob"] = round(0.5 + scored[0][0], 3)
-    return scored[0][1], "closest_to_even", detail
-
-
 def audit_units(rows: List[Dict], now: dt.datetime) -> List[Dict]:
     """One verdict per (league, game, player, base market, provider)."""
     groups = collections.defaultdict(list)
@@ -320,72 +242,7 @@ def audit_units(rows: List[Dict], now: dt.datetime) -> List[Dict]:
             "market": market, "source": source, "rows": len(unit_rows),
             "duplicate_rows": sum(n - 1 for n in dup.values() if n > 1),
         }
-        if start is None:
-            unit["verdict"] = "no_start_time"
-            units.append(unit)
-            continue
-        unit["started"] = start <= now
-        pregame = [r for r in unit_rows if parse_ts(r["captured_at"]) <= start]
-        post = [r for r in unit_rows if parse_ts(r["captured_at"]) > start]
-        pregame_lines = {r["line"] for r in pregame}
-        unit["rows_after_cutoff"] = len(post)
-        unit["rows_after_cutoff_settled"] = sum(
-            1 for r in post if r["result_status"] in ("graded", "push"))
-        # Bovada's first scrape after tip still carries much of the pregame board, so a
-        # row last seen minutes after the start is not proof of an in-game line. Report
-        # the split; neither half counts as a pregame quote.
-        unit["rows_after_cutoff_over_30m"] = sum(
-            1 for r in post if parse_ts(r["captured_at"]) > start + dt.timedelta(minutes=30))
-        unit["lines_only_after_cutoff"] = len({r["line"] for r in post} - pregame_lines)
-        if not pregame:
-            unit["verdict"] = "after_cutoff_only"
-            units.append(unit)
-            continue
-        if post:
-            # The post-tip scrape overwrote captured_at on every line still posted, so the
-            # rows left before the cutoff are a biased remnant (lines pulled earlier), and
-            # the main line chosen from them would be wrong. Measured 2026-12-25: Tatum
-            # points on 12-23 kept only 36.5 and 30.5 "before" tip while DraftKings had 26.5.
-            unit["verdict"] = "overwritten_after_start"
-            unit["lines_pregame"] = len(pregame_lines)
-            units.append(unit)
-            continue
-        line, reason, detail = choose_main_line(pregame)
-        unit.update(detail)
-        unit["line_reason"] = reason
-        if line is None:
-            unit["verdict"] = "ambiguous_line"
-            units.append(unit)
-            continue
-        chosen = [r for r in pregame if r["line"] == line]
-        over = next((r for r in chosen if r["side"] == "over"), chosen[0])
-        under = next((r for r in chosen if r["side"] == "under"), None)
-        seen = max(parse_ts(r["captured_at"]) for r in chosen)
-        firsts = [parse_ts(r["first_seen"]) for r in chosen if r.get("first_seen")]
-        unit.update({
-            "line": line, "over_odds": over.get("odds") if over["side"] == "over" else None,
-            "under_odds": under.get("odds") if under else None,
-            "last_seen": seen.isoformat(),
-            "age_minutes": round((start - seen).total_seconds() / 60.0, 1),
-            "first_seen": min(firsts).isoformat() if firsts else None,
-            "actual_value": over.get("actual_value"),
-        })
-        statuses = {r["result_status"] for r in chosen}
-        if "graded" in statuses:
-            unit["verdict"] = "usable"
-        elif "push" in statuses:
-            unit["verdict"] = "usable_push"
-        elif "void" in statuses:
-            unit["verdict"] = "void"
-        else:
-            unit["verdict"] = "unsettled" if unit["started"] else "not_started"
-        if unit["verdict"] in USABLE:
-            graded = [r for r in chosen if r["result_status"] in ("graded", "push")]
-            values = {r["actual_value"] for r in graded}
-            unit["actual_value"] = graded[0]["actual_value"]
-            unit["sides_disagree"] = len(values) > 1
-            av = unit["actual_value"]
-            unit["outcome"] = ("push" if av == line else "over" if av > line else "under")
+        unit.update(evaluate_unit(unit_rows, start, now))
         units.append(unit)
     return units
 

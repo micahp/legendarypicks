@@ -202,6 +202,8 @@ class DatabaseScopedJobs(unittest.TestCase):
                 self.assertTrue(nba_ids.issubset(excluded_ids))
                 self.assertIn("nba_schedule", selected_ids)
                 self.assertIn("nba_player_logs", selected_ids)
+                self.assertIn("nba_injury_report", selected_ids)
+                self.assertIn("nba_dfs_live_stats", selected_ids)
 
                 output = io.StringIO()
                 with contextlib.redirect_stdout(output):

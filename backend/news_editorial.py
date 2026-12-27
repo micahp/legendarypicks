@@ -29,9 +29,16 @@ def https_image(value):
     return None
 
 
+def has_image_column(con):
+    return "image_url" in {row[1] for row in con.execute("PRAGMA table_info(news_items)")}
+
+
 def ensure_image_column(con):
-    """Additive migration used by both API schema init and standalone ingestion."""
-    if "image_url" not in {row[1] for row in con.execute("PRAGMA table_info(news_items)")}:
+    """Additive migration, run by the API at startup and by nothing else.
+
+    The host jobs run this checkout against the production database too, and the schema there
+    must not change before production runs this code."""
+    if not has_image_column(con):
         con.execute("ALTER TABLE news_items ADD COLUMN image_url TEXT")
 
 

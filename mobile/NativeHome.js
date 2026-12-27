@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
 import { feedKey, gameStories, gameStoryLabel, homeFeed } from './gameStoryFeed.cjs';
-import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, eligibleFights, featuredProp, gamesForToday, readJson } from './homeData.cjs';
+import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, editionLead, eligibleFights, featuredProp, gamesForToday, readJson } from './homeData.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
 import { SAMPLE_DISCOVER } from './previewContent.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 import { themedSheet, useTint } from './themed';
 import TeamLogo from './TeamLogo';
+import LeadStory from './LeadStory';
 
 // For You, one scroll of sections. The live ones are the game cards (UFC only while a
 // card is open for picks), the main event pick with the real crowd split, games, fighters,
@@ -101,7 +102,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
     return () => controller.abort();
   }, [refresh, refreshToken]);
 
-  // Games, featured player and news. Each source fails on its own and keeps what is on screen.
+  // Games, the homepage lead, featured player and news. Each source fails on its own and keeps what is on screen.
   useEffect(() => {
     const controller = new AbortController();
     const live = () => !controller.signal.aborted;
@@ -113,7 +114,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
     // A limited preview of five leagues; full league coverage remains in Scores.
     const scoreJobs = PREVIEW_LEAGUES.flatMap(league => dayBuckets(new Date()).map(bucket => ({ league, bucket })));
     Promise.all([
-      ...['featured', 'news', 'gameStories'].map(key => run(key, () => readJson(HOME_PATHS[key], fetch, controller.signal))),
+      ...['featured', 'news', 'gameStories', 'edition'].map(key => run(key, () => readJson(HOME_PATHS[key], fetch, controller.signal))),
       run('games', async () => {
         const result = await Promise.allSettled(scoreJobs.map(async ({ league, bucket }) => {
           const games = await readJson('/' + league + '/games?date=' + bucket, fetch, controller.signal);
@@ -163,6 +164,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const openFights = eligibleFights(card, clock);
   const fights = openFights.filter(f => f.fightKey !== hero?.fightKey);
   const prop = featuredProp(data.featured, clock);
+  const lead = editionLead(data.edition);
   const games = gamesForToday(data.games || [], date);
   const news = homeFeed(conversations(data.news), gameStories(data.gameStories, clock));
 
@@ -175,6 +177,10 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         {onPersonalize && <Pressable accessibilityRole="button" onPress={onPersonalize} style={s.touch}><Text style={s.link}>Personalize</Text></Pressable>}
       </View>
       {!API_BASE && <Text style={s.warning}>Invalid API base. Configure a valid HTTPS API URL.</Text>}
+
+      {lead && (
+        <LeadStory lead={lead} onPress={() => lead.playerId ? navigate('/player/' + encodeURIComponent(lead.playerId)) : navigate('/props')} />
+      )}
 
       <Section title="Get in the game">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>

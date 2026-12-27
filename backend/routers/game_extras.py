@@ -42,6 +42,12 @@ def game_props(league: str, game_id: str):
                JOIN players pl ON pl.id = p.player_id
                LEFT JOIN prop_results r ON r.prop_id = p.id
                WHERE g.espn_event_id = ? AND TRIM(COALESCE(pl.name, '')) <> ''
+                 -- A line last seen after the start was either posted in-game or had its
+                 -- pregame sighting overwritten by a rescrape; neither is the line the
+                 -- game was played against, and MAX(captured_at) would pick it first.
+                 AND (COALESCE(g.start_time, '') = ''
+                      OR substr(replace(p.captured_at, ' ', 'T'), 1, 19)
+                         <= substr(g.start_time, 1, 19))
                GROUP BY pl.id, p.market, p.side
                ORDER BY pl.name""",
             (str(game_id),)).fetchall()

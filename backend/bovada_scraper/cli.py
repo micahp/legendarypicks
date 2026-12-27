@@ -12,9 +12,13 @@ import datetime as dt
 import sys
 from .config import API_BASE, LEAGUES, _MINTED_PLAYERS, _RESTED_LEAGUES, _STALE_TEAM_TAGS, _TEAM_LEVEL_OUTCOMES, _UNMAPPED_PLAYER_MARKETS  # noqa: E402
 from .backoff import _load_backoff, _record_result, _save_backoff, _should_fetch  # noqa: E402
-from .client import fetch_events, fetch_tennis_tour, parse_player_props  # noqa: E402
+from .client import event_started, fetch_events, fetch_tennis_tour, parse_player_props  # noqa: E402
 from .direct import _event_start_iso, _ufc_direct_ingest, _wc_direct_ingest, _wc_event_date  # noqa: E402
 from .ingest import capture_snapshots, ingest_batch  # noqa: E402
+
+# league -> games refused this run because they had already started (see event_started).
+STARTED_EVENTS_SKIPPED = {}
+
 
 def main():
     if len(sys.argv) < 2:
@@ -57,7 +61,19 @@ def main():
         _record_result(key, backoff, len(events))
         print(f"  {len(events)} events")
 
+        # A game already under way is not a source of pregame lines. Counted and printed
+        # so "we refused it" never reads as "Bovada stopped sending it".
+        now = dt.datetime.now(dt.timezone.utc)
+        under_way = [ev for ev in events if event_started(ev, now)]
+        if under_way:
+            print(f"  skipped {len(under_way)} event(s) already under way: "
+                  + "; ".join(ev.get("description", "?") for ev in under_way[:5])
+                  + (" ..." if len(under_way) > 5 else ""))
+        STARTED_EVENTS_SKIPPED[key] = len(under_way)
+
         for ev in events:
+            if event_started(ev, now):
+                continue
             props = parse_player_props(ev, key)
             if props:
                 game_desc = ev.get("description", "?")
@@ -128,8 +144,10 @@ def main():
                             lg_ingested += result.get("ingested") or 0
                             lg_refreshed += result.get("refreshed") or 0
                             lg_unresolved += result.get("unresolved") or 0
+                            refused = result.get("refused_started") or 0
                             print(f"  {batch['away']} @ {batch['home']}: "
-                                  f"{result['ingested']} new, {result.get('refreshed', 0)} refreshed")
+                                  f"{result['ingested']} new, {result.get('refreshed', 0)} refreshed"
+                                  + (f", {refused} refused (game under way)" if refused else ""))
                         except Exception as e:
                             lg_failed += 1
                             print(f"  FAIL ingest: {e}")
@@ -169,6 +187,9 @@ def _run_report(resolve_counts: dict, did_ingest: bool) -> int:
     problems = []
 
     print("\n--- run report ---")
+    # Not a problem: a game under way is not a source of pregame lines. Printed even at
+    # zero so a clean run and a run that never checked look different.
+    print(f"  games skipped because already under way: {sum(STARTED_EVENTS_SKIPPED.values())}")
     print(f"  leagues rested this run (no request made): {len(_RESTED_LEAGUES)}"
           + (" — " + ", ".join(_RESTED_LEAGUES) if _RESTED_LEAGUES else ""))
     print(f"  unmapped player markets: {len(_UNMAPPED_PLAYER_MARKETS)}")

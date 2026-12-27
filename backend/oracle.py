@@ -691,7 +691,9 @@ def injury_report_from_db(db_path, season, week):
 
 ROTOWIRE_TO_ENGINE = {'OUT': 'Out', 'DOUBTFUL': 'Doubtful', 'QUESTIONABLE': 'Questionable', 'IR': 'Out', 'IR-R': 'Out',
                       'PUP-R': 'Out', 'RESERVE-DNR': 'Out', 'RESERVE-EX': 'Out', 'RESERVE-SUS': 'Out',
-                      'NFI-R': 'Out', 'INACTIVE': 'Out'}
+                      'NFI-R': 'Out', 'INACTIVE': 'Out',
+                      # Commissioner Exempt List: not eligible to play (first seen 2026-12-24).
+                      'RESERVE-CEL': 'Out'}
 
 
 def espn_roster_unavailability(db_path, cutoff, gsis_ids):

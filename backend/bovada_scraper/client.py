@@ -71,6 +71,35 @@ def fetch_tennis_tour(tour: str) -> list:
     return tennis_tour_events(tour, data)
 
 
+def event_started(event: dict, now=None) -> bool:
+    """True when the game is already under way, so its lines are not pregame lines.
+
+    The coupon path (`/A/description`) lists games in progress beside upcoming ones, and
+    nothing here asked which was which. Since about 2026-09-11 Bovada has posted player
+    props on games in progress: prod MLB carried no rows last seen 30+ minutes after first
+    pitch on any sampled day from 2026-06-20 to 2026-09-10, then 564 on 09-11 and 1,372 on
+    09-15; NBA on 12-23 carried 2,056. Each was settled and counted in L5/L10/L20 as if it
+    had been offered before the game. A rescrape after tip also overwrote `captured_at` on
+    every still-posted pregame line, which is why most of 12-23's 8,774 post-tip rows were
+    pregame lines seen once more inside 30 minutes of tip.
+
+    Two signals, either is enough: Bovada's own `live` flag, or its `startTime` (epoch
+    milliseconds) at or before now. A missing or unreadable start time is not proof the
+    game started, so it is left to the other guards rather than guessed.
+    """
+    if event.get("live"):
+        return True
+    stamp = event.get("startTime")
+    try:
+        stamp = float(stamp)
+    except (TypeError, ValueError):
+        return False
+    if stamp > 10_000_000_000:
+        stamp /= 1000.0
+    now = now or dt.datetime.now(dt.timezone.utc)
+    return stamp <= now.timestamp()
+
+
 def parse_player_props(event: dict, league: str) -> list:
     """Extract all player props from a single Bovada event."""
     if league in ("mls", "lcup"):

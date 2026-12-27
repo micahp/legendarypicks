@@ -608,7 +608,7 @@ function PerformanceTab({ query, setQuery, selectedPlayer, setSelectedPlayer }: 
                   <tr className="border-b border-zinc-800 text-zinc-500 text-[11px] uppercase tracking-wider">
                     <th className="text-left px-4 py-3 font-medium">Market</th>
                     <th className="text-center px-3 py-3 font-medium">Side</th>
-                    <th className="text-right px-3 py-3 font-medium">Settled</th>
+                    <th className="text-right px-3 py-3 font-medium">Games</th>
                     <th className="text-right px-3 py-3 font-medium">L5</th>
                     <th className="text-right px-3 py-3 font-medium">L10</th>
                     <th className="text-right px-3 py-3 font-medium">L20</th>
@@ -640,8 +640,9 @@ function PerformanceTab({ query, setQuery, selectedPlayer, setSelectedPlayer }: 
           <details className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-sm">
             <summary className="font-medium text-zinc-400 cursor-pointer">How to read this</summary>
             <div className="mt-3 space-y-2 text-zinc-500 text-xs leading-relaxed">
-              <p><strong>L5 / L10 / L20</strong> — Hit rate over the last 5, 10, or 20 settled props. Shorter windows react faster to slumps or hot streaks.</p>
-              <p><strong>Season</strong> — Hit rate across all settled props for this market. The big-picture baseline.</p>
+              <p><strong>Games</strong> — Finished games with a pregame line. Each game counts once, against the sportsbook's last line before tip (DraftKings first). Alternate and in-game lines never count, and a push counts for neither side.</p>
+              <p><strong>L5 / L10 / L20</strong> — Hit rate over the last 5, 10, or 20 of those games. Shorter windows react faster to slumps or hot streaks.</p>
+              <p><strong>Season</strong> — Hit rate across all of those games for this market. The big-picture baseline.</p>
               <p><strong>Weighted</strong> — An EMA (exponential moving average) that gives more weight to recent games: L5 × 0.5 + L10 × 0.25 + L20 × 0.15 + season × 0.1. This is the best single number for predicting the next game.</p>
               <p><strong>Trend</strong> — ↑ improving (L5 &gt; L20 by 10%+), → flat, ↓ declining.</p>
             </div>
