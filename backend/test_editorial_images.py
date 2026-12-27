@@ -364,3 +364,33 @@ def test_health_flags_a_usable_image_whose_file_is_gone(con, media):
     assert status["ok"] is False and status["missing_files"] == ["a"]
     (media / "nba-1-x.jpg").write_bytes(b"x")
     assert lib.library_status(con)["ok"] is True
+
+
+class RefusingNet(FakeNet):
+    """Commons as it answered on 2026-12-26: HTTP 200 with an error key for the accented name."""
+
+    def __init__(self, *a, refuse=("%C4%8D",), **kw):
+        super().__init__(*a, **kw)
+        self.refuse = refuse
+
+    def get_json(self, url):
+        if "list=search" in url and any(r in url for r in self.refuse):
+            return {"error": {"code": "cirrussearch-too-busy-error"}}
+        return super().get_json(url)
+
+
+def test_a_refused_accented_search_is_asked_again_without_accents():
+    net = RefusingNet([{"title": "File:Luka.jpg", "meta": CC_BY, "bytes": picture()}], {})
+    assert [c["title"] for c in pipe.discover(net, '"Luka Dončić"')] == ["File:Luka.jpg"]
+
+
+def test_a_refused_search_is_an_error_not_an_empty_answer():
+    with pytest.raises(RuntimeError, match="too-busy"):
+        pipe.discover(RefusingNet([], {}, refuse=("list=search",)), '"Aaron Nesmith"')
+
+
+def test_a_call_on_our_own_provider_key_counts_at_the_providers_price():
+    byok = {"usage": {"cost": 0, "is_byok": True, "cost_details": {"upstream_inference_cost": 0.0011}}}
+    assert pipe._cost(byok, "vision") == pytest.approx(0.0011)
+    assert pipe._cost({"usage": {"cost": 0, "is_byok": True}}, "vision") == pipe.EST_COST["vision"]
+    assert pipe._cost({"usage": {"cost": 0.004, "is_byok": False}}, "vision") == pytest.approx(0.004)

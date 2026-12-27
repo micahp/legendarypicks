@@ -48,6 +48,7 @@ import re
 import sqlite3
 import sys
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -262,24 +263,40 @@ def eligibility(meta: Dict[str, str]) -> Tuple[bool, str, Optional[str]]:
 
 # --------------------------------------------------------------------------- commons
 
+def _commons(t: Transport, params: Dict[str, Any]) -> Dict[str, Any]:
+    """One Commons query. A refusal arrives as HTTP 200 with an "error" key and no results;
+    it is raised, so it never reads as "Commons has no photo of this athlete"."""
+    reply = t.get_json(f"{COMMONS}?{urllib.parse.urlencode(params)}")
+    if reply.get("error"):
+        raise RuntimeError(f"Commons refused the query: {reply['error'].get('code')}")
+    return reply.get("query", {})
+
+
 def discover(t: Transport, query: str, category: Optional[str] = None, limit: int = 12) -> List[Dict[str, Any]]:
     """File pages on Commons for a query (and a category, if it exists), with license metadata
     and a 1600 px rendition URL."""
     titles: List[str] = []
     if category:
-        q = urllib.parse.urlencode({"action": "query", "format": "json", "list": "categorymembers",
-                                    "cmtitle": "Category:" + category, "cmtype": "file", "cmlimit": limit})
-        titles += [m["title"] for m in t.get_json(f"{COMMONS}?{q}").get("query", {}).get("categorymembers", [])]
-    q = urllib.parse.urlencode({"action": "query", "format": "json", "list": "search", "srnamespace": 6,
-                                "srsearch": f"{query} filetype:bitmap", "srlimit": limit})
-    titles += [s["title"] for s in t.get_json(f"{COMMONS}?{q}").get("query", {}).get("search", [])]
+        titles += [m["title"] for m in _commons(t, {
+            "action": "query", "format": "json", "list": "categorymembers", "cmtitle": "Category:" + category,
+            "cmtype": "file", "cmlimit": limit}).get("categorymembers", [])]
+    # Commons refuses some accented searches as "too busy" and answers the plain spelling
+    # ("Dončić" and "Doncic", 2026-12-26), so a refusal is asked again without accents.
+    plain = "".join(c for c in unicodedata.normalize("NFKD", query) if not unicodedata.combining(c))
+    search = {"action": "query", "format": "json", "list": "search", "srnamespace": 6, "srlimit": limit}
+    try:
+        found = _commons(t, {**search, "srsearch": f"{query} filetype:bitmap"})
+    except RuntimeError:
+        if plain == query:
+            raise
+        found = _commons(t, {**search, "srsearch": f"{plain} filetype:bitmap"})
+    titles += [s["title"] for s in found.get("search", [])]
     titles = list(dict.fromkeys(titles))[:limit]
     if not titles:
         return []
-    q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "imageinfo",
-                                "iiprop": "url|size|sha1|extmetadata|mime", "iiurlwidth": 1600,
-                                "titles": "|".join(titles)})
-    pages = t.get_json(f"{COMMONS}?{q}").get("query", {}).get("pages", {})
+    pages = _commons(t, {"action": "query", "format": "json", "prop": "imageinfo",
+                         "iiprop": "url|size|sha1|extmetadata|mime", "iiurlwidth": 1600,
+                         "titles": "|".join(titles)}).get("pages", {})
     out = []
     for page in pages.values():
         info = (page.get("imageinfo") or [{}])[0]
@@ -301,8 +318,16 @@ def _content(text: str, images: List[str]) -> List[Dict[str, Any]]:
 
 
 def _cost(resp: Dict[str, Any], kind: str) -> float:
-    c = (resp.get("usage") or {}).get("cost")
-    return float(c) if isinstance(c, (int, float)) else EST_COST[kind]
+    """OpenRouter's charge, plus the provider's own when the call ran on our provider key
+    (is_byok): OpenRouter reports that call as cost 0 and the money goes to the provider."""
+    usage = resp.get("usage") or {}
+    c = usage.get("cost")
+    if not isinstance(c, (int, float)):
+        return EST_COST[kind]
+    if usage.get("is_byok"):
+        up = (usage.get("cost_details") or {}).get("upstream_inference_cost")
+        return float(c) + (float(up) if isinstance(up, (int, float)) else EST_COST[kind])
+    return float(c)
 
 
 def _json_reply(resp: Dict[str, Any]) -> Dict[str, Any]:
@@ -636,8 +661,12 @@ def process(con, job: Dict[str, Any], t: Transport, budget: Budget, media: Optio
         _attempt(con, job["id"], "decide", ok=False, detail={"reason": "no usable identity reference; logo kept"})
         return {"status": "fallback", "asset_id": None, "level": 6, "cost": budget.spent - start,
                 "reason": "no usable identity reference"}
-    uniform_refs = [r for r in evaluate_references(
-        con, t, budget, job, facts, discover(t, f'"{facts["team_name"]}" {facts["season"][:4]}', limit=4), "uniform")
+    try:
+        uniforms = discover(t, f'"{facts["team_name"]}" {facts["season"][:4]}', limit=4)
+    except Exception as exc:  # the uniform photo is optional; the identity checks are already paid for
+        uniforms = []
+        _attempt(con, job["id"], "discover", ok=False, detail={"error": f"uniform search: {exc}"})
+    uniform_refs = [r for r in evaluate_references(con, t, budget, job, facts, uniforms, "uniform")
         if (r.get("verdict") or {}).get("uniform_reference_usable") and (r.get("verdict") or {}).get("correct_uniform")]
     prompt = generation_prompt(facts, [identity[0]["title"]], bool(uniform_refs))
     images = [data_url(identity[0]["bytes"], 1600)] + ([data_url(uniform_refs[0]["bytes"], 1280)] if uniform_refs else [])
