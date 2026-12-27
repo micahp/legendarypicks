@@ -62,11 +62,35 @@ The manual workflow above (catalog file, `scripts/editorial_images.py`, named re
 - **Library:** `backend/editorial_images.py` keeps athlete images in the database (`athlete_images`). Each row has the league and LP player id, team, season, an opponent or `*` for an opponent-neutral image reused all season, a status (`usable`, `needs_crop`, `needs_background_edit`, `reference_only`, `needs_generation`, `rejected`, `expired`), the file and its sha256, source, author, license and attribution, pose and action, focal points per card slot, the prompt and model when generated, the cost and the validation result. References and their verdicts go in `image_references`. Every step, with its cost and whether it called a generator, goes in `image_attempts`.
 - **Pages only read:** a page asks for an image by player, team, opponent and slot. A usable asset is served; otherwise the page shows the team logo and the athlete is queued (`image_jobs`) at the priority of its place on the page. Nothing is generated during a request, and every lookup is logged with `generated = 0`.
 - **Pipeline:** `backend/editorial_pipeline.py` works the queue in the background. It reuses a usable asset first. Otherwise it searches Wikimedia Commons for the athlete and keeps only machine-readable CC BY, CC BY-SA or public-domain grants: NC, ND and unreadable licenses are skipped, never assumed. Each eligible photo gets deterministic checks (size, sharpness) and a vision-model verdict in JSON: identity confidence, team, uniform, number, face, subject box, action, background, watermark, headline space and recommended action. The cheapest treatment that can work comes first: unchanged, smart crop, background extension, generative edit, then a new editorial illustration from an identity reference plus a current-uniform reference where Commons has one. A different model then checks the finished image as each card shows it (desktop lead, two phone heights, story card) with the headline drawn: likeness, uniform, number, anatomy, ball, artifacts, opponent-neutral, face clipping and headline readability, plus a measured contrast check. A failure is stored as `rejected` with its reasons and the next attempt tries again with those reasons in the prompt. When nothing passes within the budget the logo stays and the job is retried 24 hours later.
-- **Money:** models run through OpenRouter with the server's `OPENROUTER_API_KEY`. Spending stops at `LP_EDITORIAL_RUN_BUDGET_USD` per run (default $1) and `LP_EDITORIAL_DAILY_BUDGET_USD` per day (default $2), with at most `LP_EDITORIAL_MAX_GENERATIONS` image calls per athlete (default 3). The recorded cost is OpenRouter's own figure for each call.
+- **Money:** models run through OpenRouter with the server's `OPENROUTER_API_KEY`. Spending stops at `LP_EDITORIAL_RUN_BUDGET_USD` per run (default $1) and `LP_EDITORIAL_DAILY_BUDGET_USD` per day (default $2), with at most `LP_EDITORIAL_MAX_GENERATIONS` image calls per athlete (default 3). The recorded cost is OpenRouter's own figure for each call, plus the provider's figure when the call ran on our own provider key (OpenRouter reports those as 0).
 - **Serving:** files go to `backend/data/editorial-media` (the writable data bind in Docker) and the backend serves them at `/api/editorial/<file>`, so a new image shows on web and in the app without rebuilding the frontend. Rejected images stay in `rejected/` and are never served.
 - **Schedule:** `ops/systemd/legendarypicks-editorial-images.timer` queues today's lead, discoveries and free cards and works the queue every two hours from 8 AM to 10 PM Central. `python backend/editorial_pipeline.py enqueue-csv docs/research/editorial-images/players-needing-images.csv` adds the player list after the experiment has measured cost per usable image.
 - **Disclosure:** a generated image carries "AI illustration" on the web card and in the app, and its attribution names the reference photo it was made from.
 - `LP_EDITORIAL_ALLOW_TEST_ONLY=1` is a sandbox-only switch for rows marked test-only.
+
+## Where the paid results are kept, and how prod reuses them
+
+The first paid run was on dev on December 26: 4 athletes, 5 generated images, 1 rejected.
+
+| What | Where |
+| --- | --- |
+| Working images, dev | `/root/legendarypicks/backend/data/editorial-media-dev/`, rejected ones in `rejected/` |
+| Working rows, dev | `/root/legendarypicks/backend/data/picks.dev.db`: `athlete_images`, `image_attempts`, `image_references`, `image_jobs` |
+| Backup | `/root/lp-data/editorial-library/dev-2026-12-26/`: `media/`, `library.db` (the four tables), `rows.json`, `reference-photos/` (the 46 eligible Commons photos at up to 1600 px, with `manifest.json`) |
+| Run outputs, reports, screenshots | `/root/lp-data/editorial-run-2026-12-26/` |
+
+All of these are on the server's disk, outside containers and `/tmp`. `backend/data/editorial-media*/` is ignored by git, so `git clean -fd` leaves it alone (`git clean -fdx` does not). The pipeline itself stores only the address and verdict of a reference photo, not the photo.
+
+Prod can use the same images without generating them again. The LP player ids are the same in both databases for these four athletes. After the prod backend runs this code, and before the prod image timer is enabled:
+
+```sh
+cd /root/legendarypicks/backend
+B=/root/lp-data/editorial-library/dev-2026-12-26
+./venv/bin/python $B/restore.py data/picks.db data/editorial-media            # shows what it would do
+./venv/bin/python $B/restore.py data/picks.db data/editorial-media --apply --skip=nfl-4775-19e927e58050
+```
+
+The script checks each file's sha256, refuses an athlete whose id, league or team differs in the target, and never overwrites a file or a row. The pipeline looks for a usable image before anything else, so these athletes then finish as `reuse` at $0. This was tested on a scratch database. The skipped image is Blake Corum's: it passed validation but shows two footballs.
 
 ## Integration boundary
 
