@@ -22,11 +22,12 @@ test('an approved phone image becomes a full address on the API origin with its 
   const l=h.editionLead(lead({mobile:{url:'/editorial/corum-hero.png',focal:{x:60,y:20},credit:'AI illustration',test_only:true,disclosure:'AI illustration'}}),API);
   assert.deepEqual(l.image,{uri:'https://legendarypicks.xyz/editorial/corum-hero.png',focal:{x:60,y:20},credit:'AI illustration',testOnly:true,disclosure:'AI illustration'});
   assert.equal(h.editionLead(lead({mobile:{url:'/editorial/a.jpg'}}),'https://dev.example.com/api').image.uri,'https://dev.example.com/editorial/a.jpg');
+  assert.equal(h.editionLead(lead({mobile:{url:'/api/editorial/nba-25160-abc.jpg',focal:{x:70,y:30},disclosure:'AI illustration'}}),API).image.uri,'https://legendarypicks.xyz/api/editorial/nba-25160-abc.jpg');
   assert.deepEqual(h.editionLead(lead({mobile:{url:'/editorial/a.jpg',focal:{x:140}}}),API).image.focal,{x:100,y:35});
 });
 
 test('only library paths are drawn, never another address',()=>{
-  for(const url of ['https://evil.example/x.jpg','//evil.example/x.jpg','/editorial/../secret.png','/api/x.png','/editorial/x.svg','/editorial/','',null])
+  for(const url of ['https://evil.example/x.jpg','//evil.example/x.jpg','/editorial/../secret.png','/api/x.png','/api/editorial/../x.jpg','/api/api/editorial/x.jpg','/editorial/x.svg','/editorial/','',null])
     assert.equal(h.editorialUri(url,API),null,String(url));
   assert.equal(h.editionLead(lead({mobile:{url:'https://evil.example/x.jpg'}}),API).image,null);
   assert.equal(h.editorialUri('/editorial/a.jpg',null),null);

@@ -186,15 +186,19 @@ def test_images_come_from_the_library_by_player_team_opponent_and_slot():
     ed = build(w)
     assert ed["lead"]["images"] == {"hero": {"id": "x", "url": "/editorial/x.jpg"}, "mobile": None}
     assert all(d["images"] == {"story": None} for d in ed["discoveries"])
-    # the opponent is the other team in the game, read from the scoreboard
-    assert {"league": "nfl", "player": "4775", "team": "LAR", "opponent": "SEA", "slot": "hero"} in seen
-    assert {"league": "nba", "player": "9", "team": "PHI", "opponent": "LAL", "slot": "story"} in seen
+    # the opponent is the other team in the game, read from the scoreboard; the queue priority
+    # follows the place on the page (lead 1, discoveries 2)
+    keys = ("league", "player", "team", "opponent", "slot", "priority")
+    got = [{k: r[k] for k in keys} for r in seen]
+    assert {"league": "nfl", "player": "4775", "team": "LAR", "opponent": "SEA", "slot": "hero", "priority": 1} in got
+    assert {"league": "nba", "player": "9", "team": "PHI", "opponent": "LAL", "slot": "story", "priority": 2} in got
+    assert next(r for r in seen if r["slot"] == "hero")["name"] == "Blake Corum"
 
 
 def test_a_library_failure_leaves_the_page_on_team_colors():
     w = world()
     def broken(con, request, now):
-        raise OSError("catalog unreadable")
+        raise OSError("media folder missing")
     w["loaders"]["image"] = broken
     ed = build(w)
     assert ed["lead"]["images"]["hero"] is None and ed["absent"]["images"].startswith("image library unavailable")

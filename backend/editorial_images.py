@@ -1,106 +1,103 @@
-"""Library-first editorial images for the homepage (docs/research/editorial-images/README.md).
+"""The athlete image library behind the homepage and the app (docs/research/editorial-images/README.md).
 
-Order of preference, from the owner's image pipeline of 2026-12-26:
-  1 reuse an approved image   2 an original photograph unchanged   3 a crop
-  4 extend or replace the background   5 a new scene from authorized references   6 another source
+A page request only ever READS here. It asks for an image for one player, team, opponent and
+slot; the library answers with a usable asset or nothing (the page then shows the team logo).
+On a miss it queues a job, a single cheap insert, so the background pipeline
+(editorial_pipeline.py) finds or makes one. Nothing in this module downloads, edits or
+generates an image, and no generator is ever called during a request: every lookup is logged
+with generated = 0.
 
-This module serves step 1 only, from a reviewed catalog, and says which step comes next when
-nothing is approved. It never generates, downloads or edits an image: no generator is called
-during a page request, or anywhere in this module. Every lookup is logged with
-generated = 0 so a second request can be shown to reuse the same asset.
+Library rows (table athlete_images) carry the athlete's league and LP player id, team, season,
+an opponent code or "*" for an opponent-neutral image that serves every game, an operational
+status, the file and its hashes, provenance and attribution, pose and action, focal points per
+slot, the prompt and model when generated, the cost, and the validation result. Only status
+"usable" is served. The pipeline decides that status automatically; there is no reviewer step.
 
-The rules are the ones in docs/research/editorial-images/library.mjs, so the offline
-prototype and the homepage make the same decision for the same catalog row:
+Statuses: usable, needs_crop, needs_background_edit, reference_only, needs_generation,
+rejected, expired.
 
-  * the row must match league and player (the string form of Home Edition's player_id, never
-    a name), team, and opponent ("*" only for a reviewed opponent-neutral asset);
-  * rights must be "cleared" with a source, a credit and a named reviewer; test-only and
-    blocked rows are excluded; an expired clearance is not reused;
-  * the file must exist and match its sha256; a changed or missing file needs re-review;
-  * only a slot verdict of "as-is" is reused. "crop", "background" and "reference-only" name
-    the next step; anything else is "review". Missing approval is never permission to generate.
-
-Catalog: data/editorial-images/catalog.json (reviewed metadata, one row per original or
-derivative). Files: public/editorial/ (cleared, permitted files, served by the web app as
-/editorial/<file>). LP_EDITORIAL_CATALOG and LP_EDITORIAL_MEDIA override both.
+Files live in the media folder (LP_EDITORIAL_MEDIA, default backend/data/editorial-media, the
+writable data bind mount in Docker) and are served by the backend at /api/editorial/<file>,
+so a newly published image shows without rebuilding the frontend.
 """
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 import json
 import logging
 import os
+import re
 import sqlite3
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-ROOT = Path(__file__).resolve().parent.parent
-CATALOG = Path(os.environ.get("LP_EDITORIAL_CATALOG", ROOT / "data" / "editorial-images" / "catalog.json"))
-MEDIA = Path(os.environ.get("LP_EDITORIAL_MEDIA", ROOT / "public" / "editorial"))
-URL_PREFIX = os.environ.get("LP_EDITORIAL_URL_PREFIX", "/editorial/")
-# Sandbox proof only: render a test-only asset, labeled, to show the layout. Never set in
-# production; the edition marks any such image test_only so the page says so.
+ROOT = Path(__file__).resolve().parent
+MEDIA = Path(os.environ.get("LP_EDITORIAL_MEDIA", ROOT / "data" / "editorial-media"))
+URL_PREFIX = os.environ.get("LP_EDITORIAL_URL_PREFIX", "/api/editorial/")
+# Sandbox proof only: serve rows marked test_only (the Corum benchmark). Never set in production.
 ALLOW_TEST_ONLY = os.environ.get("LP_EDITORIAL_ALLOW_TEST_ONLY") == "1"
 
-ORDER = ("reuse", "crop", "background", "review", "reference-only")
+STATUSES = ("usable", "needs_crop", "needs_background_edit", "reference_only",
+            "needs_generation", "rejected", "expired")
+SLOTS = ("hero", "mobile", "story")
+# Card shapes in CSS px (width, height): desktop lead, phone lead (short and long headline), story.
+SLOT_BOXES = {"hero": [(780, 420)], "mobile": [(358, 340), (358, 460)], "story": [(340, 191), (358, 201)]}
 KEYS = ("league", "player", "team", "opponent", "slot")
-
+SAFE_FILE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,120}\.(?:jpg|jpeg|png|webp)$")
 
 log = logging.getLogger("editorial_images")
 
-
-class CatalogUnavailable(RuntimeError):
-    """The catalog file is missing or unreadable. Raised, never swallowed: an empty catalog
-    would quietly show team logos in place of every approved photo."""
-
-
-def load_catalog(path: Optional[Path] = None) -> List[Dict[str, Any]]:
-    path = Path(CATALOG if path is None else path)
-    try:
-        items = json.loads(path.read_text())
-    except FileNotFoundError:
-        log.error("editorial image catalog missing at %s; no library image can be served", path)
-        raise CatalogUnavailable(f"catalog missing at {path}")
-    except (OSError, ValueError) as exc:
-        log.error("editorial image catalog unreadable at %s: %s", path, exc)
-        raise CatalogUnavailable(f"catalog unreadable at {path}: {type(exc).__name__}")
-    if not isinstance(items, list):
-        log.error("editorial image catalog at %s is not a list", path)
-        raise CatalogUnavailable(f"catalog at {path} is not a list")
-    return items
-
-
-def catalog_status(path: Optional[Path] = None, media: Optional[Path] = None) -> Dict[str, Any]:
-    """For /api/health: is the catalog there, how many rows, and does every approved row's
-    file exist in the media folder? ok is False when the catalog is missing or a cleared
-    image's file is absent, so a deployment that cannot serve approved photos says so."""
-    path = Path(CATALOG if path is None else path)
-    media = Path(MEDIA if media is None else media)
-    out: Dict[str, Any] = {"ok": False, "catalog": str(path), "media": str(media),
-                           "entries": 0, "cleared": 0, "missing_files": [], "error": None}
-    try:
-        items = load_catalog(path)
-    except CatalogUnavailable as exc:
-        out["error"] = str(exc)
-        return out
-    cleared = [i for i in items if i.get("rights") == "cleared"]
-    out["entries"], out["cleared"] = len(items), len(cleared)
-    out["missing_files"] = [i.get("id") for i in cleared
-                            if not (i.get("file") and (media / i["file"]).is_file())]
-    if out["missing_files"]:
-        out["error"] = f"{len(out['missing_files'])} cleared image file(s) missing from {media}"
-    out["ok"] = not out["error"]
-    return out
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS athlete_images(
+  id TEXT PRIMARY KEY,
+  league TEXT NOT NULL, player_id TEXT NOT NULL, player TEXT, team TEXT NOT NULL, season TEXT,
+  opponent TEXT NOT NULL DEFAULT '*',
+  status TEXT NOT NULL, kind TEXT NOT NULL, treatment_level INTEGER,
+  file TEXT, sha256 TEXT, width INTEGER, height INTEGER, parent_id TEXT,
+  source_url TEXT, source_title TEXT, author TEXT, license_name TEXT, license_url TEXT,
+  attribution TEXT, pose TEXT, action TEXT, focal_json TEXT, aspects_json TEXT,
+  prompt TEXT, model TEXT, cost_usd REAL NOT NULL DEFAULT 0, validation_json TEXT,
+  rejection TEXT, test_only INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, expires_at TEXT);
+CREATE INDEX IF NOT EXISTS athlete_images_key ON athlete_images(league, player_id, team, status);
+CREATE TABLE IF NOT EXISTS image_references(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  league TEXT NOT NULL, player_id TEXT NOT NULL, purpose TEXT NOT NULL,
+  source_url TEXT NOT NULL, source_title TEXT, author TEXT, license_name TEXT, license_url TEXT,
+  sha1 TEXT, width INTEGER, height INTEGER, eligible INTEGER NOT NULL,
+  ineligible_reason TEXT, evaluation_json TEXT, created_at TEXT NOT NULL,
+  UNIQUE(league, player_id, purpose, source_url));
+CREATE TABLE IF NOT EXISTS image_jobs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  league TEXT NOT NULL, player_id TEXT NOT NULL, player TEXT, team TEXT NOT NULL,
+  team_name TEXT, opponent TEXT NOT NULL DEFAULT '*', priority INTEGER NOT NULL DEFAULT 5,
+  status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TEXT, cost_usd REAL NOT NULL DEFAULT 0, asset_id TEXT, last_error TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  UNIQUE(league, player_id, team, opponent));
+CREATE TABLE IF NOT EXISTS image_attempts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER, at TEXT NOT NULL, stage TEXT NOT NULL,
+  candidate TEXT, treatment TEXT, model TEXT, cost_usd REAL NOT NULL DEFAULT 0,
+  generated INTEGER NOT NULL DEFAULT 0, ok INTEGER, detail_json TEXT);
+CREATE TABLE IF NOT EXISTS editorial_image_lookups(
+  at TEXT NOT NULL, league TEXT, player TEXT, team TEXT, opponent TEXT, slot TEXT,
+  action TEXT, selected TEXT, generated INTEGER NOT NULL DEFAULT 0);
+"""
 
 
-def sha256_of(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+class LibraryUnavailable(RuntimeError):
+    """The media folder is missing: raised, never swallowed, so a deployment that cannot
+    serve its images says so instead of quietly showing team logos."""
+
+
+def init(con) -> None:
+    con.executescript(SCHEMA)
+    con.commit()
+
+
+def _now(now: Optional[dt.datetime] = None) -> dt.datetime:
+    return now or dt.datetime.now(dt.timezone.utc)
 
 
 def _expired(expires: Optional[str], now: dt.datetime) -> bool:
@@ -109,85 +106,96 @@ def _expired(expires: Optional[str], now: dt.datetime) -> bool:
     try:
         t = dt.datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
     except ValueError:
-        return True  # an unreadable expiry is treated as lapsed
+        return True
     if t.tzinfo is None:
         t = t.replace(tzinfo=dt.timezone.utc)
     return not t > now
 
 
-def assess(item: Dict[str, Any], request: Dict[str, str], now: dt.datetime,
-           media: Path = MEDIA, allow_test_only: bool = False) -> str:
-    fit = (item.get("slots") or {}).get(request["slot"], "review")
-    if item.get("team") != request["team"] or (item.get("opponent") != "*" and item.get("opponent") != request["opponent"]):
-        return "wrong-context"
-    rights = item.get("rights")
-    if rights == "test-only" and allow_test_only and fit == "as-is":
-        pass  # sandbox proof path, labeled downstream
-    elif rights in ("test-only", "blocked") or fit == "reject":
-        return "excluded"
-    elif rights != "cleared" or not item.get("credit") or not item.get("source") or not item.get("reviewer"):
-        return "review"
-    if _expired(item.get("expires"), now):
-        return "expired"
-    if not item.get("file") or not item.get("sha256"):
-        return "missing"
-    path = media / item["file"]
-    if not path.is_file():
-        return "missing"
-    if sha256_of(path) != item["sha256"]:
-        return "changed"
-    if fit == "as-is" and item.get("kind") in ("photo", "illustration"):
-        return "reuse"
-    return fit if fit in ("crop", "background", "reference-only") else "review"
+def _media(media: Optional[Path]) -> Path:
+    media = Path(MEDIA if media is None else media)
+    if not media.is_dir():
+        log.error("editorial media folder missing at %s; no library image can be served", media)
+        raise LibraryUnavailable(f"media folder missing at {media}")
+    return media
 
 
-def lookup(request: Dict[str, str], items: Optional[List[Dict[str, Any]]] = None,
-           now: Optional[dt.datetime] = None, media: Optional[Path] = None,
-           allow_test_only: Optional[bool] = None) -> Dict[str, Any]:
+def safe_file(name: str) -> bool:
+    return bool(SAFE_FILE.match(name or "")) and ".." not in name
+
+
+def _rows(con, sql: str, args=()) -> List[Dict[str, Any]]:
+    cur = con.execute(sql, args)
+    cols = [c[0] for c in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
+           media: Optional[Path] = None, allow_test_only: Optional[bool] = None) -> Dict[str, Any]:
+    """The usable asset for this request, preferring one made for this opponent, then an
+    opponent-neutral one. Rows that expired, lost their file or are test-only (outside the
+    sandbox) are skipped."""
     for key in KEYS:
-        if not request.get(key) or request[key] == "*":
+        if not request.get(key):
             raise ValueError(f"Specify {key}")
-    items = load_catalog() if items is None else items
-    now = now or dt.datetime.now(dt.timezone.utc)
+    init(con)
+    now = _now(now)
+    media = _media(media)
     allow = ALLOW_TEST_ONLY if allow_test_only is None else allow_test_only
-    media = MEDIA if media is None else media
-    matches = [{**i, "action": assess(i, request, now, media, allow)} for i in items
-               if i.get("league") == request["league"] and str(i.get("player")) == str(request["player"])]
-    best = next((m for action in ORDER for m in matches if m["action"] == action), None)
-    return {"action": best["action"] if best else "source-photo",
-            "usable": bool(best and best["action"] == "reuse"),
-            "selected": best["id"] if best else None, "matches": matches}
+    rows = _rows(con, """SELECT * FROM athlete_images WHERE league=? AND player_id=? AND team=?
+                         AND opponent IN (?, '*') AND status='usable'
+                         ORDER BY opponent='*', created_at DESC""",
+                 (request["league"], str(request["player"]), request["team"], request["opponent"]))
+    for item in rows:
+        if item["test_only"] and not allow:
+            continue
+        if _expired(item.get("expires_at"), now):
+            continue
+        if not (item.get("file") and safe_file(item["file"]) and (media / item["file"]).is_file()):
+            log.error("library image %s is usable but its file %s is missing", item["id"], item.get("file"))
+            continue
+        return {"action": "reuse", "usable": True, "selected": item["id"], "item": item}
+    return {"action": "queued", "usable": False, "selected": None, "item": None}
 
 
 def image_for(result: Dict[str, Any], slot: str) -> Optional[Dict[str, Any]]:
-    """What the page needs for a reusable asset: address, focal point, credit, disclosure."""
-    if not result.get("usable"):
+    """What the page needs: address, focal point for the slot, credit and disclosure."""
+    item = result.get("item")
+    if not result.get("usable") or not item:
         return None
-    item = next(m for m in result["matches"] if m["id"] == result["selected"])
-    focal = (item.get("focal") or {}).get(slot) or item.get("focal_default") or {"x": 50, "y": 35}
+    focal = (json.loads(item.get("focal_json") or "{}") or {}).get(slot) or {"x": 50, "y": 35}
     illustration = item.get("kind") == "illustration"
     return {
         "id": item["id"], "url": URL_PREFIX + item["file"], "focal": focal,
         "width": item.get("width"), "height": item.get("height"),
-        "credit": item.get("credit"), "license": item.get("license"), "source": item.get("source"),
-        "kind": item.get("kind"), "changes": item.get("changes"),
+        "credit": item.get("attribution"), "license": item.get("license_url"),
+        "source": item.get("source_url"), "kind": item.get("kind"),
         "disclosure": "AI illustration" if illustration else None,
-        "test_only": item.get("rights") == "test-only",
+        "test_only": bool(item.get("test_only")),
     }
 
 
-# --------------------------------------------------------------------------- lookup log
-
-def _ensure_log(con) -> None:
-    con.execute("""CREATE TABLE IF NOT EXISTS editorial_image_lookups(
-        at TEXT NOT NULL, league TEXT, player TEXT, team TEXT, opponent TEXT, slot TEXT,
-        action TEXT, selected TEXT, generated INTEGER NOT NULL DEFAULT 0)""")
+def enqueue(con, job: Dict[str, Any], now: Optional[dt.datetime] = None) -> None:
+    """Queue a job for the background pipeline, or raise the priority of the one queued.
+    Opponent-neutral first: a generic image serves every game this season."""
+    init(con)
+    t = _now(now).isoformat()
+    con.execute(
+        """INSERT INTO image_jobs(league, player_id, player, team, team_name, opponent, priority,
+                                  status, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?, 'queued', ?, ?)
+           ON CONFLICT(league, player_id, team, opponent) DO UPDATE SET
+             priority = MIN(priority, excluded.priority),
+             player = COALESCE(image_jobs.player, excluded.player),
+             team_name = COALESCE(image_jobs.team_name, excluded.team_name),
+             updated_at = excluded.updated_at""",
+        (job["league"], str(job["player_id"]), job.get("player"), job["team"], job.get("team_name"),
+         job.get("opponent") or "*", int(job.get("priority") or 5), t, t))
+    con.commit()
 
 
 def log_lookup(con, request: Dict[str, str], result: Dict[str, Any], now: dt.datetime) -> None:
-    """Record a resolution. generated is always 0: nothing here can generate an image."""
     try:
-        _ensure_log(con)
         con.execute("INSERT INTO editorial_image_lookups VALUES (?,?,?,?,?,?,?,?,0)",
                     (now.isoformat(), request["league"], str(request["player"]), request["team"],
                      request["opponent"], request["slot"], result["action"], result["selected"]))
@@ -196,33 +204,85 @@ def log_lookup(con, request: Dict[str, str], result: Dict[str, Any], now: dt.dat
         pass  # logging never blocks the page
 
 
-def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
-            items: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    now = now or dt.datetime.now(dt.timezone.utc)
-    result = lookup(request, items=items, now=now)
-    if con is not None:
-        log_lookup(con, request, result, now)
-    return {"request": request, "action": result["action"], "selected": result["selected"],
-            "image": image_for(result, request["slot"])}
+def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    """Serve a usable asset, or queue the athlete (opponent-neutral) and serve nothing."""
+    now = _now(now)
+    result = lookup(con, request, now=now)
+    if not result["usable"]:
+        try:
+            enqueue(con, {"league": request["league"], "player_id": request["player"],
+                          "player": request.get("name"), "team": request["team"],
+                          "team_name": request.get("team_name"), "opponent": "*",
+                          "priority": request.get("priority") or 5}, now)
+        except sqlite3.Error as exc:
+            log.error("could not queue an image job: %s", exc)
+    log_lookup(con, request, result, now)
+    return {"request": {k: request.get(k) for k in KEYS}, "action": result["action"],
+            "selected": result["selected"], "image": image_for(result, request["slot"])}
+
+
+def library_status(con, media: Optional[Path] = None) -> Dict[str, Any]:
+    """For /api/health: is the media folder there, how many assets by status, how many usable
+    assets lost their file, and the queue. ok is False when the folder is missing or a usable
+    asset's file is gone."""
+    media = Path(MEDIA if media is None else media)
+    out: Dict[str, Any] = {"ok": False, "media": str(media), "assets": {}, "missing_files": [],
+                           "jobs": {}, "error": None}
+    if not media.is_dir():
+        out["error"] = f"media folder missing at {media}"
+        log.error("editorial media folder missing at %s", media)
+        return out
+    try:
+        init(con)
+        out["assets"] = dict(con.execute("SELECT status, COUNT(*) FROM athlete_images GROUP BY status").fetchall())
+        out["jobs"] = dict(con.execute("SELECT status, COUNT(*) FROM image_jobs GROUP BY status").fetchall())
+        usable = con.execute("SELECT id, file FROM athlete_images WHERE status='usable'").fetchall()
+    except sqlite3.Error as exc:
+        out["error"] = f"library tables unreadable: {exc}"
+        return out
+    out["missing_files"] = [i for i, f in usable if not (f and safe_file(f) and (media / f).is_file())]
+    if out["missing_files"]:
+        out["error"] = f"{len(out['missing_files'])} usable image file(s) missing from {media}"
+    out["ok"] = not out["error"]
+    return out
+
+
+# ------------------------------------------------------------------- focal points
+
+def focal_for(slot_box, image_size, point) -> Dict[str, float]:
+    """object-position percentages that put `point` (fractions of the image, e.g. the face)
+    centered across and a third of the way down the card, as far as the image allows. Pure
+    arithmetic, shared by the pipeline and its tests."""
+    (bw, bh), (iw, ih), (px, py) = slot_box, image_size, point
+    scale = max(bw / iw, bh / ih)
+    w, h = iw * scale, ih * scale
+
+    def axis(full, box, p, want):
+        if full - box < 1:
+            return 50.0
+        left = p * full - want * box
+        return round(min(1.0, max(0.0, left / (full - box))) * 100, 1)
+    return {"x": axis(w, bw, px, 0.5), "y": axis(h, bh, py, 0.3)}
 
 
 def main(argv: List[str]) -> int:
-    """python backend/editorial_images.py LEAGUE PLAYER TEAM OPPONENT SLOT [--log DB]"""
-    db = argv[argv.index("--log") + 1] if "--log" in argv else None
+    """python backend/editorial_images.py LEAGUE PLAYER TEAM OPPONENT SLOT [--db PATH]"""
+    db = argv[argv.index("--db") + 1] if "--db" in argv else None
     args = [a for a in argv if not a.startswith("--") and a != db]
     if len(args) != 5:
         print(main.__doc__)
         return 2
-    request = dict(zip(KEYS, args))
-    con = None
     if db:
         con = sqlite3.connect(db)
+    else:
+        import _core
+        con = _core._db()
+    request = dict(zip(KEYS, args))
     out = resolve(con, request)
-    if con is not None:
-        row = con.execute("SELECT COUNT(*), COALESCE(SUM(generated), 0) FROM editorial_image_lookups "
-                          "WHERE league=? AND player=? AND slot=?",
-                          (request["league"], request["player"], request["slot"])).fetchone()
-        out["log"] = {"lookups_for_this_key": row[0], "generated": row[1]}
+    row = con.execute("SELECT COUNT(*), COALESCE(SUM(generated), 0) FROM editorial_image_lookups "
+                      "WHERE league=? AND player=? AND slot=?",
+                      (request["league"], request["player"], request["slot"])).fetchone()
+    out["log"] = {"lookups_for_this_key": row[0], "generated": row[1]}
     print(json.dumps(out, indent=2))
     return 0
 

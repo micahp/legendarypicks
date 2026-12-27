@@ -321,11 +321,11 @@ def health():
         info["identity_blockers"], info["identity_checked_at"] = identity_status.last_run(con)
     except Exception:
         pass
-    # The homepage image library (editorial_images.py). A missing catalog or a cleared
-    # image whose file is absent makes the deployment degraded: otherwise every approved
-    # photo would quietly show as a team logo.
+    # The athlete image library (editorial_images.py). A missing media folder or a usable
+    # image whose file is absent makes the deployment degraded: otherwise every published
+    # image would quietly show as a team logo.
     try:
-        info["editorial_images"] = editorial_images.catalog_status()
+        info["editorial_images"] = editorial_images.library_status(con)
     except Exception as exc:
         info["editorial_images"] = {"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)}
     if not info["editorial_images"].get("ok"):

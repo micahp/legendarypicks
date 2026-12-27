@@ -38,7 +38,9 @@ export default function LeadStory({ lead, onPress }) {
             contentPosition={{ left: `${image.focal.x}%`, top: `${image.focal.y}%` }}
             onError={() => setBroken(image.uri)} accessible={false} style={StyleSheet.absoluteFill} />
           <Shade id="leadPhoto" stops={{ list: [['0', '#000', 0.05], ['0.45', '#000', 0.25], ['1', '#000', 0.85]] }} />
-          {image.testOnly && <Text style={s.badge}>{['Test only', image.disclosure].filter(Boolean).join(' · ')}</Text>}
+          {(image.testOnly || image.disclosure) && (
+            <Text style={[s.badge, image.testOnly && s.badgeTest]}>{[image.testOnly ? 'Test only' : null, image.disclosure].filter(Boolean).join(' · ')}</Text>
+          )}
         </>
       ) : (
         <Shade id="leadTeam" stops={{ diagonal: true, list: [['0', color, 1], ['0.35', color, 1], ['1', '#0b0b0d', 1]] }} />
@@ -63,5 +65,6 @@ const s = StyleSheet.create({
   headline: { color: '#FFF', fontSize: 30, lineHeight: 33, fontWeight: '900', letterSpacing: -0.5 },
   text: { color: 'rgba(255,255,255,0.88)', fontSize: 15, lineHeight: 21 },
   link: { color: '#FFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
-  badge: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(185,28,28,0.92)', color: '#FFF', fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },
+  badgeTest: { backgroundColor: 'rgba(185,28,28,0.92)' },
+  badge: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(0,0,0,0.55)', color: '#FFF', fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },
 });

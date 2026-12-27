@@ -68,7 +68,7 @@ function gamesForToday(rows, date) {
 // team logo on the team color, as the website does. The library serves paths like
 // /editorial/x.jpg from the site, so the address is the API's own origin plus that path, and
 // any other kind of path is refused.
-const EDITORIAL_PATH = /^\/editorial\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp)$/i;
+const EDITORIAL_PATH = /^\/(?:api\/)?editorial\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp)$/i;
 function editorialUri(path, apiBase = API_BASE) {
   if (typeof path !== 'string' || !EDITORIAL_PATH.test(path) || path.includes('..') || !apiBase) return null;
   return apiBase.replace(/\/api$/, '') + path;

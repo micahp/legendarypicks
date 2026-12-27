@@ -2,7 +2,7 @@
 last 7 days, from the production API, with how often each was on the board or led the homepage
 today and what the image library holds for them.
 
-  python scripts/editorial_image_needs.py data/editorial-images/catalog.json \\
+  python scripts/editorial_image_needs.py backend/data/picks.db \\
       docs/research/editorial-images/players-needing-images.csv
 """
 import csv, datetime as dt, json, sys, time, urllib.request, collections
@@ -38,10 +38,14 @@ leads = collections.Counter()
 for l in [ed.get("lead")] + list(ed.get("discoveries") or []):
     if l and (l.get("featured") or {}).get("player_id"): leads[int(l["featured"]["player_id"])] += 1
 free = {int(c["player_id"]) for c in ed.get("free_research") or [] if c.get("player_id")}
-cat = json.load(open(sys.argv[1]))
+import sqlite3
 lib = collections.defaultdict(list)
-for row in cat:
-    lib[str(row.get("player"))].append(f"{row['id']} ({row.get('rights')})")
+db = sqlite3.connect(sys.argv[1])
+try:
+    for pid, asset, status in db.execute("SELECT player_id, id, status FROM athlete_images"):
+        lib[str(pid)].append(f"{asset} ({status})")
+except sqlite3.OperationalError:
+    pass  # no library table yet: every player is "none"
 out = []
 for pid, (league, team, name) in players.items():
     out.append({"league": league, "team": team, "lp_player_id": pid, "player": name,
