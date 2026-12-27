@@ -216,6 +216,16 @@ class IngestRefusesGamesUnderWay(unittest.TestCase):
         self.assertEqual(1, res["refused_started"])
         self.assertEqual([("2026-12-24T00:10:00+00:00", -110)], self._stored())
 
+    def test_a_placeholder_stored_start_does_not_refuse_a_batch_with_its_own_start(self):
+        # UFC cards and tennis days can be stored at 00:00Z of the event date. A batch
+        # that says its own start is still ahead must not be refused by that placeholder.
+        future = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3)).isoformat()
+        with mock.patch.object(props, "_resolve_player_for_ingest", return_value=(7, 1.0)), \
+                mock.patch("link_prop_games.apply_start_time"):
+            res = props.ingest_props(self._batch(start_time=future))
+        self.assertEqual("ok", res["status"])
+        self.assertEqual(1, res["ingested"] + res["refreshed"])
+
     def test_the_stored_start_time_refuses_a_batch_without_one(self):
         res = props.ingest_props(self._batch(start_time=None))
         self.assertEqual("refused_started", res["status"])
