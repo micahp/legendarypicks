@@ -7,6 +7,7 @@ const HOME_PATHS = Object.freeze({
   featured: '/home/featured',
   news: '/news',
   gameStories: '/news/game-stories?limit=5',
+  edition: '/home/edition',
 });
 const PREVIEW_LEAGUES = ['nba','nfl','ncaaf','nhl','ufc'];
 function dayKey(date) {
@@ -62,4 +63,32 @@ function gamesForToday(rows, date) {
     (a.state==='post' ? Date.parse(b.date)-Date.parse(a.date) : Date.parse(a.date)-Date.parse(b.date)) ||
     String(a.game_id).localeCompare(String(b.game_id))).slice(0,8);
 }
-module.exports = {API_BASE,resolveApiBase,HOME_PATHS,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,featuredProp,poolOpen,conversations,gamesForToday};
+// The homepage edition's lead (GET /home/edition, backend/home_edition.py), as the app draws it.
+// image is the library's approved picture for the phone slot, or null: then the card shows the
+// team logo on the team color, as the website does. The library serves paths like
+// /editorial/x.jpg from the site, so the address is the API's own origin plus that path, and
+// any other kind of path is refused.
+const EDITORIAL_PATH = /^\/(?:api\/)?editorial\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp)$/i;
+function editorialUri(path, apiBase = API_BASE) {
+  if (typeof path !== 'string' || !EDITORIAL_PATH.test(path) || path.includes('..') || !apiBase) return null;
+  return apiBase.replace(/\/api$/, '') + path;
+}
+const percent = value => Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null;
+function editionLead(data, apiBase = API_BASE) {
+  const lead = data?.lead, f = lead?.featured;
+  if (!lead?.headline || !lead.league || !f?.team) return null;
+  const raw = lead.images?.mobile || null;
+  const uri = raw && editorialUri(raw.url, apiBase);
+  const x = percent(raw?.focal?.x), y = percent(raw?.focal?.y);
+  return {
+    league: lead.league, team: f.team, player: f.player || null,
+    playerId: f.player_id != null ? String(f.player_id) : null,
+    headline: lead.headline, body: lead.body || '', header: lead.header || '',
+    startTime: lead.start_time || null, frozen: !!lead.frozen,
+    image: uri ? {
+      uri, focal: { x: x ?? 50, y: y ?? 35 }, credit: raw.credit || null,
+      testOnly: !!raw.test_only, disclosure: raw.disclosure || null,
+    } : null,
+  };
+}
+module.exports = {API_BASE,resolveApiBase,HOME_PATHS,editorialUri,editionLead,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,featuredProp,poolOpen,conversations,gamesForToday};

@@ -55,29 +55,18 @@ For the separate replication experiment, retain three outputs per arm. A uses th
 
 For each attempt log inputs, exact prompt, provider and model if exposed, elapsed time, cost if known, rejection reason and both rendered previews. Score likeness /25, realism /20, anatomy /15, uniform /15, composition /15 and matchup /10. Proposed pass is 85/100 with no identity, anatomy, uniform or context errors. Check against real photographs. A score cannot clear rights. Compare accepted cost and time against unchanged and cropped photos. Stop escalating an individual card once a simpler treatment passes. Test a player with no mockup before automating. Repeat with Cook, Nix and Maxey after verifying teams for the date.
 
-## Homepage integration (built December 26)
+## Automated pipeline (built December 27)
 
-The rules above now run in the homepage. They do not replace this offline prototype, and a parity test keeps both in step.
+The manual workflow above (catalog file, `scripts/editorial_images.py`, named reviewer, pending rights) is gone. The owner's directive of December 27 asks for no manual selection, cropping or approval, so every step now runs on its own.
 
-- `backend/editorial_images.py` makes the same decision as `library.mjs` for the same row. It keys on Home Edition's real player id (Corum `4775`, Dončić `29413`, Ovechkin `25921`). It never generates, downloads or edits. Each lookup is logged in `editorial_image_lookups` with `generated = 0`.
-- `data/editorial-images/catalog.json` is the reviewed catalog. Cleared files are served from `public/editorial/`. Imported originals stay in `backend/data/editorial-originals/` and are never served.
-- `backend/home_edition.py` resolves the lead (`hero`, `mobile`), the discoveries and the story cards (`story`). It takes the opponent from the game. A miss keeps the team-color card.
-- `components/HomeEdition/EditorialPhoto.tsx` draws the image at its focal point with the credit, plus "AI illustration" when the image is synthetic.
-- `scripts/editorial_images.py` has four commands. `import` fetches a Commons original with its author, license and date (Creative Commons or public domain only, sha1 checked). `crop` makes a non-generative crop and records the box and focal point. `preview` renders each slot at real card widths. `review` records verdicts, rights and the reviewer, and clearing needs a named reviewer. `review --publish` serves an original unchanged.
-- `LP_EDITORIAL_ALLOW_TEST_ONLY=1` is a sandbox-only switch. It lets a test-only `as-is` row render, labeled "Test only". Production never sets it.
-
-Next for Dončić and Ovechkin, on a host that can reach Wikimedia:
-
-```sh
-python scripts/editorial_images.py import --commons "File:Luka_Doncic_and_Nae'Qwan_Tomlin_(55095317361).jpg" \
-  --id doncic-cle-original --league nba --player 29413 --team LAL --opponent CLE
-python scripts/editorial_images.py import --commons "File:Alexander_Ovechkin_in_2026.jpg" \
-  --id ovechkin-2026-original --league nhl --player 25921 --team WSH --opponent PHI
-python scripts/editorial_images.py preview --id doncic-cle-original   # unchanged first
-python scripts/editorial_images.py preview --id ovechkin-2026-original
-```
-
-Then crop only where the unchanged original fails its slot. For example, crop Dončić without Tomlin, proposed as `--opponent '*'`, or make a landscape Ovechkin crop that keeps the stick and helmet. Preview the crop. A person then records the verdict with `review`. Rerun the same lookup in a fresh process and expect the same selected id with zero generation.
+- **Library:** `backend/editorial_images.py` keeps athlete images in the database (`athlete_images`). Each row has the league and LP player id, team, season, an opponent or `*` for an opponent-neutral image reused all season, a status (`usable`, `needs_crop`, `needs_background_edit`, `reference_only`, `needs_generation`, `rejected`, `expired`), the file and its sha256, source, author, license and attribution, pose and action, focal points per card slot, the prompt and model when generated, the cost and the validation result. References and their verdicts go in `image_references`. Every step, with its cost and whether it called a generator, goes in `image_attempts`.
+- **Pages only read:** a page asks for an image by player, team, opponent and slot. A usable asset is served; otherwise the page shows the team logo and the athlete is queued (`image_jobs`) at the priority of its place on the page. Nothing is generated during a request, and every lookup is logged with `generated = 0`.
+- **Pipeline:** `backend/editorial_pipeline.py` works the queue in the background. It reuses a usable asset first. Otherwise it searches Wikimedia Commons for the athlete and keeps only machine-readable CC BY, CC BY-SA or public-domain grants: NC, ND and unreadable licenses are skipped, never assumed. Each eligible photo gets deterministic checks (size, sharpness) and a vision-model verdict in JSON: identity confidence, team, uniform, number, face, subject box, action, background, watermark, headline space and recommended action. The cheapest treatment that can work comes first: unchanged, smart crop, background extension, generative edit, then a new editorial illustration from an identity reference plus a current-uniform reference where Commons has one. A different model then checks the finished image as each card shows it (desktop lead, two phone heights, story card) with the headline drawn: likeness, uniform, number, anatomy, ball, artifacts, opponent-neutral, face clipping and headline readability, plus a measured contrast check. A failure is stored as `rejected` with its reasons and the next attempt tries again with those reasons in the prompt. When nothing passes within the budget the logo stays and the job is retried 24 hours later.
+- **Money:** models run through OpenRouter with the server's `OPENROUTER_API_KEY`. Spending stops at `LP_EDITORIAL_RUN_BUDGET_USD` per run (default $1) and `LP_EDITORIAL_DAILY_BUDGET_USD` per day (default $2), with at most `LP_EDITORIAL_MAX_GENERATIONS` image calls per athlete (default 3). The recorded cost is OpenRouter's own figure for each call.
+- **Serving:** files go to `backend/data/editorial-media` (the writable data bind in Docker) and the backend serves them at `/api/editorial/<file>`, so a new image shows on web and in the app without rebuilding the frontend. Rejected images stay in `rejected/` and are never served.
+- **Schedule:** `ops/systemd/legendarypicks-editorial-images.timer` queues today's lead, discoveries and free cards and works the queue every two hours from 8 AM to 10 PM Central. `python backend/editorial_pipeline.py enqueue-csv docs/research/editorial-images/players-needing-images.csv` adds the player list after the experiment has measured cost per usable image.
+- **Disclosure:** a generated image carries "AI illustration" on the web card and in the app, and its attribution names the reference photo it was made from.
+- `LP_EDITORIAL_ALLOW_TEST_ONLY=1` is a sandbox-only switch for rows marked test-only.
 
 ## Integration boundary
 
@@ -85,6 +74,6 @@ This is an offline catalog, not a live homepage service. For production, keep fi
 
 ## Players who need images (December 26)
 
-`players-needing-images.csv` lists every player on the LP prop board (NFL, NBA, NHL, NCAAF) from December 20 to 26, 1,595 players, read from the production API with `scripts/editorial_image_needs.py`. Each row gives the league, team, LP player id, name, days on the board and prop lines in those 7 days, whether the player led the homepage or a discovery and had a free card on December 26, and what the library holds for them. 1,592 have no image. Rows are ordered within each league by today's leads first, then days on the board, so the top of each league is the order to fill. Rerun the script on the server to refresh it.
+`players-needing-images.csv` lists every player on the LP prop board (NFL, NBA, NHL, NCAAF) from December 20 to 26, 1,595 players, read from the production API with `scripts/editorial_image_needs.py` (its first argument is the database that holds the library). Each row gives the league, team, LP player id, name, days on the board and prop lines in those 7 days, whether the player led the homepage or a discovery and had a free card on December 26, and what the library holds for them. 1,592 have no image. Rows are ordered within each league by today's leads first, then days on the board, so the top of each league is the order to fill. Rerun the script on the server to refresh it.
 
-Aaron Nesmith (nba, 25160), the December 26 lead, has no free Pacers-era photo that this search found. The only Commons photo, `File:Aaron Nesmith (51688510120).jpg`, shows him with the Boston Celtics in 2021, so if imported it belongs under team BOS, where it never serves a Pacers lead.
+Aaron Nesmith (nba, 25160), the December 26 lead, has no free Pacers-era photo on Commons. The only one, `File:Aaron Nesmith (51688510120).jpg` (CC BY 2.0), shows him with the Boston Celtics in 2021. The pipeline uses it as an identity reference for a generated Pacers illustration, never as the published image.

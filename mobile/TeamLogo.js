@@ -5,14 +5,15 @@ import assets from './assets/team-logos/assets';
 import { logoBackground, resolveTeamLogo } from './teamLogos.cjs';
 import { Theme } from './ui';
 
-export default function TeamLogo({ league, team, size = 24 }) {
+export default function TeamLogo({ league, team, size = 24, onDark = false }) {
   const [failed, setFailed] = useState(null);
   const theme = useContext(Theme);
   const logo = resolveTeamLogo(league, team);
   const key = logo?.asset || logo?.uri;
   if (!key || failed === key) return null;
 
-  const backgroundColor = logoBackground(logo.asset, theme?.dark);
+  // onDark: drawn on a panel that stays dark in both themes (the Home lead).
+  const backgroundColor = logoBackground(logo.asset, onDark || theme?.dark);
   const edge = backgroundColor ? size - 4 : size;
   const image = (
     <Image
