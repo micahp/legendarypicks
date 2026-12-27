@@ -1501,7 +1501,10 @@ def ingest_props(batch: PropIngest):
                 if not game_row["espn_event_id"] and not batch.espn_event_id:
                     game_id, link_outcome = _try_link_prop_game(
                         con, game_row, batch.league, batch.date, game_id)
-        stored_start = con.execute(
+        # Only when the batch carries no start of its own. Some stored starts are
+        # date-only placeholders (UFC cards and tennis days at 00:00Z), and checking
+        # them regardless would refuse a fight's pregame props all through fight day.
+        stored_start = None if batch.start_time else con.execute(
             "SELECT start_time FROM prop_games WHERE id=?", (game_id,)).fetchone()
         if stored_start and _game_has_started(stored_start["start_time"], now_dt):
             con.commit()
