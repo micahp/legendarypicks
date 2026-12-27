@@ -7,8 +7,9 @@ import EditorialPhoto from './EditorialPhoto'
 import TeamLogo from '../TeamLogo'
 
 // The lead: the day's most interesting verified comparison, written by story_lead.py.
-// The picture is the library's approved image for the slot (hero on wide screens, mobile on
-// phones). Where a slot has none, the panel is the player's team color with the team logo.
+// The picture is the library's image for the slot: behind the headline on wide screens (hero),
+// in a band above it on phones (mobile). Where a slot has none, the panel is the player's team
+// color with the team logo.
 export function ShareButton({ path, title, className = '' }: { path: string; title: string; className?: string }) {
   const [copied, setCopied] = useState(false)
   const share = async () => {
@@ -38,8 +39,15 @@ export default function LeadStory({ lead }: { lead: Lead }) {
     <article className="relative flex min-h-[340px] flex-col overflow-hidden rounded-2xl text-white sm:min-h-[420px]"
       style={{ background: `linear-gradient(135deg, ${color} 0%, ${color} 35%, #0b0b0d 100%)` }}>
       {hero && <EditorialPhoto image={hero} overlay className="hidden md:block" />}
-      {mobile && <EditorialPhoto image={mobile} overlay className="md:hidden" />}
-      <div className="relative mt-auto space-y-3 p-5 sm:p-7">
+      {/* Phones: the picture gets its own band above the headline, so a long headline can never
+          cover the athlete's face; the text sits below on the card's dark ground. */}
+      {mobile && <div aria-hidden className="absolute inset-0 bg-[#0b0b0d] md:hidden" />}
+      {mobile && (
+        <div className="relative aspect-[4/3] w-full md:hidden">
+          <EditorialPhoto image={mobile} overlay="bottom" labelAt="bottom" />
+        </div>
+      )}
+      <div className={`relative mt-auto space-y-3 p-5 sm:p-7 ${mobile ? 'max-md:mt-0 max-md:pt-3' : ''}`}>
         <div aria-hidden className={`${hero ? 'md:hidden' : ''} ${mobile ? 'max-md:hidden' : ''}`}>
           <TeamLogo league={lead.league} team={f.team} size={72} onDark className="drop-shadow-[0_6px_18px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24" />
         </div>

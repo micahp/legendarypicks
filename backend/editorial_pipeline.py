@@ -181,6 +181,38 @@ def _decode_data_url(url: str) -> bytes:
     return base64.b64decode(m.group(1))
 
 
+# Where the desktop lead's headline block sits, as fractions of the card: from the left edge to
+# HEADLINE_WIDTH across, and from HEADLINE_TOP down. A face inside it is covered by type.
+HEADLINE_WIDTH, HEADLINE_TOP = 0.62, 0.55
+
+
+def face_in_window(box: Tuple[int, int], size: Tuple[int, int], focal: Dict[str, float],
+                   face: List[float]) -> Tuple[float, float]:
+    """Where the face lands in a card window (fractions of the window), after the cover crop
+    at `focal`. Pure arithmetic, the inverse of editorial_images.focal_for."""
+    (bw, bh), (iw, ih) = box, size
+    scale = max(bw / iw, bh / ih)
+    w, h = iw * scale, ih * scale
+    left = (w - bw) * focal.get("x", 50) / 100
+    top = (h - bh) * focal.get("y", 35) / 100
+    return ((face[0] * w - left) / bw, (face[1] * h - top) / bh)
+
+
+def face_clear(size: Tuple[int, int], focal: Dict[str, Dict[str, float]], face: List[float]) -> Dict[str, bool]:
+    """Deterministic face check per card window: the face is well inside the window, and on
+    the desktop lead it is not under the headline block. Free, so it runs before any model
+    is trusted with it."""
+    out = {}
+    for slot, boxes in lib.SLOT_BOXES.items():
+        for box in boxes:
+            x, y = face_in_window(box, size, focal.get(slot) or {}, face)
+            ok = 0.08 <= x <= 0.92 and 0.06 <= y <= 0.8
+            if slot == "hero" and x <= HEADLINE_WIDTH + 0.05 and y >= HEADLINE_TOP - 0.1:
+                ok = False
+            out[f"{slot}-{box[0]}x{box[1]}"] = ok
+    return out
+
+
 def card_composites(data: bytes, focal: Dict[str, Dict[str, float]], headline: str) -> Dict[str, bytes]:
     """The image as each card shows it: cover-crop at the slot's focal point, the card's dark
     gradient, and a white headline block bottom-left, at 2x. The validator judges these, not
@@ -197,20 +229,26 @@ def card_composites(data: bytes, focal: Dict[str, Dict[str, float]], headline: s
             left = round((big.width - W) * f["x"] / 100)
             top = round((big.height - H) * f["y"] / 100)
             tile = big.crop((left, top, left + W, top + H))
-            if slot != "story":
+            if slot == "mobile":
+                # The phone band fades into the dark card at its foot; the headline sits below it.
+                shade = Image.new("L", (1, H))
+                for y in range(H):
+                    shade.putpixel((0, y), int(max(0, (y / H - 0.7)) / 0.3 * 255))
+                tile = Image.composite(Image.new("RGB", (W, H), (11, 11, 13)), tile, shade.resize((W, H)))
+            if slot == "hero":
                 shade = Image.new("L", (1, H))
                 for y in range(H):
                     shade.putpixel((0, y), int(max(0, (y / H - 0.25)) / 0.75 * 0.85 * 255))
                 tile = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), tile, shade.resize((W, H)))
                 d = ImageDraw.Draw(tile)
                 try:
-                    font = ImageFont.truetype("DejaVuSans-Bold.ttf", 56 if slot == "hero" else 52)
+                    font = ImageFont.truetype("DejaVuSans-Bold.ttf", 56)
                 except OSError:
                     font = ImageFont.load_default()
                 words, lines, line = headline.split(), [], ""
                 for word in words:
                     trial = (line + " " + word).strip()
-                    if d.textlength(trial, font=font) > W * (0.62 if slot == "hero" else 0.86):
+                    if d.textlength(trial, font=font) > W * HEADLINE_WIDTH:
                         lines.append(line)
                         line = word
                     else:
@@ -231,7 +269,7 @@ def headline_contrast(composite: bytes, slot: str) -> float:
     Image, _, _, _, ImageStat = _pil()
     im = Image.open(io.BytesIO(composite)).convert("L")
     W, H = im.size
-    region = im.crop((40, int(H * 0.55), int(W * (0.62 if slot == "hero" else 0.86)), H - 60))
+    region = im.crop((40, int(H * HEADLINE_TOP), int(W * HEADLINE_WIDTH), H - 60))
     lum = ImageStat.Stat(region).mean[0] / 255
     lin = lum / 12.92 if lum <= 0.03928 else ((lum + 0.055) / 1.055) ** 2.4
     return round(1.05 / (lin + 0.05), 2)
@@ -382,12 +420,12 @@ Return ONLY a JSON object with these keys:
 VALIDATE = """You are an independent checker for an AI editorial illustration on a sports site.
 It must show {name} of the {team_name} ({uniform_note}) {action}, opponent-neutral (no other team's logos,
 names or recognisable players). The second image is a reference photo of {name}'s face. The remaining images
-are the illustration cropped exactly as the site's desktop lead, phone lead (two heights) and story card show
-it, with the headline overlay drawn.
+are the illustration cropped exactly as the site's desktop lead (headline drawn over it), phone lead picture
+band (the headline sits below it) and story cards show it.
 Return ONLY a JSON object: likeness (0-1, same person as the reference), uniform_team_correct (bool),
 jersey_number_correct (bool or null when no number is required), anatomy_ok (hands, fingers, limbs, face),
 ball_ok (one correct ball, plausible position or null if no ball belongs), equipment_ok, artifacts_ok
-(no garbled text, melted shapes or extra limbs), opponent_neutral_ok, face_clipped (object: slot name -> bool),
+(no garbled text, melted shapes or extra limbs), opponent_neutral_ok, face_clipped (object: slot name -> bool, true when the face is cut off or covered by type),
 headline_readable (object: slot name -> bool), face_point ([x,y] fractions of the FIRST image),
 confidence (0-1), pass (bool), reasons (list of short strings for every failure)."""
 
@@ -517,7 +555,8 @@ def validate(con, t, budget, job, facts, data: bytes, identity: Optional[bytes],
     images = [data_url(data)] + ([data_url(identity)] if identity else []) + [data_url(v, 900) for v in comps.values()]
     verdict, cost2 = ask_json(t, budget, VALIDATOR_MODEL, "validate", VALIDATE.format(
         name=facts["name"], team_name=facts["team_name"], uniform_note=note, action=facts["action"]), images)
-    contrast = {k: headline_contrast(v, k.split("-")[0]) for k, v in comps.items() if not k.startswith("story")}
+    contrast = {k: headline_contrast(v, k.split("-")[0]) for k, v in comps.items() if k.startswith("hero")}
+    clear = face_clear(size, focal, face)
     reasons = list(verdict.get("reasons") or [])
     checks = {
         "likeness": verdict.get("likeness", 0) >= LIKENESS_MIN if identity else True,
@@ -526,13 +565,14 @@ def validate(con, t, budget, job, facts, data: bytes, identity: Optional[bytes],
         "anatomy": bool(verdict.get("anatomy_ok")), "ball": verdict.get("ball_ok") is not False,
         "equipment": verdict.get("equipment_ok") is not False, "artifacts": bool(verdict.get("artifacts_ok")),
         "opponent": verdict.get("opponent_neutral_ok") is not False,
-        "faces": not any((verdict.get("face_clipped") or {}).values()),
+        "faces": not any((verdict.get("face_clipped") or {}).values()) and all(clear.values()),
         "readable": all((verdict.get("headline_readable") or {"x": True}).values()) and all(c >= 4.5 for c in contrast.values()),
         "confidence": verdict.get("confidence", 0) >= CONFIDENCE_MIN,
     }
     reasons += [f"failed {k}" for k, ok in checks.items() if not ok]
     passed = all(checks.values())
-    return passed, {**verdict, "checks": checks, "contrast": contrast, "reasons": reasons}, focal, cost1 + cost2
+    reasons += [f"face covered or cut off in {k}" for k, ok in clear.items() if not ok]
+    return passed, {**verdict, "checks": checks, "contrast": contrast, "face_clear": clear, "reasons": reasons}, focal, cost1 + cost2
 
 
 def _save(media: Path, job, data: bytes, rejected: bool = False) -> Tuple[str, str, Tuple[int, int]]:

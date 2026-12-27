@@ -42,7 +42,9 @@ STATUSES = ("usable", "needs_crop", "needs_background_edit", "reference_only",
             "needs_generation", "rejected", "expired")
 SLOTS = ("hero", "mobile", "story")
 # Card shapes in CSS px (width, height): desktop lead, phone lead (short and long headline), story.
-SLOT_BOXES = {"hero": [(780, 420)], "mobile": [(358, 340), (358, 460)], "story": [(340, 191), (358, 201)]}
+# Card windows in CSS px. "mobile" is the 4:3 picture band above the headline on phones (web
+# and app); the headline is drawn over the picture only on the desktop lead ("hero").
+SLOT_BOXES = {"hero": [(780, 420)], "mobile": [(358, 268)], "story": [(340, 191), (358, 201)]}
 KEYS = ("league", "player", "team", "opponent", "slot")
 SAFE_FILE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,120}\.(?:jpg|jpeg|png|webp)$")
 

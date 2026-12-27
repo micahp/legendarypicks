@@ -305,8 +305,8 @@ def test_only_one_worker_runs_at_a_time(con, media):
 def test_card_crops_and_headline_contrast_are_checked_on_the_real_card_shapes():
     data = picture()
     comps = pipe.card_composites(data, pipe.focal_points((1600, 900), [0.7, 0.3]), "A headline as long as the edition's own.")
-    assert set(comps) == {"hero-780x420", "mobile-358x340", "mobile-358x460", "story-340x191", "story-358x201"}
-    assert Image.open(io.BytesIO(comps["mobile-358x460"])).size == (716, 920)
+    assert set(comps) == {"hero-780x420", "mobile-358x268", "story-340x191", "story-358x201"}
+    assert Image.open(io.BytesIO(comps["mobile-358x268"])).size == (716, 536)
     assert pipe.headline_contrast(comps["hero-780x420"], "hero") >= 4.5
     white = io.BytesIO()
     Image.new("RGB", (1600, 900), (250, 250, 250)).save(white, "JPEG")
@@ -318,11 +318,11 @@ def test_card_crops_and_headline_contrast_are_checked_on_the_real_card_shapes():
 
 def test_focal_points_keep_the_face_in_the_card():
     # object-position x% puts the face in the middle of a phone card: window left edge plus half the card
-    f = lib.focal_for((358, 460), (1600, 900), (0.7, 0.3))
-    full = 1600 * 460 / 900
-    assert abs(0.7 * full - (f["x"] / 100 * (full - 358) + 179)) < 1
+    f = lib.focal_for((358, 268), (1600, 900), (0.55, 0.3))
+    full = 1600 * 268 / 900
+    assert abs(0.55 * full - (f["x"] / 100 * (full - 358) + 179)) < 1
     assert lib.focal_for((780, 420), (1600, 900), (0.5, 0.5))["x"] == 50.0
-    assert lib.focal_for((358, 340), (1600, 900), (0.98, 0.3))["x"] == 100.0
+    assert lib.focal_for((358, 268), (1600, 900), (0.98, 0.3))["x"] == 100.0
 
 
 def test_files_are_served_by_the_backend_without_a_frontend_rebuild(media):
@@ -394,3 +394,18 @@ def test_a_call_on_our_own_provider_key_counts_at_the_providers_price():
     assert pipe._cost(byok, "vision") == pytest.approx(0.0011)
     assert pipe._cost({"usage": {"cost": 0, "is_byok": True}}, "vision") == pipe.EST_COST["vision"]
     assert pipe._cost({"usage": {"cost": 0.004, "is_byok": False}}, "vision") == pytest.approx(0.004)
+
+
+def test_face_under_the_desktop_headline_fails_for_free():
+    """The Nesmith miss (Dec 26): a face low and left sits under the headline block. The
+    deterministic check catches it without a model call; a face up and right passes."""
+    size = (1344, 768)
+    low_left = [0.3, 0.8]
+    focal = pipe.focal_points(size, low_left)
+    clear = pipe.face_clear(size, focal, low_left)
+    assert clear["hero-780x420"] is False
+    up_right = [0.7, 0.3]
+    clear = pipe.face_clear(size, pipe.focal_points(size, up_right), up_right)
+    assert all(clear.values()), clear
+    x, y = pipe.face_in_window((780, 420), size, pipe.focal_points(size, up_right)["hero"], up_right)
+    assert abs(x - 0.7) < 0.01 and 0.25 < y < 0.35  # a 16:9 image has no width to spare in the lead
