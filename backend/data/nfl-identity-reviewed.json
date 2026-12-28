@@ -1,0 +1,20 @@
+{
+ "_provenance": {
+  "written": "2026-12-28",
+  "decision": "Each ESPN athlete id under espn_not_current is a real person whom ESPN publishes as a current NFL player in error. It is the same person as the nflverse register row beside it, which also carries the stale record. None is a current player: no current roster row, no ESPN id bound to a players row, no current-season ADP row. Any ESPN id NOT listed here that fails the ESPN-to-GSIS check still stops the job.",
+  "used_by": "ingest_nfl_adp.py (the entity is left out of the snapshot and listed in the run output) and build_nfl_opportunity_slate.py (the roster row is left out and recorded under sources.excluded_roster_rows).",
+  "register": "nflverse players.parquet, https://github.com/nflverse/nflverse-data/releases/download/players/players.parquet, read 2026-12-28",
+  "first_handled": "aa32fbee (2026-12-12): the opportunity slate skipped ESPN id 2548591 by id"
+ },
+ "espn_not_current": {
+  "2548591": {
+   "name": "Billy Kilmer",
+   "espn_listing": "Fantasy universe: Washington (WSH), RB, active false. Athlete record: QB, status Inactive, born 1939-09-05, UCLA, team Washington. No longer on the Washington roster feed. Read 2026-12-28",
+   "espn_first_seen": "2026-12-13 in the opportunity slate's roster capture; the daily ADP job's failures go back to at least 2026-12-03",
+   "nflverse_gsis_id": "KIL638910",
+   "nflverse_record": "William 'Billy' Kilmer, QB, born 1939-09-05, UCLA, pfr KilmBi00, last_season 1978, latest_team WAS, status ACT, no espn_id",
+   "same_person_evidence": "Same name, same club (Washington), same birth date (1939-09-05) and same college (UCLA) in both publishers; the register's ACT status for a player whose last season was 1978 is the publisher's stale record",
+   "reason": "Billy Kilmer, born 1939, last NFL season 1978 with Washington; ESPN now shows Kilmer as inactive but still publishes the entry in its fantasy universe, and the nflverse register still says ACT. Not a current player"
+  }
+ }
+}

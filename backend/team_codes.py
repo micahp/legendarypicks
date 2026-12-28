@@ -253,6 +253,17 @@ def key_code(league: str, code: str) -> str:
         return clean
 
 
+def spellings(league: str, code: str) -> frozenset:
+    """Every spelling of one team that may be stored: the canonical code and its aliases.
+
+    A row written from a historical source can carry 'WAS' while ESPN publishes 'WSH';
+    a lookup by team has to see both or it misses the row and mints a duplicate.
+    """
+    canonical = normalize(league, code)
+    return frozenset({canonical} | {alias for alias, target in ALIASES.get(league, {}).items()
+                                    if target == canonical})
+
+
 def same_team(league: str, left: str, right: str) -> bool:
     """Whether two spellings identify the same team in one league."""
     return key_code(league, left) == key_code(league, right)

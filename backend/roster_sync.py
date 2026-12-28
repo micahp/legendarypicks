@@ -18,7 +18,7 @@ import espn_client as espn
 from audit_league_stats import _identity_name_key
 from league_stats import queue_unresolved_player
 import nba_identity_resolve
-from nfl_identity import espn_assignment_conflict, load_espn_to_gsis
+from nfl_identity import espn_assignment_conflict, load_espn_to_gsis, load_espn_not_current
 from roster_membership import (
     normalized_source_payload,
     publish_roster_snapshot,
@@ -78,6 +78,11 @@ def _sync_league(con: sqlite3.Connection, league: str) -> dict:
     # calls or touch compatibility fields until the roster schema is present.
     require_roster_schema(con)
     nfl_id_crosswalk = load_espn_to_gsis() if league == "nfl" else None
+    # Reviewed ESPN entries that are not current players (data/nfl-identity-reviewed.json).
+    # Shared with the ADP ingest: one decision, honoured by every writer that could
+    # otherwise bind, create or reactivate the row.
+    not_current = load_espn_not_current() if league == "nfl" else {}
+    reviewed_not_current = []
     teams = list(dict.fromkeys(
         t.get("abbrev") for t in espn.team_strength(league) if t.get("abbrev")
     ))
@@ -207,6 +212,15 @@ def _sync_league(con: sqlite3.Connection, league: str) -> dict:
                 })
                 continue
             seen_roster_ids.add(eid)
+            if eid in not_current:
+                # A reviewed publisher error, not an unknown. Not planned, so the
+                # reset below leaves the row inactive and no membership is written;
+                # not queued either, because it is already resolved.
+                reviewed_not_current.append({
+                    "team": abbr, "name": name, "source_player_key": eid,
+                    "reason": not_current[eid],
+                })
+                continue
             exact_ids = eid_to_ids.get(eid, [])
             if len(exact_ids) > 1:
                 identity_failures.append({
@@ -608,7 +622,8 @@ def _sync_league(con: sqlite3.Connection, league: str) -> dict:
             "espn_id_filled": updated_espn, "active_now": active_now,
             "verified_at": verified_at, "snapshot_id": snapshot_id,
             "failures": [], "unresolved": identity_failures,
-            "team_changes": team_changes}
+            "team_changes": team_changes,
+            "reviewed_not_current": reviewed_not_current}
 
 
 def sync_league(con: sqlite3.Connection, league: str) -> dict:
@@ -618,8 +633,15 @@ def sync_league(con: sqlite3.Connection, league: str) -> dict:
 
 
 def main(leagues):
+    """Sync each league; return 1 when any league was not applied.
+
+    The daily job counts a step as failed only from its exit code. A sync that
+    printed NOT APPLIED and exited 0 let the job report zero failures while the
+    roster stayed stale.
+    """
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
+    not_applied = []
     for lg in leagues:
         print(f"Syncing {lg} rosters...")
         s = sync_league(con, lg)
@@ -630,9 +652,18 @@ def main(leagues):
             print(f"    NOT APPLIED — incomplete roster population: {s['failures']}")
         for u in s.get("unresolved") or []:
             print(f"    queued for review ({u['reason']}): {u['name']} [{u['team']}]")
+        for r in s.get("reviewed_not_current") or []:
+            print(f"    reviewed, not a current player (espn_id={r['source_player_key']}): "
+                  f"{r['name']} [{r['team']}]")
+        if s["status"] != "complete":
+            not_applied.append(f"{lg}:{s['status']}")
     con.close()
+    if not_applied:
+        print(f"NOT APPLIED: {', '.join(not_applied)}")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a in ("nfl", "nba", "nhl", "mlb")]
-    main(args or ["nfl", "nba", "nhl", "mlb"])
+    sys.exit(main(args or ["nfl", "nba", "nhl", "mlb"]))

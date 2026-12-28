@@ -11,6 +11,13 @@ ARTIFACT = os.path.join(
     "data",
     "published-identity-names.json",
 )
+# Reviewed facts the publishers get wrong, each with its evidence. Not a bypass:
+# only ids listed there are treated differently, and only in the way it says.
+REVIEWED = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "data",
+    "nfl-identity-reviewed.json",
+)
 
 
 class IdentityCrosswalkError(RuntimeError):
@@ -72,3 +79,29 @@ def espn_assignment_conflict(
     if normalize_id(target) != existing:
         return "espn_gsis_identity_conflict"
     return None
+
+
+def load_espn_not_current(path: str = REVIEWED) -> dict[str, str]:
+    """ESPN ids that ESPN publishes as current NFL players but are not, with the reason.
+
+    Each entry was worked out by hand against the nflverse register (see the
+    file's provenance). A missing or malformed file fails closed.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            entries = json.load(handle)["espn_not_current"]
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise IdentityCrosswalkError("reviewed NFL identity file is missing or invalid") from exc
+    if not isinstance(entries, dict):
+        raise IdentityCrosswalkError("reviewed NFL identity file has an invalid shape")
+    out = {}
+    for espn_id, entry in entries.items():
+        key = normalize_id(espn_id)
+        reason = entry.get("reason") if isinstance(entry, dict) else None
+        if not key or not key.isdigit() or not reason or not entry.get("nflverse_gsis_id"):
+            raise IdentityCrosswalkError(
+                "reviewed NFL identity entry {!r} needs a numeric ESPN id, a reason and "
+                "the register id it was checked against".format(espn_id)
+            )
+        out[key] = str(reason)
+    return out
