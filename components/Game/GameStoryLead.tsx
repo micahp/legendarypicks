@@ -86,8 +86,9 @@ interface Angle {
   resolution?: { text: string } | null
 }
 
-export default function GameStoryLead({ league, gameId, focus, state, tick }: {
+export default function GameStoryLead({ league, gameId, focus, state, tick, onContext }: {
   league: string; gameId: string; focus?: boolean; state?: string | null; tick?: string
+  onContext?: (context: { key: string; lines: string[] }) => void
 }) {
   const [current, setCurrent] = useState<Angle | null>(null)
   const live = ['in', 'live', 'in_progress'].includes(state || '')
@@ -111,6 +112,12 @@ export default function GameStoryLead({ league, gameId, focus, state, tick }: {
   useEffect(() => {
     if (focus && lead && ref.current) ref.current.scrollIntoView({ block: 'start' })
   }, [focus, lead])
+
+  useEffect(() => {
+    if (onContext && lead && !frozen && state === 'pre') {
+      onContext({ key: `${league}/${gameId}`, lines: lead.stakes })
+    }
+  }, [onContext, league, gameId, lead, frozen, state])
 
   if (lead === undefined) return (
     <div className="rounded-xl bg-zinc-900 p-4 space-y-2 animate-pulse">
@@ -149,26 +156,29 @@ export default function GameStoryLead({ league, gameId, focus, state, tick }: {
         )}
       </header>
 
-      <section className="space-y-1">
-        <h3 className="text-sm font-semibold text-zinc-100">{lead.window_title}</h3>
-        <p className="text-sm leading-relaxed text-zinc-300">{lead.window_text}</p>
-      </section>
+      <div className="grid items-center gap-4 md:grid-cols-[2fr_3fr]">
+        <section className="space-y-2 min-w-0">
+          <h3 className="text-sm font-semibold text-zinc-100">{lead.window_title}</h3>
+          <p className="text-sm leading-relaxed text-zinc-300">{lead.window_text}</p>
 
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold text-zinc-100">{f.player} · {f.market_label} · {num(f.line)}</p>
-          <p className="text-[11px] text-zinc-500 whitespace-nowrap">{f.provider}</p>
-        </div>
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {f.windows.map(w => (
-            <div key={w.games} className="rounded-md bg-zinc-800/60 py-2">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">Last {w.games}</p>
-              <p className="text-sm font-bold text-zinc-100 tabular-nums">{w.cleared}/{w.games}</p>
-              <p className="text-[11px] text-zinc-400 tabular-nums">{w.pct}%</p>
-            </div>
-          ))}
-        </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm font-semibold text-zinc-100">{f.player} · {f.market_label} · {num(f.line)}</p>
+            <p className="text-[11px] text-zinc-500 whitespace-nowrap">{f.provider}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {f.windows.map(w => (
+              <div key={w.games} className="rounded-md bg-zinc-800/60 py-2">
+                <p className="text-[10px] uppercase tracking-wider text-zinc-500">Last {w.games}</p>
+                <p className="text-sm font-bold text-zinc-100 tabular-nums">{w.cleared}/{w.games}</p>
+                <p className="text-[11px] text-zinc-400 tabular-nums">{w.pct}%</p>
+              </div>
+            ))}
+          </div>
+        </section>
         <FeaturedChart bars={f.chart} line={f.line} label={f.market_label} />
+      </div>
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-zinc-300">View last 5 games</summary>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[280px] text-sm">
             <thead>
@@ -189,15 +199,8 @@ export default function GameStoryLead({ league, gameId, focus, state, tick }: {
             </tbody>
           </table>
         </div>
-        <p className="text-[11px] leading-relaxed text-zinc-500">{lead.caveat}</p>
-      </section>
-
-      {lead.stakes.length > 0 && (
-        <section className="space-y-1">
-          <h3 className="text-sm font-semibold text-zinc-100">What’s at stake?</h3>
-          <p className="text-sm leading-relaxed text-zinc-300">{lead.stakes.join(' ')}</p>
-        </section>
-      )}
+      </details>
+      <p className="text-[11px] leading-relaxed text-zinc-400">{lead.caveat}</p>
 
       <nav className="flex flex-wrap gap-2 text-sm">
         <Link href={lead.links.history} className="rounded-full bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500">

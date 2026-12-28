@@ -293,6 +293,7 @@ export default function GameDetailPage() {
 
   // ONE props fetch for the page. Both the "What decided it" panel and the Props tab
   // are views over the same response — fetching per component downloaded it twice.
+  const [previewContext, setPreviewContext] = useState<{ key: string; lines: string[] }>()
   const phase = (detail?.state || '').toLowerCase()
   const gameProps = useGameProps(loading ? undefined : league, gameId, isFinalState(phase))
 
@@ -407,7 +408,8 @@ export default function GameDetailPage() {
   // the written story goes below the tabs.
   const story = league && gameId && (lg === 'wc'
     ? <WCContext gameId={gameId} />
-    : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase} />)
+    : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase}
+        fallback={previewContext?.key === `${league}/${gameId}` ? previewContext.lines : undefined} />)
   const sharedLead = router.query.story === 'lead' && !router.asPath.endsWith('#props')
   const decided = league && gameId && isFinalState(phase) && (
     <WhatDecidedIt leaders={gameProps.leaders} settledLines={gameProps.settledLines} />
@@ -453,7 +455,7 @@ export default function GameDetailPage() {
       {league && gameId && (recap === null || sharedLead) && (
         <GameStoryLead key={lg + gameId} league={league} gameId={gameId} state={phase}
           tick={displayScore ? String(displayScore.away) + '-' + displayScore.home : ''}
-          focus={sharedLead} />
+          focus={sharedLead} onContext={setPreviewContext} />
       )}
       {recap === undefined && <div className="aspect-[1.85] animate-pulse rounded-xl bg-zinc-800 lg:w-2/3" />}
       {recap && (
