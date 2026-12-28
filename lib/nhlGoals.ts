@@ -1,0 +1,45 @@
+import type { ScoringPlay } from '../components/Game/types'
+
+const aliases: Record<string, string> = { LA: 'LAK', SJ: 'SJS', NJ: 'NJD', TB: 'TBL', UTAH: 'UTA' }
+export const nhlCode = (team: string) => aliases[team] || team
+
+export type GoalVideo = {
+  id: string; team: string; scorer: string; period: number; clock: string
+  home: number; away: number
+}
+
+type ScoreGame = {
+  gameDate: string; homeTeam: { abbrev: string }; awayTeam: { abbrev: string }
+  goals?: Array<{
+    highlightClip?: number; teamAbbrev: string; period: number; timeInPeriod: string
+    firstName?: { default: string }; lastName?: { default: string }
+    homeScore: number; awayScore: number
+  }>
+}
+
+// NHL schedules use the Eastern date even when puck drop is the next UTC day.
+export function hockeyDate(start?: string | null) {
+  if (!start || !Number.isFinite(Date.parse(start))) return ''
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(new Date(start))
+}
+
+export function videosForGame(games: ScoreGame[], day: string, home: string, away: string): GoalVideo[] {
+  const matches = games.filter(g => g.gameDate === day &&
+    g.homeTeam.abbrev === nhlCode(home) && g.awayTeam.abbrev === nhlCode(away))
+  if (matches.length !== 1) return []
+  const videos: GoalVideo[] = []
+  for (const g of matches[0].goals || []) {
+    if (!/^\d{10,16}$/.test(String(g.highlightClip)) || !/^\d{1,2}:\d{2}$/.test(g.timeInPeriod)) continue
+    const scorer = [g.firstName?.default, g.lastName?.default].filter(Boolean).join(' ')
+    videos.push({ id: String(g.highlightClip), scorer: scorer || g.teamAbbrev,
+      period: g.period, clock: g.timeInPeriod, team: g.teamAbbrev, home: g.homeScore, away: g.awayScore })
+  }
+  return videos
+}
+
+export function videoForPlay(videos: GoalVideo[], p: ScoringPlay) {
+  const matches = videos.filter(v => v.period === p.period && v.team === nhlCode(p.team_abbrev)
+    && v.home === p.home_score && v.away === p.away_score
+    && v.clock.padStart(5, '0') === p.clock?.padStart(5, '0'))
+  return matches.length === 1 ? matches[0] : undefined
+}
