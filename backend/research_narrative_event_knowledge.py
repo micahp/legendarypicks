@@ -1316,7 +1316,7 @@ def _configured_inference_providers():
     `_core` calls `_init_db()` at import time; this research script must not initialize
     or write an application database just to use its model settings.
     """
-    configured = (_env_value("LP_LLM_PROVIDERS", "nous,openrouter") or "nous,openrouter")
+    configured = (_env_value("LP_LLM_PROVIDERS", "openrouter,nous") or "openrouter,nous")
     model = _env_value("LP_LLM_MODEL", "deepseek/deepseek-v4.1-flash")
     providers = []
     for provider in (part.strip() for part in configured.split(",")):
