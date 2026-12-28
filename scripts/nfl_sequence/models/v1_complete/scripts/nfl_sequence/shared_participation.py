@@ -59,10 +59,14 @@ class Policy:
                            'field_sha256': field.sha256, 'fit_seasons': list(field.seasons),
                            'entry_current': bool(entry_current), 'snap_update': self.update}
 
-    def prepare(self, team, state, seed, group=None):
+    def prepare(self, team, state, seed, group=None, *, selector=None, unavailable=()):
         previous = self.previous.get(team, {})
-        draw = random.Random(str(seed) + ':lineup')
-        identities = pf.offense_identities(self.rosters[team])
+        draw = selector if selector is not None else random.Random(str(seed) + ':lineup')
+        roster = [p for p in self.rosters[team] if p['gsis_id'] not in unavailable]
+        if unavailable:
+            previous = {**previous, **{key: {pid: val for pid, val in previous.get(key, {}).items()
+                                               if pid not in unavailable} for key in ('lineup', 'slots')}}
+        identities = pf.offense_identities(roster)
         can_fill = lambda group: pf.roster_can_fill(group, identities, self.qbs[team])
         if group is None:
             cell = self.field.supported_cell(pf.cell_of(state['down'], state['togo'], state['yl']))
@@ -76,7 +80,7 @@ class Policy:
         if not can_fill(group):
             raise ValueError('shared_participation_group_unfillable:' + str(group))
         lineup, record = self.field.advance(team, previous.get('lineup', {}), group,
-                                            self.rosters[team], draw, prev_group=previous.get('group'),
+                                            roster, draw, prev_group=previous.get('group'),
                                             slots=previous.get('slots'))
         if lineup is None or record.get('status') != 'ok':
             raise ValueError('shared_participation_short:' + str(record))

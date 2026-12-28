@@ -29,6 +29,7 @@ import roster_preflight
 import snap_clock
 import snap_update
 import shared_participation
+import coaching_week
 import v1_complete_roster
 
 
@@ -309,7 +310,9 @@ class AutonomousTimeoutDecisions:
         urgency = _clamp((121 - clock) / 120, 0, 1)
         probability = quality / 100 * urgency
         rng = random.Random(self.execution._decision_seed(row['play_id'], 'timeout'))
-        called = rng.random() < probability
+        if getattr(self.execution,'staff',None):
+            probability = int(clock <= 95)
+        called = bool(probability) if getattr(self.execution,'staff',None) else rng.random() < probability
         if called:
             self.left[caller] -= 1
         return (caller if called else None), {
@@ -382,13 +385,18 @@ def require_snapshot_for_launch(snapshot, *, allow_unverified_snapshot=False):
 
 class AutonomousGameExecution:
     """The SLC callback provider backed by one persistent Gridiron process."""
+    staff = None
 
     def __init__(self, *, seed, snapshot_path, participation_path, participation_sha256,
                  playbook_dir, playbook_manifest, engine_root, ratings_path=None,
                  coaching_profiles=None, participation_snap_counts=None, participation_entry_current=True,
                  allow_unverified_snapshot=False, exact_legal_placement=False,
                  research_play_policy=False, expanded_pass_policy=False, expanded_run_policy=False,
-                 unified_engine_commit=None, ordinary_exact_placement=False, research_commits=()):
+                 unified_engine_commit=None, ordinary_exact_placement=False, research_commits=(), coaching_week_path=None):
+        if coaching_week_path and (not unified_engine_commit or not exact_legal_placement or
+                                   expanded_pass_policy or expanded_run_policy or research_play_policy or
+                                   ordinary_exact_placement):
+            raise ValueError('staff requires dedicated exact unified execution')
         self.unified_engine_commit = unified_engine_commit
         self.research_commits = tuple(research_commits)
         self.ordinary_exact_placement = bool(ordinary_exact_placement)
@@ -434,6 +442,10 @@ class AutonomousGameExecution:
             unified_engine_commit=unified_engine_commit,
             ordinary_exact_placement=self.ordinary_exact_placement, research_commits=self.research_commits)
         try:
+            if coaching_week_path:
+                self.staff = coaching_week.from_snapshot(coaching_week_path, self.snapshot, self.session)
+                self.snap_clock.staff_tempo = True
+                self.preflight_report['staff_digest'] = coaching_week.digest(self.staff.plans)
             # Exercise the actual server protocol without simulating or consuming a seed.
             self.session.request('example_run_assignments', direction='right')
             self.session.request('example_assignments', concept='slant_flat', coverage='man', direction='right')
@@ -473,6 +485,8 @@ class AutonomousGameExecution:
             self.event_manifest_sha256 = hashlib.sha256(
                 (self.event_manifest_sha256 + ':' + gridiron_bridge.RESEARCH_RUN_POLICY + ':' +
                  ','.join(gridiron_bridge.RESEARCH_RUN_CONCEPTS)).encode()).hexdigest()
+        if self.staff:
+            self.event_manifest_sha256 = coaching_week.digest([self.event_manifest_sha256, self.staff.plans])
         self.play_index = 0
         self.last_generated_play = None
         self.last_failed_transition = None
@@ -617,6 +631,11 @@ class AutonomousGameExecution:
     def _select_fourth_down(self, state, side, play_index):
         """Select the gameplay policy independently of the precision of legal placement."""
         yl, togo = state['yl'], state['togo']
+        if self.staff:
+            action, reason = coaching_week.fourth(dict(state, margin=self.current_score_diff))
+            action = 'field_goal' if action == 'fg' else action
+            return action, dict(choice=action, reason=reason, policy='staff-v1',
+                                information_available=['down','distance','field_position','score','clock'])
         if getattr(self,'research_play_policy',False):
             # Do not optimize fabricated conversion/make probabilities. A deliberately
             # simple control policy until measured engine capability is available.
@@ -687,7 +706,22 @@ class AutonomousGameExecution:
     def _prepare_scrimmage_call(self, state, side, play_index, purpose, forced_family=None):
         """Resolve persistent skill players and the complete lineup before choosing a call."""
         seed = self._decision_seed(play_index, purpose)
-        prepared = self.participation.prepare(self.team_by_side[side], state, seed, group='11')
+        if self.staff:
+            team = self.team_by_side[side]
+            opponent = self.team_by_side[state['defense']]
+            is_try = purpose.startswith('two_point')
+            view = dict(index=play_index, team=team, opponent=opponent, margin=self.current_score_diff,
+                        quarter=state['quarter'], clock=state['clock'], down=state['down'],
+                        togo=state['togo'], yl=state['yl'], pending='two' if is_try else None,
+                        attempt=purpose)
+            prepared = self.participation.prepare(team, state, seed, group='11',
+                selector=coaching_week.Rotation(), unavailable=self.staff.live[team]['outs'])
+            receivers = sorted(pid for pid, role in prepared['slots'].items() if role == 'WR')
+            view['receivers'] = {f'WR{i+1}': pid for i, pid in enumerate(receivers)}
+            decision = self.staff.decide(view)
+            forced_family = 'run' if decision['attack']['concept'] in self.staff.catalog['run'] else 'pass'
+        else:
+            prepared = self.participation.prepare(self.team_by_side[side], state, seed, group='11')
         def select(personnel):
             return forced_family if forced_family is not None else self._choose_family(
                 state, side, play_index, personnel)
@@ -696,6 +730,12 @@ class AutonomousGameExecution:
             self.profile_paths, self.playbook_manifest, seed=seed, family=None, state=state,
             ratings_path=self._rating_profile_path(), prepared_participation=prepared,
             resolved_rosters=getattr(self, '_actor_resolved_rosters', None), choose_family=select)
+        if self.staff:
+            for unit in ('offense','defense'):
+                if set(call[unit]['lineup'].values()).intersection(self.staff.live[call[unit]['team']]['outs']):
+                    raise ValueError('staff unavailable player still in lineup')
+            coaching_week.bind(self.session, call, decision)
+            provenance.update(staff_decision=decision,staff_state=view)
         return call, provenance, prepared
 
     def _commit_scrimmage_participation(self, prepared, result):
@@ -760,6 +800,8 @@ class AutonomousGameExecution:
                 decision_note = {**(decision_note or {}), 'run_concept_selection': selection}
                 self.last_generated_play = {'call': call, 'state': dict(state), 'provenance': provenance}
                 gridiron_bridge.assign_research_run(self.session, call, concept)
+            if self.staff:
+                decision_note = dict(decision_note or {}, staff=provenance['staff_decision'])
             result, timing = self.session.play(call)
             self._commit_scrimmage_participation(prepared, result)
             return self._map_scrimmage_result(call, result, timing, provenance, state, context,
@@ -777,6 +819,8 @@ class AutonomousGameExecution:
 
     def _map_scrimmage_result(self, call, result, timing, provenance, state, context,
                               decision_note, family):
+        if self.staff:
+            coaching_week.observe_result(self.staff, call, result, provenance)
         engine_result = result
         backward = (result.get('result') or {}).get('backward_pass')
         if backward and backward.get('recovery') and (
@@ -1194,7 +1238,7 @@ class AutonomousGameExecution:
         quality = self.coaching_quality(state['offense'], 'penalty')
         best = 'accepted' if accepted_ev >= declined_ev else 'declined'
         rng = random.Random(self._decision_seed(play_index, 'dpi_acceptance'))
-        if rng.random() < quality / 100:
+        if self.staff or rng.random() < quality / 100:
             disposition = best
         else:
             disposition = 'declined' if best == 'accepted' else 'accepted'
@@ -1645,6 +1689,8 @@ class AutonomousGameExecution:
                 kind, kicking_club, receiving_club, yardline_100, play_index)
             if exact:
                 call['legal_placement_version']='exact-legal-placement-v1'
+            if self.staff:
+                self.staff.special_decision(kicking_club, receiving_club, kind, yardline_100, play_index)
             result, timing = self.session.special_teams(call)
         except (OSError, TypeError, ValueError) as exc:
             return {'blocker': str(exc)}
@@ -1694,7 +1740,7 @@ class AutonomousGameExecution:
             quality = self.coaching_quality(receiving_side, 'kickoff')
             best = max(legal_options, key=lambda item: (expected_points(item[1]), item[0]))
             worst = min(legal_options, key=lambda item: (expected_points(item[1]), item[0]))
-            choose_best = random.Random(self._decision_seed(
+            choose_best = bool(self.staff) or random.Random(self._decision_seed(
                 play_index, 'kickoff_out_of_bounds_option')).random() < quality / 100
             restart_option, enforced_spot = best if choose_best else worst
             facts = {**facts, 'kickoff_oob_cause': cause, spot_key: out_spot,
@@ -2060,7 +2106,7 @@ class AutonomousGameExecution:
             two_is_optimal=urgent_two
         two_probability = (tendency + quality / 100 * (1 - tendency) if two_is_optimal
                            else tendency * (1 - quality / 100))
-        choose_two = random.Random(
+        choose_two = two_is_optimal if self.staff else random.Random(
             self._decision_seed(self.play_index, 'two_point_choice')).random() < two_probability
         direction = situation.get('offense_direction', 1)
         try_index = self.play_index + 1
@@ -2181,7 +2227,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
                          exact_legal_placement=False, research_play_policy=False,
                          expanded_pass_policy=False, expanded_run_policy=False,
                          unified_engine_commit=None, ordinary_exact_placement=False,
-                         research_commits=(), **game_kwargs):
+                         research_commits=(), coaching_week_path=None, **game_kwargs):
     """Run one complete SLC game whose snaps are generated by Gridiron agents."""
     source = AutonomousGameExecution(
         seed=seed, snapshot_path=snapshot_path, participation_path=participation_path,
@@ -2193,7 +2239,7 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
         research_play_policy=research_play_policy,expanded_pass_policy=expanded_pass_policy,
         expanded_run_policy=expanded_run_policy,
         unified_engine_commit=unified_engine_commit, ordinary_exact_placement=ordinary_exact_placement,
-        research_commits=research_commits)
+        research_commits=research_commits, coaching_week_path=coaching_week_path)
     try:
         original_event_source = source.event_source
         def event_source(state, context):
@@ -2208,8 +2254,13 @@ def play_autonomous_game(seed, ref, *, snapshot_path, participation_path, partic
                 }
                 raise
         source.event_source = event_source
+        if source.staff:
+            game_kwargs.setdefault('winner_choice','receive')
         record = game_state.play_game(seed, ref, pregame_snapshot=source.snapshot,
                                       execution_source=source, **game_kwargs)
+        if source.staff:
+            record['coaching_week'] = dict(plans=source.staff.plans, decisions=source.staff.ledger,
+                                           memory=source.staff.live, special=source.staff.special)
         record['autonomous_input_preflight'] = source.preflight_report
         if source.last_failed_transition is not None:
             record['autonomous_failed_transition'] = source.last_failed_transition

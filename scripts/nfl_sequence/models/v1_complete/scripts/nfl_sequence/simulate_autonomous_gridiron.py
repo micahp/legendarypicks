@@ -71,6 +71,8 @@ def prepare(args):
         unified_engine_commit=getattr(args,'unified_engine_commit',None),
         research_commits=tuple(getattr(args,'research_commits',())),
     )
+    if getattr(args,'coaching_week',None):
+        execution_args['coaching_week_path'] = args.coaching_week
     args.score_reference = score_quality.load_context(args.db, snapshot)
     return snapshot, reference, excluded_kickoffs, execution_args
 
@@ -114,6 +116,8 @@ def runtime_provenance_block(args, reference, execution_args, verified_engine_co
               'e2_reference_model_inputs': reference.model_inputs,
               'score_quality_reference_sha256': args.score_reference['sha256'],
               'score_quality_version': score_quality.VERSION}
+    if execution_args.get('coaching_week_path'):
+        inputs['staff_sha256'] = _sha(execution_args['coaching_week_path'])
     return runtime_provenance.provenance(runtime_provenance.preflight(),
                                          verified_engine_commit=verified_engine_commit,
                                          model_commits={'v1-complete-integrated': runtime_provenance.engine_commit(lp_root)},
@@ -201,6 +205,8 @@ def simulate_one(args, snapshot, reference, excluded_kickoffs, execution_args, s
         },
         'record': record,
     }
+    if execution_args.get('coaching_week_path'):
+        payload['inputs']['staff_sha256'] = _sha(execution_args['coaching_week_path'])
     payload['accepted'] = accepted_game(payload, allow_unverified_snapshot=execution_args['allow_unverified_snapshot'])
     payload['runtime_provenance'] = runtime_provenance_block(args, reference, execution_args,
         payload['inputs']['gridiron_engine_commit'])
@@ -302,6 +308,7 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--coaching-week', type=Path, help='Snapshot-bound deterministic staff policy, unified research only')
     parser.add_argument('--snapshot', type=Path, required=True)
     parser.add_argument('--game-id')
     parser.add_argument('--participation-field', type=Path, required=True)

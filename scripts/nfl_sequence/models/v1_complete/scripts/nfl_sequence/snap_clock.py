@@ -123,11 +123,17 @@ class SnapClock:
             record.update({'whistle_clock_seconds':whistle,'timing_table_sha256':self.sha256,
                 'timing_basis':'q4_proxy_for_regular_season_ot' if quarter==5 else 'regulation',
                 'out_of_bounds_restart':'next_snap' if out_of_bounds and oob_late else 'ready_signal' if out_of_bounds else None})
+        def select_tempo(p):
+            if getattr(self, 'staff_tempo', False):
+                record['tempo_policy'] = 'staff-v1'
+                return 'no_huddle' if (rule_quarter in (2, 4) and whistle <= 120 and margin <= 0) else 'huddle'
+            return 'no_huddle' if rng.random() < p else 'huddle'
+
         if timeout_called:
             dead, record['stop'] = 0.0, 'timeout'
         elif possession_change:
             p_no_huddle, record['tempo_level'] = self.possession_change_no_huddle_p(win, score)
-            tempo = 'no_huddle' if rng.random() < p_no_huddle else 'huddle'
+            tempo = select_tempo(p_no_huddle)
             dead, record['dead_level'] = 0.0, 'clock_starts_on_next_snap'
             record['tempo'] = tempo
             record['stop'] = 'clock_starts_on_next_snap'
@@ -139,7 +145,7 @@ class SnapClock:
             dead, record['stop'] = _draw(rng, self.data['oob_ready_dead_seconds']['other']), 'out_of_bounds_ready'
         else:
             p_no_huddle = self.no_huddle_p(win, score)
-            tempo = 'no_huddle' if rng.random() < p_no_huddle else 'huddle'
+            tempo = select_tempo(p_no_huddle)
             dead, record['dead_level'] = self.dead(rng, win, score, tempo)
             record['tempo'] = tempo
         if rule_quarter in (2, 4) and qsr > 120:

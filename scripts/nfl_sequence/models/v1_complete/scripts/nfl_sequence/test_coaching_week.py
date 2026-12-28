@@ -1,0 +1,122 @@
+"""Focused tests. Set GRIDIRON_ROOT for real server and assignment tests."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path[:0]=[str(Path(__file__).resolve().parent),str(Path(__file__).resolve().parents[2])]
+import coaching_week as c
+import autonomous_game as ag
+import gridiron_bridge as bridge
+
+ROOT=os.getenv('GRIDIRON_ROOT')
+S=dict(team='RSU',opponent='CTU',index=1,quarter=1,clock=890,down=1,togo=10,
+       yl=70,margin=0,pending=None)
+CAT=dict(version='staff-v1',run=['inside_zone','power_o','jet_sweep','pitch'],
+         **{'pass':['slant_flat','stick','mesh','curls','four_verticals','dagger','play_action','smash','flood']},
+         defense=['zone','man','zero','double','zone_blitz','man_blitz'],
+         tags=['base','switch','flat_first','keep_back'])
+
+
+class StaffTest(unittest.TestCase):
+    def setUp(self):
+        self.w=c.Week(c.fixture(),CAT)
+
+    def test_script(self):
+        for plan in self.w.plans.values():
+            self.assertEqual([stage['day'] for stage in plan['days']],c.DAYS)
+            self.assertLessEqual(sum(plan['reps'].values()),64)
+        script=self.w.plans['RSU']['script']
+        self.assertEqual(len(script),24)
+        self.assertEqual(sum(e['concept'] in CAT['run'] for e in script),12)
+        self.assertIsNone(self.w.decide(dict(S,down=3,togo=14))['entry'])
+        self.assertEqual(self.w.decide(S)['entry'],0)
+        self.w.remove('RSU','starter')
+        self.assertTrue(all(script[i]['tag']!='switch' for i in self.w.live['RSU']['pending']))
+
+    def test_cutoff_and_independence(self):
+        f=c.fixture()
+        f['teams']['CTU']['film'].append(dict(cue='short_threat',id='future',event=1,available=2))
+        self.assertEqual(c.Week(f,CAT).plans,self.w.plans)
+        f['teams']['RSU']['script']=0
+        self.assertEqual(c.Week(f,CAT).defense(S),self.w.defense(S))
+        f['teams']['CTU']['film'][0]['event']=4
+        with self.assertRaises(ValueError): c.Week(f,CAT)
+
+    def test_commit_and_resume(self):
+        d=self.w.decide(S)
+        self.w.observe(S,d,dict(snapped=False))
+        self.assertEqual(self.w.live['RSU']['pending'][0],0)
+        s=dict(S,index=2)
+        r=dict(snapped=True,action='run',target=None,pressure=False,yards=-2)
+        self.w.observe(s,d,r)
+        self.w.observe(s,d,r)
+        self.assertEqual(self.w.live['RSU']['pending'][0],1)
+        with self.assertRaises(ValueError):self.w.observe(s,d,dict(r,yards=3))
+        restored=c.Week.resume(self.w.checkpoint())
+        h=dict(S,quarter=3,index=3)
+        self.assertEqual(restored.decide(h),self.w.decide(h))
+        self.assertEqual(restored.checkpoint(),self.w.checkpoint())
+        self.assertFalse(restored.live['RSU']['pending'])
+
+    def test_victory_constraint(self):
+        src=object.__new__(ag.AutonomousGameExecution)
+        src.staff=self.w
+        src.current_score_diff=-6
+        state=dict(S,quarter=4,clock=30,down=4,togo=8,yl=20)
+        self.assertEqual(src._select_fourth_down(state,'A',120)[0],'go')
+        src.current_score_diff=6
+        self.assertEqual(src._select_fourth_down(state,'A',120)[0],'field_goal')
+
+    def test_rebind(self):
+        s=dict(S,receivers={'WR1':'A','WR2':'B','WR3':'C'})
+        for i in range(3):
+            state=dict(s,index=i)
+            self.w.observe(state,self.w.decide(state),
+                           dict(snapped=True,pressure=False,target='WR2',action='pass',yards=8))
+        check=dict(s,receivers={'WR1':'B','WR2':'D','WR3':'C'})
+        self.assertEqual(self.w.defense(check)[0]['help'],'WR1')
+        self.assertIsNone(self.w.defense(dict(s,receivers={'WR1':'A','WR2':'D','WR3':'C'}))[0]['help'])
+
+    @unittest.skipUnless(ROOT,'set GRIDIRON_ROOT')
+    def test_real_server(self):
+        # Exercise transport and validator without claiming a verified LP launch.
+        session=object.__new__(bridge.GridironSession)
+        session.proc=subprocess.Popen(['node',str(Path(ROOT)/'engine/autonomous/slc-server.js')],
+                                      text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        session.next_id=0
+        session.unified=True
+        session.player_evaluation_mode='shared_snapshot'
+        session.commit='fixture'
+        try:
+            snap=dict(schedule=dict(scheduled_kickoff_utc='2026-12-27T18:00:00Z',
+                                     home_team='RSU',away_team='CTU'),
+                      as_of='2026-12-27T16:00:00Z',snapshot_sha256='sample')
+            src=c.fixture()
+            src['snapshot_sha256']='sample'
+            for prof in src['teams'].values():
+                for x in prof['film']:
+                    x.update(available_at='2026-12-21T16:00:00Z',event_at='2026-12-20T16:00:00Z')
+            with tempfile.TemporaryDirectory() as tmp:
+                path=Path(tmp)/'staff.json'
+                path.write_text(json.dumps(src))
+                w=c.from_snapshot(path,snap,session)
+            for state in [S,dict(S,down=3,togo=10,index=2)]:
+                decision=w.decide(state)
+                js="""import {buildViewerCall} from './web/autonomous-playbook.js';
+                console.log(JSON.stringify(buildViewerCall({concept:process.argv[1]})));"""
+                call=json.loads(subprocess.check_output(['node','--input-type=module','-e',js,
+                    'inside_zone' if decision['kind']=='run' else 'slant_flat'],cwd=ROOT))
+                c.bind(session,call,decision)
+                result,_=session.play(call)
+                c.observe_result(w,call,result,dict(staff_state=state,staff_decision=decision))
+            self.assertEqual(len(w.ledger),2)
+        finally:
+            session.close()
+
+
+if __name__=='__main__':
+    unittest.main()
