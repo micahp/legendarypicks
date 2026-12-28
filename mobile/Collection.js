@@ -21,6 +21,7 @@ export default function Collection({ active }) {
   const [loading, setLoading] = useState(false);
   const [viewing, setViewing] = useState(null);
   const [pack, setPack] = useState(null);
+  const [previewNote, setPreviewNote] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,6 +35,19 @@ export default function Collection({ active }) {
     }
   }, [headers]);
   useEffect(() => { if (active !== false) load(); }, [load, active]);
+
+  // Dev builds only: ask the server for a pack labeled "Preview, not earned" from the newest NHL
+  // final, to try the rip and reveal. Servers without LP_COLLECTIBLES_PREVIEW=1 answer 404.
+  const makePreview = async () => {
+    setPreviewNote('');
+    try {
+      const made = await requestJson('/collectibles/preview-pack', { method: 'POST', headers: await headers(), body: { league: 'nhl' } });
+      await load();
+      setPack(made);
+    } catch (e) {
+      setPreviewNote(e.status === 404 ? 'Preview packs are off on this server.' : (e.message || 'Could not make a preview pack'));
+    }
+  };
 
   const cards = ((data && data.cards) || []).filter(card => card.status !== 'void');
   const packs = sealedPacks(data);
@@ -62,6 +76,12 @@ export default function Collection({ active }) {
           <Text style={s.muted}>Call a game's winner or, in a live NHL game, the next goal scorer. Every pick you get right earns its card. Get three or more right in one game with no misses and you earn a pack.</Text>
         </View>
       )}
+      {__DEV__ && (
+        <Pressable accessibilityRole="button" onPress={makePreview} style={s.previewButton}>
+          <Text style={s.previewText}>Try a preview pack (dev only, not earned)</Text>
+        </Pressable>
+      )}
+      {!!previewNote && <Text style={s.muted}>{previewNote}</Text>}
       <View style={s.grid}>
         {cards.map(card => (
           <Pressable key={card.code} accessibilityRole="button" accessibilityLabel={`${card.name}, ${card.ribbon}`} onPress={() => setViewing(card)}>
@@ -89,6 +109,8 @@ const makeStyles = c => StyleSheet.create({
   packTitle: { color: '#fff', fontSize: 20, fontWeight: '900', fontStyle: 'italic' },
   cta: { marginTop: 6, backgroundColor: LIME, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
   ctaText: { color: '#07080b', fontSize: 17, fontWeight: '900' },
+  previewButton: { padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: c.muted, alignItems: 'center' },
+  previewText: { color: c.muted, fontWeight: '700' },
   empty: { padding: 16, borderRadius: 14, backgroundColor: c.surface, gap: 6 },
   emptyTitle: { color: c.fg, fontSize: 18, fontWeight: '800' },
 });

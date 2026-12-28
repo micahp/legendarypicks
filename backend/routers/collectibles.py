@@ -206,10 +206,18 @@ async def preview_pack(request: Request, x_device_id: Optional[str] = Header(Non
         data = await request.json()
     except Exception:
         data = {}
-    league = str(data.get("league") or "").lower()
+    league = str(data.get("league") or "nhl").lower()
     game_id = str(data.get("gameId") or "").strip()
-    if league not in core.LIVE_PICK_LEAGUES or not game_id:
-        return _json({"error": "an NHL league and gameId are required"}, 400)
+    if league not in core.LIVE_PICK_LEAGUES:
+        return _json({"error": "preview packs are for NHL games"}, 400)
+    if not game_id:
+        # The app's button sends no game: use the newest NHL final the scoreboard stored.
+        with closing(_con()) as con:
+            row = con.execute("SELECT game_id FROM scoreboard_snapshots WHERE league=? AND state='post'"
+                              " ORDER BY start_time DESC, fetched_at DESC LIMIT 1", (league,)).fetchone()
+        if not row:
+            return _json({"error": "no finished NHL game is stored yet"}, 409)
+        game_id = str(row["game_id"])
     try:
         summary = _summary(league, game_id)
     except Exception as exc:
@@ -220,6 +228,6 @@ async def preview_pack(request: Request, x_device_id: Optional[str] = Header(Non
             return missing
         pack_id = core.preview_pack(con, league, game_id, device, summary)
         if not pack_id:
-            return _json({"error": "needs a completed game with three point-getters, once per device"}, 409)
+            return _json({"error": "you already have a preview pack for that game, or it has fewer than three point-getters"}, 409)
         row = con.execute("SELECT * FROM collectible_packs WHERE id=?", (pack_id,)).fetchone()
     return _json(core.pack_view(dict(row)))

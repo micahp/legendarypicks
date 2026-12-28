@@ -102,3 +102,15 @@ def test_preview_pack_is_off_unless_enabled(db):
     assert made.status_code == 200 and body(made)["preview"] is True
     opened = body(api.open_pack(body(made)["code"], "d1", None))
     assert len(opened["cards"]) == 3
+
+
+def test_preview_pack_without_a_game_uses_the_newest_stored_final(db):
+    with closing(sqlite3.connect(db)) as con:
+        con.execute("CREATE TABLE scoreboard_snapshots (league TEXT, game_date TEXT, game_id TEXT, payload TEXT,"
+                    " state TEXT, start_time TEXT, fetched_at TEXT)")
+        con.execute("INSERT INTO scoreboard_snapshots VALUES('nhl','2026-12-28',?, '{}','post','2026-12-28T19:00Z','x')", (GAME,))
+        con.commit()
+    seen = []
+    with patch.dict(os.environ, {"LP_COLLECTIBLES_PREVIEW": "1"}), patch.object(api, "_summary", lambda lg, g: seen.append(g) or FINAL):
+        made = asyncio.run(api.preview_pack(FakeRequest({}), "d2"))
+    assert made.status_code == 200 and seen == [GAME]
