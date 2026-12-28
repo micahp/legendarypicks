@@ -1,0 +1,20 @@
+[Unit]
+Description=Grade next-goal picks and issue earned collectibles on dev (docs/specifications/EARNED-COLLECTIBLES.md)
+After=network-online.target
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/legendarypicks/backend
+Environment=LP_DB_PATH=/root/legendarypicks/backend/data/picks.dev.db
+Environment=LP_ESPN_CACHE_DIR=/root/legendarypicks/backend/.espn-cache
+Nice=10
+# Only when a game has an open next-goal pick or a graded game still waits for its final.
+# Exit 3 is "nothing to do". Any other failure becomes 255, which fails the unit and alerts.
+ExecCondition=/bin/sh -c '/root/legendarypicks/backend/venv/bin/python collectibles.py settle --has-open; rc=$$?; case $$rc in 0|3) exit $$rc;; *) exit 255;; esac'
+# One summary request per game with open picks, under the ESPN host lock the ingest runner uses.
+# Polls the lock for up to 50 seconds so a busy minute is skipped, not queued behind the next one.
+ExecStart=/bin/sh -c 'n=0; while [ $$n -lt 10 ]; do flock -n -E 75 /run/lock/legendarypicks-provider-espn.lock /root/legendarypicks/backend/venv/bin/python collectibles.py settle; rc=$$?; [ $$rc -ne 75 ] && exit $$rc; n=$$((n+1)); sleep 5; done; echo "ESPN lock busy for 50 seconds" >&2; exit 0'
+TimeoutStartSec=55

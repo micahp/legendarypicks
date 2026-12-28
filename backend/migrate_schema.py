@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 from urllib.parse import quote
 
+import collectibles as collectibles_schema
 import nba_sportsdataverse as nba_sdv_schema
 import player_game_logs_view
 
@@ -380,6 +381,77 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
         create_sql=PARTICIPATION_EVENTS_SQL,
         objects=(SchemaObject("table", "participation_events", PARTICIPATION_EVENTS_SQL),),
+    ),
+    # Earned collectibles (docs/specifications/EARNED-COLLECTIBLES.md): next-goal picks, the
+    # cards they and game-winner picks earn, game packs, and which finals were re-checked.
+    Migration(
+        migration_id="20261228_001_collectibles_live_picks",
+        table="live_picks",
+        additions=(),
+        required_columns=(
+            ColumnContract("id", "INTEGER", primary_key=1),
+            ColumnContract("league", "TEXT", not_null=True),
+            ColumnContract("game_id", "TEXT", not_null=True),
+            ColumnContract("device_id", "TEXT", not_null=True),
+            ColumnContract("pick_type", "TEXT", not_null=True),
+            ColumnContract("athlete_id", "TEXT", not_null=True),
+            ColumnContract("locked_at_ms", "INTEGER", not_null=True),
+        ),
+        create_sql=collectibles_schema.SCHEMA_LIVE_PICKS,
+        objects=(
+            SchemaObject("table", "live_picks", collectibles_schema.SCHEMA_LIVE_PICKS),
+            SchemaObject("index", "live_picks_game", dict(collectibles_schema.INDEXES)["live_picks_game"]),
+            SchemaObject("index", "live_picks_owner", dict(collectibles_schema.INDEXES)["live_picks_owner"]),
+        ),
+    ),
+    Migration(
+        migration_id="20261228_002_collectible_cards",
+        table="collectible_cards",
+        additions=(),
+        required_columns=(
+            ColumnContract("id", "INTEGER", primary_key=1),
+            ColumnContract("code", "TEXT", not_null=True),
+            ColumnContract("source", "TEXT", not_null=True),
+            ColumnContract("kind", "TEXT", not_null=True),
+            ColumnContract("status", "TEXT", not_null=True, default="'active'"),
+            ColumnContract("created_at", "INTEGER", not_null=True),
+        ),
+        create_sql=collectibles_schema.SCHEMA_CARDS,
+        objects=(
+            SchemaObject("table", "collectible_cards", collectibles_schema.SCHEMA_CARDS),
+            SchemaObject("index", "collectible_cards_owner",
+                         dict(collectibles_schema.INDEXES)["collectible_cards_owner"]),
+        ),
+    ),
+    Migration(
+        migration_id="20261228_003_collectible_packs",
+        table="collectible_packs",
+        additions=(),
+        required_columns=(
+            ColumnContract("id", "INTEGER", primary_key=1),
+            ColumnContract("code", "TEXT", not_null=True),
+            ColumnContract("device_id", "TEXT", not_null=True),
+            ColumnContract("picks_correct", "INTEGER", not_null=True),
+            ColumnContract("created_at", "INTEGER", not_null=True),
+        ),
+        create_sql=collectibles_schema.SCHEMA_PACKS,
+        objects=(
+            SchemaObject("table", "collectible_packs", collectibles_schema.SCHEMA_PACKS),
+            SchemaObject("index", "collectible_packs_owner",
+                         dict(collectibles_schema.INDEXES)["collectible_packs_owner"]),
+        ),
+    ),
+    Migration(
+        migration_id="20261228_004_collectible_finals",
+        table="collectible_finals",
+        additions=(),
+        required_columns=(
+            ColumnContract("league", "TEXT", not_null=True, primary_key=1),
+            ColumnContract("game_id", "TEXT", not_null=True, primary_key=2),
+            ColumnContract("finalized_at", "INTEGER", not_null=True),
+        ),
+        create_sql=collectibles_schema.SCHEMA_FINALS,
+        objects=(SchemaObject("table", "collectible_finals", collectibles_schema.SCHEMA_FINALS),),
     ),
 )
 

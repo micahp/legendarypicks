@@ -702,23 +702,17 @@ def pack_view(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def goal_clips(con: sqlite3.Connection, league: str, game_id: str) -> Dict[str, Any]:
-    """Official goal clips keyed by ESPN play id (nhl_highlights), for the Watch goal button."""
+    """Official goal clips keyed by ESPN play id (nhl_highlights), for the Watch goal button.
+    Only clips nhl_highlights matched to exactly one goal carry a play id; expired ones drop."""
     if league != "nhl":
         return {}
     try:
-        row = con.execute("SELECT clips FROM nhl_goal_clips WHERE game_id=?", (str(game_id),)).fetchone()
-    except sqlite3.Error:
+        import nhl_highlights
+        clips = nhl_highlights.read(con, str(game_id), True)
+    except Exception:
         return {}
-    try:
-        clips = json.loads(row[0]) if row else []
-    except (TypeError, ValueError):
-        return {}
-    out = {}
-    for clip in clips:
-        if clip.get("playId"):
-            out[str(clip["playId"])] = {k: clip.get(k) for k in ("id", "title", "url", "duration", "source")
-                                        if clip.get(k) is not None}
-    return out
+    return {str(clip["playId"]): {k: clip.get(k) for k in ("id", "title", "url", "duration", "source")}
+            for clip in clips if clip.get("playId")}
 
 
 def my_collection(con: sqlite3.Connection, device_id: str, account_id: Optional[str],
@@ -843,18 +837,23 @@ def run(con: sqlite3.Connection, fetch_summary, as_of_ms: Optional[int] = None) 
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    """``settle`` runs one pass. ``settle --has-open`` only answers whether a pass has work:
+    exit 0 when some game has a pick to grade or a final to re-check, 3 when none (the timer's
+    ExecCondition, so an idle minute makes no publisher request)."""
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] != ["settle"]:
-        print("usage: collectibles.py settle", file=sys.stderr)
+        print("usage: collectibles.py settle [--has-open]", file=sys.stderr)
         return 2
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from _core import DB
-    import espn_client
     with closing(sqlite3.connect(DB, timeout=30)) as con:
         con.row_factory = sqlite3.Row
         if not tables_ready(con):
             print(json.dumps({"error": "collectible tables missing; run migrate_all.py --apply"}))
             return 1
+        if "--has-open" in argv:
+            return 0 if games_to_settle(con) else 3
+        import espn_client
         report = run(con, espn_client.summary)
     print(json.dumps(report, sort_keys=True, default=str))
     return 1 if report["errors"] and not report["games"] else 0
