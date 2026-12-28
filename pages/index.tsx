@@ -1,3 +1,4 @@
+import ForYou from '../components/HomeEdition/ForYou'
 import Head from 'next/head'
 import { useEffect, useState } from 'react'
 import ScoreStrip from '../components/HomeEdition/ScoreStrip'
@@ -5,7 +6,7 @@ import LeadStory from '../components/HomeEdition/LeadStory'
 import ResearchChartCard from '../components/HomeEdition/ResearchChart'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
 import {
-  AroundTheLeagues, Discoveries, FreeResearchToday, TodayStories, TodaysGames, TrendingResearch, YourPicks,
+  AroundTheLeagues, Discoveries, FreeResearchToday, TodayStories, TodaysGames, TrendingResearch,
 } from '../components/HomeEdition/Sections'
 import type { Edition, Load, ResearchCard } from '../components/HomeEdition/types'
 
@@ -86,6 +87,7 @@ function EditionView({ e }: { e: Edition }) {
   return (
     <>
       <ScoreStrip games={e.scoreboard} />
+      <div className="my-6"><ForYou games={e.scoreboard} stories={e.stories} /></div>
 
       {/* Desktop: lead beside the free research card, then 65/35, then research. */}
       <div className="hidden space-y-10 md:block">
@@ -105,7 +107,6 @@ function EditionView({ e }: { e: Edition }) {
             <TodaysGames games={e.scoreboard} />
             <FreeResearchToday cards={e.free_research} />
             <TrendingResearch items={e.trending} />
-            <YourPicks />
           </aside>
         </div>
         <ResearchSection research={e.research} />
@@ -123,7 +124,6 @@ function EditionView({ e }: { e: Edition }) {
         <TodaysGames games={live} />
         <AroundTheLeagues items={e.around} />
         <TodayStories stories={recaps} games={e.scoreboard} title="Final scores" />
-        <YourPicks />
       </div>
     </>
   )
