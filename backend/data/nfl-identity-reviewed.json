@@ -9,12 +9,12 @@
  "espn_not_current": {
   "2548591": {
    "name": "Billy Kilmer",
-   "espn_listing": "Washington (WSH) roster, RB; ESPN shows a 1939 birth year",
+   "espn_listing": "Fantasy universe: Washington (WSH), RB, active false. Athlete record: QB, status Inactive, born 1939-09-05, UCLA, team Washington. No longer on the Washington roster feed. Read 2026-12-28",
    "espn_first_seen": "2026-12-13 in the opportunity slate's roster capture; the daily ADP job's failures go back to at least 2026-12-03",
    "nflverse_gsis_id": "KIL638910",
    "nflverse_record": "William 'Billy' Kilmer, QB, born 1939-09-05, UCLA, pfr KilmBi00, last_season 1978, latest_team WAS, status ACT, no espn_id",
-   "same_person_evidence": "Same name, same club (Washington), same 1939 birth year in both publishers; the register's ACT status for a player whose last season was 1978 is the publisher's stale record",
-   "reason": "Billy Kilmer, born 1939, last NFL season 1978 with Washington; ESPN and the nflverse register both still list him as active. Not a current player"
+   "same_person_evidence": "Same name, same club (Washington), same birth date (1939-09-05) and same college (UCLA) in both publishers; the register's ACT status for a player whose last season was 1978 is the publisher's stale record",
+   "reason": "Billy Kilmer, born 1939, last NFL season 1978 with Washington; ESPN now shows Kilmer as inactive but still publishes the entry in its fantasy universe, and the nflverse register still says ACT. Not a current player"
   }
  }
 }
