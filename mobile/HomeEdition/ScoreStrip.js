@@ -50,7 +50,12 @@ function Cell({ cell, first, onPress, c }) {
     : <View accessible accessibilityLabel={name} style={style}>{body}</View>;
 }
 
-// edge: 'bottom' under a header (the Home screen), 'both' inside a card (fantasy slates).
+// Props (keep stable; the app's Home uses this too):
+//   cells   from scoreStrip.cjs: fromEdition (homepage rows, Central times) or fromNbaDfs (Eastern times)
+//   onPress optional; makes each cell a button and is called with the cell (cell.link holds the
+//           edition's game link), e.g. Home opens the game page
+//   edge    'bottom' under a header (Home), 'both' inside a card (fantasy slates)
+//   inset   the parent's horizontal padding, so the strip runs edge to edge
 export default function ScoreStrip({ cells, onPress, edge = 'bottom', inset = 0 }) {
   const c = useContext(Theme);
   if (!cells?.length) return null;
