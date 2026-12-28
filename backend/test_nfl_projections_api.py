@@ -139,6 +139,88 @@ class Api(unittest.TestCase):
         self.assertEqual(55.0, p["v2"]["rec_yds"]["mean"])
         self.assertEqual(48.0, p["espn"]["rec_yds"])
 
+    def test_opportunity_fantasy_slate_and_player_api_expose_ranks_formats_and_provenance(self):
+        self.con.execute("""INSERT INTO nfl_fantasy_projection_runs
+            VALUES ('opfv1-run','nfl',2026,6,'opportunity-fantasy-v1','2026-10-16T12:00:00Z',
+                    '2026-10-16T12:01:00Z','prospective_verified','input-hash','history-hash','{}',3)""")
+        for form, points, position_rank, flex_rank, tier in (
+            ('ppr', 16.2, 1, 1, 'WR1'), ('half_ppr', 14.2, 1, 1, 'WR1'),
+            ('standard', 12.2, 1, 1, 'WR1')):
+            self.con.execute("""INSERT INTO nfl_fantasy_projections
+                (run_id,league,season,week,game_id,player_id,player_name,team,opponent,position,scoring_format,
+                 fantasy_points,position_rank,flex_rank,fantasy_tier,availability,p_available,prior_games,stats_json,input_sha256)
+                VALUES ('opfv1-run','nfl',2026,6,'g1',1,'P Receiver','A','B','WR',?,?,?,?,?,?,?, ?,?,?)""",
+                (form, points, position_rank, flex_rank, tier, 'available', 1.0, 8,
+                 '{"rec":4,"rec_yds":70}', 'input-hash'))
+        self.con.commit()
+        slate = api.nfl_fantasy_projection_slate(6, 2026, 'ppr', 'WR')
+        self.assertEqual('opportunity-fantasy-v1', slate['model'])
+        self.assertEqual('prospective_verified', slate['source_status'])
+        self.assertEqual('history-hash', slate['history_sha256'])
+        self.assertEqual(16.2, slate['players'][0]['projected_fantasy_points'])
+        self.assertEqual(1, slate['players'][0]['rank'])
+        self.assertEqual({'rec': 4, 'rec_yds': 70}, slate['players'][0]['projected_stats'])
+        half = api.nfl_fantasy_projection_slate(6, 2026, 'half_ppr', 'FLEX')
+        self.assertEqual('flex', half['rank_basis'])
+        self.assertEqual(1, half['players'][0]['rank'])
+        player = api.nfl_player_fantasy_projection(1, 6, 2026, 'standard')
+        self.assertEqual(12.2, player['projected_fantasy_points'])
+        self.assertEqual('B', player['opponent'])
+
+    def test_week_rollover_uses_schedule_even_without_projections(self):
+        self.con.execute("INSERT INTO nfl_schedule VALUES ('g2',2026,7,'REG','2026-10-25','13:00',NULL,NULL)")
+        self.con.commit()
+        with mock.patch.object(api.lifecycle, "utcnow", return_value=api.lifecycle.instant("2026-10-20T12:00Z")):
+            got = api.nfl_fantasy_projection_slate(None, None, "ppr", None)
+        self.assertEqual((2026, 7, False), (got["season"], got["week"], got["ready"]))
+
+    def test_staggered_refresh_composes_locked_game_and_latest_unstarted_game(self):
+        self.con.execute("INSERT INTO nfl_schedule VALUES ('g2',2026,6,'REG','2026-10-19','20:00',NULL,NULL)")
+        self.con.execute("INSERT INTO players VALUES (2,'Second Receiver','C','nfl','WR')")
+        def put_run(rid, captured, generated, entries):
+            self.con.execute("INSERT INTO nfl_fantasy_projection_runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (rid,"nfl",2026,6,"opportunity-fantasy-v1",captured,generated,"prospective_verified",
+                 "input","history","{}",len(entries)))
+            for gid, pid, points in entries:
+                self.con.execute("""INSERT INTO nfl_fantasy_projections
+                    (run_id,league,season,week,game_id,player_id,player_name,team,opponent,position,
+                     scoring_format,fantasy_points,position_rank,flex_rank,fantasy_tier,availability,
+                     p_available,prior_games,stats_json,input_sha256)
+                    VALUES (?,'nfl',2026,6,?,?,'Receiver','A','B','WR','ppr',?,1,1,'WR1','available',1,8,'{}','input')""",
+                    (rid,gid,pid,points))
+        put_run("early","2026-10-16T12:00Z","2026-10-16T12:01Z",[("g1",1,15),("g2",2,10)])
+        put_run("refresh","2026-10-19T12:00Z","2026-10-19T12:01Z",[("g2",2,20)])
+        put_run("late","2026-10-19T13:00Z","2026-10-19T13:01Z",[("g1",1,99)])
+        self.con.commit()
+        now = api.lifecycle.instant("2026-10-19T14:00Z")
+        with mock.patch.object(api.lifecycle, "utcnow", return_value=now):
+            got = api.nfl_fantasy_projection_slate(None, None, "ppr", "WR")
+            player = api.nfl_player_fantasy_projection(1,None,None,"ppr")
+        self.assertEqual([2,1], [r["player_id"] for r in got["players"]])
+        self.assertEqual([1,2], [r["rank"] for r in got["players"]])
+        self.assertEqual(2, got["games_covered"])
+        self.assertIsNone(got["run_id"])
+        self.assertEqual("early", player["run_id"])
+        self.assertEqual(15, player["projected_fantasy_points"])
+        self.assertTrue(player["locked"])
+        self.assertEqual(2, player["position_rank"])
+
+    def test_stale_and_missing_game_metadata(self):
+        self.test_opportunity_fantasy_slate_and_player_api_expose_ranks_formats_and_provenance()
+        self.con.execute("INSERT INTO nfl_schedule VALUES ('g2',2026,6,'REG','2026-10-19','20:00',NULL,NULL)")
+        self.con.commit()
+        with mock.patch.object(api.lifecycle, "utcnow", return_value=api.lifecycle.instant("2026-10-18T12:01Z")):
+            got = api.nfl_fantasy_projection_slate(None,None,"ppr",None)
+        self.assertEqual(["g1"], got["stale_games"])
+        self.assertEqual(["g2"], got["missing_games"])
+        self.assertTrue(got["players"][0]["stale"])
+
+    def test_opportunity_fantasy_filters_reject_unknown_values(self):
+        with self.assertRaises(HTTPException):
+            api.nfl_fantasy_projection_slate(6, 2026, 'superflex', None)
+        with self.assertRaises(HTTPException):
+            api.nfl_fantasy_projection_slate(6, 2026, 'ppr', 'K')
+
     def test_record_reports_counts_and_common_sample_errors(self):
         self.con.execute("UPDATE nfl_schedule SET home_score=20, away_score=17")
         self.con.execute("INSERT INTO player_game_logs VALUES ('nfl','g1',1,'{\"rec_yds\": 60}','nflverse_weekly')")

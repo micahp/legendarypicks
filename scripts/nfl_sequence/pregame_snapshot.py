@@ -10,11 +10,17 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from datetime import date, datetime, timezone
+import sys
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts import nfl_team_codes
 
 SCHEMA = 'lp-nfl-pregame-snapshot-1'
+# A team's newest depth chart must be captured no more than this long before the cutoff. nflverse publishes the depth
+# chart twice a day in season, so an older one means the builder read a stale copy (week 11 2026 used a 30-day-old one).
+MAX_DEPTH_CHART_AGE = timedelta(hours=24)
 # Reviewed builder versions of build_full_depth_roster_snapshot.py. The week-7 fixture pins the first; the second is the
 # same builder with --jersey-week (default 7). The running builder and the provenance must both be one of these.
 REVIEWED_FULL_BUILDER_SHA256 = {
@@ -23,10 +29,6 @@ REVIEWED_FULL_BUILDER_SHA256 = {
     # same builder, dropping depth players who are not on the jersey-week roster and promoting rostered backups
     '3e1721a644a987e0e9d75522b990a44bceecc7eb2416e7236dda8af30ad5eb97',
 }
-# The depth-chart and roster files use nflverse team codes; the schedule uses the database codes.
-NFLVERSE_TEAM = {'LAR': 'LA', 'WSH': 'WAS'}
-
-
 def parse_as_of(value: str) -> datetime:
     try:
         parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
@@ -76,6 +78,30 @@ def reseal(snapshot: dict) -> dict:
     return snapshot
 
 
+def replay_admission_errors(snapshot: dict) -> list:
+    """Why a post-kickoff finalized snapshot may not be used as a labeled replay input; empty means admissible.
+
+    A finalized snapshot is never a forecast (verified stays false). It may drive a replay only when nothing
+    in it is unverified: no unverified inputs, official current-roster evidence for both sides, and every
+    player identity accepted. Any other class, or any unverified input, is refused.
+    """
+    evaluation = snapshot.get('evaluation') or {}
+    errors = []
+    if evaluation.get('class') != 'post_kickoff_finalized':
+        errors.append('class is %r, not post_kickoff_finalized' % (evaluation.get('class'),))
+    if evaluation.get('verified') is not False:
+        errors.append('a finalized snapshot must carry verified=false')
+    if evaluation.get('unverified_inputs') != []:
+        errors.append('unverified_inputs is not an empty list')
+    evidence = evaluation.get('official_current_evidence') or {}
+    if evidence.get('unaccepted_identities') != 0:
+        errors.append('unaccepted_identities is not 0')
+    captures = evidence.get('captures') or {}
+    if not (captures.get('home') and captures.get('away')):
+        errors.append('official current-roster captures missing for a side')
+    return errors
+
+
 def load_frozen_snapshot(path: str) -> dict:
     """Load a hash-verified snapshot file or game payload containing one."""
     try:
@@ -105,8 +131,16 @@ def load_frozen_snapshot(path: str) -> dict:
             raise ValueError(f'frozen pregame snapshot has an invalid {side} roster')
     cutoff = parse_as_of(snapshot.get('as_of'))
     kickoff = schedule.get('scheduled_kickoff_utc')
-    if kickoff and cutoff >= parse_as_of(kickoff):
+    finalized = (snapshot.get('evaluation') or {}).get('class') == 'post_kickoff_finalized'
+    if kickoff and cutoff >= parse_as_of(kickoff) and not finalized:
         raise ValueError('frozen pregame snapshot cutoff is not before scheduled kickoff')
+    frozen = snapshot.get('roster_resolution')
+    if frozen is not None:
+        # the resolved roster must be the one these rosters and injury reports give today, or every model would not
+        # read the same playable roster
+        import roster_preflight
+        if roster_preflight.resolve(snapshot)['content_hash'] != frozen.get('content_hash'):
+            raise ValueError('frozen roster resolution does not match the snapshot rosters and injury reports')
     return snapshot
 
 
@@ -156,7 +190,7 @@ def apply_full_depth_roster_snapshot(snapshot: dict, roster_path: str, provenanc
     min_rows = {'away': 22, 'home': 21}
     frozen_rosters = {}
     for side, team in sides.items():
-        source = NFLVERSE_TEAM.get(team, team)
+        source = nfl_team_codes.to_nflverse(team)
         entry = full_depth.get('rosters', {}).get(side)
         if not entry or entry.get('team') != source:
             raise ValueError(f'{side} full depth roster team does not match the frozen schedule')
@@ -216,14 +250,101 @@ def apply_full_depth_roster_snapshot(snapshot: dict, roster_path: str, provenanc
     return reseal(snapshot)
 
 
+CAPTURED_SCHEDULE = 'captured_before_cutoff'
+# the raw file is hash-pinned, acquired before the cutoff, and its publisher time precedes our acquisition (pregame_capture)
+VERIFIED_CAPTURE_SOURCES = {'nflverse_depth_charts_capture': 'captured raw depth charts'}
+
+
+def input_provenance(game, rosters, cutoff=None):
+    """The pregame inputs with no verified availability time. A backtest needs none; an exploratory replay records them."""
+    import re
+    unverified = []
+    availability = game.get('availability_classification', 'versioned_as_of')
+    if availability == CAPTURED_SCHEDULE:
+        capture = game.get('capture_provenance') or {}
+        try:
+            captured_at = _utc(capture.get('captured_at_utc'), 'schedule capture time')
+            valid_capture = bool(re.fullmatch(r'[0-9a-f]{64}', str(capture.get('sha256', ''))))
+            valid_capture = valid_capture and (cutoff is None or captured_at <= cutoff)
+        except (TypeError, ValueError):
+            valid_capture = False
+        if not valid_capture:
+            unverified.append('schedule: captured source hash/time is missing, invalid, or after the cutoff')
+    elif availability != 'versioned_as_of':
+        unverified.append('schedule: no versioned row observed by the cutoff; the current row was used')
+    else:
+        unverified.append('schedule: observed_at is a loader import time, not a capture time')
+    for side, roster in rosters.items():
+        capture = roster.get('depth_chart_capture') or {}
+        try:
+            captured_at = _utc(capture.get('source_available_utc'), f'{side} depth capture time')
+            valid_capture = (roster.get('source') in VERIFIED_CAPTURE_SOURCES and
+                             bool(re.fullmatch(r'[0-9a-f]{64}', str(capture.get('sha256', '')))) and
+                             (cutoff is None or captured_at <= cutoff))
+        except (TypeError, ValueError):
+            valid_capture = False
+        if valid_capture:
+            continue
+        if roster.get('source') == 'nflverse_depth_charts':
+            unverified.append(f'{side} depth: snapshot_at is the nflverse artifact date, not a capture time')
+        else:
+            unverified.append(f"{side} depth: source {roster.get('source')!r} lacks a valid hash-pinned capture time")
+    return {'unverified': unverified}
+
+
+def schedule_from_archive(observations, cutoff):
+    """The schedule row from the newest dated archive observed on or before the cutoff, or None.
+
+    `observations` is a list of (observed_at UTC datetime, row dict) for one game, taken from the dated nflverse archives
+    (games.rds). The observed time is the archive's own run time, measured by the caller."""
+    seen = [(at, row) for at, row in observations if at <= cutoff]
+    if not seen:
+        return None
+    at, row = max(seen, key=lambda item: item[0])
+    out = dict(row)
+    out['ingested_at'] = at.strftime('%Y-%m-%d %H:%M:%S')
+    out['source'] = f"nflverse-archive-games:{at:%Y-%m-%d}"
+    out['availability_classification'] = 'dated_archive_snapshot'
+    return out
+
+
+def archive_depth_rows(con, archive_depth, team, cutoff):
+    """The newest archived depth chart for one team observed by the cutoff, in the shape the depth query returns.
+
+    `archive_depth` maps team to {observed UTC datetime: [row dict]}, built from the dated archives. Each row carries the
+    gsis_id, name, position and rank. The LP player id comes from the players table. A gsis_id that maps to more than
+    one player id is left out, not guessed, so it cannot join to the wrong player."""
+    seen = [at for at in archive_depth.get(team, {}) if at <= cutoff]
+    if not seen:
+        return []
+    at = max(seen)
+    ids, counts = {}, {}
+    for player_id, gsis in con.execute('SELECT id, nfl_gsis_id FROM players WHERE nfl_gsis_id IS NOT NULL'):
+        ids[gsis] = player_id
+        counts[gsis] = counts.get(gsis, 0) + 1
+    stamp = at.strftime('%Y-%m-%dT%H:%M:%SZ')
+    out = []
+    for row in archive_depth[team][at]:
+        gsis = row['gsis_id']
+        if row['pos_rank'] <= 0 or counts.get(gsis) != 1:
+            continue
+        out.append({'player_id': ids[gsis], 'gsis_id': gsis, 'player_name': row['player_name'], 'team': team,
+                    'pos_abb': row['pos_abb'], 'pos_rank': row['pos_rank'], 'snapshot_at': stamp,
+                    'source': f"nflverse-archive-depth:{at:%Y-%m-%d}", 'ingested_at': stamp})
+    return out
+
+
 def build(db: str, game_id: str, as_of: str, kickoff_utc: str | None = None,
           kickoff_source_url: str | None = None,
-          allow_unverified_current_schedule_exploratory: bool = False) -> dict:
+          allow_unverified_current_schedule_exploratory: bool = False, evaluation: str | None = None,
+          archive_schedule: dict | None = None, archive_depth: dict | None = None,
+          injury_report: dict | None = None) -> dict:
     cutoff = parse_as_of(as_of)
     scheduled_start = parse_as_of(kickoff_utc) if kickoff_utc else None
     if bool(scheduled_start) != bool(kickoff_source_url):
         raise ValueError('--kickoff-utc and --kickoff-source-url must be supplied together')
-    if scheduled_start and cutoff >= scheduled_start:
+    finalized = evaluation == 'post_kickoff_finalized'
+    if scheduled_start and cutoff >= scheduled_start and not finalized:
         raise ValueError('--as-of must precede the verified scheduled kickoff')
     con = sqlite3.connect(f'file:{db}?mode=ro', uri=True, timeout=10)
     con.row_factory = sqlite3.Row
@@ -233,9 +354,9 @@ def build(db: str, game_id: str, as_of: str, kickoff_utc: str | None = None,
         except sqlite3.OperationalError as exc:
             if 'nfl_schedule_versions' not in str(exc):
                 raise
-            if not allow_unverified_current_schedule_exploratory:
-                raise ValueError('historical schedule versions are unavailable; refusing to backdate the current row') from exc
             game = None
+        if game is None and archive_schedule and game_id in archive_schedule:
+            game = schedule_from_archive(archive_schedule[game_id], cutoff)
         if game is None and allow_unverified_current_schedule_exploratory:
             row = con.execute(
                 """SELECT game_id, season, game_type, week, gameday, gametime, away_team, home_team,
@@ -259,22 +380,28 @@ def build(db: str, game_id: str, as_of: str, kickoff_utc: str | None = None,
             raise ValueError(f'{game_id}: schedule must contain two distinct team abbreviations')
         rosters = {}
         for side, team in teams.items():
-            rows = con.execute(
-                """SELECT player_id, gsis_id, player_name, team, pos_abb, pos_rank,
-                          snapshot_at, source
-                     FROM nfl_depth_chart
-                    WHERE season=? AND team=? AND player_id IS NOT NULL
-                      AND gsis_id IS NOT NULL AND pos_rank > 0
-                      AND snapshot_at IS NOT NULL
-                    ORDER BY snapshot_at DESC, pos_abb, pos_rank, gsis_id""",
-                (game['season'], team),
-            ).fetchall()
+            if archive_depth is not None:
+                rows = archive_depth_rows(con, archive_depth, team, cutoff)
+            else:
+                rows = con.execute(
+                    """SELECT player_id, gsis_id, player_name, team, pos_abb, pos_rank,
+                              snapshot_at, source
+                         FROM nfl_depth_chart
+                        WHERE season=? AND team=? AND player_id IS NOT NULL
+                          AND gsis_id IS NOT NULL AND pos_rank > 0
+                          AND snapshot_at IS NOT NULL
+                        ORDER BY snapshot_at DESC, pos_abb, pos_rank, gsis_id""",
+                    (game['season'], team),
+                ).fetchall()
             eligible = [row for row in rows if _utc(row['snapshot_at'], f'{team} snapshot_at') <= cutoff]
             if not eligible:
                 raise ValueError(f'{game_id}: no pregame depth-chart rows for {team} by {cutoff.isoformat()}')
             latest_time = max(_utc(row['snapshot_at'], f'{team} snapshot_at') for row in eligible)
             latest = next(row['snapshot_at'] for row in eligible
                           if _utc(row['snapshot_at'], f'{team} snapshot_at') == latest_time)
+            if cutoff - latest_time > MAX_DEPTH_CHART_AGE:
+                raise ValueError(f'STALE_DEPTH_CHART {game_id}: {team} newest depth chart is {latest}, more than '
+                                 f'{MAX_DEPTH_CHART_AGE} before the cutoff {cutoff.isoformat()}; fetch the current one')
             selected = [dict(row) for row in eligible
                         if _utc(row['snapshot_at'], f'{team} snapshot_at') == latest_time]
             positions = {row['pos_abb'] for row in selected}
@@ -295,8 +422,17 @@ def build(db: str, game_id: str, as_of: str, kickoff_utc: str | None = None,
     finally:
         con.close()
 
+    if injury_report is not None:
+        for side in rosters:
+            rosters[side]['injury_report'] = injury_report
+
+    provenance = input_provenance(game, rosters, cutoff)
+    if evaluation == 'backtest' and provenance['unverified']:
+        raise ValueError(f"{game_id}: backtest refused; unverified pregame inputs: " + '; '.join(provenance['unverified']))
     snapshot = {
         'schema': SCHEMA,
+        'evaluation': {'class': evaluation, 'verified': not provenance['unverified'],
+                       'unverified_inputs': provenance['unverified']},
         'as_of': cutoff.isoformat().replace('+00:00', 'Z'),
         'roster_snapshot_id': f"nfl-depth-chart:{_canonical_hash(rosters)}",
         'schedule': {

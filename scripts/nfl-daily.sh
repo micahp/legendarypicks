@@ -49,6 +49,12 @@ for env_name in DEV PROD; do
   before=$STEP_FAILURES
   run_step 300 ingest_nfl_adp.py
   run_step 120 nfl_transactions_sync.py
+  # Team assignment. The transactions ticker was scheduled from the start but the
+  # roster sync never was, so players.team and roster_memberships kept the August
+  # preseason snapshot while nfl_transactions recorded every trade: Kirk Cousins
+  # read LV for 102 days after the Vikings acquired him. Cheap (one ESPN roster
+  # pull per team), so it rides the daily job ahead of the stats it feeds.
+  run_step 300 roster_sync.py nfl
   # This season's per-game box scores (2026-10-05: never scheduled, so player_game_logs had
   # no 2026 NFL row and no target share). nflverse rewrites the file weekly; the ingest
   # refetches after 6 h. Season = Sep-Feb; nothing to load Mar-Aug.
@@ -56,18 +62,24 @@ for env_name in DEV PROD; do
   if [ "$month" -le 2 ]; then season=$(( year - 1 )); else season=$year; fi
   if [ "$month" -ge 9 ] || [ "$month" -le 2 ]; then
     run_step 300 ingest_nfl_weekly_stats.py --year "$season" --all-positions
+    # Season totals for the leaderboard. Never scheduled before 2026-12-23, so it served 2025.
+    run_step 300 ingest_nfl_season_stats.py --year "$season" --apply
     # Per-game shares (player_game_shares). DEV only: the PROD write needs its own authorization.
     if [ "$env_name" = DEV ]; then
       run_step 300 build_player_game_shares.py --season "$season"
     fi
     # Each player's share of his team's targets, air yards, carries, TDs (player_team_shares).
     run_step 120 build_player_shares.py --league nfl --season "$season"
-    # Play-by-play, DEV only: the v2 EPA lock refuses a week whose earlier games have no plays
-    # (nfl_lock.assert_inputs_complete, pbp=True), and nothing else ingested it. The ingest replaces every
-    # stored row of the season it is given, so it only ever gets the current season, never a past one.
-    # nflverse publishes a game's plays overnight, so Monday night's game lands in the Tuesday run.
-    if [ "$env_name" = DEV ]; then
-      run_step 900 ingest_nfl_pbp_logs.py --year "$season"
+    # Play-by-play, DEV and PROD: the v2 EPA lock refuses a week whose earlier games have no plays
+    # (nfl_lock.assert_inputs_complete, pbp=True), and nothing else ingests it. The load updates the current
+    # season in place and fails if the file lost a stored game. nflverse publishes a game's plays overnight,
+    # so Monday night's game lands in the Tuesday run, with Wednesday and Thursday as retries before the next lock.
+    # --check-finished fails the step if a finished game still has no plays after 30 hours. It gets its own alert
+    # line: the unit's alert names no step, and another failing step would hide this one.
+    pbp_before=$STEP_FAILURES
+    run_step 900 ingest_nfl_pbp_logs.py --year "$season" --check-finished
+    if [ "$STEP_FAILURES" -gt "$pbp_before" ]; then
+      logger -p daemon.alert -t legendarypicks-alert "$env_name NFL play-by-play load failed; v2 locks stop without it; see $LOG"
     fi
   fi
   log "--- $env_name: $(( STEP_FAILURES - before )) step(s) failed"

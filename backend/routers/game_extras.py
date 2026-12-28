@@ -42,6 +42,12 @@ def game_props(league: str, game_id: str):
                JOIN players pl ON pl.id = p.player_id
                LEFT JOIN prop_results r ON r.prop_id = p.id
                WHERE g.espn_event_id = ? AND TRIM(COALESCE(pl.name, '')) <> ''
+                 -- A line last seen after the start was either posted in-game or had its
+                 -- pregame sighting overwritten by a rescrape; neither is the line the
+                 -- game was played against, and MAX(captured_at) would pick it first.
+                 AND (COALESCE(g.start_time, '') = ''
+                      OR substr(replace(p.captured_at, ' ', 'T'), 1, 19)
+                         <= substr(g.start_time, 1, 19))
                GROUP BY pl.id, p.market, p.side
                ORDER BY pl.name""",
             (str(game_id),)).fetchall()
@@ -104,8 +110,27 @@ def game_story(league: str, game_id: str, refresh: bool = Query(False)):
     other leagues and postgame recaps use the existing cached story path. Generation
     logic lives in _core.generate_game_story so the
     pregenerate_game_stories job can warm the cache when a game is first discovered,
-    instead of paying the latency on the first user view."""
-    return generate_game_story(league, game_id, refresh)
+    instead of paying the latency on the first user view.
+
+    Once a preview gives way to a recap, `pregame` carries the preview exactly as it was
+    published before kickoff, so a claim someone shared can still be checked."""
+    out = generate_game_story(league, game_id, refresh)
+    if isinstance(out, dict) and out.get("phase") != "preview":
+        from core_stories import pregame_story
+        pre = pregame_story(league, game_id)
+        if pre and pre.get("story") != out.get("story"):
+            out["pregame"] = pre
+    return out
+
+
+@router.get("/api/game/{league}/{game_id}/lead")
+def game_story_lead(league: str, game_id: str):
+    """The pregame story lead: a specific headline, one featured prop with its contrasting
+    windows, provider and capture time, the stakes, and links. Read-only over our own rows
+    (story_lead.py). Frozen at kickoff, so a shared link reopens the evidence that was sent."""
+    import story_lead
+    with closing(_db()) as con:
+        return story_lead.get_lead(con, league, game_id)
 
 
 @router.get("/api/game/{league}/{game_id}/edge")

@@ -43,7 +43,7 @@ export interface GameDetail {
   season_slug?: string | null
 }
 
-export type Tab = 'boxscore' | 'playbyplay' | 'props' | 'info' | 'booth'
+export type Tab = 'boxscore' | 'playbyplay' | 'props' | 'info' | 'booth' | 'highlights'
 
 // ── New per-tab API response types ──
 
@@ -70,6 +70,7 @@ export interface SoccerBoxScoreData {
 
 // PlayByPlay: US team sports
 export interface PbPPlay {
+  playId?: string
   clock: string
   text: string
   scoreAway: number

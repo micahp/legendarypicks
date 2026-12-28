@@ -174,6 +174,14 @@ def test_locked_pool_returns_unavailable_without_fetching_salary_rows():
     assert calls == [pool.SLATES]
 
 
+def test_publisher_empty_slate_list_is_a_valid_no_pool_response():
+    get_json = mock.Mock(return_value={"slates": [], "events": []})
+    result = pool.build_current_pool(now=NOW, get_json=get_json)
+    assert result["slate"] is None
+    assert result["reason"] == "no_unlocked_classic_pool"
+    get_json.assert_called_once_with(pool.SLATES)
+
+
 def test_a_stored_pool_inside_four_hours_is_served_without_calling_the_publisher():
     fresh = dict(STORED, stored_captured_at=_ago(hours=3))
     calls = []

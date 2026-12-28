@@ -1,5 +1,5 @@
 """routers/props.py — props endpoints. Handlers only; shared code lives in _core."""
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from typing import Optional
 from _core import *
@@ -177,6 +177,20 @@ def _nba_duplicate_slate_counts(con, game_ids):
         by_market[row["market"]] = by_market.get(row["market"], 0) + 1
     return prop_count, by_market
 
+def _prop_fixture_ids(con, game_id):
+    """Use the same duplicate-NBA fixture identity as the game slate."""
+    selected = con.execute(
+        "SELECT league,date,home,away FROM prop_games WHERE id=?", (game_id,)
+    ).fetchone()
+    if selected and str(selected["league"]).lower() == "nba":
+        return [row["id"] for row in con.execute(
+            "SELECT id FROM prop_games WHERE LOWER(league)='nba' AND date=? "
+            "AND LOWER(TRIM(home))=LOWER(TRIM(?)) AND LOWER(TRIM(away))=LOWER(TRIM(?))",
+            (selected["date"], selected["home"], selected["away"]),
+        ).fetchall()]
+    return [game_id]
+
+
 @router.get("/api/props")
 def list_props(player: Optional[str] = Query(None),
                market: Optional[str] = Query(None),
@@ -184,10 +198,11 @@ def list_props(player: Optional[str] = Query(None),
                leagues: Optional[str] = Query(None),
                date: Optional[str] = Query(None),
                limit: int = Query(50, ge=1, le=500),
-               offset: int = Query(0, ge=0)):
+               offset: int = Query(0, ge=0),
+               game_id: Optional[int] = None):
     sql = """SELECT p.id, p.market, p.line, p.side, p.source, p.captured_at,
                     p.odds,
-                    p.player_id,
+                    p.player_id, p.game_id,
                     pl.name AS player_name, pl.team AS player_team, pl.league,
                     pg.home AS game_home, pg.away AS game_away, pg.date AS game_date,
                     r.actual_value, r.hit, r.settled_at
@@ -218,13 +233,17 @@ def list_props(player: Optional[str] = Query(None),
     # `captured_at` is shared by every row in one ingest. The id tie-breaker is
     # required for deterministic offset pagination; without it, offers can move
     # between pages and an alternate line can be omitted or duplicated.
-    sql += " ORDER BY p.captured_at DESC, p.id DESC LIMIT ? OFFSET ?"
-    params.extend((limit, offset))
     with closing(_db()) as con:
+        if game_id is not None:
+            fixture_ids = _prop_fixture_ids(con, game_id)
+            sql += " AND pg.id IN ({})".format(",".join("?" for _ in fixture_ids))
+            params.extend(fixture_ids)
+        sql += " ORDER BY p.captured_at DESC, p.id DESC LIMIT ? OFFSET ?"
+        params.extend((limit, offset))
         rows = con.execute(sql, params).fetchall()
     return [{"id": r["id"], "market": r["market"], "line": r["line"], "side": r["side"],
              "source": r["source"], "captured_at": r["captured_at"], "odds": r["odds"],
-             "player_id": r["player_id"],
+             "player_id": r["player_id"], "game_id": r["game_id"],
              "player_name": r["player_name"], "player_team": r["player_team"],
              "league": r["league"], "game_home": r["game_home"],
              "game_away": r["game_away"], "game_date": r["game_date"],
@@ -306,43 +325,52 @@ def player_teammates_out(player_id: int, season: Optional[int] = Query(None)):
 @router.get("/api/props/player/{player_id}/history")
 def player_prop_history(player_id: int, market: Optional[str] = Query(None),
                         without: Optional[str] = Query(None),
-                        with_: Optional[str] = Query(None, alias="with")):
-    sql = """SELECT p.id, p.game_id, p.market, p.line, p.side, p.captured_at,
-                    r.actual_value, r.hit, r.settled_at
-             FROM props p
-             LEFT JOIN prop_results r ON r.prop_id = p.id
-             WHERE p.player_id = ?"""
-    params = [player_id]
-    if market:
-        sql += " AND p.market = ?"
-        params.append(market)
+                        with_: Optional[str] = Query(None, alias="with"),
+                        authorization: Optional[str] = Header(default=None)):
+    """One row per game and market: the pregame main line and how the player did.
+
+    Rows come from `prop_quotes.player_quotes` (fixed provider order, last capture before
+    the start, two-sided line closest to even). `hit` is whether the player went OVER
+    that line; a push carries hit None. Until 2026-12-26 this returned every stored row
+    (each book, each alternate rung, in-game lines) and its hit rate counted rows.
+    """
+    import prop_quotes
     without_ids = _parse_teammate_ids(without, "without")
     with_ids = _parse_teammate_ids(with_, "with")
     filtering = bool(without_ids or with_ids)
-    # The 200-row cap applies to the filtered set, so a filter never shrinks the window it is asked about.
-    sql += " ORDER BY p.captured_at DESC" + ("" if filtering else " LIMIT 200")
     with closing(_db()) as con:
-        rows = con.execute(sql, params).fetchall()
+        quotes = prop_quotes.player_quotes(con, player_id, market)
         if filtering:
             import player_splits
             status = player_splits.game_status(con, player_id, without_ids, with_ids)
-            nfl_ids = player_splits.prop_game_nfl_ids(con, {r["game_id"] for r in rows})
+            nfl_ids = player_splits.prop_game_nfl_ids(con, {q["game_id"] for q in quotes})
             def state_of(pg):
                 nfl = nfl_ids.get(pg)
                 return "unknown" if nfl is None else status.get(nfl)
-            states = {pg: state_of(pg) for pg in {r["game_id"] for r in rows}}
-            rows = [r for r in rows if states[r["game_id"]] == "matched"][:200]
+            states = {pg: state_of(pg) for pg in {q["game_id"] for q in quotes}}
+            quotes = [q for q in quotes if states[q["game_id"]] == "matched"]
             kept_games = {pg for pg, st in states.items() if st == "matched"}
             excluded_unknown = sum(1 for st in states.values() if st == "unknown")
             excluded_not_teammate = sum(1 for st in states.values() if st == "not_teammate")
-    history = [{"id": r["id"], "market": r["market"], "line": r["line"], "side": r["side"],
-                "captured_at": r["captured_at"], "actual_value": r["actual_value"],
-                "hit": bool(r["hit"]) if r["hit"] is not None else None,
-                "settled_at": r["settled_at"]} for r in rows]
-    # rolling hit rate (newest 20 settled; history is newest first)
+    quotes = quotes[:200]
+    history = [{"id": q["prop_ids"][0], "game_id": q["game_id"], "market": q["market"],
+                "line": q["line"], "side": "over", "provider": q["provider"],
+                "captured_at": q["last_seen"], "game_date": q["game_date"],
+                "actual_value": q["actual_value"],
+                "hit": None if q["outcome"] == "push" else q["outcome"] == "over",
+                "settled_at": None} for q in quotes]
     settled = [h for h in history if h["hit"] is not None]
-    hit_rate = round(sum(1 for h in settled[:20] if h["hit"]) / max(len(settled[:20]), 1), 3) if settled else None
-    out = {"player_id": player_id, "history": history, "hit_rate": hit_rate, "total_settled": len(settled)}
+    hit_rate = (round(sum(1 for h in settled[:20] if h["hit"]) / len(settled[:20]), 3)
+                if settled else None)
+    out = {"player_id": player_id, "history": history, "hit_rate": hit_rate,
+           "total_settled": len(settled), "counts": "games"}
+    import entitlements
+    with closing(_db()) as gate_con:
+        allowed = entitlements.may_read_history(gate_con, authorization, player_id, market or "") if market \
+            else (not entitlements.gate_on() or entitlements.account_is_pro(authorization))
+    if not allowed:
+        return {"player_id": player_id, "locked": True, "reason": "pro", "history": [], "hit_rate": None,
+                "total_settled": len(settled), "counts": "games"}
     if filtering:
         rates, rates_n = _hit_windows([h["hit"] for h in settled])
         out.update(_filter_fields(True, without_ids, with_ids, len(kept_games),
@@ -407,7 +435,7 @@ def _nhl_summary_history(con, player, market):
         boxscore = payload.get("boxscore") or {}
         value = _find_player_stat(
             boxscore, player["name"], player["team"] or "",
-            category, stat_key, espn_id=espn_id,
+            category, stat_key, espn_id=espn_id, league="nhl",
         )
         if value is None:
             continue
@@ -470,7 +498,6 @@ def _history_value(raw, league, market):
         return None
 
 
-@router.get("/api/props/history")
 def prop_history(player_id: int = Query(...),
                  market: str = Query(...),
                  line: float = Query(...),
@@ -827,6 +854,47 @@ def prop_history(player_id: int = Query(...),
     }
 
 
+def locked_history(full: dict) -> dict:
+    """What a guest gets for a line that is not one of today's free cards while the Pro gate is
+    on: who and what the research covers, how many games and how recent, and no game values or
+    hit rates. `locked` is distinct from `error`, so a page can tell a subscription restriction
+    apart from missing coverage (docs/STRATEGY-monetization.md)."""
+    games = [g for g in (full.get("games") or []) if g.get("value") is not None]
+    dates = sorted(str(g.get("date"))[:10] for g in games if g.get("date"))
+    keep = ("player_id", "player", "team", "league", "market", "line", "side", "season")
+    return {**{k: full[k] for k in keep if k in full},
+            "locked": True, "reason": "pro",
+            "games_available": len(games),
+            "first_game": dates[0] if dates else None,
+            "latest_game": dates[-1] if dates else None,
+            "projection": None,
+            "hit_rate": {"l5": None, "l10": None, "l20": None, "season": None},
+            "games": []}
+
+
+@router.get("/api/props/history")
+def prop_history_route(player_id: int = Query(...),
+                       market: str = Query(...),
+                       line: float = Query(...),
+                       side: str = Query("over"),
+                       league: str = Query(...),
+                       season: Optional[int] = None,
+                       without: Optional[str] = Query(None),
+                       with_: Optional[str] = Query(None, alias="with"),
+                       authorization: Optional[str] = Header(default=None)):
+    """The prop chart's history over HTTP. Internal callers (story leads, the homepage, the
+    coverage audit) call prop_history() directly and are never gated; this route checks
+    entitlements.may_read_history first (Pro accounts, today's free cards, or the gate off)."""
+    import entitlements
+    full = prop_history(player_id=player_id, market=market, line=line, side=side, league=league,
+                        season=season, without=without, with_=with_)
+    if full.get("error"):
+        return full
+    with closing(_db()) as con:
+        allowed = entitlements.may_read_history(con, authorization, player_id, market, league)
+    return full if allowed else locked_history(full)
+
+
 @router.get("/api/props/stats")
 def prop_stats(market: Optional[str] = Query(None),
                league: Optional[str] = Query(None),
@@ -959,6 +1027,7 @@ def props_slate(league: Optional[str] = Query(None),
                 display = ncaaf_display.get(display_row["game_id"], {})
                 result.append({
                     "game_id": display_row["game_id"],
+                    "game_ids": game_ids,
                     "home": display.get("home", display_row["home"]),
                     "away": display.get("away", display_row["away"]),
                     "home_rank": display.get("home_rank"),
@@ -987,31 +1056,15 @@ def props_slate(league: Optional[str] = Query(None),
     league_sql, league_params = _league_sql("pg.league", league, leagues)
     sql += league_sql
     params.extend(league_params)
-    nba_game_ids = None
     if game_id is not None:
         with closing(_db()) as con:
-            selected = con.execute(
-                "SELECT league,date,home,away FROM prop_games WHERE id=?", (game_id,)
-            ).fetchone()
-            if selected and str(selected["league"]).lower() == "nba":
-                nba_game_ids = [row["id"] for row in con.execute(
-                    "SELECT id FROM prop_games WHERE LOWER(league)='nba' AND date=? "
-                    "AND LOWER(home)=LOWER(?) AND LOWER(away)=LOWER(?)",
-                    (selected["date"], selected["home"], selected["away"]),
-                ).fetchall()]
-        if nba_game_ids:
-            sql += " AND pg.id IN ({})".format(",".join("?" for _ in nba_game_ids))
-            params.extend(nba_game_ids)
-        else:
-            sql += " AND pg.id = ?"
-            params.append(game_id)
-    elif date:
+            fixture_ids = _prop_fixture_ids(con, game_id)
+        sql += " AND pg.id IN ({})".format(",".join("?" for _ in fixture_ids))
+        params.extend(fixture_ids)
+    if date:
         sql += " AND pg.date = ?"
         params.append(date)
-    else:
-        # No specific date → the UPCOMING slate: today forward only. This both drops stale past games
-        # (e.g. months-old MLB that never pruned) and lets the client show the whole slate grouped by
-        # date, Bovada-style. The exact-date path stays for deep links / the date navigator.
+    elif game_id is None:
         sql += " AND " + _UPCOMING
     sql += " ORDER BY " + _KICKOFF + ", pg.home, pg.away, pl.name, p.market, p.side"
     with closing(_db()) as con:
@@ -1052,7 +1105,7 @@ def props_slate(league: Optional[str] = Query(None),
         elif (str(r["game_league"]).lower() == "nba"
               and _canonical_nba_game_id(game_rows[identity]) == r["game_id"]):
             games[gkey]["game_id"] = r["game_id"]
-        pkey = r["player_name"]
+        pkey = r["player_id"]
         if pkey not in games[gkey]["players"]:
             games[gkey]["players"][pkey] = {
                 "id": r["player_id"],
@@ -1098,29 +1151,41 @@ def props_slate(league: Optional[str] = Query(None),
 
 
 @router.get("/api/props/player/{player_id}/performance")
-def player_performance(player_id: int, market: Optional[str] = Query(None)):
-    """EMA-weighted hit rates for a player, grouped by market+side.
+def player_performance(player_id: int, market: Optional[str] = Query(None),
+                       authorization: Optional[str] = Header(default=None)):
+    """Hit rates for a player per market and side, counted in GAMES.
+
+    L5 / L10 / L20 are the last 5, 10 and 20 games. Each game counts once, against the
+    one pregame main line `prop_quotes` picks for it: a fixed provider order, that
+    provider's last capture before the start, the two-sided line closest to even odds.
+    A push counts for neither side. A game with no usable pregame line is left out.
+
+    Until 2026-12-26 this counted ROWS: the newest 200 settled rows, every book, every
+    alternate-ladder rung and every line Bovada posted after tip, both sides. One game
+    produced 27 "settled" points rows for Jayson Tatum, so his L5, L10 and Season all
+    described a single night (points over 0%, while he cleared DraftKings' pregame line
+    in 4 of his last 5 games). The query had not changed since 2026-06-15; what changed
+    was the data under it: one source per RotoWire book from 2026-08-19, Bovada's
+    alternate groups from 2026-09-05, and in-game Bovada lines from about 2026-09-11.
 
     Weights: last 5 games = 0.5, next 5 = 0.25, next 10 = 0.15, rest = 0.1.
     """
-    sql = """SELECT p.market, p.side, p.line, r.actual_value, r.hit, r.settled_at
-             FROM props p
-             JOIN prop_results r ON r.prop_id = p.id
-             WHERE p.player_id = ? AND r.hit IS NOT NULL"""
-    params = [player_id]
-    if market:
-        sql += " AND p.market = ?"
-        params.append(market)
-    sql += " ORDER BY r.settled_at DESC LIMIT 200"
+    import prop_quotes
     with closing(_db()) as con:
-        rows = con.execute(sql, params).fetchall()
+        quotes = prop_quotes.player_quotes(con, player_id, market)
 
-    # Group by market+side, compute EMA buckets
+    # Newest game first, one entry per game and side. `line` and `actual` come from the
+    # same quote, so the two sides of a game can never disagree about the number.
     from collections import defaultdict
     groups = defaultdict(list)
-    for r in rows:
-        key = f"{r['market']}|{r['side']}"
-        groups[key].append({"hit": r["hit"], "actual": r["actual_value"], "line": r["line"]})
+    providers = defaultdict(set)
+    for q in quotes:
+        if q["outcome"] == "push":
+            continue
+        for side in ("over", "under"):
+            groups[f"{q['market']}|{side}"].append(
+                {"hit": q["outcome"] == side, "actual": q["actual_value"], "line": q["line"]})
+            providers[f"{q['market']}|{side}"].add(q["provider"])
 
     result = []
     for key, entries in groups.items():
@@ -1172,10 +1237,22 @@ def player_performance(player_id: int, market: Optional[str] = Query(None)):
             "hit_rate_season": season,
             "hit_rate_weighted": weighted,
             "trend": trend,
+            "games": total,
+            "providers": sorted(providers[key]),
         })
 
     result.sort(key=lambda x: x["total_settled"], reverse=True)
-    return {"player_id": player_id, "performance": result}
+    import entitlements
+    if entitlements.gate_on() and not entitlements.account_is_pro(authorization):
+        # Hit rates are historical prop performance: Pro, except today's free cards. The market
+        # and how many settled props stand behind it stay visible.
+        with closing(_db()) as gate_con:
+            for r in result:
+                if not entitlements.is_free(gate_con, player_id, r["market"]):
+                    r.update({"locked": True, "hit_rate_l5": None, "hit_rate_l10": None,
+                              "hit_rate_l20": None, "hit_rate_season": None,
+                              "hit_rate_weighted": None, "trend": None})
+    return {"player_id": player_id, "performance": result, "counts": "games"}
 
 
 def _link_or_fold(con, game_id, league, espn_id):
@@ -1276,10 +1353,39 @@ def _try_link_prop_game(con, row, league, date, game_id):
     return _link_or_fold(con, game_id, league, espn_id), "linked"
 
 
+def _game_has_started(start_time, now: dt.datetime) -> bool:
+    """True when `start_time` (ISO, UTC) is at or before `now`. Unknown is not started."""
+    if not start_time:
+        return False
+    try:
+        start = dt.datetime.fromisoformat(str(start_time).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=dt.timezone.utc)
+    return start <= now
+
+
+def _refused_started(batch, game_id=None, link="not_attempted"):
+    return {"status": "refused_started", "game_id": game_id, "ingested": 0,
+            "refreshed": 0, "unresolved": 0, "refused_started": len(batch.props),
+            "link": link}
+
+
 @router.post("/api/props/ingest")
 def ingest_props(batch: PropIngest):
-    """Ingest a batch of props for one game. Creates player/game rows as needed."""
-    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    """Ingest a batch of props for one game. Creates player/game rows as needed.
+
+    A game that has already started is refused whole. Its lines are not pregame lines,
+    and refreshing a stored row would move its `captured_at` past tip, which erases the
+    evidence that it was offered before the game (docs/evaluation/prop-history-audit).
+    The provider's own start time decides first; the stored one decides when the batch
+    carries none. Nothing already stored is touched.
+    """
+    now_dt = dt.datetime.now(dt.timezone.utc)
+    now = now_dt.isoformat()
+    if _game_has_started(batch.start_time, now_dt):
+        return _refused_started(batch)
     # Say the zero: every response reports the crosswalk outcome, so "we did not need to
     # link" is distinguishable from "the link failed" by the caller, not just in a log.
     link_outcome = "already_linked"
@@ -1454,6 +1560,14 @@ def ingest_props(batch: PropIngest):
                 if not game_row["espn_event_id"] and not batch.espn_event_id:
                     game_id, link_outcome = _try_link_prop_game(
                         con, game_row, batch.league, batch.date, game_id)
+        # Only when the batch carries no start of its own. Some stored starts are
+        # date-only placeholders (UFC cards and tennis days at 00:00Z), and checking
+        # them regardless would refuse a fight's pregame props all through fight day.
+        stored_start = None if batch.start_time else con.execute(
+            "SELECT start_time FROM prop_games WHERE id=?", (game_id,)).fetchone()
+        if stored_start and _game_has_started(stored_start["start_time"], now_dt):
+            con.commit()
+            return _refused_started(batch, game_id, link_outcome)
         ingested = 0
         refreshed = 0
         unresolved = 0

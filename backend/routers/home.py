@@ -44,8 +44,8 @@ import sqlite3
 from contextlib import closing
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Header, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
 
 from _core import _db
 import check_nfl_schedule_scores as cs
@@ -395,3 +395,73 @@ def home_featured():
             _cache["payload"] = featured_payload(con, fp=fp)
         _cache["at"] = time.monotonic()
     return JSONResponse(_cache["payload"], headers={"X-LP-Data-Source": "db"})
+
+
+# ── the homepage edition: pregame stories and prop research (home_edition.py) ─────────────
+
+EDITION_CACHE_SECONDS = 60
+_edition_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
+
+
+def _edition(con) -> Dict[str, Any]:
+    import time
+    import home_edition
+    if _edition_cache["payload"] is None or time.monotonic() - _edition_cache["at"] > EDITION_CACHE_SECONDS:
+        _edition_cache["payload"] = home_edition.build(con)
+        _edition_cache["at"] = time.monotonic()
+    return _edition_cache["payload"]
+
+
+@router.get("/api/home/edition")
+def home_edition_payload():
+    with closing(_db()) as con:
+        con.row_factory = sqlite3.Row
+        payload = _edition(con)
+    return JSONResponse(payload, headers={"X-LP-Data-Source": "db"})
+
+
+@router.get("/api/editorial/{name}")
+def editorial_file(name: str):
+    """A published library image (editorial_images.py). Served by the backend from the writable
+    media folder, so an image the pipeline publishes shows without rebuilding the frontend.
+    Names are content-hashed, so they never change and can be cached for a year."""
+    import editorial_images
+    if not editorial_images.safe_file(name):
+        raise HTTPException(status_code=404, detail="Not found")
+    path = editorial_images.MEDIA / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    media = "image/png" if name.endswith(".png") else "image/webp" if name.endswith(".webp") else "image/jpeg"
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@router.get("/api/home/research")
+def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 25,
+                  authorization: Optional[str] = Header(default=None)):
+    """Search today's board. A Legendary Pro account (entitlements.account_is_pro) gets every
+    row's windows; everyone else gets them on the free cards only."""
+    import entitlements
+    import home_edition
+    pro = entitlements.account_is_pro(authorization)
+    limit = max(1, min(int(limit), 50))
+    offset = max(0, int(offset))
+    with closing(_db()) as con:
+        con.row_factory = sqlite3.Row
+        return home_edition.research(con, q=q[:80], league=league[:10], offset=offset, limit=limit,
+                                     edition=_edition(con), pro=pro)
+
+
+@router.post("/api/home/research-open")
+def home_research_open(body: Dict[str, Any]):
+    """Count one opened research chart (the Trending research section reads these)."""
+    import home_edition
+    try:
+        player_id = int(body.get("player_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="player_id must be a number")
+    with closing(_db()) as con:
+        ok = home_edition.record_open(con, str(body.get("league") or ""), player_id,
+                                      str(body.get("market") or ""), dt.datetime.now(dt.timezone.utc))
+    if not ok:
+        raise HTTPException(status_code=400, detail="not a prop key")
+    return {"ok": True}

@@ -131,3 +131,22 @@ def schedule_event_starts(league, start_date, end_date, limit=1000):
         if event.get("date")
     }
     return sorted(starts)
+
+
+def football_summary_plays(summary):
+    """ESPN football summaries carry plays nested under completed/current drives."""
+    if summary.get("plays"):
+        return summary["plays"]
+    drives = summary.get("drives") or {}
+    ordered = (drives.get("previous") or []) + ([drives["current"]] if drives.get("current") else [])
+    seen = set()
+    plays = []
+    for drive in ordered:
+        for play in drive.get("plays") or []:
+            play_id = play.get("id")
+            if play_id is not None:
+                if play_id in seen:
+                    continue
+                seen.add(play_id)
+            plays.append(play)
+    return plays

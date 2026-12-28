@@ -1,0 +1,20 @@
+[Unit]
+Description=Build NFL snapshots for scheduled kickoff slots, 104 minutes before kickoff
+
+[Timer]
+# Central time. Review flex games and postseason slots when kickoffs change.
+OnCalendar=Sun *-*-* 06:46:00 America/Chicago
+OnCalendar=Sun *-*-* 10:16:00 America/Chicago
+OnCalendar=Sun *-*-* 13:21:00 America/Chicago
+OnCalendar=Sun *-*-* 13:41:00 America/Chicago
+OnCalendar=Sat *-*-* 14:16:00 America/Chicago
+OnCalendar=Sat,Sun *-*-* 17:36:00 America/Chicago
+OnCalendar=Mon,Thu,Fri *-*-* 17:31:00 America/Chicago
+OnCalendar=2026-12-25 10:16:00 America/Chicago
+OnCalendar=2026-12-25 13:46:00 America/Chicago
+AccuracySec=1s
+Persistent=false
+Unit=legendarypicks-nfl-pregame-snapshots.service
+
+[Install]
+WantedBy=timers.target

@@ -28,7 +28,7 @@ export interface GamePropsData {
  * downloading all of it twice to render three leader cards on top. `docs/DEV-STANDARDS.md`:
  * a surface must not download more than it renders.
  */
-export function useGameProps(league?: string, gameId?: string): GamePropsData {
+export function useGameProps(league?: string, gameId?: string, final = false): GamePropsData {
   const [players, setPlayers] = useState<GamePropPlayer[]>([])
   const [leaders, setLeaders] = useState<Leader[]>([])
   const [settledLines, setSettledLines] = useState(0)
@@ -65,7 +65,7 @@ export function useGameProps(league?: string, gameId?: string): GamePropsData {
       .finally(() => { if (alive) setLoading(false) })
 
     return () => { alive = false }
-  }, [league, gameId])
+  }, [league, gameId, final])
 
   return { players, leaders, settledLines, edgeLabel, loading }
 }

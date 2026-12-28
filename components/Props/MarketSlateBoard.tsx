@@ -1,13 +1,17 @@
+import TeamLogo from '../TeamLogo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FightForm from './FightForm'
 import MatchForm from './MatchForm'
 import PropChart, { nbaSeasonEndYear, PropHistory } from './PropChart'
+import LockedResearch from './LockedResearch'
+import { authFetch } from '../../lib/session'
 import HorizontalScrollRail from '../HorizontalScrollRail'
 import { uniqueLineOptions } from './lineOptions'
 import { isPickem } from './odds'
 
 interface BoardProp {
   id: number
+  game_id?: number
   market: string
   line: number
   side: string
@@ -54,6 +58,8 @@ function historyKey(row: ActiveBoardRow): string {
 interface HistoryState {
   loading: boolean
   data: PropHistory | null
+  // The Pro gate held this line back: what research exists, shown as a locked preview.
+  locked?: PropHistory | null
 }
 
 interface MarketOption {
@@ -151,7 +157,11 @@ function groupProps(props: BoardProp[]): BoardRow[] {
         key,
         playerId: prop.player_id,
         player: prop.player_name,
-        team: prop.player_team || '',
+        // UFC has no team. The promotion is the organization, and the opponent is a
+        // property of a fight, so the stored value is never shown for a fighter.
+        // UFC has no team. The promotion is the organization, and the opponent is a
+        // property of a fight, so the stored value is never shown for a fighter.
+        team: prop.league === 'ufc' ? '' : prop.player_team || '',
         league: prop.league,
         market,
         home,
@@ -346,11 +356,14 @@ function EmptyBoard({ filterLabel, onViewAll }: {
   )
 }
 
-export default function MarketSlateBoard({ league, date, filterLabel, onViewAll }: {
+export default function MarketSlateBoard({ league, date, filterLabel, onViewAll, gameId, allowedGameIds, summaryGames }: {
   league: string
   date: string
   filterLabel?: string
   onViewAll?: () => void
+  gameId?: number
+  allowedGameIds?: number[]
+  summaryGames?: SlateMarketSummary[]
 }) {
   const [props, setProps] = useState<BoardProp[]>([])
   const [marketOptions, setMarketOptions] = useState<MarketOption[]>([])
@@ -364,6 +377,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
   // A partial board is a fact the reader must see, not a silent shortfall.
   const [truncated, setTruncated] = useState(false)
   const [rowLimit, setRowLimit] = useState(ROW_WINDOW)
+  const loadMoreRef = useRef<HTMLDivElement>(null)
   const [historyByRow, setHistoryByRow] = useState<Record<string, HistoryState>>({})
   const [selectedLineByRow, setSelectedLineByRow] = useState<Record<string, string>>({})
   const historyRequest = useRef(0)
@@ -403,9 +417,12 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
     setSelectedLineByRow({})
 
     const loadMarketSummary = async () => {
-      const response = await fetch(`/api/props/slate?${summaryParams}`, { signal: controller.signal })
-      if (!response.ok) throw new Error(`Market summary request failed (${response.status})`)
-      const games = await response.json()
+      const games = summaryGames ?? await (async () => {
+        const response = await fetch(`/api/props/slate?${summaryParams}`, { signal: controller.signal })
+        if (!response.ok) throw new Error(`Market summary request failed (${response.status})`)
+        return response.json()
+      })()
+      if (controller.signal.aborted) return
       if (!Array.isArray(games)) throw new Error('Market summary response was not a list')
 
       // New summaries carry counts only; one selected market is fetched below.
@@ -427,8 +444,11 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
 
       const fallbackParams = new URLSearchParams({ date })
       if (league !== 'All') fallbackParams.set(league.includes(',') ? 'leagues' : 'league', league)
+      if (gameId !== undefined) fallbackParams.set('game_id', String(gameId))
       const fallback = await fetchAllProps(fallbackParams, controller.signal)
+      if (controller.signal.aborted) return
       const fallbackProps = fallback.rows
+      if (gameId !== undefined && fallbackProps.some(prop => !allowedGameIds?.includes(prop.game_id ?? -1))) throw new Error('Unexpected game in prop response')
       setTruncated(fallback.truncated)
       const counts = new Map<string, number>()
       for (const row of groupProps(fallbackProps)) {
@@ -449,7 +469,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
     })
 
     return () => controller.abort()
-  }, [date, league])
+  }, [date, league, gameId, allowedGameIds, summaryGames])
 
   const allRows = useMemo(() => groupProps(props), [props])
   const activeRows = useMemo<ActiveBoardRow[]>(() => allRows.map(row => {
@@ -475,12 +495,15 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
     if (!activeMarket || loadedMarket === '*' || loadedMarket === activeMarket) return
     const controller = new AbortController()
     const params = new URLSearchParams({ date, market: activeMarket })
+    if (gameId !== undefined) params.set('game_id', String(gameId))
     if (league !== 'All') params.set(league.includes(',') ? 'leagues' : 'league', league)
 
     setLoading(true)
     setError(null)
     fetchAllProps(params, controller.signal)
       .then(result => {
+        if (controller.signal.aborted) return
+        if (gameId !== undefined && result.rows.some(prop => !allowedGameIds?.includes(prop.game_id ?? -1))) throw new Error('Unexpected game in prop response')
         setProps(result.rows)
         setTruncated(result.truncated)
         setLoadedMarket(activeMarket)
@@ -494,7 +517,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
       })
 
     return () => controller.abort()
-  }, [activeMarket, date, league, loadedMarket])
+  }, [activeMarket, date, league, loadedMarket, gameId, allowedGameIds])
 
   const marketRows = useMemo(
     () => activeRows.filter(row => row.market === activeMarket),
@@ -509,7 +532,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
   const windowRows = useMemo(() => marketRows.slice(0, rowLimit), [marketRows, rowLimit])
 
   // A different market or slate is a different list, so the window starts over.
-  useEffect(() => { setRowLimit(ROW_WINDOW) }, [activeMarket, date, league])
+  useEffect(() => { setRowLimit(ROW_WINDOW) }, [activeMarket, date, league, gameId])
 
   const marketLineCount = useMemo(
     () => marketRows.reduce((count, row) => count + row.lines.length, 0),
@@ -529,7 +552,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
       historyControllers.current.forEach((controller) => controller.abort())
       historyControllers.current.clear()
     }
-  }, [activeMarket, date, league])
+  }, [activeMarket, date, league, gameId])
 
 
   const sortedRows = useMemo(() => {
@@ -600,6 +623,18 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
   // `sortedRows` already covers only the window, so this is what renders.
   const visibleRows = sortedRows
 
+  useEffect(() => {
+    const target = loadMoreRef.current
+    if (!target || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setRowLimit(current => Math.min(current + ROW_WINDOW, marketRows.length))
+      }
+    }, { rootMargin: '400px' })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [marketRows.length, rowLimit, loading, error])
+
   // Driven by the stable window: the board opens at most `rowLimit` history
   // requests, however large the market is.
   useEffect(() => {
@@ -633,7 +668,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
       })
       const season = row.league === 'nba' ? nbaSeasonEndYear(row.date) : null
       if (season !== null) params.set('season', String(season))
-      fetch(`/api/props/history?${params}`, { signal: controller.signal })
+      authFetch(`/api/props/history?${params}`, { signal: controller.signal })
         .then(response => {
           if (!response.ok) throw new Error(`History request failed (${response.status})`)
           return response.json()
@@ -643,7 +678,8 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
           const history = !data.error && Array.isArray(data.games) && data.games.length
             ? data as PropHistory
             : null
-          setHistoryByRow(current => ({ ...current, [key]: { loading: false, data: history } }))
+          const locked = data?.locked ? data as PropHistory : null
+          setHistoryByRow(current => ({ ...current, [key]: { loading: false, data: history, locked } }))
         })
         .catch(err => {
           if (err.name === 'AbortError' || historyRequest.current !== requestId) return
@@ -705,7 +741,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-zinc-200">Choose a market</h2>
-            <p className="text-xs text-zinc-500">Every available player line across this slate</p>
+            <p className="text-xs text-zinc-500">{gameId === undefined ? 'Every available player line across this slate' : 'Every available player line for this game'}</p>
           </div>
           <span className="shrink-0 text-xs text-zinc-500 tabular-nums">
             {marketRows.length} props{marketLineCount !== marketRows.length ? ` · ${marketLineCount} lines` : ''}
@@ -804,19 +840,6 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
         </div>
       </div>
 
-      {marketRows.length > visibleRows.length && (
-        <div
-          role="status"
-          data-row-window
-          className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-xs text-zinc-400"
-        >
-          Showing <span className="tabular-nums text-zinc-200">{visibleRows.length}</span> of{' '}
-          <span className="tabular-nums text-zinc-200">{marketRows.length}</span> lines in this
-          market. Hit rate is loaded only for the lines shown, so this ranks the lines on
-          screen, not the whole market.
-        </div>
-      )}
-
       <div className="space-y-3">
         {visibleRows.map(row => {
           const historyState = historyByRow[historyKey(row)]
@@ -842,7 +865,10 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
                     </h3>
                     <span className="text-xs font-medium text-zinc-500">{row.team}</span>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-zinc-500">{matchup(row)}</p>
+                  <p className="mt-0.5 truncate text-xs text-zinc-500">
+                    <TeamLogo league={row.league} team={{ abbrev: row.team }} size={16} className="mr-1.5 align-middle" />
+                    {matchup(row)}
+                  </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {hasAlternates ? (
                       <details data-line-selector className="group relative inline-block max-w-full">
@@ -909,7 +935,9 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
                 <div className="min-w-0 md:text-right">
                   {isUfc && !isUfcNumeric ? (
                     <p className="text-xs text-zinc-600">Method-of-victory market</p>
-                  ) : historyState?.loading ? <LoadingEvidence /> : history ? (
+                  ) : historyState?.loading ? <LoadingEvidence /> : historyState?.locked ? (
+                    <LockedResearch info={{ ...historyState.locked, locked: true }} compact />
+                  ) : history ? (
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-1.5 md:justify-end">
                         <RateChip label="L5" value={history.hit_rate.l5} sample={history.hit_rate_n?.l5} required={5} />
@@ -949,6 +977,10 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
                 <div data-market-chart className="min-w-0 overflow-hidden border-t border-zinc-800 bg-zinc-950/40 p-3 sm:p-4">
                   <PropChart data={history} />
                 </div>
+              ) : historyState?.locked ? (
+                <div data-market-chart className="min-w-0 overflow-hidden border-t border-zinc-800 bg-zinc-950/40 p-3 sm:p-4">
+                  <LockedResearch info={{ ...historyState.locked, locked: true }} />
+                </div>
               ) : (row.league === 'lcup' || row.league === 'ligamx') ? (
                 // No chart because we hold no logs for this player: Liga MX has
                 // no qualifying numeric history for this market. The fallback
@@ -977,14 +1009,7 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll 
       </div>
 
       {marketRows.length > visibleRows.length && (
-        <button
-          type="button"
-          data-show-more-rows
-          onClick={() => setRowLimit(current => current + ROW_WINDOW)}
-          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
-        >
-          Show {Math.min(ROW_WINDOW, marketRows.length - visibleRows.length)} more
-        </button>
+        <div ref={loadMoreRef} role="status" className="py-3 text-center text-sm text-zinc-400">Loading more lines…</div>
       )}
     </section>
   )

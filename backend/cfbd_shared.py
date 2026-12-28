@@ -73,6 +73,11 @@ def _get_json(url):
     raise CfbdError("%s failed after %d attempts: %s" % (url, attempts, last))
 
 
+def calls_left():
+    """Calls left in this month's CFBD quota. /info answers with none left and costs no call."""
+    return int(_get_json(_API + "/info")["remainingCalls"])
+
+
 _NAME_BY_CODE = {}
 try:
     with open(os.path.join(

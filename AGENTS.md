@@ -1,5 +1,28 @@
 # AGENTS.md: read this before editing legendarypicks
 
+## MECHANISM-FIRST FOOTBALL INVESTIGATION — owner direction (2026-12-20)
+
+For V1 Complete and Gridiron investigations, tune the things that create statistics, never the statistics themselves. Start with the [V1 Complete mechanism-first evaluation contract](docs/model-cards/nfl/slc-v1-complete.md#mechanism-first-evaluation-owner-direction-december-20) and its linked Gridiron diagnostic catalog. Every proposed repair must explain which situation exposes a problem, which observed player decision, physical interaction, coaching policy, input/bridge defect or reducer transition causes it, and what matched-call trace would falsify that explanation. Compare rushers AND protectors, player ratings/attrition, opponent fit, down/distance and game state, not only a global sack rate or game winner. Trace all affected boundaries end to end and retain counterexamples and regressions. No forced gains, output quotas, flat injury outcome penalties, direct win-probability or Brier-directed tuning in the causal engine. Preserve actual eligible personnel and rating propagation, existing accelerated gameplay, legal and causal accounting, cutoff, launch, pin and admission gates. Aggregate and conditional statistics are downstream diagnostics; held-out forecast skill is a separate evaluation. Do not expand experiments merely because the catalog lists them.
+
+## FOOTBALL SYSTEM IMPACT AND GAME REFERENCES — owner direction (2026-12-21)
+
+For V1 Complete, lead reports with matched downstream player, play, drive, clock and game effects (including regressions and unchanged controls), not a defect proxy or number of passing tests. Use the [model card](docs/model-cards/nfl/slc-v1-complete.md#football-system-impact-and-game-engine-comparisons--december-21) and [shared Gridiron protocol](https://github.com/micahp/gridiron-physics/blob/dev/docs/research/FOOTBALL-EVALUATION-METHODOLOGY-2026-11-29.md#football-system-impact-and-comparable-games--owner-direction-2026-12-21). Compare actual complete CPU gameplay in Madden 64 and other appropriate editions using comparable settings, cohorts and denominators; do not substitute NFL-only statistics, franchise quick-sim or market results for this gameplay reference. Reuse existing archive evidence, mark unmatched/unmeasured cases, and separate prediction and prop grades from gameplay. No engine repin, forced output, new emulator prerequisite or unnecessary large batch.
+
+## CURRENT FOOTBALL EVALUATION PRIORITY — 2026-11-30
+
+Maintain three independent reports: game winner prediction, player prop prediction, and video game completeness. The latter is the current engineering priority: build coherent Madden-style gameplay and improve prediction through underlying mechanisms, not forced outcomes or Brier-directed tuning. Read the [Gridiron roadmap and ten-dimension completeness rubric](https://github.com/micahp/gridiron-physics/blob/92b94aa1ef9c7a1a8086ff52dc68db93f2e5aa47/ROADMAP.md#current-evaluation-and-delivery-decision--2026-11-30) and [LP benchmark/scoring protocol](https://github.com/micahp/legendarypicks/blob/4012b2c2ca79335adc289da774340510d3234146/docs/research/V1-COMPLETE-DESIGN.md#three-category-evaluation-and-historical-benchmark--2026-11-30). Madden 64 is the immediate reference; Madden 2005/06 is later research. Historical emulator benchmarking is parallel and must not block focused repairs. Do not interpret a small retrospective slate as forecast superiority, or component success as integration. Preserve existing launch, legal, causal, accounting, cutoff and promotion gates. No new model variant, acceleration mechanism, large batch or production repin is authorized by this decision.
+
+## CANONICAL PYTHON RUNTIME — 2026-11-30 (supersedes Python 3.8)
+
+- Active development, backend, ingestion, grading, simulation and CI target CPython 3.12; see [runtime policy](docs/PYTHON-RUNTIME.md) and the repository `.python-version`.
+- Exact patch 3.12.13 (`.python-version`) and the pins in `backend/requirements-runtime.lock`: NumPy 2.4.4, SciPy 1.17.1, pandas 3.1.1, PyArrow 26.0.1, scikit-learn 1.8.0. nfl-data-py stays at 0.3.2 because 0.3.3 needs pandas below 2.0.
+- Every simulation and pack entrypoint calls `runtime_provenance.enforce()` before any work. Do not bypass it or set `PYTHONPATH` or `PYTHONHOME`.
+- Managed hosts use centrally provisioned `lp-python`; CI and containers use their provisioned 3.12 interpreter. No branch-specific or model-specific active environments, system Python, user-site installs or opportunistic pip installs. Only authorized central provisioning from the reviewed lock may install packages. Missing dependencies block execution, not justify code backports.
+- The existing 3.8 environment is a migration source, not the active target. Do not deploy, change live services, remove old environments or start fast-host runs without the applicable approval. Preserve historical frozen ABI/dependency pins; use a separately identified historical environment only for reproducing frozen evidence.
+- Before batch execution, verify interpreter/dependencies, input preflight and a bounded validated smoke. Host cutover is pending until the migration gates pass.
+
+
+
 These are the rules, short. Each comes from a real incident; the incident, the measurements and
 the examples are in [docs/AGENTS-REFERENCE.md](docs/AGENTS-REFERENCE.md) (the full previous text,
 section numbers unchanged). Read the matching section there when a rule touches your task.
@@ -7,6 +30,40 @@ section numbers unchanged). Read the matching section there when a rule touches 
 **Guiding principle.** Before trusting a result, define what "correct and complete" requires, then
 verify against ground truth: the whole population, the real data, an independent source. Assume a
 gap remains until you have measured it.
+
+## LEGENDARY PICKS API FIRST — GAME LOOKUP AND SNAPSHOTS
+
+**For "the game starting now", today's slate, next game, kickoff, status, or a matchup snapshot, query Legendary Picks FIRST, not a web search.** Read [API and snapshot workflow](docs/API-AGENT-GUIDE.md). On the shared development host the backend normally listens at `http://127.0.0.1:8096`; respect the active stack configuration. Discover other routes from its OpenAPI schema (`/openapi.json`).
+
+- Use `GET /api/{league}/games?date=YYYY-MM-DD`. Example: `curl -fsS "http://127.0.0.1:8096/api/nfl/games?date=$(TZ=America/Chicago date +%F)"`. Resolve the user's date/time zone explicitly, inspect the returned game ID, UTC timestamp, state/status, away/home teams and source/age headers. Do not infer kickoff from a date-only row.
+- For a requested pregame forecast, select the exact requested matchup or closest upcoming eligible game; require an offset-aware kickoff strictly after the current time and a credible pregame status. If already live, past kickoff, delayed, postponed, ambiguous or stale, report it rather than silently selecting a different game or backdating a capture.
+- Scoreboard IDs and SLC IDs differ: resolve NFL scoreboard IDs against `nfl_schedule.espn` or the exact stored `game_id`, verify teams/date, and use the unique `nfl_schedule.game_id` in SLC. Use canonical team-code helpers.
+- A scoreboard response identifies a game; it is not a cutoff-valid modeling snapshot. Follow the selected model branch's existing snapshot builder, cutoff, input provenance and roster/news preflight. The current matchup builder enforces T−90 minutes; do not substitute kickoff or the wall clock for that cutoff. After kickoff, only a demonstrably frozen pre-kickoff artifact or honestly labeled replay/backtest is eligible; never call a newly captured post-kickoff input prospective.
+- If LP cannot resolve the requested fact, inspect the endpoint, source/age headers, configured DB and existing captures. Only then use a specific external source when necessary (e.g. missing official injury evidence); record the reason and provenance. Do not replace LP with broad search or bypass a failed cutoff/identity gate. No service restart, production write or ingest on implied authority.
+
+## NON-NEGOTIABLE SIMULATION LAUNCH GATE — 2026-11-27
+
+Snapshot construction is not model readiness. Before any large simulation, require the selected pinned engine's actual input/dependency preflight, verified cutoff evidence for forecasts, and a fully validated one-seed smoke game for each matchup/model. Do not start any full batch until its required smoke stage passes. Use the maintained runner, stop on invalid results, report attempted versus valid seeds and the failure, preserve rejected artifacts, and never silently replace seeds, loosen validity or relabel evidence. A completed legal research game is not a verified forecast. No new large run on an unreviewed external launcher. See [batch acceptance procedure](docs/API-AGENT-GUIDE.md#mandatory-model-readiness-and-batch-launch) and [SLC execution contract](docs/architecture/SLC.md#batch-acceptance-boundary). No fast-host run without owner approval.
+
+## DOCUMENTATION FRAMEWORK — Diátaxis (Diataxis)
+
+Legendary Picks uses [Diátaxis](https://diataxis.fr/) as its documentation framework, adapted for software engineering and research. Before creating, reorganizing, or consolidating documentation, read [docs/DOCUMENTATION-PHILOSOPHY.md](docs/DOCUMENTATION-PHILOSOPHY.md). Preserve canonical definitions, decision rationale, experimental evidence and historical provenance; do not reorganize merely to match a folder taxonomy.
+
+## CANONICAL MODEL DOCUMENTATION — 2026-11-26
+
+Read [docs/README.md](docs/README.md), [architecture](docs/architecture/README.md), [glossary](docs/architecture/GLOSSARY.md) and the relevant [model card](docs/model-cards/README.md) before modeling work. These are the maintained navigation/definition layer, with exact source and evidence pins. Dated research reports and handoffs are supporting evidence, not competing model definitions; older rules and explicit owner decisions remain binding unless explicitly superseded.
+
+- When a change affects a named model or architecture, update its canonical card/definition in the same changeset (or explicitly record why not applicable). Record purpose, execution flow, inputs/cutoff, exact code/config/artifact identity, limitations, evaluation cohort and status. Every new model/component must be discoverable from the handbook; never hide its only definition on a feature branch or in chat.
+- Preserve frozen results and historical artifacts. Link to exact source commits, distinguish design from implemented and integrated behavior, and separate legality, realism, prediction and adoption. Never infer deployment from a model card or rename an existing model silently.
+- Before new work, review research and decision indexes, existing code, failed experiments and blockers. Reuse existing mechanisms; prioritize objective and integration, set simple baselines and stopping conditions, and stop redundant investigations. Do not make extra research a delivery gate without evidence/owner approval.
+- Use specifications for contracts and intended behavior, research for experiments, decisions for rationale, evaluation for comparable cohorts, archive for historical handoffs. Preserve old paths or forwarding notices; check incoming links and machine dependencies before moves. Do not move locked input files or change reproducibility hashes.
+- Review actual end-to-end source and tests; disclose what was not run. A documentation-only change does not authorize a model/rules change, a production deployment, or a merge. Maintain no fast-host runs without owner approval.
+
+## REPOSITORY ROOT HYGIENE — 2026-11-26
+
+- The root is reserved for `README.md`, `AGENTS.md`, `CHANGELOG.md`, source directories and required build/test/configuration/operational entry points. Do not create one-off task briefs, results, reports, plans, handoffs, agent notes or scratch evidence at the root.
+- Put maintained specifications in `docs/specifications/` (or an existing canonical domain location), task briefs and plans in the relevant `docs/` domain, research/evaluation evidence alongside its experiment, and superseded handoffs in `docs/archive/`. Use the existing canonical location rather than duplicating a document. Keep transient agent output outside tracked source unless it is required evidence.
+- Former root documents are indexed in [docs/archive/root-history/README.md](docs/archive/root-history/README.md). Their original blobs are preserved; no root forwarding files. Archive placement does not establish task completion. For a move, check active references and machine consumers, update navigation, preserve evidence and reproducibility, and report remaining unverified dependencies. Review the root in documentation-cleanup changes and reject new ad hoc root documents.
 
 ## LATEST E1 VIEWER + OOB DECISION — 2026-10-24 (takes precedence)
 
@@ -96,6 +153,10 @@ The active cross-repository brief is [Gridiron Physics Football-first Agent Dire
 No LP live forecast/lock/grading updates, production writes, shared engine changes or unapproved merges. Coordinate through committed, hashed research manifests and one integrator, not unverified cross-agent status messages.
 
 ## Before you start
+- Before any NFL simulation run, find each game's snapshot in `docs/research/SNAPSHOT-INDEX-2026.md`.
+  Never run on a snapshot marked STALE (depth chart over 24 hours old at the cutoff). Build new
+  ones with `scripts/nfl_sequence/build_current_snapshots.py`; refresh the index with
+  `scripts/nfl_sequence/snapshot_index.py`.
 - Run `scripts/prior_art.py "<terms>"` before writing a new script or reporting a finding (0a).
 - Load the skills in `.claude/skills/` for your task: `published-first` (anything derived, incl.
   schedules and join keys), `fail-loudly` (ingests, joins, best-effort steps), `falsify-before-merge`
@@ -118,6 +179,25 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
 - Box: 5.8 GB RAM, shared. Check `uptime` AND `free -h` before batch jobs; under ~1.5 GB available,
   do not start. Smallest unit first, single process, no hidden library parallelism. Verify a kill
   landed with `ps`. Do not run parallel worktree dev-server stacks.
+- **Shared disk stewardship is mandatory.** Every agent's multi-gigabyte downloads, caches, worktrees,
+  build products and simulation outputs accumulate on the same finite server. Do not exhaust disk
+  space or leave it for another agent to clean up.
+  - Before downloads, extraction, builds, new worktrees or batches, check `df -h` and `df -i` on the
+    target filesystem; use `du -sh` on relevant directories and estimate peak temporary plus retained
+    storage (including simultaneous archive/extracted copies). Reuse existing verified artifacts and
+    shared caches instead of duplicating them. Check available space during large jobs and after.
+  - Follow the proposed [simulation artifact retention policy](docs/specifications/SIMULATION-ARTIFACT-RETENTION.md) for the 100-full-record cap, compact all-seed evidence, storage budgets and verified migration. No deletion of required evidence or other agents' work without approval.
+  - Budget and cap output growth, especially per-seed traces, logs, repeated snapshots and replay
+    files. Retain the smallest reproducible evidence and manifests needed; compress or stream where
+    appropriate. Do not create multi-GB copies or caches unnecessarily.
+  - Preserve headroom for other agents, databases, logs and normal service operation. If the expected
+    peak cannot fit safely, reduce scope, use an approved alternative location, or stop and report
+    the blocker before writing more data. Never fill a filesystem to test whether a job fits.
+  - Clean up only your own verified disposable temporary files and obsolete artifacts when safe.
+    Never delete another agent's work, source data, databases, shared caches, active worktrees or
+    required evidence without explicit authorization. Report large retained artifacts, their paths,
+    sizes, retention rationale, and free space before/after. Continue the primary task within the
+    available resource budget.
 - Prod is a docker stack with its own DB `backend/data/picks.db`. Read
   `docs/RUNBOOK-prod-promotion.md` before any promotion. Releases only via `scripts/release.sh`.
 
@@ -135,6 +215,11 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
 - Heavy or optional libraries live in ingest scripts, never in request handlers. Persist to the DB;
   no in-memory caches as the source of truth. Serving reads the DB only, never ESPN per request.
 - A comment saying data does not exist is a hypothesis: check it before building on it.
+- `/root/prediction-market-trading/data/orderflow`: since 2026-11-15, top-level `*.jsonl` files not
+  modified for 30 days are gzipped in place (`X.jsonl.gz`) to save disk. A script that reads old
+  tapes must also read `*.jsonl.gz` (`gzip.open(path, "rt")`). `KALSHI_POINTS_*` and `USOPEN_*`, which
+  `ingest_kalshi_tennis_points.py` and `ingest_usopen_points.py` read, stay plain. See that repo's
+  AGENTS.md section 6.
 
 ## Verifying (3, 4, 6, 11)
 - Verify against the requirement and an independent source, never against the output of the code
@@ -146,8 +231,16 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
 ## Frontend (1, 2, 5, 8, 9, 10)
 - `components/Layout.tsx` owns the page shell. A page returns content only: no `min-h-screen`,
   `bg-*`, `text-zinc-100`, top-level `px-*`/`py-*`, or `max-w-*` except a deliberate narrower column.
-- Two-tone is the design: page `bg-ink-900` (set by Layout), cards `bg-zinc-900`, skeletons
-  `bg-zinc-800`. Never make page and card the same colour.
+- Two themes, both existing palettes (no new ones): dark is the site's two-tone with the
+  green brand; light is the approved blue light palette the mobile app already uses
+  (`docs/specifications/MOBILE-ONBOARDING.md` Visual system, `mobile/ui.js` `palette()`). Pages in
+  `THEMED_ROUTES` (`lib/theme.ts`: Home, Compete, Pro) follow the device's System / Light / Dark
+  choice and use the `lp-*` colors (`bg-lp-bg` page set by Layout, `bg-lp-card` cards with
+  `border-lp-line`, `bg-lp-sunk` chips and skeletons, `text-lp-text`, `text-lp-muted`, `lp-brand`
+  for the mark and kickers, `lp-accent` for primary actions, `lp-live`, `lp-pos`/`lp-neg`). Every
+  other page is dark two-tone: page `bg-ink-900` (set by Layout), cards `bg-zinc-900`, skeletons
+  `bg-zinc-800`. Never make page and card the same colour in dark. To convert a page, switch it
+  to `lp-*` colors and add its route to `THEMED_ROUTES`. Type is Inter (self-hosted); headings 900.
 - Containers mark groups, never items (`docs/DESIGN-PRINCIPLES-containers-and-hierarchy.md`).
 - Minimal diffs; copy an existing page's structure before adding wrappers.
 - Extract strings from ESPN objects in the backend; never render an object as a React child. A new
@@ -165,3 +258,9 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
 
 ## Commits
 - No AI attribution. Plain messages saying what and why. Do not commit `__pycache__` or `venv`.
+
+## Modeling architecture diagrams — 2026-11-26
+
+When a modeling change alters runtime data flow, ordering, conditioning, attribution or shared interfaces, update the canonical GitHub-rendered Mermaid diagram and model card in the handbook (see [NFL diagram index](docs/model-cards/nfl/README.md#visual-architecture-reference)). Label proposed versus implemented versus independently tested paths and cite exact source pins. Do not treat an agent's completed checklist as proof of integrated full-game correctness. Preserve frozen manifests and control pins; no silent model identity changes.
+
+Preserve meaningful diagram labels. Use explicit multiline Mermaid labels and vertical flows; split wide diagrams instead of relying on a fixed minimum width that can shrink on narrow screens. Use editable SVG when precise node sizing, spatial geometry or physical illustrations are needed. Include accessible descriptions, relative image links, and a light/dark-safe background; see [schematic guide](docs/architecture/diagrams/README.md). Inspect rendered desktop and narrow widths before claiming visual verification.

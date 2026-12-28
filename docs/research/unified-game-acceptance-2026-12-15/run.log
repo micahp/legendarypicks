@@ -1,0 +1,2 @@
+{"autonomous_player_execution_complete": true, "away_points": 27, "away_team": "JAX", "blocker": null, "drives": 35, "home_points": 15, "home_team": "CHI", "kickoff_events": 12, "legal_game_complete": true, "score_quality_status": "passed", "score_quality_violations": [], "scrimmage_plays": 173, "snapshot_verified": true, "status": "complete_regulation", "unsupported_rules": [], "valid_full_game": true}
+wrote /root/runs/week-13/unified-integration-2026-12-15/2026_13_JAX_CHI-seed300001-final.json

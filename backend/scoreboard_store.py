@@ -1080,6 +1080,17 @@ def needs_refresh(league, game_date, empty_backoff=EMPTY_BACKOFF, con=None,
                     return True, f"future slate, last asked {minutes}m ago"
                 return False, f"future slate, none started, asked {minutes}m ago"
             return True, f"{unfinished} not final"
+        # Older bowl snapshots were normalized before the event headline was
+        # retained. Allow a bounded schedule/backfill run to revisit just these
+        # slates once. A new snapshot with an explicit null subtitle has already
+        # checked the publisher and must not cause repeated requests.
+        if league == "ncaaf" and con.execute(
+            "SELECT 1 FROM scoreboard_snapshots WHERE league=? AND game_date=?"
+            " AND json_extract(payload, '$.competition_type')='Bowl Game'"
+            " AND json_type(payload, '$.subtitle') IS NULL LIMIT 1",
+            (league, game_date),
+        ).fetchone():
+            return True, "legacy bowl snapshot missing event note"
         return False, "every game final"
     except sqlite3.Error as exc:
         # A store that cannot answer must not be read as "nothing to do".

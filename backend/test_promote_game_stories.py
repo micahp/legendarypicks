@@ -65,6 +65,17 @@ class StoryPromotionTests(unittest.TestCase):
         with self.assertRaises(subject.StoryPromotionError):
             self._plan()
 
+    def test_explicit_phase_survives_promotion_to_old_schema(self):
+        self._write(self.source_path, "g", "recap", "2026-08-24 02:00:00")
+        with sqlite3.connect(self.source_path) as source:
+            source.execute("ALTER TABLE game_story ADD COLUMN story_phase TEXT")
+            source.execute("UPDATE game_story SET story_phase='recap'")
+        computed = self._plan()
+        with subject._connect(str(self.target_path), readonly=False) as target:
+            self.assertEqual(subject.apply(target, computed), 1)
+        with sqlite3.connect(self.target_path) as target:
+            self.assertEqual(target.execute("SELECT story_phase FROM game_story").fetchone()[0], "recap")
+
     def test_blank_story_refuses(self):
         self._write(self.source_path, "g1", "", "2026-08-24 01:00:00")
         with self.assertRaises(subject.StoryPromotionError):

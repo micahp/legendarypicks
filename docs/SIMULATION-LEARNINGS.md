@@ -1,5 +1,13 @@
 # Simulation learnings: Legendary Picks × Gridiron Physics
 
+## CURRENT FOOTBALL RESEARCH DIRECTION — 2026-11-30
+
+The primary engineering goal is a coherent Madden-style video game with autonomous execution. Evaluate **game winners**, **player props**, and **video game completeness** independently; better underlying football producing better predictions is a testable hypothesis, not an assumption. [Current Gridiron roadmap and completeness rubric](https://github.com/micahp/gridiron-physics/blob/92b94aa1ef9c7a1a8086ff52dc68db93f2e5aa47/ROADMAP.md#current-evaluation-and-delivery-decision--2026-11-30) governs gameplay work; [V1 Complete design and historical Madden benchmark](https://github.com/micahp/legendarypicks/blob/4012b2c2ca79335adc289da774340510d3234146/docs/research/V1-COMPLETE-DESIGN.md#three-category-evaluation-and-historical-benchmark--2026-11-30) governs LP evaluation. Madden 64 is the immediate reference, Madden 2005/06 later. Use focused headless interaction repairs, shared runtime integration and existing playbook/role tests; reference-game research runs in parallel. No new acceleration mechanism, NFL-equivalent gameplay quota, or new statistical model variant by default.
+
+The [November 29 updated slate report](https://github.com/micahp/legendarypicks/blob/1cdd7f39/docs/reports/slc-family-v1-complete-100-2026-11-29.md) is a frozen retrospective checkpoint: V1 Complete 973/1000 valid, winner Brier 0.1824 (ten actual matchups; home-win convention), props 0.461 on 4,178 quotes; frozen V2 winner Brier 0.1876; V2 Simplified/Support-Aware props 0.283 on a different 6,390-quote cohort. See the linked design for the full table, provenance caveats, and benchmark plan. No prospective superiority claim; participation reuse and common-quote comparison remain open. Earlier dated work-order instructions below are historical where they conflict; preserve all evidence and legal/cutoff/integration gates.
+
+**Projection attribution:** Read [provider methodology and visual diagnostic ladder](PROJECTIONS-METHODOLOGY.md#weekly-nfl-projection-methodology--2026-11-30). Separate opportunities, role uncertainty, conditional execution and accounting before tuning. A plausible alternative game is valid; no exact NFL replay or forced statistical compensation. Madden '95/64 gameplay is the V1 target. Use existing provider captures and statistical V2 baseline; actual-workload oracle is diagnostic only.
+
 **Status:** Living research document · **Established:** 2026-10-22 · **Branch:** `dev`  
 **Scope:** NFL predictive play-by-play, Gridiron Physics, and transferable simulation lessons from NHL and other sports.  
 **Purpose:** Preserve what we have actually learned, what remains a hypothesis, what we have decided, and what experiment would change our minds.
@@ -157,6 +165,16 @@ These are composable layers, **not** a commitment that every production forecast
 [Earlier cross-sport simulation analysis](https://github.com/micahp/legendarypicks/blob/research/simulation-architecture-learnings-2026-10-22/docs/research/SIMULATION-ARCHITECTURE-LEARNINGS-2026-10-22.md) found that NHL statistical shot-chain simulation could improve one marginal (shots on goal) while worsening goals and joint score accuracy; adjusting variance did not cure the structural failures. A rebound is a causal follow-on event, not just a separate sampled shot.
 
 **Principle:** Preserve what predicts well, test mechanisms against actual event sequences, and reject complexity when it harms the measured goal. The physical model may be most valuable for selected interactions or to train a fast surrogate rather than running for every production game.
+
+### Retro reference: pace and efficiency
+
+![NHL ’95 versus 1993–94 NHL](research/charts/nhl95-vs-1993-94-nhl.svg)
+
+[Genesis pilot and historical baseline](https://github.com/micahp/retro-sports-arcade/blob/a7d3b5e/research/nhl95-reference-study/STUDY.md#3a-results-phases-ac-pilot-2026-11-23): 30 CPU games, one matchup, roughly twice the real shot rate with higher save percentage. The chart uses reported approximate shot/save rates, clock-weighted rounded goal rates (6.7), and pooled power-play conversion (27/278). Real NHL figures are per scheduled game. Raw emulator results were not committed; this is a visualization of the published pilot, not a new validation.
+
+![Madden 64 versus 1997 NFL](research/charts/madden64-vs-1997-nfl.svg)
+
+[25-game Madden study](https://github.com/micahp/legendarypicks/blob/3607143826f5ef2c55b52ee87a53366bdd1491c4/docs/research/MADDEN64-25-GAME-VALIDATION-AND-AI-INVESTIGATION-2026-11-26.md#accelerated-gameplay-and-scoring-compensation-nhl-95-analogy): elevated offensive opportunities with low efficiency. Both references illustrate that realistic scores can coexist with unrealistic intermediate distributions; intentional compensation remains a hypothesis. For predictive models, diagnose sampling versus autonomous decision/execution separately from pace; do not make one error cancel another.
 
 ## 7. Open questions and prioritized work (active 2026-10-24)
 

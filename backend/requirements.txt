@@ -1,3 +1,4 @@
+# Service subset included by requirements-runtime.in. See docs/PYTHON-RUNTIME.md.
 # Unified sports backend (sports_service.py) — data via ESPN public API over stdlib urllib,
 # so no scraping/stat library is required at runtime.
 fastapi>=0.110

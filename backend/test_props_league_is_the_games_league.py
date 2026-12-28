@@ -102,6 +102,26 @@ class LeagueFilterIsTheCompetition(unittest.TestCase):
         except FileNotFoundError:
             pass
 
+    def test_game_filter_preserves_both_tournament_spines(self):
+        rows = props.list_props(player=None, market="shots_on_target", league=None,
+                                date="2026-08-26", game_id=10, limit=50, offset=0)
+        self.assertEqual({r["game_id"] for r in rows}, {10})
+        self.assertEqual({r["player_id"] for r in rows}, {1, 2})
+
+    def test_game_filter_intersects_date_and_league(self):
+        rows = props.list_props(player=None, market=None, league="mls",
+                                date="2026-08-26", game_id=10, limit=50, offset=0)
+        self.assertEqual(rows, [])
+        rows = props.list_props(player=None, market=None, league=None,
+                                date="2026-08-27", game_id=10, limit=50, offset=0)
+        self.assertEqual(rows, [])
+
+    def test_game_filter_includes_nba_alias_offers(self):
+        rows = props.list_props(player=None, market="points", league="nba",
+                                date="2099-08-27", game_id=21, limit=50, offset=0)
+        self.assertEqual({r["id"] for r in rows}, {80, 81, 82})
+        self.assertEqual({r["game_id"] for r in rows}, {20, 21})
+
     def test_lcup_returns_both_spines(self):
         rows = props.list_props(player=None, market=None, league="lcup", date=None,
                                 limit=50, offset=0)

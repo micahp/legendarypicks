@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Contract tests for the Watch source registry; no network or managed DB required."""
 
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 
@@ -50,12 +52,40 @@ class WatchRegistryTests(unittest.TestCase):
         self.assertEqual({"GET"}, routes["/api/watch/broadcasts"])
 
     def test_broadcast_contract_only_returns_concrete_verified_embeds(self):
+        # Isolate from whatever the collector last wrote: this asserts the SEED
+        # fallback contract, so point the snapshot path at a file that is not there.
+        os.environ["LP_WATCH_SNAPSHOT"] = os.path.join(HERE, "data", "no-such-watch-snapshot.json")
         payload = public_broadcasts()
 
         self.assertEqual("watch-broadcast-v1", payload["schemaVersion"])
+        self.assertEqual("seed", payload["source"])
         self.assertEqual(1, len(payload["broadcasts"]))
         self.assertEqual("WhVHB8C9mPY", payload["broadcasts"][0]["videoId"])
         self.assertEqual("ended", payload["broadcasts"][0]["status"])
+
+    def test_collector_snapshot_is_served_and_malformed_one_falls_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "watch_broadcasts.json")
+            os.environ["LP_WATCH_SNAPSHOT"] = path
+
+            with open(path, "w") as fh:
+                json.dump({"broadcasts": [{
+                    "id": "fiba-youtube-Gx0c_0FnFCU", "sourceId": "fiba-youtube",
+                    "title": "LIVE - KB stars v Denso Iris | FIBA Women's Basketball League Asia 2026",
+                    "competition": "FIBA Women's Basketball League Asia 2026",
+                    "videoId": "Gx0c_0FnFCU", "status": "live",
+                    "checkedAt": "2026-10-13T11:00:00Z",
+                }]}, fh)
+            payload = public_broadcasts()
+            self.assertEqual("collector", payload["source"])
+            self.assertEqual(["Gx0c_0FnFCU"], [b["videoId"] for b in payload["broadcasts"]])
+
+            # A malformed snapshot must not become a broken board: fall back to seed.
+            with open(path, "w") as fh:
+                fh.write("{not json")
+            payload = public_broadcasts()
+            self.assertEqual("seed", payload["source"])
+            self.assertEqual("WhVHB8C9mPY", payload["broadcasts"][0]["videoId"])
 
     def test_unverified_broadcast_cannot_be_published(self):
         bad = ({

@@ -11,6 +11,7 @@ import NflCampHero from '../../components/Leagues/NflCampHero'
 import NflOffseasonMovers from '../../components/Leagues/NflOffseasonMovers'
 import NflMockDraftCard from '../../components/Leagues/NflMockDraftCard'
 import NflDraftBoardSurface from '../../components/Leagues/NflDraftBoardSurface'
+import NflFantasyRankings from '../../components/Leagues/NflFantasyRankings'
 import NflScheduleTab from '../../components/Leagues/NflScheduleTab'
 import NflModelTab from '../../components/Leagues/NflModelTab'
 import NflPlayoffOddsTab from '../../components/Leagues/NflPlayoffOddsTab'
@@ -51,8 +52,8 @@ const TAB_LABELS: Record<HubTab, string> = {
   schedule: 'Schedule',
   model: 'Model',
   'playoff-odds': 'Playoff Odds',
-  'playoff-tracker': 'Playoff Tracker',
-  'cfb-playoff': 'CFB Playoff',
+  'playoff-tracker': 'Playoff Race',
+  'cfb-playoff': 'Bracket',
   news: 'News',
   rankings: 'Rankings',
   predict: 'Predict',
@@ -124,7 +125,8 @@ export default function LeagueHubPage() {
   const displayExplanation = route.dateIntent === 'auto' ? autoDate.explanation : null
 
   const seasonContext = useNflSeasonContext(isNFL && route.activeTab === 'camp')
-  const transactions = useNflTransactions(isNFL && route.activeTab === 'camp')
+  const inRegularSeason = isNFL && seasonContext.data?.phase === 'regular_season'
+  const transactions = useNflTransactions(isNFL && route.activeTab === 'camp' && !inRegularSeason)
   // Resolve prev/next game dates only for date-based leagues.
   const nav = useScheduleNavigation(weekLeague || route.activeTab !== 'schedule', route.league, route.scheduleDate)
 
@@ -175,6 +177,9 @@ export default function LeagueHubPage() {
           <SportIcon league={route.league} className="h-6 w-6 shrink-0 text-zinc-100" />
           <h1 className="text-3xl font-extrabold tracking-tight">{leagueName}</h1>
         </div>
+        {route.league === 'ncaaf' && (
+          <a href="/brackets" className="inline-block text-sm font-semibold text-emerald-400">College Football Playoff Bracket Challenge →</a>
+        )}
         {!route.offerable && !route.coverageLoading ? (
           <LeagueUnavailable league={route.league} />
         ) : (
@@ -188,7 +193,7 @@ export default function LeagueHubPage() {
 
         {/* ── NFL Camp-mode default ── */}
         {route.activeTab === 'camp' && (
-          <div className="space-y-6">
+          inRegularSeason ? <NflFantasyRankings /> : <div className="space-y-6">
             <NflCampHero
               data={seasonContext.data}
               loading={seasonContext.loading}
@@ -292,7 +297,7 @@ export default function LeagueHubPage() {
         {route.activeTab === 'model' && isNFL && <NflModelTab />}
         {route.activeTab === 'playoff-odds' && isNFL && <NflPlayoffOddsTab showIntro={false} />}
         {route.activeTab === 'playoff-tracker' && route.league === 'ncaaf' && <PlayoffTrackerTab />}
-        {route.activeTab === 'cfb-playoff' && route.league === 'ncaaf' && <CfbPlayoffTrackerTab week={9} />}
+        {route.activeTab === 'cfb-playoff' && route.league === 'ncaaf' && <CfbPlayoffTrackerTab />}
         {route.activeTab === 'model' && route.league === 'nhl' && <NhlModelTab />}
         {route.activeTab === 'model' && route.league === 'ncaaf' && <FbsModelTab />}
         {route.activeTab === 'model' && route.league === 'nba' && <NbaModelTab />}

@@ -404,3 +404,82 @@ def test_a_failed_publish_leaves_no_minted_player_behind(tmp_path):
     connection = sqlite3.connect(path)
     assert connection.execute("SELECT COUNT(*) FROM players").fetchone()[0] == 0
     assert connection.execute("SELECT COUNT(*) FROM player_source_ids").fetchone()[0] == 0
+
+
+# --- one skater who never took a shift must not block the season ---
+
+def did_not_play(**changes):
+    """Zachary L'Heureux in 2026020100, as nhle.com published the line."""
+    return {
+        "playerId": 8482742, "sweaterNumber": 68, "name": {"default": "Z. L'Heureux"},
+        "position": "L", "goals": 0, "assists": 0, "points": 0, "plusMinus": 0, "pim": 0,
+        "hits": 0, "powerPlayGoals": 0, "sog": 0, "faceoffWinningPctg": 0.0,
+        "toi": "00:00", "blockedShots": 0, "shifts": 0, "giveaways": 0, "takeaways": 0,
+        **changes,
+    }
+
+
+def box_with(player):
+    def skater(key):
+        return did_not_play(playerId=key, toi="12:30", shifts=18)
+    return {"playerByGameStats": {
+        "awayTeam": {"forwards": [skater(1), player], "defense": [skater(2)]},
+        "homeTeam": {"forwards": [skater(3)], "defense": [skater(4)]},
+    }}
+
+
+def test_a_dressed_skater_who_never_played_gets_no_log_and_stops_nothing():
+    rows = ingest._player_rows(GAME, box_with(did_not_play()))
+    assert [row["source_player_key"] for row in rows] == ["1", "2", "3", "4"]
+
+
+@pytest.mark.parametrize("changes", [
+    {"toi": None}, {"toi": ""}, {"shifts": 3}, {"shifts": None}, {"goals": 1}, {"pim": 2},
+])
+def test_a_broken_ice_time_still_stops_the_run(changes):
+    with pytest.raises(ingest.NHLLogIngestError, match="8482742 has no time on ice"):
+        ingest._player_rows(GAME, box_with(did_not_play(**changes)))
+
+
+def test_a_whole_line_of_zero_ice_times_is_a_broken_box_score():
+    box = box_with(did_not_play())
+    box["playerByGameStats"]["awayTeam"]["forwards"] += [
+        did_not_play(playerId=key) for key in (11, 12)]
+    with pytest.raises(ingest.NHLLogIngestError, match="12 has no time on ice"):
+        ingest._player_rows(GAME, box)
+
+
+@pytest.mark.parametrize("failure", [
+    ingest.NHLLogIngestError("stored copy is broken"), AttributeError("null player")])
+def test_a_broken_stored_game_is_replaced_by_the_leagues_copy(tmp_path, failure):
+    path = tmp_path / "candidate.db"
+    database(path)
+    url = ingest.BOXSCORE_URL.format(game_id=GAME["game_id"])
+    fetcher = ingest.paced_http.Fetcher(
+        cache_dir=str(tmp_path / "games"), cache_ttl=30 * 86400, host_budget=0)
+    fetcher._write_disk(url, {"copy": "stored"})
+    fetcher.fetch = lambda url, retry=True: {"copy": "league"}
+
+    def game_rows(game, *, settled):
+        if ingest._get(url, settled=settled)["copy"] == "stored":
+            raise failure
+        return [1, 2], [1, 2], []
+
+    with mock.patch.object(ingest, "_SETTLED_FETCH", fetcher), \
+            mock.patch.object(ingest, "fetch_schedule",
+                              return_value={"completed": {GAME["game_id"]: GAME}}), \
+            mock.patch.object(ingest, "_game_rows", game_rows):
+        ingest.build_publication(str(path), source_season=20262027)
+    assert fetcher._read_disk(url) == {"copy": "league"}
+
+
+def test_a_recent_game_is_never_read_from_disk(tmp_path):
+    path = tmp_path / "candidate.db"
+    database(path)
+    today = ingest.dt.datetime.now(ingest.dt.timezone.utc).date().isoformat()
+    game = {**GAME, "game_date": today}
+    with mock.patch.object(ingest, "fetch_schedule",
+                           return_value={"completed": {GAME["game_id"]: game}}), \
+            mock.patch.object(ingest, "_game_rows", return_value=([1, 2], [1, 2], [])) as rows:
+        ingest.build_publication(str(path), source_season=20262027)
+    rows.assert_called_once_with(game, settled=False)

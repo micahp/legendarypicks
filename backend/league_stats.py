@@ -201,7 +201,9 @@ def source_owns_stats(
         # report: the same publisher, the same season, 578 athletes in 6
         # requests. Both are accepted so the row can record which endpoint it
         # actually came from instead of one lying about the other.
-        return normalized_source in ("espn_core", "espn_web")
+        # `espn` is the season summed from ESPN's own per-game lines by
+        # ingest_nba_season_from_logs.py: the same label the MLS rollup uses.
+        return normalized_source in ("espn_core", "espn_web", "espn")
     if normalized_league == "nfl":
         return normalized_source == "nflverse_regular_season"
     if normalized_league == "ncaaf":
@@ -249,7 +251,8 @@ def canonical_population_sql(
         # Only `espn_core` fixtures in the tests kept it looking healthy.
         # The <=2023 hoopR branch was dropped with those rows on 2026-08-05 --
         # see `source_owns_stats`. One publisher, every season.
-        clause += f" AND {prefix}source='espn_web'"
+        # `espn` is the current season, summed from the logs we refresh all day.
+        clause += f" AND {prefix}source IN ('espn_web','espn')"
     elif normalized_league == "ncaaf":
         clause += f" AND {prefix}source='cfbd'"
     elif normalized_league == "mls":

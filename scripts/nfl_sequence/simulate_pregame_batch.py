@@ -48,6 +48,27 @@ import try_policy as try_policy_module  # noqa: E402
 import simulate_pregame_game as game_cli  # noqa: E402
 
 SCHEMA = 'lp-statistical-game-batch-1'
+def validate_snapshot_preflight(snapshot):
+    """Block new forecast/replay snapshots with missing, inconsistent or contradictory QB evidence."""
+    evaluation_class = (snapshot.get('evaluation') or {}).get('class')
+    if evaluation_class not in ('prospective_forecast', 'post_kickoff_finalized'):
+        return None
+    from prop_identity import validated_priced_qbs
+    import roster_preflight
+    priced = validated_priced_qbs(snapshot)
+    rows, resolved = roster_preflight.check(snapshot, priced)
+    frozen = snapshot.get('roster_resolution')
+    rows.append(('frozen roster resolution matches',
+                 'PASS' if frozen and frozen.get('content_hash') == resolved['content_hash'] else 'FAIL',
+                 resolved['content_hash'][:12]))
+    rows.append(roster_preflight.exclusions_applied(snapshot, resolved))
+    bad = roster_preflight.failed(rows)
+    if bad:
+        raise ValueError('PREGAME_SNAPSHOT_PREFLIGHT_FAILED: ' + '; '.join(
+            f'{name}: {detail}' for name, _, detail in bad))
+    return rows
+
+
 PLAYER_CATEGORIES = {
     'passing': ('att', 'comp', 'yds', 'td', 'int', 'sacked', 'sack_yds'),
     'rushing': ('att', 'yds', 'td'),
@@ -351,6 +372,7 @@ def run_batch(args):
         snapshot = pregame_snapshot.build(
             args.db, args.game_id, args.as_of, args.kickoff_utc, args.kickoff_source_url,
             allow_unverified_current_schedule_exploratory=args.allow_unverified_current_schedule_exploratory)
+    validate_snapshot_preflight(snapshot)
     source_snapshot_sha256 = snapshot['snapshot_sha256']
     if bool(args.roster_snapshot) != bool(args.roster_provenance):
         raise ValueError('--roster-snapshot and --roster-provenance must be supplied together')
@@ -416,6 +438,8 @@ def run_batch(args):
             error = f'{type(exc).__name__}: {exc}'
             validation_error = record is not None
         outcome = _record_outcome(seed, record, error, validation_error)
+        if args.box_scores and record is not None:
+            outcome['box_score'] = record['stats']
         outcomes.append(outcome)
         if outcome['valid_full_game'] and record:
             games_with_player_stats += 1
@@ -527,6 +551,8 @@ def run_batch(args):
 
 
 def main(argv=None):
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game-id', help='published nfl_schedule game_id; required unless --snapshot-file is used')
     ap.add_argument('--as-of', help='timezone-qualified ISO-8601 cutoff; required unless --snapshot-file is used')
@@ -556,6 +582,8 @@ def main(argv=None):
                     help='research try-policy ablation; unconditional remains the control/default')
     ap.add_argument('--no-safety-table', action='store_true',
                     help='control arm: disable observed safety free kicks and retain the old safety blocker')
+    ap.add_argument('--no-box-scores', dest='box_scores', action='store_false',
+                    help='leave each seed\'s team and player box score out of the output (on by default)')
     ap.add_argument('--progress-every', type=int, default=1000,
                     help='print a progress line every N games; use 0 to disable')
     ap.add_argument('--out', help='also write the payload to this path')

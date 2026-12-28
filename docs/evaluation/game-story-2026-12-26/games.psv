@@ -1,0 +1,27 @@
+league|event|away|a|home|h|featured_team|player|market|line|over5|over20|actual|winner_stats
+nba|401910187|POR|113|WSH|123||||||||
+nba|401910188|CHA|111|ATL|107||||||||
+nba|401910189|IND|118|UTA|114|IND|Aaron Nesmith|threes|2|5|8|4|
+nba|401910190|NO|110|BKN|113|NO|Derik Queen|points|10.5|0|10|8|Julius Randle:points:33
+nba|401910191|TOR|84|ORL|94|TOR|RJ Barrett|points|19.5|0|9|28|
+nba|401910192|DET|115|CHI|106|CHI|Tre Jones|points|10.5|5|15|15|
+nba|401910193|PHX|109|DAL|117|DAL|Morez Johnson Jr.|points|11.5|4|5|8|Cooper Flagg:points:41
+nba|401910194|MEM|122|LAC|100|LAC|Darius Garland|threes|2.5|0|8||
+nhl|401892994|TBL|1|FLA|4|FLA|Anton Lundell|shots_on_goal|1.5|5|12|3|Matthew Tkachuk:points:3
+nhl|401892995|NYI|2|BOS|5|NYI|Matthew Schaefer|points|0.5|5|9|1|Pavel Zacha:goals:2
+nhl|401892996|NJD|1|BUF|5|BUF|Josh Doan|shots_on_goal|2.5|4|6|5|Josh Doan:goals:2,Josh Doan:points:3,Tage Thompson:goals:2,Tage Thompson:points:4
+nhl|401892997|TOR|2|MTL|3|MTL|Lane Hutson|shots_on_goal|1.5|0|11|2|
+nhl|401892998|CBJ|4|WSH|6|WSH|Aliaksei Protas|shots_on_goal|1.5|5|14|4|Alex Tuch:goals:3,Alex Tuch:points:3,Rasmus Sandin:points:3
+nhl|401892999|PIT|2|CAR|8|PIT|Kaedan Korczak|points|0.5|0|5|0|
+nhl|401893000|DET|1|NSH|3|NSH|Brady Skjei|shots_on_goal|1.5|5|11|4|
+nhl|401893001|WPG|3|MIN|2|MIN|Jonas Brodin|points|0.5|0|7|0|
+nhl|401893002|VAN|1|CGY|2|VAN|Filip Hronek|points|0.5|0|10|0|
+nhl|401893003|UTA|0|LAK|4|UTA|Vincent Trocheck|points|0.5|0|9|0|Adrian Kempe:goals:2,Kevin Fiala:goals:2
+nhl|401893004|VGK|3|SJS|4|VGK|Jack Eichel|points|1.5|0|5|1|
+nfl|401873145|CIN|41|IND|23|IND|Jonathan Taylor|receptions|3.5|3|6|1|Samaje Perine:rushing_yards:137
+nfl|401873147|WSH|17|MIN|10|MIN|T.J. Hockenson|receptions|4.5|4|6|6|Jacory Croskey-Merritt:rushing_yards:128,Antonio Williams:receiving_yards:103
+ncaaf|401874417|UVA|14|NU|20||||||||Caleb Komolafe:rushing_yards:105
+ncaaf|401874418|JMU|31|PIT|17||||||||
+ncaaf|401874419|ILL|35|UNC|14||||||||Jordan Anderson:rushing_yards:103,Ty Robinson:receiving_yards:102
+ncaaf|401874420|MRSH|41|CMU|24||||||||
+ncaaf|401874422|MINN|3|UCF|24||||||||

@@ -49,9 +49,13 @@ MIN_TRAIN_GAMES = 200
 # The adopted drive features (research/fbs/phase3/game_features_c.csv) are as-of team ratings over
 # every season from 2014. Loading only the scored seasons changes every feature value.
 FEATURE_FIRST_SEASON = 2014
-# Historical eligibility comes from the pinned cfbfastR coverage manifest, built offline by
-# backend/fbs_cfbfastr_coverage.py. It is never an ID list in code.
-COVERAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fbs_coverage")
+# Historical eligibility comes from the cfbfastR coverage manifest built by backend/fbs_cfbfastr_coverage.py. It is
+# never an ID list in code. It is a fact about the data, so it lives in the data folder, rebuilt by fbs_data_refresh.py
+# each week; backend/fbs_coverage is the 2026-10-17 research copy, used only while the data folder has none.
+_DATA_COVERAGE = os.path.join(DEFAULT_DATA_DIR, "fbs_coverage")
+COVERAGE_DIR = os.environ.get("FBS_COVERAGE_DIR") or (
+    _DATA_COVERAGE if os.path.isdir(_DATA_COVERAGE)
+    else os.path.join(os.path.dirname(os.path.abspath(__file__)), "fbs_coverage"))
 COVERAGE_MANIFEST = "cfbfastr_pbp_coverage.manifest.json"
 
 MODEL_IDS = ("g2", "c2", "g2h")

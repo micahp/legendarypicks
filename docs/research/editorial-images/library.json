@@ -1,0 +1,30 @@
+[
+  {
+    "id": "corum-reconstruction",
+    "league": "nfl", "player": "fixture:corum", "team": "LAR", "opponent": "SEA",
+    "kind": "illustration", "file": "corum-hero.png",
+    "sha256": "cc6bdc08ebe768411be9347735ebf5e92ab2ca8cd2ae310ee58cea7c30cbb08b",
+    "source": "homepage.webp", "prompt": "prompt.txt",
+    "rights": "test-only", "credit": "AI illustration",
+    "slots": {"hero": "as-is", "mobile": "review"},
+    "reason": "Desktop composition benchmark only. Likeness and publication clearance unverified."
+  },
+  {
+    "id": "corum-cleveland", "league": "nfl", "player": "fixture:corum", "team": "LAR", "opponent": "CLE",
+    "kind": "photo", "source": "https://commons.wikimedia.org/wiki/File:Blake_Corum_-_Preseason_2025_Los_Angeles_Rams_at_Cleveland_Browns_(cropped).jpg",
+    "rights": "pending", "credit": "Erik Drost, CC BY 4.0",
+    "slots": {"hero": "review"}, "reason": "Check wider original before editing. Cleveland game, not Seattle."
+  },
+  {
+    "id": "doncic-cleveland", "league": "nba", "player": "fixture:doncic", "team": "LAL", "opponent": "CLE",
+    "kind": "photo", "source": "https://commons.wikimedia.org/wiki/File:Luka_Doncic_and_Nae%27Qwan_Tomlin_(55095317361).jpg",
+    "rights": "pending", "credit": "Erik Drost, CC BY 4.0",
+    "slots": {"story": "review"}, "reason": "Check the landscape original in the card before requesting an edit."
+  },
+  {
+    "id": "ovechkin-flyers", "league": "nhl", "player": "fixture:ovechkin", "team": "WSH", "opponent": "PHI",
+    "kind": "photo", "source": "https://commons.wikimedia.org/wiki/File:Alexander_Ovechkin_in_2026.jpg",
+    "rights": "pending", "credit": "Quintin Soloviev, CC BY 4.0",
+    "slots": {"story": "review"}, "reason": "Check a landscape crop of the portrait before extending the background."
+  }
+]

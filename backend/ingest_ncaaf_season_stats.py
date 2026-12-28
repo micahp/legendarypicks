@@ -146,7 +146,8 @@ def publish(db_path: str, season: int, log_rows: list[dict]) -> int:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--season", type=int, default=2025)
+    parser.add_argument("--season", type=int,
+                        help="Default: the newest season with logs")
     parser.add_argument("--db", default=os.environ.get("LP_DB_PATH"))
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
@@ -156,17 +157,23 @@ def main(argv=None) -> int:
     connection = sqlite3.connect(args.db)
     connection.row_factory = sqlite3.Row
     try:
-        log_rows = _load_log_rows(connection, args.season)
+        season = args.season or connection.execute(
+            "SELECT MAX(season) FROM player_game_logs WHERE league=? AND game_type=?",
+            (LEAGUE, GAME_TYPE),
+        ).fetchone()[0]
+        log_rows = _load_log_rows(connection, season)
         resolved = resolve_players(connection, log_rows)
     finally:
         connection.close()
 
-    print(f"log_rows={len(log_rows)} resolved={len(resolved)} season={args.season}")
+    print(f"log_rows={len(log_rows)} resolved={len(resolved)} season={season}")
     if not args.apply:
         print("dry_run=ok (pass --apply to publish)")
         return 0
-    count = publish(args.db, args.season, resolved)
-    print(f"published={count} season={args.season}")
+    if not resolved:
+        raise RuntimeError(f"no NCAAF {season} logs; nothing published")
+    count = publish(args.db, season, resolved)
+    print(f"published={count} season={season}")
     return 0
 
 

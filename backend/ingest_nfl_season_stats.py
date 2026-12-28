@@ -13,11 +13,13 @@ import hashlib
 import os
 import sqlite3
 import sys
+import time
 import urllib.request
 from decimal import Decimal, ROUND_HALF_UP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from ingest_nfl_weekly_stats import CACHE_MAX_AGE_S, fetch_gsis_to_espn  # noqa: E402
 from league_stats import publish_player_stats  # noqa: E402
 from nfl_rankings import NFL_REGULAR_SEASON_SOURCE  # noqa: E402
 from team_codes import normalize_optional  # noqa: E402
@@ -64,7 +66,9 @@ def _per_game(value, games):
 def fetch_artifact(year: int, cache_dir: str) -> tuple[str, str]:
     os.makedirs(cache_dir, exist_ok=True)
     path = os.path.join(cache_dir, f"stats_player_reg_{year}.parquet")
-    if not os.path.exists(path):
+    # This season's file is rewritten all season; a cache that never expires would
+    # publish the first download forever once this runs daily.
+    if not os.path.exists(path) or time.time() - os.path.getmtime(path) > CACHE_MAX_AGE_S:
         urllib.request.urlretrieve(URL.format(year=year), path)
     with open(path, "rb") as handle:
         digest = hashlib.sha256(handle.read()).hexdigest()
@@ -97,7 +101,8 @@ def load_source_rows(path: str, year: int) -> list[dict]:
     return rows
 
 
-def resolve_rows(connection: sqlite3.Connection, source_rows: list[dict]) -> list[dict]:
+def resolve_rows(connection: sqlite3.Connection, source_rows: list[dict],
+                 gsis_to_espn: dict[str, str] | None = None) -> list[dict]:
     player_columns = {
         row[1] for row in connection.execute("PRAGMA table_info(players)")
     }
@@ -121,6 +126,21 @@ def resolve_rows(connection: sqlite3.Connection, source_rows: list[dict]) -> lis
             f"players has {len(duplicate_ids)} duplicate NFL GSIS identities"
         )
     identity = {str(row["nfl_gsis_id"]): row for row in identity_rows}
+    # A player signed this season can be in the index with an ESPN id and no GSIS id
+    # yet. nflverse publishes the crosswalk, and the weekly ingest already uses it.
+    missing = {str(row["player_id"]) for row in source_rows} - set(identity)
+    if missing and gsis_to_espn:
+        by_espn: dict[str, list] = {}
+        for row in connection.execute(
+            """SELECT id, name, espn_id FROM players
+                WHERE league='nfl' AND espn_id IS NOT NULL
+                  AND COALESCE(nfl_gsis_id,'')=''"""
+        ):
+            by_espn.setdefault(str(row["espn_id"]), []).append(row)
+        for gsis_id in missing:
+            matches = by_espn.get(gsis_to_espn.get(gsis_id, ""), [])
+            if len(matches) == 1:
+                identity[gsis_id] = matches[0]
     unresolved = [
         row for row in source_rows if str(row["player_id"]) not in identity
     ]
@@ -240,7 +260,8 @@ def main(argv=None):
     connection = sqlite3.connect(args.db)
     connection.row_factory = sqlite3.Row
     try:
-        resolved = resolve_rows(connection, source_rows)
+        resolved = resolve_rows(
+            connection, source_rows, fetch_gsis_to_espn(args.cache_dir))
     finally:
         connection.close()
 

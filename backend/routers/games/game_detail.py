@@ -1,8 +1,12 @@
 """routers/games/game_detail.py — per-game detail, boxscore, pbp, info, roster."""
+import logging
+
 from fastapi import HTTPException, Query
 from typing import Optional
 from _core import *
 from team_stats_contract import build_team_aggregates
+from core_snapshots import capture_box, final_box_captured
+import datetime as dt
 from . import router
 
 
@@ -57,6 +61,36 @@ def get_boxscore(league: str, game_id: str):
         raise HTTPException(404, str(e))
 
 
+# A live box is refreshed when its newest capture is older than this.
+LIVE_BOX_REFRESH_SECONDS = 60
+
+
+def _box_needs_capture(lg, game_id, out):
+    """Should this page view capture the box? Only for a game that has started:
+    a final not yet captured from a completed summary, or a live game whose
+    stored box is missing or more than a minute old."""
+    state = out.get("state")
+    if state == "post":
+        with closing(_db()) as con:
+            return not final_box_captured(con, lg, game_id)
+    if state == "in":
+        if not out["team_stats"]:
+            return True
+        with closing(_db()) as con:
+            row = con.execute(
+                "SELECT MAX(captured_at) FROM team_game_stats WHERE league=? AND game_id=?",
+                (lg, game_id)).fetchone()
+        try:
+            newest = dt.datetime.fromisoformat(row[0])
+        except (TypeError, ValueError):
+            return True
+        if newest.tzinfo is None:
+            newest = newest.replace(tzinfo=dt.timezone.utc)
+        age = dt.datetime.now(dt.timezone.utc) - newest
+        return age.total_seconds() > LIVE_BOX_REFRESH_SECONDS
+    return False
+
+
 @router.get("/api/{league}/game/{game_id}/detail")
 def get_game_detail(league: str, game_id: str):
     """NBA/NHL game detail: persisted team stats, scoring timeline, venue, and strength priors."""
@@ -72,7 +106,7 @@ def get_game_detail(league: str, game_id: str):
            "start_time": None,
            # The publisher's phase (ESPN season_type 1/2/3, slug preseason/regular-season/
            # post-season), so the game page can say "preseason" the way the score cards do.
-           "season_type": None, "season_slug": None}
+           "season_type": None, "season_slug": None, "subtitle": None}
     # Game state up front so we NEVER label a live/upcoming game "final".
     #
     # DB FIRST. The scoreboard ingest writes a snapshot per minute for a live
@@ -104,7 +138,7 @@ def get_game_detail(league: str, game_id: str):
             # source-of-record can never blank out a number we already have.
             if snap_state == "post" and snap_score:
                 out["final_score"] = snap_score
-            for field in ("period", "clock", "status_detail", "season_type", "season_slug"):
+            for field in ("period", "clock", "status_detail", "season_type", "season_slug", "subtitle"):
                 value = _snapshot_field(lg, game_id, field)
                 if value is not None:
                     out[field] = value
@@ -165,6 +199,21 @@ def get_game_detail(league: str, game_id: str):
             pass
     # Read from DB
     _read_game_detail_from_db(lg, game_id, out)
+
+    # NBA/NHL box score + scoring timeline. These tabs read team_game_stats and
+    # scoring_plays, and nothing else writes those rows for an ESPN id between
+    # runs of the scheduled capture (capture_final_boxscores.py), so a game that
+    # has started and is missing them is captured right here: from the stored
+    # completed summary when we have one, ESPN otherwise. This used to live in the
+    # fallback below, gated on `not context`; since 2026-08-27 the snapshot always
+    # supplies context, so it never ran and every NBA/NHL page lost both tabs.
+    if has_boxscore and _box_needs_capture(lg, game_id, out):
+        try:
+            capture_box(lg, game_id)
+        except Exception:
+            pass  # a publisher failure leaves the tabs as they were
+        out["team_stats"], out["scoring_plays"] = [], []
+        _read_game_detail_from_db(lg, game_id, out)
 
     # UFC finish detail (method/round/clock): the snapshot carries it for
     # fights captured after the finish. The frontend ScoreStrip/GameCard
@@ -347,6 +396,14 @@ def _summary_not_started(sm):
         return False
 
 
+# ESPN's football box-score group names, as the page labels them.
+BOX_GROUP_LABELS = {
+    "passing": "Passing", "rushing": "Rushing", "receiving": "Receiving", "fumbles": "Fumbles",
+    "defensive": "Defense", "interceptions": "Interceptions", "kickReturns": "Kick Returns",
+    "puntReturns": "Punt Returns", "kicking": "Kicking", "punting": "Punting",
+}
+
+
 @router.get("/api/{league}/game/{game_id}/boxscore")
 def get_game_boxscore(league: str, game_id: str):
     """Live per-tab box score: team stats + player stat tables (US sports) or
@@ -420,7 +477,10 @@ def get_game_boxscore(league: str, game_id: str):
         team_info = pgrp.get("team", {})
         team_abbr = team_info.get("abbreviation", "")
         for sg in pgrp.get("statistics", []):
-            group_name = (sg.get("type") or "").capitalize()
+            # MLB names a group in `type` (batting, pitching); NFL and NCAAF in `name` (passing, kickReturns, ...).
+            # Without `name`, every NFL group arrived unnamed and the page had to guess it from its columns.
+            raw = sg.get("type") or sg.get("name") or ""
+            group_name = BOX_GROUP_LABELS.get(raw, raw[:1].upper() + raw[1:])
             labels = sg.get("labels", [])
             rows = []
             for ath in sg.get("athletes", []):
@@ -440,6 +500,36 @@ def get_game_boxscore(league: str, game_id: str):
     return {"available": True, "teams": teams, "players": players}
 
 
+@router.get("/api/nfl/game/{game_id}/highlights")
+def nfl_highlights(game_id: str):
+    from nfl_highlights import read
+    from nfl_recap import espn_clips
+    data = read(game_id)
+    summary = _stored_nfl_final(game_id)
+    return {**data, "clips": data["clips"] + (espn_clips(summary) if summary else [])}
+
+
+def _stored_nfl_final(game_id: str):
+    from nfl_highlights import stored_final
+    try:
+        with closing(_db()) as con:
+            return stored_final(con, game_id)
+    except sqlite3.Error:
+        logging.getLogger(__name__).warning("NFL stored summary unavailable", exc_info=True)
+    return None
+
+
+@router.get("/api/nfl/game/{game_id}/recap")
+def nfl_recap(game_id: str):
+    """Headline and photo for a finished game. Stored final only, no publisher request."""
+    from nfl_recap import recap
+    summary = _stored_nfl_final(game_id)
+    if not summary:
+        return {"recap": None}
+    with closing(_db()) as con:
+        return {"recap": recap(con, summary)}
+
+
 @router.get("/api/{league}/game/{game_id}/playbyplay")
 def get_game_playbyplay(league: str, game_id: str):
     """Live per-tab play-by-play: chrono plays (US sports) or key events (soccer)."""
@@ -447,8 +537,11 @@ def get_game_playbyplay(league: str, game_id: str):
     if lg in ("atp", "wta", "ufc", "cod"):
         return {"available": False}
 
+    # Final settlement snapshots can already contain the full drive list.
+    # Keep the old fallback for live games and incomplete stored payloads.
+    sm = _stored_nfl_final(game_id) if lg == "nfl" else None
     try:
-        sm = espn.summary(league, game_id)
+        sm = sm or espn.summary(league, game_id)
     except Exception:
         return {"available": False}
 
@@ -495,7 +588,11 @@ def get_game_playbyplay(league: str, game_id: str):
         return {"available": True, "events": events}
 
     # ── US team sports ──
-    plays_raw = sm.get("plays")
+    if lg in ("nfl", "ncaaf"):
+        from espn_client.nfl import football_summary_plays
+        plays_raw = football_summary_plays(sm)
+    else:
+        plays_raw = sm.get("plays")
     if not plays_raw:
         return {"available": False}
 
@@ -507,7 +604,9 @@ def get_game_playbyplay(league: str, game_id: str):
     for p in plays_raw:
         pd = p.get("period") or {}
         pd_num = pd.get("number", 0)
-        pd_label = pd.get("displayValue", "")
+        pd_label = pd.get("displayValue") or ""
+        if not pd_label and lg in ("nfl", "ncaaf") and isinstance(pd_num, int) and pd_num > 0:
+            pd_label = f"Q{pd_num}" if pd_num <= 4 else f"OT {pd_num - 4}"
 
         if pd_num != current_period:
             if current_period is not None:
@@ -518,6 +617,7 @@ def get_game_playbyplay(league: str, game_id: str):
 
         clock = (p.get("clock") or {}).get("displayValue", "")
         current_plays.append({
+            **({"playId": str(p["id"])} if lg == "nfl" and p.get("id") else {}),
             "clock": clock,
             "text": p.get("text", ""),
             "scoreAway": p.get("awayScore"),
@@ -605,8 +705,11 @@ def get_game_gameinfo(league: str, game_id: str):
                 "wind": w.get("wind") or w.get("windSpeed"),
             }
 
+    from espn_client.scoreboard import _competition_subtitle
     result: dict = {
         "available": True,
+        # The summary carries the bowl name as header.gameNote, not competition notes.
+        "subtitle": _competition_subtitle(comp) or (header.get("gameNote") or "").strip() or None,
         "venue": venue_data.get("fullName", ""),
         "city": (venue_data.get("address") or {}).get("city", ""),
         "attendance": gi.get("attendance"),

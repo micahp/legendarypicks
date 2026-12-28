@@ -11,6 +11,7 @@ live in _core.py. See docs/RETRO-2026-06-27.md for why the 2125-line god-file wa
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import os
+from contextlib import closing
 
 
 # --- esports API keys: self-hydrate BEFORE importing routers ------------------------------------
@@ -49,7 +50,8 @@ def _hydrate_esports_keys():
 _hydrate_esports_keys()
 
 import espn_client as espn  # noqa: E402  (must import after key hydration; grid.py reads its key at import)
-from _core import ALLOWED_ORIGINS, _normalize_name  # noqa: E402  (_normalize_name re-exported for ingest scripts)
+from _core import ALLOWED_ORIGINS, _db, _normalize_name  # noqa: E402  (_normalize_name re-exported for ingest scripts)
+from news_editorial import ensure_image_column  # noqa: E402
 from routers import (  # noqa: E402
     games,
     players,
@@ -79,11 +81,18 @@ from routers import (  # noqa: E402
     home,
 )
 
+with closing(_db()) as _con:
+    ensure_image_column(_con)
+    _con.commit()
+
 app = FastAPI(title="Legendary Picks Sports API", description="Multi-league sports data (ESPN)", version="2.0.0")
 print(f"DEBUG: espn_client leagues: {sorted(espn.LEAGUES)}")
 app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
+# PWHL before games: /api/{league}/games and its siblings would otherwise answer 404 for it.
+from routers import pwhl as pwhl_router  # noqa: E402
+app.include_router(pwhl_router.router)
 app.include_router(games.router)
 from routers.models import nfl as nfl_playoff_odds  # noqa: E402
 from routers.games import soccer_form  # noqa: E402
@@ -109,6 +118,10 @@ app.include_router(nfl_usage.router)
 app.include_router(nfl_model.router)
 app.include_router(nhl_model.router)
 app.include_router(nba_model.router)
+from routers import nba_weekly_lineups as nba_weekly_lineups_router  # noqa: E402
+app.include_router(nba_weekly_lineups_router.router)
+from routers import nba_dfs as nba_dfs_router  # noqa: E402
+app.include_router(nba_dfs_router.router)
 app.include_router(fbs_model.router)
 app.include_router(home.router)
 app.include_router(nfl_playoff_odds.router)
@@ -118,6 +131,12 @@ app.include_router(nfl_schedule_api.router)
 app.include_router(watch.router)
 from routers import radio as radio_router  # noqa: E402
 app.include_router(radio_router.router)
+from routers import brackets as brackets_router  # noqa: E402
+app.include_router(brackets_router.router)
+from routers import compete as compete_router  # noqa: E402
+app.include_router(compete_router.router)
+from routers import billing as billing_router  # noqa: E402
+app.include_router(billing_router.router)
 # League news engine router registered above (news) — see routers/news.py.
 
 

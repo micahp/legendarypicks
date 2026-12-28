@@ -1,0 +1,183 @@
+{
+ "seeds_per_game": 10,
+ "games": 13,
+ "games_with_all_seeds_valid": 10,
+ "rows": [
+  {
+   "game": "2026_14_ATL_CLE",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_ATL_CLE.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_ATL_CLE.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_ATL_CLE.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_BUF_GB",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_BUF_GB.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_BUF_GB.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_BUF_GB.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 9,
+   "error": null,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_CHI_MIA",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_CHI_MIA.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_CHI_MIA.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_CHI_MIA.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_HOU_WAS",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_HOU_WAS.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_HOU_WAS.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_HOU_WAS.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_IND_PHI",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_IND_PHI.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_IND_PHI.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_IND_PHI.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_KC_CIN",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_KC_CIN.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_KC_CIN.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_KC_CIN.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 9,
+   "error": null,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_LAC_LV",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_LAC_LV.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_LAC_LV.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_LAC_LV.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_LA_SF",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_LA_SF.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_LA_SF.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_LA_SF.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_MIN_NE",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_MIN_NE.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_MIN_NE.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_MIN_NE.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_NO_CAR",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_NO_CAR.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_NO_CAR.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_NO_CAR.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_NYG_SEA",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_NYG_SEA.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_NYG_SEA.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_NYG_SEA.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  },
+  {
+   "game": "2026_14_PIT_JAX",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_PIT_JAX.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_PIT_JAX.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_PIT_JAX.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 9,
+   "error": null,
+   "status_counts": {
+    "blocked": 1,
+    "complete_regulation": 9
+   }
+  },
+  {
+   "game": "2026_14_TEN_DET",
+   "snapshot": "/root/runs/week-14/snapshots/week14-seed-input-v2/2026_14_TEN_DET.json",
+   "out": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_TEN_DET.json",
+   "log": "/root/runs/week-14/seeds/week14-13games-10seeds-box-20261213/2026_14_TEN_DET.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_regulation": 10
+   }
+  }
+ ]
+}

@@ -112,7 +112,11 @@ def fetch_report(report: str, season: int) -> list[dict]:
                 [{"property": "playerId", "direction": "ASC"}],
                 separators=(",", ":"),
             ),
-            "cayenneExp": f"seasonId={int(season)} and gameTypeId=2",
+            # A range, as nhl.com's own stats page asks. Since 2026-12-17 the publisher
+            # answers `seasonId=<season>` with 400 "Unsupported request (SEASON)".
+            "cayenneExp": (
+                f"gameTypeId=2 and seasonId<={int(season)} and seasonId>={int(season)}"
+            ),
         })
         document = _get(f"{BASE.format(report=report)}?{query}")
         page = document.get("data") or []

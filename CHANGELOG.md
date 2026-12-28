@@ -1,3 +1,161 @@
+## v10.5.2
+
+### Game Info
+
+- Game Info shows the bowl name. ESPN's game summary puts it in header.gameNote, not in the competition notes that v10.5.1 read.
+
+## v10.5.1
+
+### Mobile news feed
+
+- The news feed shows game previews and recaps. A preview shows before the game starts. A recap shows after the game is final. Each story stays in the feed for 48 hours.
+- New routes: /api/news/game-stories and /api/news/game-stories/{league}/{game_id}/{kind}.
+- Postponed, cancelled and suspended games get no story.
+
+### Bowl games and game pages
+
+- Bowl games show ESPN's published bowl name on the scoreboard, the game page and Game Info.
+- College football and NFL play-by-play reads plays from ESPN's drive list. College football play-by-play was empty before.
+- The scoreboard ingest revisits a bowl date once when its saved games have no bowl name.
+
+### NHL forecasts
+
+- NHL forecasts write to the nhl_forecasts table in the NHL model DB. The old JSONL ledger stays as a read-only archive outside git.
+
+## v10.5.0
+
+### College football model
+
+- The model refits each week. A Monday job downloads the season's newest SportsDataverse files, rebuilds the play coverage table, checks the fit and runs parity before it uses them.
+- The 2026-10-17 schedule pin is gone. The model now trains through the latest published week.
+- The slate comes from site.web.api.espn.com. site.api.espn.com has refused this host since 2026-12-02, which stopped every forecast and lock for two weeks.
+- Bowl and CFP games get forecasts and T-90 locks again.
+
+### News
+
+- Player pages show ESPN news again. Player search, league news and MLB team schedules read site.web.api.espn.com.
+
+### CFP Bracket Challenge
+
+- The bracket never shows a raw game id such as R1-0.
+
+### Timers
+
+- League timers stop by themselves when a league is out of season. The season dates come from the league_activity table, not from dates in code.
+- The NFL lock timers run Thursday to Monday, 06:00 to 20:55 Central. The NBA and NHL lock timers run 07:00 to 23:59 Central.
+
+## v10.4.1
+
+### NFL fantasy rankings
+
+- Team rosters come from site.web.api.espn.com. site.api.espn.com refuses this host.
+- A short first name matches its long form when the last names match (Drew and Andrew Ogletree).
+- An ESPN roster row that is not a current player is skipped by its ESPN id and recorded in the slate. One row so far: Billy Kilmer (born 1939) on WAS. Any other unknown id still stops the build.
+
+### CFP Bracket Challenge
+
+- The prod backend reads the bracket store (LP_BRACKETS_DB). Before this, /brackets showed "Bracket store not configured". Entries stay closed.
+
+## v10.4.0
+
+All work merged to dev since v10.3.0 (525 commits).
+
+### Props board
+
+- The game slate is now part of the Props board. There is one page for lines and games.
+- More props load by themselves when you scroll down.
+- Game details open on the Props tab.
+
+### College football
+
+- The NCAAF playoff tabs show the shared postseason view: field, results and bracket.
+- Verified CFP final scores and the official field records.
+- Team scouting articles for the CFP field, with editorial capsules and links to the evidence.
+- NCAAF radio links on game pages.
+- The CFP Bracket Challenge (/brackets) is in this build. It is still exploratory, so it is not in the top navigation. The CFP league page links to it.
+
+### NFL projections
+
+- Opportunity V1 weekly projections and the fantasy projection routes (/api/nfl/projections, /api/nfl/fantasy-projections).
+- The weekly forecast lifecycle checks the cutoff and the rank composition.
+
+### Tennis
+
+- The v1 and v2 tennis models each have their own route. v2 is active and v1 is kept.
+- v1 forecasts are stored, locked and graded next to v2.
+
+### Fixes
+
+- A UFC fighter no longer shows the stored opponent as their team.
+- Mobile shell navigation layout.
+
+### Runtime and research
+
+- The backend image runs Python 3.12.13 and installs from a hashed lock file.
+- NFL model work: V1 Complete candidate, V1.7 launch gate, official current rosters, cutoff elevations, the family runner and the Oracle snapshot builders.
+- Expo internal preview of the app (not deployed).
+
+## v10.3.0
+
+### NFL box score
+
+- One table per stat group, stacked. Columns line up and nothing runs out of the card.
+- Each name sits next to its numbers on desktop. On phones, the name column stays in place while wide tables scroll.
+- Group names come from ESPN. Interceptions no longer show under Passing. Kicking, punting, kick returns and punt returns each get their own table.
+- Each team gets its own total. Counts add, LONG is the longest, C/ATT and SACKS add both parts. Averages and ratings stay blank.
+
+### Oracle
+
+- The oracle is on dev: the next NFL slate, its projection status and the last simulation run.
+- Snapshot, snap-count and streak builders. Snapshots record their input checks.
+- Forward-Platt prop rows use the canonical sportsbook line.
+
+### NFL rosters
+
+- Roster resolution V2: one resolver for SLC rosters, plus the batch converter.
+- A retrospective tool reads official gamebook rosters. It treats them as postgame evidence only.
+
+### Research tools
+
+- A reusable SLC model-family runner, driven by a JSON config.
+- A read-only props-vs-simulation report. It refuses a run with no complete games.
+- The forward-Platt prop model stays a research candidate only.
+
+## v10.2.0
+
+### NBA player identities
+
+- Roster sync sends every NBA identity decision through one resolver. It reuses, attaches or holds a player. It never creates a duplicate player.
+- Gate G reads reviewed nba.com IDs and checks them against nba.com's published names. Gate B uses the canonical G/F/C positions and holds non-NBA clubs.
+- The daily job now runs the NFL roster sync.
+
+### NFL injury recovery, weeks 2 to 9
+
+- Recovers availability from the nflverse schedule and official Sunday inactive reports.
+- Uses pregame source timing. A player missing from the inactive list is never treated as active.
+- Source files are pinned under `docs/research`.
+
+### Fixes
+
+- Receiving stats stay when a player has zero targets.
+- The settlement boxscore import runs under the Python 3.8 dev venv.
+- The UFC current-card run takes one lock. Its two timers can no longer run at the same time.
+
+### Docs
+
+- Props forecast discovery spec, and the backup and orderflow notes.
+
+## v10.1.5
+
+### Breaking change: database schema
+
+- `players.nba_id` is now `players.hoopr_id`, on dev and prod. The HTTP API and the frontend are not affected: no route or page used the old name.
+- The column always held hoopR (ESPN) athlete IDs, not official NBA.com IDs. Official NBA.com IDs stay in `player_source_ids` (source `nba.com`).
+- Values, hash and row count are unchanged (541 values).
+- Who is affected: any outside script or query that reads `players.nba_id`. Change it to `players.hoopr_id`.
+- Migration: `backend/migrate_players_hoopr_id.py` (dry run by default, `--apply`, `--rollback`). It is idempotent. Rollback restores the old name.
+- Code that must still open an old database reads either name.
+
 ## v10.1.4
 
 ### League navigation

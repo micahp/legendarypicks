@@ -10,6 +10,7 @@ This list is the reason it is kept. Do not delete an entry on a file name alone.
 | `picks.db.bak-pre-unbind-20261027` (2.9 GB) | `/root/legendarypicks/backend/data/` | 2026-10-27, incident | Production before the 2026-10-27 identity unbind. Pinned in `docs/incidents/2026-10-27-identity.md` | Never by this list. Pinned |
 | `picks.db.bak-pre-thayllon-20261027` (2.9 GB) | `/root/legendarypicks/backend/data/` | 2026-10-27, incident | Production before the Thayllon identity change. Pinned in `docs/incidents/2026-10-27-identity.md` | Never by this list. Pinned |
 | `picks.db.bak-premigrate-ufc-roster-20261025-232329` (2.9 GB) | `/root/legendarypicks/backend/data/` | 2026-10-25 23:23 | Production before the UFC roster migration. The pinned UFC copy in `docs/incidents/2026-10-27-identity.md` | Never by this list. Pinned |
+| `prod-2026-12-27-pre-daily-pbp/picks.db` (4.8 GB) | `/root/lp-data/backups/` | 2026-12-27 21:52 | Production before the daily job first loaded NFL play-by-play. Passed `quick_check` | The owner says it can go |
 
 ## Not kept by this work, and not decided here
 
@@ -42,6 +43,18 @@ not counted here.
 - `/root/legendarypicks/backend/data/picks.dev.db.bak-pre-mls-identity-closure-20261028-1812` (3.05 GiB), made with
   `VACUUM INTO` and verified with `quick_check`. Deleted at the owner's request. This was the dev database restore point
   made before the MLS identity closure work.
+
+## Deleted by owner, 2026-11-15
+
+- `/root/legendarypicks/backend/data/picks.db.bak-premigrate-nfl-inputs-20261104T214716` (3.0 GiB), made by the NFL
+  inputs migration on 2026-11-04. Not pinned, not named in any doc. Deleted at the owner's request to free disk (100% full).
+  Kept: the three pinned incident copies above, and `picks.db.bak-premigrate-ufc-timer-20261115-052431`, the restore point of
+  the 2026-11-15 history job that failed when it ran the UFC refresh at the same time as `legendarypicks-ufc-fight-stats-prod`.
+
+## Deleted by owner, 2026-12-27
+
+- `picks.db` in `/root/lp-data/backups/prod-2026-12-26-pre-d10ded12` and in `prod-2026-12-26-pre-nfl-pbp` (4.7 GB each).
+  Deleted at the owner's request to free disk (98% full), after the 2026-12-27 copy above passed `quick_check`.
 
 ## Naming
 

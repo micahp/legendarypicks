@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import TeamLogo from '../TeamLogo'
 import LiveDot from '../LiveDot'
 import { Eyebrow, SectionHeader } from './primitives'
 import { LiveCard, buildBroadcastViews } from '../../pages/esports'
@@ -104,22 +104,11 @@ function initialsOf(name: string): string {
   return chars.join('') || '?'
 }
 
-/* A fixed 20px crest slot (layout-shift prevention): the verified logo renders object-contain
- * with alt text; a neutral initials fallback shows when there is no verified logo or the image
- * fails to load. The slot is always reserved, so rows never reflow. */
 function ClubLogo({ clubName, logo }: { clubName: string; logo?: string | null }) {
-  const [failed, setFailed] = useState(false)
-  const show = Boolean(logo) && !failed
   return (
-    <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded bg-zinc-800"
-          data-club-logo={show ? 'image' : 'fallback'}>
-      {show ? (
-        <img src={logo as string} alt={`${clubName} logo`} width={20} height={20}
-             loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}
-             className="h-5 w-5 object-contain" />
-      ) : (
-        <span className="text-[9px] font-bold uppercase tracking-wide text-zinc-400">{initialsOf(clubName)}</span>
-      )}
+    <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded bg-zinc-800">
+      <TeamLogo league="esports" team={{ name: clubName, logo }} size={20} alt={`${clubName} logo`}
+        fallback={<span className="text-[9px] font-bold uppercase tracking-wide text-zinc-400">{initialsOf(clubName)}</span>} />
     </span>
   )
 }

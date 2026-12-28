@@ -1,7 +1,21 @@
 import { render, screen } from '@testing-library/react'
 import NewsTab from './NewsTab'
-import { LeagueSection } from '../News/LeagueSection'
 import type { LeagueNews } from '../News/LeagueSection'
+import { EditorialSection, useEditorialFeed } from '../News/EditorialFeed'
+
+jest.mock('../News/EditorialFeed', () => {
+  const actual = jest.requireActual('../News/EditorialFeed')
+  return { ...actual, useEditorialFeed: jest.fn() }
+})
+
+const mockFeed = useEditorialFeed as jest.Mock
+const article = { id: 1, league: 'mls', headline: 'CAS to hear appeal',
+  url: 'https://y.example', source: 'ESPN', published: '2026-08-17T12:00:00Z',
+  summary: '', image_url: null, source_count: 1, sources: [] }
+const editorial = (featured: typeof article[] = [], latest: typeof article[] = []) =>
+  ({ data: { featured, latest, leagues: ['mls', 'tennis'] }, loading: false, retry: jest.fn() })
+
+beforeEach(() => mockFeed.mockReturnValue(editorial([article])))
 
 const feed: LeagueNews = {
   conversations: [{
@@ -22,25 +36,26 @@ const feed: LeagueNews = {
 }
 
 describe('league hub News tab', () => {
-  it('renders exactly what the News page renders for that league', () => {
-    // The tab must not be a second design of the same thing: it delegates to the
-    // News page's own LeagueSection, so the markup is identical by construction.
+  it('renders the same editorial hierarchy as the News page', () => {
+    const value = editorial([article])
+    mockFeed.mockReturnValue(value)
     const tab = render(<NewsTab league="mls" news={feed} loading={false} error={null} />)
-    const tabHtml = tab.container.innerHTML
+    const sharedMarkup = tab.container.querySelector('section section')?.innerHTML
     tab.unmount()
-
-    const page = render(<LeagueSection league="mls" data={feed} />)
-    expect(tabHtml).toBe(page.container.innerHTML)
+    const page = render(<EditorialSection feed={value} />)
+    expect(sharedMarkup).toBe(page.container.querySelector('section')?.innerHTML)
   })
 
   it('shows the section even with nothing in the feed', () => {
+    mockFeed.mockReturnValue(editorial())
     render(<NewsTab league="nba" news={null} loading={false} error={null} />)
-    expect(screen.getByText(/No classified news yet for NBA/)).not.toBeNull()
+    expect(screen.getByText(/No recent publisher news available/)).not.toBeNull()
   })
 
   it('surfaces the endpoint reason on failure', () => {
     render(<NewsTab league="nba" news={null} loading={false} error="News is unavailable." />)
     expect(screen.getByText('News is unavailable.')).not.toBeNull()
+    expect(screen.getByText(article.headline)).not.toBeNull()
   })
 
   it('labels each item by its source league in a combined feed', () => {
@@ -51,6 +66,7 @@ describe('league hub News tab', () => {
       other: 0,
     }
 
+    mockFeed.mockReturnValue(editorial([], [{ ...article, league: "wta", headline: "WTA story" }]))
     render(<NewsTab league="tennis" news={tennisFeed} loading={false} error={null} showLeague />)
 
     expect(screen.getByText(/ATP · ATP story/)).toBeTruthy()
@@ -58,3 +74,4 @@ describe('league hub News tab', () => {
     expect(screen.getByText('WTA story')).toBeTruthy()
   })
 })
+

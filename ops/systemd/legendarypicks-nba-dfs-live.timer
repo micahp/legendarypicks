@@ -1,0 +1,12 @@
+[Unit]
+Description=Check for live NBA daily fantasy games every 3 minutes
+
+[Timer]
+# :05 so the :21 and :51 runs are done before the ingest runner starts at :22 and :52.
+OnCalendar=*-*-* *:00/3:05
+AccuracySec=1s
+Persistent=false
+Unit=legendarypicks-nba-dfs-live.service
+
+[Install]
+WantedBy=timers.target

@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import e1_drive as e1  # noqa: E402
 import game_stats  # noqa: E402
 import reducer  # noqa: E402
+import pregame_snapshot  # noqa: E402
 
 NORMAL_MODE = 'normal_nfl_game'
 EXCEPTION_MODE = 'explicit_exception_scenario'
@@ -158,6 +159,11 @@ def two_minute_stop(quarter, before, after, warned_quarters):
 
 def other(team, teams):
     return teams[1] if team == teams[0] else teams[0]
+
+
+def _is_valid_full_game(snapshot, complete, blocker, guarded, unsupported):
+    """Game validity is about a complete, supported simulation; snapshot evidence is reported separately."""
+    return bool(snapshot and complete and blocker is None and not guarded and not unsupported)
 
 
 def fg_bucket(yardline_100):
@@ -281,15 +287,30 @@ class Reference:
         for key in ('posteam', 'defteam', 'air_yards', 'yards_after_catch', 'timeout_team', 'out_of_bounds'):
             out[key] = None
 
+        # The depth chart is not the game-day roster: a player Out or inactive never takes part. With a frozen roster
+        # resolution (roster_preflight) the passer is its resolved QB1; without one, Out players are removed and the
+        # highest-ranked remaining QB passes.
+        resolution = (snapshot.get('roster_resolution') or {}).get(side)
+        if resolution is not None:
+            excluded_ids = {p['gsis_id'] for p in resolution['players'] if not p['official_eligible']}
+            resolved_qb1 = next(r['gsis_id'] for r in resolution['roles'] if r['role'] == 'QB1')
+        else:
+            report = team_roster.get('injury_report') or {}
+            excluded_ids = {p['gsis_id'] for p in report.get('players', []) if p.get('report_status') == 'Out'}
+            resolved_qb1 = None
+
         def choose(groups, role):
-            eligible = [p for p in players if p['pos_abb'] in groups]
+            eligible = [p for p in players if p['pos_abb'] in groups and p['gsis_id'] not in excluded_ids]
             if not eligible:
-                raise ValueError(f"pregame snapshot has no {role} for {team_roster['team']}")
+                raise ValueError(f"pregame snapshot has no eligible {role} for {team_roster['team']}")
             eligible.sort(key=lambda p: (p['pos_rank'], p['gsis_id']))
             if role == 'passer':
-                starters = [p for p in eligible if p['pos_rank'] == 1]
+                if resolved_qb1 is not None:
+                    starters = [p for p in eligible if p['gsis_id'] == resolved_qb1]
+                else:
+                    starters = [p for p in eligible if p['pos_rank'] == eligible[0]['pos_rank']]
                 if len(starters) != 1:
-                    raise ValueError(f"pregame snapshot must have exactly one QB1 for {team_roster['team']}")
+                    raise ValueError(f"pregame snapshot must have exactly one eligible QB1 for {team_roster['team']}")
                 return starters[0]
             role_seed = f"{snapshot['snapshot_sha256']}:{seed}:{play['sequence']}:{role}".encode()
             draw = random.Random(int.from_bytes(hashlib.sha256(role_seed).digest()[:8], 'big'))
@@ -299,7 +320,7 @@ class Reference:
             usage = snapshot['model_reference']['observed_reference'][usage_key]
             shares = usage['shares']
             groups = [position for position, share in shares.items()
-                      if share > 0 and any(p['pos_abb'] == position for p in players)]
+                      if share > 0 and any(p['pos_abb'] == position and p['gsis_id'] not in excluded_ids for p in players)]
             if not groups:
                 raise ValueError(f"pregame snapshot has no eligible {role} positions for {team_roster['team']}")
             weights = [shares[position] for position in groups]
@@ -1056,13 +1077,15 @@ class _Game:
                          or self.ref.kicks.get('field_goal_outcomes') else None)
         research = {'clock': self.clock_draws} if self.clock_draws is not None else {}  # the E2 call is unchanged
         attempt = []  # the plays made before a block are evidence, kept apart from drives and stats
+        halt_context = {}  # filled by e1.simulate on a block: state at the stop, reason and stack
         plays, terminal = e1.simulate(start, self.model_seed * 1000 + len(self.drives), self.ref.pool,
                                       self.simulation_id, special_teams=special_teams, partial=attempt,
-                                      sampling_policy=self.ref.contextual_sampler, **research)
+                                      sampling_policy=self.ref.contextual_sampler, halt_context=halt_context, **research)
         if plays is None:
+            halt_context['points_at_stop'] = dict(self.points)
             self.blocked_attempt = {'drive_index': len(self.drives) + 1, 'offense_team': self.offense,
                                     'quarter_start': start['quarter'], 'clock_start': start['clock'],
-                                    'blocker': terminal, 'plays_before_block': attempt,
+                                    'blocker': terminal, 'plays_before_block': attempt, 'halt_context': halt_context,
                                     'note': 'raw E1 plays before the block; not part of drives or stats'}
             self.block(terminal)
             return
@@ -1192,7 +1215,8 @@ class _Game:
             status = 'regulation_end_guarded'  # the simulation reached regulation end, but it is not a complete game
         points = {'A': self.points['A'], 'B': self.points['B']}
         snapshot = self.pregame_snapshot
-        valid_candidate = bool(snapshot and complete and blocker is None and not guarded and not unsupported)
+        snapshot_inputs_verified = bool((snapshot or {}).get('evaluation', {}).get('verified'))
+        valid_candidate = _is_valid_full_game(snapshot, complete, blocker, guarded, unsupported)
         record_mode = ('pregame_full_game' if valid_candidate else 'pregame_statistical_game') if snapshot else 'legal_game_state_first_piece'
         scope_out = scope_out_reasons(blocker, complete) + guard_reasons(guarded)
         rec = {
@@ -1209,6 +1233,7 @@ class _Game:
             'scheduled_kickoff_utc': snapshot['schedule']['scheduled_kickoff_utc'] if snapshot else None,
             'snapshot_hash': snapshot['snapshot_sha256'] if snapshot else None,
             'roster_snapshot_id': snapshot['roster_snapshot_id'] if snapshot else None,
+            'snapshot_inputs_verified': snapshot_inputs_verified if snapshot else None,
             'model_version': (f'{e1.MODEL_VERSION}+{PREGAME_USAGE_VERSION}' if snapshot else e1.MODEL_VERSION),
             'rules_version': 'nfl-2026-e2-successor',
             'team_identity': ({'A': {'team': snapshot['schedule']['home_team'], 'side': 'home'},

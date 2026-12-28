@@ -77,12 +77,20 @@ class TheShippedRegistryIsValid(unittest.TestCase):
         self.assertEqual(job["steps"], [["home_prop_refresh.py", "--apply"]])
         self.assertEqual(job["freshness"][0]["table"], "home_prop_cache")
 
+    def test_nba_schedule_refresh_runs_on_both_databases(self):
+        job = next(j for j in ingest_registry.JOBS if j["id"] == "nba_schedule")
+        self.assertEqual(job["databases"], ["dev", "prod"])
+        self.assertEqual(job["cadence_min"], 30)
+        self.assertEqual(job["host_lock"], "nba_com")
+        self.assertEqual(job["steps"], [["ingest_nba_schedule.py", "--open", "--apply"]])
+
     def test_nba_recent_player_logs_run_on_the_ingest_timer(self):
         job = next(j for j in ingest_registry.JOBS if j["id"] == "nba_player_logs")
         self.assertEqual(job["databases"], ["dev", "prod"])
         self.assertEqual(job["cadence_min"], 360)
         self.assertEqual(job["host_lock"], "espn")
-        self.assertEqual(job["steps"], [["ingest_nba_logs.py", "--recent-days", "14"]])
+        self.assertEqual(job["steps"], [["ingest_nba_logs.py", "--recent-days", "14"],
+                                        ["ingest_nba_season_from_logs.py", "--apply"]])
         self.assertTrue(any(
             target["table"] == "ingest_runs"
             and "nba_player_logs" in target["where"]
@@ -176,7 +184,13 @@ class OneEngineNotTwo(unittest.TestCase):
 
 
 class DatabaseScopedJobs(unittest.TestCase):
-    def test_prod_database_does_not_select_the_nba_jobs_or_list_them_as_runnable(self):
+    def test_prod_fantasy_scoring_takes_every_second_firing(self):
+        job = next(j for j in ingest_registry.JOBS if j["id"] == "nba_dfs_live_stats")
+        floor = job["cadence_min"] - run_props_ingest.CADENCE_EARLY_TOLERANCE_MIN
+        self.assertGreater(floor, 42.4)     # 99th percentile gap between prod firings, 2026-12-12 to 12-26
+        self.assertLess(floor, 44.7)        # shortest gap across two firings
+
+    def test_prod_selects_nba_schedule_but_not_sportsdataverse(self):
         import contextlib
         import io
 
@@ -189,15 +203,21 @@ class DatabaseScopedJobs(unittest.TestCase):
                 )
                 selected_ids = {job["id"] for job in selected}
                 excluded_ids = {job["id"] for job in excluded}
-                nba_ids = {"nba_schedule", "nba_sportsdataverse_logs"}
+                # final_boxscores is dev-only until production writes are approved.
+                nba_ids = {"nba_sportsdataverse_logs", "final_boxscores"}
                 self.assertTrue(nba_ids.isdisjoint(selected_ids))
                 self.assertTrue(nba_ids.issubset(excluded_ids))
+                self.assertIn("nba_schedule", selected_ids)
+                self.assertIn("nba_player_logs", selected_ids)
+                self.assertIn("nba_injury_report", selected_ids)
+                self.assertIn("nba_dfs_live_stats", selected_ids)
 
                 output = io.StringIO()
                 with contextlib.redirect_stdout(output):
                     self.assertEqual(run_ingest_jobs.main(["--list"]), 0)
                 listing = output.getvalue()
-                self.assertNotIn("nba_player_logs", listing)
+                self.assertIn("nba_schedule", listing)
+                self.assertIn("nba_player_logs", listing)
                 self.assertNotIn("nba_sportsdataverse_logs", listing)
                 self.assertIn("skipped_scope=2 (database=prod)", listing)
 

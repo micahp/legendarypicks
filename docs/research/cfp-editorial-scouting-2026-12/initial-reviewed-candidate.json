@@ -1,0 +1,125 @@
+{
+  "season": 2026,
+  "reports": [
+    {
+      "teamId": "61",
+      "teamCode": "UGA",
+      "asOf": "2026-12-05T17:52:14Z",
+      "facts": {
+        "reviewed_response": {
+          "value": {
+            "winsSinceAuburn": 5,
+            "pointsFor": 214,
+            "pointsAgainst": 42,
+            "rankedOpponents": 4
+          },
+          "source": "https://georgiadogs.com/news/2026/11/30/football-georgia-to-battle-texas-for-third-straight-sec-title",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_defense": {
+          "value": {
+            "pointsAllowedPerGame": 12.8,
+            "scoringDefenseNationalRank": 2,
+            "rushYardsAllowedPerGame": 94.3,
+            "sacks": 33,
+            "headCoach": "Kirby Smart"
+          },
+          "source": "https://georgiadogs.com/news/2026/11/30/football-georgia-to-battle-texas-for-third-straight-sec-title",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_cole": {
+          "value": {
+            "player": "Chris Cole",
+            "tackles": 74,
+            "tacklesForLoss": 13.5,
+            "sacks": 5.5,
+            "fumbleRecoveries": 3,
+            "touchdowns": 2
+          },
+          "source": "https://georgiadogs.com/news/2026/11/30/football-georgia-to-battle-texas-for-third-straight-sec-title",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_line": {
+          "value": {
+            "joeMooreAwardFinalist": true,
+            "yardsPerRush": 5.67,
+            "yardsBeforeContactPerRush": 2.85,
+            "sacksAllowed": 13
+          },
+          "source": "https://georgiadogs.com/news/2026/12/3/football-offensive-line-named-as-joe-moore-award-finalists",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_stockton": {
+          "value": {
+            "player": "Gunner Stockton",
+            "games": 12,
+            "passingTouchdowns": 26,
+            "interceptions": 4,
+            "passingYards": 2623
+          },
+          "source": "https://georgiadogs.com/sports/football/stats/2026",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        },
+        "reviewed_auburn": {
+          "value": {
+            "opponent": "Auburn",
+            "date": "2026-10-17",
+            "scoreFor": 24,
+            "scoreAgainst": 27,
+            "turnovers": 3,
+            "stocktonInterceptions": 2,
+            "lateTurnover": true
+          },
+          "source": "https://georgiadogs.com/news/2026/10/17/football-tigers-topple-no-1-bulldogs-27-24",
+          "asOf": "2026-12-05T17:52:14Z",
+          "season": 2026
+        }
+      },
+      "draft": {
+        "headline": {
+          "text": "Georgia’s defensive resurgence is backed by a line built for December",
+          "evidenceIds": [
+            "reviewed_response",
+            "reviewed_line"
+          ]
+        },
+        "analysis": [
+          {
+            "text": "The most telling part of Georgia’s regular season was what happened after its October loss to Auburn. Kirby Smart’s team won its final five games by a combined 214–42, a stretch that included four ranked opponents. The Bulldogs allowed just 12.8 points per game over the regular season. Linebacker Chris Cole illustrates why this defense is more than a unit that prevents scoring: his 13.5 tackles for loss and two touchdowns give Georgia ways to change a game without relying on its quarterback.",
+            "evidenceIds": [
+              "reviewed_response",
+              "reviewed_defense",
+              "reviewed_cole"
+            ]
+          },
+          {
+            "text": "The offense has a foundation that should travel well. Georgia averaged 5.67 yards per rush and 2.85 yards before contact, evidence of the space its offensive line creates. That front also surrendered just 13 sacks. Gunner Stockton threw 26 touchdown passes against four interceptions in the regular season. The balance matters because the Bulldogs do not need to ask him to carry every possession.",
+            "evidenceIds": [
+              "reviewed_line",
+              "reviewed_stockton"
+            ]
+          }
+        ],
+        "championshipCase": {
+          "text": "Georgia can control a low-scoring game through its defense and rushing efficiency, but the protection up front also gives it a plausible answer when the tournament demands more from its passing game.",
+          "evidenceIds": [
+            "reviewed_defense",
+            "reviewed_line",
+            "reviewed_stockton"
+          ]
+        },
+        "vulnerability": {
+          "text": "The Auburn loss is a useful warning. Stockton threw two interceptions and Georgia committed a late turnover that preceded the decisive field goal. Giving away possessions can undo the advantage this defense normally creates.",
+          "evidenceIds": [
+            "reviewed_auburn"
+          ]
+        }
+      }
+    }
+  ]
+}

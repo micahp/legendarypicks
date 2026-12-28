@@ -41,6 +41,7 @@ describe('Props slate grouping', () => {
   }
 
   beforeEach(() => {
+    window.history.replaceState({}, '', '/props?date=2026-08-16')
     global.fetch = jest.fn((input: RequestInfo | URL) => {
       const url = String(input)
       const payload = url.includes('/api/navigation/sports')
@@ -53,34 +54,28 @@ describe('Props slate grouping', () => {
           { league: 'atp', sport: 'tennis' },
           { league: 'wta', sport: 'tennis' },
         ] }
-        : slate
+        : url.includes('/api/props/slate') ? slate.filter(game => {
+          const date = new URLSearchParams(url.split('?')[1]).get('date')
+          return !date || date === game.date
+        }).map(game => ({ ...game, markets: [] })) : []
       return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) })
     }) as any
   })
 
   afterEach(() => {
     global.fetch = originalFetch
+    window.history.replaceState({}, '', '/props')
   })
 
-  it('uses each game’s local start date and keeps totals per league', async () => {
+  it('opens the consolidated board by default and accepts the old slate URL', async () => {
+    window.history.replaceState({}, '', '/props?tab=slate&date=2026-08-16')
     render(React.createElement(PropsPage))
-
-    await waitFor(() => {
-      expect(document.querySelectorAll('[data-slate-game]')).toHaveLength(slate.length)
-    })
-
-    const dates = Array.from(document.querySelectorAll<HTMLElement>('[data-slate-date]'))
-    expect(dates.map(section => section.dataset.slateDate)).toEqual(['2026-08-15', '2026-08-16'])
-    expect(Array.from(dates[0].querySelectorAll(':scope > [data-slate-league]'))
-      .map(section => (section as HTMLElement).dataset.slateLeague)).toEqual(['mlb', 'nhl', 'ufc'])
-    expect(Array.from(dates[1].querySelectorAll(':scope > [data-slate-league]'))
-      .map(section => (section as HTMLElement).dataset.slateLeague)).toEqual(['nfl', 'nba'])
-    expect(dates[0].textContent).toContain('MLB1 game · 8 props')
-    expect(dates[0].textContent).toContain('UFC1 game · 2 props')
-    expect(dates[0].textContent).toContain('NHL1 game · 4 props')
-    expect(dates[1].textContent).toContain('NBA1 game · 6 props')
-    expect(dates[1].textContent).toContain('NFL2 games · 22 props')
-    expect(document.querySelectorAll('[data-slate-date] .h-px')).toHaveLength(0)
+    await screen.findByRole('region', { name: 'Game slate' })
+    expect(screen.queryByRole('button', { name: 'Slate', exact: true })).toBeNull()
+    expect(screen.getByRole('button', { name: /All games/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByLabelText('Next slate date')).toBeTruthy()
+    expect(document.querySelectorAll('[data-slate-game]')).toHaveLength(4)
+    expect(document.querySelector('[data-slate-game-id="1"]')).toBeNull()
   })
 
   it('queries both tours by default, then one tour when the competition is selected', async () => {
@@ -92,7 +87,7 @@ describe('Props slate grouping', () => {
       expect((global.fetch as jest.Mock).mock.calls.some(([url]) =>
         String(url).includes('leagues=atp%2Cwta'))).toBe(true)
     })
-    await waitFor(() => expect(document.querySelectorAll('[data-slate-game]')).toHaveLength(slate.length))
+    await waitFor(() => expect(document.querySelectorAll('[data-slate-game]')).toHaveLength(4))
     expect(screen.queryByRole('menu', { name: 'Tennis filters' })).toBeNull()
 
     fireEvent.click(tennis)
@@ -103,7 +98,7 @@ describe('Props slate grouping', () => {
       expect((global.fetch as jest.Mock).mock.calls.some(([url]) =>
         String(url).includes('league=wta'))).toBe(true)
     })
-    await waitFor(() => expect(document.querySelectorAll('[data-slate-game]')).toHaveLength(slate.length))
+    await waitFor(() => expect(document.querySelectorAll('[data-slate-game]')).toHaveLength(4))
   })
 
   it('keeps NBA and both soccer competitions selectable when their slate is empty', async () => {
@@ -149,7 +144,8 @@ describe('Props slate grouping', () => {
     expect(screen.getByRole('button', { name: 'NBA' }).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('uses the published Leagues Cup label for the slate heading', async () => {
+  it('uses the published Leagues Cup label for the game filter', async () => {
+    window.history.replaceState({}, '', '/props?date=2026-08-26')
     global.fetch = jest.fn((input: RequestInfo | URL) => {
       const payload = String(input).includes('/api/navigation/sports')
         ? { props: [{ league: 'lcup', sport: 'soccer' }] }
@@ -161,7 +157,7 @@ describe('Props slate grouping', () => {
           start_time: '2026-08-27T00:30:00Z',
           league: 'lcup',
           prop_count: 8,
-          players: [],
+          players: [], markets: [],
         }]
       return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) })
     }) as any
@@ -169,8 +165,8 @@ describe('Props slate grouping', () => {
     render(React.createElement(PropsPage))
 
     await waitFor(() => {
-      const heading = document.querySelector('[data-slate-league="lcup"] h3')
-      expect(heading?.textContent).toBe('Leagues Cup')
+      const tile = document.querySelector('[data-slate-game-id="1494"]')
+      expect(tile?.textContent).toContain('Leagues Cup')
     })
   })
 })

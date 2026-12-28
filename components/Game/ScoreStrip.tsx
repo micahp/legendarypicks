@@ -1,3 +1,4 @@
+import TeamLogo from '../TeamLogo'
 import { GameContext } from './types'
 import { formatLiveStatus, isSoccerLeague, livePeriodTypeForLeague } from '../../lib/liveGameStatus'
 
@@ -48,12 +49,13 @@ export default function ScoreStrip({ ctx, score, state, league, period, clock, s
     <div className="flex items-center justify-center gap-4 md:gap-8 py-6">
       {/* Away */}
       <div className="flex flex-col items-center text-center min-w-0 flex-1 gap-0.5">
+        <TeamLogo league={league} team={{ name: awayName, abbrev: ctx?.away_team }} size={44} />
         <div className="text-xs font-bold text-zinc-400">{ctx?.away_team || 'AWAY'}</div>
         <span className={`text-4xl md:text-5xl font-black tabular-nums tracking-tight ${awayDim ? 'text-zinc-500' : 'text-white'}`}>
           {notPlayed ? '-' : (score?.away ?? '-')}
         </span>
         <div className={`text-xs ${awayDim ? 'text-zinc-600' : 'text-zinc-400'}`}>{awayRecord}</div>
-        <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${awayDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{awayName}</div>
+        {awayName !== ctx?.away_team && <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${awayDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{awayName}</div>}
       </div>
 
       {/* Center: status, with the publisher's preseason phase above it */}
@@ -67,12 +69,13 @@ export default function ScoreStrip({ ctx, score, state, league, period, clock, s
 
       {/* Home */}
       <div className="flex flex-col items-center text-center min-w-0 flex-1 gap-0.5">
+        <TeamLogo league={league} team={{ name: homeName, abbrev: ctx?.home_team }} size={44} />
         <div className="text-xs font-bold text-zinc-400">{ctx?.home_team || 'HOME'}</div>
         <span className={`text-4xl md:text-5xl font-black tabular-nums tracking-tight ${homeDim ? 'text-zinc-500' : 'text-white'}`}>
           {notPlayed ? '-' : (score?.home ?? '-')}
         </span>
         <div className={`text-xs ${homeDim ? 'text-zinc-600' : 'text-zinc-400'}`}>{homeRecord}</div>
-        <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${homeDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{homeName}</div>
+        {homeName !== ctx?.home_team && <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${homeDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{homeName}</div>}
       </div>
     </div>
   )

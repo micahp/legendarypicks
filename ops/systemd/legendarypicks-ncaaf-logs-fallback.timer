@@ -1,0 +1,12 @@
+[Unit]
+Description=Check each hour of an NCAAF game day for completed games with no player logs
+# legendarypicks-season-gate.timer starts and stops this timer from the league_activity season window.
+
+[Timer]
+# The release was republished at 10:00 Central (2026-12-23); kickoffs run from 11:00 to 22:30.
+OnCalendar=*-*-* 10..23:12:00 America/Chicago
+Persistent=false
+Unit=legendarypicks-ncaaf-logs-fallback.service
+
+[Install]
+WantedBy=timers.target

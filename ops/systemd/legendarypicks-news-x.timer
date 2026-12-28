@@ -1,5 +1,5 @@
 [Unit]
-Description=League news, X timelines only (fast lane), DEV then PROD
+Description=League news, publisher and X fast lanes, DEV then PROD
 
 [Timer]
 # ABSOLUTE, never monotonic. Keeps the DEV half's slot; PROD follows in the same
@@ -9,3 +9,4 @@ Persistent=true
 
 [Install]
 WantedBy=timers.target
+

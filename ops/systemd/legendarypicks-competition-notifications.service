@@ -1,0 +1,8 @@
+[Unit]
+Description=Legendary Picks competition notifications and Expo receipts
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker exec legendarypicks-backend-1 python /app/send_competition_notifications.py

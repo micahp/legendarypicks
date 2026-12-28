@@ -1,0 +1,27 @@
+{
+  "corrected_runner_file_sha256": "9f9bcacd3105991417d09b8a3301012b7f8840093df18c68f0e7e7037f777cf1",
+  "corrected_snapshot_sha256": "bc03fd7a8c96b166aee0de8410635d6b5499087bd981ccda0ac1e3721bf3164c",
+  "correction": {
+    "kenneth_walker_eligible": true,
+    "kenneth_walker_flags": [],
+    "kenneth_walker_gsis": "00-0038134",
+    "trey_smith_eligible": false,
+    "trey_smith_gsis": "00-0036660",
+    "trey_smith_status": "Out"
+  },
+  "game_id": "2026_13_KC_LA",
+  "official_report": {
+    "available_utc": "2026-12-02T21:21:01.116000+00:00",
+    "headline": "NFL Week 13 injury report: Player statuses for all 14 games",
+    "published_utc": "2026-12-02T18:49:58.299000+00:00",
+    "sha256": "97c5ef1e7ab92f0b42f881888791b8a062c6d61ff82714cb62571f5e376e38d9",
+    "url": "https://www.nfl.com/news/nfl-week-13-injury-report-2026-season"
+  },
+  "original_snapshot_sha256": "f1e0a8b8ac9a1b49969a73930debb6169bcf1e2e969101edc28f07993ceb25fa",
+  "schema": "lp-tnf-official-injury-repair-1",
+  "simulation_reruns": {
+    "original_outputs_preserved": true,
+    "outputs_directory": "/root/runs/week-13/tnf-kc-la-2026-12-03-100seed-workspace/outputs-corrected",
+    "status": "in_progress"
+  }
+}

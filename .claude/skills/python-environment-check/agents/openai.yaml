@@ -1,0 +1,3 @@
+interface:
+  display_name: "Python Environment Check"
+  short_description: "Check the actual Python runtime before changing environments"

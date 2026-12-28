@@ -119,7 +119,11 @@ not alter the forecast rows or use market/game outcomes.
 - `training_environment.json`: interpreter and numerical-library versions plus the frozen model
   and input hashes.
 - `prospective_session.json`: one-time start timestamp and model hash.
-- `forecasts.jsonl`: immutable forecasts and embedded feature snapshots.
+- Forecasts: the scheduled job (`backend/generate_nhl_forecasts.py`) inserts immutable forecasts,
+  with their feature snapshots, into the `nhl_forecasts` table of `backend/data/nhl-model.dev.sqlite3`.
+  Lock, preview, grade and line capture read that table. The old JSONL ledger is kept read-only at
+  `/root/nhl-data/prospective-2026-27/forecasts.jsonl`; it was loaded into the table on 2026-12-18.
+  The research `forecast` command below still writes that JSONL file and is not on a timer.
 - `market_quotes.jsonl`: separate append-only Kalshi captures or explicit coverage failures.
 - `official_results.jsonl`: official result and distinct scoring target records.
 - `score_distributions.jsonl`: deterministic full-PMF supplements for early forecasts that predate

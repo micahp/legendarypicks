@@ -181,6 +181,78 @@ class PbpRetentionTests(unittest.TestCase):
         self.assertEqual(3, con.execute("SELECT COUNT(*) FROM nfl_pbp").fetchone()[0])
         con.close()
 
+    def test_rerunning_keeps_columns_the_loader_does_not_own(self):
+        mod.ingest(2025)
+        con = sqlite3.connect(self.db)
+        con.execute("ALTER TABLE nfl_pbp ADD COLUMN penalty")
+        con.execute("UPDATE nfl_pbp SET penalty=1, epa=9.9 WHERE play_id=1")
+        con.commit()
+        mod.ingest(2025)
+        self.assertEqual((1, 0.5), con.execute(
+            "SELECT penalty, epa FROM nfl_pbp WHERE play_id=1").fetchone())
+        con.close()
+
+    def test_a_source_file_that_lost_a_stored_game_loads_the_rest_and_fails(self):
+        import nfl_data_py
+
+        mod.ingest(2025)
+        nfl_data_py.import_pbp_data = lambda years: _frame().assign(
+            game_id="2025_02_SEA_ARI", epa=9.9)
+        with self.assertRaises(RuntimeError) as ctx:
+            mod.ingest(2025)
+        self.assertIn("2025_01_ARI_SEA", str(ctx.exception))
+        con = sqlite3.connect(self.db)
+        self.assertEqual([("2025_01_ARI_SEA", 0.5), ("2025_02_SEA_ARI", 9.9)], con.execute(
+            "SELECT game_id, epa FROM nfl_pbp WHERE play_id=1 ORDER BY game_id").fetchall())
+        con.close()
+
+    def test_an_unavailable_source_fails_and_keeps_the_stored_plays(self):
+        import nfl_data_py
+        import pandas as pd
+
+        mod.ingest(2025)
+        nfl_data_py.import_pbp_data = lambda years: pd.DataFrame()  # what nfl_data_py returns on a failed fetch
+        with self.assertRaises(RuntimeError):
+            mod.ingest(2025)
+        con = sqlite3.connect(self.db)
+        self.assertEqual(3, con.execute("SELECT COUNT(*) FROM nfl_pbp").fetchone()[0])
+        con.close()
+
+    def test_check_finished_fails_only_for_a_game_past_the_grace(self):
+        import nfl_data_py
+        import pandas as pd
+
+        nfl_data_py.import_pbp_data = lambda years: pd.DataFrame([_play(n) for n in range(mod.MIN_GAME_PLAYS)])
+        con = sqlite3.connect(self.db)
+        mod.ensure_pbp_table(con)
+        con.execute("CREATE TABLE nfl_schedule (game_id, season, game_type, gameday, gametime)")
+        con.executemany("INSERT INTO nfl_schedule VALUES (?,2025,'REG',?,'13:00')", [
+            ("2025_01_ARI_SEA", "2025-09-07"), ("2025_18_ARI_SEA", "2099-01-04")])
+        con.commit()
+        self.assertEqual(0, mod.main(["--year", "2025", "--check-finished"]))
+        con.execute("INSERT INTO nfl_schedule VALUES ('2025_01_DAL_PHI',2025,'REG','2025-09-04','20:20')")
+        con.commit()
+        self.assertEqual(1, mod.main(["--year", "2025", "--check-finished"]))
+        kick = mod.cs.kickoff_utc("2025-09-04", "20:20")
+        late = lambda hours: mod.finished_without_plays(con, 2025, kick + mod.dt.timedelta(hours=hours))
+        self.assertEqual([], late(29))
+        self.assertEqual(["2025_01_DAL_PHI"], late(31))
+        con.execute("INSERT INTO nfl_pbp (game_id, play_id, season, pass_attempt) VALUES ('2025_01_DAL_PHI',1,2025,1)")
+        self.assertEqual(["2025_01_DAL_PHI"], late(31))  # one play is not a game
+        con.close()
+
+    def test_check_finished_before_the_first_game_does_not_fetch(self):
+        import nfl_data_py
+
+        con = sqlite3.connect(self.db)
+        mod.ensure_pbp_table(con)
+        con.execute("CREATE TABLE nfl_schedule (game_id, season, game_type, gameday, gametime)")
+        con.execute("INSERT INTO nfl_schedule VALUES ('2099_01_ARI_SEA',2099,'REG','2099-09-07','13:00')")
+        con.commit()
+        con.close()
+        nfl_data_py.import_pbp_data = lambda years: self.fail("fetched a season that has not started")
+        self.assertEqual(0, mod.main(["--year", "2099", "--check-finished"]))
+
     def test_ingest_does_not_create_player_game_logs(self):
         _, con = self._run()
         tables = {

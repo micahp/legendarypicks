@@ -110,6 +110,7 @@ def player_lines(drives):
     def line(pid, part, role):
         entry = lines.setdefault(pid, {'passing': defaultdict(int), 'rushing': defaultdict(int),
                                        'receiving': defaultdict(int), 'miscellaneous': defaultdict(int),
+                                       'defense': defaultdict(int), 'participation': defaultdict(int),
                                        'attribution': part.get('attribution', ATTRIBUTION)})
         for field in ('name', 'position', 'team', 'side'):
             value = part.get(f'{role}_{field}')
@@ -122,7 +123,7 @@ def player_lines(drives):
             ev, out, part = play['event_type'], play['outcome'], play['participants']
             yards = out['yards_gained'] or 0
             td = bool(out['touchdown'])
-            if ev == 'run' and part['rusher_id']:
+            if ev == 'run' and part.get('rusher_id'):
                 r = line(part['rusher_id'], part, 'rusher')['rushing']
                 r['att'] += 1
                 r['yds'] += _credited(play, yards)
@@ -132,7 +133,7 @@ def player_lines(drives):
                 fumbler = part.get(f'{role}_id')
                 if fumbler:
                     line(fumbler, part, role)['miscellaneous']['fumbles_lost'] += 1
-            if ev in ('pass_complete', 'pass_incomplete', 'interception', 'sack') and part['passer_id']:
+            if ev in ('pass_complete', 'pass_incomplete', 'interception', 'sack') and part.get('passer_id'):
                 p = line(part['passer_id'], part, 'passer')['passing']
                 if ev == 'sack':
                     p['sacked'] += 1
@@ -145,20 +146,45 @@ def player_lines(drives):
                     p['comp'] += 1
                     p['yds'] += _credited(play, yards)
                     p['td'] += int(td)
-            if ev in ('pass_complete', 'pass_incomplete', 'interception') and part['receiver_id']:
+            if ev in ('pass_complete', 'pass_incomplete', 'interception') and part.get('receiver_id'):
                 c = line(part['receiver_id'], part, 'receiver')['receiving']
                 c['tgt'] += 1
                 if ev == 'pass_complete':
                     c['rec'] += 1
                     c['yds'] += _credited(play, yards)
                     c['td'] += int(td)
+            for fact in part.get('stat_facts', ()):
+                pid = fact.get('player_id')
+                if not pid:
+                    continue
+                entry = lines.setdefault(pid, {
+                    'passing': defaultdict(int), 'rushing': defaultdict(int),
+                    'receiving': defaultdict(int), 'miscellaneous': defaultdict(int),
+                    'defense': defaultdict(int), 'participation': defaultdict(int),
+                    'attribution': part.get('attribution', ATTRIBUTION),
+                })
+                for field in ('name', 'position', 'team', 'side'):
+                    value = fact.get(f'player_{field}', part.get(f"{fact.get('role', '')}_{field}"))
+                    if value is not None:
+                        entry[f'player_{field}'] = value
+                category = fact.get('category')
+                key = fact.get('key')
+                if category == 'defense' and key in {
+                    'tackles', 'solo_tackles', 'assisted_tackles', 'sacks', 'sack_yards',
+                    'interceptions', 'forced_fumbles', 'pass_deflections', 'kick_blocks',
+                }:
+                    entry['defense'][key] += fact.get('value', 1)
+                elif category == 'participation' and key in {
+                    'offensive_snaps', 'defensive_snaps', 'special_teams_snaps',
+                }:
+                    entry['participation'][key] += fact.get('value', 1)
     out = []
     for pid in sorted(lines):
         entry = {'player_id': pid, 'attribution': lines[pid]['attribution']}
         for field in ('player_name', 'player_position', 'player_team', 'player_side'):
             if field in lines[pid]:
                 entry[field] = lines[pid][field]
-        for cat in ('passing', 'rushing', 'receiving', 'miscellaneous'):
+        for cat in ('passing', 'rushing', 'receiving', 'miscellaneous', 'defense', 'participation'):
             if lines[pid][cat]:
                 entry[cat] = dict(sorted(lines[pid][cat].items()))
         out.append(entry)
@@ -183,7 +209,104 @@ def compute(drives, points):
         'player': players,
         'player_attribution': attribution,
         'player_note': note,
+        'statistical_availability': statistical_availability(drives),
     }
+
+
+def statistical_availability(drives):
+    """Describe which player statistics have actor evidence in this game.
+
+    SLC outcome samples and CEG records do not necessarily carry live-player
+    facts. Missing actor evidence is reported as unavailable, never inferred
+    as a zero. Newer autonomous records can opt into complete stat-fact
+    evidence with ``stat_facts_complete``.
+    """
+    plays = [play for drive in drives for play in drive.get('plays', ())]
+    scrimmage = [play for play in plays if play.get('event_type') in SCRIMMAGE_EVENTS]
+    attempts = [play for play in scrimmage if play.get('event_type') in
+                ('pass_complete', 'pass_incomplete', 'interception')]
+    completions = [play for play in scrimmage if play.get('event_type') == 'pass_complete']
+    sacks = [play for play in scrimmage if play.get('event_type') == 'sack']
+    interceptions = [play for play in scrimmage if play.get('event_type') == 'interception']
+    rushes = [play for play in scrimmage if play.get('event_type') == 'run']
+
+    def status(observed, eligible):
+        return {
+            'status': ('not_applicable' if eligible == 0 else
+                       'observed' if observed == eligible else
+                       'partial' if observed else 'unavailable'),
+            'observed_plays': observed,
+            'eligible_plays': eligible,
+        }
+
+    def role_coverage(rows, field):
+        return status(sum(bool((play.get('participants') or {}).get(field)) for play in rows), len(rows))
+
+    def fact_coverage(rows, category, key):
+        complete = sum((play.get('participants') or {}).get('stat_facts_complete') is True
+                       and any(fact.get('category') == category and fact.get('key') == key
+                               for fact in ((play.get('participants') or {}).get('stat_facts') or ()))
+                       for play in rows)
+        if not rows:
+            return status(0, 0)
+        # A complete empty fact list is evidence of a genuine zero.
+        observed = sum((play.get('participants') or {}).get('stat_facts_complete') is True for play in rows)
+        if observed == len(rows):
+            return status(len(rows), len(rows))
+        return status(complete, len(rows))
+
+    def contact_coverage(rows):
+        return status(sum((play.get('participants') or {}).get('contact_evidence_complete') is True
+                          or (play.get('participants') or {}).get('first_contact_depth_yards') is not None
+                          for play in rows), len(rows))
+
+    player = {
+        'passing.att': role_coverage(attempts, 'passer_id'),
+        'passing.comp': role_coverage(completions, 'passer_id'),
+        'passing.yds': role_coverage(completions, 'passer_id'),
+        'passing.td': role_coverage(completions, 'passer_id'),
+        'passing.int': role_coverage(interceptions, 'passer_id'),
+        'passing.sacked': role_coverage(sacks, 'passer_id'),
+        'passing.sack_yds': role_coverage(sacks, 'passer_id'),
+        'passing.long': role_coverage(completions, 'passer_id'),
+        'rushing.att': role_coverage(rushes, 'rusher_id'),
+        'rushing.yds': role_coverage(rushes, 'rusher_id'),
+        'rushing.td': role_coverage(rushes, 'rusher_id'),
+        'rushing.long': role_coverage(rushes, 'rusher_id'),
+        'receiving.tgt': role_coverage(attempts, 'receiver_id'),
+        'receiving.rec': role_coverage(completions, 'receiver_id'),
+        'receiving.yds': role_coverage(completions, 'receiver_id'),
+        'receiving.td': role_coverage(completions, 'receiver_id'),
+        'receiving.long': role_coverage(completions, 'receiver_id'),
+        'receiving.completed_air_yds': status(
+            sum((play.get('participants') or {}).get('catch_depth_yards') is not None for play in completions),
+            len(completions)),
+        'receiving.yac': status(
+            sum((play.get('participants') or {}).get('catch_depth_yards') is not None for play in completions),
+            len(completions)),
+        'defense.sacks': fact_coverage(sacks, 'defense', 'sacks'),
+        'defense.sack_yds': fact_coverage(sacks, 'defense', 'sack_yards'),
+        'defense.interceptions': role_coverage(interceptions, 'interceptor_id'),
+        'defense.tackles': fact_coverage(scrimmage, 'defense', 'tackles'),
+        'defense.solo_tackles': fact_coverage(scrimmage, 'defense', 'solo_tackles'),
+        'defense.assisted_tackles': fact_coverage(scrimmage, 'defense', 'assisted_tackles'),
+        'defense.forced_fumbles': fact_coverage(scrimmage, 'defense', 'forced_fumbles'),
+        'defense.pass_deflections': fact_coverage(scrimmage, 'defense', 'pass_deflections'),
+        'defense.kick_blocks': fact_coverage(plays, 'defense', 'kick_blocks'),
+        'participation.offensive_snaps': fact_coverage(scrimmage, 'participation', 'offensive_snaps'),
+        'participation.defensive_snaps': fact_coverage(scrimmage, 'participation', 'defensive_snaps'),
+        'participation.special_teams_snaps': fact_coverage(plays, 'participation', 'special_teams_snaps'),
+        'rushing.yards_after_contact': contact_coverage(rushes),
+    }
+    team = {
+        'defense.sacks': status(sum(bool((play.get('participants') or {}).get('sacker_ids')) for play in sacks),
+                                len(sacks)),
+        'defense.sack_yards': status(sum(bool((play.get('participants') or {}).get('sacker_ids')) for play in sacks),
+                                     len(sacks)),
+        'defense.interceptions': role_coverage(interceptions, 'interceptor_id'),
+        'defense.kick_blocks': fact_coverage(plays, 'defense', 'kick_blocks'),
+    }
+    return {'schema': 'lp-slc-statistical-availability-1', 'player': player, 'team': team}
 
 
 def _verify_pregame_reconciliation(teams, players):

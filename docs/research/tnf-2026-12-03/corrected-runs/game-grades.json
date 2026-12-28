@@ -1,0 +1,48 @@
+{
+ "v1": {
+  "actual_kc": 17,
+  "actual_la": 10,
+  "mean_kc": 29.02,
+  "mean_la": 27.57,
+  "kc_absolute_error": 12.02,
+  "la_absolute_error": 17.57,
+  "total_absolute_error": 29.59
+ },
+ "v1.5": {
+  "actual_kc": 17,
+  "actual_la": 10,
+  "mean_kc": 28.76,
+  "mean_la": 26.28,
+  "kc_absolute_error": 11.76,
+  "la_absolute_error": 16.28,
+  "total_absolute_error": 28.04
+ },
+ "v1.6": {
+  "actual_kc": 17,
+  "actual_la": 10,
+  "mean_kc": 28.98,
+  "mean_la": 27.67,
+  "kc_absolute_error": 11.98,
+  "la_absolute_error": 17.67,
+  "total_absolute_error": 29.65
+ },
+ "v2_frozen": {
+  "actual_kc": 17,
+  "actual_la": 10,
+  "mean_kc": 28.0,
+  "mean_la": 26.66,
+  "kc_absolute_error": 11.0,
+  "la_absolute_error": 16.66,
+  "total_absolute_error": 27.66
+ },
+ "v1.7": {
+  "actual_kc": 17,
+  "actual_la": 10,
+  "mean_kc": 29.24,
+  "mean_la": 28.4,
+  "kc_absolute_error": 12.24,
+  "la_absolute_error": 18.4,
+  "total_absolute_error": 31.14,
+  "note": "corrected v1.7-run2: all 100 seeds accepted by the corrected launch gate (release_validated_final with forecast_release_validated=true); engine ref origin/fix/slc-v17-goal-line-endzone-2026-11-15; gate commit a1819eab7"
+ }
+}

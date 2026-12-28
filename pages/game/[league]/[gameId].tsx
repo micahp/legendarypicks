@@ -10,10 +10,14 @@ import ScoreStrip from '../../../components/Game/ScoreStrip'
 import TabBar from '../../../components/Game/TabBar'
 import { NBABoxScore, NHLBoxScore, MLBBoxScore, NFLBoxScore } from '../../../components/Game/BoxScore'
 import SoccerBoxScore from '../../../components/Game/SoccerBoxScore'
+import { selections } from '../../../components/Game/XHighlights'
+import Highlights, { useHighlights } from '../../../components/Game/Highlights'
 import PlayByPlay from '../../../components/Game/PlayByPlay'
 import GameInfo from '../../../components/Game/GameInfo'
 import GameProps from '../../../components/Game/GameProps'
+import GameRecap, { useRecap } from '../../../components/Game/GameRecap'
 import GameStory from '../../../components/Game/GameStory'
+import GameStoryLead, { isFinalState } from '../../../components/Game/GameStoryLead'
 import WhatDecidedIt from '../../../components/Game/WhatDecidedIt'
 import { useGameProps } from '../../../components/Game/useGameProps'
 import WCContext from '../../../components/Game/WCContext'
@@ -23,9 +27,9 @@ import { RADIO_LABELS, radioForMatchup } from '../../../lib/radio'
 import { SHOW_BOOTH } from '../../../lib/featureFlags'
 
 const TAB_DEFS: { key: Tab; label: string }[] = [
+  { key: 'props', label: 'Props' },
   { key: 'boxscore', label: 'Box Score' },
   { key: 'playbyplay', label: 'Play-by-Play' },
-  { key: 'props', label: 'Props' },
   { key: 'info', label: 'Game Info' },
 ]
 
@@ -258,7 +262,11 @@ export default function GameDetailPage() {
   const { league, gameId } = router.query as { league?: string; gameId?: string }
   const [detail, setDetail] = useState<GameDetail | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<Tab>('boxscore')
+  const [tab, setTab] = useState<Tab>('props')
+
+  useEffect(() => {
+    setTab('props')
+  }, [league, gameId])
 
   const lg = (league || '').toLowerCase()
   const showTabs = hasGameTabs(lg)
@@ -266,7 +274,13 @@ export default function GameDetailPage() {
   // reads — dev only, behind SHOW_BOOTH. Production does not run the broadcast
   // capture the tab reads from, so there it would open onto nothing.
   const showBooth = SHOW_BOOTH && (lg === 'wc' || lg === 'lcup')
-  const tabDefs = showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
+  const recap = useRecap(lg === 'nfl' && isFinalState(detail?.state) ? gameId : undefined)
+  const feed = useHighlights(lg === 'nfl' && (recap || tab === 'highlights' || tab === 'playbyplay') ? gameId : undefined,
+    detail?.state === 'in')
+  const clipCount = (feed?.clips.length || 0) + (selections[gameId]?.length || 0)
+  const tabDefs = lg === 'nfl'
+    ? [...TAB_DEFS.slice(0, 3), { key: 'highlights' as Tab, label: clipCount ? `Highlights (${clipCount})` : 'Highlights' }, ...TAB_DEFS.slice(3)]
+    : showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
   const usesDetail = usesDetailEndpoint(lg)
   const usesPerTab = usesPerTabEndpoints(lg)
 
@@ -275,23 +289,27 @@ export default function GameDetailPage() {
 
   // ONE props fetch for the page. Both the "What decided it" panel and the Props tab
   // are views over the same response — fetching per component downloaded it twice.
-  const gameProps = useGameProps(league, gameId)
+  const phase = (detail?.state || '').toLowerCase()
+  const gameProps = useGameProps(loading ? undefined : league, gameId, isFinalState(phase))
 
   // Fetch detail (NBA/NHL path) or minimal context (other leagues)
   useEffect(() => {
     if (!league || !gameId) return
+    let active = true
+    setDetail(null)
     ;(async () => {
       setLoading(true)
       if (usesDetail) {
         const d = await SportsService.getGameDetail(league, gameId)
-        setDetail(d)
+        if (active) setDetail(d)
       } else {
         // For per-tab leagues, just get minimal context from detail endpoint (strength records)
         const d = await SportsService.getGameDetail(league, gameId)
-        setDetail(d)
+        if (active) setDetail(d)
       }
-      setLoading(false)
+      if (active) setLoading(false)
     })()
+    return () => { active = false }
   }, [league, gameId])
 
   // Keep the detail header current across scheduled → live → final. A page
@@ -323,6 +341,26 @@ export default function GameDetailPage() {
   const displayScore = useMemo(() => detail?.final_score ?? detail?.live_score ?? null, [detail])
   const gameState = detail?.state ?? null
 
+  useEffect(() => {
+    if (loading || !detail || window.location.hash !== '#props') return
+    const target = document.getElementById('props')
+    if (!target) return
+    const scroll = () => target.scrollIntoView({ block: 'start' })
+    scroll()
+    // The async lead and recap can shift the anchor after Next's initial scroll.
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scroll) : null
+    if (target.parentElement) observer?.observe(target.parentElement)
+    const stop = () => observer?.disconnect()
+    const timer = window.setTimeout(stop, 4000)
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    events.forEach(e => window.addEventListener(e, stop, { once: true }))
+    return () => {
+      stop()
+      window.clearTimeout(timer)
+      events.forEach(e => window.removeEventListener(e, stop))
+    }
+  }, [loading, league, gameId, showTabs, !!detail])
+
   // No page-level wrapper: Layout provides bg-ink-900 + max-w-6xl main + padding
   if (loading) return <div className="max-w-4xl mx-auto animate-pulse space-y-3"><div className="h-28 bg-zinc-800 rounded-2xl"/><div className="h-64 bg-zinc-800 rounded-xl"/></div>
 
@@ -353,8 +391,18 @@ export default function GameDetailPage() {
   const homeRecord = sHome ? `${sHome.wins}-${sHome.losses}` : ''
   const awayRecord = sAway ? `${sAway.wins}-${sAway.losses}` : ''
 
+  // A finished NFL game opens on its recap, so the settled lines move into the Props tab and
+  // the written story goes below the tabs.
+  const story = league && gameId && (lg === 'wc'
+    ? <WCContext gameId={gameId} />
+    : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase} />)
+  const sharedLead = router.query.story === 'lead' && !router.asPath.endsWith('#props')
+  const decided = league && gameId && isFinalState(phase) && (
+    <WhatDecidedIt leaders={gameProps.leaders} settledLines={gameProps.settledLines} />
+  )
+
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className={`${recap ? 'max-w-6xl' : 'max-w-4xl'} mx-auto space-y-5`}>
 
       {/* Back + league badge */}
       <div className="flex items-center gap-3">
@@ -380,24 +428,38 @@ export default function GameDetailPage() {
       {lg === 'wc' ? <ListenLive /> : lg === 'lcup' && radioMatch ? (
         <ListenLive streamUrl={radioMatch.streamUrl} streamPageUrl={LCUP_PAGE} label={RADIO_LABELS[radioMatch.key] || 'English radio (free)'} />
       ) : null}
+      {/* The pregame story lead: one verified comparison beside one featured prop
+          (docs/STRATEGY-pregame-stories.md). Self-hides when no verified lead exists;
+          ?story=lead (the shared link) scrolls to it. A finished NFL game opens on its recap
+          instead, so there only the shared link shows it, above the recap. */}
+      {league && gameId && (recap === null || sharedLead) && (
+        <GameStoryLead key={lg + gameId} league={league} gameId={gameId} state={phase}
+          tick={displayScore ? String(displayScore.away) + '-' + displayScore.home : ''}
+          focus={sharedLead} />
+      )}
+      {recap === undefined && <div className="aspect-[1.85] animate-pulse rounded-xl bg-zinc-800 lg:w-2/3" />}
+      {recap && (
+        <GameRecap gameId={gameId} recap={recap} props={gameProps} clips={feed?.clips || []}
+          posts={selections[gameId] || []} onAllClips={() => {
+            setTab('highlights')
+            document.getElementById('props')?.scrollIntoView()
+          }} />
+      )}
       {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
-      {league && gameId && (lg === 'wc'
-        ? <WCContext gameId={gameId} />
-        : <GameStory league={league} gameId={gameId} />)}
+      {recap === null && story}
 
       {/* The settled lines that moved furthest past their own number — the "leaders"
           slot on a finished game, self-hides until anything has settled. */}
-      {league && gameId && (
-        <WhatDecidedIt leaders={gameProps.leaders} settledLines={gameProps.settledLines} />
-      )}
+      {recap === null && decided}
 
       {/* Tab gating: supported leagues get tabs; others get "not available" */}
       {showTabs ? (
         <>
-          <TabBar active={tab} onChange={setTab} tabs={tabDefs} />
+          <div id="props" className="scroll-mt-20"><TabBar active={tab} onChange={setTab} tabs={tabDefs} /></div>
 
           {/* Tab content card */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-6">
+            {lg === 'nfl' && tab === 'highlights' && <Highlights feed={feed} />}
             {tab === 'boxscore' && (
               usesDetail ? (
                 // NBA/NHL: existing detail path
@@ -439,7 +501,7 @@ export default function GameDetailPage() {
                 ) : isSoccer(lg) ? (
                   <PlayByPlay soccerData={tabData.soccerPbp || undefined} />
                 ) : (
-                  <PlayByPlay data={tabData.pbp || undefined} />
+                  <PlayByPlay data={tabData.pbp || undefined} clips={feed?.clips} />
                 )
               ) : (
                 <p className="text-zinc-500 text-sm">No play-by-play data.</p>
@@ -461,6 +523,7 @@ export default function GameDetailPage() {
               )
             )}
 
+            {tab === 'props' && recap && decided}
             {tab === 'props' && league && gameId && (
               <GameProps
                 league={league} players={gameProps.players}
@@ -482,16 +545,17 @@ export default function GameDetailPage() {
               />
             )}
           </div>
+          {recap && story}
         </>
       ) : (
         <>
           {/* Leagues without detail tabs retain the existing standalone props surface. */}
           {league && gameId && (
-            <GameProps
+            <div id="props" className="scroll-mt-20"><GameProps
               league={league} players={gameProps.players}
               settledLines={gameProps.settledLines} edgeLabel={gameProps.edgeLabel}
               loading={gameProps.loading}
-            />
+            /></div>
           )}
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-12 text-center">
             <p className="text-zinc-500 text-sm">Detailed stats aren&apos;t available for this sport yet.</p>

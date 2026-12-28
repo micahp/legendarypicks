@@ -1,0 +1,38 @@
+name: Runtime migration targeted failure audit
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/runtime-failure-audit.yml'
+      - 'backend/test_nba_model_record_pages.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ['0658c4070126b978481ef22d70f48bc05fb78452', '82bd80c25210f9ed2314790cad00388751e5efb2', 'current']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+      - run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
+      - name: Select source revision after installing identical dependencies
+        env:
+          REV: ${{ matrix.revision }}
+        run: |
+          if [ "$REV" != current ]; then
+            git fetch --depth=1 origin "$REV"
+            git checkout --detach FETCH_HEAD
+          fi
+      - name: Backend failures
+        run: |
+          python -m pytest -q --tb=short backend/test_ingest_team_vocabulary.py backend/test_ingest_rotowire_props.py backend/test_league_offering.py backend/test_group_standings_contract.py backend/test_capture_espn_weekly_projections.py backend/test_nba_model_record_pages.py backend/test_narrative_variety.py backend/test_props_without_filter.py backend/test_spine_merge.py backend/test_prior_art.py
+      - name: Sequence evidence failures
+        if: always()
+        run: |
+          python -m pytest -q --tb=short scripts/nfl_sequence/test_pregame_snapshot.py scripts/nfl_sequence/evidence_e2/test_traceability.py scripts/nfl_sequence/evidence_e2/test_shared_v1_residuals.py

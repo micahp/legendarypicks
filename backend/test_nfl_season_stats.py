@@ -109,6 +109,18 @@ class NflSeasonStatsTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unresolved.*1"):
             self.resolve(rows)
 
+    def test_a_player_without_a_gsis_id_resolves_through_the_published_crosswalk(self):
+        with sqlite3.connect(self.path) as connection:
+            connection.row_factory = sqlite3.Row
+            connection.execute("ALTER TABLE players ADD COLUMN espn_id TEXT")
+            connection.execute(
+                "INSERT INTO players VALUES(5,'New Signing','SEA','nfl','WR',NULL,'5155179')")
+            rows = [source_row("00-0040967", "New Signing")]
+            with self.assertRaisesRegex(RuntimeError, "unresolved"):
+                resolve_rows(connection, rows, {})
+            resolved = resolve_rows(connection, rows, {"00-0040967": "5155179"})
+        self.assertEqual(len(resolved), 1)
+
     def test_publishes_direct_totals_and_only_labelled_per_game_rates(self):
         resolved = self.resolve(self.rows())
         publish(self.path, 2025, resolved)

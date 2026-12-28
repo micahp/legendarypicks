@@ -61,6 +61,8 @@ def producer_source():
 
 
 def main():
+    import runtime_provenance
+    runtime_provenance.enforce()  # refuse a wrong interpreter or package set before any work
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--game-id', required=True, help='published nfl_schedule game_id')
     ap.add_argument('--as-of', required=True, help='timezone-qualified ISO-8601 pregame cutoff')

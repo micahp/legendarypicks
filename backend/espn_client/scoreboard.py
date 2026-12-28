@@ -297,7 +297,17 @@ def _football_situation(competition, side_of):
     }
 
 
-def _normalize_team_events(events):
+def _competition_subtitle(competition):
+    """Use the publisher's event note, not the generic competition type."""
+    for note in competition.get("notes") or []:
+        if isinstance(note, dict) and note.get("type") == "event":
+            headline = note.get("headline")
+            if isinstance(headline, str) and headline.strip():
+                return headline.strip()
+    return None
+
+
+def _normalize_team_events(events, *, include_week=False):
     """Normalize team-vs-team scoreboard events into the shared game shape."""
     out = []
     for event in events or []:
@@ -318,6 +328,7 @@ def _normalize_team_events(events):
                 "name": team.get("displayName"),
                 "nickname": team.get("name"),
                 "score": _num(competitor.get("score")),
+                "winner": competitor.get("winner"),
                 # Published on the same scoreboard response (2026-10-03: NEB overall 4-0, home
                 # 3-0, conf 1-0). curatedRank 99 is ESPN's "unranked", stored as None.
                 "record": records.get("total"),
@@ -348,8 +359,12 @@ def _normalize_team_events(events):
             # that distinguishes an NBA All-Star exhibition from a regular-season
             # game: both are published season.type=2.
             "season_type": _int(event_season.get("type")),
+            **({"season_year": _int(event_season.get("year")),
+                "season_week": _int(event["week"].get("number") if isinstance(event["week"], dict)
+                                    else event["week"])} if include_week and event.get("week") else {}),
             "season_slug": event_season.get("slug"),
             "competition_type": (competition.get("type") or {}).get("abbreviation"),
+            "subtitle": _competition_subtitle(competition),
             "home": teams.get("home"),
             "away": teams.get("away"),
             **({"situation": situation} if situation else {}),
@@ -863,6 +878,7 @@ def _games_from_payload(league, date, d):
                 "game_id": e.get("id"),
                 "date": e.get("date"),
                 "state": state,
+                "completed": st.get("completed") is True,
                 "status": status_display,
                 "period": status.get("period"),
                 "clock": status.get("displayClock"),
@@ -875,7 +891,7 @@ def _games_from_payload(league, date, d):
                 "stage": stage,
             })
     else:
-        out.extend(_normalize_team_events(d.get("events", [])))
+        out.extend(_normalize_team_events(d.get("events", []), include_week=league == "nfl"))
     return out
 
 

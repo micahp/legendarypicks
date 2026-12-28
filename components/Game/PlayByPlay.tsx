@@ -1,3 +1,4 @@
+import { Clip, ClipLink } from './Highlights'
 import { useState } from 'react'
 import { ScoringPlay, PbPData, PbPPlay, SoccerPbPData, SoccerEvent } from './types'
 
@@ -71,8 +72,8 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam }: {
 }
 
 // ── US sports PlayByPlay (MLB/NFL/NBA/NHL) from per-tab endpoint ──
-export function USPlayByPlay({ data }: { data: PbPData }) {
-  const [showAll, setShowAll] = useState(false)
+export function USPlayByPlay({ data, clips }: { data: PbPData; clips?: Clip[] }) {
+  const [filter, setFilter] = useState<'scoring' | 'all' | 'video'>('scoring')
 
   if (!data.available || !data.periods || data.periods.length === 0) {
     return (
@@ -84,26 +85,37 @@ export function USPlayByPlay({ data }: { data: PbPData }) {
 
   const allPlays: PbPPlay[] = data.periods.flatMap(p => p.plays)
   const scoringOnly = allPlays.filter(p => p.scoringPlay)
+  const byPlay = new Map<string, Clip>()
+  for (const clip of clips || []) {
+    if (clip.playId && !byPlay.has(clip.playId)) byPlay.set(clip.playId, clip)
+  }
+  const clipFor = (p: PbPPlay) => p.playId && !/no play|nullified|overturned/i.test(p.text)
+    ? byPlay.get(p.playId) : undefined
+  const matched = allPlays.filter(clipFor)
+  const videoOnly = filter === 'video' && matched.length > 0
+  const showAll = filter === 'all'
   const displayPlays = showAll ? data.periods : data.periods.map(p => ({
     ...p,
-    plays: p.plays.filter(pl => pl.scoringPlay),
+    plays: p.plays.filter(pl => videoOnly ? !!clipFor(pl) : pl.scoringPlay),
   })).filter(p => p.plays.length > 0)
 
   return (
     <div>
       {/* Toggle */}
-      <div className="flex items-center justify-end gap-1 mb-4">
+      <div className="flex flex-wrap items-center justify-end gap-2 mb-4">
+        {matched.length > 0 && <button aria-pressed={videoOnly} className="mr-auto rounded-lg px-2 py-1 text-xs font-semibold text-blue-300 aria-pressed:bg-blue-950"
+          onClick={() => setFilter('video')}>Video ({matched.length})</button>}
         <div className="flex items-center gap-0 bg-zinc-800 rounded-lg p-0.5">
           <button
-            onClick={() => setShowAll(false)}
+            onClick={() => setFilter('scoring')}
             className={`px-3 py-1 rounded text-xs font-medium transition ${
-              !showAll ? 'bg-white text-black' : 'text-zinc-400 hover:text-zinc-200'
+              !showAll && !videoOnly ? 'bg-white text-black' : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
             Scoring ({scoringOnly.length})
           </button>
           <button
-            onClick={() => setShowAll(true)}
+            onClick={() => setFilter('all')}
             className={`px-3 py-1 rounded text-xs font-medium transition ${
               showAll ? 'bg-white text-black' : 'text-zinc-400 hover:text-zinc-200'
             }`}
@@ -123,9 +135,10 @@ export function USPlayByPlay({ data }: { data: PbPData }) {
             {period.plays.map((p, i) => {
               // Determine scoring highlight
               const isScoring = p.scoringPlay
+              const clip = clipFor(p)
               return (
                 <div
-                  key={i}
+                  key={p.playId || i}
                   className={`flex items-start gap-2 py-1.5 border-b border-zinc-800/30 text-sm hover:bg-zinc-800/50 ${
                     isScoring ? 'border-l-2 border-amber-500/60 pl-3 -ml-[2px]' : ''
                   }`}
@@ -133,6 +146,7 @@ export function USPlayByPlay({ data }: { data: PbPData }) {
                   <span className="text-zinc-600 font-mono w-10 shrink-0 text-xs pt-0.5">{p.clock}</span>
                   <span className={`text-zinc-${isScoring ? '200' : '300'} flex-1 leading-snug ${isScoring ? 'font-medium' : ''}`}>
                     {p.text}
+                    {clip && <ClipLink clip={clip} compact />}
                   </span>
                   <span className={`font-mono shrink-0 text-xs pt-0.5 tabular-nums ${
                     isScoring ? 'text-zinc-300 font-bold' : 'text-zinc-600'
@@ -220,11 +234,12 @@ export function SoccerPlayByPlay({ data }: { data: SoccerPbPData }) {
 
 // ── Combined PlayByPlay component that detects data shape ──
 export default function PlayByPlay({
-  legacyPlays, homeTeam, awayTeam, data, soccerData,
+  legacyPlays, homeTeam, awayTeam, data, soccerData, clips,
 }: {
   legacyPlays?: ScoringPlay[]
   homeTeam?: string
   awayTeam?: string
+  clips?: Clip[]
   data?: PbPData
   soccerData?: SoccerPbPData
 }) {
@@ -235,7 +250,7 @@ export default function PlayByPlay({
 
   // New US sports path
   if (data) {
-    return <USPlayByPlay data={data} />
+    return <USPlayByPlay data={data} clips={clips} />
   }
 
   // Soccer path

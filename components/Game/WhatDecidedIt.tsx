@@ -1,3 +1,4 @@
+import { statValue } from './statValue'
 import { Leader } from './useGameProps'
 
 /**
@@ -23,7 +24,7 @@ function marketLabel(market: string) {
   return market.replace(/_/g, ' ')
 }
 
-function Gauge({ l }: { l: Leader }) {
+export function Gauge({ l }: { l: Pick<Leader, 'market' | 'line' | 'actual'> }) {
   const line = Number(l.line)
   const actual = Number(l.actual)
   // A line of 0 has no meaningful ratio to scale against. Show the bar empty rather
@@ -54,7 +55,7 @@ function Gauge({ l }: { l: Leader }) {
       <div className="flex items-baseline justify-between gap-2 text-xs text-zinc-500">
         <div>
           <span className="font-mono text-lg font-bold tabular-nums text-zinc-100">
-            {Number.isFinite(actual) ? actual : '—'}
+            {statValue(l.market, actual)}
           </span>{' '}
           recorded
         </div>
@@ -66,7 +67,7 @@ function Gauge({ l }: { l: Leader }) {
               <span className="font-mono tabular-nums text-zinc-300">
                 {diff > 0 ? '+' : ''}{diff.toFixed(1)}
               </span>
-              <span className="ml-1 text-zinc-500">{over ? 'over' : 'under'} the line</span>
+              <span className="ml-1 text-zinc-500">{diff === 0 ? 'on' : over ? 'over' : 'under'} the line</span>
             </>
           )}
         </div>
@@ -86,7 +87,7 @@ export default function WhatDecidedIt({
   return (
     <section className="py-4">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">What decided it</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">Largest prop differences</h2>
         {/* Sample size on the surface, always (honest-data-ui §4). Three of forty-eight
             is a different claim from three of four. */}
         <span className="font-mono text-[11px] tabular-nums text-zinc-500">

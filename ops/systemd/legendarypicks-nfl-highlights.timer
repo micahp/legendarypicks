@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh NFL highlight links during and shortly after games
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

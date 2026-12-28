@@ -1223,3 +1223,20 @@ def test_nothing_is_projected_after_the_cutoff_so_a_late_first_sighting_is_a_mis
     con = store.open_db(db, readonly=True)
     assert con.execute("SELECT model, reason FROM fbs_window_outcomes").fetchall()[0][:] == ("*", "no_projection_before_cutoff")
     con.close()
+
+
+def test_scoreboard_reads_site_web_api_and_a_refusal_never_serves_an_old_board(monkeypatch, tmp_path):
+    # site.api.espn.com refuses this box; the board is read from site.web.api through a client with no disk cache.
+    assert runner.ESPN_SCOREBOARD.startswith("https://site.web.api.espn.com/")
+    assert runner._ESPN_FETCH.cache_dir == ""
+    fetch = runner.paced_http.Fetcher(min_interval=0.0, retry_waits=(), cache_dir=str(tmp_path), on_exhausted="sleep")
+    url = runner.ESPN_SCOREBOARD % "20261215"
+    fetch._write_disk(url, {"events": [{"id": "old"}]})
+    os.utime(fetch._path(url), (0, 0))
+
+    def refuse(u, retry=True):
+        raise OSError("HTTP Error 403: Forbidden")
+    monkeypatch.setattr(fetch, "fetch", refuse)
+    monkeypatch.setattr(runner, "_ESPN_FETCH", fetch)
+    with pytest.raises(runner.SlateUnavailable, match="20261215 unreadable"):
+        runner.read_scoreboard("20261215")

@@ -1,0 +1,5053 @@
+{
+  "player": "Kenneth Walker III",
+  "team": "KC",
+  "gsis_id": "00-0038134",
+  "lp_player_id": 23131,
+  "snapshot_membership": "ACTIVE_ROSTER",
+  "roster_resolution": {
+    "depth_rank": 1,
+    "events_applied": [],
+    "exclusion_reason": "injury_out",
+    "flags": [],
+    "gsis_id": "00-0038134",
+    "membership": "ACTIVE_ROSTER",
+    "name": "Kenneth Walker III",
+    "official_eligible": false,
+    "pos": "RB",
+    "projected_participant": false,
+    "projection_status": null
+  },
+  "simulation_audit": {
+    "v1": {
+      "rows": 100,
+      "zero_carries_and_targets": 100,
+      "player_rows": [
+        {
+          "seed": 300051,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300052,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300053,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300054,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300055,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300056,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300057,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300058,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300059,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300060,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300061,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300062,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300063,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300064,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300065,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300066,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300067,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300068,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300069,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300070,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300071,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300072,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300073,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300074,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300075,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300026,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300027,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300028,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300029,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300030,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300031,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300032,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300033,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300034,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300035,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300036,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300037,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300038,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300039,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300040,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300041,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300042,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300043,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300044,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300045,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300046,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300047,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300048,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300049,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300050,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300076,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300077,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300078,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300079,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300080,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300081,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300082,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300083,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300084,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300085,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300086,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300087,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300088,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300089,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300090,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300091,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300092,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300093,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300094,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300095,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300096,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300097,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300098,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300099,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300100,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300001,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300002,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300003,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300004,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300005,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300006,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300007,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300008,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300009,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300010,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300011,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300012,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300013,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300014,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300015,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300016,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300017,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300018,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300019,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300020,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300021,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300022,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300023,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300024,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300025,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        }
+      ]
+    },
+    "v1.5": {
+      "rows": 100,
+      "zero_carries_and_targets": 100,
+      "player_rows": [
+        {
+          "seed": 300051,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300052,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300053,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300054,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300055,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300056,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300057,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300058,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300059,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300060,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300061,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300062,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300063,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300064,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300065,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300066,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300067,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300068,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300069,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300070,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300071,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300072,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300073,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300074,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300075,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300026,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300027,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300028,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300029,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300030,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300031,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300032,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300033,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300034,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300035,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300036,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300037,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300038,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300039,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300040,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300041,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300042,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300043,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300044,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300045,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300046,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300047,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300048,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300049,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300050,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300076,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300077,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300078,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300079,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300080,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300081,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300082,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300083,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300084,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300085,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300086,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300087,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300088,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300089,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300090,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300091,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300092,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300093,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300094,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300095,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300096,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300097,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300098,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300099,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300100,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300001,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300002,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300003,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300004,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300005,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300006,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300007,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300008,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300009,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300010,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300011,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300012,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300013,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300014,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300015,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300016,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300017,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300018,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300019,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300020,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300021,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300022,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300023,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300024,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300025,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        }
+      ]
+    },
+    "v1.6": {
+      "rows": 100,
+      "zero_carries_and_targets": 100,
+      "player_rows": [
+        {
+          "seed": 300051,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300052,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300053,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300054,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300055,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300056,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300057,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300058,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300059,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300060,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300061,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300062,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300063,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300064,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300065,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300066,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300067,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300068,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300069,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300070,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300071,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300072,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300073,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300074,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300075,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300026,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300027,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300028,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300029,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300030,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300031,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300032,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300033,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300034,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300035,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300036,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300037,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300038,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300039,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300040,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300041,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300042,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300043,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300044,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300045,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300046,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300047,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300048,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300049,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300050,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300076,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300077,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300078,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300079,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300080,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300081,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300082,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300083,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300084,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300085,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300086,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300087,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300088,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300089,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300090,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300091,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300092,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300093,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300094,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300095,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300096,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300097,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300098,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300099,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300100,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300001,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300002,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300003,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300004,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300005,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300006,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300007,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300008,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300009,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300010,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300011,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300012,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300013,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300014,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300015,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300016,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300017,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300018,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300019,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300020,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300021,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300022,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300023,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300024,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300025,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        }
+      ]
+    },
+    "v1.7": {
+      "rows": 100,
+      "zero_carries_and_targets": 100,
+      "player_rows": [
+        {
+          "seed": 300051,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300052,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300053,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300054,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300055,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300056,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300057,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300058,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300059,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300060,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300061,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300062,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300063,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300064,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300065,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300066,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300067,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300068,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300069,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300070,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300071,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300072,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300073,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300074,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300075,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300026,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300027,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300028,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300029,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300030,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300031,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300032,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300033,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300034,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300035,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300036,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300037,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300038,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300039,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300040,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300041,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300042,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300043,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300044,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300045,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300046,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300047,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300048,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300049,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300050,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300076,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300077,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300078,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300079,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300080,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300081,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300082,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300083,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300084,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300085,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300086,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300087,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300088,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300089,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300090,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300091,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300092,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300093,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300094,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300095,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300096,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300097,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300098,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300099,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300100,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300001,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300002,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300003,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300004,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300005,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300006,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300007,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300008,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300009,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300010,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300011,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300012,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300013,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300014,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300015,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300016,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300017,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300018,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300019,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300020,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300021,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300022,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300023,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300024,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300025,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": true,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        }
+      ]
+    },
+    "v2_frozen": {
+      "rows": 100,
+      "zero_carries_and_targets": 100,
+      "player_rows": [
+        {
+          "seed": 300081,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300082,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300083,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300084,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300085,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300086,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300087,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300088,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300089,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300090,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300091,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300092,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300093,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300094,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300095,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300096,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300097,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300098,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300099,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300100,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300041,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300042,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300043,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300044,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300045,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300046,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300047,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300048,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300049,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300050,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300051,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300052,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300053,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300054,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300055,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300056,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300057,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300058,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300059,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300060,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300061,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300062,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300063,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300064,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300065,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300066,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300067,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300068,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300069,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300070,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300071,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300072,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300073,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300074,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300075,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300076,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300077,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300078,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300079,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300080,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300001,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300002,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300003,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300004,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300005,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300006,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300007,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300008,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300009,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300010,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300011,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300012,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300013,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300014,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300015,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300016,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300017,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300018,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300019,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300020,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300021,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300022,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300023,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300024,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300025,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300026,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300027,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300028,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300029,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300030,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300031,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300032,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300033,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300034,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300035,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300036,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300037,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300038,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300039,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        },
+        {
+          "seed": 300040,
+          "team": "KC",
+          "name": "Kenneth Walker III",
+          "gsis": "00-0038134",
+          "eligible": null,
+          "starter_basis": "unknown",
+          "carries": 0,
+          "targets": 0
+        }
+      ]
+    }
+  },
+  "conclusion": "Identity joins consistently by GSIS and LP player ID. The snapshot lists him active in official membership, but roster resolution excludes him with injury_out and projected_participant=false. All five completed model runs then show zero simulated carries and targets in all 100 seeds. This points to pregame availability/roster resolution, not a player ID join or downstream stat attribution defect."
+}

@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/root/lp-fantasy-baseline/backend/grade_nfl_point_prop_pilot.py", line 250, in <module>
+    main()
+  File "/root/lp-fantasy-baseline/backend/grade_nfl_point_prop_pilot.py", line 233, in main
+    raise ValueError("no common settled quotes")
+ValueError: no common settled quotes

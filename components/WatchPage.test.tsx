@@ -33,6 +33,16 @@ describe('Watch page', () => {
     expect(container.querySelector('iframe')?.getAttribute('src')).toContain('/embed/WhVHB8C9mPY')
   })
 
+  it('shows the start time and the real publisher for an upcoming game', async () => {
+    const game = { ...broadcast, id: 'pwhl-1', sourceId: 'pwhl-youtube', title: 'Ottawa Charge at Montréal Victoire', status: 'upcoming', startsAt: '2026-12-26T18:45:00Z', publisher: "Professional Women's Hockey League" }
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ broadcasts: [game] }) } as any)
+    render(<WatchPage />)
+    await waitFor(() => expect(screen.getByText(/^Starts .*Dec 26/)).toBeTruthy())
+    expect(screen.getByText('No verified broadcast is live right now. The next ones are below.')).toBeTruthy()
+    expect(screen.getByText(/Official Professional Women's Hockey League YouTube/)).toBeTruthy()
+    expect(screen.queryByText(/Official FIBA/)).toBeNull()
+  })
+
   it('does not substitute an unverified source when the feed is empty', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ broadcasts: [] }) } as any)
     render(<WatchPage />)

@@ -309,10 +309,13 @@ def ingest(season, dry_run=False, db_path=None):
     if not dry_run:
         # Re-source athlete logs while retaining legacy aggregate rows. Negative ESPN IDs
         # are team entities, and their existing references need a separately authorized
-        # migration; this job neither deletes them nor creates more of them.
+        # migration; this job neither deletes them nor creates more of them. Rows from
+        # backfill_ncaaf_logs.py stay too: this job never fetches bowls, and it overwrites
+        # the ones it does fetch.
         deleted = con.execute(
             """DELETE FROM player_game_logs
                WHERE league=? AND season=?
+                 AND COALESCE(source,'')<>'ncaa_mfb_player_stats'
                  AND NOT EXISTS (
                    SELECT 1 FROM players
                    WHERE players.id=player_game_logs.player_id

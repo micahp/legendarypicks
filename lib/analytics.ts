@@ -28,9 +28,11 @@ export function trackEvent(name: string, params: GtagParams = {}): void {
 /** Fired manually on route change: config sets send_page_view false. */
 export function trackPageView(url: string): void {
   if (!analyticsReady()) return
+  // Invite and entry identifiers are unlisted links, not analytics dimensions.
+  const bracket = window.location.pathname === '/brackets' || window.location.pathname === '/brackets/'
   window.gtag!('event', 'page_view', {
-    page_path: url,
-    page_location: window.location.href,
+    page_path: bracket ? '/brackets' : url,
+    page_location: bracket ? window.location.origin + '/brackets' : window.location.href,
     page_title: document.title,
   })
 }

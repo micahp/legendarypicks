@@ -58,7 +58,8 @@ class WithoutFilter(unittest.TestCase):
             CREATE TABLE player_game_availability (league TEXT, season INTEGER, week INTEGER,
                 game_id TEXT, team TEXT, player_id INTEGER, played INTEGER, reason TEXT,
                 PRIMARY KEY (league, game_id, team, player_id));
-            CREATE TABLE prop_games(id INTEGER PRIMARY KEY, league TEXT, date TEXT, home TEXT, away TEXT);
+            CREATE TABLE prop_games(id INTEGER PRIMARY KEY, league TEXT, date TEXT, home TEXT, away TEXT,
+                start_time TEXT);
             CREATE TABLE props(id INTEGER PRIMARY KEY, game_id INTEGER, player_id INTEGER, market TEXT,
                 line REAL, side TEXT, source TEXT, captured_at TEXT, odds INTEGER, odds_captured_at TEXT);
             CREATE TABLE prop_results(prop_id INTEGER, actual_value REAL, hit INTEGER, settled_at TEXT);
@@ -80,7 +81,8 @@ class WithoutFilter(unittest.TestCase):
                 " home_away, game_no, game_type, source, game_id, team) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                 (1, "nfl", 2025, json.dumps({"rec_yds": yards, "targets": 6}), day, "ATL", "home",
                  week, "REG", "nflverse_weekly", gid(week), "NO"))
-            con.execute("INSERT INTO prop_games VALUES(?,?,?,?,?)", (100 + week, "nfl", day, "NO", "ATL"))
+            con.execute("INSERT INTO prop_games VALUES(?,?,?,?,?,?)",
+                        (100 + week, "nfl", day, "NO", "ATL", day + "T17:00:00Z"))
             con.execute("INSERT INTO props VALUES(?,?,?,?,?,?,?,?,?,?)",
                         (week, 100 + week, 1, "receiving_yards", 40.5, "over", "t",
                          "2025-10-%02dT10:00:00" % week, -110, None))
@@ -185,9 +187,11 @@ class WithoutFilter(unittest.TestCase):
 
     def test_a_prop_game_with_no_schedule_row_is_unknown(self):
         con = sqlite3.connect(self.path)
-        con.execute("INSERT INTO prop_games VALUES(200,'nfl','2025-08-20','NO','ATL')")
+        con.execute("INSERT INTO prop_games VALUES(200,'nfl','2025-08-20','NO','ATL',"
+                    "'2025-08-20T23:00:00Z')")
         con.execute("INSERT INTO props VALUES(50,200,1,'receiving_yards',40.5,'over','t',"
                     "'2025-08-19T10:00:00',-110,NULL)")
+        con.execute("INSERT INTO prop_results VALUES(50,55,1,'2025-08-21T03:00:00')")
         con.commit()
         con.close()
         res = props.player_prop_history(1, market="receiving_yards", without="2", with_=None)

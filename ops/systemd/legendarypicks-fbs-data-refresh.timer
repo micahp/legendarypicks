@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh the NCAAF model's data each week, after SportsDataverse publishes the weekend's games
+
+[Timer]
+# SportsDataverse republishes the season files over the weekend (2026-12-13 and 12-14 measured). Monday early,
+# clear of game-day lock windows. legendarypicks-season-gate.timer stops this timer when no NCAAF games are near.
+OnCalendar=Mon *-*-* 05:15:00 America/Chicago
+Persistent=true
+Unit=legendarypicks-fbs-data-refresh.service
+
+[Install]
+WantedBy=timers.target

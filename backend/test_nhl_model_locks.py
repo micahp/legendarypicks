@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from nhl_model_store import (NHLModelError, LOCK_LEAD, ensure_schema, grade_result, lock_feed,
                              normalize_official_result, export_locked, read_feed, DEFAULT_FEED,
+                             insert_forecasts, forecast_keys, NHLModelError,
                              export_previews, preview_feed, latest_game_lines, latest_standings,
                              write_standings, parse_time, model_pick, american_to_decimal,
                              no_vig_pair, backfill_picks, expected_value, freeze_pick,
@@ -90,6 +91,20 @@ def final_document(game_id=GAME_ID):
             ]},
         ]},
     }
+
+
+FIXTURE_FORECASTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
+                                 "nhl_forecasts_first_two_games.jsonl")
+
+
+def fixture_forecasts() -> list:
+    """The first two real forecast games (six rows); their score distributions are in the research folder."""
+    with open(FIXTURE_FORECASTS, encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def store_fixture_forecasts(con) -> None:
+    insert_forecasts(con, fixture_forecasts())
 
 
 class NHLModelLocks(unittest.TestCase):
@@ -193,16 +208,21 @@ class NHLModelLocks(unittest.TestCase):
             nhl_model.nhl_model_record(Response(), 2026, "unknown", 7, None, "UTC")
         self.assertEqual(error.exception.status_code, 422)
 
-    def test_committed_forecast_ledger_has_a_complete_three_model_set(self):
-        ledger = read_feed(DEFAULT_FEED)
+    def _db_feed(self):
+        store_fixture_forecasts(self.con)
+        return read_feed(DEFAULT_FEED, os.path.join(self.tmp.name, "nhl-model.db"))
+
+    def test_stored_forecasts_read_back_as_a_complete_three_model_set(self):
+        ledger = self._db_feed()
+        self.assertEqual(ledger["source"], "nhl_forecasts table")
         self.assertEqual(ledger["model_version"], "nhl-prospective-2026-27-v1")
         self.assertGreaterEqual(len(ledger["games"]), 2)
         for game in ledger["games"]:
             self.assertEqual(set(game["models"]), set(MODEL_KEYS))
             self.assertTrue(game["feature_snapshot"].get("model_artifact_sha256"))
 
-    def test_committed_model_probability_matrices_survive_the_lock_and_api_export(self):
-        ledger = read_feed(DEFAULT_FEED)
+    def test_stored_forecast_score_distributions_survive_the_lock_and_api_export(self):
+        ledger = self._db_feed()
         game = ledger["games"][0]
         lock_at = parse_time(game["scheduled_start_utc"]) - LOCK_LEAD
         lock_feed(self.con, {**ledger, "games": [game]}, lock_at)
@@ -475,16 +495,39 @@ class NHLModelLocks(unittest.TestCase):
         self.assertEqual((lines["home_moneyline"], lines["away_moneyline"]), (-128, 107))
         self.assertEqual(TEAM_CODES["Washington Capitals"], "WSH")
 
+    def test_forecast_insert_refuses_a_repeat_and_a_partial_set(self):
+        rows = fixture_forecasts()
+        first_game = [r for r in rows if r["game_id"] == rows[0]["game_id"]]
+        insert_forecasts(self.con, first_game)
+        with self.assertRaises(NHLModelError):
+            insert_forecasts(self.con, first_game)
+        other = [r for r in rows if r["game_id"] != rows[0]["game_id"]]
+        with self.assertRaises(NHLModelError):
+            insert_forecasts(self.con, other[:2])
+        self.assertEqual(len(forecast_keys(self.con)), 3)
+        with self.assertRaises(sqlite3.DatabaseError):
+            self.con.execute("DELETE FROM nhl_forecasts")
+        with self.assertRaises(sqlite3.DatabaseError):
+            self.con.execute("UPDATE nhl_forecasts SET game_date='x'")
+
+    def test_feed_refuses_a_stored_forecast_that_no_longer_matches_its_hash(self):
+        store_fixture_forecasts(self.con)
+        self.con.execute("DROP TRIGGER nhl_forecast_immutable_update")
+        self.con.execute("UPDATE nhl_forecasts SET record_json=replace(record_json, '\"home_team\"', '\"home_teamx\"') "
+                         "WHERE rowid=1")
+        self.con.commit()
+        with self.assertRaises(NHLModelError):
+            read_feed(DEFAULT_FEED, os.path.join(self.tmp.name, "nhl-model.db"))
+
     def test_applied_daily_grade_run_also_refreshes_upcoming_previews(self):
+        store_fixture_forecasts(self.con)
         self.con.commit()
         path = os.path.join(self.tmp.name, "nhl-model.db")
         with mock.patch("grade_nhl_models.fetch_standings", return_value=[]):
             code = grade_main(["--db", path, "--feed", DEFAULT_FEED, "--now", "2026-10-14T12:00:00Z", "--apply"])
         self.assertEqual(code, 0)
-        # Derived from the committed ledger rather than hardcoded: the fixture used to expect
-        # two games and broke every time the ledger grew.
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM nhl_game_previews").fetchone()[0],
-                         len(read_feed(DEFAULT_FEED)["games"]) * 3)
+                         len(read_feed(DEFAULT_FEED, path)["games"]) * 3)
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM nhl_game_projections").fetchone()[0], 0)
 
     def test_latest_standings_keeps_the_newest_snapshot_per_team(self):
@@ -861,6 +904,7 @@ class NHLLineRefresh(unittest.TestCase):
         self.db = os.path.join(self.tmp.name, "nhl-model.db")
         con = sqlite3.connect(self.db)
         ensure_schema(con)
+        store_fixture_forecasts(con)
         con.close()
 
     def tearDown(self):

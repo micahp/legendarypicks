@@ -22,6 +22,8 @@ import { NflGameLog } from '../../components/Player/NflGameLog'
 import TabStrip, { playerTabs } from '../../components/Player/TabStrip'
 import LogContextSelectors from '../../components/Player/LogContextSelectors'
 import type { PlayerTab } from '../../components/Player/TabStrip'
+import { recordOpen } from '../../components/HomeEdition/format'
+import { authFetch } from '../../lib/session'
 
 export default function PlayerPage() {
   const router = useRouter()
@@ -36,6 +38,8 @@ export default function PlayerPage() {
   const [tab, setTab] = useState<PlayerTab>('overview')
   const [news, setNews] = useState<{ articles: Array<{ id: number; headline: string; description: string; published: string; link: string; images: Array<{ url: string; caption: string | null }> }> } | null>(null)
   const [newsLoading, setNewsLoading] = useState(false)
+  const [fantasyFormat, setFantasyFormat] = useState<'ppr' | 'half_ppr' | 'standard'>('ppr')
+  const [fantasyProjection, setFantasyProjection] = useState<any>(null)
 
   useEffect(() => {
     if (!id) return
@@ -63,6 +67,18 @@ export default function PlayerPage() {
     return () => { alive = false }
   }, [id, queryLeague, querySeason, retryTick])
 
+  useEffect(() => {
+    if (!id || p?.league !== 'nfl') { setFantasyProjection(null); return }
+    let alive = true
+    setFantasyProjection(null)
+    const query = new URLSearchParams({ format: fantasyFormat })
+    fetch(`/api/nfl/fantasy-projections/player/${id}?${query}`, { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(value => { if (alive) setFantasyProjection(value) })
+      .catch(() => { if (alive) setFantasyProjection(null) })
+    return () => { alive = false }
+  }, [id, p?.league, fantasyFormat])
+
   // The standalone player profile is a general sports surface, so its News
   // tab keeps ESPN's athlete-tagged reporting. Fantasy analysis belongs only
   // to the mock-draft overlay.
@@ -84,18 +100,42 @@ export default function PlayerPage() {
     return () => { cancelled = true }
   }, [tab, id])
 
-  const openChart = async (pr: PropRow) => {
-    const key = `${pr.market}-${pr.side}`
+  const openChart = async (pr: PropRow, keyOverride?: string) => {
+    const key = keyOverride || `${pr.market}-${pr.side}`
     if (openProp === key) { setOpenProp(null); setChart(null); return }
     setOpenProp(key); setChart(null)
+    if (p?.league) recordOpen(p.league, Number(id), pr.market)  // Trending research on Home
     try {
       const params = new URLSearchParams({ player_id: String(id), market: pr.market, line: String(pr.line), side: pr.side, league: p?.league || 'mlb' })
-      const r = await fetch(`/api/props/history?${params}`)
+      const r = await authFetch(`/api/props/history?${params}`)
       if (!r.ok) { setChart(null); return }
       const d = await r.json()
-      setChart(d.games?.length ? d : null)
+      setChart(d.games?.length || d.locked ? d : null)
     } catch { setChart(null) }
   }
+
+  // A story lead's "Explore history" link opens straight onto its market:
+  // /player/{id}?league=nfl&market=rushing_yards&line=72.5
+  const queryMarket = typeof router.query.market === 'string' ? router.query.market : null
+  const queryLine = typeof router.query.line === 'string' ? Number(router.query.line) : null
+  const [autoOpened, setAutoOpened] = useState(false)
+  useEffect(() => {
+    if (autoOpened || !queryMarket || !p) return
+    setAutoOpened(true)
+    // The link carries the line the reader saw (a story lead or a homepage research card). Open
+    // that line, not whichever line the board lists first for the market: Corum's card read 73.5
+    // while the first current row was another book's 54.5.
+    const current = p.props.find(pr => pr.market === queryMarket && pr.side === 'over' &&
+      (queryLine === null || pr.line === queryLine))
+    if (current) openChart(current)
+    else openChart({ market: queryMarket, side: 'over', line: queryLine ?? 0 } as PropRow, `${queryMarket}-over-linked`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, queryMarket])
+  useEffect(() => {
+    if (!autoOpened || !queryMarket || !chart) return
+    ;(document.getElementById(`prop-${queryMarket}-over-linked`) || document.getElementById(`prop-${queryMarket}-over`))
+      ?.scrollIntoView({ block: 'start' })
+  }, [autoOpened, queryMarket, chart])
 
   if (state === 'loading') return <div className="text-zinc-500 text-sm py-16 text-center">Loading…</div>
   if (state === 'not_found') return <div className="text-zinc-500 text-sm py-16 text-center">Player not found.</div>
@@ -208,6 +248,15 @@ export default function PlayerPage() {
           />
         )}
 
+        {/* Opened from a link whose line has no current prop row: show that line's chart on its own. */}
+        {queryMarket && openProp === `${queryMarket}-over-linked` && (
+          <section id={`prop-${queryMarket}-over-linked`} className="scroll-mt-20">
+            <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-2">{queryMarket.replace(/_/g, ' ')} history{queryLine !== null ? ` · line ${queryLine}` : ''}</h2>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-4">
+              {chart ? <PropChart data={chart} /> : <div className="text-xs text-zinc-600 py-3">Chart not available for this market.</div>}
+            </div>
+          </section>
+        )}
         {show('overview') && p.props.length > 0 && (
           <section>
             <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-2">Current Props</h2>
@@ -215,7 +264,7 @@ export default function PlayerPage() {
               {p.props.map((pr, i) => {
                 const key = `${pr.market}-${pr.side}`
                 return (
-                  <div key={i}>
+                  <div key={i} id={`prop-${key}`} className="scroll-mt-20">
                     <button onClick={() => openChart(pr)} className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-800/40 text-sm">
                       <span className="font-medium">{pr.market.replace(/_/g, ' ')}</span>
                       <span className="font-mono tabular-nums text-zinc-300">
@@ -260,6 +309,53 @@ export default function PlayerPage() {
                   )})}
                 </tbody>
               </table>
+            </div>
+          </section>
+        )}
+
+        {show('overview') && isNfl && (
+          <section>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">Weekly fantasy projection</h2>
+                <p className="mt-1 text-xs text-zinc-500">Opportunity V1 · pregame estimate</p>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-zinc-400">
+                Scoring
+                <select value={fantasyFormat} onChange={event => setFantasyFormat(event.target.value as typeof fantasyFormat)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-zinc-100">
+                  <option value="ppr">PPR</option><option value="half_ppr">Half PPR</option><option value="standard">Standard</option>
+                </select>
+              </label>
+            </div>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+              {fantasyProjection?.projected_fantasy_points != null ? (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="text-lg font-bold text-zinc-100">
+                      Week {fantasyProjection.week} · {fantasyProjection.team} vs {fantasyProjection.opponent}
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-500">
+                      {fantasyProjection.position} rank #{fantasyProjection.position_rank ?? '—'}
+                      {fantasyProjection.fantasy_tier ? ` · ${fantasyProjection.fantasy_tier}` : ''}
+                      {fantasyProjection.availability !== 'available' ? ` · ${fantasyProjection.availability}` : ''}
+                      {fantasyProjection.locked ? ' · Locked pregame forecast' : ''}
+                      {fantasyProjection.stale ? ' · Stale forecast' : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-zinc-400">
+                      {Object.entries(fantasyProjection.projected_stats || {}).map(([key, value]) => `${key.replace(/_/g, ' ')} ${typeof value === 'number' ? value.toFixed(1) : '—'}`).join(' · ')}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono text-3xl font-bold tabular-nums text-emerald-300">
+                      {fantasyProjection.projected_fantasy_points.toFixed(1)}
+                    </div>
+                    <div className="text-xs uppercase tracking-wider text-zinc-500">fantasy points</div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-zinc-500">{fantasyProjection?.reason || 'Weekly fantasy projection is unavailable.'}</p>
+              )}
             </div>
           </section>
         )}

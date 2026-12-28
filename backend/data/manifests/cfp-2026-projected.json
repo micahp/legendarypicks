@@ -1,0 +1,272 @@
+{
+ "id": "cfp-2026-projected",
+ "season": 2026,
+ "factsSeason": 2025,
+ "state": "projected",
+ "source": "https://www.ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings",
+ "publishedAt": "2026-12-01T19:12:00-06:00",
+ "teams": [
+  {
+   "id": "uga",
+   "code": "UGA",
+   "name": "Georgia Bulldogs",
+   "seed": 1,
+   "record": "11-1",
+   "committeeRank": 1,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/61.png",
+   "facts": {
+    "committeeRank": {
+     "value": 1,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 1,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "utah",
+   "code": "UTAH",
+   "name": "Utah Utes",
+   "seed": 2,
+   "record": "12-0",
+   "committeeRank": 2,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/254.png",
+   "facts": {
+    "committeeRank": {
+     "value": 2,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 2,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "tex",
+   "code": "TEX",
+   "name": "Texas Longhorns",
+   "seed": 3,
+   "record": "10-2",
+   "committeeRank": 3,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/251.png",
+   "facts": {
+    "committeeRank": {
+     "value": 3,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 3,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "nd",
+   "code": "ND",
+   "name": "Notre Dame Fighting Irish",
+   "seed": 4,
+   "record": "11-1",
+   "committeeRank": 4,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/87.png",
+   "facts": {
+    "committeeRank": {
+     "value": 4,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 4,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "tenn",
+   "code": "TENN",
+   "name": "Tennessee Volunteers",
+   "seed": 5,
+   "record": "10-2",
+   "committeeRank": 5,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2633.png",
+   "facts": {
+    "committeeRank": {
+     "value": 5,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 5,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "mia",
+   "code": "MIA",
+   "name": "Miami Hurricanes",
+   "seed": 6,
+   "record": "11-1",
+   "committeeRank": 6,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2390.png",
+   "facts": {
+    "committeeRank": {
+     "value": 6,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 6,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "wake",
+   "code": "WAKE",
+   "name": "Wake Forest Demon Deacons",
+   "seed": 7,
+   "record": "11-1",
+   "committeeRank": 7,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/154.png",
+   "facts": {
+    "committeeRank": {
+     "value": 7,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 7,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "byu",
+   "code": "BYU",
+   "name": "BYU Cougars",
+   "seed": 8,
+   "record": "10-2",
+   "committeeRank": 8,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/252.png",
+   "facts": {
+    "committeeRank": {
+     "value": 8,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 8,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "ttu",
+   "code": "TTU",
+   "name": "Texas Tech Red Raiders",
+   "seed": 9,
+   "record": "11-1",
+   "committeeRank": 9,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2641.png",
+   "facts": {
+    "committeeRank": {
+     "value": 9,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 9,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "iowa",
+   "code": "IOWA",
+   "name": "Iowa Hawkeyes",
+   "seed": 10,
+   "record": "10-2",
+   "committeeRank": 10,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2294.png",
+   "facts": {
+    "committeeRank": {
+     "value": 10,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 10,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "iu",
+   "code": "IU",
+   "name": "Indiana Hoosiers",
+   "seed": 11,
+   "record": "10-2",
+   "committeeRank": 11,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/84.png",
+   "facts": {
+    "committeeRank": {
+     "value": 11,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 11,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  },
+  {
+   "id": "bois",
+   "code": "BOIS",
+   "name": "Boise State Broncos",
+   "seed": 12,
+   "record": "10-2",
+   "committeeRank": null,
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/68.png",
+   "facts": {
+    "committeeRank": {
+     "value": null,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)"
+    },
+    "projectedSeed": {
+     "value": 12,
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    },
+    "autoQualification": {
+     "value": "Highest-ranked Group of Six team (not in Top 25)",
+     "asOf": "2026-12-01T19:12:00-06:00",
+     "source": "NCAA.com projected bracket, Dec 1 2026 (ncaa.com/news/football/article/2026-12-01/college-football-playoff-bracket-based-current-committee-rankings)"
+    }
+   }
+  }
+ ],
+ "rankingRelease": {
+  "date": "2026-12-01T19:12:00-06:00",
+  "source": "CFP Selection Committee rankings, Dec 1 2026 (collegefootballplayoff.com/news/2026/12/1/rankings)",
+  "note": "Games played through Saturday, Nov 28. Final rankings and the official bracket: Sunday, Dec 6, 2026."
+ }
+}

@@ -3,10 +3,26 @@ services:
     build: ./backend
     environment:
       PORT: "8000"
-      # AI game previews (DeepSeek). Passed from the host shell at `docker compose up`
-      # time so the key never lives in the repo; without it _deepseek_key() finds no
-      # key in-container (it can't read the host's /root/.hermes/.env) and stories no-op.
+      # AI previews use OpenRouter first, with Nous as a fallback if configured.
+      # Keys come from the host environment or .env, not the repository.
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      LP_LLM_PROVIDERS: "openrouter,nous"
+      # CFP Bracket Challenge store (its own SQLite file on the data bind mount). Read-only on prod:
+      # LP_BRACKETS_ANONYMOUS_WRITES is not set, so entries stay closed.
+      LP_BRACKETS_DB: "/app/data/brackets-cfp-2026.db"
+      # Preserve the account store and delivery configuration on rebuild.
+      LP_COMPETITION_DB: "${LP_COMPETITION_DB:-/app/data/competition.db}"
+      LP_AUTH_SECRET: "${LP_AUTH_SECRET:-}"
+      LP_SMTP_HOST: "${LP_SMTP_HOST:-}"
+      LP_SMTP_PORT: "${LP_SMTP_PORT:-587}"
+      LP_SMTP_FROM: "${LP_SMTP_FROM:-}"
+      LP_SMTP_USER: "${LP_SMTP_USER:-}"
+      LP_SMTP_PASSWORD: "${LP_SMTP_PASSWORD:-}"
+      LP_TWILIO_SID: "${LP_TWILIO_SID:-}"
+      LP_TWILIO_TOKEN: "${LP_TWILIO_TOKEN:-}"
+      LP_TWILIO_FROM: "${LP_TWILIO_FROM:-}"
+      LP_EXPO_PUSH_ACCESS_TOKEN: "${LP_EXPO_PUSH_ACCESS_TOKEN:-}"
       # Esports slate sources (v0.3.0). Same host-shell pass-through as the DeepSeek key —
       # without these the esports board silently degrades: no PandaScore truth layer, no
       # GRID live scores, no YouTube stream resolution. Source /root/.hermes/.env before up.
@@ -18,6 +34,12 @@ services:
       # — Kick-hosted matches show as live but with no viewer count on the board.
       KICK_CLIENT_ID: "${KICK_CLIENT_ID:-}"
       KICK_CLIENT_SECRET: "${KICK_CLIENT_SECRET:-}"
+      # Athlete image library (editorial_images.py). The background pipeline on the host
+      # writes images into backend/data/editorial-media, which the ./backend/data bind
+      # below puts at this path; the backend serves them at /api/editorial/<file>, so a new
+      # image shows at once, with no frontend rebuild. A missing folder shows as "degraded"
+      # on /api/health instead of quiet team-logo fallbacks.
+      LP_EDITORIAL_MEDIA: "/app/data/editorial-media"
       # ESPN response cache. Without this the container runs with cache_dir=""
       # and only paced_http's in-memory cache is live — per process, and gone on
       # every restart, so each deploy cold-started every ESPN surface. ESPN's

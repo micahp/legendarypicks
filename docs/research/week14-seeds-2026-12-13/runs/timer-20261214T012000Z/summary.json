@@ -1,0 +1,21 @@
+{
+ "seeds_per_game": 10,
+ "games": 1,
+ "games_with_all_seeds_valid": 1,
+ "rows": [
+  {
+   "game": "2026_14_BUF_GB",
+   "snapshot": "/root/runs/week-14/snapshots/automatic/20261214T012000Z/attempt-20261213T233602520313Z/2026_14_BUF_GB.json",
+   "out": "/root/runs/week-14/seeds/20261214T012000Z/attempt-20261213T233602520313Z/2026_14_BUF_GB.json",
+   "log": "/root/runs/week-14/seeds/20261214T012000Z/attempt-20261213T233602520313Z/2026_14_BUF_GB.log",
+   "exit_code": 0,
+   "requested": 10,
+   "valid": 10,
+   "error": null,
+   "status_counts": {
+    "complete_overtime": 1,
+    "complete_regulation": 9
+   }
+  }
+ ]
+}

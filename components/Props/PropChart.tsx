@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect } from 'react'
 import { trackPropChartOpened } from '../../lib/analytics'
 import WithoutControl, { TeammateOut, WithoutSample } from './WithoutControl'
+import LockedResearch from './LockedResearch'
+import { authFetch } from '../../lib/session'
 
 // ── types ────────────────────────────────────────────────
 export interface GameLog {
@@ -36,6 +38,12 @@ export interface PropHistory {
   n_games?: number
   n_excluded_unknown?: number
   n_excluded_not_teammate?: number
+  // Present when the Pro gate holds this line back (backend/entitlements.py): games is empty and
+  // these say what research exists, so the chart shows the locked preview instead of "no data".
+  locked?: boolean
+  games_available?: number
+  first_game?: string | null
+  latest_game?: string | null
 }
 
 type Window = 'l5' | 'l10' | 'l20' | 'season'
@@ -153,7 +161,7 @@ export default function PropChart({ data: base, window: initialWindow = 'l10' }:
       side: base.side, league: base.league, without: String(without),
     })
     if (base.season !== undefined) params.set('season', String(base.season))
-    fetch(`/api/props/history?${params}`)
+    authFetch(`/api/props/history?${params}`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then(d => {
         if (!live) return
@@ -266,6 +274,8 @@ export default function PropChart({ data: base, window: initialWindow = 'l10' }:
   const y = (v: number) => padTop + chartH * (1 - (v - minVal) / range)
   const lineY = y(data.line)
   const isHit = (v: number) => data.side === 'over' ? v >= data.line : v <= data.line
+
+  if (data.locked) return <LockedResearch info={{ ...data, locked: true }} />
 
   return (
     <div className="space-y-2">

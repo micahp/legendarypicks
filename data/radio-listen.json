@@ -1,7 +1,7 @@
 {
  "_meta": {
   "built": "2026-10-07",
-  "rule": "Every href opens the publisher's own player (TuneIn or iHeart station page). Legendary Picks never proxies or re-hosts the audio (docs/PLAYBOOK-radio-directory.md section 1).",
+  "rule": "Every href opens the publisher's own player (TuneIn or iHeart station page, or a Varsity Network school event page). Legendary Picks never proxies or re-hosts the audio (docs/PLAYBOOK-radio-directory.md section 1).",
   "nhl": "TuneIn's dedicated team station for each club (station title == the team's full name); it carries that team's games. Page answered 200.",
   "mlb": "Flagship = the team's most-listed English AM/FM station in MLB StatsAPI hydrate=broadcasts, 2026-09-01..10-07. Matched to a TuneIn or iHeart station whose own call sign AND frequency equal the published ones; page answered 200.",
   "nba": "Flagship from data/radio-team-sports.json (2026-08-06 list) plus four teams checked against team sites 10-07 (MEM, OKC, CHI, POR). Same call sign + frequency match. The NBA schedule feed (cdn.nba.com) answers 403 to the server, so this is not refreshed from a league feed yet. IND corrected 10-07: the list's WIBC main signal is news/talk; the Pacers are on WFNI 1070 / 107.5 The Fan (heard: WIBC was airing a political talk show during the game).",

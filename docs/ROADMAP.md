@@ -12,12 +12,80 @@ document: `git log -p docs/ROADMAP.md`. The 2026-08-18 version and the old `# Le
 
 Checked = shipped to **production**, not to dev.
 
-**Current priority, 2026-10-16:** build the integrated NFL forecasting system in
-[the forecasting north star](STRATEGY-forecasting-north-star-2026-10-10.md). The immediate
-tracks are the full game/season forecast in Spec A and the availability-aware player
-forecast in Spec B. Make the QB adjustment and close the known playoff-simulation validation
-gap explicit steps in Spec A. The older queue below remains open where unchecked, but its
-dated priority statements do not override this decision.
+## Current product priorities · December 25, 2026
+
+**Next milestone — the first paying customer.** Follow the
+[Legendary Free and Pro monetization strategy](STRATEGY-monetization.md) for the
+proposed 30-day pilot. Pause discretionary feature development during the pilot.
+Keep reliability and data quality work in scope. Review results before resuming
+the broader product queue.
+
+### Now · Sell prop research to the first customer, then work toward ten
+
+- [ ] Audit prop accuracy, freshness and coverage. Compare actual pregame lines with
+      today's line over the same games. Observe which view fans use to make a decision.
+- [ ] Keep players and markets searchable. Unlock three to five complete interactive
+      cards daily and preview the remaining research. Test $9.99 monthly and $79.99
+      annually as starting offers. Verify payment and access before counting a sale.
+- [ ] Recruit one prospective customer and publish one research screenshot with an
+      insight and link every day. Watch fans use the product and ask for the sale.
+- [ ] Manually test a [pregame story with a featured prop](STRATEGY-pregame-stories.md)
+      against a conventional preview. Track research opens and sales. Improve the
+      existing summary engine before considering a separate discovery feed.
+- [ ] Measure free usage first, then track discovery through payment and repeat use.
+      Review sharing, recipient opens and retention alongside sales at day 30.
+
+### After the pilot · Reassess the mobile and sharing queue
+
+Keep **Legendary Picks** for now. Revisit Legendary Sports when broader fan use warrants it.
+The first screen should answer “What happened with my players, and why should my friends
+care?” Give fans a reason to open LP before X, ESPN, Real, Sleeper or Pursuit Sports.
+Use the [mobile design and onboarding plan](specifications/MOBILE-ONBOARDING.md) for
+athlete follows, hometown and school connections, guest access and one clear action per screen.
+
+- [ ] **Fix the path from Home and News to game detail.** On a phone, follow a story to
+      the correct matchup, athlete and props, then return after the game for the result.
+      Check bowl names, college versus pro classification, missing athlete stories and
+      empty game pages. Verify sign-in survives a restart and guests can still browse.
+      Track dev integration, device checks and production availability separately.
+- [ ] **Give the pregame summary a lead.** Use Kalshi as an editorial comparison.
+      Open with what changed, when and why it matters. Connect a confirmed injury,
+      lineup change or matchup trend to one relevant player line and its history.
+      Show source, update time, sample size and opponent context. Use sport-specific
+      language. Suppress stale or unsupported claims. Link to all available game props.
+      Afterward, preserve the original claim and show how it played out.
+- [ ] **Test the group-chat question.** Curate ten candidates from actual LP data before
+      automating selection. Try a surprising player comparison, a milestone or a prior
+      prediction beside the result. Each should make sense in a screenshot with names,
+      date, stat and context. A shared link should reopen the same evidence for a guest.
+      Compare against ordinary recaps on similar games. Count voluntary sends observed,
+      distinct recipient opens and subsequent returns separately. A share-sheet tap
+      alone cannot establish a send.
+
+### Next · Make weekly participation worth returning for
+
+- [ ] Finish the [mobile competition path](specifications/MOBILE-COMPETE.md) and
+      verify the [weekly NBA experiment](specifications/PARTICIPATORY-SPORTS-EXPERIENCE.md).
+      From a player story, open a weekly lineup, submit before lock, follow live points,
+      then revisit settled rank and profile history. Keep the week visible together.
+      Verify multi-position eligibility, server lock, scoring, ties and corrections
+      against independent box scores before counting an entry as a completed experience.
+- [ ] Compare the feed alone with a competition invitation in a separate test from
+      the paywall. Measure next-week return across everyone assigned. The proposed
+      four-week, +5 percentage point gate still needs approval and a powered sample.
+      Treat insufficient data as inconclusive. Resolve settlement errors before expansion.
+- [ ] Pilot [official highlights](specifications/GAME-HIGHLIGHTS.md) on game detail
+      and relevant play rows after the core path works. Check live and final matches,
+      attribution, request limits and missing clips. Defer new contest formats, standalone
+      trivia, live chat and market mechanics until observed behavior supports them.
+
+### Parallel · Football research
+
+Keep gameplay completeness, winner forecasts and player props separately graded under
+the [research rules](../AGENTS.md). Compare forecasts with simple and market baselines
+on held-out games. The consumer tests can proceed independently of simulation work.
+The October forecasting plan and earlier queues below remain open where unchecked.
+Their dates and measurements do not set the current product order.
 
 **Rewritten 2026-08-20.** The previous version dated itself 2026-08-18, had grown to 1,520
 lines, and had buried thirty unchecked items (`B1`-`B16`, `M1`-`M7`, `R1`-`R9`) underneath a
@@ -25,7 +93,7 @@ lines, and had buried thirty unchecked items (`B1`-`B16`, `M1`-`M7`, `R1`-`R9`) 
 in the history section, which is why it stopped being read. That is fixed: the still-open items moved to
 the backlog as P4, and the history is a git revision rather than a second file.
 
-**Every number below was measured on 2026-08-20** against `backend/data/picks.db` (prod),
+**Every number in the August inventory below was measured on 2026-08-20** against `backend/data/picks.db` (prod),
 `backend/data/picks.dev.db` (dev) and the live prod API, spending **zero** ESPN requests.
 Where a measurement contradicts what the 08-18 roadmap claimed, the correction is called out
 in place, because this document has been confidently wrong before.
@@ -37,9 +105,9 @@ order the work.
 
 ---
 
-## NOW. NFL forecasting, from players to playoffs (2026-10-10)
+## NFL forecasting, from players to playoffs (2026-10-10)
 
-The product is a projected score and a calibrated account of what that score means for
+The forecasting deliverable is a projected score and a calibrated account of what that score means for
 the game, its players, its markets, and the season. Market disagreement is shown with
 probabilities, captured prices, and a permanent grading record. See the
 [forecasting north star](STRATEGY-forecasting-north-star-2026-10-10.md) for the product
