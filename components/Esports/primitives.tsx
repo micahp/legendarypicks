@@ -28,9 +28,3 @@ export function SectionHeader({ eyebrow, title, meta, live = false }: { eyebrow:
     </div>
   )
 }
-
-export function TeamCrest({ src, size = 'h-6 w-6' }: { src: string | null | undefined; size?: string }) {
-  return src
-    ? <img src={src} alt="" className={`${size} shrink-0 object-contain`} />
-    : <span className={`${size} shrink-0 rounded bg-zinc-800`} />
-}

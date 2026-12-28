@@ -1,3 +1,4 @@
+import TeamLogo from '../TeamLogo'
 import FilterPill from './FilterPill'
 import { seasonLabel } from './presentation'
 import type { KnockoutRound, StandingGroup, TeamStats } from './types'
@@ -52,7 +53,7 @@ export default function StandingsTab({
         knockout.length > 0 ? (
           <WorldCupKnockout rounds={knockout} />
         ) : groups.length > 0 ? (
-          <SoccerStandings groups={groups} />
+          <SoccerStandings groups={groups} league={league} />
         ) : (
           <div className="text-zinc-500 text-sm">No standings available.</div>
         )
@@ -65,9 +66,9 @@ export default function StandingsTab({
             onSelect={onSelectSeason}
           />
           {isSoccer ? (
-            <SoccerStandings groups={groups} />
+            <SoccerStandings groups={groups} league={league} />
           ) : (
-            <ConferenceStandings groups={groups} />
+            <ConferenceStandings groups={groups} league={league} />
           )}
         </>
       ) : teams.length > 0 ? (
@@ -78,7 +79,7 @@ export default function StandingsTab({
             seasons={availableSeasons}
             onSelect={onSelectSeason}
           />
-          <TeamSportStandings teams={teams} />
+          <TeamSportStandings teams={teams} league={league} />
         </>
       ) : (
         <div className="text-zinc-500 text-sm">No data available for {leagueName}.</div>
@@ -146,6 +147,7 @@ function WorldCupKnockout({ rounds }: { rounds: KnockoutRound[] }) {
                 >
                   <div className="flex-1 min-w-0">
                     <span className={`font-semibold text-sm ${isFinal ? (homeWon ? 'text-white' : 'text-zinc-500') : 'text-zinc-200'}`}>
+                      <TeamLogo league="wc" team={match.home} size={20} className="mr-2 align-middle" />
                       {match.home.name || match.home.abbrev}
                     </span>
                   </div>
@@ -160,6 +162,7 @@ function WorldCupKnockout({ rounds }: { rounds: KnockoutRound[] }) {
                   </div>
                   <div className="flex-1 min-w-0 text-right">
                     <span className={`font-semibold text-sm ${isFinal ? (awayWon ? 'text-white' : 'text-zinc-500') : 'text-zinc-200'}`}>
+                      <TeamLogo league="wc" team={match.away} size={20} className="mr-2 align-middle" />
                       {match.away.name || match.away.abbrev}
                     </span>
                   </div>
@@ -178,7 +181,7 @@ function WorldCupKnockout({ rounds }: { rounds: KnockoutRound[] }) {
  * Eastern/Western conferences map 1:1 onto the group shape. Points are the
  * published value; this component never derives them from a 3/1/0 rule.
  */
-function SoccerStandings({ groups }: { groups: StandingGroup[] }) {
+function SoccerStandings({ groups, league }: { groups: StandingGroup[]; league: string }) {
   return (
     <div className="space-y-8">
       {groups.map(group => (
@@ -205,6 +208,7 @@ function SoccerStandings({ groups }: { groups: StandingGroup[] }) {
                   <tr key={row.abbrev} className="border-b border-zinc-800/50 hover:bg-zinc-800/30">
                     <td className="py-3 px-3 text-zinc-500">{standingsValue(row.rank)}</td>
                     <td className="py-3 px-3">
+                      <TeamLogo league={league} team={row} size={20} className="mr-2 align-middle" />
                       <span className="font-semibold text-zinc-200">{row.abbrev}</span>
                       <span className="text-zinc-500 ml-2">{row.name}</span>
                     </td>
@@ -238,7 +242,7 @@ function SoccerStandings({ groups }: { groups: StandingGroup[] }) {
  * points column exists in published college-football standings, so rendering
  * one would be a fabricated zero (honest-data-ui: dash ≠ zero).
  */
-function ConferenceStandings({ groups }: { groups: StandingGroup[] }) {
+function ConferenceStandings({ groups, league }: { groups: StandingGroup[]; league: string }) {
   return (
     <div className="space-y-8">
       {groups.map(group => (
@@ -260,6 +264,7 @@ function ConferenceStandings({ groups }: { groups: StandingGroup[] }) {
                   <tr key={row.abbrev} className="border-b border-zinc-800/50 hover:bg-zinc-800/30">
                     <td className="py-3 px-3 text-zinc-500">{standingsValue(row.rank)}</td>
                     <td className="py-3 px-3">
+                      <TeamLogo league={league} team={row} size={20} className="mr-2 align-middle" />
                       <span className="font-semibold text-zinc-200">{row.abbrev}</span>
                       <span className="text-zinc-500 ml-2">{row.name}</span>
                     </td>
@@ -325,7 +330,7 @@ function TableSkeleton() {
   )
 }
 
-function TeamSportStandings({ teams }: { teams: TeamStats[] }) {
+function TeamSportStandings({ teams, league }: { teams: TeamStats[]; league: string }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <table className="w-full text-sm">
@@ -346,6 +351,7 @@ function TeamSportStandings({ teams }: { teams: TeamStats[] }) {
             <tr key={team.abbrev} className="border-b border-zinc-800/50 hover:bg-zinc-800/30">
               <td className="py-3 pr-4 pl-4 text-zinc-500">{index + 1}</td>
               <td className="py-3 pr-4">
+                <TeamLogo league={league} team={team} size={20} className="mr-2 align-middle" />
                 <span className="font-semibold text-zinc-200">{team.abbrev}</span>
                 <span className="text-zinc-500 ml-2">{team.name}</span>
               </td>

@@ -1,3 +1,5 @@
+import index from '../mobile/assets/team-logos/index.json'
+import { setLogoIndex, type LogoIndex } from '../lib/teamLogos'
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { EwcModule, ClubStandingsRail, EwcMatchRow } from './Esports/EwcModule'
@@ -31,6 +33,9 @@ const standings = (status: 'current' | 'stale' | 'unavailable' = 'current') => (
     { rank: 4, clubId: 'unknown-club', clubName: 'Unknown Club', logo: null, points: null, eligibleTopEightCount: null, titleWins: null, eligibleToWin: null, movement: null },
   ],
 })
+
+beforeEach(() => setLogoIndex(index as LogoIndex))
+afterEach(() => setLogoIndex(null))
 
 describe('EWC standings rail', () => {
   it('renders the honest unavailable state — no table, no zeros', () => {
@@ -76,7 +81,7 @@ describe('EWC standings rail', () => {
     expect(screen.getByText('Club Championship')).toBeTruthy()
   })
 
-  it('renders a compact logo image with alt text when the row has a verified logo', () => {
+  it('prefers the bundled logo and uses a provider URL for an unbundled team', () => {
     const withLogo = standings('current')
     withLogo.standings = [
       { rank: 1, clubId: 'team-falcons', clubName: 'Team Falcons', logo: 'https://example.invalid/falcons.png', points: 2600, eligibleTopEightCount: null, titleWins: null, eligibleToWin: null, movement: null },
@@ -85,17 +90,18 @@ describe('EWC standings rail', () => {
     render(<ClubStandingsRail standings={withLogo} onExpand={() => {}} expanded={false} loading={false} />)
     const imgs = screen.getAllByAltText(/logo/)
     expect(imgs).toHaveLength(2)
-    expect(imgs[0].getAttribute('src')).toBe('https://example.invalid/falcons.png')
+    expect(imgs[0].getAttribute('src')).toMatch(/^\/team-logos\/esports\/.+\.webp$/)
+    expect(imgs[1].getAttribute('src')).toBe('https://example.invalid/navi.png')
     expect(imgs[0].getAttribute('width')).toBe('20')
     expect(imgs[0].getAttribute('referrerpolicy')).toBe('no-referrer')
     expect(screen.queryByText('TF')).toBeNull()
   })
 
   it('renders a neutral initials fallback when no logo exists', () => {
-    const noLogo = standings('current')  // fixture rows carry logo: null
+    const noLogo = standings('current')
+    noLogo.standings = noLogo.standings.filter(row => row.clubId === 'unknown-club')
     render(<ClubStandingsRail standings={noLogo} onExpand={() => {}} expanded={false} loading={false} />)
-    expect(screen.getByText('TF')).toBeTruthy()   // Team Falcons
-    expect(screen.getByText('NV')).toBeTruthy()   // Natus Vincere
+    expect(screen.getByText('UC')).toBeTruthy()
     expect(document.querySelectorAll('img')).toHaveLength(0)
   })
 

@@ -4,6 +4,7 @@ import MarketSlateBoard from '../components/Props/MarketSlateBoard'
 import MatchForm from '../components/Props/MatchForm'
 import PropChart, { nbaSeasonEndYear, PropHistory } from '../components/Props/PropChart'
 import SportIcon from '../components/SportIcon'
+import TeamLogo from '../components/TeamLogo'
 import SlatePlayerOffers from '../components/Props/SlatePlayerOffers'
 import HorizontalScrollRail from '../components/HorizontalScrollRail'
 import {
@@ -349,7 +350,11 @@ function ConsolidatedProps({ league, date, filterLabel, onViewAll, showGames }: 
                 aria-pressed={selected?.game_id === game.game_id}
                 onClick={() => chooseGame(game.game_id)} className={tileClass(selected?.game_id === game.game_id)}>
                 <span className="block text-[10px] uppercase text-zinc-500">{leagueNavigationLabel(game.league)}</span>
-                <span className="block text-sm font-semibold whitespace-normal">{rankedTeamName(game.away, game.away_rank)} @ {rankedTeamName(game.home, game.home_rank)}</span>
+                <span className="flex items-center gap-1.5 text-sm font-semibold">
+                  <TeamLogo league={game.league} team={{ name: game.away }} size={18} />
+                  <span>{rankedTeamName(game.away, game.away_rank)} @ {rankedTeamName(game.home, game.home_rank)}</span>
+                  <TeamLogo league={game.league} team={{ name: game.home }} size={18} />
+                </span>
                 <span className="block text-xs text-zinc-500">
                   {game.start_time && !Number.isNaN(new Date(game.start_time).getTime()) ? `${new Date(game.start_time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ` : ''}
                   {game.prop_count} props

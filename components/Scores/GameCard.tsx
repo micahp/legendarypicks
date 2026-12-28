@@ -1,3 +1,4 @@
+import TeamLogo from '../TeamLogo'
 import { useRouter } from 'next/router'
 import { formatLiveStatus, isSoccerLeague } from '../../lib/liveGameStatus'
 import type { LivePeriod } from '../../lib/liveGameStatus'
@@ -11,6 +12,7 @@ interface TeamInfo {
   athleteId?: string
   seed?: number
   nickname?: string
+  logo?: string | null
   score?: number
   winner?: boolean
   // EWC bracket dependency label for an undecided slot ("Winner of X–Y").
@@ -225,7 +227,10 @@ export default function GameCard(g: GameProps) {
       ) : (
         <div className="space-y-3">
           <div className="flex justify-between items-center">
-            <span className={`font-semibold ${sideClass(g.homeTeam) ?? (isFinal ? (isDraw ? 'text-zinc-200' : homeWon ? 'text-zinc-200' : 'text-zinc-500') : 'text-zinc-200')}`}>{teamLabel(g.homeTeam)}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <TeamLogo league={g.league} team={{ ...g.homeTeam, name: g.homeTeam.label || g.homeTeam.name, abbrev: g.homeTeam.teamId }} size={22} />
+              <span className={`font-semibold ${sideClass(g.homeTeam) ?? (isFinal ? (isDraw ? 'text-zinc-200' : homeWon ? 'text-zinc-200' : 'text-zinc-500') : 'text-zinc-200')}`}>{teamLabel(g.homeTeam)}</span>
+            </span>
             {showScore && (g.homeTeam.score !== undefined || (outcomeLabel && homeWon)) && (
               <span className="flex items-center gap-1.5">
                 <span className={`text-xl font-black ${isFinal ? (isDraw ? 'text-white' : homeWon ? 'text-white' : 'text-zinc-500') : 'text-white'}`}>{g.homeTeam.score !== undefined ? g.homeTeam.score : outcomeLabel}</span>
@@ -233,7 +238,10 @@ export default function GameCard(g: GameProps) {
             )}
           </div>
           <div className="flex justify-between items-center">
-            <span className={`font-semibold ${sideClass(g.awayTeam) ?? (isFinal ? (isDraw ? 'text-zinc-200' : awayWon ? 'text-zinc-200' : 'text-zinc-500') : 'text-zinc-200')}`}>{teamLabel(g.awayTeam)}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <TeamLogo league={g.league} team={{ ...g.awayTeam, name: g.awayTeam.label || g.awayTeam.name, abbrev: g.awayTeam.teamId }} size={22} />
+              <span className={`font-semibold ${sideClass(g.awayTeam) ?? (isFinal ? (isDraw ? 'text-zinc-200' : awayWon ? 'text-zinc-200' : 'text-zinc-500') : 'text-zinc-200')}`}>{teamLabel(g.awayTeam)}</span>
+            </span>
             {showScore && (g.awayTeam.score !== undefined || (outcomeLabel && awayWon)) && (
               <span className="flex items-center gap-1.5">
                 <span className={`text-xl font-black ${isFinal ? (isDraw ? 'text-white' : awayWon ? 'text-white' : 'text-zinc-500') : 'text-white'}`}>{g.awayTeam.score !== undefined ? g.awayTeam.score : outcomeLabel}</span>

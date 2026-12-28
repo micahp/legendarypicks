@@ -1,3 +1,4 @@
+import TeamLogo from '../TeamLogo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FightForm from './FightForm'
 import MatchForm from './MatchForm'
@@ -859,7 +860,10 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll,
                     </h3>
                     <span className="text-xs font-medium text-zinc-500">{row.team}</span>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-zinc-500">{matchup(row)}</p>
+                  <p className="mt-0.5 truncate text-xs text-zinc-500">
+                    <TeamLogo league={row.league} team={{ abbrev: row.team }} size={16} className="mr-1.5 align-middle" />
+                    {matchup(row)}
+                  </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {hasAlternates ? (
                       <details data-line-selector className="group relative inline-block max-w-full">
