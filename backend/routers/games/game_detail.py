@@ -3,6 +3,8 @@ from fastapi import HTTPException, Query
 from typing import Optional
 from _core import *
 from team_stats_contract import build_team_aggregates
+from core_snapshots import capture_box, final_box_captured
+import datetime as dt
 from . import router
 
 
@@ -55,6 +57,36 @@ def get_boxscore(league: str, game_id: str):
         return result
     except ValueError as e:
         raise HTTPException(404, str(e))
+
+
+# A live box is refreshed when its newest capture is older than this.
+LIVE_BOX_REFRESH_SECONDS = 60
+
+
+def _box_needs_capture(lg, game_id, out):
+    """Should this page view capture the box? Only for a game that has started:
+    a final not yet captured from a completed summary, or a live game whose
+    stored box is missing or more than a minute old."""
+    state = out.get("state")
+    if state == "post":
+        with closing(_db()) as con:
+            return not final_box_captured(con, lg, game_id)
+    if state == "in":
+        if not out["team_stats"]:
+            return True
+        with closing(_db()) as con:
+            row = con.execute(
+                "SELECT MAX(captured_at) FROM team_game_stats WHERE league=? AND game_id=?",
+                (lg, game_id)).fetchone()
+        try:
+            newest = dt.datetime.fromisoformat(row[0])
+        except (TypeError, ValueError):
+            return True
+        if newest.tzinfo is None:
+            newest = newest.replace(tzinfo=dt.timezone.utc)
+        age = dt.datetime.now(dt.timezone.utc) - newest
+        return age.total_seconds() > LIVE_BOX_REFRESH_SECONDS
+    return False
 
 
 @router.get("/api/{league}/game/{game_id}/detail")
@@ -165,6 +197,21 @@ def get_game_detail(league: str, game_id: str):
             pass
     # Read from DB
     _read_game_detail_from_db(lg, game_id, out)
+
+    # NBA/NHL box score + scoring timeline. These tabs read team_game_stats and
+    # scoring_plays, and nothing else writes those rows for an ESPN id between
+    # runs of the scheduled capture (capture_final_boxscores.py), so a game that
+    # has started and is missing them is captured right here: from the stored
+    # completed summary when we have one, ESPN otherwise. This used to live in the
+    # fallback below, gated on `not context`; since 2026-08-27 the snapshot always
+    # supplies context, so it never ran and every NBA/NHL page lost both tabs.
+    if has_boxscore and _box_needs_capture(lg, game_id, out):
+        try:
+            capture_box(lg, game_id)
+        except Exception:
+            pass  # a publisher failure leaves the tabs as they were
+        out["team_stats"], out["scoring_plays"] = [], []
+        _read_game_detail_from_db(lg, game_id, out)
 
     # UFC finish detail (method/round/clock): the snapshot carries it for
     # fights captured after the finish. The frontend ScoreStrip/GameCard

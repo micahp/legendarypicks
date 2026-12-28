@@ -123,6 +123,29 @@ JOBS: List[Dict[str, object]] = [
         }],
     },
     {
+        "id": "final_boxscores",
+        "databases": ["dev", "prod"],
+        # The NBA/NHL game page's Box Score and Play-by-Play tabs read team_game_stats and
+        # scoring_plays by ESPN id, and from 2026-08-27 nothing wrote them (the page's own
+        # capture stopped running), so every NBA/NHL final showed both tabs empty. Reported
+        # 2026-12-28 on NHL 401892999. This captures each finished game once, from the
+        # stored completed summary when game_summaries holds one, ESPN otherwise; a run
+        # takes only the games still missing, newest first, so the gap back to August
+        # fills over a few runs and then each run sees the night's new finals.
+        "cadence_min": 30,
+        "timeout_sec": 1800,
+        "host_lock": "espn",
+        "steps": [["capture_final_boxscores.py", "--lookback-days", "150", "--limit", "60"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "ingest_runs",
+            "date_column": "finished_at",
+            "where": "provider = 'final_boxscores' AND status = 'ok'",
+            "stale_hours": 6,
+            "label": "NBA/NHL final box scores",
+        }],
+    },
+    {
         "id": "nba_schedule",
         "databases": ["dev", "prod"],
         # nba.com's own game pages carry the score the moment a game is final, and they cost no
