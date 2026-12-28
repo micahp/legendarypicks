@@ -254,7 +254,8 @@ class FakeCommons:
                 meta = {**CC_BY, "ImageDescription": ("Justice Hill rushes, Baltimore Ravens vs Cincinnati Bengals"
                                                       if nfl else "Justice Hill rushes for Oklahoma State"),
                         "DateTimeOriginal": "2024-11-07 20:15:00" if nfl else "2018-10-06"}
-                pages.append({"pageid": 9000 if nfl else 100 + abs(hash(title)) % 8000, "title": title,
+                digits = "".join(ch for ch in title if ch.isdigit()) or "0"
+                pages.append({"pageid": 9000 if nfl else 100 + int(digits) % 8000, "title": title,
                               "imageinfo": [{"mime": "image/jpeg", "thumburl": f"https://upload.example/{i}.jpg",
                                              "descriptionurl": f"https://commons.wikimedia.org/wiki/{title}",
                                              "width": 1600, "height": 1067, "sha1": f"sha{title}", "extmetadata":
@@ -465,7 +466,7 @@ class ReviewFindings(unittest.TestCase):
 
     def team_ev(self, f, humans=None):
         who = rp.classify(f, None, humans=humans) if humans is not None else rp.classify(f, None)
-        ev = evidence("commons:" + str(abs(hash(f["title"])) % 10 ** 6), None, subject_kind="team")
+        ev = evidence("commons:" + "".join(ch for ch in f["title"] if ch.isalnum())[:40].lower(), None, subject_kind="team")
         ev["classification"] = who
         (self.media / ev["file"]).write_bytes(b"x")
         return ev

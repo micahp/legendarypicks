@@ -5,6 +5,7 @@ import type { StoryLead } from './GameStoryLead'
 import type { GamePropsData } from './useGameProps'
 import { Gauge } from './WhatDecidedIt'
 import { PhotoCredit, RecapPhoto, ScoreGraphic, useRecapImage, type ScoreFallback } from '../News/RecapMedia'
+import { heroSlots } from '../News/recapCredit'
 
 // The top of a finished NFL game: the result as a headline over an approved photo, the
 // pregame featured prop with how it landed, and the first clips. The server picks the
@@ -81,20 +82,22 @@ function Overlay({ recap, play }: { recap: Recap; play: Recap['play'] }) {
 function SelectedHero({ recap }: { recap: Recap }) {
   const hero = useRecapImage(recap.image)
   const mobile = useRecapImage(recap.image_mobile)
-  const credit = hero.shown || mobile.shown
+  // Each breakpoint credits only the photo it shows (components/News/recapCredit.ts).
+  const slots = heroSlots(hero.shown, mobile.shown)
   const graphic = recap.fallback && <ScoreGraphic fallback={recap.fallback} className="absolute inset-0 pb-24 sm:pb-28" />
   return (
     <div>
       <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-zinc-800 sm:aspect-[1.85]">
-        <div className="absolute inset-0 hidden sm:block">
-          {hero.shown ? <RecapPhoto image={hero.shown} onError={hero.fail} /> : graphic}
+        <div className="absolute inset-0 hidden sm:block" data-testid="hero-desktop">
+          {slots.desktop ? <RecapPhoto image={slots.desktop} onError={hero.fail} /> : graphic}
         </div>
-        <div className="absolute inset-0 sm:hidden">
-          {mobile.shown ? <RecapPhoto image={mobile.shown} onError={mobile.fail} /> : graphic}
+        <div className="absolute inset-0 sm:hidden" data-testid="hero-phone">
+          {slots.phone ? <RecapPhoto image={slots.phone} onError={mobile.fail} /> : graphic}
         </div>
         <Overlay recap={recap} play={recap.play} />
       </div>
-      {credit && <PhotoCredit image={credit} className="mt-1.5" />}
+      {slots.desktop && <div className="hidden sm:block" data-testid="credit-desktop"><PhotoCredit image={slots.desktop} className="mt-1.5" /></div>}
+      {slots.phone && <div className="sm:hidden" data-testid="credit-phone"><PhotoCredit image={slots.phone} className="mt-1.5" /></div>}
     </div>
   )
 }

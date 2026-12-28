@@ -77,9 +77,12 @@ venv/bin/python -m pytest -q test_recap_photos.py test_nfl_recap.py test_game_st
   test_home_edition.py test_editorial_images.py test_game_angle.py
 cd /root/lp-recap-photos
 node --test mobile/tests/gameStoryFeed.test.cjs
+node --test components/News/recapCredit.test.mts
 ./node_modules/.bin/tsc --noEmit -p .
 ./node_modules/.bin/jest components/HomeEdition components/Game components/News 2>&1 | tail -20
 ```
+
+`components/Game/GameRecap.test.tsx` includes the review's phone-credit case ("credits the desktop and phone photos separately"). It has not been run yet; it must pass here before step 3.
 
 Never run `npm` or `npx` inside the worktree (see `scripts/hermes-worktree.sh`).
 
@@ -119,7 +122,7 @@ LP_EDITORIAL_MEDIA=/tmp/recap-replay/media venv/bin/python recap_photo_worker.py
   ledger --date 2026-12-27 --out /root/lp-data/recap-photos/ledger --before /tmp/lp-recap-photos/out
 ```
 
-If a search is throttled, the worker saves its place and `run-1.json` says `incomplete`. Run the first command again; it resumes from the saved cursor. Do not skip or delete rows to make a run complete.
+If a search is throttled, a download fails, or a Wikidata or structured-data lookup fails, the worker saves its place and `run-1.json` says `incomplete` with the reasons under `problems`. Run the first command again; it resumes from the saved cursor. Do not skip or delete rows to make a run complete.
 
 ## 4. Read checks and after shots against the temporary database
 
