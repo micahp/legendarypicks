@@ -577,8 +577,10 @@ REPORTER_ROSTER = {
 # 13 games back"), and liquid/lfm-2.5-2.6b inverted which club led the division
 # and flipped the sign of a run differential.
 _LLM_MODEL = os.environ.get("LP_LLM_MODEL", "deepseek/deepseek-v4.1-flash")
+# OpenRouter goes first since 2026-12-28: the Nous account ran out of credits and
+# answered every call 404. This is the order docker-compose.yml already sets.
 _LLM_PROVIDERS = [p.strip() for p in
-                  os.environ.get("LP_LLM_PROVIDERS", "nous,openrouter").split(",") if p.strip()]
+                  os.environ.get("LP_LLM_PROVIDERS", "openrouter,nous").split(",") if p.strip()]
 _HERMES_AUTH = os.environ.get("LP_HERMES_AUTH", "/root/.hermes/auth.json")
 
 # A 401/402/403 is a PERMANENT refusal: the account has no money or no
