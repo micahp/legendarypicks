@@ -31,7 +31,7 @@ import os
 import sqlite3
 
 import paced_http
-from nfl_identity import espn_assignment_conflict, load_espn_to_gsis
+from nfl_identity import espn_assignment_conflict, load_espn_to_gsis, load_espn_not_current
 
 URL = ("https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/players"
        "?scoringPeriodId=0&view=kona_player_info")
@@ -275,6 +275,8 @@ def _find_name_only_player(
 
 def ingest():
     nfl_id_crosswalk, ambiguous_espn_ids = load_espn_to_gsis()
+    # Reviewed ESPN entries that are not current players (data/nfl-identity-reviewed.json).
+    not_current = load_espn_not_current()
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
 
@@ -348,6 +350,7 @@ def ingest():
         # ── Main pass: resolve/insert every non-D/ST entity and stage its row ──
         total_matched = 0
         inserted_players = 0
+        reviewed_not_current: list[tuple[str, str, str]] = []
         rows: list[tuple] = []
         pos_counts: dict[str, int] = {}
         # Injury columns are optional (a concurrent feature's migration may not
@@ -359,6 +362,12 @@ def ingest():
             if p.get("defaultPositionId") == 16:
                 continue  # owned by the D/ST pass
             eid = str(p.get("id", ""))
+            if eid in not_current:
+                # A reviewed publisher error, not an unknown: no players row is
+                # bound or created and no current-season row is stored. Every
+                # other id still goes through the identity check below.
+                reviewed_not_current.append((eid, p.get("fullName", "?"), not_current[eid]))
+                continue
             pid = eid_to_pid.get(eid)
             if pid is None:
                 # Resolve-or-INSERT, never DUP: the entity is in ESPN's published
@@ -500,6 +509,9 @@ def ingest():
     print(f"Matched (by espn_id or inserted): {total_matched}")
     print(f"Players inserted into spine: {inserted_players}")
     print(f"Unmatched (no players row): 0")
+    print(f"Left out, reviewed not-current ESPN entries: {len(reviewed_not_current)}")
+    for eid, name, reason in reviewed_not_current:
+        print(f"  espn_id={eid} {name}: {reason}")
     print("Position breakdown (stored LP vocabulary):")
     for pos in sorted(pos_counts, key=lambda x: (x is None, x or "")):
         print(f"  {pos or 'NULL'}: {pos_counts[pos]}")
