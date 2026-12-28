@@ -47,6 +47,8 @@ export function PickRecordProvider({ phonePicks, dfsEnabled = false, children })
     if (token && claimedFor.current !== token) {
       claimedFor.current = token;
       await requestJson('/sports/picks/claim', { method: 'POST', headers: h }).catch(() => {});
+      // Next-goal picks, earned cards and packs follow the account too.
+      await requestJson('/collectibles/claim', { method: 'POST', headers: h }).catch(() => {});
     }
     const results = await Promise.allSettled(SOURCES.map(source => requestJson(source.path, { headers: h })));
     if (ticket !== latest.current) return;
