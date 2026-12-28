@@ -1,10 +1,13 @@
+import { videoForPlay, type GoalVideo } from '../../lib/nhlGoals'
+import { GoalButton } from './NhlGoals'
 import { Clip, ClipLink } from './Highlights'
 import { useState } from 'react'
 import { ScoringPlay, PbPData, PbPPlay, SoccerPbPData, SoccerEvent } from './types'
 
 // ── Legacy play-by-play for NBA/NHL (detail endpoint data) ──
-export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips }: {
+export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips, videos }: {
   clips?: Clip[]
+  videos?: GoalVideo[]
   allPlays: ScoringPlay[]; homeTeam: string; awayTeam: string
 }) {
   const [showAll, setShowAll] = useState(false)
@@ -51,6 +54,7 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips }: {
             </div>
             {pplays.map((p, i) => {
               const isHome = p.team_abbrev === homeTeam
+              const video = videos && videoForPlay(videos, p)
               const clip = p.playId && clips?.find(c => c.playId === p.playId)
               const icon = '◆'
               return (
@@ -61,6 +65,7 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips }: {
                   </span>
                   <div className="text-zinc-300 flex-1 leading-snug">
                     {p.play_text}
+                    {video && <GoalButton video={video} compact />}
                     {clip && <a className="block py-1 text-xs font-semibold text-emerald-400"
                       href={clip.url} target="_blank" rel="noopener noreferrer"
                       aria-label={`Watch on ESPN: ${clip.title}`}>▶ Watch goal on ESPN ↗</a>}
@@ -241,19 +246,28 @@ export function SoccerPlayByPlay({ data }: { data: SoccerPbPData }) {
 
 // ── Combined PlayByPlay component that detects data shape ──
 export default function PlayByPlay({
-  legacyPlays, homeTeam, awayTeam, data, soccerData, clips,
+  legacyPlays, homeTeam, awayTeam, data, soccerData, clips, videos,
 }: {
   legacyPlays?: ScoringPlay[]
   homeTeam?: string
   awayTeam?: string
   clips?: Clip[]
+  videos?: GoalVideo[]
   data?: PbPData
   soccerData?: SoccerPbPData
 }) {
   // Legacy path: NBA/NHL from detail endpoint
   if (legacyPlays && legacyPlays.length > 0 && homeTeam && awayTeam) {
-    return <LegacyPlayByPlay clips={clips} allPlays={legacyPlays} homeTeam={homeTeam} awayTeam={awayTeam} />
+    return <LegacyPlayByPlay videos={videos} clips={clips} allPlays={legacyPlays} homeTeam={homeTeam} awayTeam={awayTeam} />
   }
+
+  // The detail box can be empty even after the official replays are published.
+  if (videos?.length) return (
+    <section aria-label="Goal replays" className="space-y-4">
+      <h3 className="text-sm font-bold">Goal replays</h3>
+      {videos.map(video => <GoalButton key={video.id} video={video} />)}
+    </section>
+  )
 
   // New US sports path
   if (data) {

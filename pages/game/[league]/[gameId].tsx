@@ -6,6 +6,7 @@ import {
   hasGameTabs, usesDetailEndpoint, usesPerTabEndpoints,
   BoxScoreData, PbPData, SoccerBoxScoreData, SoccerPbPData, GameInfoData,
 } from '../../../components/Game/types'
+import { GoalButton, useNhlGoals } from '../../../components/Game/NhlGoals'
 import GameRadioButton from '../../../components/Scores/GameRadioButton'
 import { audioForGame } from '../../../lib/gameAudio'
 import { useRadioBlackout } from '../../../lib/useRadioBlackouts'
@@ -349,7 +350,9 @@ export default function GameDetailPage() {
   const radio = phase === 'in' || phase === 'pre'
     ? audioForGame(lg, teamCode(ctx?.home_team), teamCode(ctx?.away_team))[0] : undefined
   const blackout = useRadioBlackout(gameId, !!radio && phase === 'in' && (lg === 'nba' || lg === 'mlb'))
-  const goals = isNHL(lg) ? detail?.goal_clips : undefined
+  const videos = useNhlGoals(isNHL(lg) && detail?.game_id === gameId && (phase === 'in' || isFinalState(phase))
+    ? detail.start_time : undefined, teamCode(ctx?.home_team), teamCode(ctx?.away_team), phase === 'in')
+  const goals = isNHL(lg) && process.env.NODE_ENV !== 'development' ? detail?.goal_clips : undefined
 
   useEffect(() => {
     if (loading || !detail || window.location.hash !== '#props') return
@@ -431,7 +434,7 @@ export default function GameDetailPage() {
       />
 
       {radio && (
-        <div className="flex justify-center">
+        <div id="game-radio" className="flex justify-center">
           <GameRadioButton key={gameId + ':' + radio.stream} src={radio.stream} team={radio.team}
             station={radio.display} live={phase === 'in'} blackout={blackout} />
         </div>
@@ -459,6 +462,11 @@ export default function GameDetailPage() {
             setTab('highlights')
             document.getElementById('props')?.scrollIntoView()
           }} />
+      )}
+      {!!videos.length && (
+        <section aria-label="NHL goal videos" className="flex gap-3 overflow-x-auto pb-1">
+          {videos.map(video => <GoalButton key={video.id} video={video} />)}
+        </section>
       )}
       {!!goals?.length && (
         <section aria-label="NHL goal videos" className="flex gap-3 overflow-x-auto pb-1">
@@ -517,7 +525,7 @@ export default function GameDetailPage() {
               usesDetail ? (
                 // NBA/NHL: legacy detail path
                 <PlayByPlay
-                  legacyPlays={detail?.scoring_plays || []} clips={goals}
+                  legacyPlays={detail?.scoring_plays || []} clips={goals} videos={videos}
                   homeTeam={ctx?.home_team || ''}
                   awayTeam={ctx?.away_team || ''}
                 />
