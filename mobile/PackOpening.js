@@ -214,7 +214,7 @@ export default function PackOpening({ pack, visible, onClose, openPack, onOpened
       const result = await openPack(pack.code);
       setCards(result.cards || []);
       onOpened && onOpened(result.pack);
-      if (!fromRip) setStage('reveal');
+      if (!fromRip) { setStage('reveal'); showCard(0); }
       return result.cards || [];
     } catch (e) {
       setError(e.message || 'Could not open the pack');
