@@ -358,7 +358,7 @@ def _order(item):
 
 def _file_ok(ev: Dict[str, Any], media: Optional[Path]) -> bool:
     name = ev.get("file") or ""
-    if not re.fullmatch(r"recap/[a-z0-9][a-z0-9._-]{0,120}\.(?:jpg|jpeg|png|webp)", name):
+    if not re.fullmatch(r"recap-[a-z0-9][a-z0-9._-]{0,120}\.(?:jpg|jpeg|png|webp)", name):
         return False
     return media is None or (Path(media) / name).is_file()
 

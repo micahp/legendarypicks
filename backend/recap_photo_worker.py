@@ -16,7 +16,7 @@ News and Home, nfl_recap.hero_story for the game page), then:
   3 gates every file: rights (recap_photos.license_gate), identity and event (recap_photos.classify),
     and crops at each card size (decode, resolution, sharpness, subject inside the crop and clear
     of the headline, headline contrast);
-  4 publishes eligible files atomically to the media folder (recap/...) before their metadata.
+  4 publishes eligible files atomically to the media folder (recap-nfl-<hash>.jpg) before their metadata.
 
   python backend/recap_photo_worker.py run --days 2
   python backend/recap_photo_worker.py backfill --since 2026-12-27 --until 2026-12-27
@@ -431,19 +431,20 @@ def crop_checks(data: bytes, prior: Optional[Dict[str, Any]] = None) -> Dict[str
 # --------------------------------------------------------------------------------- store
 
 def _publish(media: Path, data: bytes) -> Tuple[str, str, Tuple[int, int]]:
-    """Write the file atomically (temp name, then rename) before any metadata points at it."""
+    """Write the file atomically (temp name, then rename) before any metadata points at it. Files
+    are named recap-nfl-<hash>.jpg in the media folder, served at /api/editorial/, and never
+    referenced by athlete_images, so preview lookups cannot pick them up."""
     Image, _, _ = _pil()
     im = Image.open(io.BytesIO(data)).convert("RGB")
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=90)
     raw = buf.getvalue()
     sha = hashlib.sha256(raw).hexdigest()
-    folder = media / "recap"
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"recap/nfl-{sha[:16]}.jpg"
+    media.mkdir(parents=True, exist_ok=True)
+    name = f"recap-nfl-{sha[:16]}.jpg"
     final = media / name
     if not final.is_file():
-        tmp = folder / f".{sha[:16]}.tmp"
+        tmp = media / f".recap-{sha[:16]}.tmp"
         tmp.write_bytes(raw)
         os.replace(tmp, final)
     return name, sha, im.size

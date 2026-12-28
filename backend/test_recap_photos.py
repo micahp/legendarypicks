@@ -45,7 +45,7 @@ def evidence(source, lp_id, scene="game", teams=("BAL",), date="2024-12-21", ver
              file=None, crops=True, subject_kind="player"):
     ok = {"ok": True, "focal": {"x": 50, "y": 30}, "sharpness": 900, "subject_share": 0.9, "cropped": True}
     return {"source_id": source, "provider": "commons", "lp_id": lp_id, "subject_kind": subject_kind,
-            "page": f"https://commons.wikimedia.org/wiki/{source}", "file": file or f"recap/nfl-{source.split(':')[-1]}.jpg",
+            "page": f"https://commons.wikimedia.org/wiki/{source}", "file": file or f"recap-nfl-{source.split(':')[-1]}.jpg",
             "width": 1600, "height": 1067, "name": "Player",
             "license": {"ok": True, "attribution": "All-Pro Reels, CC BY 2.0, via Wikimedia Commons",
                         "url": CC_BY["LicenseUrl"], "name": "CC BY 2.0", "share_alike": False},
@@ -120,7 +120,6 @@ class Selection(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.media = Path(folder.name)
-        (self.media / "recap").mkdir()
 
     def files(self, *evs):
         for ev in evs:

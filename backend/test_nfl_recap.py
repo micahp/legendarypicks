@@ -124,7 +124,6 @@ class RecapPhotoSelection(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.media = Path(folder.name)
-        (self.media / "recap").mkdir()
         for p in (patch.object(editorial_images, "MEDIA", self.media), patch.dict(os.environ, {"LP_RECAP_PHOTOS": "on"})):
             p.start()
             self.addCleanup(p.stop)
