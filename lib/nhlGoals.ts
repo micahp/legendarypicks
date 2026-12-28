@@ -5,11 +5,11 @@ export const nhlCode = (team: string) => aliases[team] || team
 
 export type GoalVideo = {
   id: string; team: string; scorer: string; period: number; clock: string
-  home: number; away: number
+  home: number; away: number; thumbnail?: string
 }
 
 type ScoreGame = {
-  gameDate: string; homeTeam: { abbrev: string }; awayTeam: { abbrev: string }
+  id?: number; gameDate: string; homeTeam: { abbrev: string }; awayTeam: { abbrev: string }
   goals?: Array<{
     highlightClip?: number; teamAbbrev: string; period: number; timeInPeriod: string
     firstName?: { default: string }; lastName?: { default: string }
@@ -23,12 +23,15 @@ export function hockeyDate(start?: string | null) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(new Date(start))
 }
 
-export function videosForGame(games: ScoreGame[], day: string, home: string, away: string): GoalVideo[] {
+export function findScoreGame(games: ScoreGame[], day: string, home: string, away: string): ScoreGame | undefined {
   const matches = games.filter(g => g.gameDate === day &&
     g.homeTeam.abbrev === nhlCode(home) && g.awayTeam.abbrev === nhlCode(away))
-  if (matches.length !== 1) return []
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+export function videosForGame(games: ScoreGame[], day: string, home: string, away: string): GoalVideo[] {
   const videos: GoalVideo[] = []
-  for (const g of matches[0].goals || []) {
+  for (const g of findScoreGame(games, day, home, away)?.goals || []) {
     if (!/^\d{10,16}$/.test(String(g.highlightClip)) || !/^\d{1,2}:\d{2}$/.test(g.timeInPeriod)) continue
     const scorer = [g.firstName?.default, g.lastName?.default].filter(Boolean).join(' ')
     videos.push({ id: String(g.highlightClip), scorer: scorer || g.teamAbbrev,

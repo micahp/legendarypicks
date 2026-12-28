@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { videosForGame } from '../../lib/nhlGoals'
+import { findScoreGame, videosForGame } from '../../lib/nhlGoals'
 
 // One public score feed per slate, including direct publisher goal IDs.
 // Share concurrent requests and bound memory when browsing old games.
@@ -11,6 +11,42 @@ async function fetchDay(day: string) {
   return data.games
 }
 const days = new Map<string, { until: number; request: ReturnType<typeof fetchDay> }>()
+
+async function fetchThumbnails(gameId: number) {
+  const query = new URLSearchParams({ 'context.slug': 'nhl' })
+  query.append('tags.slug', 'goal')
+  query.append('tags.slug', 'gameid-' + gameId)
+  const response = await fetch('https://forge-dapi.d3.nhle.com/v2/content/en-US/videos?' + query, {
+    signal: AbortSignal.timeout(2500),
+  })
+  if (!response.ok) throw new Error('NHL goal thumbnails HTTP ' + response.status)
+  const { items } = await response.json()
+  if (!Array.isArray(items)) throw new Error('Missing NHL goal thumbnails')
+  const images = new Map<string, string>()
+  for (const item of items) {
+    const id = item.fields?.brightcoveId
+    const template = item.thumbnail?.templateUrl
+    if (typeof id === 'string' && typeof template === 'string' &&
+      /^https:\/\/media\.d3\.nhle\.com\/image\/private\/\{formatInstructions\}\/prd\/[a-z0-9]+$/i.test(template)) {
+      images.set(id, template.replace('{formatInstructions}', 't_ratio16_9-size20'))
+    }
+  }
+  return images
+}
+
+// Fetch publisher thumbnails once per game refresh, not once for each replay.
+const thumbnails = new Map<number, { until: number; request: ReturnType<typeof fetchThumbnails> }>()
+function gameThumbnails(gameId: number) {
+  const stored = thumbnails.get(gameId)
+  if (stored && stored.until > Date.now()) return stored.request
+  if (thumbnails.size >= 32) thumbnails.delete(thumbnails.keys().next().value)
+  const request = fetchThumbnails(gameId).catch(err => {
+    console.warn('NHL goal thumbnails unavailable', gameId, err)
+    return new Map<string, string>()
+  })
+  thumbnails.set(gameId, { until: Date.now() + 30000, request })
+  return request
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // The league's Embed Video player is for development evaluation only.
@@ -27,9 +63,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     days.set(day, entry)
   }
   try {
-    const videos = videosForGame(await entry.request, day, home, away)
+    const games = await entry.request
+    const videos = videosForGame(games, day, home, away)
+    const gameId = videos.length ? findScoreGame(games, day, home, away)?.id : undefined
     res.setHeader('Cache-Control', 'private, max-age=20')
-    return res.json(videos)
+    if (!gameId) return res.json(videos)
+    const images = await gameThumbnails(gameId)
+    return res.json(videos.map(video => ({ ...video, thumbnail: images.get(video.id) })))
   } catch (err) {
     console.warn('NHL goal feed unavailable', day, err)
     return res.status(503).end()
