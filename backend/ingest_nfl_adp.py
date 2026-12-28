@@ -31,6 +31,7 @@ import os
 import sqlite3
 
 import paced_http
+import team_codes
 from nfl_identity import espn_assignment_conflict, load_espn_to_gsis, load_espn_not_current
 
 URL = ("https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026/players"
@@ -255,13 +256,25 @@ def _find_name_only_player(
     """Find a name-only row only when its stored GSIS agrees with ESPN's ID."""
     columns = {row[1] for row in con.execute("PRAGMA table_info(players)")}
     gsis_select = "nfl_gsis_id" if "nfl_gsis_id" in columns else "NULL AS nfl_gsis_id"
-    row = con.execute(
-        f"SELECT id,{gsis_select} FROM players WHERE league='nfl' "
-        "AND espn_id IS NULL AND name=? AND team=? LIMIT 1",
-        (name, team),
-    ).fetchone()
-    if row is None:
+    # The team as ESPN spells it AND as a historical row may (WSH and WAS): a lookup
+    # that sees only one spelling misses the row and inserts a duplicate active player.
+    try:
+        teams = sorted(team_codes.spellings("nfl", team))
+    except team_codes.UnknownTeamCode:
+        teams = [team]
+    rows = con.execute(
+        f"SELECT id,team,{gsis_select} FROM players WHERE league='nfl' "
+        f"AND espn_id IS NULL AND name=? AND team IN ({','.join('?' * len(teams))})",
+        (name, *teams),
+    ).fetchall()
+    if not rows:
         return None
+    if len(rows) > 1:
+        raise RuntimeError(
+            "refusing ADP name+team identity backfill for {!r}: ambiguous_name_team_rows {}"
+            .format(name, [r["id"] for r in rows])
+        )
+    row = rows[0]
     conflict = espn_assignment_conflict(
         espn_id, row["nfl_gsis_id"], crosswalk, ambiguous_espn_ids
     )
