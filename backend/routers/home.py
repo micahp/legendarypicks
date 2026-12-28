@@ -437,9 +437,11 @@ def editorial_file(name: str):
 
 @router.get("/api/home/research")
 def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 25,
+                  sort: str = "", dir: str = "desc",
                   authorization: Optional[str] = Header(default=None)):
-    """Search today's board. A Legendary Pro account (entitlements.account_is_pro) gets every
-    row's windows; everyone else gets them on the free cards only."""
+    """Search and sort today's board. A Legendary Pro account (entitlements.account_is_pro) gets
+    every row's windows and EV; everyone else gets them on the free cards only. `sort` is one of
+    line, odds, ev, l5, l10, l20 (empty keeps the board order); `dir` is desc or asc."""
     import entitlements
     import home_edition
     pro = entitlements.account_is_pro(authorization)
@@ -448,7 +450,7 @@ def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 2
     with closing(_db()) as con:
         con.row_factory = sqlite3.Row
         return home_edition.research(con, q=q[:80], league=league[:10], offset=offset, limit=limit,
-                                     edition=_edition(con), pro=pro)
+                                     edition=_edition(con), pro=pro, sort=sort[:8], direction=dir[:4])
 
 
 @router.post("/api/home/research-open")

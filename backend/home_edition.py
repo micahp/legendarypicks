@@ -20,7 +20,9 @@ computes a comparison of its own:
                  the discoveries, with every window and the chart;
   research       every pregame main line on today's board, picked by the prop history audit's
                  rule (story_lead._main_lines). The line is always shown; the windows only on
-                 the free cards. Search runs through /api/home/research;
+                 the free cards. Each row also carries `odds` (the best sportsbook over and
+                 under price on that exact line) and, where its windows are shown, `ev`.
+                 Search and sorting run through /api/home/research;
   trending       players and markets whose research was opened most today, from
                  research_opens (POST /api/home/research-open). Empty until people open it.
 
@@ -278,6 +280,83 @@ def _research_card(lead: dict, frozen: bool) -> dict:
     }
 
 
+# --------------------------------------------------------------------------- odds and EV
+
+# Sportsbooks price each side. The DFS apps RotoWire relays (PrizePicks, Underdog, Pick6,
+# Sleeper, Betr, ...) store fixed nominal prices (PrizePicks -137 both sides), never a price
+# someone can bet a single prop at, so they are never odds here.
+def is_sportsbook(source: Optional[str]) -> bool:
+    s = (source or "").lower()
+    return s == "bovada" or (s.startswith("rotowire:") and s.endswith("-sb"))
+
+
+def decimal_odds(american) -> Optional[float]:
+    try:
+        o = float(american)
+    except (TypeError, ValueError):
+        return None
+    if o == 0:
+        return None
+    return 1.0 + (o / 100.0 if o > 0 else 100.0 / -o)
+
+
+def best_prices(quotes: list, line: float) -> Optional[dict]:
+    """The best over and under price on exactly this line across sportsbooks.
+
+    `quotes` are one player's and market's pregame rows. Each book counts only from its LAST
+    pregame capture (prop_quotes' rule): a line it moved off earlier was not on offer at the
+    cutoff. Returns None when no book prices either side of this line."""
+    by_book: Dict[str, list] = {}
+    for q in quotes:
+        if is_sportsbook(q.get("source")) and decimal_odds(q.get("odds")) is not None:
+            by_book.setdefault(q["source"], []).append(q)
+    best: Dict[str, dict] = {}
+    books = 0
+    for source, rows in by_book.items():
+        last = max(r["captured"] for r in rows)
+        current = [r for r in rows if r["captured"] == last and float(r["line"]) == float(line)]
+        if current:
+            books += 1
+        for r in current:
+            side = (r.get("side") or "").lower()
+            if side not in ("over", "under"):
+                continue
+            held = best.get(side)
+            if held is None or decimal_odds(r["odds"]) > decimal_odds(held["price"]):
+                best[side] = {"price": int(float(r["odds"])), "book": story_lead.provider_label(source).split(" (via ")[0]}
+    if not best:
+        return None
+    return {"over": best.get("over"), "under": best.get("under"), "books": books}
+
+
+def ev_of(windows: Optional[list], odds: Optional[dict]) -> Optional[dict]:
+    """Expected return per $1 at the best price, for the better side.
+
+    The probability is the row's own hit rate against today's line over the last 20 games (the
+    last 10 when it has fewer than 20); a push returns the stake. EV = win x (decimal - 1) - loss.
+    None without a price or without at least 10 games."""
+    if not odds or not windows:
+        return None
+    w = {x["games"]: x for x in windows}
+    n = 20 if 20 in w else 10 if 10 in w else None
+    if n is None:
+        return None
+    over = w[n]["cleared"] / n
+    push = (w[n].get("pushes") or 0) / n
+    under = max(0.0, 1.0 - over - push)
+    best = None
+    for side, win, lose in (("over", over, under), ("under", under, over)):
+        quote = odds.get(side)
+        dec = decimal_odds(quote["price"]) if quote else None
+        if dec is None:
+            continue
+        value = win * (dec - 1.0) - lose
+        if best is None or value > best["value"]:
+            best = {"side": side, "value": round(value, 4), "pct": round(100 * value, 1), "games": n,
+                    "price": quote["price"], "book": quote["book"]}
+    return best
+
+
 def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
                   free: Dict[tuple, dict]) -> list:
     """Every pregame main line on today's board for the lead leagues, one per player and
@@ -299,18 +378,26 @@ def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
             if key:
                 markets[key] = ("", "", market_label(key), 0.0)
         matchup = f"{g['away']['abbrev']} at {g['home']['abbrev']}"
+        quotes: Dict[tuple, list] = {}
+        for p in props:
+            if story_lead.provider_family(p.get("source")) in unusable:
+                continue
+            quotes.setdefault((p["player_id"], (p.get("market") or "").split("___")[0].lower()), []).append(p)
         for line in story_lead._main_lines(props, lg, teams, unusable, markets=markets):
             key = (lg, line["player_id"], line["market"])
             card = free.get(key)
             if card and float(card["line"]) != float(line["line"]):
                 card = None  # the line moved since the card was built
+            odds = best_prices(quotes.get((line["player_id"], line["market"]), []), float(line["line"]))
+            windows = card["windows"] if card else None
             rows.append({
                 "league": lg, "game_id": g["game_id"], "matchup": matchup, "start_time": g["start_time"],
                 "player_id": line["player_id"], "player": line["player_name"], "team": line["player_team"],
                 "market": line["market"], "market_label": market_label(line["market"]),
                 "line": float(line["line"]), "provider": story_lead.provider_label(line["source"]),
                 "captured_at": story_lead._iso(line["captured"]),
-                "free": bool(card), "windows": card["windows"] if card else None,
+                "free": bool(card), "windows": windows,
+                "odds": odds, "ev": ev_of(windows, odds),
                 "history": (f"/player/{line['player_id']}?league={lg}&market={line['market']}"
                             f"&line={story_lead._num(float(line['line']))}"),
             })
@@ -341,7 +428,39 @@ def preview_rows(rows: list, n: int = RESEARCH_PREVIEW) -> list:
     return out
 
 
-def search_rows(rows: list, q: str = "", league: str = "", offset: int = 0, limit: int = 25) -> dict:
+SORTS = ("line", "odds", "ev", "l5", "l10", "l20")
+
+
+def sort_value(row: dict, sort: str) -> Optional[float]:
+    """The number a column sorts by; None is a blank, which always sorts last."""
+    if sort == "line":
+        return float(row["line"])
+    if sort == "odds":
+        over = (row.get("odds") or {}).get("over")
+        return decimal_odds(over["price"]) if over else None  # longest over payout first
+    if sort == "ev":
+        return (row.get("ev") or {}).get("value")
+    if sort in ("l5", "l10", "l20"):
+        n = int(sort[1:])
+        w = next((x for x in row.get("windows") or [] if x["games"] == n), None)
+        return float(w["pct"]) if w else None
+    return None
+
+
+def sort_rows(rows: list, sort: str = "", direction: str = "desc") -> list:
+    """Rows ordered by one column, high to low (desc) or low to high (asc). Blanks last in both
+    directions; ties by player, then market. An unknown or empty sort keeps the board order."""
+    if sort not in SORTS:
+        return rows
+    sign = 1.0 if direction == "asc" else -1.0
+
+    def key(r):
+        v = sort_value(r, sort)
+        return (v is None, sign * v if v is not None else 0.0, r.get("player") or "", r.get("market") or "")
+    return sorted(rows, key=key)
+
+
+def filter_rows(rows: list, q: str = "", league: str = "") -> list:
     words = [w for w in re.split(r"\s+", (q or "").lower().strip()) if w]
     lg = (league or "").lower()
     hits = []
@@ -352,6 +471,12 @@ def search_rows(rows: list, q: str = "", league: str = "", offset: int = 0, limi
                                              LEAGUE_LABELS.get(r["league"], r["league"]))).lower()
         if all(w in hay for w in words):
             hits.append(r)
+    return hits
+
+
+def search_rows(rows: list, q: str = "", league: str = "", offset: int = 0, limit: int = 25,
+                sort: str = "", direction: str = "desc") -> dict:
+    hits = sort_rows(filter_rows(rows, q, league), sort, direction)
     return {"total": len(hits), "offset": offset, "rows": hits[offset:offset + limit]}
 
 
@@ -506,33 +631,61 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
 
 def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 25,
              now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
-             edition: Optional[dict] = None, pro: bool = False) -> dict:
-    """Search today's board. The free cards come from the edition, so a search never unlocks
-    a row the homepage keeps locked."""
+             edition: Optional[dict] = None, pro: bool = False, sort: str = "",
+             direction: str = "desc") -> dict:
+    """Search and sort today's board. The free cards come from the edition, so a search never
+    unlocks a row the homepage keeps locked. A Pro reader sorting by EV or a window sorts every
+    matching row, so each gets its windows first (cached for the day)."""
     L = {**LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)
     edition = edition or build(con, now=now, loaders=L)
     free = {(c["league"], c["player_id"], c["market"]): c for c in edition.get("free_research") or []}
     rows = research_rows(con, now, edition.get("scoreboard") or [], L, free)
-    out = search_rows(rows, q=q, league=league, offset=offset, limit=limit)
+    sort = sort if sort in SORTS else ""
+    direction = "asc" if direction == "asc" else "desc"
+    hits = filter_rows(rows, q=q, league=league)
+    if pro and sort in ("l5", "l10", "l20"):
+        hits = [with_windows(r, L) for r in hits]
+    elif pro and sort == "ev":
+        # a row without a price has no EV whatever its windows say, so only priced rows need them
+        hits = [with_windows(r, L) if r.get("odds") else r for r in hits]
+    hits = sort_rows(hits, sort, direction)
+    page = hits[offset:offset + limit]
     if pro:
-        out["rows"] = [with_windows(r, L) for r in out["rows"]]
-    return {**out, "q": q, "league": league or "all"}
+        page = [with_windows(r, L) for r in page]
+    return {"total": len(hits), "offset": offset, "rows": page, "q": q, "league": league or "all",
+            "sort": sort, "dir": direction}
+
+
+# The windows of a row depend only on its player, market, line and game day, and the history
+# behind them changes once a day, so a Pro sort over the whole board computes each once.
+_windows_cache: Dict[tuple, list] = {}
+_windows_day: Dict[str, str] = {"day": ""}
 
 
 def with_windows(row: dict, L: Dict[str, Callable]) -> dict:
     """A Legendary Pro reader's row: the same last 5, 10 and 20 windows a free card carries,
     computed the way story_lead computes them (each past result against today's threshold, only
-    games before this one). A row without enough games keeps whichever windows it has."""
+    games before this one), and the EV they give at the row's best price. A row without enough
+    games keeps whichever windows it has."""
     if row.get("windows"):
-        return row
+        return row if row.get("ev") is not None or not row.get("odds") else {**row, "ev": ev_of(row["windows"], row.get("odds"))}
     start = _parse(row.get("start_time"))
-    try:
-        history = L["history"](row["league"], row["player_id"], row["market"], float(row["line"]))
-    except Exception:
-        return {**row, "windows": []}
-    games = story_lead._history_games(history or {}, story_lead._game_day(start)) if start else []
-    values = [float(g["value"]) for g in games]
-    win = story_lead._windows(values, float(row["line"]))
-    return {**row, "windows": [{"games": n, "cleared": win[n]["cleared"], "pushes": win[n]["pushes"],
-                                "pct": round(100 * win[n]["cleared"] / n)} for n in sorted(win)]}
+    day = story_lead._game_day(start) if start else ""
+    if _windows_day["day"] != ct_day(dt.datetime.now(dt.timezone.utc)):
+        _windows_cache.clear()
+        _windows_day["day"] = ct_day(dt.datetime.now(dt.timezone.utc))
+    key = (row["league"], row["player_id"], row["market"], float(row["line"]), day)
+    windows = _windows_cache.get(key)
+    if windows is None:
+        try:
+            history = L["history"](row["league"], row["player_id"], row["market"], float(row["line"]))
+        except Exception:
+            return {**row, "windows": [], "ev": None}
+        games = story_lead._history_games(history or {}, day) if start else []
+        values = [float(g["value"]) for g in games]
+        win = story_lead._windows(values, float(row["line"]))
+        windows = [{"games": n, "cleared": win[n]["cleared"], "pushes": win[n]["pushes"],
+                    "pct": round(100 * win[n]["cleared"] / n)} for n in sorted(win)]
+        _windows_cache[key] = windows
+    return {**row, "windows": windows, "ev": ev_of(windows, row.get("odds"))}

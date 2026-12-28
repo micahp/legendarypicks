@@ -32,8 +32,32 @@ describe('homepage edition', () => {
     const free = rows.filter((r) => within(r).queryByText('Free'))
     const locked = rows.filter((r) => !within(r).queryByText('Free'))
     expect(free.length).toBe(edition.research.rows.filter((r) => r.free).length)
-    for (const r of locked) expect(within(r).getAllByLabelText('Pro').length).toBe(3)
+    for (const r of locked) expect(within(r).getAllByLabelText('Pro').length).toBe(4) // EV, L5, L10, L20
     expect(screen.getAllByText('Explore Legendary Pro →')[0].closest('a')!.getAttribute('href')).toBe('/pro')
+  })
+
+  it('shows sportsbook odds and EV, and sorts the board on the server by a clicked column', async () => {
+    const base = edition.research.rows[0]
+    const priced = {
+      ...base, free: true, windows: [{ games: 20, cleared: 8, pushes: 0, pct: 40 }],
+      odds: { over: { price: -111, book: 'BetMGM' }, under: { price: -105, book: 'Caesars' }, books: 7 },
+      ev: { side: 'under', value: 0.1714, pct: 17.1, games: 20, price: -105, book: 'Caesars' },
+    }
+    const calls: string[] = []
+    ;(global as any).fetch = jest.fn((url: string) => {
+      calls.push(url)
+      if (url.startsWith('/api/home/research')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ total: 1, rows: [priced] }) })
+      return respond(url)
+    })
+    await act(async () => { render(<Home />) })
+    const table = (await screen.findAllByRole('table'))[0]
+    await act(async () => { within(table).getByRole('button', { name: /EV/ }).click() })
+    await waitFor(() => expect(calls.some((u) => u.includes('sort=ev&dir=desc'))).toBe(true))
+    await waitFor(() => expect(within(table).getByText('Under +17.1%')).toBeTruthy())
+    expect(within(table).getByText('\u2212111')).toBeTruthy()
+    expect(within(table).getByText('MGM · CZR')).toBeTruthy()
+    await act(async () => { within(table).getByRole('button', { name: /EV/ }).click() })
+    await waitFor(() => expect(calls.some((u) => u.includes('sort=ev&dir=asc'))).toBe(true))
   })
 
   it('hides Trending research until research has been opened', async () => {

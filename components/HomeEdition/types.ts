@@ -33,11 +33,19 @@ export interface ResearchCard {
   market: string; market_label: string; line: number; provider: string; captured_at: string | null
   windows: Window[]; chart: Bar[]; history: string; frozen: boolean
 }
+// The best sportsbook price on each side of the row's exact line (home_edition.best_prices).
+// DFS apps' nominal prices never appear here. Null: no sportsbook prices this line.
+export interface Price { price: number; book: string }
+export interface Odds { over: Price | null; under: Price | null; books: number }
+// Expected return per $1 at the best price for the better side, from the last 20 (or 10) games
+// against today's line (home_edition.ev_of). Null wherever the windows are locked or missing.
+export interface Ev { side: 'over' | 'under'; value: number; pct: number; games: number; price: number; book: string }
 export interface ResearchRow {
   league: string; game_id: string; matchup: string; start_time: string | null
   player_id: number; player: string; team: string; market: string; market_label: string
   line: number; provider: string; captured_at: string | null; free: boolean
   windows: Window[] | null; history: string
+  odds?: Odds | null; ev?: Ev | null
 }
 export interface StoryCard {
   id: string; league: string; game_id: string; kind: string; title: string; excerpt?: string

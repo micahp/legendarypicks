@@ -223,3 +223,89 @@ def test_games_come_out_of_the_scoreboard_route_response(monkeypatch):
     monkeypatch.setattr(route, "_scoreboard_snapshot", lambda lg, day: ([game], 5))
     day = dt.date.today().isoformat()
     assert [g["game_id"] for g in home_edition.load_games("nba", day)] == ["1"]
+
+
+def _priced(pid, name, team, market, line, side, source, odds, t="2026-12-25T18:00:00Z"):
+    return {**_prop(pid, name, team, market, line, side, source, t), "odds": odds}
+
+
+def _priced_world():
+    w = world()
+    w["props"]["401873143"] += [
+        # the PrizePicks price is nominal (-137 both sides) and never counts as odds
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "over", "rotowire:prizepicks", -137),
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "under", "rotowire:prizepicks", -137),
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "over", "rotowire:draftkings-sb", -115),
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "under", "rotowire:draftkings-sb", -105),
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "over", "rotowire:betmgm-sb", 105),
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "under", "rotowire:betmgm-sb", -135),
+        # FanDuel moved to 73.5 at its last capture: its earlier 72.5 price was not on offer
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 72.5, "over", "rotowire:fanduel-sb", 150,
+                t="2026-12-25T12:00:00Z"),
+        _priced(4775, "Blake Corum", "LAR", "rushing_yards", 73.5, "over", "rotowire:fanduel-sb", -110),
+        _priced(77, "Kenneth Walker III", "SEA", "rushing_yards", 61.5, "over", "bovada", -120),
+        _priced(77, "Kenneth Walker III", "SEA", "rushing_yards", 61.5, "under", "bovada", -110),
+    ]
+    return w
+
+
+def test_odds_are_the_best_sportsbook_price_on_the_exact_line_at_each_books_last_capture():
+    w = _priced_world()
+    rows = home_edition.research(w["con"], now=NOW, loaders=w["loaders"])["rows"]
+    corum = [r for r in rows if r["player"] == "Blake Corum"][0]
+    assert corum["odds"] == {"over": {"price": 105, "book": "BetMGM"},
+                             "under": {"price": -105, "book": "DraftKings"}, "books": 2}
+    nacua = [r for r in rows if r["player"] == "Puka Nacua"][0]
+    assert nacua["odds"] is None and nacua["ev"] is None  # only a DFS line: no price, no EV
+
+
+def test_ev_uses_the_last_20_hit_rate_at_the_best_price_for_the_better_side():
+    w = _priced_world()
+    rows = home_edition.research(w["con"], now=NOW, loaders=w["loaders"])["rows"]
+    corum = [r for r in rows if r["player"] == "Blake Corum"][0]
+    # over in 8 of 20: over EV 0.4 x 1.05 - 0.6 = -0.18; under EV 0.6 x (100/105) - 0.4 = +0.1714
+    assert corum["ev"]["side"] == "under" and corum["ev"]["games"] == 20
+    assert corum["ev"]["pct"] == 17.1 and corum["ev"]["book"] == "DraftKings"
+    assert home_edition.ev_of([{"games": 5, "cleared": 5, "pushes": 0, "pct": 100}], corum["odds"]) is None
+    # a push returns the stake: 10 games, 5 over, 1 push, 4 under, at +100 both sides
+    even = {"over": {"price": 100, "book": "X"}, "under": {"price": 100, "book": "X"}}
+    ev = home_edition.ev_of([{"games": 10, "cleared": 5, "pushes": 1, "pct": 50}], even)
+    assert ev["side"] == "over" and ev["value"] == 0.1
+
+
+def test_a_locked_row_shows_its_odds_but_not_its_ev():
+    w = _priced_world()
+    rows = home_edition.research(w["con"], now=NOW, loaders=w["loaders"])["rows"]
+    walker = [r for r in rows if r["player"] == "Kenneth Walker III"][0]
+    assert walker["odds"]["over"] == {"price": -120, "book": "Bovada"}
+    assert walker["windows"] is None and walker["ev"] is None
+
+
+def test_sorting_puts_blanks_last_in_both_directions_and_breaks_ties_by_player():
+    rows = [{"player": "B", "market": "m", "line": 2.0, "odds": None, "ev": {"value": 0.1}, "windows": None},
+            {"player": "A", "market": "m", "line": 2.0, "odds": None, "ev": None, "windows": None},
+            {"player": "C", "market": "m", "line": 9.0, "odds": None, "ev": {"value": -0.2}, "windows": None}]
+    assert [r["player"] for r in home_edition.sort_rows(rows, "ev", "desc")] == ["B", "C", "A"]
+    assert [r["player"] for r in home_edition.sort_rows(rows, "ev", "asc")] == ["C", "B", "A"]
+    assert [r["player"] for r in home_edition.sort_rows(rows, "line", "asc")] == ["A", "B", "C"]
+    assert [r["player"] for r in home_edition.sort_rows(rows, "", "desc")] == ["B", "A", "C"]
+
+
+def test_a_pro_sort_by_ev_ranks_every_matching_row_not_only_the_page():
+    w = _priced_world()
+    home_edition._windows_cache.clear()
+    calls = []
+
+    def history(lg, pid, market, line):
+        calls.append(pid)
+        # Walker cleared 61.5 in 15 of his last 20
+        values = [70.0] * 15 + [40.0] * 5 if pid == 77 else [10.0] * 20
+        return {"games": [{"date": f"2026-12-{i + 1:02d}", "value": v} for i, v in enumerate(values)]}
+    w["loaders"]["history"] = history
+    out = home_edition.research(w["con"], now=NOW, loaders=w["loaders"], pro=True, sort="ev", limit=1)
+    assert out["total"] > 1 and out["sort"] == "ev" and out["dir"] == "desc"
+    top = out["rows"][0]
+    # Walker over: 0.75 x (100/120) - 0.25 = +0.375, the best on the board
+    assert top["player"] == "Kenneth Walker III" and top["ev"]["side"] == "over" and top["ev"]["pct"] == 37.5
+    home_edition.research(w["con"], now=NOW, loaders=w["loaders"], pro=True, sort="ev", limit=1)
+    assert calls.count(77) == 1  # the second sort reads the day's cache

@@ -21,7 +21,7 @@ there writes a sentence or computes a comparison of its own.
 | `free_research` | Up to 5 complete research cards: the featured props of the lead and the discoveries |
 | `stories` | News game-story cards (`game_story_feed.list_cards`), titled by their leads |
 | `around` | Injury, trade and staff items from `news_items`, last 48 hours |
-| `research` | Every pregame main line on today's board (`story_lead._main_lines`, the audit rule below). The line is always shown; L5/L10/L20 only on the free cards. `GET /api/home/research?q=&league=` searches it |
+| `research` | Every pregame main line on today's board (`story_lead._main_lines`, the audit rule below). The line and `odds` are always shown; L5/L10/L20 and `ev` only on the free cards (every row for Pro). `GET /api/home/research?q=&league=&sort=&dir=` searches and sorts it |
 | `trending` | Players and markets whose prop chart was opened most today (`research_opens`, counted by `POST /api/home/research-open` when a chart opens on the player page). Empty until someone opens one |
 
 A piece that cannot be computed is empty and `absent` names it. The response is cached 60 seconds.
@@ -76,6 +76,7 @@ cards and engine explanations (`components/Home/`).
 | Sidebar: Trending research | Built on real chart opens; hidden until there are any |
 | Sidebar: Your picks | Built from this device's Predict picks |
 | Research section: search, league tabs, table with locked rows, $9.99 offer, reachable from Home | Built. Go Pro and Explore Legendary Pro open `/pro`; checkout is not built |
+| Research table: Odds and EV columns after L20, every number column sortable (Micah, December 28) | Built on `feat/research-odds-ev`; see [Odds and EV](#odds-and-ev-in-research-todays-props) |
 | Removals | Done |
 | Mobile feed in order and bottom navigation with News folded into Home | Built for the web at phone width |
 | Light and dark themes with a toggle | Built for Home, Compete and Pro |
@@ -94,3 +95,16 @@ Wherever the homepage names a team (scoreboard, chips, Today's games, research r
 - Cleared photographs. The catalog holds Commons leads still awaiting import and review. No headshots yet.
 - Follows ("Your athletes") and web accounts.
 - The box-score lag check and stakes lines in the sandbox proof (they run in the real backend).
+
+## Odds and EV in Research today's props
+
+Micah's direction of December 28, 2026. Columns: Player, Market, Line, L5, L10, L20, Odds, EV. Odds and EV sit after L20, so the hit-rate history a reader knows comes first and the price after.
+
+**Odds** (`home_edition.best_prices`) is the best over price and the best under price on the row's exact line across sportsbooks (`rotowire:*-sb` and `bovada`). Each book counts only from its last capture before the game, the rule `prop_quotes` uses for the line: a line the book moved off earlier was not on offer. The DFS apps RotoWire relays (PrizePicks, Underdog, Pick6, Sleeper, Betr, RT Sports) store fixed nominal prices (PrizePicks −137 on both sides, Underdog −115) and are never odds. A provider family the audit rule leaves out is left out here too. No sportsbook price on that line: the cell shows a dash ("No sportsbook price at this line"). On December 28, 543 of 895 board lines had a price on both sides; most of the rest were DFS-only markets (plus-minus, time on ice, hits).
+
+**EV** (`home_edition.ev_of`) is one value per row: the side to take and its expected return per $1 at that side's best price, `win × (decimal odds − 1) − loss`, with a push returning the stake. Win and loss come from the row's own results against today's line over the last 20 games (last 10 when there are fewer than 20; fewer than 10 shows a dash). The better side is shown, as "Under +17.1%", green when it pays and gray when both sides lose. No vig is removed: EV is about the price someone can actually bet. Small samples drive large values on long-shot prices.
+
+**Locks.** Odds show on every row (public prices). EV is locked wherever L5/L10/L20 are, because EV and the price give the hit rate away. A Legendary Pro account gets EV on every priced row.
+
+**Sorting.** Line, L5, L10, L20, Odds and EV sort on a header click: high to low, then low to high, then back to the board's order. Blanks sort last in both directions; ties by player, then market. Odds sorts by the over price, longest payout first. The sort runs on the server over every matching row (`/api/home/research?sort=ev&dir=desc`), not only the page on screen; for a Pro sort by EV or a window, each row's windows are computed once per day and cached (`home_edition._windows_cache`).
+

@@ -1,12 +1,62 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type { Edition, ResearchRow } from './types'
-import { LEAGUE_LABEL, num } from './format'
+import { LEAGUE_LABEL, american, bookShort, evPct, num } from './format'
 import { Lock } from './Sections'
 import TeamChip from './TeamChip'
 import { authFetch, useAccount } from '../../lib/session'
 
 const PRO_MONTHLY = '$9.99'
+
+type SortKey = 'line' | 'odds' | 'ev' | 'l5' | 'l10' | 'l20'
+type Sort = { key: SortKey | ''; dir: 'desc' | 'asc' }
+const NO_SORT: Sort = { key: '', dir: 'desc' }
+// A header click sorts high to low, the next low to high, the third back to the board's order.
+const nextSort = (s: Sort, key: SortKey): Sort =>
+  s.key !== key ? { key, dir: 'desc' } : s.dir === 'desc' ? { key, dir: 'asc' } : NO_SORT
+
+const locked = (row: ResearchRow) => !row.free && !row.windows?.length
+
+function OddsCell({ row }: { row: ResearchRow }) {
+  const o = row.odds
+  if (!o || (!o.over && !o.under)) {
+    return <td className="px-1.5 py-3 text-right text-lp-muted sm:px-3" title="No sportsbook price at this line">—</td>
+  }
+  const books = [o.over?.book, o.under?.book].filter(Boolean).map((b) => bookShort(b as string))
+  return (
+    <td className="whitespace-nowrap px-1.5 py-3 text-right tabular-nums sm:px-3"
+      title={[o.over && `Over ${american(o.over.price)} at ${o.over.book}`, o.under && `Under ${american(o.under.price)} at ${o.under.book}`].filter(Boolean).join(' · ')}>
+      <div className="font-bold text-lp-text"><span className="text-[10px] font-black text-lp-muted">O </span>{o.over ? american(o.over.price) : '—'}</div>
+      <div className="font-bold text-lp-text"><span className="text-[10px] font-black text-lp-muted">U </span>{o.under ? american(o.under.price) : '—'}</div>
+      <div className="hidden text-[10px] text-lp-muted sm:block">{Array.from(new Set(books)).join(' · ')}</div>
+    </td>
+  )
+}
+
+function EvCell({ row }: { row: ResearchRow }) {
+  if (locked(row)) return <td className="px-1.5 py-3 text-right sm:px-3"><span className="inline-flex justify-end"><Lock /></span></td>
+  const ev = row.ev
+  if (!ev) return <td className="px-1.5 py-3 text-right text-lp-muted sm:px-3" title={row.odds ? 'Fewer than 10 games against this line' : 'No sportsbook price at this line'}>—</td>
+  // One value per row: the side to take and its EV. Green only when it pays; a loss stays gray.
+  return (
+    <td className={`whitespace-nowrap px-1.5 py-3 text-right font-extrabold tabular-nums sm:px-3 ${ev.value > 0 ? 'text-lp-pos' : 'text-lp-muted'}`}
+      title={`${ev.side === 'over' ? 'Over' : 'Under'} ${american(ev.price)} at ${ev.book}, last ${ev.games} games`}>
+      {ev.side === 'over' ? 'Over' : 'Under'} {evPct(ev.pct)}
+    </td>
+  )
+}
+
+function SortHeader({ label, k, sort, onSort, title }: { label: string; k: SortKey; sort: Sort; onSort: (k: SortKey) => void; title?: string }) {
+  const active = sort.key === k
+  return (
+    <th className="px-1.5 py-2 text-right sm:px-3" aria-sort={active ? (sort.dir === 'desc' ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" onClick={() => onSort(k)} title={title}
+        className={`inline-flex items-center gap-0.5 uppercase tracking-wider hover:text-lp-text ${active ? 'text-lp-text' : ''}`}>
+        {label}<span aria-hidden className={`text-[9px] ${active ? '' : 'opacity-30'}`}>{active ? (sort.dir === 'desc' ? '▼' : '▲') : '▼'}</span>
+      </button>
+    </th>
+  )
+}
 
 function Cell({ row, n }: { row: ResearchRow; n: number }) {
   const w = row.windows?.find((x) => x.games === n)
@@ -15,6 +65,7 @@ function Cell({ row, n }: { row: ResearchRow; n: number }) {
 }
 
 // Research today's props: every player and market on today's board is visible and searchable.
+// Odds and EV sit after L20, so the hit-rate history a reader knows comes first and the price after.
 // The line is always shown; the windows are unlocked on the free cards, and on every row for a
 // Legendary Pro account (GET /api/home/research with its session returns them).
 export default function ResearchSection({ research }: { research: Edition['research'] }) {
@@ -23,23 +74,25 @@ export default function ResearchSection({ research }: { research: Edition['resea
   const [rows, setRows] = useState<ResearchRow[]>(research.rows)
   const [total, setTotal] = useState(research.total)
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
+  const [sort, setSort] = useState<Sort>(NO_SORT)
   const first = useRef(true)
   const { pro } = useAccount()
 
   useEffect(() => {
     if (first.current && !pro) { first.current = false; return }
     first.current = false
-    if (!pro && !q.trim() && league === 'all') { setRows(research.rows); setTotal(research.total); setState('idle'); return }
+    if (!pro && !q.trim() && league === 'all' && !sort.key) { setRows(research.rows); setTotal(research.total); setState('idle'); return }
     const ctl = new AbortController()
     const t = setTimeout(() => {
       setState('loading')
-      authFetch(`/api/home/research?q=${encodeURIComponent(q)}&league=${league}&limit=25`, { signal: ctl.signal })
+      authFetch(`/api/home/research?q=${encodeURIComponent(q)}&league=${league}&limit=25${sort.key ? `&sort=${sort.key}&dir=${sort.dir}` : ''}`, { signal: ctl.signal })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((d) => { setRows(d.rows || []); setTotal(d.total || 0); setState('idle') })
         .catch((e) => { if (e?.name !== 'AbortError') setState('error') })
     }, 220)
     return () => { clearTimeout(t); ctl.abort() }
-  }, [q, league, research.rows, research.total, pro])
+  }, [q, league, sort, research.rows, research.total, pro])
+  const onSort = (k: SortKey) => setSort((s) => nextSort(s, k))
 
   const tabs = [{ league: 'all', label: 'All', count: research.total }, ...research.leagues]
   return (
@@ -60,18 +113,22 @@ export default function ResearchSection({ research }: { research: Edition['resea
       </div>
 
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-sm sm:min-w-[560px]">
+        <table className="w-full min-w-[500px] text-sm sm:min-w-[700px]">
           <thead>
             <tr className="border-b border-lp-line text-left text-xs font-bold uppercase tracking-wider text-lp-muted">
-              <th className="px-2 py-2 sm:px-3">Player</th><th className="hidden px-3 py-2 sm:table-cell">Market</th>
-              <th className="px-1.5 py-2 text-right sm:px-3">Line</th><th className="px-1.5 py-2 text-right sm:px-3">L5</th>
-              <th className="px-1.5 py-2 text-right sm:px-3">L10</th><th className="px-1.5 py-2 text-right sm:px-3">L20</th>
+              <th className="sticky left-0 z-10 bg-lp-card px-2 py-2 sm:static sm:px-3">Player</th><th className="hidden px-3 py-2 sm:table-cell">Market</th>
+              <SortHeader label="Line" k="line" sort={sort} onSort={onSort} />
+              <SortHeader label="L5" k="l5" sort={sort} onSort={onSort} />
+              <SortHeader label="L10" k="l10" sort={sort} onSort={onSort} />
+              <SortHeader label="L20" k="l20" sort={sort} onSort={onSort} />
+              <SortHeader label="Odds" k="odds" sort={sort} onSort={onSort} title="Best sportsbook price on this exact line. Sorts by the over price." />
+              <SortHeader label="EV" k="ev" sort={sort} onSort={onSort} title="Expected return per $1 on the better side, at the best price, from his last 20 games." />
             </tr>
           </thead>
           <tbody className={state === 'loading' ? 'opacity-60' : ''}>
             {rows.map((r) => (
               <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
-                <td className="px-2 py-3 sm:px-3">
+                <td className="sticky left-0 z-10 max-w-[150px] bg-lp-card px-2 py-3 sm:static sm:max-w-none sm:px-3">
                   <Link href={r.history} className="flex flex-wrap items-center gap-x-2 gap-y-1 hover:underline">
                     <TeamChip league={r.league} team={r.team} className="max-sm:hidden" />
                     <span className="font-extrabold text-lp-text">{r.player}</span>
@@ -82,10 +139,11 @@ export default function ResearchSection({ research }: { research: Edition['resea
                 <td className="hidden px-3 py-3 text-lp-text sm:table-cell">{r.market_label}</td>
                 <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{num(r.line)}</td>
                 <Cell row={r} n={5} /><Cell row={r} n={10} /><Cell row={r} n={20} />
+                <OddsCell row={r} /><EvCell row={r} />
               </tr>
             ))}
             {!rows.length && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-lp-muted">
+              <tr><td colSpan={8} className="px-3 py-6 text-center text-lp-muted">
                 {state === 'error' ? 'Search is unavailable right now.' : 'No pregame lines match that search.'}
               </td></tr>
             )}
