@@ -70,12 +70,16 @@ for env_name in DEV PROD; do
     fi
     # Each player's share of his team's targets, air yards, carries, TDs (player_team_shares).
     run_step 120 build_player_shares.py --league nfl --season "$season"
-    # Play-by-play, DEV only: the v2 EPA lock refuses a week whose earlier games have no plays
-    # (nfl_lock.assert_inputs_complete, pbp=True), and nothing else ingested it. The ingest replaces every
-    # stored row of the season it is given, so it only ever gets the current season, never a past one.
-    # nflverse publishes a game's plays overnight, so Monday night's game lands in the Tuesday run.
-    if [ "$env_name" = DEV ]; then
-      run_step 900 ingest_nfl_pbp_logs.py --year "$season"
+    # Play-by-play, DEV and PROD: the v2 EPA lock refuses a week whose earlier games have no plays
+    # (nfl_lock.assert_inputs_complete, pbp=True), and nothing else ingests it. The load updates the current
+    # season in place and fails if the file lost a stored game. nflverse publishes a game's plays overnight,
+    # so Monday night's game lands in the Tuesday run, with Wednesday and Thursday as retries before the next lock.
+    # --check-finished fails the step if a finished game still has no plays after 30 hours. It gets its own alert
+    # line: the unit's alert names no step, and another failing step would hide this one.
+    pbp_before=$STEP_FAILURES
+    run_step 900 ingest_nfl_pbp_logs.py --year "$season" --check-finished
+    if [ "$STEP_FAILURES" -gt "$pbp_before" ]; then
+      logger -p daemon.alert -t legendarypicks-alert "$env_name NFL play-by-play load failed; v2 locks stop without it; see $LOG"
     fi
   fi
   log "--- $env_name: $(( STEP_FAILURES - before )) step(s) failed"

@@ -1,0 +1,25 @@
+[Unit]
+# Athlete image pipeline (backend/editorial_pipeline.py): queue today's homepage athletes,
+# then find, make and validate their images, PROD database. Runs on the host venv (Pillow is
+# in requirements-runtime.lock), writes to backend/data/editorial-media, which the backend
+# container serves at /api/editorial/. Spending is capped by the two budget variables below;
+# OPENROUTER_API_KEY comes from the same .env the backend uses and is never written anywhere.
+Description=Athlete image pipeline, PROD
+After=network-online.target
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks/backend
+EnvironmentFile=-/root/legendarypicks/.env
+Environment=LP_DB_PATH=/root/legendarypicks/backend/data/picks.db
+Environment=LP_EDITORIAL_MEDIA=/root/legendarypicks/backend/data/editorial-media
+Environment=LP_EDITORIAL_API_BASE=http://127.0.0.1:8100/api
+Environment=LP_EDITORIAL_RUN_BUDGET_USD=1.00
+Environment=LP_EDITORIAL_DAILY_BUDGET_USD=2.00
+Nice=10
+ExecStart=/bin/sh -c '\
+  /root/legendarypicks/backend/venv/bin/python editorial_pipeline.py enqueue-edition && \
+  /root/legendarypicks/backend/venv/bin/python editorial_pipeline.py work --max-jobs 6'
+TimeoutStartSec=1800

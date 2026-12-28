@@ -1,3 +1,4 @@
+import TeamLogo from '../TeamLogo'
 import {useEffect,useMemo,useState} from 'react'
 import {CFP_ROUNDS,participants,modelBracket} from '../../lib/bracketEngine.mjs'
 import {postseasonSummary,matchupProbability} from '../../lib/cfpPostseason.mjs'
@@ -12,7 +13,7 @@ const when=(s?:string)=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleSt
 type Team={id:string;seed:number;name:string;record?:string;logo?:string;committeeRank?:number|null;qualification?:string;editorial?:any}
 type Field={id:string;season:number;state:'official'|'projected';teams:Team[];source:string;publishedAt:string;results?:Record<string,string>;finalScores?:Record<string,Record<string,number>>;model?:any;slotKickoffs?:Record<string,string>;slotLabels?:Record<string,string>;entriesOpen?:boolean;writesEnabled?:boolean;selection?:{source:string;firstOut?:{rank:number;name:string;record:string}[]}}
 function TeamName({team}:{team:Team}) {
-  return <span className="flex items-center gap-2 min-w-0">{team.logo&&<img src={team.logo} alt="" width={24} height={24} className="shrink-0 object-contain"/>}<span className="text-xs text-zinc-400 tabular-nums">{team.seed}</span><span>{team.name}</span></span>
+  return <span className="flex items-center gap-2 min-w-0"><TeamLogo league="ncaaf" team={team} /><span className="text-xs text-zinc-400 tabular-nums">{team.seed}</span><span>{team.name}</span></span>
 }
 export default function CfpPostseason({mode}:{mode:'race'|'bracket'}) {
   const [field,setField]=useState<Field|null>(null),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[scout,setScout]=useState<string|null>(null),[forecastView,setForecastView]=useState(false)

@@ -45,7 +45,7 @@ from contextlib import closing
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Header, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from _core import _db
 import check_nfl_schedule_scores as cs
@@ -418,6 +418,21 @@ def home_edition_payload():
         con.row_factory = sqlite3.Row
         payload = _edition(con)
     return JSONResponse(payload, headers={"X-LP-Data-Source": "db"})
+
+
+@router.get("/api/editorial/{name}")
+def editorial_file(name: str):
+    """A published library image (editorial_images.py). Served by the backend from the writable
+    media folder, so an image the pipeline publishes shows without rebuilding the frontend.
+    Names are content-hashed, so they never change and can be cached for a year."""
+    import editorial_images
+    if not editorial_images.safe_file(name):
+        raise HTTPException(status_code=404, detail="Not found")
+    path = editorial_images.MEDIA / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    media = "image/png" if name.endswith(".png") else "image/webp" if name.endswith(".webp") else "image/jpeg"
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @router.get("/api/home/research")

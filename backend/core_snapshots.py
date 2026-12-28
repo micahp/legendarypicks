@@ -304,14 +304,178 @@ def _snapshot_boxscore_full(league, game_id):
         summary = _fetch_summary(league, game_id)
     except Exception:
         return  # game not available yet (pre-game) — silently skip
-    team_stats = _extract_team_stats(league, game_id, summary)
-    if team_stats:
-        _snapshot_team_game_stats(league, game_id, team_stats)
-    plays = _extract_scoring_plays(league, game_id, summary)
-    if plays:
-        _snapshot_scoring_plays(league, game_id, plays)
+    capture_box_from_summary(league, game_id, summary, source="espn_summary")
+
+
+# ── The NBA/NHL box score and scoring timeline, captured on purpose ──
+#
+# The NBA/NHL game page reads its Box Score tab from team_game_stats and its
+# Play-by-Play tab from scoring_plays, keyed by the ESPN event id. Until
+# 2026-12-28 the only thing that ever wrote those rows for an ESPN id was the
+# game page itself, and only when the page had no team stats AND no context.
+# On 2026-08-27 (a0dc576d) the page started taking its context from the
+# scoreboard snapshot first, so context was never empty again and that write
+# never ran: every NBA/NHL game after that date showed an empty Box Score and
+# Play-by-Play (reported on NHL 401892999, PIT at CAR, Dec 26).
+#
+# `final_box_captures` records the games whose rows came from a COMPLETED
+# summary, so a box captured mid-game is replaced once the game is over, and a
+# finished game is fetched once rather than on every page view.
+FINAL_BOX_LEDGER_DDL = """CREATE TABLE IF NOT EXISTS final_box_captures(
+  league TEXT NOT NULL,
+  game_id TEXT NOT NULL,
+  captured_at TEXT NOT NULL,
+  status TEXT NOT NULL,
+  source TEXT NOT NULL,
+  team_rows INTEGER NOT NULL DEFAULT 0,
+  scoring_plays INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(league, game_id))"""
+
+
+def ensure_final_box_ledger(con):
+    con.execute(FINAL_BOX_LEDGER_DDL)
+
+
+def summary_status(summary):
+    """(state, completed) from a summary's header, or (None, False)."""
+    try:
+        status_type = summary["header"]["competitions"][0]["status"]["type"]
+    except (KeyError, IndexError, TypeError):
+        return None, False
+    return status_type.get("state"), status_type.get("completed") is True
+
+
+def final_box_captured(con, league, game_id):
+    """True when this game's box was already captured from a completed summary."""
+    ensure_final_box_ledger(con)
+    row = con.execute(
+        "SELECT status FROM final_box_captures WHERE league=? AND game_id=?",
+        (league, str(game_id)),
+    ).fetchone()
+    return bool(row) and row[0] == "captured"
+
+
+def _upsert_team_rows(con, league, game_id, team_stats, now):
+    """One row per team per game. An existing row is updated in place so columns
+    other writers own (run_id, source, stats from a season backfill) survive."""
+    has_stats = any(r[1] == "stats" for r in con.execute("PRAGMA table_info(team_game_stats)"))
+    names = [c for c, _, _ in _TEAM_STAT_COLUMNS]
+    written = 0
+    for t in team_stats:
+        s = t["stats"]
+        values = {col: (parse(s.get(key)) if parse else s.get(key))
+                  for col, key, parse in _TEAM_STAT_COLUMNS}
+        cols = ["captured_at", "home_away"] + names
+        row = [now, t["home_away"]] + [values[c] for c in names]
+        if has_stats:
+            cols.append("stats")
+            row.append(stats_to_json(league, values))
+        cur = con.execute(
+            "UPDATE team_game_stats SET %s WHERE league=? AND game_id=? AND team_abbrev=?"
+            % ",".join(c + "=?" for c in cols),
+            row + [league, game_id, t["team_abbrev"]],
+        )
+        if cur.rowcount == 0:
+            con.execute(
+                "INSERT INTO team_game_stats(%s) VALUES(%s)"
+                % (",".join(["league", "game_id", "team_abbrev"] + cols),
+                   ",".join("?" * (len(cols) + 3))),
+                [league, game_id, t["team_abbrev"]] + row,
+            )
+        written += 1
+    return written
+
+
+def capture_box_from_summary(league, game_id, summary, source="espn_summary"):
+    """Write team stats, scoring plays and game context for one game from one
+    ESPN summary, in one transaction. Returns what it did.
+
+    A COMPLETED summary is the final word: the game's scoring plays are replaced
+    (a mid-game capture can be missing the late goals) and the ledger records it.
+    A live summary only adds the scoring plays not already stored. A summary for a
+    game that has not started writes nothing — all-zero rows would read as a final.
+    """
+    league = league.lower()
+    game_id = str(game_id)
+    state, completed = summary_status(summary)
+    result = {"league": league, "game_id": game_id, "state": state,
+              "completed": completed, "team_rows": 0, "scoring_plays": 0,
+              "final": False, "source": source}
+    if state not in ("in", "post"):
+        result["skipped"] = "not_started"
+        return result
+    final = state == "post" and completed
+    team_stats = [t for t in _extract_team_stats(league, game_id, summary)
+                  if t.get("team_abbrev") and t.get("home_away") and t.get("stats")]
+    plays = [p for p in _extract_scoring_plays(league, game_id, summary) if p.get("play_id")]
     ctx = _extract_game_context(league, game_id, summary)
-    _snapshot_game_context(league, game_id, ctx)
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    with closing(_db()) as con:
+        ensure_final_box_ledger(con)
+        result["team_rows"] = _upsert_team_rows(con, league, game_id, team_stats, now)
+        if final and plays:
+            con.execute("DELETE FROM scoring_plays WHERE league=? AND game_id=?", (league, game_id))
+            existing = set()
+        else:
+            existing = {r[0] for r in con.execute(
+                "SELECT play_id FROM scoring_plays WHERE league=? AND game_id=?", (league, game_id))}
+        new = [p for p in plays if p["play_id"] not in existing]
+        con.executemany(
+            "INSERT INTO scoring_plays("
+            "league,game_id,play_id,captured_at,period,period_disp,clock,"
+            "away_score,home_score,team_abbrev,scorer_name,play_text,play_type"
+            ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [(league, game_id, p["play_id"], now,
+              p["period"], p["period_disp"], p["clock"],
+              p["away_score"], p["home_score"], p["team_abbrev"],
+              p["scorer_name"], p["play_text"], p["play_type"]) for p in new])
+        result["scoring_plays"] = len(existing) + len(new)
+        if ctx.get("home_team") and ctx.get("away_team"):
+            con.execute(
+                "INSERT OR REPLACE INTO game_context("
+                "league,game_id,captured_at,home_team,away_team,"
+                "venue_name,venue_city,attendance,officials"
+                ") VALUES(?,?,?,?,?,?,?,?,?)",
+                (league, game_id, now, ctx["home_team"], ctx["away_team"],
+                 ctx["venue_name"], ctx["venue_city"], ctx["attendance"], ctx["officials"]))
+        # A completed summary with no team totals or no scoring plays is not a captured
+        # box; keep what was stored and leave the game a candidate for the next run.
+        if final and result["team_rows"] and plays:
+            con.execute(
+                "INSERT OR REPLACE INTO final_box_captures(league,game_id,captured_at,status,"
+                "source,team_rows,scoring_plays) VALUES(?,?,?,?,?,?,?)",
+                (league, game_id, now, "captured", source,
+                 result["team_rows"], result["scoring_plays"]))
+            result["final"] = True
+        elif state == "post" and not completed:
+            con.execute(
+                "INSERT OR REPLACE INTO final_box_captures(league,game_id,captured_at,status,"
+                "source,team_rows,scoring_plays) VALUES(?,?,?,?,?,?,?)",
+                (league, game_id, now, "not_completed", source, 0, 0))
+        con.commit()
+    return result
+
+
+def box_summary(league, game_id, allow_fetch=True):
+    """(summary, source) for one game: the completed summary we already stored
+    (game_summaries, written by ingest_game_summaries) first, ESPN only when we
+    hold none. (None, None) when nothing is stored and fetching is not allowed."""
+    from settlement import stored_summary
+    with closing(_db()) as con:
+        stored = stored_summary.load(con, league.lower(), str(game_id))
+    if stored and summary_status(stored) == ("post", True):
+        return stored, "stored_summary"
+    if not allow_fetch:
+        return None, None
+    return espn.summary(league, game_id), "espn_summary"
+
+
+def capture_box(league, game_id, allow_fetch=True):
+    """Capture one game's box from the best summary available. Raises on fetch failure."""
+    summary, source = box_summary(league, game_id, allow_fetch=allow_fetch)
+    if summary is None:
+        return {"league": league, "game_id": str(game_id), "skipped": "no_stored_summary"}
+    return capture_box_from_summary(league, game_id, summary, source=source)
 
 
 # The god-module's `if __name__ == "__main__": uvicorn.run(app, ...)` block rode

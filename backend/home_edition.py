@@ -141,7 +141,7 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict:
 
 
 def load_image(con, request: dict, now: dt.datetime) -> dict:
-    """The library-first image for one slot (editorial_images.py). Never generates."""
+    """The library image for one slot (editorial_images.py). Never generates; a miss queues."""
     import editorial_images
     return editorial_images.resolve(con, request, now=now)
 
@@ -239,17 +239,21 @@ def _opponent(game: dict, team: Optional[str]) -> Optional[str]:
 
 
 def _image(con, L, league: str, player_id, team: Optional[str], opponent: Optional[str], slot: str,
-           now: dt.datetime, absent: dict) -> Optional[dict]:
-    """Library first: an approved image for this player, team, opponent and slot, or None
-    (the page keeps its team-color treatment). The opponent comes from the game, never a file."""
+           now: dt.datetime, absent: dict, name: Optional[str] = None, team_name: Optional[str] = None,
+           priority: int = 5) -> Optional[dict]:
+    """Library first: a usable image for this player, team, opponent and slot, or None (the
+    page keeps its team logo). A miss queues the athlete for the background pipeline, with
+    the priority of the place on the page; nothing is generated here. The opponent comes from
+    the game, never a file."""
     if not (player_id and team and opponent):
         return None
     try:
         out = L["image"](con, {"league": league, "player": str(player_id), "team": team,
-                               "opponent": opponent, "slot": slot}, now)
+                               "opponent": opponent, "slot": slot, "name": name,
+                               "team_name": team_name, "priority": priority}, now)
     except Exception as exc:
         # Named in absent so the payload shows why the page fell back to logos, e.g.
-        # "image library unavailable: catalog missing at /data/editorial-images/catalog.json".
+        # "image library unavailable: media folder missing at /app/data/editorial-media".
         absent["images"] = f"image library unavailable: {exc or type(exc).__name__}"
         return None
     return out.get("image")
@@ -407,7 +411,13 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         f = l.get("featured") or {}
         opp = _opponent(games.get((l["league"], str(l["game_id"]))) or {}, f.get("team"))
         slots = ("hero", "mobile") if i == 0 else ("story",)
-        l["images"] = {slot: _image(con, L, l["league"], f.get("player_id"), f.get("team"), opp, slot, now, absent)
+        game = games.get((l["league"], str(l["game_id"]))) or {}
+        team_name = next(((game.get(side) or {}).get("name") for side in ("home", "away")
+                          if (game.get(side) or {}).get("abbrev") == f.get("team")), None)
+        # Queue order for the pipeline: today's lead, then discoveries, then the free cards.
+        priority = 1 if i == 0 else 2 if i <= DISCOVERIES else 3
+        l["images"] = {slot: _image(con, L, l["league"], f.get("player_id"), f.get("team"), opp, slot, now, absent,
+                                    name=f.get("player"), team_name=team_name, priority=priority)
                        for slot in slots}
     lead = leads[0] if leads else None
     if lead is None:
@@ -434,7 +444,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         game = games.get((st.get("league"), str(st.get("game_id"))))
         if game and f.get("player_id"):
             st["image"] = _image(con, L, st["league"], f["player_id"], f.get("team"),
-                                 _opponent(game, f.get("team")), "story", now, absent)
+                                 _opponent(game, f.get("team")), "story", now, absent,
+                                 name=f.get("player"), priority=4)
 
     try:
         around = (L["around"](con, now) or [])[:AROUND]

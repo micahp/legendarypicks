@@ -3,6 +3,8 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { LiveNow } from '../../pages/esports'
 import LiveDot from '../LiveDot'
+import TeamLogo from '../TeamLogo'
+import { esportsLogoLeague } from '../../lib/teamLogos'
 
 type Watch = {
   platform: string
@@ -97,12 +99,6 @@ function SectionHeader({ eyebrow, title, meta }: { eyebrow: string; title: strin
   )
 }
 
-function TeamCrest({ src, size = 'h-6 w-6' }: { src: string | null | undefined; size?: string }) {
-  return src
-    ? <img src={src} alt="" className={`${size} shrink-0 object-contain`} />
-    : <span className={`${size} shrink-0 rounded bg-zinc-800`} />
-}
-
 // This is a multi-day slate (schedule/results routinely span several days), so
 // a bare time-only label on a non-today row is misleading — include the date.
 function formatStart(ms: number | null): string {
@@ -170,12 +166,12 @@ function StreamMatchRow({ slug, match }: { slug: string; match: LeagueMatch }) {
       </div>
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
-          <TeamCrest src={match.logoA} size="h-5 w-5" />
+          <TeamLogo league={esportsLogoLeague(slug)} team={{ name: match.teamA, logo: match.logoA }} size={20} />
           <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${teamClass('a')}`}>{match.teamA}</span>
           {match.score ? <span className={`font-mono text-sm font-bold tabular-nums ${teamClass('a')}`}>{match.score.a ?? '–'}</span> : null}
         </div>
         <div className="flex items-center gap-2">
-          <TeamCrest src={match.logoB} size="h-5 w-5" />
+          <TeamLogo league={esportsLogoLeague(slug)} team={{ name: match.teamB, logo: match.logoB }} size={20} />
           <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${teamClass('b')}`}>{match.teamB}</span>
           {match.score ? <span className={`font-mono text-sm font-bold tabular-nums ${teamClass('b')}`}>{match.score.b ?? '–'}</span> : null}
         </div>
@@ -204,12 +200,12 @@ function ResultRow({ slug, match }: { slug: string; match: LeagueMatch }) {
       <div className="hidden w-24 shrink-0 font-mono text-[10px] tabular-nums text-zinc-600 sm:block">{formatStart(match.startTime)}</div>
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
-          <TeamCrest src={match.logoA} size="h-5 w-5" />
+          <TeamLogo league={esportsLogoLeague(slug)} team={{ name: match.teamA, logo: match.logoA }} size={20} />
           <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${teamClass('a')}`}>{match.teamA}</span>
           {!unknown && <span className={`font-mono text-sm font-bold tabular-nums ${teamClass('a')}`}>{match.score?.a ?? '–'}</span>}
         </div>
         <div className="flex items-center gap-2">
-          <TeamCrest src={match.logoB} size="h-5 w-5" />
+          <TeamLogo league={esportsLogoLeague(slug)} team={{ name: match.teamB, logo: match.logoB }} size={20} />
           <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${teamClass('b')}`}>{match.teamB}</span>
           {!unknown && <span className={`font-mono text-sm font-bold tabular-nums ${teamClass('b')}`}>{match.score?.b ?? '–'}</span>}
         </div>

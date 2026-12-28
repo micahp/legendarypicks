@@ -123,6 +123,30 @@ JOBS: List[Dict[str, object]] = [
         }],
     },
     {
+        "id": "final_boxscores",
+        # Dev only until Micah says yes to writing the production database.
+        "databases": ["dev"],
+        # The NBA/NHL game page's Box Score and Play-by-Play tabs read team_game_stats and
+        # scoring_plays by ESPN id, and from 2026-08-27 nothing wrote them (the page's own
+        # capture stopped running), so every NBA/NHL final showed both tabs empty. Reported
+        # 2026-12-28 on NHL 401892999. This captures each finished game once, from the
+        # stored completed summary when game_summaries holds one, ESPN otherwise; a run
+        # takes only the games still missing, newest first, so the gap back to August
+        # fills over a few runs and then each run sees the night's new finals.
+        "cadence_min": 30,
+        "timeout_sec": 1800,
+        "host_lock": "espn",
+        "steps": [["capture_final_boxscores.py", "--lookback-days", "150", "--limit", "60"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "ingest_runs",
+            "date_column": "finished_at",
+            "where": "provider = 'final_boxscores' AND status = 'ok'",
+            "stale_hours": 6,
+            "label": "NBA/NHL final box scores",
+        }],
+    },
+    {
         "id": "nba_schedule",
         "databases": ["dev", "prod"],
         # nba.com's own game pages carry the score the moment a game is final, and they cost no
@@ -145,8 +169,7 @@ JOBS: List[Dict[str, object]] = [
     },
     {
         "id": "nba_injury_report",
-        # Dev only until the API that serves this is released to production.
-        "databases": ["dev"],
+        "databases": ["dev", "prod"],
         # The NBA's official injury report, a PDF the league publishes every 15 minutes. Two
         # requests a run (the day's report list, then the newest PDF); a report already stored
         # is not fetched again. Feeds player status in the NBA weekly lineup pool. Parsing
@@ -166,16 +189,16 @@ JOBS: List[Dict[str, object]] = [
     },
     {
         "id": "nba_dfs_live_stats",
-        # Dev only until the API that serves this is released to production.
-        "databases": ["dev"],
+        "databases": ["dev", "prod"],
         # NBA daily fantasy. Builds tomorrow's slate (salaries frozen before its first tip), then reads
         # one ESPN summary per started, unsettled game per run (the same summary the game page reads,
         # through the same cached fetcher); a completed summary already in game_summaries is reused
         # with no request; no live game means no request. Then settles finished slates. Shares ESPN's
-        # host lock with every ESPN job. This runner only fires twice an hour and skips a busy lock, so
-        # while a slate's games are on legendarypicks-nba-dfs-live.timer runs the same script every 3
-        # minutes; this entry builds slates and picks up corrections the rest of the day.
-        "cadence_min": 3,
+        # host lock with every ESPN job. Prod is scored hourly (Micah, 2026-12-26). This runner fires twice
+        # an hour, and its prod half starts 17 to 42 minutes after the last one (99% of 723), so 45 takes
+        # every second firing; 60 would have slipped to 90 on 102 of them. On dev, legendarypicks-nba-dfs-live.timer
+        # also runs the same script every 3 minutes while a slate's games are on.
+        "cadence_min": 45,
         "timeout_sec": 300,
         "host_lock": "espn",
         "steps": [["refresh_nba_dfs.py", "--apply"]],
@@ -184,7 +207,7 @@ JOBS: List[Dict[str, object]] = [
             "table": "ingest_runs",
             "date_column": "finished_at",
             "where": "provider = 'nba_dfs_live_stats' AND status = 'ok'",
-            "stale_hours": 1,
+            "stale_hours": 2,
             "label": "NBA daily fantasy live stats",
         }],
     },

@@ -34,6 +34,7 @@ export interface TeamSide {
   // This is deliberately separate from the weekly ATP/WTA world ranking.
   seed?: number
   nickname?: string
+  logo?: string | null
   score?: number
   winner?: boolean
   // EWC bracket participants: a decided club renders by name; an undecided slot renders the
@@ -147,6 +148,7 @@ function side(s: any): Game['homeTeam'] {
     athleteId: s?.athlete_id != null ? String(s.athlete_id) : s?.athleteId != null ? String(s.athleteId) : undefined,
     seed: Number.isInteger(s?.seed) && s.seed > 0 ? s.seed : undefined,
     nickname: s?.nickname,
+    logo: typeof s?.logo === 'string' ? s.logo : undefined,
     score: s?.score ?? undefined,
     winner: s?.winner ?? undefined,
     label: label || undefined,

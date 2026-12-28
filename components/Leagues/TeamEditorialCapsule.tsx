@@ -1,3 +1,4 @@
+import TeamLogo from '../TeamLogo'
 import { useId } from 'react'
 
 type Evidence = {value: unknown; source:string; asOf:string; season:number; gameIds?:string[]; logIds?:string[]}
@@ -21,7 +22,7 @@ export default function TeamEditorialCapsule({team,season,publishedAt}:{team:Tea
   const refs=(p:Passage)=>p.evidenceIds.map(id=>{const i=cited.indexOf(id);return <a key={id} className="text-xs text-emerald-500 underline ml-1" href={'#'+prefix+'-'+i} aria-label={'Evidence '+(i+1)} onClick={()=>{const details=document.getElementById(prefix+'-evidence') as HTMLDetailsElement|null;if(details)details.open=true}}>{i+1}</a>})
   return <article className="space-y-5 max-w-3xl mx-auto py-3" aria-label={'Scouting report for '+team.name}>
     <header className="flex items-center gap-3">
-      {team.logo&&<img src={team.logo} alt="" width={48} height={48} className="object-contain shrink-0"/>}
+      <TeamLogo league="ncaaf" team={team} size={48} />
       <div><h3 className="text-xl font-bold">{team.name}</h3><p className="text-sm text-zinc-500 dark:text-zinc-400">Seed {team.seed}{team.record?' · '+team.record:''} · {season} season</p></div>
     </header>
     {!draft?<p className="text-sm text-zinc-500 dark:text-zinc-400">A reviewed current-season scouting report has not been published for this team yet.</p>:<>

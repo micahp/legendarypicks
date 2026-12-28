@@ -1,0 +1,11 @@
+[Unit]
+Description=Athlete image pipeline, PROD
+
+[Timer]
+# Every two hours from 8 AM to 10 PM Central: new homepage athletes get an image well before
+# tip-off, and the pipeline is idle overnight. Absolute times, never monotonic.
+OnCalendar=*-*-* 08..22/2:20:00 America/Chicago
+Persistent=true
+
+[Install]
+WantedBy=timers.target

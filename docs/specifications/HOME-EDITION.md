@@ -80,11 +80,9 @@ cards and engine explanations (`components/Home/`).
 | Mobile feed in order and bottom navigation with News folded into Home | Built for the web at phone width |
 | Light and dark themes with a toggle | Built for Home, Compete and Pro |
 
-## Images (library first)
+## Images (library first, automated)
 
-Every card image comes from the reviewed catalog through `backend/editorial_images.py`, never from a generator during a request. The lead uses the `hero` slot on desktop and the `mobile` slot on phones. Discoveries and story cards use `story`. Each slot has its own verdict and focal point (`scripts/editorial_images.py review --slot mobile=as-is --focal mobile=60,20`, checked on the `preview` sheet). The Corum illustration is reviewed for both hero and mobile, and still shows only with the test-only switch. See [the image library README](../research/editorial-images/README.md#homepage-integration-built-december-26).
-
-In Docker the backend image holds only `backend/`, so `docker-compose.yml` binds `data/editorial-images` and `public/editorial` read-only at `/data/editorial-images` and `/public/editorial` and names both in `LP_EDITORIAL_CATALOG` and `LP_EDITORIAL_MEDIA`. A missing or unreadable catalog is logged as an error, named in the edition's `absent.images`, and turns `/api/health` to `degraded` (its `editorial_images` block also lists any cleared image whose file is not deployed), so approved photos never fall back to logos without a signal. The frontend serves the same files from its build of `public/`, so a newly published image needs the frontend rebuilt.
+Card images come from the athlete image library (`backend/editorial_images.py`), filled by the background pipeline (`backend/editorial_pipeline.py`); see [the image library README](../research/editorial-images/README.md#automated-pipeline-built-december-27). The lead uses the `hero` slot on desktop and the `mobile` slot on phones; discoveries and story cards use `story`. Each asset has a focal point per slot, computed from the face the validator finds. A miss shows the team logo and queues the athlete (lead first, then discoveries, free cards and stories). Nothing is generated during a request. The backend serves images at `/api/editorial/<file>` from `backend/data/editorial-media` (`/app/data/editorial-media` in Docker), so a new image shows without a frontend rebuild. A missing media folder is logged, named in the edition's `absent.images`, and turns `/api/health` to `degraded`; health also lists any usable image whose file is gone and the queue by status. Generated images show "AI illustration". The app's Home lead (`mobile/LeadStory.js`) draws the same image from the same edition.
 
 ## Team logos
 

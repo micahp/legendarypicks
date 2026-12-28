@@ -170,6 +170,8 @@ def build_slate(connection, day: date, now: datetime):
     existing = stored_slate(connection, day)
     if existing is not None:
         return existing
+    if day > et_day(now) + timedelta(days=SHOW_DAYS_AHEAD):
+        return None  # any reader can name a day; one the lobby does not offer yet must not freeze salaries early
     games = _scheduled_games(connection, day)
     if not games:
         return None
