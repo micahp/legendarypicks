@@ -55,7 +55,7 @@ function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label
   // A narrow last bar has no room for a centred team name, so that one ends at the chart edge.
   const edge = (i: number) => i === shown.length - 1 && bw < 24
   return (
-    <figure className="space-y-1">
+    <figure className="mx-auto w-full max-w-[520px] space-y-1">
       <svg viewBox={`0 0 ${W} ${H + 14}`} className="w-full" role="img"
         aria-label={`${label} in the last ${shown.length} games against a line of ${num(line)}`}>
         {shown.map((b, i) => (
@@ -203,7 +203,7 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
       )}
       <header className="space-y-1.5">
         <h2 aria-live="polite" className="text-lg font-bold leading-snug text-zinc-100">{card.headline}</h2>
-        <p className="text-sm leading-relaxed text-zinc-300">{card.body}</p>
+        <p className="hidden md:block text-sm leading-relaxed text-zinc-300">{card.body}</p>
         {(frozen || live || final) && (
           <p className="text-xs text-amber-300/90">Original pregame research · Published before the game</p>
         )}
@@ -211,8 +211,8 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
 
       <div className="grid items-center gap-4 md:grid-cols-[2fr_3fr]">
         <section className="space-y-2 min-w-0">
-          <h3 className="text-sm font-semibold text-zinc-100">{card.window_title}</h3>
-          <p className="text-sm leading-relaxed text-zinc-300">{card.window_text}</p>
+          <h3 className="hidden md:block text-sm font-semibold text-zinc-100">{card.window_title}</h3>
+          <p className="hidden md:block text-sm leading-relaxed text-zinc-300">{card.window_text}</p>
 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-semibold text-zinc-100">{f.player} · {f.market_label} · {num(f.line)}</p>
@@ -231,7 +231,10 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
         <FeaturedChart bars={f.chart} line={f.line} label={f.market_label} />
       </div>
       <details key={cardKey(card)}>
-        <summary className="cursor-pointer text-sm font-semibold text-zinc-300">View last 5 games</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-zinc-300">View analysis and last 5 games</summary>
+        <p className="md:hidden mt-2 text-sm leading-relaxed text-zinc-300">{card.body}</p>
+        <h3 className="md:hidden mt-2 text-sm font-semibold text-zinc-100">{card.window_title}</h3>
+        <p className="md:hidden mt-2 text-sm leading-relaxed text-zinc-300">{card.window_text}</p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[280px] text-sm">
             <thead>
@@ -255,7 +258,7 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
       </details>
       <p className="text-[11px] leading-relaxed text-zinc-400">{card.caveat}</p>
 
-      <nav className="flex flex-wrap gap-2 text-sm">
+      <nav className="flex flex-wrap gap-2 text-xs sm:text-sm">
         <Link href={card.links.history} className="rounded-full bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500">
           Explore {f.player.replace(/\s+(?:jr\.?|sr\.?|ii|iii|iv|v)$/i, '').split(' ').slice(-1)[0]}’s history
         </Link>
