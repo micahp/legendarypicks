@@ -5,6 +5,7 @@ const { nativePathFor } = require('../nativeRoutes.cjs');
 test('website links to native screens open the native path', () => {
   assert.equal(nativePathFor('https://legendarypicks.xyz/predict'), '/predict');
   assert.equal(nativePathFor('https://legendarypicks.xyz/esports'), '/esports');
+  assert.equal(nativePathFor('https://legendarypicks.xyz/watch'), '/watch');
   assert.equal(nativePathFor('https://legendarypicks.xyz/scores/'), '/scores');
   assert.equal(nativePathFor('https://legendarypicks.xyz/brackets'), '/brackets');
   assert.equal(nativePathFor('/props'), '/props');

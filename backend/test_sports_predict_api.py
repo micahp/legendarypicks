@@ -97,6 +97,26 @@ def test_stored_slate_uses_nearest_day_and_supports_soccer_draw(tmp_path):
     assert slate[0]["seedB"] == 1
 
 
+def test_evening_game_stays_open_after_utc_midnight(tmp_path):
+    # Dec 24 7:15 PM CT kickoff is Dec 25 01:15 UTC; ESPN files it under Dec 24.
+    path = tmp_path / "predict.db"
+    _create_db(path)
+    now = dt.datetime(2026, 12, 25, 0, 40, tzinfo=dt.timezone.utc)
+    with closing(_connection(path)) as con:
+        for game_id, day, start in (
+            ("tonight", "2026-12-24", now + dt.timedelta(minutes=35)),
+            ("tomorrow", "2026-12-25", now + dt.timedelta(hours=17)),
+        ):
+            iso = start.isoformat()
+            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+                "nfl", day, game_id, _payload(game_id, iso), "pre", iso, iso,
+            ))
+        con.commit()
+    with patch.object(games, "_db", lambda: _connection(path)):
+        slate, _ = predictions._sports_slate("nfl", int(now.timestamp() * 1000))
+    assert [match["gameId"] for match in slate] == ["tonight"]
+
+
 def test_prop_fallback_requires_exact_publisher_event_id(tmp_path):
     path = tmp_path / "predict.db"
     _create_db(path)
@@ -361,3 +381,77 @@ def test_get_my_picks_is_read_only_and_post_settles(tmp_path):
         "settled": 1, "voided": 0, "pending": 0, "unsettleable": [],
     }
     assert after["picks"][0]["result"] == "win"
+
+
+def test_scheduled_settle_script_grades_open_picks_from_stored_finals(tmp_path, capsys):
+    import settle_sports_picks
+
+    path = tmp_path / "predict.db"
+    _create_db(path)
+    ended = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+    iso = ended.isoformat()
+    with closing(_connection(path)) as con:
+        for device, side in (("picked-away", "A"), ("picked-home", "B")):
+            con.execute("""INSERT INTO predictions(
+                league,game_id,predicted_winner,created_at,device_id,match_key,side,
+                team_a,team_b,event_date,created_at_ms,lock_at
+            ) VALUES('nhl','g1','x',?,?,'nhl:g1',?,'Away','Home',?,1,2)""", (
+                iso, device, side, ended.date().isoformat(),
+            ))
+        con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+            "nhl", ended.date().isoformat(), "g1",
+            _payload("g1", iso, "post", "4", "2", "home"), "post", iso, iso,
+        ))
+        con.commit()
+
+    with patch.object(games, "_db", lambda: _connection(path)):
+        assert settle_sports_picks.main() == 0
+        mine = _body(predictions.get_my_sports_picks(None, "picked-home"))
+
+    assert json.loads(capsys.readouterr().out)["settled"] == 2
+    assert mine["picks"][0]["result"] == "win"
+    assert mine["record"] == {"wins": 1, "losses": 0, "voids": 0, "streak": 1}
+
+
+def _seed_live_and_final(path):
+    _create_db(path)
+    now = dt.datetime.now(dt.timezone.utc)
+    with closing(_connection(path)) as con:
+        con.execute("ALTER TABLE predictions ADD COLUMN account_id TEXT")
+        for gid, state, away, home in (("live", "in", "54", "50"), ("done", "post", "124", "97")):
+            iso = (now - dt.timedelta(hours=1)).isoformat()
+            con.execute("""INSERT INTO predictions(league,game_id,predicted_winner,created_at,device_id,match_key,side,
+                team_a,team_b,event_date,created_at_ms,lock_at) VALUES('nba',?,'x',?,'phone-1',?,'A','Away','Home',?,1,2)""",
+                (gid, iso, "nba:" + gid, now.date().isoformat()))
+            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+                "nba", now.date().isoformat(), gid,
+                _payload(gid, iso, state, home, away, "away" if state == "post" else None), state, iso, iso))
+        con.commit()
+
+
+def test_my_picks_carry_the_stored_game_state_and_score(tmp_path):
+    path = tmp_path / "predict.db"
+    _seed_live_and_final(path)
+    with patch.object(games, "_db", lambda: _connection(path)):
+        body = _body(predictions.get_my_sports_picks(None, "phone-1"))
+    by_key = {p["matchKey"]: p for p in body["picks"]}
+    assert by_key["nba:live"]["gameState"] == "in"
+    assert (by_key["nba:live"]["scoreA"], by_key["nba:live"]["scoreB"]) == (54.0, 50.0)
+    assert (by_key["nba:done"]["scoreA"], by_key["nba:done"]["scoreB"]) == (124.0, 97.0)
+    assert body["account"] is False
+
+
+def test_signed_in_picks_follow_the_account_to_another_phone(tmp_path):
+    path = tmp_path / "predict.db"
+    _seed_live_and_final(path)
+    with patch.object(games, "_db", lambda: _connection(path)), \
+            patch.object(predictions, "_account_id", lambda auth: "acct-7" if auth == "Bearer t" else None):
+        guest_other_phone = _body(predictions.get_my_sports_picks(None, "phone-2"))
+        assert guest_other_phone["picks"] == []
+        claimed = _body(predictions.claim_device_picks("phone-1", "Bearer t"))
+        assert claimed == {"claimed": 2}
+        other_phone = _body(predictions.get_my_sports_picks(None, "phone-2", None, "Bearer t"))
+        refused = predictions.claim_device_picks("phone-2", None)
+    assert sorted(p["matchKey"] for p in other_phone["picks"]) == ["nba:done", "nba:live"]
+    assert other_phone["account"] is True
+    assert refused.status_code == 401
