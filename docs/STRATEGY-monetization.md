@@ -1,6 +1,6 @@
 # Legendary Picks monetization strategy
 
-[Product roadmap](ROADMAP.md) · December 25, 2026 · Proposed 30-day experiment
+[Product roadmap](ROADMAP.md) · December 28, 2026 · Free retention and Pro sales experiments
 
 **Next milestone — the first paying customer.** Then find out whether we can acquire
 ten paying customers and whether they return to research another slate.
@@ -9,6 +9,30 @@ We made Legendary Picks free to attract users. We did little promotion, rarely w
 prospective customers use it and kept building. That leaves two questions unanswered.
 Can we consistently reach people who research player props? Will they pay for the
 research we already have? A quiet launch tells us little about either question.
+
+## Earned moments — December 28, 2026
+
+**What if you earned the moment by predicting it before it happened?** NBA Top Shot is the historical reference, not a licensing precedent or evidence of demand for this product. Legendary Free combines daily sports utility with participation: pregame discovery and picks, live progress and challenges, postgame highlights and earned collectibles. Free is free-to-play, not legally noncommercial once advertising is introduced. Pro sells research, never better reward eligibility.
+
+The [December 27 Nightcap prototype](https://lp-nightcap-dec27-mp.sunnypath128.chatgpt.site) demonstrated inline ESPN playback and automatic queue advancement in local browser tests. It is a private prototype, not integrated dev functionality; clips expire and playback does not establish commercial reuse permission.
+
+### One game, one continuous experience
+
+- Pregame: offer a verified player market or scorer question; save account, canonical player/game identity, exact line/side, source quote, server acceptance time, lock time and rules version. Never reconstruct the original prediction from a changing line.
+- Live: show progress and real available highlights. For next-goal challenges start with intermissions, lock before play resumes, reject stale/unknown state, use authoritative event order and timestamps, and void ambiguous or corrected outcomes as appropriate. Do not use clip arrival time as the scoring clock.
+- Postgame: grade using authoritative final stats or confirmed scoring events. Issue one deterministic collectible per eligible winning prediction, transactionally and idempotently. Preserve pending, loss, push, void and correction states; never silently delete evidence. A card records player, game, date, original prediction, actual result and evidence link; it remains meaningful after footage expires.
+- Nightcap: curated real playable clips, automatic next, skip/error handling and completion; no simulated durations for static stories. Use authorized embeds only; readable recap when footage is unavailable.
+- Community: opt-in public earned-card feed, game-detail Community tab, account collection and shareable evidence page. No fabricated popularity or rarity; show actual denominators and complete prediction records.
+
+### Reuse before adding infrastructure
+
+At reviewed commit 82b8defffc4da402901e61e2c2b9d4f582590284, [sports predictions](https://github.com/micahp/legendarypicks/blob/82b8defffc4da402901e61e2c2b9d4f582590284/backend/routers/games/predictions.py) use device IDs and winner picks, not durable account-owned player challenges. [Prop settlement](https://github.com/micahp/legendarypicks/blob/82b8defffc4da402901e61e2c2b9d4f582590284/backend/settlement/settle_game.py) already grades stored player results; reuse verified settlement semantics rather than a competing grader. [NHL goal embeds](https://github.com/micahp/legendarypicks/blob/82b8defffc4da402901e61e2c2b9d4f582590284/pages/api/nhl-goals.ts) are development-only; [ESPN clip policy](https://github.com/micahp/legendarypicks/blob/82b8defffc4da402901e61e2c2b9d4f582590284/backend/espn_clips.py) currently permits page links, not direct media files. Verify current branch and managed-host behavior before implementation.
+
+### Pilot and stopping conditions
+
+Start with one NHL pregame scorer challenge, then intermission next-goal only after replay tests establish safe lock and event ordering. Compare ordinary predictions with earned-card predictions using comparable assigned users and games. Track first pick, subsequent game visits, seven-day return, shares and recipient opens; include all assigned users, not only winners. Establish baseline and sample requirements before interpreting lift. Stop expansion on incorrect awards, late acceptance, duplicate issuance, unresolved media rights or lack of meaningful retention improvement. Small samples are inconclusive. Recruit fans immediately; do not wait for an elaborate economy.
+
+Cards are free, nontransferable and have no cash redemption or monetary prize. No blockchain, paid packs, marketplace or paid advantage in this pilot. Review athlete imagery, league marks, media permissions, ad policies and applicable contest rules before public rollout. Ads must not interrupt decisive moments or be required to claim earned cards. Advertising is a separate revenue hypothesis; no projected ad revenue is treated as validated.
 
 ## Two products, one place to discover players
 
@@ -22,10 +46,11 @@ historical evidence supports. Lead the offer with prop history.
 | News and shareable game stories | Historical prop performance |
 | Player profiles | Advanced matchup research |
 | Standings | Multi-provider line comparisons |
-| Game predictions | Advanced statistical filters |
-| Public competitions | Model projections |
+| Game and player predictions; earned collectibles | Advanced statistical filters |
+| Public competitions and live challenges | Model projections |
 | Personalized athlete discovery | Additional research tools |
 | Limited daily prop previews | Unlimited prop research |
+| Authorized highlights, Nightcap, community; proposed ads | Proposed ad-free experience |
 
 This is proposed packaging. Sell only capabilities verified for the advertised sports,
 providers and dates. Future tools and projections can wait until buyers ask for them.
@@ -102,7 +127,7 @@ How checkout, accounts, the paywall and its security work: [Pro checkout](specif
 
 ## Run the experiment for 30 days
 
-Pause discretionary feature development during the pilot. Keep reliability, data
+Pause unrelated discretionary feature development during the pilot. The narrowly scoped earned-moments retention pilot is an explicit parallel track. Keep reliability, data
 corrections, customer support and the minimum work needed to sell and deliver access
 in scope. Begin recruiting on day one. Record the first day a working offer is available
 so setup time cannot be mistaken for selling time.
