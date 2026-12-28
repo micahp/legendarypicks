@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SportsService } from '../../services/sports'
+import { stopGameRadio } from '../Scores/GameRadioButton'
 
 import XHighlights, { selections } from './XHighlights'
 
@@ -47,7 +48,7 @@ export function useHighlights(gameId?: string, live = false) {
 export function ClipLink({ clip, compact = false }: { clip: Clip; compact?: boolean }) {
   const seconds = clip.duration
   return (
-    <a href={clip.url} target="_blank" rel="noopener noreferrer" aria-label={`Watch on ${clip.source || 'NFL.com'}: ${clip.title}`}
+    <a href={clip.url} target="_blank" rel="noopener noreferrer" onClick={stopGameRadio} aria-label={`Watch on ${clip.source || 'NFL.com'}: ${clip.title}`}
       className={`group flex gap-3 text-sm items-center ${compact ? 'my-2 w-fit' : 'py-3'}`}>
       <span className={`relative flex shrink-0 items-center justify-center rounded-lg overflow-hidden bg-zinc-800 aspect-video ${compact ? 'w-28' : 'w-28 sm:w-48'}`}>
         {clip.thumbnail && <img src={clip.thumbnail} loading="lazy" alt="" onError={e => { e.currentTarget.hidden = true }}
