@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
 // component remounts a few times per view. Without this, every remount refetched and
 // replayed the shimmer→content (the "flicker"). We cache only NON-null results: a null
 // (story still generating) stays uncached so a later mount retries.
-type StoryData = { story: string; generatedAt: string | null; pregame: { story: string; generated_at: string | null } | null }
+type StoryData = { localFinal: boolean; story: string; generatedAt: string | null; pregame: { story: string; generated_at: string | null } | null }
 const storyCache = new Map<string, StoryData>()
 
 function stamp(iso: string | null | undefined) {
@@ -30,9 +30,10 @@ export default function GameStory({ league, gameId, phase }: { league: string; g
         // A withheld story (its facts changed and it has not been rewritten) arrives as no
         // story at all: the page shows nothing rather than claims we know are out of date.
         const s: StoryData | null = d.story && !(d.phase === "preview" && phase && phase !== "pre")
-          ? { story: d.story, generatedAt: d.generated_at || null, pregame: d.pregame || null }
+          ? { localFinal: d.phase === 'recap' && !!d.generator?.startsWith('postgame-'), story: d.story, generatedAt: d.generated_at || null, pregame: d.pregame || null }
           : null
-        if (s) storyCache.set(key, s)
+        // A late box score can enrich a verified score on the next visit.
+        if (s && !s.localFinal) storyCache.set(key, s)
         if (alive) setStory(s)
       })
       .catch(() => { if (alive) setStory(null) })
@@ -63,7 +64,7 @@ export default function GameStory({ league, gameId, phase }: { league: string; g
       )}
     </div>
   )
-  if (['post', 'final', 'completed'].includes(phase || '')) return (
+  if (!story.localFinal && ['post', 'final', 'completed'].includes(phase || '')) return (
     <details>
       <summary className="cursor-pointer text-sm text-zinc-400">Archived game write-up</summary>
       {content}

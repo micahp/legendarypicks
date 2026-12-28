@@ -499,45 +499,30 @@ def test_refresh_write_error_rolls_back_history_and_keeps_previous_story(tmp_pat
     con.close()
 
 
-def test_postgame_snapshot_transitions_to_existing_recap_path(tmp_path, monkeypatch):
+def test_postgame_snapshot_transitions_to_local_recap(tmp_path, monkeypatch):
     path = tmp_path / "picks.db"
     _build_db(path)
     past = _iso(dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1))
     con = sqlite3.connect(path)
     con.execute("UPDATE nba_schedule SET start_utc=? WHERE game_id='2000000001'", (past,))
-    con.execute(
-        "INSERT INTO scoreboard_snapshots(league,game_id,state,payload,fetched_at,start_time) "
-        "VALUES (?,?,?,?,?,?)",
-        ("nba", "2000000001", "post", json.dumps({"completed": True}), _iso(
-            dt.datetime.now(dt.timezone.utc)), past),
-    )
+    con.execute("ALTER TABLE scoreboard_snapshots ADD COLUMN source TEXT DEFAULT 'espn'")
+    payload = dict(game_id="2000000001", state="post", completed=True, status="Final",
+                   away=dict(abbrev="ATL", name="Atlanta Hawks", score=100.0),
+                   home=dict(abbrev="BOS", name="Boston Celtics", score=110.0))
+    con.execute("INSERT INTO scoreboard_snapshots(league,game_id,state,payload,fetched_at,start_time) "
+                "VALUES (?,?,?,?,?,?)", ("nba", "2000000001", "post", json.dumps(payload),
+                                       _iso(dt.datetime.now(dt.timezone.utc)), past))
     con.commit()
     con.close()
     client = _client(path, monkeypatch)
-
-    import espn_client
-    monkeypatch.setattr(espn_client, "game_result", lambda *_: {
-        "state": "post", "home": "BOS", "winner": "BOS", "scores": {"ATL": 100, "BOS": 110},
-    })
-    monkeypatch.setattr(core_stories, "_game_season_year", lambda *_: SEASON)
-    monkeypatch.setattr(core_stories, "_game_season_type", lambda *_: 2)
-    monkeypatch.setattr(core_stories, "_finished_scoreboard_records", lambda *_: {
-        "ATL": {"record": "0-2", "name": "Atlanta Hawks"},
-        "BOS": {"record": "2-0", "name": "Boston Celtics"},
-    })
-    monkeypatch.setattr(core_stories, "_nba_standings_for_season", lambda *_: {"season": SEASON, "teams": []})
-    monkeypatch.setattr(core_stories, "_nba_facts_as_of_now", lambda: None)
-    monkeypatch.setattr(core_stories, "_logs_predate_season", lambda *_: True)
-    import matchup_context
-    monkeypatch.setattr(matchup_context, "context_lines", lambda *a, **k: [])
-    monkeypatch.setattr(_core, "_deepseek_chat", lambda *_a, **_k: "Postgame recap.")
-
+    monkeypatch.setattr(core_stories.espn, "game_result", lambda *_: pytest.fail("unexpected network"))
     response = client.get("/api/game/nba/2000000001/story")
     assert response.status_code == 200
-    assert response.json()["story"] == "Postgame recap."
+    assert response.json()["story"] == "Boston Celtics defeated Atlanta Hawks 110-100, a 10-point margin."
+    assert response.json()["generator"] == "postgame-v0.3"
     con = sqlite3.connect(path)
     assert con.execute(
-        "SELECT story FROM game_story WHERE league='nba' AND game_id='2000000001'").fetchone()[0] == "Postgame recap."
+        "SELECT story FROM game_story WHERE league='nba' AND game_id='2000000001'").fetchone()[0] == response.json()["story"]
     history_table = con.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='game_story_deterministic_history'").fetchone()
     assert history_table is None or con.execute(

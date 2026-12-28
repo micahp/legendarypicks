@@ -107,7 +107,7 @@ def _other_side(side):
 @router.get("/api/game/{league}/{game_id}/story")
 def game_story(league: str, game_id: str, refresh: bool = Query(False)):
     """Matchup story. Upcoming NBA and NFL previews use the CPU-only story engine;
-    other leagues and postgame recaps use the existing cached story path. Generation
+    NBA and NFL recaps use audited local finals. Other leagues keep the cached story path. Generation
     logic lives in _core.generate_game_story so the
     pregenerate_game_stories job can warm the cache when a game is first discovered,
     instead of paying the latency on the first user view.
