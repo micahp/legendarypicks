@@ -429,8 +429,11 @@ def _read_game_detail_from_db(lg, game_id, out):
                 "powerplay_goals": r["powerplay_goals"], "powerplay_opps": r["powerplay_opps"],
                 "penalties": r["penalties"], "penalty_min": r["penalty_min"],
             })
+        # Order by the running score, not the clock: the clock is TEXT ('7:16' sorts after
+        # '12:38') and it counts up in the NHL but down in the NBA.
         for r in con.execute(
-            "SELECT * FROM scoring_plays WHERE league=? AND game_id=? ORDER BY period, clock",
+            "SELECT * FROM scoring_plays WHERE league=? AND game_id=? "
+            "ORDER BY period, COALESCE(away_score,0)+COALESCE(home_score,0), rowid",
             (lg, game_id)
         ).fetchall():
             out["scoring_plays"].append({

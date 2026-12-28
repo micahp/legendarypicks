@@ -214,6 +214,20 @@ class AFinishedNhlGamePageShowsBothTabs(_Db):
             self.assertEqual(out["final_score"], {"home": 8, "away": 2})
         self.assertEqual(out["scoring_plays"][-1]["home_score"], 7, "the plays do disagree")
 
+    def test_goals_read_in_the_order_they_were_scored(self):
+        """7:16 comes before 12:38 in the same period; as text it does not."""
+        self.snapshot("post")
+        summary = _summary()
+        goals = [p for p in summary["plays"] if p["scoringPlay"]]
+        for goal, clock in zip(goals, ["7:16", "7:36", "12:38", "15:48"]):
+            goal["period"], goal["clock"] = {"number": 1}, {"displayValue": clock}
+        self.store_summary(summary)
+        self.publisher(error=AssertionError("stored"))
+        plays = gd.get_game_detail("nhl", GAME)["scoring_plays"]
+        self.assertEqual([p["clock"] for p in plays[:4]], ["7:16", "7:36", "12:38", "15:48"])
+        totals = [p["away_score"] + p["home_score"] for p in plays]
+        self.assertEqual(totals, sorted(totals))
+
     def test_a_final_summary_without_plays_keeps_the_stored_goals(self):
         self.snapshot("post")
         core_snapshots.capture_box_from_summary("nhl", GAME, _summary(state="in", completed=False))
