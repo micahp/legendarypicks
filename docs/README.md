@@ -25,6 +25,7 @@ Start here. This is the maintained navigation layer for current definitions, mod
 | How Gridiron and the LP reducer integrate | [Gridiron architecture](architecture/GRIDIRON.md), [authoritative reducer contract](https://github.com/micahp/legendarypicks/blob/v1-complete/docs/rules/AUTHORITATIVE-FOOTBALL-REDUCER-2026-11-28.md) |
 | Active specs and contracts | [Specifications](specifications/README.md) |
 | What has been investigated and why | [Research index](research/README.md), [Decisions](decisions/README.md) |
+| Server storage, worktree cleanups and backups | [Storage](storage/README.md) |
 | Old handoffs and superseded indexes | [Archive](archive/README.md) |
 | Former root task briefs, plans and results | [Former root documents](archive/root-history/README.md) |
 
