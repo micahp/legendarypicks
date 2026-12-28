@@ -408,3 +408,89 @@ def test_a_recovered_final_is_shown_when_it_cannot_be_stored(board, monkeypatch)
     monkeypatch.setattr(scoreboard_store, "merge_completed", locked)
     assert matchups(board.get()) == BOTH
     assert stored_ids(board) == ["401873153"]
+
+
+# The timer jobs write through `scoreboard_store.save`, so the same rule holds there.
+
+def run_job(board, monkeypatch, published, league="nfl"):
+    import ingest_scoreboards
+    board.published = published
+    monkeypatch.setattr(espn_client, "scoreboard_raw", lambda *a, **k: {})
+    written, error = ingest_scoreboards._refresh(league, DAY, verbose=False)
+    assert error is None
+    return written
+
+
+@pytest.mark.parametrize("published", [[], [snap(*JAX_DAL)]])
+def test_the_job_keeps_a_final_a_partial_answer_left_out(board, monkeypatch, published):
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), snap(*JAX_DAL)])
+    age_snapshot(board, hours=1)
+    assert run_job(board, monkeypatch, published) == len(published)
+    assert stored_ids(board) == ["401873153", "401873154"]
+    assert board.sql("SELECT game_count FROM scoreboard_refresh")[0][0] == 2
+    assert scoreboard_store.read("nfl", DAY)["age_seconds"] < 60
+    assert scoreboard_store.needs_refresh("nfl", DAY) == (False, "every game final")
+
+
+def test_the_job_keeps_asking_about_a_live_game_a_partial_answer_left_out(board, monkeypatch):
+    live = snap("401873154", "JAX", "DAL", (10.0, 3.0), state="in")
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), live])
+    age_snapshot(board, minutes=20)
+    run_job(board, monkeypatch, [snap(*SF_KC)])
+    assert stored_ids(board) == ["401873153", "401873154"]
+    assert scoreboard_store.read("nfl", DAY)["age_seconds"] >= 20 * 60
+    assert scoreboard_store.needs_refresh("nfl", DAY)[0] is True
+    run_job(board, monkeypatch, [snap(*SF_KC), snap(*JAX_DAL)])
+    assert scoreboard_store.needs_refresh("nfl", DAY) == (False, "every game final")
+    assert matchups(board.get()) == BOTH
+
+
+@pytest.mark.parametrize("dropped", [
+    snap("401873154", "JAX", "DAL", state="pre"),
+    {**snap("401873154", "JAX", "DAL"), "completed": False, "status": "Postponed"},
+])
+def test_the_job_still_drops_an_unplayed_game_the_publisher_dropped(board, monkeypatch, dropped):
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), dropped])
+    run_job(board, monkeypatch, [snap(*SF_KC)])
+    assert stored_ids(board) == ["401873153"]
+
+
+def test_the_job_accepts_a_correction_to_a_final(board, monkeypatch):
+    scoreboard_store.save("nfl", DAY, [snap(*JAX_DAL)])
+    run_job(board, monkeypatch, [snap("401873154", "JAX", "DAL", (30.0, 27.0))])
+    assert scoreboard_store.read("nfl", DAY)["games"][0]["home"]["score"] == 27.0
+
+
+def test_the_job_drops_a_game_now_filed_under_another_day(board, monkeypatch):
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), snap(*JAX_DAL)])
+    scoreboard_store.save("nfl", "2026-12-28", [snap(*JAX_DAL)])
+    run_job(board, monkeypatch, [snap(*SF_KC)])
+    assert [g["game_id"] for g in scoreboard_store.read("nfl", DAY)["games"]] == ["401873153"]
+
+
+def test_the_job_does_not_keep_another_publishers_copy(board, monkeypatch):
+    scoreboard_store.save("mls", DAY, [snap("6580836", "Dallas", "Portland", (1, 0))],
+                          source="fotmob")
+    run_job(board, monkeypatch, [snap("401", "POR", "DAL", (0, 1))], league="mls")
+    assert stored_ids(board) == ["401"]
+
+
+def test_two_games_that_share_one_crosswalk_id_are_both_shown(board):
+    # Measured: nfl_schedule gives 301114022 to both of these on 2010-11-14.
+    board.result("2010_10_HOU_JAX", "HOU", "JAX", (24, 31), espn="301114022", day="2010-11-14")
+    board.result("2010_10_SEA_ARI", "SEA", "ARI", (36, 18), espn="301114022", day="2010-11-14")
+    response = board.get(day="2010-11-14")
+    assert [g["game_id"] for g in response.json()] == ["2010_10_HOU_JAX", "2010_10_SEA_ARI"]
+    assert not any("detail_game_id" in g for g in response.json())
+
+
+def test_a_late_game_filed_by_utc_date_shows_only_on_its_slate_day(board):
+    # Measured: 401907924 started 2026-09-30T00:08Z, the evening of the 29th in New York.
+    board.result("401907896", "CHW", "HOU", (6, 3), league="mlb", day="2026-09-29")
+    board.result("401907924", "BOS", "NYY", (0, 9), league="mlb", day="2026-09-30")
+    board.result("401907972", "PHI", "ATL", (4, 3), league="mlb", day="2026-09-30")
+    scoreboard_store.save("mlb", "2026-09-29", [snap("401907896", "CHW", "HOU", (6.0, 3.0)),
+                                                snap("401907924", "BOS", "NYY", (0.0, 9.0))])
+    scoreboard_store.save("mlb", "2026-09-30", [snap("401907972", "PHI", "ATL", (4.0, 3.0))])
+    assert [g["home"]["abbrev"] for g in board.get("mlb", "2026-09-29").json()] == ["HOU", "NYY"]
+    assert [g["home"]["abbrev"] for g in board.get("mlb", "2026-09-30").json()] == ["ATL"]
