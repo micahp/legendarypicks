@@ -77,3 +77,16 @@ it('leads with the final, keeps the zero and hides the frozen article until expa
   rerender(<GameStoryLead league="nhl" gameId="401892999" state="post" tick="3-8" />)
   await waitFor(() => expect(screen.queryByText(current.headline)).toBeNull())
 })
+
+it('keeps the last opponent label inside the chart', async () => {
+  const chart = Array.from({ length: 20 }, (_, i) => ({ date: `2026-12-${String(26 - i).padStart(2, '0')}`, opponent: i === 0 ? 'WPG' : 'BOS', value: 2, cleared: true }))
+  const fetchMock = jest.fn().mockResolvedValue({ json: async () => ({ lead: { ...lead, featured: { ...lead.featured, chart } }, frozen: false, state: 'pre' }) })
+  ;(global as any).fetch = fetchMock
+  const { container } = render(<GameStoryLead league="nhl" gameId="401892999" />)
+  await waitFor(() => expect(screen.getByText(lead.headline)).toBeTruthy())
+  const svg = container.querySelector('figure svg')!
+  const width = Number(svg.getAttribute('viewBox')!.split(' ')[2])
+  const last = [...svg.querySelectorAll('text')].find(t => t.textContent === 'WPG')!
+  // a three-letter label at font size 8 is about 18 units wide, centred on x
+  expect(Number(last.getAttribute('x')) + 9).toBeLessThanOrEqual(width)
+})

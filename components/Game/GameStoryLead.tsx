@@ -45,8 +45,10 @@ function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label
   const dots = shown.filter(b => b.value === 0).length >= shown.length / 3
   const center = (i: number) => pad + (i + 0.5) * bw
   const max = Math.max(line * 1.25, ...shown.map(b => b.value)) || 1
-  const W = 320, H = 132, pad = 18
-  const bw = (W - pad) / shown.length
+  // padR leaves room for the last opponent label, which is centred under the last bar
+  // and was clipped at the chart's right edge (e.g. "WPG").
+  const W = 320, H = 132, pad = 18, padR = 10
+  const bw = (W - pad - padR) / shown.length
   const y = (v: number) => H - (v / max) * (H - 14)
   return (
     <figure className="space-y-1">
