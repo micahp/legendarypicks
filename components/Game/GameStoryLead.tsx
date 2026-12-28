@@ -4,6 +4,8 @@ import Link from 'next/link'
 // The pregame story lead (docs/STRATEGY-pregame-stories.md): one verified comparison beside
 // one featured prop. Built server-side from our own rows by backend/story_lead.py; this
 // component only lays it out. Nothing here computes a number.
+// It only renders on the game page, so it repeats neither the matchup line nor the
+// update/capture stamps, and the featured prop sits flat in the story card, not in a card of its own.
 
 interface Window { games: number; cleared: number; pct: number }
 interface Row { date: string; opponent: string; value: number; diff: number }
@@ -31,15 +33,6 @@ export interface StoryLead {
 
 const num = (v: number) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10))
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + num(Math.abs(v))
-
-function stamp(iso: string | null | undefined) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ''
-  return d.toLocaleString('en-US', {
-    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago',
-  }) + ' CT'
-}
 
 function shortDate(day: string) {
   const d = new Date(day + 'T12:00:00Z')
@@ -147,7 +140,6 @@ export default function GameStoryLead({ league, gameId, focus, state, tick }: {
   const original = (
     <article ref={ref} id="story" className="rounded-xl bg-zinc-900 p-4 space-y-4 scroll-mt-20">
       <header className="space-y-1.5">
-        <p className="text-[11px] uppercase tracking-wider text-zinc-500">{lead.header}</p>
         <h2 className="text-lg font-bold leading-snug text-zinc-100">{lead.headline}</h2>
         <p className="text-sm leading-relaxed text-zinc-300">{lead.body}</p>
         {(frozen || live || final) && (
@@ -160,7 +152,7 @@ export default function GameStoryLead({ league, gameId, focus, state, tick }: {
         <p className="text-sm leading-relaxed text-zinc-300">{lead.window_text}</p>
       </section>
 
-      <section className="space-y-3 rounded-lg border border-zinc-800 p-3">
+      <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-sm font-semibold text-zinc-100">{f.player} · {f.market_label} · {num(f.line)}</p>
           <p className="text-[11px] text-zinc-500 whitespace-nowrap">{f.provider}</p>
@@ -214,11 +206,6 @@ export default function GameStoryLead({ league, gameId, focus, state, tick }: {
           {shared || 'Share'}
         </button>
       </nav>
-
-      <footer className="text-[11px] leading-relaxed text-zinc-500 space-y-0.5">
-        <p>Story updated {stamp(lead.updated_at)}{lead.logs_through ? ` · Game logs through ${shortDate(lead.logs_through)}` : ''}</p>
-        <p>Line from {f.provider}, captured {stamp(f.captured_at)}</p>
-      </footer>
     </article>
   )
   if (!frozen && !live && !final && !active) return original
