@@ -75,7 +75,7 @@ export default function ResearchCard({ card, navigate, kicker = 'FREE RESEARCH' 
         <Text style={{ color: c.muted, fontSize: 11, fontWeight: '600' }}>{LEAGUE_LABEL[card.league] || card.league}</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
-        <TeamLogo league={card.league} team={card.team} size={22} />
+        <TeamLogo league={card.league} team={{ abbrev: card.team }} size={22} />
         <Text style={{ color: c.muted, fontSize: 13, fontWeight: '800' }}>{card.team}</Text>
         <Text numberOfLines={1} style={{ color: c.fg, fontSize: 24, fontWeight: '900', letterSpacing: -0.5, flexShrink: 1 }}>{card.player}</Text>
       </View>

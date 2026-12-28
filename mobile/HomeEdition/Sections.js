@@ -89,9 +89,9 @@ function Picture({ image, league, game, names }) {
   return (
     <View style={{ height: 112, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, backgroundColor: game ? undefined : homeColors(c).sunk }}>
       {game && <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}><View style={{ flex: 1, backgroundColor: away }} /><View style={{ flex: 1, backgroundColor: home }} /></View>}
-      <TeamLogo league={league} team={teams[0].abbrev || teams[0].name} size={60} onDark={!!game} />
+      <TeamLogo league={league} team={teams[0]} size={60} onDark={!!game} />
       <Text style={{ color: game ? 'rgba(255,255,255,0.85)' : c.muted, fontSize: 13, fontWeight: '900' }}>{game && game.state !== 'pre' ? 'VS' : 'AT'}</Text>
-      <TeamLogo league={league} team={teams[1].abbrev || teams[1].name} size={60} onDark={!!game} />
+      <TeamLogo league={league} team={teams[1]} size={60} onDark={!!game} />
     </View>
   );
 }
@@ -108,7 +108,7 @@ export function FreeResearchToday({ cards, navigate, onAll }) {
           const w = windowSummary(r.windows), path = appPath(r.history);
           return (
             <Row key={`${r.player_id}:${r.market}`} first={i === 0} onPress={path ? () => navigate(path) : null}>
-              <TeamLogo league={r.league} team={r.team} size={22} />
+              <TeamLogo league={r.league} team={{ abbrev: r.team }} size={22} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: c.fg, fontSize: 15, fontWeight: '800' }}>{r.player}</Text>
                 <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{r.market_label} · {num(r.line)} · {providerShort(r.provider)}</Text>
@@ -236,7 +236,7 @@ export function Discoveries({ leads, games, navigate }) {
                 <LineBars bars={f.chart} line={f.line} height={130} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-                    <TeamLogo league={l.league} team={f.team} size={18} />
+                    <TeamLogo league={l.league} team={{ abbrev: f.team }} size={18} />
                     <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, flexShrink: 1 }}>{f.market_label} · {providerShort(f.provider)}</Text>
                   </View>
                   {w && <Text style={{ color: c.fg, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] }}>L5 {w.pct5}% · L{w.longest} {w.pctLong}%</Text>}
@@ -267,7 +267,7 @@ export function TrendingResearch({ items, navigate }) {
           const path = appPath(t.history);
           return (
             <Row key={`${t.player_id}:${t.market}`} first={i === 0} onPress={path ? () => navigate(path) : null}>
-              {t.team ? <TeamLogo league={t.league} team={t.team} size={22} /> : null}
+              {t.team ? <TeamLogo league={t.league} team={{ abbrev: t.team }} size={22} /> : null}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: c.fg, fontSize: 15, fontWeight: '800' }}>{t.player || `Player ${t.player_id}`}</Text>
                 <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{t.market_label}{t.line != null ? ` · ${num(t.line)}` : ''} · opened {t.opens} {t.opens === 1 ? 'time' : 'times'} today</Text>
@@ -297,7 +297,7 @@ export function TodaysGames({ games, navigate }) {
               <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                 {[g.away, g.home].map(t => (
                   <View key={t.abbrev} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <TeamLogo league={g.league} team={t.abbrev} size={18} />
+                    <TeamLogo league={g.league} team={{ abbrev: t.abbrev }} size={18} />
                     <Text numberOfLines={1} style={{ color: c.fg, fontSize: 14, fontWeight: '600', flex: 1 }}>{t.nickname || t.name || t.abbrev}</Text>
                     {g.state !== 'pre' && t.score != null && <Text style={{ color: c.fg, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{num(t.score)}</Text>}
                   </View>
