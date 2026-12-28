@@ -5,7 +5,7 @@ import { Theme } from './ui';
 import CardViewer, { CardFront, LIME } from './CollectibleCard';
 import PackOpening, { SealedPack } from './PackOpening';
 import { useLpHeaders, useOpenPack } from './GameCollectibles';
-import { packSubtitle, sealedPacks } from './collectibles.cjs';
+import { packSubtitle, sealedPacks, welcomeGameLine } from './collectibles.cjs';
 
 // Your collection: every earned card and any sealed pack (GET /api/collectibles/me).
 // Cards are earned by picks graded correct; packs by a game where every pick was right.
@@ -21,12 +21,20 @@ export default function Collection({ active }) {
   const [loading, setLoading] = useState(false);
   const [viewing, setViewing] = useState(null);
   const [pack, setPack] = useState(null);
-  const [previewNote, setPreviewNote] = useState('');
+  const [welcome, setWelcome] = useState(null);
+  const [claiming, setClaiming] = useState(null);
+  const [welcomeNote, setWelcomeNote] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await requestJson('/collectibles/me', { headers: await headers() }));
+      const h = await headers();
+      const [mine, offer] = await Promise.all([
+        requestJson('/collectibles/me', { headers: h }),
+        requestJson('/collectibles/welcome', { headers: h }).catch(() => null),
+      ]);
+      setData(mine);
+      setWelcome(offer);
       setError('');
     } catch (e) {
       setError(e.message || 'Could not load your collection');
@@ -36,16 +44,19 @@ export default function Collection({ active }) {
   }, [headers]);
   useEffect(() => { if (active !== false) load(); }, [load, active]);
 
-  // Dev builds only: ask the server for a pack labeled "Preview, not earned" from the newest NHL
-  // final, to try the rip and reveal. Servers without LP_COLLECTIBLES_PREVIEW=1 answer 404.
-  const makePreview = async () => {
-    setPreviewNote('');
+  // Every fan may claim one free welcome pack from a recent NHL final (the server allows one per
+  // phone and one per account). It opens straight into the rip.
+  const claimWelcome = async (game) => {
+    setClaiming(game.gameId);
+    setWelcomeNote('');
     try {
-      const made = await requestJson('/collectibles/preview-pack', { method: 'POST', headers: await headers(), body: { league: 'nhl' } });
+      const made = await requestJson('/collectibles/welcome', { method: 'POST', headers: await headers(), body: { gameId: game.gameId } });
       await load();
       setPack(made);
     } catch (e) {
-      setPreviewNote(e.status === 404 ? 'Preview packs are off on this server.' : (e.message || 'Could not make a preview pack'));
+      setWelcomeNote(e.message || 'Could not claim the pack');
+    } finally {
+      setClaiming(null);
     }
   };
 
@@ -76,12 +87,21 @@ export default function Collection({ active }) {
           <Text style={s.muted}>Call a game's winner or, in a live NHL game, the next goal scorer. Every pick you get right earns its card. Get three or more right in one game with no misses and you earn a pack.</Text>
         </View>
       )}
-      {__DEV__ && (
-        <Pressable accessibilityRole="button" onPress={makePreview} style={s.previewButton}>
-          <Text style={s.previewText}>Try a preview pack (dev only, not earned)</Text>
-        </Pressable>
+      {welcome && !welcome.claimed && !!(welcome.games || []).length && (
+        <View style={s.welcome}>
+          <Text style={s.welcomeKicker}>FREE WELCOME PACK</Text>
+          <Text style={s.welcomeTitle}>Pick a game, get its 3 best players</Text>
+          <Text style={s.mutedLight}>One free pack for using Legendary Picks. Choose any NHL game from the last {welcome.days} days.</Text>
+          {welcome.games.slice(0, 8).map(game => (
+            <Pressable key={game.gameId} accessibilityRole="button" disabled={!!claiming} onPress={() => claimWelcome(game)}
+              style={({ pressed }) => [s.welcomeGame, pressed && { opacity: 0.7 }]}>
+              <Text style={s.welcomeGameText}>{welcomeGameLine(game)}</Text>
+              {claiming === game.gameId ? <ActivityIndicator color={LIME} /> : <Text style={s.welcomeTake}>Take this pack</Text>}
+            </Pressable>
+          ))}
+          {!!welcomeNote && <Text style={s.error}>{welcomeNote}</Text>}
+        </View>
       )}
-      {!!previewNote && <Text style={s.muted}>{previewNote}</Text>}
       <View style={s.grid}>
         {cards.map(card => (
           <Pressable key={card.code} accessibilityRole="button" accessibilityLabel={`${card.name}, ${card.ribbon}`} onPress={() => setViewing(card)}>
@@ -109,8 +129,13 @@ const makeStyles = c => StyleSheet.create({
   packTitle: { color: '#fff', fontSize: 20, fontWeight: '900', fontStyle: 'italic' },
   cta: { marginTop: 6, backgroundColor: LIME, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
   ctaText: { color: '#07080b', fontSize: 17, fontWeight: '900' },
-  previewButton: { padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: c.muted, alignItems: 'center' },
-  previewText: { color: c.muted, fontWeight: '700' },
+  welcome: { padding: 16, borderRadius: 16, backgroundColor: '#111317', borderWidth: 1, borderColor: '#23262d', gap: 8 },
+  welcomeKicker: { color: LIME, fontSize: 12, fontWeight: '900', letterSpacing: 1.4 },
+  welcomeTitle: { color: '#fff', fontSize: 22, fontWeight: '900', fontStyle: 'italic' },
+  welcomeGame: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#2b2f37' },
+  welcomeGameText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  welcomeTake: { color: LIME, fontSize: 15, fontWeight: '900' },
   empty: { padding: 16, borderRadius: 14, backgroundColor: c.surface, gap: 6 },
   emptyTitle: { color: c.fg, fontSize: 18, fontWeight: '800' },
 });

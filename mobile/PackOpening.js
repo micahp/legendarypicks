@@ -265,7 +265,7 @@ export default function PackOpening({ pack, visible, onClose, openPack, onOpened
         {stage === 'earned' && (
           <View style={{ flex: 1, alignItems: 'center', gap: 14 }}>
             <Header />
-            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={st.title}>{pack.preview ? 'PREVIEW PACK' : 'GAME PACK EARNED'}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={st.title}>{pack.kind === 'welcome' ? 'YOUR WELCOME PACK' : 'GAME PACK EARNED'}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Check /><Text style={st.subtitle}>{packSubtitle(pack).toUpperCase()}</Text>
             </View>

@@ -96,6 +96,21 @@ SCHEMA_FINALS = (
     "league TEXT NOT NULL, game_id TEXT NOT NULL, finalized_at INTEGER NOT NULL, "
     "PRIMARY KEY(league, game_id))"
 )
+# Migration 20261228_005: the free welcome pack every user may claim once (Micah, 2026-12-28:
+# "all users can pick one pack as a consolation prize"). Kept in its own table so the packs table
+# is never altered: a pack is a welcome pack when it has a row here. One per device (primary key)
+# and one per signed-in account (partial unique index), enforced by the database.
+SCHEMA_WELCOME = (
+    "CREATE TABLE collectible_welcome ("
+    "device_id TEXT PRIMARY KEY, pack_id INTEGER NOT NULL UNIQUE, account_id TEXT, created_at INTEGER NOT NULL)"
+)
+WELCOME_INDEXES = (
+    ("collectible_welcome_account",
+     "CREATE UNIQUE INDEX collectible_welcome_account ON collectible_welcome(account_id) WHERE account_id IS NOT NULL"),
+)
+WELCOME_DAYS = 7          # a welcome pack can come from an NHL game finished in the last week
+WELCOME_GAMES = 20        # the newest this many such games are offered
+
 INDEXES = (
     ("live_picks_game", "CREATE INDEX live_picks_game ON live_picks(league, game_id, settled_at)"),
     ("live_picks_owner", "CREATE INDEX live_picks_owner ON live_picks(device_id, league, game_id)"),
@@ -111,7 +126,9 @@ def ensure_tables(con: sqlite3.Connection) -> None:
                       ("collectible_packs", SCHEMA_PACKS), ("collectible_finals", SCHEMA_FINALS)):
         if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone():
             con.execute(sql)
-    for name, sql in INDEXES:
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='collectible_welcome'").fetchone():
+        con.execute(SCHEMA_WELCOME)
+    for name, sql in INDEXES + WELCOME_INDEXES:
         if not con.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name=?", (name,)).fetchone():
             con.execute(sql)
 
@@ -120,7 +137,7 @@ def tables_ready(con: sqlite3.Connection) -> bool:
     names = {r[0] for r in con.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
         "('live_picks','collectible_cards','collectible_packs','collectible_finals')")}
-    return len(names) == 4
+    return len(names) == 4 and _has_table(con, "collectible_welcome")
 
 
 def now_ms() -> int:
@@ -652,40 +669,104 @@ def award_packs(con: sqlite3.Connection, league: str, game_id: str, summary: Dic
     return awarded, False
 
 
-def preview_pack(con: sqlite3.Connection, league: str, game_id: str, device_id: str,
-                 summary: Dict[str, Any]) -> Optional[int]:
-    """A pack that was NOT earned, for recording the rip and reveal on dev (LP_COLLECTIBLES_PREVIEW=1).
+def welcome_games(con: sqlite3.Connection, now: Optional[int] = None) -> List[Dict[str, Any]]:
+    """NHL games finished in the last WELCOME_DAYS, newest first, from the stored scoreboard.
+    Listing them makes no publisher request."""
+    if not _has_table(con, "scoreboard_snapshots"):
+        return []
+    t = now_ms() if now is None else now
+    since = dt.datetime.fromtimestamp((t - WELCOME_DAYS * 86400000) / 1000, tz=dt.timezone.utc).isoformat(timespec="seconds")
+    rows = con.execute(
+        "SELECT game_id, game_date, start_time, payload FROM scoreboard_snapshots WHERE league='nhl' AND state='post'"
+        " AND start_time >= ? ORDER BY start_time DESC, fetched_at DESC", (since,)).fetchall()
+    games, seen = [], set()
+    for row in rows:
+        gid = str(row["game_id"])
+        if gid in seen:
+            continue
+        seen.add(gid)
+        try:
+            game = json.loads(row["payload"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        away, home = game.get("away") or {}, game.get("home") or {}
+        if not away.get("abbrev") or not home.get("abbrev"):
+            continue
 
-    Its cards are the same real top performers from the game's completed box score, but the pack
-    records 0 of 0 picks, and the app labels it "Preview, not earned". Never enabled in production."""
+        def score(side):
+            try:
+                return int(float(side.get("score")))
+            except (TypeError, ValueError):
+                return None
+        games.append({"gameId": gid, "gameDate": row["game_date"], "start": row["start_time"],
+                      "away": away["abbrev"], "home": home["abbrev"], "awayName": away.get("name"),
+                      "homeName": home.get("name"), "awayScore": score(away), "homeScore": score(home),
+                      "detail": game.get("status_detail") or game.get("status")})
+        if len(games) >= WELCOME_GAMES:
+            break
+    return games
+
+
+def welcome_pack(con: sqlite3.Connection, device_id: str, account_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    where, params = _owner_clause(device_id, account_id, "w")
+    row = con.execute("SELECT p.*, 1 AS is_welcome FROM collectible_welcome w JOIN collectible_packs p ON p.id=w.pack_id"
+                      " WHERE " + where + " LIMIT 1", params).fetchone()
+    return pack_view(dict(row)) if row else None
+
+
+def claim_welcome_pack(con: sqlite3.Connection, league: str, game_id: str, device_id: str,
+                       account_id: Optional[str], summary: Dict[str, Any]) -> Dict[str, Any]:
+    """The one free welcome pack for this device and account, from a game the fan chose.
+
+    Its cards are that game's real top performers, sealed until opened, and every one is labeled
+    as from a welcome pack: it is a gift for using the app, never counted as earned. The unique
+    indexes make a second claim fail even if two requests race."""
+    if league != "nhl":
+        raise PickError(400, "welcome packs come from NHL games")
+    if not device_id:
+        raise PickError(400, "device id required")
+    if welcome_pack(con, device_id, account_id):
+        raise PickError(409, "you already have your welcome pack")
+    if str(game_id) not in {g["gameId"] for g in welcome_games(con)}:
+        raise PickError(400, "pick an NHL game from the last week")
     info = game_info(summary)
     if not (info["state"] == "post" and info["completed"]):
-        return None
+        raise PickError(409, "that game is not final yet")
     performers = top_performers(summary)
     if len(performers) < PACK_CARDS:
-        return None
+        raise PickError(409, "that game had fewer than three players with points; pick another")
+    if con.execute("SELECT 1 FROM collectible_packs WHERE device_id=? AND league=? AND game_id=?",
+                   (device_id, league, str(game_id))).fetchone():
+        raise PickError(409, "you already have a pack from that game; pick another")
     t = now_ms()
     cur = con.execute(
-        "INSERT OR IGNORE INTO collectible_packs(code, device_id, league, game_id, title, away_abbrev, home_abbrev,"
-        " away_color, home_color, game_date, picks_correct, picks_total, card_count, created_at)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,0,0,?,?)",
-        (_code(), device_id, league, str(game_id), pack_title(league, info), info["away"].get("abbrev"),
-         info["home"].get("abbrev"), info["away"].get("color"), info["home"].get("color"), info["game_date"], PACK_CARDS, t))
-    if not cur.rowcount:
-        return None
+        "INSERT INTO collectible_packs(code, device_id, account_id, league, game_id, title, away_abbrev,"
+        " home_abbrev, away_color, home_color, game_date, picks_correct, picks_total, card_count, created_at)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,0,0,?,?)",
+        (_code(), device_id, account_id, league, str(game_id), pack_title(league, info),
+         info["away"].get("abbrev"), info["home"].get("abbrev"), info["away"].get("color"),
+         info["home"].get("color"), info["game_date"], PACK_CARDS, t))
     pack_id = cur.lastrowid
+    try:
+        con.execute("INSERT INTO collectible_welcome(device_id, pack_id, account_id, created_at) VALUES(?,?,?,?)",
+                    (device_id, pack_id, account_id, t))
+    except sqlite3.IntegrityError:
+        con.rollback()  # a second claim that raced the first: the pack row goes too
+        raise PickError(409, "you already have your welcome pack")
     for slot, p in enumerate(performers):
         team = info["away"] if info["away"].get("abbrev") == p["team_abbrev"] else info["home"]
         con.execute(
-            "INSERT INTO collectible_cards(code, source, device_id, kind, league, game_id, subject, athlete_id,"
-            " athlete_name, team_abbrev, team_name, team_color, team_alt_color, jersey, ribbon, away_abbrev,"
-            " home_abbrev, game_date, event_label, stat_line, pack_id, created_at)"
-            " VALUES(?,?,?, 'game_night', ?,?, 'athlete', ?,?,?,?,?,?,?, 'Game night', ?,?,?, 'Final', ?,?,?)",
-            (_code(), "preview:%d:%d" % (pack_id, slot), device_id, league, str(game_id), p["athlete_id"], p["name"],
-             p["team_abbrev"], team.get("name"), team.get("color"), team.get("alt_color"), p["jersey"],
-             info["away"].get("abbrev"), info["home"].get("abbrev"), info["game_date"], p["stat_line"], pack_id, t))
+            "INSERT INTO collectible_cards(code, source, device_id, account_id, kind, league, game_id, subject,"
+            " athlete_id, athlete_name, team_abbrev, team_name, team_color, team_alt_color, jersey, ribbon,"
+            " away_abbrev, home_abbrev, game_date, event_label, stat_line, pack_id, created_at)"
+            " VALUES(?,?,?,?, 'welcome', ?,?, 'athlete', ?,?,?,?,?,?,?, 'Welcome pack', ?,?,?, 'Final', ?,?,?)",
+            (_code(), "welcome:%d:%d" % (pack_id, slot), device_id, account_id, league, str(game_id),
+             p["athlete_id"], p["name"], p["team_abbrev"], team.get("name"), team.get("color"),
+             team.get("alt_color"), p["jersey"], info["away"].get("abbrev"), info["home"].get("abbrev"),
+             info["game_date"], p["stat_line"], pack_id, t))
     con.commit()
-    return pack_id
+    row = con.execute(_PACKS + " WHERE p.id=?", (pack_id,)).fetchone()
+    return pack_view(dict(row))
 
 
 # --------------------------------------------------------------------------- reading for the app
@@ -725,13 +806,11 @@ def card_view(con: sqlite3.Connection, row: Dict[str, Any], clips: Optional[Dict
     photo = card_photo(con, row["league"], row["athlete_id"], row["team_abbrev"], opponent) \
         if row["subject"] == "athlete" else None
     clip = (clips or {}).get(row.get("goal_play_id")) if row.get("goal_play_id") else None
-    preview = str(row.get("source") or "").startswith("preview:")
     return {
         "code": row["code"], "kind": row["kind"], "league": row["league"], "gameId": row["game_id"],
         "subject": row["subject"], "athleteId": row["athlete_id"], "name": row["athlete_name"] or row["team_name"],
         "team": row["team_abbrev"], "teamName": row["team_name"], "color": row["team_color"],
-        "altColor": row["team_alt_color"], "jersey": row["jersey"],
-        "ribbon": "Preview, not earned" if preview else row["ribbon"], "preview": preview,
+        "altColor": row["team_alt_color"], "jersey": row["jersey"], "ribbon": row["ribbon"],
         "away": row["away_abbrev"], "home": row["home_abbrev"], "gameDate": row["game_date"],
         "lockedAt": row["locked_at_ms"], "eventAt": row["event_at_ms"], "eventLabel": row["event_label"],
         "statLine": row["stat_line"], "rarity": rarity(row["crowd_count"], row["crowd_total"]),
@@ -747,7 +826,7 @@ def pack_view(row: Dict[str, Any]) -> Dict[str, Any]:
         "away": row["away_abbrev"], "home": row["home_abbrev"], "awayColor": row["away_color"],
         "homeColor": row["home_color"], "gameDate": row["game_date"], "picksCorrect": row["picks_correct"],
         "picksTotal": row["picks_total"], "cardCount": row["card_count"], "openedAt": row["opened_at"],
-        "preview": row["picks_total"] == 0,
+        "kind": "welcome" if row.get("is_welcome") else "earned",
         "createdAt": row["created_at"],
     }
 
@@ -779,15 +858,14 @@ def my_collection(con: sqlite3.Connection, device_id: str, account_id: Optional[
         "SELECT c.* FROM collectible_cards c LEFT JOIN collectible_packs p ON p.id=c.pack_id"
         " WHERE " + where + " AND (c.pack_id IS NULL OR p.opened_at IS NOT NULL)"
         " ORDER BY c.created_at DESC, c.id DESC", params).fetchall()
-    pwhere, pparams = _owner_clause(device_id, account_id)
+    pwhere, pparams = _owner_clause(device_id, account_id, "p")
     if league:
-        pwhere += " AND league=?"
+        pwhere += " AND p.league=?"
         pparams.append(league)
     if game_id:
-        pwhere += " AND game_id=?"
+        pwhere += " AND p.game_id=?"
         pparams.append(str(game_id))
-    packs = con.execute("SELECT * FROM collectible_packs WHERE " + pwhere + " ORDER BY created_at DESC, id DESC",
-                        pparams).fetchall()
+    packs = con.execute(_PACKS + " WHERE " + pwhere + " ORDER BY p.created_at DESC, p.id DESC", pparams).fetchall()
     clips: Dict[Tuple[str, str], Dict[str, Any]] = {}
     out_cards = []
     for row in cards:
@@ -798,15 +876,19 @@ def my_collection(con: sqlite3.Connection, device_id: str, account_id: Optional[
     return {"cards": out_cards, "packs": [pack_view(dict(r)) for r in packs]}
 
 
+_PACKS = ("SELECT p.*, (w.pack_id IS NOT NULL) AS is_welcome FROM collectible_packs p"
+          " LEFT JOIN collectible_welcome w ON w.pack_id=p.id")
+
+
 def open_pack(con: sqlite3.Connection, code: str, device_id: str, account_id: Optional[str]) -> Optional[Dict[str, Any]]:
-    where, params = _owner_clause(device_id, account_id)
-    row = con.execute("SELECT * FROM collectible_packs WHERE code=? AND " + where, [code] + params).fetchone()
+    where, params = _owner_clause(device_id, account_id, "p")
+    row = con.execute(_PACKS + " WHERE p.code=? AND " + where, [code] + params).fetchone()
     if not row:
         return None
     if row["opened_at"] is None:
         con.execute("UPDATE collectible_packs SET opened_at=? WHERE id=?", (now_ms(), row["id"]))
         con.commit()
-        row = con.execute("SELECT * FROM collectible_packs WHERE id=?", (row["id"],)).fetchone()
+        row = con.execute(_PACKS + " WHERE p.id=?", (row["id"],)).fetchone()
     cards = con.execute("SELECT * FROM collectible_cards WHERE pack_id=? ORDER BY source", (row["id"],)).fetchall()
     return {"pack": pack_view(dict(row)), "cards": [card_view(con, dict(c)) for c in cards]}
 
@@ -834,9 +916,24 @@ def my_live_picks(con: sqlite3.Connection, device_id: str, account_id: Optional[
 
 
 def claim(con: sqlite3.Connection, device_id: str, account_id: str) -> int:
+    """Attach a device's rows to the account. An account keeps one welcome pack: if it already
+    has one, a second device's welcome pack (and its cards) stays with that device."""
     n = 0
-    for table in ("live_picks", "collectible_cards", "collectible_packs"):
-        n += con.execute("UPDATE %s SET account_id=? WHERE device_id=? AND account_id IS NULL" % table,
+    has_welcome = bool(con.execute("SELECT 1 FROM collectible_welcome WHERE account_id=?", (account_id,)).fetchone())
+    held = ("SELECT pack_id FROM collectible_welcome WHERE device_id=? AND account_id IS NULL") if has_welcome else None
+    n += con.execute("UPDATE live_picks SET account_id=? WHERE device_id=? AND account_id IS NULL",
+                     (account_id, device_id)).rowcount
+    if held:
+        n += con.execute("UPDATE collectible_cards SET account_id=? WHERE device_id=? AND account_id IS NULL"
+                         " AND (pack_id IS NULL OR pack_id NOT IN (" + held + "))", (account_id, device_id, device_id)).rowcount
+        n += con.execute("UPDATE collectible_packs SET account_id=? WHERE device_id=? AND account_id IS NULL"
+                         " AND id NOT IN (" + held + ")", (account_id, device_id, device_id)).rowcount
+    else:
+        n += con.execute("UPDATE collectible_cards SET account_id=? WHERE device_id=? AND account_id IS NULL",
+                         (account_id, device_id)).rowcount
+        n += con.execute("UPDATE collectible_packs SET account_id=? WHERE device_id=? AND account_id IS NULL",
+                         (account_id, device_id)).rowcount
+        n += con.execute("UPDATE collectible_welcome SET account_id=? WHERE device_id=? AND account_id IS NULL",
                          (account_id, device_id)).rowcount
     con.commit()
     return n

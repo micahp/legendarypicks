@@ -94,23 +94,33 @@ def test_card_flow_me_and_public(db):
     assert api.public_card("nope").status_code == 404
 
 
-def test_preview_pack_is_off_unless_enabled(db):
-    out = asyncio.run(api.preview_pack(FakeRequest({"league": "nhl", "gameId": GAME}), "d1"))
-    assert out.status_code == 404
-    with patch.dict(os.environ, {"LP_COLLECTIBLES_PREVIEW": "1"}), patch.object(api, "_summary", lambda *_: FINAL):
-        made = asyncio.run(api.preview_pack(FakeRequest({"league": "nhl", "gameId": GAME}), "d1"))
-    assert made.status_code == 200 and body(made)["preview"] is True
-    opened = body(api.open_pack(body(made)["code"], "d1", None))
-    assert len(opened["cards"]) == 3
-
-
-def test_preview_pack_without_a_game_uses_the_newest_stored_final(db):
+def _final_on_scoreboard(db):
     with closing(sqlite3.connect(db)) as con:
         con.execute("CREATE TABLE scoreboard_snapshots (league TEXT, game_date TEXT, game_id TEXT, payload TEXT,"
                     " state TEXT, start_time TEXT, fetched_at TEXT)")
-        con.execute("INSERT INTO scoreboard_snapshots VALUES('nhl','2026-12-28',?, '{}','post','2026-12-28T19:00Z','x')", (GAME,))
+        payload = json.dumps({"away": {"abbrev": "VGK", "score": 3.0}, "home": {"abbrev": "MIN", "score": 4.0}})
+        con.execute("INSERT INTO scoreboard_snapshots VALUES('nhl','2026-12-28',?,?,'post','2026-12-28T19:00Z','x')",
+                    (GAME, payload))
         con.commit()
-    seen = []
-    with patch.dict(os.environ, {"LP_COLLECTIBLES_PREVIEW": "1"}), patch.object(api, "_summary", lambda lg, g: seen.append(g) or FINAL):
-        made = asyncio.run(api.preview_pack(FakeRequest({}), "d2"))
-    assert made.status_code == 200 and seen == [GAME]
+
+
+def test_welcome_pack_once_per_device(db):
+    _final_on_scoreboard(db)
+    now = core._iso_ms("2026-12-29T00:00:00Z")
+    with patch.object(core, "now_ms", lambda: now), patch.object(api, "_summary", lambda *_: FINAL):
+        offer = body(api.welcome("w1", None))
+        assert offer["claimed"] is False and [g["gameId"] for g in offer["games"]] == [GAME]
+        made = asyncio.run(api.claim_welcome(FakeRequest({"gameId": GAME}), "w1", None))
+        again = asyncio.run(api.claim_welcome(FakeRequest({"gameId": GAME}), "w1", None))
+        after = body(api.welcome("w1", None))
+    assert made.status_code == 200 and body(made)["kind"] == "welcome"
+    assert again.status_code == 409
+    assert after["claimed"] is True and after["games"] == []
+    opened = body(api.open_pack(body(made)["code"], "w1", None))
+    assert [c["ribbon"] for c in opened["cards"]] == ["Welcome pack"] * 3
+
+
+def test_welcome_pack_refuses_a_game_not_offered(db):
+    _final_on_scoreboard(db)
+    out = asyncio.run(api.claim_welcome(FakeRequest({"gameId": "12345"}), "w2", None))
+    assert out.status_code == 400

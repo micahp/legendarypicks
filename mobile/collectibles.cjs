@@ -49,6 +49,7 @@ function nameLines(card) {
 function headline(card) {
   if (!card) return '';
   if (card.kind === 'game_night') return 'Added to collection';
+  if (card.kind === 'welcome') return 'Welcome pack';
   return 'You called it!';
 }
 
@@ -90,7 +91,7 @@ function shareMessage(card) {
 
 function packSubtitle(pack) {
   if (!pack) return '';
-  if (pack.preview || !pack.picksTotal) return 'Preview, not earned';
+  if (pack.kind === 'welcome') return 'Free welcome pack';
   return `${pack.picksCorrect} of ${pack.picksTotal} picks correct`;
 }
 
@@ -99,6 +100,14 @@ function gameCards(collection, league, gameId) {
   const cards = (collection && collection.cards) || [];
   return cards.filter(c => c.league === league && String(c.gameId) === String(gameId) && c.status !== 'void')
     .sort((a, b) => (a.kind === 'called_it' ? 0 : 1) - (b.kind === 'called_it' ? 0 : 1) || (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+// One recent final as a line in the welcome-pack chooser: 'VGK 3, MIN 4 · DEC 28 2026'.
+function welcomeGameLine(game) {
+  if (!game) return '';
+  const score = Number.isFinite(game.awayScore) && Number.isFinite(game.homeScore)
+    ? `${game.away} ${game.awayScore}, ${game.home} ${game.homeScore}` : `${game.away} vs ${game.home}`;
+  return [score, cardDate(game.gameDate)].filter(Boolean).join(' · ');
 }
 
 function sealedPacks(collection) {
@@ -125,5 +134,5 @@ function pickResultText(pick) {
 
 module.exports = {
   SHARE_ORIGIN, cardDate, clockTime, matchup, footer, nameLines, headline, bannerLine, timeline,
-  rarityHeadline, shareUrl, shareMessage, packSubtitle, gameCards, sealedPacks, nextGoalState, pickResultText,
+  rarityHeadline, shareUrl, shareMessage, packSubtitle, welcomeGameLine, gameCards, sealedPacks, nextGoalState, pickResultText,
 };

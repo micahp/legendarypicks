@@ -11,6 +11,7 @@ import json
 import os
 import sqlite3
 import unittest
+import unittest.mock
 
 import collectibles as c
 
@@ -229,21 +230,85 @@ class Packs(unittest.TestCase):
         self.assertEqual(c.pack_title("nhl", info), "Battle of Alberta")
 
 
-class PreviewPack(unittest.TestCase):
-    def test_preview_pack_is_labeled_and_never_counts_as_earned(self):
-        con = _db()
-        pack_id = c.preview_pack(con, "nhl", GAME, "d9", FINAL)
-        self.assertIsNotNone(pack_id)
-        self.assertIsNone(c.preview_pack(con, "nhl", GAME, "d9", FINAL))  # once per device and game
-        pack = c.my_collection(con, "d9", None)["packs"][0]
-        self.assertTrue(pack["preview"])
-        self.assertEqual((pack["picksCorrect"], pack["picksTotal"]), (0, 0))
-        cards = c.open_pack(con, pack["code"], "d9", None)["cards"]
-        self.assertEqual({card["ribbon"] for card in cards}, {"Preview, not earned"})
-        self.assertTrue(all(card["preview"] for card in cards))
+def _scoreboard(con, game_id=GAME, start="2026-12-28T19:00Z", state="post"):
+    if not c._has_table(con, "scoreboard_snapshots"):
+        con.execute("CREATE TABLE scoreboard_snapshots (league TEXT, game_date TEXT, game_id TEXT, payload TEXT,"
+                    " state TEXT, start_time TEXT, fetched_at TEXT)")
+    payload = json.dumps({"away": {"abbrev": "VGK", "name": "Vegas Golden Knights", "score": 3.0},
+                          "home": {"abbrev": "MIN", "name": "Minnesota Wild", "score": 4.0}, "status_detail": "Final/OT"})
+    con.execute("INSERT INTO scoreboard_snapshots VALUES('nhl', '2026-12-28', ?, ?, ?, ?, 'x')", (game_id, payload, state, start))
+    con.commit()
 
-    def test_preview_needs_a_completed_game(self):
-        self.assertIsNone(c.preview_pack(_db(), "nhl", GAME, "d9", _live(FINAL, LORENZ_2ND)))
+
+NOW = c._iso_ms("2026-12-29T00:00:00Z")
+
+
+class WelcomePack(unittest.TestCase):
+    def test_recent_finals_are_offered_newest_first_and_old_or_live_games_are_not(self):
+        con = _db()
+        _scoreboard(con)
+        _scoreboard(con, "old", "2026-12-10T00:00Z")
+        _scoreboard(con, "live", "2026-12-28T23:00Z", state="in")
+        games = c.welcome_games(con, NOW)
+        self.assertEqual([g["gameId"] for g in games], [GAME])
+        self.assertEqual((games[0]["away"], games[0]["home"], games[0]["awayScore"], games[0]["homeScore"]), ("VGK", "MIN", 3, 4))
+
+    def test_one_free_pack_per_device_labeled_welcome_never_earned(self):
+        con = _db()
+        _scoreboard(con)
+        with unittest.mock.patch.object(c, "now_ms", return_value=NOW):
+            pack = c.claim_welcome_pack(con, "nhl", GAME, "d1", None, FINAL)
+            self.assertEqual((pack["kind"], pack["picksCorrect"], pack["picksTotal"], pack["cardCount"]), ("welcome", 0, 0, 3))
+            with self.assertRaises(c.PickError) as err:
+                c.claim_welcome_pack(con, "nhl", GAME, "d1", None, FINAL)
+            self.assertEqual(err.exception.status, 409)
+        cards = c.open_pack(con, pack["code"], "d1", None)["cards"]
+        self.assertEqual([card["name"] for card in cards], ["Matt Boldy", "Mark Stone", "Kirill Kaprizov"])
+        self.assertEqual({(card["kind"], card["ribbon"]) for card in cards}, {("welcome", "Welcome pack")})
+        self.assertEqual(c.welcome_pack(con, "d1", None)["code"], pack["code"])
+
+    def test_the_database_refuses_a_second_welcome_pack_even_if_the_check_is_skipped(self):
+        con = _db()
+        con.execute("INSERT INTO collectible_welcome VALUES('d1', 1, 'acct', 1)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            con.execute("INSERT INTO collectible_welcome VALUES('d1', 2, NULL, 1)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            con.execute("INSERT INTO collectible_welcome VALUES('d2', 3, 'acct', 1)")
+
+    def test_one_per_account_across_devices(self):
+        con = _db()
+        _scoreboard(con)
+        _scoreboard(con, "401893999")
+        with unittest.mock.patch.object(c, "now_ms", return_value=NOW):
+            c.claim_welcome_pack(con, "nhl", GAME, "phone", "acct", FINAL)
+            with self.assertRaises(c.PickError):
+                c.claim_welcome_pack(con, "nhl", "401893999", "tablet", "acct", FINAL)
+
+    def test_sign_in_keeps_one_welcome_pack_on_the_account(self):
+        con = _db()
+        _scoreboard(con)
+        _scoreboard(con, "401893999")
+        with unittest.mock.patch.object(c, "now_ms", return_value=NOW):
+            c.claim_welcome_pack(con, "nhl", GAME, "phone", "acct", FINAL)
+            c.claim_welcome_pack(con, "nhl", "401893999", "tablet", None, FINAL)  # guest on a second device
+        c.claim(con, "tablet", "acct")  # signing in there must not break the one-per-account rule
+        n = con.execute("SELECT COUNT(*) FROM collectible_welcome WHERE account_id='acct'").fetchone()[0]
+        self.assertEqual(n, 1)
+        held = con.execute("SELECT p.account_id FROM collectible_welcome w JOIN collectible_packs p ON p.id=w.pack_id"
+                           " WHERE w.device_id='tablet'").fetchone()[0]
+        self.assertIsNone(held)
+
+    def test_only_offered_games_can_be_chosen(self):
+        con = _db()
+        with self.assertRaises(c.PickError) as err:
+            c.claim_welcome_pack(con, "nhl", GAME, "d1", None, FINAL)
+        self.assertEqual(err.exception.status, 400)
+
+    def test_earned_packs_are_kind_earned(self):
+        con = _db()
+        Packs()._night(con, "d1")
+        c.run(con, lambda *_: FINAL, BOLDY_OT + 60 * MIN_)
+        self.assertEqual(c.my_collection(con, "d1", None)["packs"][0]["kind"], "earned")
 
 
 class PublicCardAndRarity(unittest.TestCase):
