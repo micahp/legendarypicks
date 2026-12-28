@@ -27,3 +27,20 @@ it('distinguishes missing and empty snapshots and keeps game-only clips', () => 
   rerender(<Highlights feed={{ ...checked, clips: [{ ...clip, playId: null }] }} />)
   expect(screen.getByRole('link').getAttribute('target')).toBe('_blank')
 })
+
+it('loads only the selected official post, with a usable fallback and no cross-game leak', () => {
+  const feed = { gameId: '401873154', clips: [], checkedAt: null }
+  const { rerender } = render(<Highlights feed={feed} />)
+  expect(screen.getAllByRole('button')).toHaveLength(8)
+  const scripts = () => document.querySelectorAll('script[src="https://platform.twitter.com/widgets.js"]')
+  expect(scripts()).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: /Abdullah/ }))
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://x.com/NFL/status/2137398701606006959')
+  expect(document.querySelector('blockquote.twitter-tweet')?.getAttribute('data-dnt')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: /Tuten/ }))
+  expect(scripts()).toHaveLength(1)
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://x.com/Jaguars/status/2137361786441552229')
+  rerender(<Highlights feed={{ ...feed, gameId: '401873155' }} />)
+  expect(screen.queryByRole('link')).toBeNull()
+  scripts()[0].remove()
+})

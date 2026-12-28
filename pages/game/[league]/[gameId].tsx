@@ -10,6 +10,7 @@ import ScoreStrip from '../../../components/Game/ScoreStrip'
 import TabBar from '../../../components/Game/TabBar'
 import { NBABoxScore, NHLBoxScore, MLBBoxScore, NFLBoxScore } from '../../../components/Game/BoxScore'
 import SoccerBoxScore from '../../../components/Game/SoccerBoxScore'
+import { selections } from '../../../components/Game/XHighlights'
 import Highlights, { useHighlights } from '../../../components/Game/Highlights'
 import PlayByPlay from '../../../components/Game/PlayByPlay'
 import GameInfo from '../../../components/Game/GameInfo'
@@ -274,8 +275,9 @@ export default function GameDetailPage() {
   const showBooth = SHOW_BOOTH && (lg === 'wc' || lg === 'lcup')
   const feed = useHighlights(lg === 'nfl' && (tab === 'highlights' || tab === 'playbyplay') ? gameId : undefined,
     detail?.state === 'in')
+  const clipCount = (feed?.clips.length || 0) + (selections[gameId]?.length || 0)
   const tabDefs = lg === 'nfl'
-    ? [...TAB_DEFS.slice(0, 3), { key: 'highlights' as Tab, label: feed?.clips.length ? `Highlights (${feed.clips.length})` : 'Highlights' }, ...TAB_DEFS.slice(3)]
+    ? [...TAB_DEFS.slice(0, 3), { key: 'highlights' as Tab, label: clipCount ? `Highlights (${clipCount})` : 'Highlights' }, ...TAB_DEFS.slice(3)]
     : showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
   const usesDetail = usesDetailEndpoint(lg)
   const usesPerTab = usesPerTabEndpoints(lg)

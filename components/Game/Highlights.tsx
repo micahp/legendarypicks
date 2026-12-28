@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { SportsService } from '../../services/sports'
 
+import XHighlights, { selections } from './XHighlights'
+
 export interface Clip {
   id: string
   title: string
@@ -66,15 +68,17 @@ export function ClipLink({ clip, compact = false }: { clip: Clip; compact?: bool
 
 export default function Highlights({ feed }: { feed?: Feed }) {
   if (!feed) return <p role="status">Loading highlights…</p>
-  if (!feed.checkedAt) return <p role="status">Highlights are unavailable right now.</p>
+  const posts = selections[feed.gameId]
+  if (!feed.checkedAt && !posts) return <p role="status">Highlights are unavailable right now.</p>
   return (
     <section aria-label="NFL highlights">
       <div className="flex flex-wrap justify-between gap-2 items-center">
         <h2 className="font-bold text-xl">Game highlights</h2>
-        <span className="text-xs text-zinc-400">Last checked {new Date(feed.checkedAt).toLocaleString()}</span>
+        {feed.checkedAt && <span className="text-xs text-zinc-400">Last checked {new Date(feed.checkedAt).toLocaleString()}</span>}
       </div>
-      {feed.failed && <p role="status">Refresh failed. Showing the last available clips.</p>}
-      {!feed.clips.length && <p className="mt-4">No clips in the latest NFL.com update.</p>}
+      {posts && <XHighlights key={feed.gameId} posts={posts} />}
+      {feed.failed && !posts && <p role="status">Refresh failed. Showing the last available clips.</p>}
+      {!posts && !feed.clips.length && <p className="mt-4">No clips in the latest NFL.com update.</p>}
       {feed.clips.map(clip => <ClipLink key={clip.id} clip={clip} />)}
     </section>
   )
