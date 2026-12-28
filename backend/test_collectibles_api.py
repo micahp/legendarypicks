@@ -1,0 +1,104 @@
+"""HTTP routes for earned collectibles (backend/routers/collectibles.py).
+
+The ESPN summary is the real VGK at MIN game of 2026-12-28 (fixtures/espn_nhl_summary_401893012.json),
+replayed as live up to a chosen goal so a pick can be placed before the next one. The device ids
+and picks are test inputs, not fans.
+
+Run on a host with the app's dependencies: cd backend && python -m pytest -q test_collectibles_api.py
+"""
+import asyncio
+import copy
+import json
+import os
+import sqlite3
+from contextlib import closing
+from unittest.mock import patch
+
+import pytest
+
+import collectibles as core
+from routers import collectibles as api
+
+FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "espn_nhl_summary_401893012.json")
+with open(FIXTURE) as fh:
+    FINAL = json.load(fh)
+GAME = "401893012"
+FOLIGNO_1ST = 1798486199000
+LORENZ_2ND = 1798488982000
+
+
+def live_until(ms):
+    live = copy.deepcopy(FINAL)
+    live["header"]["competitions"][0]["status"]["type"].update({"state": "in", "completed": False})
+    live["plays"] = [p for p in live["plays"] if not p.get("scoringPlay") or core._iso_ms(p.get("wallclock")) <= ms]
+    return live
+
+
+class FakeRequest:
+    def __init__(self, payload):
+        self.payload = payload
+
+    async def json(self):
+        return self.payload
+
+
+@pytest.fixture
+def db(tmp_path):
+    path = str(tmp_path / "collectibles.db")
+    with closing(sqlite3.connect(path)) as con:
+        core.ensure_tables(con)
+        con.commit()
+
+    def connect():
+        return sqlite3.connect(path)
+
+    with patch.object(api, "_db", connect):
+        yield path
+
+
+def body(response):
+    return json.loads(response.body)
+
+
+def test_options_list_both_rosters_and_goals(db):
+    with patch.object(api, "_summary", lambda *_: live_until(FOLIGNO_1ST)):
+        out = body(api.live_pick_options(league="nhl", gameId=GAME, x_device_id="d1", authorization=None))
+    assert out["state"] == "in" and out["open"] is True
+    assert [t["abbrev"] for t in out["teams"]] == ["VGK", "MIN"]
+    assert out["goals"][0]["scorer"] == "Marcus Foligno"
+    assert all(s["athleteId"] for t in out["teams"] for s in t["skaters"])
+
+
+def test_pick_locks_then_refuses_a_second(db):
+    with patch.object(api, "_summary", lambda *_: live_until(FOLIGNO_1ST)):
+        first = asyncio.run(api.post_live_pick(FakeRequest({"league": "nhl", "gameId": GAME, "athleteId": "5080224"}), "d1", None))
+        second = asyncio.run(api.post_live_pick(FakeRequest({"league": "nhl", "gameId": GAME, "athleteId": "5545"}), "d1", None))
+    assert first.status_code == 200 and body(first)["athleteName"] == "Rieger Lorenz"
+    assert second.status_code == 409
+
+
+def test_pick_requires_device_and_nhl(db):
+    assert asyncio.run(api.post_live_pick(FakeRequest({}), None, None)).status_code == 400
+    assert asyncio.run(api.post_live_pick(FakeRequest({"league": "nba", "gameId": GAME, "athleteId": "1"}), "d1", None)).status_code == 400
+
+
+def test_card_flow_me_and_public(db):
+    with closing(sqlite3.connect(db)) as con:
+        con.row_factory = sqlite3.Row
+        core.place_next_goal_pick(con, "nhl", GAME, "d1", None, "5080224", live_until(FOLIGNO_1ST), at_ms=FOLIGNO_1ST + 60000)
+        core.settle_game_live_picks(con, "nhl", GAME, live_until(LORENZ_2ND), LORENZ_2ND + core.STAND_MS)
+    mine = body(api.my_collectibles(league="nhl", gameId=GAME, x_device_id="d1", authorization=None))
+    assert [c["name"] for c in mine["cards"]] == ["Rieger Lorenz"]
+    shared = body(api.public_card(mine["cards"][0]["code"]))
+    assert shared["ribbon"] == "Next goal scorer" and "device" not in json.dumps(shared)
+    assert api.public_card("nope").status_code == 404
+
+
+def test_preview_pack_is_off_unless_enabled(db):
+    out = asyncio.run(api.preview_pack(FakeRequest({"league": "nhl", "gameId": GAME}), "d1"))
+    assert out.status_code == 404
+    with patch.dict(os.environ, {"LP_COLLECTIBLES_PREVIEW": "1"}), patch.object(api, "_summary", lambda *_: FINAL):
+        made = asyncio.run(api.preview_pack(FakeRequest({"league": "nhl", "gameId": GAME}), "d1"))
+    assert made.status_code == 200 and body(made)["preview"] is True
+    opened = body(api.open_pack(body(made)["code"], "d1", None))
+    assert len(opened["cards"]) == 3
