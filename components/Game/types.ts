@@ -45,7 +45,7 @@ export interface GameDetail {
   season_slug?: string | null
 }
 
-export type Tab = 'boxscore' | 'playbyplay' | 'props' | 'info' | 'booth' | 'highlights'
+export type Tab = 'boxscore' | 'playbyplay' | 'props' | 'info' | 'booth' | 'highlights' | 'community'
 
 // ── New per-tab API response types ──
 
