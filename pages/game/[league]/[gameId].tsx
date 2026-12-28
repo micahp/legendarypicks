@@ -10,9 +10,12 @@ import ScoreStrip from '../../../components/Game/ScoreStrip'
 import TabBar from '../../../components/Game/TabBar'
 import { NBABoxScore, NHLBoxScore, MLBBoxScore, NFLBoxScore } from '../../../components/Game/BoxScore'
 import SoccerBoxScore from '../../../components/Game/SoccerBoxScore'
+import { selections } from '../../../components/Game/XHighlights'
+import Highlights, { useHighlights } from '../../../components/Game/Highlights'
 import PlayByPlay from '../../../components/Game/PlayByPlay'
 import GameInfo from '../../../components/Game/GameInfo'
 import GameProps from '../../../components/Game/GameProps'
+import GameRecap, { useRecap } from '../../../components/Game/GameRecap'
 import GameStory from '../../../components/Game/GameStory'
 import GameStoryLead, { isFinalState } from '../../../components/Game/GameStoryLead'
 import WhatDecidedIt from '../../../components/Game/WhatDecidedIt'
@@ -271,7 +274,13 @@ export default function GameDetailPage() {
   // reads — dev only, behind SHOW_BOOTH. Production does not run the broadcast
   // capture the tab reads from, so there it would open onto nothing.
   const showBooth = SHOW_BOOTH && (lg === 'wc' || lg === 'lcup')
-  const tabDefs = showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
+  const recap = useRecap(lg === 'nfl' && isFinalState(detail?.state) ? gameId : undefined)
+  const feed = useHighlights(lg === 'nfl' && (recap || tab === 'highlights' || tab === 'playbyplay') ? gameId : undefined,
+    detail?.state === 'in')
+  const clipCount = (feed?.clips.length || 0) + (selections[gameId]?.length || 0)
+  const tabDefs = lg === 'nfl'
+    ? [...TAB_DEFS.slice(0, 3), { key: 'highlights' as Tab, label: clipCount ? `Highlights (${clipCount})` : 'Highlights' }, ...TAB_DEFS.slice(3)]
+    : showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
   const usesDetail = usesDetailEndpoint(lg)
   const usesPerTab = usesPerTabEndpoints(lg)
 
@@ -382,8 +391,18 @@ export default function GameDetailPage() {
   const homeRecord = sHome ? `${sHome.wins}-${sHome.losses}` : ''
   const awayRecord = sAway ? `${sAway.wins}-${sAway.losses}` : ''
 
+  // A finished NFL game opens on its recap, so the settled lines move into the Props tab and
+  // the written story goes below the tabs.
+  const story = league && gameId && (lg === 'wc'
+    ? <WCContext gameId={gameId} />
+    : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase} />)
+  const sharedLead = router.query.story === 'lead' && !router.asPath.endsWith('#props')
+  const decided = league && gameId && isFinalState(phase) && (
+    <WhatDecidedIt leaders={gameProps.leaders} settledLines={gameProps.settledLines} />
+  )
+
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className={`${recap ? 'max-w-6xl' : 'max-w-4xl'} mx-auto space-y-5`}>
 
       {/* Back + league badge */}
       <div className="flex items-center gap-3">
@@ -409,24 +428,29 @@ export default function GameDetailPage() {
       {lg === 'wc' ? <ListenLive /> : lg === 'lcup' && radioMatch ? (
         <ListenLive streamUrl={radioMatch.streamUrl} streamPageUrl={LCUP_PAGE} label={RADIO_LABELS[radioMatch.key] || 'English radio (free)'} />
       ) : null}
-      {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
       {/* The pregame story lead: one verified comparison beside one featured prop
           (docs/STRATEGY-pregame-stories.md). Self-hides when no verified lead exists;
-          ?story=lead (the shared link) scrolls to it. */}
-      {league && gameId && (
+          ?story=lead (the shared link) scrolls to it. A finished NFL game opens on its recap
+          instead, so there only the shared link shows it, above the recap. */}
+      {league && gameId && (recap === null || sharedLead) && (
         <GameStoryLead key={lg + gameId} league={league} gameId={gameId} state={phase}
           tick={displayScore ? String(displayScore.away) + '-' + displayScore.home : ''}
-          focus={router.query.story === 'lead' && !router.asPath.endsWith('#props')} />
+          focus={sharedLead} />
       )}
-      {league && gameId && (lg === 'wc'
-        ? <WCContext gameId={gameId} />
-        : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase} />)}
+      {recap === undefined && <div className="aspect-[1.85] animate-pulse rounded-xl bg-zinc-800 lg:w-2/3" />}
+      {recap && (
+        <GameRecap gameId={gameId} recap={recap} props={gameProps} clips={feed?.clips || []}
+          posts={selections[gameId] || []} onAllClips={() => {
+            setTab('highlights')
+            document.getElementById('props')?.scrollIntoView()
+          }} />
+      )}
+      {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
+      {recap === null && story}
 
       {/* The settled lines that moved furthest past their own number — the "leaders"
           slot on a finished game, self-hides until anything has settled. */}
-      {league && gameId && ['post','final','completed'].includes(phase) && (
-        <WhatDecidedIt leaders={gameProps.leaders} settledLines={gameProps.settledLines} />
-      )}
+      {recap === null && decided}
 
       {/* Tab gating: supported leagues get tabs; others get "not available" */}
       {showTabs ? (
@@ -435,6 +459,7 @@ export default function GameDetailPage() {
 
           {/* Tab content card */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-6">
+            {lg === 'nfl' && tab === 'highlights' && <Highlights feed={feed} />}
             {tab === 'boxscore' && (
               usesDetail ? (
                 // NBA/NHL: existing detail path
@@ -476,7 +501,7 @@ export default function GameDetailPage() {
                 ) : isSoccer(lg) ? (
                   <PlayByPlay soccerData={tabData.soccerPbp || undefined} />
                 ) : (
-                  <PlayByPlay data={tabData.pbp || undefined} />
+                  <PlayByPlay data={tabData.pbp || undefined} clips={feed?.clips} />
                 )
               ) : (
                 <p className="text-zinc-500 text-sm">No play-by-play data.</p>
@@ -498,6 +523,7 @@ export default function GameDetailPage() {
               )
             )}
 
+            {tab === 'props' && recap && decided}
             {tab === 'props' && league && gameId && (
               <GameProps
                 league={league} players={gameProps.players}
@@ -519,6 +545,7 @@ export default function GameDetailPage() {
               />
             )}
           </div>
+          {recap && story}
         </>
       ) : (
         <>

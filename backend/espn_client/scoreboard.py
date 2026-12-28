@@ -307,7 +307,7 @@ def _competition_subtitle(competition):
     return None
 
 
-def _normalize_team_events(events):
+def _normalize_team_events(events, *, include_week=False):
     """Normalize team-vs-team scoreboard events into the shared game shape."""
     out = []
     for event in events or []:
@@ -359,6 +359,9 @@ def _normalize_team_events(events):
             # that distinguishes an NBA All-Star exhibition from a regular-season
             # game: both are published season.type=2.
             "season_type": _int(event_season.get("type")),
+            **({"season_year": _int(event_season.get("year")),
+                "season_week": _int(event["week"].get("number") if isinstance(event["week"], dict)
+                                    else event["week"])} if include_week and event.get("week") else {}),
             "season_slug": event_season.get("slug"),
             "competition_type": (competition.get("type") or {}).get("abbreviation"),
             "subtitle": _competition_subtitle(competition),
@@ -888,7 +891,7 @@ def _games_from_payload(league, date, d):
                 "stage": stage,
             })
     else:
-        out.extend(_normalize_team_events(d.get("events", [])))
+        out.extend(_normalize_team_events(d.get("events", []), include_week=league == "nfl"))
     return out
 
 
