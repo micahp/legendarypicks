@@ -72,8 +72,8 @@ function FeaturedProp({ lead, props }: { lead?: StoryLead | null; props: GamePro
     .find(p => p.market === f.market && p.result?.actual != null)
   const top = props.leaders[0]
   const shown = f && settled?.result
-    ? { id: f.player_id, name: f.player, team: f.team, market: f.market_label, line: f.line, actual: Number(settled.result.actual) }
-    : top && { id: top.player_id, name: top.name, team: top.team, market: top.market.replace(/_/g, ' '), line: top.line, actual: top.actual }
+    ? { id: f.player_id, name: f.player, team: f.team, market: f.market, label: f.market_label, line: f.line, actual: Number(settled.result.actual) }
+    : top && { id: top.player_id, name: top.name, team: top.team, market: top.market, label: top.market.replace(/_/g, ' '), line: top.line, actual: top.actual }
   if (!shown) return null
   return (
     <section aria-label="Featured prop" className="rounded-xl bg-zinc-900 p-4 sm:p-5 lg:w-1/3 lg:shrink-0">
@@ -81,7 +81,7 @@ function FeaturedProp({ lead, props }: { lead?: StoryLead | null; props: GamePro
       <a href={`/player/${shown.id}`} className="mt-3 block text-xl font-bold text-zinc-100 hover:text-emerald-400">
         {shown.name} <span className="text-xs font-normal text-zinc-500">{shown.team}</span>
       </a>
-      <p className="mb-2 text-sm capitalize text-zinc-400">{shown.market}</p>
+      <p className="mb-2 text-sm capitalize text-zinc-400">{shown.label}</p>
       <Gauge l={shown} />
       {f && settled && (
         <>

@@ -24,7 +24,7 @@ function marketLabel(market: string) {
   return market.replace(/_/g, ' ')
 }
 
-export function Gauge({ l }: { l: Pick<Leader, 'line' | 'actual'> }) {
+export function Gauge({ l }: { l: Pick<Leader, 'market' | 'line' | 'actual'> }) {
   const line = Number(l.line)
   const actual = Number(l.actual)
   // A line of 0 has no meaningful ratio to scale against. Show the bar empty rather
