@@ -504,11 +504,23 @@ def issue_winner_cards(con: sqlite3.Connection, summaries: Optional[Dict[Tuple[s
             (_code(), "prediction:%d" % row["id"], row["device_id"], row["account_id"], row["league"],
              str(row["game_id"]), team.get("abbrev"), team_name, team.get("color"), team.get("alt_color"),
              info["away"].get("abbrev") or row["team_a"], info["home"].get("abbrev") or row["team_b"],
-             info.get("game_date") or row["event_date"], row["created_at_ms"], row["settled_at"],
+             info.get("game_date") or row["event_date"], row["created_at_ms"], game_end_ms(summary),
              final_line, counts.get(row["side"]), total, t))
         issued += 1
     con.commit()
     return issued
+
+
+def game_end_ms(summary: Optional[Dict[str, Any]]) -> Optional[int]:
+    """When the game ended: the latest play wallclock in a completed summary, else None."""
+    if not summary:
+        return None
+    info = game_info(summary)
+    if not (info["state"] == "post" and info["completed"]):
+        return None
+    stamps = [_iso_ms(p.get("wallclock")) for p in summary.get("plays") or []]
+    stamps = [t for t in stamps if t]
+    return max(stamps) if stamps else None
 
 
 def _final_line(info: Dict[str, Any]) -> Optional[str]:

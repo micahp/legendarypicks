@@ -215,6 +215,15 @@ class Packs(unittest.TestCase):
         self.assertEqual(c.run(con, lambda *_: FINAL, BOLDY_OT + 60 * MIN_)["packs"], 1)
         self.assertEqual(c.games_to_settle(con), [])
 
+    def test_winner_card_shows_when_the_game_ended_not_when_it_was_graded(self):
+        con = _db()
+        self._night(con, "d1")
+        c.run(con, lambda *_: FINAL, BOLDY_OT + 60 * MIN_)
+        card = next(x for x in c.my_collection(con, "d1", None)["cards"] if x["subject"] == "team")
+        self.assertEqual((card["name"], card["ribbon"], card["statLine"]), ("Minnesota Wild", "Game winner", "VGK 3, MIN 4"))
+        self.assertEqual(card["eventAt"], c.game_end_ms(FINAL))
+        self.assertGreaterEqual(card["eventAt"], BOLDY_OT)
+
     def test_rivalry_title(self):
         info = {"away": {"abbrev": "EDM"}, "home": {"abbrev": "CGY"}}
         self.assertEqual(c.pack_title("nhl", info), "Battle of Alberta")
