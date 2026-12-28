@@ -179,6 +179,31 @@ def test_run_differential_outside_baseball_is_never_published(env):
     assert out["story"] is None
 
 
+@pytest.mark.parametrize("board, summary, final", [
+    ("post", "post", {"LAL": 30.0, "PHI": 24.0}), ("in", "post", {"LAL": 30.0, "PHI": 24.0}), ("post", "in", None)])
+def test_an_nfl_recap_is_told_which_result_settled_a_line(env, monkeypatch, board, summary, final):
+    """401873154: the recap said Jacksonville was "clinching" a title it had won a week before."""
+    import espn_client as espn
+    core = env["core"]
+    asked = []
+
+    def recap_stakes(game_id, scores=None):
+        asked.append(scores)
+        return ["Jacksonville Jaguars have clinched the AFC South and a playoff spot. This was already "
+                "true before this game, so this result did not cause it."]
+    monkeypatch.setattr(core, "_nfl_recap_stakes", recap_stakes)
+    monkeypatch.setattr(core, "_nfl_standings_for_game", lambda gid: {"season": 2027, "teams": env["state"]["standings"]})
+    monkeypatch.setattr(espn, "game_result", lambda lg, gid: {
+        "state": summary, "scores": {"LAL": 30.0, "PHI": 24.0}, "winner": "LAL", "home": "PHI"})
+    out = core.generate_game_story("nfl", "g1", home="PHI", away="LAL", state=board,
+                                   start_time="2026-12-20T01:20Z")
+    assert out["story"] == "FIRST"
+    assert asked == [final], "only a confirmed final counts, and the schedule may not have it yet"
+    grounding = env["state"]["calls"][-1]
+    assert "This was already true before this game" in grounding
+    assert "What's at stake in this game" not in grounding
+
+
 class TestDifferentialUnits:
     def test_nfl_and_nba_are_per_game_point_differential(self):
         from core_stories import _differential_fact

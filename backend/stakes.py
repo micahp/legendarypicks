@@ -139,25 +139,119 @@ def _mlb(ab_a, ab_b):
 def _nfl(ab_a, ab_b, season):
     if season is None:
         return []
-    from _core import _db
-    with closing(_db()) as con:
-        games = [dict(r) for r in con.execute(
-            "SELECT home_team, away_team, home_score, away_score, gameday FROM nfl_schedule "
-            "WHERE season=? AND game_type='REG'", (season,)).fetchall()]
-        teams = {r["team"]: dict(r) for r in con.execute(
-            "SELECT team, conference, division, team_name FROM nfl_teams WHERE season=?",
-            (season,)).fetchall()}
-    # A schedule that has not caught up with the calendar makes every "games left" count wrong,
-    # so nothing is stated from it. Past games with no score are the symptom.
+    games, teams = _nfl_season(season)
     today = str(espn._ny_date(dt.datetime.now(dt.timezone.utc)))
-    behind = [g for g in games if not _nfl_scored(g) and g["gameday"] < today]
-    if behind:
-        warnings.warn(f"stakes: nfl {season} schedule has {len(behind)} past game(s) with no "
-                      f"score, no NFL stakes this pass", stacklevel=2)
+    if _nfl_behind(games, today, season):
         return []
     lo, hi = _nfl_bounds(games, teams)
     lines = (_nfl_stake(team_codes.normalize("nfl", ab), teams, lo, hi) for ab in (ab_a, ab_b))
     return [line for line in lines if line]
+
+
+def _nfl_season(season):
+    """-> (games, teams) for a regular season."""
+    from _core import _db
+    with closing(_db()) as con:
+        games = [dict(r) for r in con.execute(
+            "SELECT home_team, away_team, home_score, away_score, gameday, gametime FROM nfl_schedule "
+            "WHERE season=? AND game_type='REG'", (season,)).fetchall()]
+        teams = {r["team"]: dict(r) for r in con.execute(
+            "SELECT team, conference, division, team_name FROM nfl_teams WHERE season=?",
+            (season,)).fetchall()}
+    return games, teams
+
+
+def _nfl_behind(games, day, season):
+    """True when a game before `day` has no score. A schedule that has not caught up with the
+    calendar makes every "games left" count wrong, so nothing is stated from it."""
+    behind = [g for g in games if not _nfl_scored(g) and g["gameday"] < day]
+    if behind:
+        warnings.warn(f"stakes: nfl {season} schedule has {len(behind)} past game(s) with no "
+                      f"score, no NFL stakes this pass", stacklevel=2)
+    return bool(behind)
+
+
+# A game that kicked off this much earlier had ended before the later one did.
+_NFL_GAME_MINUTES = 180
+# Points move in halves, so this turns "certain to finish ahead" into "ahead or level".
+_NFL_TIE_SLACK = 0.25
+_NFL_ALREADY = "This was already true before this game ended, so this result did not cause it."
+
+
+def _nfl_kickoff(game):
+    """-> minutes after midnight, or None when the schedule has no time."""
+    try:
+        hours, minutes = game["gametime"].split(":")[:2]
+        return int(hours) * 60 + int(minutes)
+    except (AttributeError, ValueError):
+        return None
+
+
+def for_nfl_recap(home, away, gameday, season, scores=None):
+    """-> the stakes lines for a finished NFL game, each saying whether this result caused it.
+
+    A standings line alone is true after the game whether or not the game did anything:
+    401873154 was written up as "clinching the AFC South", which Jacksonville had done a week
+    earlier. So each line is checked against the table without this game, and no cause is given
+    when the order of the results or a tiebreaker leaves it open. Later days are read as
+    unplayed, so a recap written late describes the day of the game. `scores` is this game's
+    final by team code: the schedule gets its score hours after the recap is written."""
+    try:
+        if season is None:
+            return []
+        games, teams = _nfl_season(season)
+        if _nfl_behind(games, gameday, season):
+            return []
+        home, away = (team_codes.normalize("nfl", ab) for ab in (home, away))
+        own = [g for g in games if (g["home_team"], g["away_team"], g["gameday"]) == (home, away, gameday)]
+        final = {team_codes.normalize("nfl", ab): v for ab, v in (scores or {}).items()}
+        if len(own) == 1 and not _nfl_scored(own[0]):
+            own[0].update(home_score=final.get(home), away_score=final.get(away))
+        if len(own) != 1 or not _nfl_scored(own[0]):
+            warnings.warn(f"stakes: nfl {away} at {home} on {gameday} has no final in the schedule, "
+                          f"recap gets no stakes lines", stacklevel=2)
+            return []
+
+        def line(team, counts, slack=0):
+            played = [g if counts(g) else {**g, "home_score": None, "away_score": None} for g in games]
+            return _nfl_stake(team, teams, *_nfl_bounds(played, teams), slack=slack)
+
+        def ended_first(g):
+            return g["gameday"] < gameday or (g["gameday"] == gameday and g is not own[0]
+                                              and _nfl_kickoff(own[0]) - _nfl_kickoff(g) >= _NFL_GAME_MINUTES)
+        same_day = [g for g in games if g["gameday"] == gameday]
+        # `and` stops here when a time is missing: ended_first needs every kickoff.
+        order_known = (all(_nfl_kickoff(g) is not None for g in same_day)
+                       and all(_nfl_scored(g) for g in same_day if ended_first(g)))
+        out = []
+        for team in (home, away):
+            now = line(team, lambda g: g["gameday"] <= gameday)
+            if not now:
+                continue
+            why = "It is not known which result settled this, so do not say that this game did."
+            if line(team, lambda g: g["gameday"] < gameday) == now:
+                why = _NFL_ALREADY
+            elif order_known:
+                alone = line(team, lambda g: ended_first(g) or g is own[0]) == now
+                without = line(team, lambda g: g["gameday"] <= gameday and g is not own[0]) == now
+                # A tiebreaker can settle a race one game before the points do. Tiebreakers are not
+                # modelled, so when a tie was the only thing left open, no result is credited.
+                maybe = line(team, ended_first, slack=_NFL_TIE_SLACK)
+                if line(team, ended_first) == now:
+                    why = _NFL_ALREADY
+                elif maybe == now or (maybe or "").endswith("eliminated from the playoffs."):
+                    pass
+                elif alone and not without:
+                    why = "This result settled it."
+                elif without and not alone:
+                    why = "Other results that day settled this, not this game."
+                elif not without:
+                    why = "This result settled it together with other results that day."
+            out.append(f"{now} {why}")
+        return out
+    except Exception as e:
+        warnings.warn(f"stakes: nfl recap lookup failed, story gets no stakes lines: {e!r}", stacklevel=2)
+        return []
 
 
 def _nfl_scored(game):
@@ -182,25 +276,26 @@ def _nfl_bounds(games, teams):
     return lo, hi
 
 
-def _nfl_stake(team, teams, lo, hi):
-    """-> one certain stake line for `team`, or None while the standings leave it open."""
+def _nfl_stake(team, teams, lo, hi, slack=0):
+    """-> one certain stake line for `team`, or None while the standings leave it open. With `slack`
+    the line is only possible: a tie on points counts as settled."""
     me = teams[team]
     name = me["team_name"] or team
     div = me["division"]
     rivals = [t for t in teams if t != team and teams[t]["division"] == div]
-    if all(lo[team] > hi[r] for r in rivals):
+    if all(lo[team] + slack > hi[r] for r in rivals):
         return f"{name} have clinched the {div} and a playoff spot."
-    if not any(lo[r] > hi[team] for r in rivals):
+    if not any(lo[r] + slack > hi[team] for r in rivals):
         return None
     # No division title is possible now. Out of the playoffs if three teams are certain to
     # finish ahead of this one and certain not to win their own division: those three take the
     # wild cards before it can.
     def sure_non_winner(o):
-        return any(lo[p] > hi[o] for p in teams
+        return any(lo[p] + slack > hi[o] for p in teams
                    if p != o and teams[p]["division"] == teams[o]["division"])
     ahead = [o for o in teams
              if o != team and teams[o]["conference"] == me["conference"]
-             and lo[o] > hi[team] and sure_non_winner(o)]
+             and lo[o] + slack > hi[team] and sure_non_winner(o)]
     if len(ahead) >= 3:
         return f"{name} are eliminated from the playoffs."
     return f"{name} can no longer win the {div}."
