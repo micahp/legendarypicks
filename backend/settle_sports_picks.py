@@ -9,6 +9,8 @@ reads `scoreboard_snapshots` only and never calls a publisher.
 
 Usage: LP_DB_PATH=.../picks.dev.db venv/bin/python settle_sports_picks.py
 """
+from __future__ import annotations
+
 import json
 import os
 import sys
