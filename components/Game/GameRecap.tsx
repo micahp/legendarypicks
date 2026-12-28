@@ -4,6 +4,7 @@ import type { Clip } from './Highlights'
 import type { StoryLead } from './GameStoryLead'
 import type { GamePropsData } from './useGameProps'
 import { Gauge } from './WhatDecidedIt'
+import { PhotoCredit, RecapPhoto, ScoreGraphic, useRecapImage, type ScoreFallback } from '../News/RecapMedia'
 
 // The top of a finished NFL game: the result as a headline over an approved photo, the
 // pregame featured prop with how it landed, and the first clips. The server picks the
@@ -13,6 +14,9 @@ export interface Recap {
   image: (EditorialImage & { alt: string }) | null
   winner: { team: string; color: string | null }
   play: { text: string; period: number; clock: string } | null
+  // With LP_RECAP_PHOTOS=on: the phone crop and LP's score graphic for when no photo qualifies.
+  image_mobile?: (EditorialImage & { alt: string }) | null
+  fallback?: ScoreFallback | null
 }
 
 // undefined while loading, null when there is no stored final to read.
@@ -32,6 +36,7 @@ export function useRecap(gameId?: string) {
 }
 
 function Hero({ recap }: { recap: Recap }) {
+  if (recap.fallback !== undefined) return <SelectedHero recap={recap} />
   const { image, play, winner } = recap
   return (
     <div>
@@ -42,14 +47,7 @@ function Hero({ recap }: { recap: Recap }) {
           <img src={image.url} alt={image.alt} className="h-full w-full object-cover"
             style={{ objectPosition: `${image.focal.x}% ${image.focal.y}%` }} />
         )}
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
-          <h1 className="max-w-xl text-xl font-extrabold leading-tight text-white sm:text-3xl">
-            {/* Keep the score on one line. */}
-            {recap.headline.replace(/(\d)-(\d+)$/, '$1\u2011$2')}
-          </h1>
-          {play && <p className="mt-2 text-xs text-zinc-200 sm:text-sm">Ahead for good: {play.period > 4 ? 'OT' : `Q${play.period}`} {play.clock} · {play.text}</p>}
-        </div>
+        <Overlay recap={recap} play={play} />
       </div>
       {image && (
         <p className="mt-1.5 text-[11px] text-zinc-500">
@@ -59,6 +57,44 @@ function Hero({ recap }: { recap: Recap }) {
           {['crop', 'edit'].includes(image.kind) && '. Changed from the original'}
         </p>
       )}
+    </div>
+  )
+}
+
+function Overlay({ recap, play }: { recap: Recap; play: Recap['play'] }) {
+  return (
+    <>
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
+        <h1 className="max-w-xl text-xl font-extrabold leading-tight text-white sm:text-3xl">
+          {/* Keep the score on one line. */}
+          {recap.headline.replace(/(\d)-(\d+)$/, '$1\u2011$2')}
+        </h1>
+        {play && <p className="mt-2 text-xs text-zinc-200 sm:text-sm">Ahead for good: {play.period > 4 ? 'OT' : `Q${play.period}`} {play.clock} · {play.text}</p>}
+      </div>
+    </>
+  )
+}
+
+// The free photo chosen for this headline (backend/recap_photos.py), the phone crop on small
+// screens, and the score graphic when no photo qualifies or one fails to load.
+function SelectedHero({ recap }: { recap: Recap }) {
+  const hero = useRecapImage(recap.image)
+  const mobile = useRecapImage(recap.image_mobile)
+  const credit = hero.shown || mobile.shown
+  const graphic = recap.fallback && <ScoreGraphic fallback={recap.fallback} className="absolute inset-0 pb-24 sm:pb-28" />
+  return (
+    <div>
+      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-zinc-800 sm:aspect-[1.85]">
+        <div className="absolute inset-0 hidden sm:block">
+          {hero.shown ? <RecapPhoto image={hero.shown} onError={hero.fail} /> : graphic}
+        </div>
+        <div className="absolute inset-0 sm:hidden">
+          {mobile.shown ? <RecapPhoto image={mobile.shown} onError={mobile.fail} /> : graphic}
+        </div>
+        <Overlay recap={recap} play={recap.play} />
+      </div>
+      {credit && <PhotoCredit image={credit} className="mt-1.5" />}
     </div>
   )
 }
