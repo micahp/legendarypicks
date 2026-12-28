@@ -76,26 +76,36 @@ function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label
   )
 }
 
-export default function GameStoryLead({ league, gameId, focus }: { league: string; gameId: string; focus?: boolean }) {
+// Once a game is final the page opens on the result (the recap, What decided it, How the
+// props landed), so the pregame lead steps aside. A shared story link (?story=lead) still
+// opens it, so a claim someone sent can be checked against the evidence that was published.
+const FINAL_STATES = ['post', 'final', 'completed']
+export const isFinalState = (state?: string | null) => FINAL_STATES.includes((state || '').toLowerCase())
+
+export default function GameStoryLead({ league, gameId, focus, final }: { league: string; gameId: string; focus?: boolean; final?: boolean }) {
   const [lead, setLead] = useState<StoryLead | null | undefined>(undefined)
   const [frozen, setFrozen] = useState(false)
+  const [state, setState] = useState<string | null>(null)
+  const hidden = (final || isFinalState(state)) && !focus
   const [shared, setShared] = useState<string | null>(null)
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
     let alive = true
     setLead(undefined)
+    if (final && !focus) return () => { alive = false }
     fetch(`/api/game/${league}/${gameId}/lead`)
       .then(r => r.json())
-      .then(d => { if (alive) { setLead(d?.lead || null); setFrozen(!!d?.frozen) } })
+      .then(d => { if (alive) { setLead(d?.lead || null); setFrozen(!!d?.frozen); setState(d?.state || null) } })
       .catch(() => { if (alive) setLead(null) })
     return () => { alive = false }
-  }, [league, gameId])
+  }, [league, gameId, final, focus])
 
   useEffect(() => {
     if (focus && lead && ref.current) ref.current.scrollIntoView({ block: 'start' })
   }, [focus, lead])
 
+  if (hidden) return null
   if (lead === undefined) return (
     <div className="rounded-xl bg-zinc-900 p-4 space-y-2 animate-pulse">
       <div className="h-4 bg-zinc-800 rounded w-5/6" />
