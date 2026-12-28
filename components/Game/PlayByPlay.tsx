@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { ScoringPlay, PbPData, PbPPlay, SoccerPbPData, SoccerEvent } from './types'
 
 // ── Legacy play-by-play for NBA/NHL (detail endpoint data) ──
-export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam }: {
+export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips }: {
+  clips?: Clip[]
   allPlays: ScoringPlay[]; homeTeam: string; awayTeam: string
 }) {
   const [showAll, setShowAll] = useState(false)
@@ -50,6 +51,7 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam }: {
             </div>
             {pplays.map((p, i) => {
               const isHome = p.team_abbrev === homeTeam
+              const clip = p.playId && clips?.find(c => c.playId === p.playId)
               const icon = '◆'
               return (
                 <div key={i} className="flex items-start gap-2 py-1.5 border-b border-zinc-800/30 text-sm">
@@ -57,7 +59,12 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam }: {
                   <span className={`shrink-0 pt-0.5 text-[10px] ${isHome ? 'text-blue-400' : 'text-red-400'}`}>
                     {icon}
                   </span>
-                  <span className="text-zinc-300 flex-1 leading-snug">{p.play_text}</span>
+                  <div className="text-zinc-300 flex-1 leading-snug">
+                    {p.play_text}
+                    {clip && <a className="block py-1 text-xs font-semibold text-emerald-400"
+                      href={clip.url} target="_blank" rel="noopener noreferrer"
+                      aria-label={`Watch on ESPN: ${clip.title}`}>▶ Watch goal on ESPN ↗</a>}
+                  </div>
                   <span className="text-zinc-600 font-mono shrink-0 text-xs pt-0.5 tabular-nums">
                     {p.away_score}-{p.home_score}
                   </span>
@@ -245,7 +252,7 @@ export default function PlayByPlay({
 }) {
   // Legacy path: NBA/NHL from detail endpoint
   if (legacyPlays && legacyPlays.length > 0 && homeTeam && awayTeam) {
-    return <LegacyPlayByPlay allPlays={legacyPlays} homeTeam={homeTeam} awayTeam={awayTeam} />
+    return <LegacyPlayByPlay clips={clips} allPlays={legacyPlays} homeTeam={homeTeam} awayTeam={awayTeam} />
   }
 
   // New US sports path

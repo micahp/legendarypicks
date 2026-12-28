@@ -14,6 +14,7 @@ export interface TeamStat {
   penalties?: number; penalty_min?: number
 }
 export interface ScoringPlay {
+  playId?: string
   period: number; period_disp: string; clock: string
   away_score: number; home_score: number
   team_abbrev: string; play_text: string; play_type: string
@@ -30,6 +31,7 @@ export interface GameDetail {
   game_id: string; league: string
   team_stats: TeamStat[]
   scoring_plays: ScoringPlay[]
+  goal_clips?: import('./Highlights').Clip[]
   context: GameContext | null
   strength: Record<string, StrengthRow>
   final_score: { home: number; away: number } | null

@@ -211,9 +211,14 @@ def get_game_detail(league: str, game_id: str):
         try:
             capture_box(lg, game_id)
         except Exception:
-            pass  # a publisher failure leaves the tabs as they were
+            logging.getLogger(__name__).warning("Box capture failed for %s %s", lg, game_id, exc_info=True)
         out["team_stats"], out["scoring_plays"] = [], []
         _read_game_detail_from_db(lg, game_id, out)
+
+    if lg == "nhl" and out["state"] in ("in", "post"):
+        import nhl_highlights
+        with closing(_db()) as con:
+            out["goal_clips"] = nhl_highlights.read(con, game_id, out["state"] == "post")
 
     # UFC finish detail (method/round/clock): the snapshot carries it for
     # fights captured after the finish. The frontend ScoreStrip/GameCard

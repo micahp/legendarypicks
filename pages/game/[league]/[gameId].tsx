@@ -6,6 +6,9 @@ import {
   hasGameTabs, usesDetailEndpoint, usesPerTabEndpoints,
   BoxScoreData, PbPData, SoccerBoxScoreData, SoccerPbPData, GameInfoData,
 } from '../../../components/Game/types'
+import GameRadioButton from '../../../components/Scores/GameRadioButton'
+import { audioForGame } from '../../../lib/gameAudio'
+import { useRadioBlackout } from '../../../lib/useRadioBlackouts'
 import ScoreStrip from '../../../components/Game/ScoreStrip'
 import TabBar from '../../../components/Game/TabBar'
 import { NBABoxScore, NHLBoxScore, MLBBoxScore, NFLBoxScore } from '../../../components/Game/BoxScore'
@@ -340,6 +343,13 @@ export default function GameDetailPage() {
   // Show the final score when the game is over, the live score while in progress.
   const displayScore = useMemo(() => detail?.final_score ?? detail?.live_score ?? null, [detail])
   const gameState = detail?.state ?? null
+  const ctx = detail?.context
+  // Snapshot context can contain full names instead of team codes.
+  const teamCode = (team?: string) => team && (detail?.strength?.[team]?.abbrev || team)
+  const radio = phase === 'in' || phase === 'pre'
+    ? audioForGame(lg, teamCode(ctx?.home_team), teamCode(ctx?.away_team))[0] : undefined
+  const blackout = useRadioBlackout(gameId, !!radio && phase === 'in' && (lg === 'nba' || lg === 'mlb'))
+  const goals = isNHL(lg) ? detail?.goal_clips : undefined
 
   useEffect(() => {
     if (loading || !detail || window.location.hash !== '#props') return
@@ -377,7 +387,6 @@ export default function GameDetailPage() {
     )
   }
 
-  const ctx = detail?.context
   // Which club (if either) has a verified English radio stream — null hides the player.
   // TEAM_RADIO is an MLS-only map keyed by bare abbreviation ("TOR", "MIA", "CHI",
   // "DC", "COL", "SD", "SEA", ...), and those codes collide with other leagues'
@@ -421,6 +430,12 @@ export default function GameDetailPage() {
         homeRecord={homeRecord} awayRecord={awayRecord}
       />
 
+      {radio && (
+        <div className="flex justify-center">
+          <GameRadioButton key={gameId + ':' + radio.stream} src={radio.stream} team={radio.team}
+            station={radio.display} live={phase === 'in'} blackout={blackout} />
+        </div>
+      )}
       {/* Live audio: per-team English radio, sourced from data/radio-mls.json
           (verified streams only) and relayed to MP3 by /api/stream/<key>.
           Renders only when one of the two clubs has a verified station —
@@ -444,6 +459,17 @@ export default function GameDetailPage() {
             setTab('highlights')
             document.getElementById('props')?.scrollIntoView()
           }} />
+      )}
+      {!!goals?.length && (
+        <section aria-label="NHL goal videos" className="flex gap-3 overflow-x-auto pb-1">
+          {goals.map(clip => (
+            <a key={clip.id} href={clip.url} target="_blank" rel="noopener noreferrer"
+              className="flex shrink-0 items-center gap-3 w-64 max-w-full text-sm font-semibold hover:text-emerald-400">
+              <span aria-hidden className="rounded-full bg-zinc-800 px-3 py-2 text-emerald-400">▶</span>
+              <span>{clip.title}<span className="block text-xs text-zinc-400">Watch on ESPN ↗</span></span>
+            </a>
+          ))}
+        </section>
       )}
       {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
       {recap === null && story}
@@ -491,7 +517,7 @@ export default function GameDetailPage() {
               usesDetail ? (
                 // NBA/NHL: legacy detail path
                 <PlayByPlay
-                  legacyPlays={detail?.scoring_plays || []}
+                  legacyPlays={detail?.scoring_plays || []} clips={goals}
                   homeTeam={ctx?.home_team || ''}
                   awayTeam={ctx?.away_team || ''}
                 />
