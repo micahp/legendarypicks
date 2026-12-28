@@ -257,3 +257,154 @@ def test_the_audit_counts_the_hidden_game_and_flags_a_missing_one(board, capsys)
     row = audit_scoreboard_slates.audit_day("nfl", DAY)
     assert (row["before"], row["after"], row["missing"]) == (1, 2, [])
     json.dumps(row)
+
+
+SF_KC = ("401873153", "SF", "KC", (9.0, 20.0))
+JAX_DAL = ("401873154", "JAX", "DAL", (30.0, 24.0))
+BOTH = [("JAX", 30.0, "DAL", 24.0), ("SF", 9.0, "KC", 20.0)]
+
+
+def stored_ids(board):
+    return sorted(row[0] for row in board.sql("SELECT game_id FROM scoreboard_snapshots"))
+
+
+def test_a_game_both_sources_lack_is_recovered_though_a_snapshot_exists(board):
+    board.result("2026_16_SF_KC", "SF", "KC", (9, 20), espn="401873153")
+    board.result("2026_16_JAX_DAL", "JAX", "DAL", espn="401873154")
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC)])
+    board.published = [snap(*SF_KC), snap(*JAX_DAL)]
+    for _ in range(3):
+        response = board.get()
+        assert matchups(response) == BOTH
+        assert "X-LP-Slate-Missing" not in response.headers
+    assert board.asked == [("nfl", DAY)]
+
+
+@pytest.mark.parametrize("with_results", [True, False])
+def test_a_partial_answer_never_erases_a_stored_final(board, with_results):
+    if with_results:
+        board.result("2026_16_NYG_PHI", "NYG", "PHI", (7, 10), espn="401873150")
+    scoreboard_store.save("nfl", DAY, [
+        snap("401873150", "NYG", "PHI", (7.0, 10.0)), snap(*SF_KC),
+        snap("401873154", "JAX", "DAL", (10.0, 3.0), state="in")])
+    age_snapshot(board, hours=2)
+    board.published = [snap(*JAX_DAL)]
+    for _ in range(2):
+        response = board.get()
+        assert matchups(response) == sorted(BOTH + [("NYG", 7.0, "PHI", 10.0)])
+    assert stored_ids(board) == ["401873150", "401873153", "401873154"]
+    assert board.asked == [("nfl", DAY)]
+
+
+def test_an_unfinished_answer_does_not_replace_a_stored_final(board):
+    board.result("2026_16_JAX_DAL", "JAX", "DAL", espn="401873154")
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC)])
+    board.published = [snap("401873153", "SF", "KC", (3.0, 0.0), state="in"), snap(*JAX_DAL)]
+    assert matchups(board.get()) == BOTH
+
+
+def test_a_partial_answer_does_not_make_a_frozen_score_look_live(board):
+    scoreboard_store.save("nfl", DAY, [
+        snap(*SF_KC), snap("401873154", "JAX", "DAL", (10.0, 3.0), state="in")])
+    age_snapshot(board, hours=2)
+    board.published = [snap(*SF_KC)]
+    for _ in range(3):
+        response = board.get()
+        assert matchups(response) == [("SF", 9.0, "KC", 20.0)]
+        assert response.headers["X-LP-Slate-Missing"] == "1"
+    assert board.asked == [("nfl", DAY)]
+
+
+@pytest.mark.parametrize("hours", [0, 12])
+@pytest.mark.parametrize("with_results", [True, False])
+def test_a_game_still_scheduled_after_its_day_gets_its_final(board, hours, with_results):
+    if with_results:
+        board.result("2026_16_SF_KC", "SF", "KC", (9, 20), espn="401873153")
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), snap("401873154", "JAX", "DAL", state="pre")])
+    age_snapshot(board, hours=hours)
+    board.published = [snap(*SF_KC), snap(*JAX_DAL)]
+    for _ in range(2):
+        response = board.get()
+        assert matchups(response) == BOTH
+        assert {g["state"] for g in response.json()} == {"post"}
+    assert board.asked == [("nfl", DAY)]
+
+
+@pytest.mark.parametrize("state", ["post", "pre"])
+@pytest.mark.parametrize("status", ["Postponed", "Canceled"])
+def test_a_postponed_or_canceled_game_is_an_answer(board, state, status):
+    called_off = {**snap("401873154", "JAX", "DAL", state=state),
+                  "completed": False, "status": status}
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), called_off])
+    response = board.get()
+    assert [g["status"] for g in response.json()] == ["Final", status]
+    assert "X-LP-Slate-Missing" not in response.headers
+    assert board.asked == []
+
+
+def test_an_overdue_game_the_publisher_calls_postponed_is_settled_by_one_request(board):
+    scoreboard_store.save("nfl", DAY, [snap("401873154", "JAX", "DAL", state="pre")])
+    board.published = [{**snap("401873154", "JAX", "DAL"), "completed": False,
+                        "status": "Postponed"}]
+    for _ in range(2):
+        assert board.get().json()[0]["status"] == "Postponed"
+        scoreboard._gap_asked_at.clear()
+    assert board.asked == [("nfl", DAY)]
+
+
+def test_a_game_moved_to_a_later_day_leaves_its_old_day(board):
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), snap("401873154", "JAX", "DAL", state="pre")])
+    scoreboard_store.save("nfl", "2026-12-29", [snap("401873154", "JAX", "DAL", state="pre")])
+    board.published = [snap(*SF_KC)]
+    response = board.get()
+    assert matchups(response) == [("SF", 9.0, "KC", 20.0)]
+    assert "X-LP-Slate-Missing" not in response.headers
+
+
+def test_an_overdue_game_nobody_can_close_stays_visible_counted_and_bounded(board, monkeypatch):
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC), snap("401873154", "JAX", "DAL", state="pre")])
+    board.published = RuntimeError("403")
+    now = [1000.0]
+    monkeypatch.setattr(scoreboard.time, "monotonic", lambda: now[0])
+
+    def requests_over_a_day(days_later):
+        monkeypatch.setattr(scoreboard_store, "_now", lambda: dt.datetime(
+            2026, 12, 27, 18, tzinfo=UTC) + dt.timedelta(days=days_later))
+        board.asked.clear()
+        scoreboard._gap_asked_at.clear()
+        for _ in range(24 * 12):
+            now[0] += 300
+            response = board.get()
+            assert len(response.json()) == 2
+            assert response.headers["X-LP-Slate-Missing"] == "1"
+        return len(board.asked)
+
+    assert requests_over_a_day(1) == 96
+    assert requests_over_a_day(10) == 1
+
+
+def test_another_publishers_slate_is_taken_whole_or_not_at_all(board):
+    fotmob = [snap("6580836", "Dallas", "Portland", (1, 0)),
+              snap("6580837", "Inter Miami CF", "Columbus", (2, 1), state="in")]
+    scoreboard_store.save("mls", DAY, fotmob, source="fotmob")
+    age_snapshot(board, hours=2)
+    first, second = snap("401", "POR", "DAL", (0, 1)), snap("402", "CLB", "MIA", (1, 3))
+    board.published = [second]
+    assert matchups(board.get("mls")) == [("Dallas", 1, "Portland", 0)]
+    assert stored_ids(board) == ["6580836", "6580837"]
+    scoreboard._gap_asked_at.clear()
+    board.published = [first, second]
+    assert len(board.get("mls").json()) == 2
+    assert stored_ids(board) == ["401", "402"]
+
+
+def test_a_recovered_final_is_shown_when_it_cannot_be_stored(board, monkeypatch):
+    board.result("2026_16_JAX_DAL", "JAX", "DAL", espn="401873154")
+    scoreboard_store.save("nfl", DAY, [snap(*SF_KC)])
+    board.published = [snap(*JAX_DAL)]
+
+    def locked(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(scoreboard_store, "merge_completed", locked)
+    assert matchups(board.get()) == BOTH
+    assert stored_ids(board) == ["401873153"]

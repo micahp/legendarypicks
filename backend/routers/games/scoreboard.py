@@ -1,5 +1,6 @@
 """routers/games/scoreboard.py — /api/{league}/games serving path and its helpers."""
 import datetime as dt
+import threading
 import time
 
 from fastapi import HTTPException, Query
@@ -70,8 +71,11 @@ def _scoreboard_snapshot(league: str, game_date: str):
     return stored["games"], age
 
 
-def _capture_completed_day(league: str, game_date: str, games) -> None:
+def _capture_completed_day(league: str, game_date: str, games):
     """Persist a finished day the ingest never got to, so it is asked once.
+
+    Merged, not replaced: a partial answer must never erase a final we hold.
+    Returns ``(games, stale)`` from the store, or None when the write failed.
 
     This is the only write the serving path makes, and it is what turns the
     "never ask about a finished day" rule from a promise into a fact: the next
@@ -80,10 +84,11 @@ def _capture_completed_day(league: str, game_date: str, games) -> None:
     """
     try:
         import scoreboard_store
-        scoreboard_store.save(league, game_date, games, source="espn")
+        return scoreboard_store.merge_completed(league, game_date, games)
     except Exception as exc:
         print(f"[scores] could not store completed day league={league} "
               f"date={game_date}: {type(exc).__name__}: {exc}")
+        return None
 
 
 def _nothing_newer_to_have(league: str, game_date: str) -> bool:
@@ -338,19 +343,34 @@ def _is_completed_day(league: str, game_date: str) -> bool:
         return False
 
 
-# A known gap is worth one request to the publisher, not one per page view. A
-# successful answer is stored and never asked for again; this bounds a refusal.
+# A known gap is worth one request to the publisher, not one per page view. An
+# answer that closes it is stored and never asked for again; this bounds one that
+# does not. A day old enough to be settled is asked about once a day at most.
 _GAP_RETRY_SECONDS = 15 * 60
+_OLD_GAP_RETRY_SECONDS = 24 * 60 * 60
+_OLD_GAP_DAYS = 2
 _gap_asked_at = {}
+_gap_lock = threading.Lock()
 
 
 def _may_ask_about_gap(league: str, game_date: str) -> bool:
+    import scoreboard_store
+    age = (dt.date.fromisoformat(scoreboard_store._today_for(league))
+           - dt.date.fromisoformat(game_date)).days
+    wait = _GAP_RETRY_SECONDS if age <= _OLD_GAP_DAYS else _OLD_GAP_RETRY_SECONDS
     now = time.monotonic()
-    last = _gap_asked_at.get((league, game_date))
-    if last is not None and now - last < _GAP_RETRY_SECONDS:
-        return False
-    _gap_asked_at[(league, game_date)] = now
-    return True
+    with _gap_lock:
+        last = _gap_asked_at.get((league, game_date))
+        if last is not None and now - last < wait:
+            return False
+        _gap_asked_at[(league, game_date)] = now
+        return True
+
+
+def _split_frozen(rows):
+    """``(servable, frozen)``: a live score nobody refreshed must not be served."""
+    frozen = [g for g in rows if str(g.get("state") or "").lower() == "in"]
+    return [g for g in rows if g not in frozen], frozen
 
 
 def _completed_day_slate(league: str, game_date: str):
@@ -363,9 +383,11 @@ def _completed_day_slate(league: str, game_date: str):
     are read and reconciled. This costs SQLite reads only.
 
     The publisher is asked when we hold nothing for the day, or when a game is
-    known to be missing and no usable snapshot exists. The answer is stored, so
-    a day costs one request for its whole life rather than one per viewer.
+    known to lack a result: a source names it and neither can show it, its live
+    score froze, or it is still "scheduled" after it should have been played.
+    `_may_ask_about_gap` bounds that per day, however many people are looking.
     """
+    import scoreboard_store
     results, gaps = _results_for_day(league, game_date)
     snapshot = _scoreboard_snapshot(league, game_date)
     if snapshot is not None:
@@ -373,19 +395,24 @@ def _completed_day_slate(league: str, game_date: str):
         stuck = []
     else:
         # Unusable as a whole usually means one game froze mid-play. Its live
-        # score must not be served, but the finals beside it are still facts.
+        # score must not be served, but the other games beside it are still facts.
         age = None
         try:
-            import scoreboard_store
             stored = (scoreboard_store.read(league, game_date) or {}).get("games") or []
         except Exception as exc:
             print(f"[scores] snapshot unreadable league={league} date={game_date}: "
                   f"{type(exc).__name__}: {exc}")
             stored = []
-        slate = [g for g in stored if str(g.get("state") or "").lower() == "post"]
-        stuck = [g for g in stored if str(g.get("state") or "").lower() != "post"]
+        slate, stuck = _split_frozen(stored)
 
-    games, added, missing = _reconcile_slate(league, results, gaps + stuck, slate)
+    def reconcile(slate, stuck):
+        games, added, missing = _reconcile_slate(league, results, gaps + stuck, slate)
+        # An overdue row stays on the board, since the game is real, but it is
+        # counted as missing: we cannot show what happened in it.
+        overdue = [str(g["game_id"]) for g in added if scoreboard_store.is_overdue(g)]
+        return games, added, missing + overdue
+
+    games, added, missing = reconcile(slate, stuck)
     if results:
         source = "team_game_results+scoreboard_snapshots" if added else "team_game_results"
     elif snapshot is not None or slate:
@@ -395,9 +422,9 @@ def _completed_day_slate(league: str, game_date: str):
     if not added and results:
         age = None
 
-    needs_publisher = snapshot is None and (not games or missing)
-    if (needs_publisher and league not in _LOCAL_ONLY_LEAGUES
-            and (not games or _may_ask_about_gap(league, game_date))):
+    nothing_held = snapshot is None and not games and not missing
+    if league not in _LOCAL_ONLY_LEAGUES and (
+            nothing_held or (missing and _may_ask_about_gap(league, game_date))):
         try:
             published = espn.games(league, game_date)
         except ValueError as exc:
@@ -409,12 +436,23 @@ def _completed_day_slate(league: str, game_date: str):
                   f"date={game_date}: {type(exc).__name__}: {exc}")
         else:
             # An empty answer for a day we hold games for is not evidence the
-            # games were not played, so it must not replace the stored slate.
-            if published or not games:
-                _capture_completed_day(league, game_date, published)
-                games, added, missing = _reconcile_slate(
-                    league, results, gaps, published)
+            # games were not played, so it changes nothing.
+            if published or nothing_held:
+                merged = _capture_completed_day(league, game_date, published)
+                if merged is not None:
+                    rows, stale = merged
+                    frozen = [g for g in stale if g.get("state") == "in"]
+                    slate = [g for g in rows if g not in frozen]
+                else:
+                    # Not stored, still true: show the answer beside our finals.
+                    rows = {str(g["game_id"]): g for g in published}
+                    rows.update({str(g["game_id"]): g for g in slate
+                                 if scoreboard_store.is_final(g)})
+                    slate = list(rows.values())
+                    frozen = [g for g in stuck if str(g["game_id"]) not in rows]
+                games, added, missing = reconcile(slate, frozen)
                 source = "team_game_results+espn" if results else "espn"
+                age = None
 
     if missing:
         print(f"[scores] slate incomplete league={league} date={game_date} "
