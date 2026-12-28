@@ -165,11 +165,14 @@ def serve(con, league, gid, stakes, now):
             from stakes import _NFL_ALREADY
             for line in stakes(gid, scores):
                 if line.endswith(suffix):
-                    consequences.append(line.removesuffix(suffix))
-                elif line.endswith(" " + _NFL_ALREADY) and " have clinched the " in line:
-                    fact = line.removesuffix(" " + _NFL_ALREADY)
-                    prior = fact.replace(" have clinched the ", " had already clinched the ")
-                    consequences.append(prior if prior.startswith("The ") else "The " + prior)
+                    consequences.append(line[:-len(suffix)])
+                elif line.endswith(" " + _NFL_ALREADY):
+                    fact = line[:-(len(_NFL_ALREADY) + 1)]
+                    prior = (fact.replace(" have clinched the ", " had already clinched the ")
+                             .replace(" are eliminated from the playoffs.", " had already been eliminated from playoff contention.")
+                             .replace(" can no longer win the ", " were already out of the race for the "))
+                    if prior != fact:
+                        consequences.append(prior if prior.startswith("The ") else "The " + prior)
         except (sqlite3.Error, ValueError, KeyError):
             LOG.warning("Stakes unavailable for %s", gid, exc_info=True)
     text = " ".join([recap["lede"], *recap["paragraphs"], *consequences])

@@ -8,6 +8,7 @@ data-derived fact — no speculation, so the story prompt's no-invention rule ho
 Fail-soft by contract: any error → [] and the story simply gets no stakes lines this pass.
 """
 import datetime as dt
+from collections import Counter
 import warnings
 from contextlib import closing
 
@@ -205,6 +206,10 @@ def for_nfl_recap(home, away, gameday, season, scores=None):
         home, away = (team_codes.normalize("nfl", ab) for ab in (home, away))
         own = [g for g in games if (g["home_team"], g["away_team"], g["gameday"]) == (home, away, gameday)]
         final = {team_codes.normalize("nfl", ab): v for ab, v in (scores or {}).items()}
+        if len(own) == 1 and final and any(
+                own[0][side + "_score"] is not None and own[0][side + "_score"] != final.get(code)
+                for side, code in (("home", home), ("away", away))):
+            return []  # never describe a different result from the verified final
         if len(own) == 1 and not _nfl_scored(own[0]):
             own[0].update(home_score=final.get(home), away_score=final.get(away))
         if len(own) != 1 or not _nfl_scored(own[0]):
@@ -214,7 +219,10 @@ def for_nfl_recap(home, away, gameday, season, scores=None):
 
         def line(team, counts, slack=0):
             played = [g if counts(g) else {**g, "home_score": None, "away_score": None} for g in games]
-            return _nfl_stake(team, teams, *_nfl_bounds(played, teams), slack=slack)
+            lo, hi = _nfl_bounds(played, teams)
+            champion = None if slack else _forced_division(team, played, teams, lo, hi, season)
+            return _nfl_stake(team, teams, lo, hi, slack=slack, champion=champion,
+                              recap=True)
 
         def ended_first(g):
             return g["gameday"] < gameday or (g["gameday"] == gameday and g is not own[0]
@@ -234,8 +242,8 @@ def for_nfl_recap(home, away, gameday, season, scores=None):
             elif order_known:
                 alone = line(team, lambda g: ended_first(g) or g is own[0]) == now
                 without = line(team, lambda g: g["gameday"] <= gameday and g is not own[0]) == now
-                # A tiebreaker can settle a race one game before the points do. Tiebreakers are not
-                # modelled, so when a tie was the only thing left open, no result is credited.
+                # An unresolved tie may have settled the race earlier. Never infer causation
+                # from the first strictly positive standings gap.
                 maybe = line(team, ended_first, slack=_NFL_TIE_SLACK)
                 if line(team, ended_first) == now:
                     why = _NFL_ALREADY
@@ -276,16 +284,67 @@ def _nfl_bounds(games, teams):
     return lo, hi
 
 
-def _nfl_stake(team, teams, lo, hi, slack=0):
+def _forced_division(team, games, teams, lo, hi, season):
+    """Can the only possible two-team tie still be won by the challenger?
+
+    When a leader's floor equals the sole challenger's ceiling, a tie requires
+    every remaining leader game to be a loss and every challenger game a win.
+    Only those outcomes are forced. Never use made-up margins, other teams'
+    future results, or the seeding simulation's coin toss to publish a clinch.
+    """
+    members = [t for t in teams if teams[t]["division"] == teams[team]["division"]]
+    if len(members) != 4:
+        return None
+    leader = max(members, key=lambda t: (lo[t], -hi[t]))
+    contenders = [t for t in members if t != leader and hi[t] >= lo[leader]]
+    if len(contenders) != 1 or hi[contenders[0]] != lo[leader]:
+        return None
+    rival = contenders[0]
+    if team not in (leader, rival):
+        return None
+    expected = 17 if int(season) >= 2021 else 16
+    counts = Counter(t for g in games for t in (g["home_team"], g["away_team"]))
+    if any(counts[t] != expected for t in members):
+        return None
+
+    import nfl_seeding
+    import nfl_standings
+    results = []
+    for g in games:
+        h, a = g["home_team"], g["away_team"]
+        if not {leader, rival}.intersection((h, a)):
+            continue
+        if _nfl_scored(g):
+            hs, away_score = g["home_score"], g["away_score"]
+        else:
+            home_wins = h == rival or a == leader
+            hs, away_score = int(home_wins), int(not home_wins)
+        results.append((0, h, a, hs, away_score))
+    table = nfl_standings.build({t: (v["conference"], v["division"]) for t, v in teams.items()}, results)
+    group = [table[leader], table[rival]]
+    # The first four division rules depend solely on these clubs' W/L/T.
+    # Strength of victory and subsequent criteria can still change elsewhere.
+    for _, step in nfl_seeding.DIVISION_STEPS[:4]:
+        values = step(group, table)
+        if not values or None in values.values():
+            return None
+        if values[leader] != values[rival]:
+            if values[leader] > values[rival]:
+                return leader
+            return rival if lo[rival] == hi[leader] else None
+    return None
+
+
+def _nfl_stake(team, teams, lo, hi, slack=0, *, champion=None, recap=False):
     """-> one certain stake line for `team`, or None while the standings leave it open. With `slack`
     the line is only possible: a tie on points counts as settled."""
     me = teams[team]
     name = me["team_name"] or team
     div = me["division"]
     rivals = [t for t in teams if t != team and teams[t]["division"] == div]
-    if all(lo[team] + slack > hi[r] for r in rivals):
+    if champion == team or all(lo[team] + slack > hi[r] for r in rivals):
         return f"{name} have clinched the {div} and a playoff spot."
-    if not any(lo[r] + slack > hi[team] for r in rivals):
+    if not champion and not any(lo[r] + slack > hi[team] for r in rivals):
         return None
     # No division title is possible now. Out of the playoffs if three teams are certain to
     # finish ahead of this one and certain not to win their own division: those three take the
@@ -296,7 +355,14 @@ def _nfl_stake(team, teams, lo, hi, slack=0):
     ahead = [o for o in teams
              if o != team and teams[o]["conference"] == me["conference"]
              and lo[o] + slack > hi[team] and sure_non_winner(o)]
-    if len(ahead) >= 3:
+    # Two clubs already ahead in a division guarantee at least one nonchampion
+    # ahead, even when we cannot say which of them will win that division.
+    guaranteed = len(ahead)
+    if recap:
+        higher = Counter(v["division"] for o, v in teams.items() if o != team
+                         and v["conference"] == me["conference"] and lo[o] + slack > hi[team])
+        guaranteed = max(guaranteed, sum(n - 1 for n in higher.values()))
+    if guaranteed >= 3:
         return f"{name} are eliminated from the playoffs."
     return f"{name} can no longer win the {div}."
 

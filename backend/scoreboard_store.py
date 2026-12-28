@@ -283,12 +283,45 @@ def _normalize_start(value):
     return _iso(moment.astimezone(dt.timezone.utc))
 
 
+def _played_but_omitted(con, league, game_date, published, source):
+    """``(finals, live)``: ids we hold from this publisher that its answer left out.
+
+    Losing a live row is worse than it looks. The rest of the day can then read
+    as all final, which stops every later refresh, so the game never returns.
+
+    Rows from another publisher are not covered, because their ids cannot be
+    matched and keeping them would show the game twice. Nor is a game this
+    publisher has since filed under another day.
+    """
+    finals, live = [], []
+    for game_id, payload, fetched_at, held_source in con.execute(
+            "SELECT game_id, payload, fetched_at, source FROM scoreboard_snapshots"
+            " WHERE league=? AND game_date=? AND state IN ('post', 'in')",
+            (league, game_date)).fetchall():
+        if game_id in published or held_source != source:
+            continue
+        try:
+            game = json.loads(payload)
+        except (TypeError, ValueError):
+            continue
+        if game.get("state") != "in" and not is_final(game):
+            continue
+        if con.execute(
+                "SELECT 1 FROM scoreboard_snapshots WHERE league=? AND game_id=?"
+                " AND game_date != ? AND game_date LIKE '____-__-__' AND fetched_at >= ?",
+                (league, game_id, game_date, fetched_at)).fetchone():
+            continue
+        (live if game.get("state") == "in" else finals).append(game_id)
+    return finals, live
+
+
 def save(league, game_date, games, source="espn", con=None):
     """Replace the stored slate for one (league, date). Returns rows written.
 
-    The day is replaced, not merged: a game the publisher has dropped (a
-    postponement, a schedule correction) must disappear from our board too, and
-    an upsert alone would leave it there forever.
+    A game the publisher has dropped (a postponement, a schedule correction) must
+    disappear from our board too, and an upsert alone would leave it there
+    forever. A game that was played is different: leaving it out is a partial
+    answer, not news. See `_played_but_omitted`.
     """
     league = league.lower()
     fetched_at = _iso(_now())
@@ -316,25 +349,25 @@ def save(league, game_date, games, source="espn", con=None):
                  game.get("state"), _normalize_start(game.get("date")),
                  fetched_at, source),
             )
-        if keep:
-            marks = ",".join("?" * len(keep))
-            con.execute(
-                f"DELETE FROM scoreboard_snapshots WHERE league=? AND game_date=?"
-                f" AND game_id NOT IN ({marks})",
-                [league, game_date] + keep,
-            )
-        else:
-            con.execute(
-                "DELETE FROM scoreboard_snapshots WHERE league=? AND game_date=?",
-                (league, game_date),
-            )
+        finals, live = _played_but_omitted(con, league, game_date, set(keep), source)
+        held = keep + finals + live
+        if finals or live:
+            print(f"[scoreboard_store] partial answer league={league} date={game_date}: "
+                  f"{len(keep)} published, kept {len(finals)} final and {len(live)} live "
+                  f"it left out: {','.join((finals + live)[:10])}")
+        con.execute(
+            "DELETE FROM scoreboard_snapshots WHERE league=? AND game_date=?"
+            f" AND game_id NOT IN ({','.join('?' * len(held))})",
+            [league, game_date] + held,
+        )
+        # A kept live row was not refreshed. Leaving the day's read time alone lets
+        # it go stale, so a frozen score cannot be served as a live one.
         con.execute(
             "INSERT INTO scoreboard_refresh (league, game_date, fetched_at, game_count, source)"
             " VALUES (?,?,?,?,?)"
-            " ON CONFLICT(league, game_date) DO UPDATE SET"
-            "   fetched_at=excluded.fetched_at, game_count=excluded.game_count,"
-            "   source=excluded.source",
-            (league, game_date, fetched_at, len(keep), source),
+            " ON CONFLICT(league, game_date) DO UPDATE SET game_count=excluded.game_count"
+            + ("" if live else ", fetched_at=excluded.fetched_at, source=excluded.source"),
+            (league, game_date, fetched_at, len(held), source),
         )
         if own:
             con.commit()
@@ -1002,6 +1035,125 @@ def _resumable_post_games(con, league, game_date):
         if any(marker in status for marker in RESUMABLE_STATUS):
             count += 1
     return count
+
+
+TERMINAL_STATUS = ("postponed", "canceled", "cancelled", "abandoned", "forfeit")
+
+# A start can slip. This long after it, a row still "scheduled" on a day that is
+# over is a row nobody closed out rather than a game about to begin.
+OVERDUE_AFTER = dt.timedelta(hours=1)
+
+
+def _status_text(game):
+    return str(game.get("status") or game.get("status_detail") or "").lower()
+
+
+def is_final(game):
+    """Did the publisher finish this game? A postponed game is `post` and is not."""
+    return game.get("state") == "post" and game.get("completed") is not False
+
+
+def is_overdue(game):
+    """On a day that is over, does this row still owe us a result?
+
+    Postponed, canceled and abandoned are answers. A live row is judged by the
+    age of the snapshot, not here.
+    """
+    status = _status_text(game)
+    if any(marker in status for marker in TERMINAL_STATUS):
+        return False
+    if game.get("state") == "post":
+        return (game.get("completed") is False
+                and any(marker in status for marker in RESUMABLE_STATUS))
+    if game.get("state") == "in":
+        return False
+    start = _normalize_start(game.get("date"))
+    return start is None or _now() - dt.datetime.fromisoformat(start) > OVERDUE_AFTER
+
+
+def _has_scores(game):
+    return all((game.get(side) or {}).get("score") is not None for side in ("home", "away"))
+
+
+def merge_completed(league, game_date, published, source="espn"):
+    """Store a late answer about a day that is over, without losing what we hold.
+
+    `save` replaces the day, which is right for a timer reading a whole slate and
+    wrong here: a partial answer would delete finals we already confirmed. So a
+    published row updates its own game, a confirmed final only gives way to
+    another final, and a game the answer omits stays, unless we hold it on a
+    later day because it was moved.
+
+    Returns ``(games, stale)``. ``stale`` are rows the publisher did not confirm
+    that are still live or unplayed. While any remain, the day keeps its old
+    `fetched_at`, so a frozen live score cannot pass as a fresh one.
+    """
+    league = league.lower()
+    fetched_at = _iso(_now())
+    published = {str(g["game_id"]): g for g in published or [] if g.get("game_id")}
+    with closing(_db()) as con:
+        init(con)
+        con.commit()
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            stored, foreign = {}, False
+            for row in con.execute(
+                    "SELECT game_id, payload, source FROM scoreboard_snapshots"
+                    " WHERE league=? AND game_date=? ORDER BY start_time, game_id",
+                    (league, game_date)):
+                foreign = foreign or (row["source"] or source) != source
+                try:
+                    stored[row["game_id"]] = json.loads(row["payload"])
+                except (TypeError, ValueError):
+                    continue
+            moved = {row[0] for row in con.execute(
+                "SELECT game_id FROM scoreboard_snapshots WHERE league=?"
+                " AND game_date > ? AND game_date LIKE '____-__-__'",
+                (league, game_date))}
+
+            write, drop = dict(published), set()
+            if foreign:
+                # Another publisher's ids and team names cannot be matched to
+                # these. Take the answer whole when it accounts for every game we
+                # hold, and not at all otherwise.
+                if sum(map(is_final, published.values())) >= len(stored):
+                    drop, stored = set(stored), {}
+                else:
+                    write = {}
+            for game_id, held in stored.items():
+                answer = write.get(game_id)
+                if answer is None:
+                    if game_id in moved and not is_final(held):
+                        drop.add(game_id)
+                elif is_final(held) and (
+                        not is_final(answer) or (_has_scores(held) and not _has_scores(answer))):
+                    del write[game_id]
+
+            games = {**{k: v for k, v in stored.items() if k not in drop}, **write}
+            stale = [g for k, g in games.items() if k not in write
+                     and (g.get("state") == "in" or is_overdue(g))]
+            con.executemany(
+                "DELETE FROM scoreboard_snapshots WHERE league=? AND game_date=? AND game_id=?",
+                [(league, game_date, game_id) for game_id in drop - set(write)])
+            con.executemany(
+                "INSERT OR REPLACE INTO scoreboard_snapshots"
+                " (league, game_date, game_id, payload, state, start_time, fetched_at, source)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                [(league, game_date, game_id, json.dumps(game), game.get("state"),
+                  _normalize_start(game.get("date")), fetched_at, source)
+                 for game_id, game in write.items()])
+            con.execute(
+                "INSERT INTO scoreboard_refresh (league, game_date, fetched_at, game_count, source)"
+                " VALUES (?,?,?,?,?)"
+                " ON CONFLICT(league, game_date) DO UPDATE SET game_count=excluded.game_count"
+                + ("" if stale or not (write or not games) else
+                   ", fetched_at=excluded.fetched_at, source=excluded.source"),
+                (league, game_date, fetched_at, len(games), source))
+            con.commit()
+        except BaseException:
+            con.rollback()
+            raise
+    return list(games.values()), stale
 
 
 def needs_refresh(league, game_date, empty_backoff=EMPTY_BACKOFF, con=None,

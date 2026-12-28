@@ -120,7 +120,7 @@ def _side(team, players, first, require_both):
         clauses.append(_passing(qb))
     if rush:
         if rush is qb:
-            clauses[0] += " and also " + _rushing(qb).removeprefix(qb["name"] + " ")
+            clauses[0] += " and also " + _rushing(qb)[len(qb["name"]) + 1:]
         else:
             clauses.append(_rushing(rush))
     if back and back is not rush:

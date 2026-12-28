@@ -282,3 +282,126 @@ def test_incomplete_regular_season_box_and_label_variants(app):
     con.execute("UPDATE game_summaries SET payload=?", (json.dumps(raw),))
     con.commit()
     assert "Dak Prescott completed 26 of 41 passes for 287 yards" in client.get(url).json()["story"]
+
+
+# Frozen public LP schedule and box-score fields. The optional host check reads
+# the actual stored summaries via mode=ro and writes only to the test database.
+DIVISIONS = {
+    "NFC South": "CAR NO TB ATL", "NFC West": "SEA SF LAR ARI",
+    "NFC North": "CHI DET GB MIN", "NFC East": "NYG WSH DAL PHI",
+    "AFC North": "CLE PIT BAL CIN", "AFC West": "KC DEN LV LAC",
+    "AFC East": "NYJ NE BUF MIA", "AFC South": "JAX IND TEN HOU",
+}
+
+
+def seed_schedule(con):
+    import csv
+    path = Path(__file__).parent / "testdata/nfl_schedule_as_of_2026_12_27.csv"
+    with path.open() as fh:
+        games = list(csv.DictReader(fh))
+    assert len({g["espn"] for g in games}) == len(games) == 272
+    con.executescript("""
+        CREATE TABLE nfl_schedule(espn,gameday,gametime,away_team,home_team,away_score INTEGER,
+                                  home_score INTEGER,season,game_type);
+        CREATE TABLE nfl_teams(team,conference,division,team_name,season);
+    """)
+    names = {row[1].split(" ", 1)[0]: row[1].split(" ", 1)[1] for pair in sunday_games() for row in pair}
+    con.executemany("INSERT INTO nfl_teams VALUES(?,?,?,?,2026)",
+                    [(team, div[:3], div, names.get(team, team))
+                     for div, clubs in DIVISIONS.items() for team in clubs.split()])
+    con.executemany("INSERT INTO nfl_schedule VALUES(:espn,:gameday,:gametime,:away_team,:home_team,"
+                    "NULLIF(:away_score,''),NULLIF(:home_score,''),2026,'REG')", games)
+    con.commit()
+
+
+def copy_host_inputs(con, path):
+    from contextlib import closing
+    uri = Path(path).resolve(strict=True).as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as src:
+        src.execute("PRAGMA query_only=ON")
+        src.execute("BEGIN")
+        for table, columns, where in [
+            ("nfl_schedule", "espn,gameday,gametime,away_team,home_team,away_score,home_score,season,game_type",
+             "season=2026 AND game_type='REG'"),
+            ("nfl_teams", "team,conference,division,team_name,season", "season=2026"),
+        ]:
+            con.execute(f"CREATE TABLE {table} ({columns})")
+            rows = src.execute(f"SELECT {columns} FROM {table} WHERE {where}").fetchall()
+            assert len(rows) == (272 if table == "nfl_schedule" else 32)
+            con.executemany(f"INSERT INTO {table} VALUES({','.join('?' for _ in rows[0])})", rows)
+        for pair in sunday_games():
+            gid = "401873" + pair[0][0]
+            for table, key, columns in [
+                ("scoreboard_snapshots", "game_id", "league,game_id,state,payload,fetched_at,start_time,source"),
+                ("game_summaries", "espn_event_id", "league,espn_event_id,payload,state,completed,fetched_at,source"),
+            ]:
+                row = src.execute(f"SELECT {columns} FROM {table} WHERE league='nfl' AND {key}=? "
+                                  "ORDER BY fetched_at DESC LIMIT 1", (gid,)).fetchone()
+                assert row, (table, gid)
+                con.execute(f"INSERT INTO {table} ({columns}) VALUES({','.join('?' for _ in row)})", row)
+    con.commit()
+
+
+def test_nine_playoff_recaps(app):
+    import os
+    con, client = app
+    host = os.environ.get("LP_RECAP_VERIFY_DB")
+    if host:
+        copy_host_inputs(con, host)
+    else:
+        seed_schedule(con)
+    champions = {"JAX": "AFC South", "CAR": "NFC South", "SF": "NFC West"}
+    eliminated = {"DAL", "ATL", "TB", "ARI", "NO", "BAL", "MIA", "LAC", "TEN"}
+    division_only = {"NE": "AFC East", "NYJ": "AFC East", "LV": "AFC West"}
+    for pair in sunday_games():
+        gid = "401873" + pair[0][0]
+        url = f"/api/game/nfl/{gid}/story" if host else sunday_seed(con, pair)
+        result = client.get(url).json()
+        story = result["story"]
+        assert story and result["generator"] == "postgame-nfl-v1", (gid, result)
+        scores = sorted((int(row[2]) for row in pair), reverse=True)
+        assert f"{scores[0]}-{scores[1]}" in story
+        expected = 0
+        for row in pair:
+            team, name = row[1].split(" ", 1)
+            assert row[5] in story and row[10] in story and f"({row[3]})" in story, (gid, story)
+            assert f"{row[6].replace('/', ' of ')} passes for {row[7]} yards" in story
+            assert f"{row[10]} ran for {row[12]} yards" in story and f"on {row[11]} carries" in story
+            if team in champions:
+                assert f"{name} had already clinched the {champions[team]}" in story
+            elif team in eliminated:
+                assert f"{name} had already been eliminated from playoff contention" in story
+            elif team in division_only:
+                assert f"{name} were already out of the race for the {division_only[team]}" in story
+            else:
+                continue
+            expected += 1
+        assert expected and story.count("already") == expected, (gid, story)
+        assert "This result" not in story and "It is not known" not in story
+        assert client.get(url).json()["cached"]
+        if host:
+            print("Stored inputs", gid, story)
+
+
+def test_forced_tie_ignores_later_scores_and_never_uses_a_coin(app, monkeypatch):
+    import nfl_seeding
+    import stakes
+    con, _ = app
+    seed_schedule(con)
+    monkeypatch.setattr(nfl_seeding, "_coin", lambda *args: pytest.fail("coin toss in a recap"))
+    before = core_stories._nfl_recap_stakes("401873144", {"CAR": 16, "PIT": 6})
+    assert any("Panthers have clinched" in line and stakes._NFL_ALREADY in line for line in before)
+    con.execute("UPDATE nfl_schedule SET home_score=50,away_score=1 WHERE gameday>'2026-12-27'")
+    con.commit()
+    assert core_stories._nfl_recap_stakes("401873144") == before
+    assert core_stories._nfl_recap_stakes("401873144", {"CAR": 6, "PIT": 16}) == []
+    # A third contender can force a multi-club tie. The two-team proof cannot settle it.
+    games, teams = stakes._nfl_season(2026)
+    for g in games:
+        if g["gameday"] >= "2026-12-27":
+            g.update(home_score=None, away_score=None)
+    lo, hi = stakes._nfl_bounds(games, teams)
+    assert stakes._forced_division("CAR", games, teams, lo, hi, 2026) == "CAR"
+    assert stakes._forced_division("CAR", games, teams, lo, dict(hi, NO=8), 2026) is None
+    monkeypatch.setattr(nfl_seeding, "DIVISION_STEPS", nfl_seeding.DIVISION_STEPS[:2])
+    assert stakes._forced_division("CAR", games, teams, lo, hi, 2026) is None
