@@ -7,7 +7,7 @@ import {
   BoxScoreData, PbPData, SoccerBoxScoreData, SoccerPbPData, GameInfoData,
 } from '../../../components/Game/types'
 import { GoalButton, useNhlGoals } from '../../../components/Game/NhlGoals'
-import GameRadioButton from '../../../components/Scores/GameRadioButton'
+import GameRadioButton, { stopGameRadio } from '../../../components/Scores/GameRadioButton'
 import { audioForGame } from '../../../lib/gameAudio'
 import { useRadioBlackout } from '../../../lib/useRadioBlackouts'
 import ScoreStrip from '../../../components/Game/ScoreStrip'
@@ -471,7 +471,7 @@ export default function GameDetailPage() {
       {!!goals?.length && (
         <section aria-label="NHL goal videos" className="flex gap-3 overflow-x-auto pb-1">
           {goals.map(clip => (
-            <a key={clip.id} href={clip.url} target="_blank" rel="noopener noreferrer"
+            <a key={clip.id} href={clip.url} target="_blank" rel="noopener noreferrer" onClick={stopGameRadio}
               className="flex shrink-0 items-center gap-3 w-64 max-w-full text-sm font-semibold hover:text-emerald-400">
               <span aria-hidden className="rounded-full bg-zinc-800 px-3 py-2 text-emerald-400">▶</span>
               <span>{clip.title}<span className="block text-xs text-zinc-400">Watch on ESPN ↗</span></span>
