@@ -191,3 +191,4 @@ backend/data/audit_unresolved_stale_nba_*.csv
 backend/data/simbt_*.json
 backend/data/sim_2026_*.json
 backend/data/nfl_projections_legacy_backup.json
+/backend/data/nfl_highlights/

@@ -24,7 +24,7 @@ function marketLabel(market: string) {
   return market.replace(/_/g, ' ')
 }
 
-function Gauge({ l }: { l: Leader }) {
+export function Gauge({ l }: { l: Pick<Leader, 'market' | 'line' | 'actual'> }) {
   const line = Number(l.line)
   const actual = Number(l.actual)
   // A line of 0 has no meaningful ratio to scale against. Show the bar empty rather
@@ -67,7 +67,7 @@ function Gauge({ l }: { l: Leader }) {
               <span className="font-mono tabular-nums text-zinc-300">
                 {diff > 0 ? '+' : ''}{diff.toFixed(1)}
               </span>
-              <span className="ml-1 text-zinc-500">{over ? 'over' : 'under'} the line</span>
+              <span className="ml-1 text-zinc-500">{diff === 0 ? 'on' : over ? 'over' : 'under'} the line</span>
             </>
           )}
         </div>
