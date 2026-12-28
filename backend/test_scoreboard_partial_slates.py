@@ -473,3 +473,24 @@ def test_the_job_does_not_keep_another_publishers_copy(board, monkeypatch):
                           source="fotmob")
     run_job(board, monkeypatch, [snap("401", "POR", "DAL", (0, 1))], league="mls")
     assert stored_ids(board) == ["401"]
+
+
+def test_two_games_that_share_one_crosswalk_id_are_both_shown(board):
+    # Measured: nfl_schedule gives 301114022 to both of these on 2010-11-14.
+    board.result("2010_10_HOU_JAX", "HOU", "JAX", (24, 31), espn="301114022", day="2010-11-14")
+    board.result("2010_10_SEA_ARI", "SEA", "ARI", (36, 18), espn="301114022", day="2010-11-14")
+    response = board.get(day="2010-11-14")
+    assert [g["game_id"] for g in response.json()] == ["2010_10_HOU_JAX", "2010_10_SEA_ARI"]
+    assert not any("detail_game_id" in g for g in response.json())
+
+
+def test_a_late_game_filed_by_utc_date_shows_only_on_its_slate_day(board):
+    # Measured: 401907924 started 2026-09-30T00:08Z, the evening of the 29th in New York.
+    board.result("401907896", "CHW", "HOU", (6, 3), league="mlb", day="2026-09-29")
+    board.result("401907924", "BOS", "NYY", (0, 9), league="mlb", day="2026-09-30")
+    board.result("401907972", "PHI", "ATL", (4, 3), league="mlb", day="2026-09-30")
+    scoreboard_store.save("mlb", "2026-09-29", [snap("401907896", "CHW", "HOU", (6.0, 3.0)),
+                                                snap("401907924", "BOS", "NYY", (0.0, 9.0))])
+    scoreboard_store.save("mlb", "2026-09-30", [snap("401907972", "PHI", "ATL", (4.0, 3.0))])
+    assert [g["home"]["abbrev"] for g in board.get("mlb", "2026-09-29").json()] == ["HOU", "NYY"]
+    assert [g["home"]["abbrev"] for g in board.get("mlb", "2026-09-30").json()] == ["ATL"]

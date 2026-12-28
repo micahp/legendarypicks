@@ -1,5 +1,6 @@
 """routers/games/scoreboard.py — /api/{league}/games serving path and its helpers."""
 import datetime as dt
+import json
 import threading
 import time
 
@@ -194,6 +195,11 @@ def _results_for_day(league: str, game_date: str):
                 if linked and linked != item["game_id"]:
                     item["detail_game_id"] = linked
 
+    refiled = _final_on_another_day(league, game_date, games + gaps)
+    if refiled:
+        games = [g for g in games if _published_id(g) not in refiled]
+        gaps = [g for g in gaps if _published_id(g) not in refiled]
+
     if rejected:
         print(
             f"[scores] DB fallback rejected {len(rejected)} unpaired or "
@@ -201,6 +207,37 @@ def _results_for_day(league: str, game_date: str):
             f"{','.join(rejected[:10])}"
         )
     return games, gaps
+
+
+def _published_id(game) -> str:
+    """The publisher's id for a row that may be keyed in another vocabulary."""
+    return str(game.get("detail_game_id") or game["game_id"])
+
+
+def _final_on_another_day(league: str, game_date: str, items):
+    """Ids whose final the snapshot store files under a different day only.
+
+    The store files by the league's slate day, worked out from the start time. A
+    results job that filed by UTC date puts a late game on the following day, and
+    the board would then show it on both. It is left to the day it was played.
+    """
+    ids = [_published_id(item) for item in items]
+    if not ids:
+        return set()
+    try:
+        with closing(_db()) as con:
+            rows = con.execute(
+                "SELECT game_id, game_date, payload FROM scoreboard_snapshots"
+                " WHERE league=? AND game_date LIKE '____-__-__'"
+                f" AND game_id IN ({','.join('?' * len(ids))})",
+                [league] + ids).fetchall()
+    except sqlite3.OperationalError as exc:
+        print(f"[scores] slate day unchecked league={league} date={game_date}: {exc}")
+        return set()
+    import scoreboard_store
+    here = {row["game_id"] for row in rows if row["game_date"] == game_date}
+    return {row["game_id"] for row in rows
+            if row["game_id"] not in here and scoreboard_store.is_final(json.loads(row["payload"]))}
 
 
 def _games_from_db(league: str, game_date: str):
@@ -262,12 +299,23 @@ def _reconcile_slate(league: str, results, gaps, slate):
     unclaimed = dict(slate_by_id)
 
     games, unlinked, seen = [], [], set()
+    first = {}
     for result in results:
-        published_id = str(result.get("detail_game_id") or result["game_id"])
+        published_id = _published_id(result)
         if published_id in seen:
-            print(f"[scores] duplicate stored result league={league} "
-                  f"game={result['game_id']} published_id={published_id}")
+            other = first[published_id]
+            same = _matchup(league, result) == _matchup(league, other)
+            print(f"[scores] {'duplicate stored result' if same else 'one id on two games'} "
+                  f"league={league} game={result['game_id']} published_id={published_id}")
+            if same:
+                continue
+            # The crosswalk gave one id to two different games. Both were played;
+            # which of them the id belongs to is unknown, so neither links to it.
+            for game in (result, other):
+                game.pop("detail_game_id", None)
+            games.append(result)
             continue
+        first[published_id] = result
         seen.add(published_id)
         games.append(result)
         if unclaimed.pop(published_id, None) is None and published_id not in slate_by_id:
@@ -309,7 +357,7 @@ def _reconcile_slate(league: str, results, gaps, slate):
             for side in ("home", "away")}} for game in added]
     missing = []
     for gap in gaps:
-        published_id = str(gap.get("detail_game_id") or gap["game_id"])
+        published_id = _published_id(gap)
         if published_id in slate_by_id or published_id in seen:
             continue
         seen.add(published_id)  # both sources can name the same absent game
