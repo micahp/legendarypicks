@@ -55,7 +55,7 @@ export default function HorizontalScrollRail({
         onClick={() => moveRail(-1)}
         className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950/95 text-zinc-300 shadow-lg shadow-black/50 backdrop-blur hover:border-zinc-500 hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-0"
       >
-        <span aria-hidden="true">←</span>
+        <span aria-hidden="true" className="text-xl leading-none">‹</span>
       </button>
       <button
         type="button"
@@ -64,7 +64,7 @@ export default function HorizontalScrollRail({
         onClick={() => moveRail(1)}
         className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950/95 text-zinc-300 shadow-lg shadow-black/50 backdrop-blur hover:border-zinc-500 hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-0"
       >
-        <span aria-hidden="true">→</span>
+        <span aria-hidden="true" className="text-xl leading-none">›</span>
       </button>
     </div>
   )
