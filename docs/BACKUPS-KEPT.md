@@ -10,7 +10,7 @@ This list is the reason it is kept. Do not delete an entry on a file name alone.
 | `picks.db.bak-pre-unbind-20261027` (2.9 GB) | `/root/legendarypicks/backend/data/` | 2026-10-27, incident | Production before the 2026-10-27 identity unbind. Pinned in `docs/incidents/2026-10-27-identity.md` | Never by this list. Pinned |
 | `picks.db.bak-pre-thayllon-20261027` (2.9 GB) | `/root/legendarypicks/backend/data/` | 2026-10-27, incident | Production before the Thayllon identity change. Pinned in `docs/incidents/2026-10-27-identity.md` | Never by this list. Pinned |
 | `picks.db.bak-premigrate-ufc-roster-20261025-232329` (2.9 GB) | `/root/legendarypicks/backend/data/` | 2026-10-25 23:23 | Production before the UFC roster migration. The pinned UFC copy in `docs/incidents/2026-10-27-identity.md` | Never by this list. Pinned |
-| `prod-2026-12-27-pre-daily-pbp/picks.db` (4.8 GB) | `/root/lp-data/backups/` | 2026-12-27 21:52 | Production before the daily job first loaded NFL play-by-play. Passed `quick_check` | The owner says it can go |
+| `prod-2026-12-28-pre-prop-guard/` (`picks.db` 4.8 GB, `competition.db`, `brackets-cfp-2026.db`) | `/root/lp-data/backups/` | 2026-12-28 01:25 | Production before the prop history ingest guard was deployed. All three files passed `quick_check` | The owner says it can go |
 
 ## Not kept by this work, and not decided here
 
@@ -60,3 +60,9 @@ not counted here.
 
 `<database>.bak-<purpose>-<yyyymmdd>[-<hhmm>]`. The purpose says what the backup protects against, so a later decision to delete
 can be checked against this file.
+
+## Deleted by owner, 2026-12-28
+
+- `/root/lp-data/backups/prod-2026-12-27-pre-daily-pbp` (4.5 GiB), production before the daily job first loaded NFL
+  play-by-play. Deleted at the owner's request to free disk (99% full). The newer
+  `prod-2026-12-28-pre-prop-guard` passed `quick_check` on all three files before the deletion.
