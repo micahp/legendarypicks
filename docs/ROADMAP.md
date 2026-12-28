@@ -12,11 +12,23 @@ document: `git log -p docs/ROADMAP.md`. The 2026-08-18 version and the old `# Le
 
 Checked = shipped to **production**, not to dev.
 
-## Current product priorities · December 25, 2026
+## Current product priorities · December 28, 2026
+
+**Product direction: earn the moment.** NBA Top Shot is the historical reference for digital sports collectibles; Legendary Picks connects collecting to free predictions made before the outcome, rather than purchasing moments. This is a proposed product loop, not a claim of proven demand.
+
+- [ ] Pregame: connect the existing game story, player lines and Predict surfaces to free, account-owned player predictions.
+- [ ] Live: show progress against the locked prediction, radio and authorized inline highlights; pilot next-goal challenges during intermissions only after timing integrity is verified.
+- [ ] Postgame: settle against authoritative results, issue a game-specific player collectible, show the original prediction and result, and offer The Nightcap: an editorial queue of real clips that advances automatically and stops at completion. No timed static slides or fake play controls.
+- [ ] Collection and community: persistent account collection, shareable proof of the original call, game-detail Community tab and daily earned-card feed. Show real activity only, with opt-in public sharing and a complete prediction record.
+- [ ] Validate one complete NHL scorer loop before expanding: compare ordinary predictions against predictions with earned cards; measure first pick, game return, seven-day return, shares and recipient opens. Recruit actual fans; insufficient traffic is inconclusive. No marketplace, blockchain, paid packs, cash prizes or purchased advantage.
+
+See [earned moments strategy and acceptance gates](STRATEGY-monetization.md#earned-moments--december-28-2026). The Nightcap prototype is evidence of inline playback and queue behavior, not production integration or media permission. Preserve the Pro sales pilot below in parallel; the freeze on discretionary features does not prohibit this narrowly scoped retention experiment.
+
+### Existing Pro sales pilot · December 25, 2026
 
 **Next milestone — the first paying customer.** Follow the
 [Legendary Free and Pro monetization strategy](STRATEGY-monetization.md) for the
-proposed 30-day pilot. Pause discretionary feature development during the pilot.
+proposed 30-day pilot. Pause unrelated discretionary feature development during the pilot; the earned-moments pilot above is the explicit exception.
 Keep reliability and data quality work in scope. Review results before resuming
 the broader product queue.
 
@@ -35,7 +47,7 @@ the broader product queue.
 - [ ] Measure free usage first, then track discovery through payment and repeat use.
       Review sharing, recipient opens and retention alongside sales at day 30.
 
-### After the pilot · Reassess the mobile and sharing queue
+### Supporting work · Mobile and sharing queue
 
 Keep **Legendary Picks** for now. Revisit Legendary Sports when broader fan use warrants it.
 The first screen should answer “What happened with my players, and why should my friends
@@ -891,7 +903,7 @@ so they moved there as **P4, all UNVERIFIED**. `B8` is user-reported and sits at
 What stayed here, because it needs a decision rather than a measurement:
 
 - [ ] **`--all-positions` for IDP and kickers** (old `R5`). Needs Micah's call.
-- [ ] **Accounts, with the mock draft as the reason to make one** (old `R9`); draft notes fold
+- [ ] **Accounts, with earned collections as the primary reason to make one (mock draft remains a use case)** (old `R9`); draft notes fold
       into it (old `R8`).
 - [ ] **Mock draft: familiar-UX objects, resume and share, player detail overlay, camp card
       resume state, room polish** (old `M3`-`M7`).
