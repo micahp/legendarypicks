@@ -58,6 +58,18 @@ describe('GameStoryLead and the game clock', () => {
     expect(screen.getByText('0/5')).toBeTruthy()
   })
 
+  it('keeps the last team name inside a 20-game chart', async () => {
+    const chart = Array.from({ length: 20 }, (_, i) => ({ date: `2026-12-${String(28 - i).padStart(2, '0')}`, opponent: i ? 'BOS' : 'WPG', value: 1, cleared: false }))
+    ;(global as any).fetch = jest.fn(() => Promise.resolve({ json: () => Promise.resolve({
+      lead: { ...lead, featured: { ...lead.featured, chart } }, frozen: false, state: 'pre',
+    }) }))
+    render(<GameStoryLead league="nhl" gameId="401892999" />)
+    const last = await screen.findByText('WPG')
+    expect(last.getAttribute('text-anchor')).toBe('end')
+    expect(last.getAttribute('x')).toBe('320')
+    expect(screen.getAllByText('BOS')[0].getAttribute('text-anchor')).toBe('middle')
+  })
+
   it('still opens from a shared story link after the game', async () => {
     serve('post')
     Element.prototype.scrollIntoView = jest.fn()
