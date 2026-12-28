@@ -28,14 +28,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "nfl_sequence"))
 import build_current_snapshots as snapshot_builder  # noqa: E402
 import nfl_team_codes  # noqa: E402
+from nfl_identity import load_espn_not_current  # noqa: E402
 
 SKILL = {"QB", "RB", "FB", "WR", "TE"}
 INCLUDED_GROUPS = {"offense", "injuredReserveOrOut", "suspended"}
 # ESPN roster rows that are not current players. Keyed on the ESPN athlete id, never on a name. Each is
 # skipped, and recorded in the slate under sources.excluded_roster_rows. Any other unknown id still refuses.
-EXCLUDED_ESPN_ROSTER_IDS = {
-    "2548591": "Billy Kilmer, born 1939, listed as a WAS RB on ESPN's roster from 2026-12-13; not a current player",
-}
+# The reviewed list and its evidence live in data/nfl-identity-reviewed.json, shared with the ADP ingest.
+EXCLUDED_ESPN_ROSTER_IDS = load_espn_not_current()
 FORMAT = "%Y%m%dT%H%M%SZ"
 
 
