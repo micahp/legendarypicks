@@ -430,6 +430,9 @@ def capture_box_from_summary(league, game_id, summary, source="espn_summary"):
               p["away_score"], p["home_score"], p["team_abbrev"],
               p["scorer_name"], p["play_text"], p["play_type"]) for p in new])
         result["scoring_plays"] = len(existing) + len(new)
+        if league == "nhl":
+            import nhl_highlights
+            nhl_highlights.save(con, game_id, summary)
         if ctx.get("home_team") and ctx.get("away_team"):
             con.execute(
                 "INSERT OR REPLACE INTO game_context("

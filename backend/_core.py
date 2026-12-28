@@ -437,6 +437,7 @@ def _read_game_detail_from_db(lg, game_id, out):
             (lg, game_id)
         ).fetchall():
             out["scoring_plays"].append({
+                **({"playId": str(r["play_id"])} if lg == "nhl" else {}),
                 "period": r["period"], "period_disp": r["period_disp"],
                 "clock": r["clock"], "away_score": r["away_score"],
                 "home_score": r["home_score"], "team_abbrev": r["team_abbrev"],
