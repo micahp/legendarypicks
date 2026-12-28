@@ -8,6 +8,34 @@ From `backend/`, run `python3 nfl_highlights.py --game-id 401873132` with an exi
 
 Local replay of archived Dec 20 finals with real NFL.com listings yielded 19 clips and 16 play links for JAX–HOU, 25 and 21 for ATL–WAS. With the ESPN client instrumented, game detail plus plays and ten catalog reads used two ESPN fetch calls per game without a stored final (same as dev) and one with a stored final (dev used two). These checks cover completed games only. Live publication lag, future publisher markup changes and production traffic remain unverified.
 
+### Finished-game recap · 2026-12-28
+
+A finished NFL game page opens on the score, then a recap headline over a photo, the pregame featured prop with its result, four clips and the tabs. The game page is the postgame article: News recap cards link to it. Code: `backend/nfl_recap.py`, `components/Game/GameRecap.tsx`.
+
+- **Headline.** Read from the stored final: the score after which the winner was never tied or behind, named only when it came in the fourth quarter or overtime. Everything else reads "Winner beat Loser, score". No generated text.
+- **Photo.** An approved `hero` image from the [editorial library](../research/editorial-images/README.md) for the scorer or passer, matched by ESPN athlete ID. Without one the winner's team color is the background. Credit, source and license links sit below the photo.
+- **Featured prop.** Graded against the line published before kickoff. Settled props supply the player's final stat only.
+- **ESPN clips.** The stored summary already lists ESPN's videos for the game. LP shows the title, length and a link to ESPN's page, only between the stated embargo and expiry (about 48 hours). It adds no ESPN request, and it does not use the media files or thumbnails. ESPN names no play for these clips, so they never appear in play-by-play. After expiry the row falls back to the selected X posts.
+
+**Playback test, JAX at DAL (401873154), desktop and phone, on the game page at the dev address, December 28:**
+
+| Source | Result |
+|---|---|
+| X, `@dallascowboys` posts (Lamb 2137372922029248974, Spann-Ford 2137389178694291689) | Played inline. Player time and frames advanced |
+| X, `@NFL` and `@Jaguars` posts (the other six) | No player. X shows "View video on X" |
+| YouTube, NFL and Jaguars videos (luKJnmtCskI, fQNkD952T0o, 7UM1qQvDuxE, NedkF2zVDsE, TpudIeJO-lQ, n8lSxLPJGLU) | Blocked: "This video contains content from NFL, who has blocked it from display on this website or application". The watch link remains |
+
+Do not build the page around NFL YouTube embeds. Opening the videos on YouTube itself was not verified: YouTube asked this server to sign in.
+
+**Still photos.** Viewing, embedding, extracting and republishing are separate permissions. The [YouTube terms](https://www.youtube.com/static?template=terms) do not allow reproducing content without permission, and NFL Films requires a written contract for any use of NFL footage. No frame was captured. Shots to request from a licensed photo service, in order:
+
+1. Ameer Abdullah's go-ahead touchdown and celebration, Q4 11:58. Matches the headline.
+2. Montaric Brown's second interception, Q4 6:16. It set up the last field goal.
+3. George Pickens high-pointing the ball, Q2 0:23. Better for a Dallas story than a Jacksonville win.
+4. Bhayshul Tuten breaking free, Q1 12:04.
+
+These are game-clock times. The frames themselves were not reviewed.
+
 ## Objective and source decision
 
 Make Legendary Picks game detail useful during and after a game: a Highlights tab and a watch indicator on individual plays, backed by one relationship between official clips and existing canonical plays. The same relationship can later power athlete pages, personal feeds and key-moment recaps. Do not create a separate sports video network or require a new social dependency.
