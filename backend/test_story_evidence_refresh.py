@@ -201,12 +201,25 @@ def test_an_nfl_recap_never_credits_an_earlier_clinch(env, monkeypatch, board, s
                    home=dict(abbrev="DAL", name="Dallas Cowboys", score=24))
     env["raw"]("INSERT INTO scoreboard_snapshots VALUES('nfl','g1',?,?,"
                "'2025-12-20T04:30Z','2025-12-20T01:20Z','espn')", board, json.dumps(payload))
+    # Remote state must never replace a verified local box.
+    env["raw"]("CREATE TABLE game_summaries(league,espn_event_id,payload,state,completed,fetched_at)")
+    sides, blocks = [], []
+    for side, name, yards in [("away", "Trevor Lawrence", "141"), ("home", "Dak Prescott", "287")]:
+        team = dict(id=side, abbreviation=payload[side]["abbrev"])
+        sides.append(dict(team=team, homeAway=side, score=payload[side]["score"]))
+        player = dict(athlete=dict(id=name, displayName=name), stats=[yards])
+        blocks.append(dict(team=team, statistics=[dict(name="passing", keys=["passingYards"], athletes=[player])]))
+    status = dict(type=dict(state="post", completed=True, name="STATUS_FINAL"))
+    box = dict(header=dict(competitions=[dict(id="g1", status=status, competitors=sides)]),
+               boxscore=dict(players=blocks))
+    env["raw"]("INSERT INTO game_summaries VALUES('nfl','g1',?,'post',1,'2025-12-20T04:30Z')", json.dumps(box))
     out = core.generate_game_story("nfl", "g1", home="DAL", away="JAX", state=board,
                                    start_time="2025-12-20T01:20Z")
     assert env["state"]["calls"] == []
     if board == "post":
         assert asked == [{"JAX": 30, "DAL": 24}]
-        assert "30-24" in out["story"] and "clinch" not in out["story"]
+        assert "30-24" in out["story"] and "had already clinched the AFC South" in out["story"]
+        assert "This was already true" not in out["story"] and "clinching" not in out["story"]
     else:
         assert not asked and out["story"] is None  # wait for a confirmed local final
 

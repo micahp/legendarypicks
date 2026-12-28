@@ -5,6 +5,7 @@ import json
 import logging
 import sqlite3
 
+import postgame_nfl
 from postgame_story_audit import timestamp
 from postgame_story_engine import generate_recap
 from postgame_story_facts import scoreboard_bundle
@@ -12,11 +13,6 @@ from postgame_story_facts import scoreboard_bundle
 LOG = logging.getLogger(__name__)
 LEAGUES = {"nba", "nfl"}
 BAD_DATA = (KeyError, TypeError, ValueError, AttributeError, IndexError, OverflowError)
-FIELDS = {
-    "passing": {"passing_yards": "passingYards", "passing_touchdowns": "passingTouchdowns"},
-    "rushing": {"rushing_yards": "rushingYards"},
-    "receiving": {"receiving_yards": "receivingYards"},
-}
 
 
 def _integer(value):
@@ -39,6 +35,8 @@ def _box(bundle, row):
         raise ValueError("invalid capture time")
     teams = [dict(t) for t in bundle["teams"]]
     sides = {c["homeAway"]: c for c in comp["competitors"]}
+    if len(comp["competitors"]) != 2:
+        raise ValueError("ambiguous competitors")
     for team in teams:
         ref = sides[team["side"]]
         if ref["team"]["abbreviation"] != team["id"] or _integer(ref["score"]) != team["score"]:
@@ -52,12 +50,15 @@ def _box(bundle, row):
     nba = game["league"] == "nba"
     for block in summary["boxscore"]["players"]:
         team = by_id[block["team"]["id"]]
+        if block["team"].get("abbreviation", team["id"]) != team["id"]:
+            raise ValueError("inconsistent team identity")
         for group in block["statistics"]:
-            fields = {"points": "points", "rebounds": "rebounds"} if nba else FIELDS.get(group.get("name"))
-            if not fields or not set(fields.values()).issubset(group["keys"]):
+            if not nba and group.get("name") not in postgame_nfl.COLUMNS:
+                continue
+            if nba and not {"points", "rebounds"}.issubset(group["keys"]):
                 continue
             for entry in group["athletes"]:
-                if entry.get("didNotPlay") or len(entry["stats"]) != len(group["keys"]):
+                if entry.get("didNotPlay") or (nba and len(entry["stats"]) != len(group["keys"])):
                     continue
                 athlete = entry["athlete"]
                 pid, name = athlete["id"], athlete["displayName"]
@@ -65,13 +66,32 @@ def _box(bundle, row):
                     continue
                 player = players.setdefault(pid, dict(id=pid, name=name, game_id=gid, team_id=team["id"],
                     publisher_team_id=team["publisher_team_id"], source_id=box_id, stats={}))
+                if not nba and isinstance(athlete.get("position"), dict):
+                    position = athlete["position"].get("abbreviation")
+                    if position and player.setdefault("position", position) != position:
+                        raise ValueError("ambiguous player position")
                 if player["name"] != name or player["team_id"] != team["id"]:
                     raise ValueError("ambiguous player")
-                values = dict(zip(group["keys"], entry["stats"]))
-                for key, field in fields.items():
-                    n = _integer(values[field])
+                if nba:
+                    values = dict(zip(group["keys"], entry["stats"]))
+                    stats = {key: _integer(values[key]) for key in ("points", "rebounds")}
+                else:
+                    stats = postgame_nfl.read_stats(group, entry)
+                for key, n in stats.items():
                     if n is not None and player["stats"].setdefault(key, n) != n:
                         raise ValueError("inconsistent player stat")
+    if not nba:
+        totals = {}
+        for block in summary["boxscore"].get("teams") or []:
+            ref = by_id.get(block.get("team", {}).get("id"))
+            if not ref:
+                continue
+            for stat in block.get("statistics") or []:
+                if stat.get("name") == "rushingYards":
+                    yards = _integer(stat.get("displayValue"))
+                    if yards is not None and totals.setdefault(ref["id"], yards) != yards:
+                        raise ValueError("conflicting rushing totals")
+        bundle["rush_totals"] = totals
     if nba:
         for t in teams:
             if sum(p["stats"].get("points", 0) for p in players.values() if p["team_id"] == t["id"]) != t["score"]:
@@ -112,10 +132,17 @@ def render(con, league, gid):
             try:
                 _box(bundle, box)
                 richer = generate_recap(bundle)
+                if league == "nfl":
+                    if richer["gate"] == "blocked":
+                        return None
+                    story = postgame_nfl.render(bundle, json.loads(row["payload"]), richer)
+                    return (story, {t["id"]: t["score"] for t in bundle["teams"]}) if story else None
                 if richer["gate"] != "blocked":
                     base = richer
             except BAD_DATA:
                 LOG.warning("Discarded inconsistent box for %s/%s", league, gid, exc_info=True)
+    if league == "nfl":
+        return None
     return base, {t["id"]: t["score"] for t in bundle["teams"]}
 
 
@@ -123,19 +150,31 @@ def serve(con, league, gid, stakes, now):
     """Re-evaluate local facts so a late box or correction can replace a score-only recap."""
     result = render(con, league, gid)
     if not result:
+        if league == "nfl":
+            # The feed must not continue showing a superseded deterministic recap.
+            con.execute("UPDATE game_story SET evidence_stale=1 WHERE league='nfl' AND game_id=? "
+                        "AND story_phase='recap' AND deterministic=1 AND COALESCE(evidence_stale,0)=0", (gid,))
+            con.commit()
         return None
     recap, scores = result
     consequences = []
     if league == "nfl" and con.execute("SELECT 1 FROM sqlite_master WHERE name='nfl_schedule'").fetchone():
         try:
-            # Never print model instructions or credit unresolved / pre-existing outcomes.
+            # Distinguish a prior title from a consequence of this game.
             suffix = " This result settled it."
-            consequences = [s.removesuffix(suffix) for s in stakes(gid, scores) if s.endswith(suffix)]
+            from stakes import _NFL_ALREADY
+            for line in stakes(gid, scores):
+                if line.endswith(suffix):
+                    consequences.append(line.removesuffix(suffix))
+                elif line.endswith(" " + _NFL_ALREADY) and " have clinched the " in line:
+                    fact = line.removesuffix(" " + _NFL_ALREADY)
+                    prior = fact.replace(" have clinched the ", " had already clinched the ")
+                    consequences.append(prior if prior.startswith("The ") else "The " + prior)
         except (sqlite3.Error, ValueError, KeyError):
             LOG.warning("Stakes unavailable for %s", gid, exc_info=True)
     text = " ".join([recap["lede"], *recap["paragraphs"], *consequences])
     signature = hashlib.sha256((recap["engine_version"] + text).encode()).hexdigest()
-    old = con.execute("SELECT generated_at,story,evidence_hash FROM game_story WHERE league=? "
+    old = con.execute("SELECT generated_at,story,evidence_hash FROM game_story WHERE COALESCE(evidence_stale,0)=0 AND league=? "
                       "AND game_id=? AND story_phase='recap' AND deterministic=1", (league, gid)).fetchone()
     cached = bool(old and old["story"] == text and old["evidence_hash"] == signature)
     if not cached:

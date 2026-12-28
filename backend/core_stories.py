@@ -193,6 +193,11 @@ def _nfl_recap_stakes(game_id, scores=None):
                           "WHERE CAST(espn AS TEXT)=?", (str(game_id),)).fetchone()
     if row is None or row["game_type"] != "REG":
         return []
+    if scores:
+        from team_codes import normalize
+        if {normalize("nfl", code) for code in scores} != {
+                normalize("nfl", row["home_team"]), normalize("nfl", row["away_team"])}:
+            return []
     return _stakes.for_nfl_recap(row["home_team"], row["away_team"], row["gameday"], row["season"],
                                  scores)
 
@@ -1332,6 +1337,10 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
                     f"SELECT game_id FROM game_story WHERE league=? AND game_id IN ({qs}) "
                     "AND deterministic=1 AND story_phase='recap' AND evidence_hash IS NOT NULL",
                     [lg] + gid_list)}
+            if lg == "nfl" and "evidence_stale" in story_cols:
+                final_checked.difference_update(r[0] for r in con.execute(
+                    f"SELECT game_id FROM game_story WHERE league=? AND game_id IN ({qs}) AND evidence_stale=1",
+                    [lg] + gid_list))
             if "story_phase" in story_cols:
                 legacy_preview = {r[0] for r in con.execute(
                     f"SELECT game_id FROM game_story WHERE league=? AND game_id IN ({qs}) AND story_phase='preview'",
@@ -1403,7 +1412,8 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
                             and not (state_key != "post"
                                      and _preview_written_too_early(cached_at, start_time)))
         if state_key == "post" and lg in postgame_runtime.LEAGUES:
-            cache_is_current = gid in final_checked
+            # Revisit NFL finals on ingestion for late boxes and corrections.
+            cache_is_current = gid in final_checked and not (lg == "nfl" and refresh_evidence)
         recheck_deterministic_inputs = (
             refresh_evidence and lg in _DETERMINISTIC_PREVIEW_LEAGUES
             and _deterministic_story_engine_enabled() and state_key not in {"in", "post"})

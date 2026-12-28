@@ -90,6 +90,8 @@ def _card(row, now):
         if not written or not start - WINDOW <= written < start:
             return None
     elif row["state"] == "post" and game.get("completed") is True and start < now:
+        if row["league"] == "nfl" and row["legacy_stale"]:
+            return None
         phase = "recap"
         # Do not infer that a live-written legacy story is a recap merely because
         # kickoff passed. Old rows qualify only with positive final evidence.
@@ -135,6 +137,7 @@ def game_story_feed(con, *, now=None, league=None, game_id=None):
             joins.append(f"LEFT JOIN {table} {alias} ON {alias}.league=s.league AND {alias}.game_id=s.game_id")
         for field, label in (("story", "story"), ("generated_at", "at")):
             fields.append(f"{alias}.{field} AS {prefix}_{label}" if cols else f"NULL AS {prefix}_{label}")
+    fields.append("l.evidence_stale AS legacy_stale" if "evidence_stale" in legacy else "0 AS legacy_stale")
     fields.append("l.story_phase AS legacy_phase" if "story_phase" in legacy else "NULL AS legacy_phase")
     fields.append("l.deterministic AS legacy_deterministic" if "deterministic" in legacy else "NULL AS legacy_deterministic")
     # Restrict to a small date window (plus timezone day boundary); newest snapshot
