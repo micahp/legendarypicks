@@ -710,7 +710,8 @@ class AutonomousGameExecution:
             team = self.team_by_side[side]
             opponent = self.team_by_side[state['defense']]
             is_try = purpose.startswith('two_point')
-            view = dict(index=play_index, team=team, opponent=opponent, margin=self.current_score_diff,
+            view = dict(index=play_index, team=team, opponent=opponent,
+                        margin=state['try_margin'] if is_try else self.current_score_diff,
                         quarter=state['quarter'], clock=state['clock'], down=state['down'],
                         togo=state['togo'], yl=state['yl'], pending='two' if is_try else None,
                         attempt=purpose)
@@ -2090,24 +2091,34 @@ class AutonomousGameExecution:
     def try_after_touchdown(self, situation):
         scoring_side = situation['scoring_team']
         scorer = self.team_by_side[scoring_side]
-        quality = self.coaching_quality(scoring_side, 'two_point')
-        profile = getattr(self, 'coaching_profiles', {}).get(scorer, {})
-        tendency = _clamp(float(profile.get('two_point_tendency', 0.08)), 0.0, 1.0)
-        expected_two, expected_extra = 2 * 0.46, 0.94
-        urgent_two = (situation['margin'] == -2
-                      or situation['margin'] == -1 and situation['quarter'] == 4
-                      and situation['clock'] <= 120)
-        two_is_optimal = urgent_two or expected_two > expected_extra
-        if getattr(self,'research_play_policy',False):
-            # Explicit scoreboard control, not an invented engine success rate.
-            # In late/OT situations a one-point deficit can be won with two.
-            urgent_two=(situation['margin']==-2 or (situation['margin']==-1 and
-                situation['quarter'] in (4,5) and (situation['quarter']==5 or situation['clock']<=120)))
-            two_is_optimal=urgent_two
-        two_probability = (tendency + quality / 100 * (1 - tendency) if two_is_optimal
-                           else tendency * (1 - quality / 100))
-        choose_two = two_is_optimal if self.staff else random.Random(
-            self._decision_seed(self.play_index, 'two_point_choice')).random() < two_probability
+        if self.staff:
+            choice = coaching_week.try_choice(situation)
+            choose_two = choice == 'two'
+            decision = dict(policy='staff-v1', choice=choice, margin=situation['margin'],
+                            quarter=situation['quarter'], information_available=['score','quarter'])
+        else:
+            quality = self.coaching_quality(scoring_side, 'two_point')
+            profile = getattr(self, 'coaching_profiles', {}).get(scorer, {})
+            tendency = _clamp(float(profile.get('two_point_tendency', 0.08)), 0.0, 1.0)
+            expected_two, expected_extra = 2 * 0.46, 0.94
+            urgent_two = (situation['margin'] == -2
+                          or situation['margin'] == -1 and situation['quarter'] == 4
+                          and situation['clock'] <= 120)
+            two_is_optimal = urgent_two or expected_two > expected_extra
+            if getattr(self,'research_play_policy',False):
+                # Explicit scoreboard control, not an invented engine success rate.
+                # In late/OT situations a one-point deficit can be won with two.
+                urgent_two=(situation['margin']==-2 or (situation['margin']==-1 and
+                    situation['quarter'] in (4,5) and (situation['quarter']==5 or situation['clock']<=120)))
+                two_is_optimal=urgent_two
+            two_probability = (tendency + quality / 100 * (1 - tendency) if two_is_optimal
+                               else tendency * (1 - quality / 100))
+            choose_two = random.Random(self._decision_seed(
+                self.play_index, 'two_point_choice')).random() < two_probability
+            decision = dict(expected_points_two=expected_two, expected_points_extra_point=expected_extra,
+                            two_point_probability=round(two_probability, 4),
+                            coaching_quality=quality, tendency=tendency,
+                            information_available=['score','quarter','clock','expected_points_of_available_tries'])
         direction = situation.get('offense_direction', 1)
         try_index = self.play_index + 1
         if choose_two:
@@ -2117,6 +2128,7 @@ class AutonomousGameExecution:
             # LP yardline_100 measures distance to the opponent's goal.
             play_state = {'offense': side, 'defense': opponent, 'quarter': situation['quarter'],
                           'clock': situation['clock'], 'down': 1, 'togo': 2, 'yl': 2,
+                          'try_margin': situation['margin'],
                           'offense_direction': direction,
                           'exact_legal_placement':getattr(self,'exact_legal_placement',False)}
             replay_evidence=[]
@@ -2167,12 +2179,7 @@ class AutonomousGameExecution:
                                and applied.scoring_team == opponent else 0)
             record = {**game_state.try_record('two_point', made),
                       'opponent_points': opponent_points,
-                      'decision': {'expected_points_two': expected_two,
-                                   'expected_points_extra_point': expected_extra,
-                                   'two_point_probability': round(two_probability, 4),
-                                   'coaching_quality': quality, 'tendency': tendency,
-                                   'information_available': ['score', 'quarter', 'clock',
-                                                             'expected_points_of_available_tries']},
+                      'decision': decision,
                       'execution': {**generated['execution'], 'kind': 'two_point_scrimmage',
                                     'family': family}}
             if replay_evidence:
@@ -2201,12 +2208,7 @@ class AutonomousGameExecution:
                   'stat_participants': result['participants'],
                   'kicker_details': {field: result['participants'].get('kicker_' + field)
                                      for field in ('name', 'position', 'team', 'side')},
-                  'decision': {'expected_points_extra_point': expected_extra,
-                               'expected_points_two': expected_two,
-                               'two_point_probability': round(two_probability, 4),
-                               'coaching_quality': quality, 'tendency': tendency,
-                               'information_available': ['score', 'quarter', 'clock',
-                                                         'expected_points_of_available_tries']},
+                  'decision': decision,
                   'execution': {**result['execution'], 'kind': 'extra_point_field_goal'}}
         return int(made), record, None
 

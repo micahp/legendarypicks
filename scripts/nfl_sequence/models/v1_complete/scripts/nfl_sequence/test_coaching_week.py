@@ -83,6 +83,42 @@ class StaffTest(unittest.TestCase):
         self.assertEqual(restored.checkpoint(),self.w.checkpoint())
         self.assertFalse(restored.live['RSU']['pending'])
 
+    def test_cadence_and_reset(self):
+        state=dict(S,box=8,play_clock=10,can_reset=True,visual_reset=False)
+        silent=self.w.decide(state)
+        self.assertEqual((silent['cadence'],silent['kind']),('silent','run'))
+        self.assertEqual(self.w.decide(dict(state,visual_reset=True))['kind'],'pass')
+        src=c.fixture()
+        profile=src['teams']['RSU']
+        profile['film']=[r for r in profile['film'] if r['cue']!='noise']
+        verbal=c.Week(src,CAT).decide(state)
+        self.assertEqual((verbal['cadence'],verbal['kind']),('verbal','pass'))
+        self.assertEqual(silent['defense'],verbal['defense'])
+
+    def test_try_paths(self):
+        # Stop each NFL execution at the unit dispatch, before physics.
+        class Dispatch(Exception): pass
+        src=object.__new__(ag.AutonomousGameExecution)
+        src.staff=self.w
+        src.team_by_side={'A':'RSU','B':'CTU'}
+        src.teams=['RSU','CTU']
+        src.play_index=50
+        src.current_score_diff=-99
+        def kick(*args):
+            raise Dispatch('xp')
+        def scrimmage(state,*args):
+            self.assertEqual(state['try_margin'],margin)
+            raise Dispatch('two')
+        src._execute_live_special_teams=kick
+        src._prepare_scrimmage_call=scrimmage
+        for quarter in (2,4,5):
+            for margin in range(-15,16):
+                state=dict(S,quarter=quarter,margin=margin,clock=30,pending='xp',scoring_team='A')
+                expected='two' if quarter>=4 and margin in (-2,-5,-10,1,5) else 'xp'
+                self.assertEqual(self.w.decide(state)['kind'],expected)
+                with self.assertRaisesRegex(Dispatch,expected):
+                    src.try_after_touchdown(state)
+
     def test_victory_constraint(self):
         src=object.__new__(ag.AutonomousGameExecution)
         src.staff=self.w
@@ -125,7 +161,7 @@ class StaffTest(unittest.TestCase):
                 path=Path(tmp)/'staff.json'
                 path.write_text(json.dumps(src))
                 w=c.from_snapshot(path,snap,session)
-            for state in [S,dict(S,down=3,togo=10,index=2)]:
+            for state in [S,dict(S,team='CTU',opponent='RSU',down=3,togo=10,index=2)]:
                 decision=w.decide(state)
                 js="""import {buildViewerCall} from './web/autonomous-playbook.js';
                 console.log(JSON.stringify(buildViewerCall({concept:process.argv[1]})));"""
@@ -133,6 +169,13 @@ class StaffTest(unittest.TestCase):
                     'inside_zone' if decision['kind']=='run' else 'slant_flat'],cwd=ROOT))
                 c.bind(session,call,decision)
                 result,_=session.play(call)
+                events=result['events']
+                signal=next(e for e in events if e['type']=='snap_signal')
+                self.assertEqual(signal['channel'],'visual' if state['team']=='RSU' else 'voice')
+                self.assertLess(events.index(signal),next(i for i,e in enumerate(events) if e['type']=='snap'))
+                with self.assertRaisesRegex(ValueError,'staff snap signal'):
+                    c.observe_result(w,call,dict(result,events=[e for e in events if e!=signal]),
+                                     dict(staff_state=state,staff_decision=decision))
                 c.observe_result(w,call,result,dict(staff_state=state,staff_decision=decision))
             self.assertEqual(len(w.ledger),2)
         finally:

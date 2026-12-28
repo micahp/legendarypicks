@@ -113,10 +113,15 @@ def install(team, profile, cutoff, catalog):
     script = [x for x in script if not (unavailable and x['tag']=='switch')]
     save(active=script, inactive=unavailable, changes=sorted(set(unavailable)-set(outs(-1))),
          opening='kick deep and cover', return_plan='standard return lanes',
-         tempo='silent' if w['noise'] else 'normal')
+         cadence='silent' if evidence(0)['noise'] else 'verbal')
     return dict(days=chain, team=team, film=digest(film), script=script, install=menu,
                 attack=side, limit=limit, cannot=impossible, prior=rate, unavailable=unavailable,
                 cues=dict(evidence(0)), aggression=profile.get('aggression',0))
+
+
+def try_choice(s):
+    # Both callers supply the scoring team's margin after the touchdown.
+    return 'two' if s['quarter'] >= 4 and s['margin'] in (-2,-5,-10,1,5) else 'xp'
 
 
 def fourth(s):
@@ -318,8 +323,8 @@ class Week:
         if not k and self.series_team!=s['team']:
             self.series_review(s['team'])
             self.series_team=s['team']
-        if k=='xp' and s['quarter']>=4 and s['margin'] in (-2,-5,-10,1,5):
-            k='two'
+        if k=='xp':
+            k=try_choice(s)
         if not k and s['down']==4:
             k,reason=fourth(s)
         if k in ('punt','fg','xp','kickoff','safety_kick'):
@@ -330,13 +335,16 @@ class Week:
         family='run' if attack['concept'] in self.catalog['run'] else 'pass'
         # Both checks use the same pre-check public snapshot. No extra time
         # is invented when the upstream caller has no visible cues.
+        cadence=self.plans[s['team']]['days'][-1]['output']['cadence']
+        # A verbal-only reset cannot be signaled on a silent count.
+        reset=s.get('can_reset') and (cadence=='verbal' or s.get('visual_reset', True))
         if (s.get('box',0)>=8 and s.get('play_clock',0)>=6 and family=='run'
-                and 'slant_flat' in self.plans[s['team']]['install'] and s.get('can_reset')):
+                and 'slant_flat' in self.plans[s['team']]['install'] and reset):
             attack=dict(concept='slant_flat',tag='base',side=attack['side'])
             family='pass'
             entry=None
             oc+='; checked to installed slant-flat against visible eight-man box'
-        return dict(kind='two' if k=='two' else family,attack=attack,defense=defense,
+        return dict(kind='two' if k=='two' else family,cadence=cadence,attack=attack,defense=defense,
                     oc=(reason+' '+oc).strip(),dc=dc,entry=entry,ranking=[oscores,dscores])
 
     def observe(self,s,d,result):
@@ -403,13 +411,19 @@ def bind(session, call, decision):
     action=call['offense']['call']
     if action['family']!=response['family'] or call['offense']['formation']!='singleback_11':
         raise ValueError('incompatible staff play')
-    action.update(concept=response['concept'],direction=decision['attack']['side'])
+    action.update(cadence=decision['cadence'],concept=response['concept'],direction=decision['attack']['side'])
     call['defense']['call']['coverage']=response['coverage']
     call['assignments']=response['assignments']
 
 
 def observe_result(week,call,result,provenance):
     events=result['events']
+    snap=next((i for i,e in enumerate(events) if e['type']=='snap'),None)
+    if snap is not None:
+        cadence=provenance['staff_decision']['cadence']
+        signals=[e for e in events[:snap] if e['type']=='snap_signal']
+        if len(signals)!=1 or signals[0].get('cadence')!=cadence:
+            raise ValueError('missing or mismatched staff snap signal')
     thrown=next((e for e in events if e['type']=='throw'),None)
     handed=any(e['type'] in ('handoff','pitch_release') for e in events)
     sack=result['result']['event']=='sack'
@@ -418,6 +432,6 @@ def observe_result(week,call,result,provenance):
     week.observe(provenance['staff_state'],provenance['staff_decision'],dict(
         action='pass' if thrown or sack else 'run' if handed else 'unknown',
         pressure=sack or bool(thrown and (thrown.get('pressure_yards') if thrown.get('pressure_yards') is not None else 99)<2),
-        target=target,snapped=any(e['type']=='snap' for e in events),
+        target=target,snapped=snap is not None,signal=signals[0] if snap is not None else None,
         reason=result['result']['event'],yards=result['result']['yards_gained'],
         possession_changed=result['result'].get('turnover',False)))

@@ -30,7 +30,7 @@ Keep the concept separate from its presentation. Flip direction, swap receiver a
 
 ## What we observed
 
-Same fictional Ridgeline State and Coastal Tech teams, synthetic scouting, four 15-minute quarters and seed 300001. The control used LP’s original family and fourth-down selectors with fixed assignments. Both arms used GP exhibition rules. These are the final comparison figures.
+Same fictional Ridgeline State and Coastal Tech teams, synthetic scouting, four 15-minute quarters and seed 300001. The control used LP’s original family and fourth-down selectors with fixed assignments. Both arms used GP exhibition rules. These are the original figures before the integration fixes below.
 
 | RSU–CTU | Final | Events | Scrimmage | Concepts | Doubles | Sacks |
 |---|---|---:|---:|---:|---:|---:|
@@ -54,4 +54,15 @@ The control opened with an interception. The coached offense gained 5.9 on insid
 
 **Unvalidated assumptions.** Two targets make a double eligible, two stopped runs can trigger a side change, field goal range uses 55 yards and ranking weights are hand-set. The deterministic rotation selector and tempo shortcuts also need scrutiny. None is an established NFL rule.
 
-**Limits on adoption.** The 130-point total and 68 doubles warrant a review of clock, possessions, explosive plays and defensive incentives. No evidence yet of improved accuracy. Full production NFL execution, roster and ratings propagation, scoring reconciliation, broader personnel, live injuries, pre-snap observations and automated scouting remain unverified or incomplete. The exhibition cannot establish those capabilities. Preserve existing admission gates.
+**Limits on adoption.** The revised 160-point total and 64 doubles warrant a review of clock, possessions, explosive plays and defensive incentives. No evidence yet of improved accuracy. Full production NFL execution, roster and ratings propagation, scoring reconciliation, broader personnel, live injuries, pre-snap observations and automated scouting remain unverified or incomplete. The exhibition cannot establish those capabilities. Preserve existing admission gates.
+
+### Integration fixes and rerun · December 28
+
+Use [Gridiron ec83a5b7](https://github.com/micahp/gridiron-physics/commit/ec83a5b7fbb96eb9ca13bb4b8ec61bc7e562b100) for this opt-in path. The production pin stays unchanged.
+
+- Man defenders keep the assigned eligible player through blocks and play fakes. The old compiler substituted zone assignments on 63 of the original 111 pass calls. At fixed alignment the matrix now checks the committed responsibilities across concepts and tags.
+- Sunday chooses silent or verbal cadence using available noise reports. The quarterback signals the center visually or by voice before the snap. The NFL bridge checks that signal. A silent check requires a visual reset when channel availability is supplied. Cadence and huddle pace are separate. No delay, execution bonus or noise error rate is assumed.
+- Both staff paths use the exhibition try chart and the scoring team's post-touchdown margin. The chart is an uncalibrated policy. Unit dispatch agreed across 93 quarter and margin combinations.
+- In the first rerun, seed 300105 hit the 12-second limit on curls with the back protecting against a WR3 double. The unified quarterback now holds the chosen escape landmark during continuous pressure instead of recalculating the side each decision. The frozen snap resolved as a sack with the original limit. This controller change also applies to other unified local-pressure escapes.
+
+At seed 300001 the original control remained byte-identical (29–49, 288 events). The revised staff exhibition finished 88–72 with 220 events, 162 scrimmage calls, 82 visual and 80 verbal signals, 64 doubles and seven sacks. Event 14 still gained 35.113, 18.81 and 13.84 yards against double, man and zone. The high scoring remains unexplained. No production NFL replay or forecast acceptance.
