@@ -83,10 +83,11 @@ export function Discoveries({ leads, games = [] }: { leads: Lead[]; games?: Slat
                 ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={l.images.story} /></div>
                 : <MatchupBand league={l.league} game={gameOf(games, l.league, l.game_id)} className="-mx-4 -mt-4 mb-3" />}
               <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
-                <span>{LEAGUE_LABEL[l.league]}</span><span>·</span>
-                <span>{l.frozen ? 'Before the game' : `${clockCT(l.start_time)} CT`}</span>
+                <span>{LEAGUE_LABEL[l.league] || l.league.toUpperCase()}</span><span>·</span>
+                <span>{l.current?.phase.toUpperCase() || (l.frozen ? 'Before the game' : `${clockCT(l.start_time)} CT`)}</span>
               </div>
               <Link href={l.links.share}><h3 className="text-lg font-black leading-tight tracking-tight text-lp-text hover:underline">{l.headline}</h3></Link>
+              {l.current && <p className="mt-2 text-sm text-lp-muted">Pregame research · {f.player} · {f.market_label} {num(f.line)}</p>}
               <div className="mt-2"><LineBars bars={f.chart} line={f.line} height={130} /></div>
               <div className="mt-1 flex items-center justify-between text-xs text-lp-muted">
                 <span><Chip league={l.league} team={f.team} /> {f.market_label} · {f.provider}</span>

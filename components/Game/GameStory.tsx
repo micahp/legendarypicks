@@ -15,8 +15,8 @@ function stamp(iso: string | null | undefined) {
   return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }) + ' CT'
 }
 
-export default function GameStory({ league, gameId }: { league: string; gameId: string }) {
-  const key = `${league}/${gameId}`
+export default function GameStory({ league, gameId, phase }: { league: string; gameId: string; phase?: string }) {
+  const key = `${league}/${gameId}/${phase}`
   // undefined = not loaded yet (show shimmer); string = story; null = fetched, no story.
   const [story, setStory] = useState<StoryData | null | undefined>(() => storyCache.get(key))
 
@@ -29,7 +29,7 @@ export default function GameStory({ league, gameId }: { league: string; gameId: 
       .then(d => {
         // A withheld story (its facts changed and it has not been rewritten) arrives as no
         // story at all: the page shows nothing rather than claims we know are out of date.
-        const s: StoryData | null = d.story
+        const s: StoryData | null = d.story && !(d.phase === "preview" && phase && phase !== "pre")
           ? { story: d.story, generatedAt: d.generated_at || null, pregame: d.pregame || null }
           : null
         if (s) storyCache.set(key, s)
@@ -50,7 +50,7 @@ export default function GameStory({ league, gameId }: { league: string; gameId: 
   )
 
   if (!story) return null
-  return (
+  const content = (
     <div className="space-y-1.5">
       <p className="text-sm text-zinc-300 leading-relaxed border-l-2 border-emerald-600/60 pl-3">{story.story}</p>
       {story.generatedAt && <p className="pl-3 text-[11px] text-zinc-500">Updated {stamp(story.generatedAt)}</p>}
@@ -63,4 +63,11 @@ export default function GameStory({ league, gameId }: { league: string; gameId: 
       )}
     </div>
   )
+  if (['post', 'final', 'completed'].includes(phase || '')) return (
+    <details>
+      <summary className="cursor-pointer text-sm text-zinc-400">Archived game write-up</summary>
+      {content}
+    </details>
+  )
+  return content
 }

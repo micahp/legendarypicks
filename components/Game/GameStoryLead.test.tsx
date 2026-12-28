@@ -2,7 +2,7 @@ import React from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import GameStoryLead from './GameStoryLead'
 
-jest.mock('next/link', () => ({ __esModule: true, default: ({ children, href }: any) => <a href={href}>{children}</a> }))
+jest.mock('next/link', () => ({ __esModule: true, default: 'a' }))
 
 const lead = {
   league: 'nhl', game_id: '401892999', header: 'Pittsburgh Penguins at Carolina Hurricanes',
@@ -36,10 +36,9 @@ describe('GameStoryLead and the game clock', () => {
   })
 
   it('steps aside once the game is final, so the page opens on the result', async () => {
-    const fetchMock = serve('post')
-    const { container } = render(<GameStoryLead league="nhl" gameId="401892999" final />)
-    expect(container.innerHTML).toBe('')
-    expect(fetchMock).not.toHaveBeenCalled()
+    serve('post')
+    const { container } = render(<GameStoryLead league="nhl" gameId="401892999" state="post" />)
+    await waitFor(() => expect(container.innerHTML).toBe(''))
   })
 
   it('hides itself when the lead endpoint says final, even before the page knows', async () => {
@@ -52,7 +51,19 @@ describe('GameStoryLead and the game clock', () => {
   it('still opens from a shared story link after the game', async () => {
     serve('post')
     Element.prototype.scrollIntoView = jest.fn()
-    render(<GameStoryLead league="nhl" gameId="401892999" final focus />)
+    render(<GameStoryLead league="nhl" gameId="401892999" state="post" focus />)
     await waitFor(() => expect(screen.getByText(lead.headline)).toBeTruthy())
   })
+})
+
+it('leads with the final, keeps the zero and hides the frozen article until expanded', async () => {
+  const current = { phase: 'final', scores: [2, 8], headline: 'CAR score 8 goals against PIT in 8–2 win',
+    resolution: { text: 'Kaedan Korczak · Points · 0 vs 0.5 (under)' } }
+  global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ lead, frozen: true, state: 'post', current }) })
+  const { rerender } = render(<GameStoryLead league="nhl" gameId="401892999" state="post" tick="2-8" />)
+  expect(await screen.findByText(current.headline)).toBeTruthy()
+  expect(screen.getByText(current.resolution.text)).toBeTruthy()
+  expect(screen.getByText(lead.headline).closest('details')?.open).toBe(false)
+  rerender(<GameStoryLead league="nhl" gameId="401892999" state="post" tick="3-8" />)
+  await waitFor(() => expect(screen.queryByText(current.headline)).toBeNull())
 })

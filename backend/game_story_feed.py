@@ -167,12 +167,20 @@ def _with_leads(con, cards):
     try:
         import story_lead
         leads = story_lead.stored_headlines(
-            con, [(c["league"], c["game_id"]) for c in cards if c["kind"] == "preview"])
+            con, [(c["league"], c["game_id"]) for c in cards])
     except Exception:
         LOG.exception("story lead lookup failed")
         return cards
     out = []
     for card in cards:
+        if card["kind"] == "recap":
+            import game_angle
+            game = story_lead.load_game(con, card["league"], card["game_id"])
+            angle = game_angle.current(con, card["league"], card["game_id"], game or {},
+                                       leads.get((card["league"], card["game_id"])))
+            if angle and angle["phase"] == "final":
+                excerpt = (angle.get("resolution") or {}).get("text") or card["title"]
+                card = {**card, "title": angle["headline"], "excerpt": excerpt}
         lead = leads.get((card["league"], card["game_id"])) if card["kind"] == "preview" else None
         if lead and lead.get("headline"):
             card = {**card, "title": lead["headline"], "lead": lead,

@@ -169,6 +169,14 @@ def _games_from_db(league: str, game_date: str):
             "away": {"abbrev": away["team"], "score": away["score_for"]},
         })
 
+    if games and league.lower() in ("nhl", "nfl", "mlb", "ncaaf", "nba"):
+        from game_angle import detail_id
+        with closing(_db()) as con:
+            for item in games:
+                linked = detail_id(con, league.lower(), game_date, item)
+                if linked and linked != item["game_id"]:
+                    item["detail_game_id"] = linked
+
     if rejected:
         print(
             f"[scores] DB fallback rejected {len(rejected)} unpaired or "

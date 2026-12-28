@@ -8,7 +8,7 @@ homepage is where the two pilot priorities meet: pregame storytelling for acquis
 GET /api/home/edition returns every piece the page draws. Nothing here writes a sentence or
 computes a comparison of its own:
 
-  scoreboard     today's games (Central time) for NFL, NBA, NHL and college football, as
+  scoreboard     today's games for leagues with chartable prop histories, as
                  /api/{league}/games serves them;
   lead           the highest-scoring story lead (story_lead.get_lead) among today's games that
                  have not started. When every game has started, the best frozen pregame lead,
@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from contextlib import closing
 import re
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional
@@ -42,8 +43,8 @@ try:
 except Exception:  # pragma: no cover
     _CT = dt.timezone(dt.timedelta(hours=-6))
 
-SLATE_LEAGUES = ("nfl", "nba", "nhl", "ncaaf")
-LEAD_LEAGUES = tuple(lg for lg in SLATE_LEAGUES if lg in story_lead.FEATURE_MARKETS)
+SLATE_LEAGUES = tuple(story_lead.FEATURE_MARKETS)
+LEAD_LEAGUES = SLATE_LEAGUES
 FREE_CARDS = 5
 DISCOVERIES = 4
 STORIES = 6
@@ -84,6 +85,11 @@ def _parse(value) -> Optional[dt.datetime]:
 # Plain functions so tests and the proof harness can substitute the source.
 
 def load_games(lg: str, day: str) -> list:
+    if lg not in ("nfl", "nba", "nhl", "ncaaf"):
+        from _core import _db
+        with closing(_db()) as db:
+            return [json.loads(r[0]) for r in db.execute(
+                "SELECT payload FROM scoreboard_snapshots WHERE league=? AND game_date=?", (lg, day))]
     from routers.games.scoreboard import get_games
     # The route function returns the HTTP response, not the list inside it.
     return json.loads(get_games(lg, day).body)
@@ -230,7 +236,7 @@ def _score_of(lead: dict) -> float:
            for w in (lead.get("featured") or {}).get("windows") or []}
     if 5 not in win:
         return 0.0
-    return story_lead._score(win)
+    return story_lead._legacy_score(win)  # pre-v2 rows without a score
 
 
 def _opponent(game: dict, team: Optional[str]) -> Optional[str]:
@@ -383,7 +389,7 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         try:
             games_by_league[lg] = L["games"](lg, day) or []
             for g in games_by_league[lg]:
-                espn_id = L["espn_game_id"](con, lg, str(g.get("game_id")))
+                espn_id = g.get("detail_game_id") or L["espn_game_id"](con, lg, str(g.get("game_id")))
                 if espn_id:
                     g["game_id"] = espn_id
         except Exception as exc:  # one league's outage never blanks the page
@@ -404,10 +410,19 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         if not lead:
             continue
         frozen = bool(out.get("frozen"))
-        leads.append({**lead, "frozen": frozen, "state": g["state"], "rank_score": _score_of(lead)})
+        current = out.get("current")
+        if current and frozen:
+            # Never overwrite the saved pregame version or imply its player drove the result.
+            lead = {**lead, "headline": current["headline"], "current": current,
+                    "body": (current.get("resolution") or {}).get("text") or "Pregame research · " + lead["headline"],
+                    "links": {**lead["links"], "share": g["link"]}}
+        leads.append({**lead, "frozen": frozen, "state": g["state"],
+                      "rank_score": current["rank"] if current else _score_of(lead)})
     leads.sort(key=lambda l: (l["frozen"], -l["rank_score"], l.get("start_time") or ""))
     games = {(g["league"], g["game_id"]): g for g in slate}
-    for i, l in enumerate(leads):
+    for i, l in enumerate(leads[:1 + DISCOVERIES]):
+        if l.get("current"):
+            continue  # a recap may feature a different player than the pregame chart
         f = l.get("featured") or {}
         opp = _opponent(games.get((l["league"], str(l["game_id"]))) or {}, f.get("team"))
         slots = ("hero", "mobile") if i == 0 else ("story",)
@@ -422,7 +437,7 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     lead = leads[0] if leads else None
     if lead is None:
         absent["lead"] = ("no game today has a verified featured prop" if slate
-                          else "no NFL, NBA, NHL or college football games today")
+                          else "no games on today’s slate")
     discoveries = leads[1:1 + DISCOVERIES]
 
     free_cards = [_research_card(l, l["frozen"]) for l in leads[:FREE_CARDS]]

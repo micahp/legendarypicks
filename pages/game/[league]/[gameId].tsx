@@ -280,23 +280,27 @@ export default function GameDetailPage() {
 
   // ONE props fetch for the page. Both the "What decided it" panel and the Props tab
   // are views over the same response — fetching per component downloaded it twice.
-  const gameProps = useGameProps(league, gameId)
+  const phase = (detail?.state || '').toLowerCase()
+  const gameProps = useGameProps(loading ? undefined : league, gameId, isFinalState(phase))
 
   // Fetch detail (NBA/NHL path) or minimal context (other leagues)
   useEffect(() => {
     if (!league || !gameId) return
+    let active = true
+    setDetail(null)
     ;(async () => {
       setLoading(true)
       if (usesDetail) {
         const d = await SportsService.getGameDetail(league, gameId)
-        setDetail(d)
+        if (active) setDetail(d)
       } else {
         // For per-tab leagues, just get minimal context from detail endpoint (strength records)
         const d = await SportsService.getGameDetail(league, gameId)
-        setDetail(d)
+        if (active) setDetail(d)
       }
-      setLoading(false)
+      if (active) setLoading(false)
     })()
+    return () => { active = false }
   }, [league, gameId])
 
   // Keep the detail header current across scheduled → live → final. A page
@@ -327,6 +331,26 @@ export default function GameDetailPage() {
   // Show the final score when the game is over, the live score while in progress.
   const displayScore = useMemo(() => detail?.final_score ?? detail?.live_score ?? null, [detail])
   const gameState = detail?.state ?? null
+
+  useEffect(() => {
+    if (loading || !detail || window.location.hash !== '#props') return
+    const target = document.getElementById('props')
+    if (!target) return
+    const scroll = () => target.scrollIntoView({ block: 'start' })
+    scroll()
+    // The async lead and recap can shift the anchor after Next's initial scroll.
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scroll) : null
+    if (target.parentElement) observer?.observe(target.parentElement)
+    const stop = () => observer?.disconnect()
+    const timer = window.setTimeout(stop, 4000)
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    events.forEach(e => window.addEventListener(e, stop, { once: true }))
+    return () => {
+      stop()
+      window.clearTimeout(timer)
+      events.forEach(e => window.removeEventListener(e, stop))
+    }
+  }, [loading, league, gameId, showTabs, !!detail])
 
   // No page-level wrapper: Layout provides bg-ink-900 + max-w-6xl main + padding
   if (loading) return <div className="max-w-4xl mx-auto animate-pulse space-y-3"><div className="h-28 bg-zinc-800 rounded-2xl"/><div className="h-64 bg-zinc-800 rounded-xl"/></div>
@@ -387,19 +411,20 @@ export default function GameDetailPage() {
       ) : null}
       {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
       {/* The pregame story lead: one verified comparison beside one featured prop
-          (docs/STRATEGY-pregame-stories.md). Self-hides when no verified lead exists and once
-          the game is final, so a finished game opens on its result; ?story=lead (the shared
-          link) still opens it and scrolls to it. */}
-      {league && gameId && lg !== 'wc' && (
-        <GameStoryLead league={league} gameId={gameId} focus={router.query.story === 'lead'} final={isFinalState(gameState)} />
+          (docs/STRATEGY-pregame-stories.md). Self-hides when no verified lead exists;
+          ?story=lead (the shared link) scrolls to it. */}
+      {league && gameId && (
+        <GameStoryLead key={lg + gameId} league={league} gameId={gameId} state={phase}
+          tick={displayScore ? String(displayScore.away) + '-' + displayScore.home : ''}
+          focus={router.query.story === 'lead' && !router.asPath.endsWith('#props')} />
       )}
       {league && gameId && (lg === 'wc'
         ? <WCContext gameId={gameId} />
-        : <GameStory league={league} gameId={gameId} />)}
+        : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase} />)}
 
       {/* The settled lines that moved furthest past their own number — the "leaders"
           slot on a finished game, self-hides until anything has settled. */}
-      {league && gameId && (
+      {league && gameId && ['post','final','completed'].includes(phase) && (
         <WhatDecidedIt leaders={gameProps.leaders} settledLines={gameProps.settledLines} />
       )}
 
@@ -499,11 +524,11 @@ export default function GameDetailPage() {
         <>
           {/* Leagues without detail tabs retain the existing standalone props surface. */}
           {league && gameId && (
-            <GameProps
+            <div id="props" className="scroll-mt-20"><GameProps
               league={league} players={gameProps.players}
               settledLines={gameProps.settledLines} edgeLabel={gameProps.edgeLabel}
               loading={gameProps.loading}
-            />
+            /></div>
           )}
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-12 text-center">
             <p className="text-zinc-500 text-sm">Detailed stats aren&apos;t available for this sport yet.</p>

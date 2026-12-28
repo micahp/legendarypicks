@@ -19,7 +19,7 @@ function gameHref(game: Game) {
   if (game.league === 'COD') {
     return game.detailGameId ? `/game/call-of-duty/${game.detailGameId}` : '/esports/call-of-duty'
   }
-  return `/game/${game.league?.toLowerCase()}/${game.gameId}`
+  return `/game/${game.league?.toLowerCase()}/${game.detailGameId || game.gameId}`
 }
 
 const LEAGUE_PRIORITY = ['NBA', 'MLB', 'NHL', 'NFL', 'UNL', 'FRIENDLIES', 'LCUP', 'MLS', 'LIGAMX', 'NCAAF', 'COD', 'WC', 'ATP', 'WTA', 'UFC']
