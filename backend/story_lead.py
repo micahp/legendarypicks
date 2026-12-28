@@ -460,7 +460,14 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
     # Highest score; ties to the bigger line (the more prominent player), then the name.
     candidates.sort(key=lambda c: (-c["score"], -float(c["prop"]["line"]), c["prop"]["player_name"]))
     pick = candidates[0]
-    lead = _write(lg, game_id, game, start, pick, now, L)
+    # Keep the first card at the root for existing readers, including game_angle.
+    # Rank once. The four runners-up use the same verified histories and cutoff.
+    lead = _write(lg, game_id, game, start, pick, now)
+    lead["stakes"] = _matchup_stakes(lg, game, L)
+    lead["alternatives"] = [
+        {**_write(lg, game_id, game, start, candidate, now), "score": round(candidate["score"], 4)}
+        for candidate in candidates[1:5]
+    ]
     old = min(candidates, key=lambda c: (-c["legacy"], -float(c["prop"]["line"]), c["prop"]["player_name"]))
     lead["ranking"] = {"version": 2, "candidates": len(candidates),
                        "previous_selection": {k: old["prop"][k] for k in ("player_id","player_name","market","line")},
@@ -472,7 +479,32 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
 
 # --------------------------------------------------------------------------- writing
 
-def _write(lg, game_id, game, start, pick, now, L) -> dict:
+def _matchup_stakes(lg, game, L):
+    home, away = game.get("home") or {}, game.get("away") or {}
+    stakes_lines = []
+    for side, verb_word in ((home, "enter"), (away, "arrive")):
+        ab = side.get("abbrev")
+        record = side.get("record")
+        strength = L["strength"](lg, ab) or {}
+        streak = strength.get("streak") if isinstance(strength, dict) else None
+        if not record:
+            continue
+        sentence = f"The {side.get('name') or ab} {verb_word} at {record}"
+        streak_text = _streak_words(streak)
+        if streak_text:
+            sentence += f" {streak_text}"
+        stakes_lines.append(sentence + ".")
+    season = None
+    try:
+        season = int(game.get("season")) if game.get("season") else None
+    except (TypeError, ValueError):
+        season = None
+    certain = L["stakes"](lg, away.get("abbrev"), home.get("abbrev"), season) or []
+
+    return stakes_lines + list(certain)
+
+
+def _write(lg, game_id, game, start, pick, now) -> dict:
     prop, games, values, win = pick["prop"], pick["games"], pick["values"], pick["windows"]
     verb, unit, label, _ = FEATURE_MARKETS[lg][prop["market"]]
     line = float(prop["line"])
@@ -536,26 +568,6 @@ def _write(lg, game_id, game, start, pick, now, L) -> dict:
               "cleared": float(g["value"]) > line} for g in games[:longest]]
 
     home, away = game.get("home") or {}, game.get("away") or {}
-    stakes_lines = []
-    for side, verb_word in ((home, "enter"), (away, "arrive")):
-        ab = side.get("abbrev")
-        record = side.get("record")
-        strength = L["strength"](lg, ab) or {}
-        streak = strength.get("streak") if isinstance(strength, dict) else None
-        if not record:
-            continue
-        sentence = f"The {side.get('name') or ab} {verb_word} at {record}"
-        streak_text = _streak_words(streak)
-        if streak_text:
-            sentence += f" {streak_text}"
-        stakes_lines.append(sentence + ".")
-    season = None
-    try:
-        season = int(game.get("season")) if game.get("season") else None
-    except (TypeError, ValueError):
-        season = None
-    certain = L["stakes"](lg, away.get("abbrev"), home.get("abbrev"), season) or []
-
     local = start.astimezone(_CT)
     header = (f"{away.get('name') or away.get('abbrev')} at {home.get('name') or home.get('abbrev')}"
               f" · {local.strftime('%a, %b')} {local.day} · {local.strftime('%-I:%M %p').lower()} CT")
@@ -583,7 +595,6 @@ def _write(lg, game_id, game, start, pick, now, L) -> dict:
         "caveat": (f"Each result uses the same {_num(line)} threshold. These figures describe past "
                    f"performances. They do not show the lines offered in those games or the "
                    f"probability of clearing {when.lower() if when in ('Tonight’s', 'Today’s') else when} line."),
-        "stakes": stakes_lines + list(certain),
         "start_time": _iso(start),
         "links": {
             "history": f"/player/{prop['player_id']}?league={lg}&market={prop['market']}&line={_num(line)}",
@@ -625,9 +636,10 @@ def _fingerprint(lead: dict) -> str:
     """Everything a reader can see, minus words that depend only on the clock."""
     stable = {k: v for k, v in lead.items() if k not in ("updated_at",)}
     stable = json.loads(json.dumps(stable))
-    for word in ("Tonight’s", "Today’s"):
-        stable["headline"] = stable["headline"].replace(word, "WHEN")
-        stable["caveat"] = stable["caveat"].replace(word.lower(), "when")
+    for card in [stable, *stable.get("alternatives", [])]:
+        for word in ("Tonight’s", "Today’s"):
+            card["headline"] = card["headline"].replace(word, "WHEN")
+            card["caveat"] = card["caveat"].replace(word.lower(), "when")
     return hashlib.sha256(json.dumps(stable, sort_keys=True).encode()).hexdigest()
 
 
