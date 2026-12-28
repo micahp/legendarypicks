@@ -10,7 +10,7 @@ export interface SlateGame {
 // approved for that player, team, opponent and slot: the card keeps its team color.
 export interface EditorialImage {
   id: string; url: string; focal: { x: number; y: number }; width?: number | null; height?: number | null
-  credit: string | null; license?: string | null; source?: string | null; kind: string
+  credit: string | null; license?: string | null; license_url?: string | null; source?: string | null; kind: string
   changes?: string | null; disclosure: string | null; test_only: boolean
 }
 export interface Window { games: number; cleared: number; pushes?: number; pct: number }

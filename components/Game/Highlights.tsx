@@ -10,6 +10,7 @@ export interface Clip {
   playId: string | null
   thumbnail?: string
   duration?: number
+  source?: string
 }
 
 type Feed = { gameId: string; clips: Clip[]; checkedAt: string | null; failed?: boolean }
@@ -46,7 +47,7 @@ export function useHighlights(gameId?: string, live = false) {
 export function ClipLink({ clip, compact = false }: { clip: Clip; compact?: boolean }) {
   const seconds = clip.duration
   return (
-    <a href={clip.url} target="_blank" rel="noopener noreferrer" aria-label={`Watch on NFL.com: ${clip.title}`}
+    <a href={clip.url} target="_blank" rel="noopener noreferrer" aria-label={`Watch on ${clip.source || 'NFL.com'}: ${clip.title}`}
       className={`group flex gap-3 text-sm items-center ${compact ? 'my-2 w-fit' : 'py-3'}`}>
       <span className={`relative flex shrink-0 items-center justify-center rounded-lg overflow-hidden bg-zinc-800 aspect-video ${compact ? 'w-28' : 'w-28 sm:w-48'}`}>
         {clip.thumbnail && <img src={clip.thumbnail} loading="lazy" alt="" onError={e => { e.currentTarget.hidden = true }}
@@ -60,7 +61,7 @@ export function ClipLink({ clip, compact = false }: { clip: Clip; compact?: bool
       </span>
       <span>
         {!compact && <span className="block font-bold text-zinc-100 group-hover:text-blue-300">{clip.title}</span>}
-        <span className="text-xs text-blue-300">NFL.com <svg className="inline" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M3 13L13 3M4 3H13V12" /></svg></span>
+        <span className="text-xs text-blue-300">{clip.source || 'NFL.com'} <svg className="inline" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M3 13L13 3M4 3H13V12" /></svg></span>
       </span>
     </a>
   )
@@ -69,7 +70,7 @@ export function ClipLink({ clip, compact = false }: { clip: Clip; compact?: bool
 export default function Highlights({ feed }: { feed?: Feed }) {
   if (!feed) return <p role="status">Loading highlights…</p>
   const posts = selections[feed.gameId]
-  if (!feed.checkedAt && !posts) return <p role="status">Highlights are unavailable right now.</p>
+  if (!feed.checkedAt && !posts && !feed.clips.length) return <p role="status">Highlights are unavailable right now.</p>
   return (
     <section aria-label="NFL highlights">
       <div className="flex flex-wrap justify-between gap-2 items-center">
