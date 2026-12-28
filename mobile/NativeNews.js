@@ -2,7 +2,8 @@
 import { ActivityIndicator, Image, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { Theme } from './ui';
 import { getJson } from './apiClient.cjs';
-import { gameStories, gameStoryLabel, gameStoryPath, feedKey, mergeFeed } from './gameStoryFeed.cjs';
+import { gameStories, gameStoryLabel, gameStoryPath, feedKey, mergeFeed, recapPicture } from './gameStoryFeed.cjs';
+import RecapPicture from './RecapPicture';
 
 const leagueOrder = ['nfl', 'mlb', 'nba', 'nhl', 'mls', 'ncaaf', 'ufc', 'tennis', 'esports'];
 const label = key => ({ home: 'All leagues', tennis: 'Tennis', esports: 'Esports', wc: 'FIFA World Cup' }[key] || key?.toUpperCase());
@@ -28,6 +29,7 @@ export function GameStoryDetail({ story, navigate }) {
   return <ScrollView contentContainerStyle={styles.detail}>
     <Text style={styles.muted}>{label(story.league)} · {gameStoryLabel(story)}</Text>
     <Text accessibilityRole="header" style={styles.articleTitle}>{article?.title || story.title}</Text>
+    {story.kind === 'recap' && <RecapPicture picture={recapPicture(article || story)} height={220} muted={styles.muted} />}
     <Text style={styles.muted}>Legendary Picks · {dateLabel(article?.story_time || story.story_time)}</Text>
     {article ? <Text style={styles.articleBody}>{article.body}</Text> : error ?
       <Pressable accessibilityRole="button" onPress={()=>setRevision(n=>n+1)}><Text style={styles.link}>Story no longer available or failed to load. Try again.</Text></Pressable> :
@@ -163,6 +165,7 @@ export default function NativeNews({ onStory, openExternal, active=true }) {
                 onPress={() => conversation ? onStory(item) : openExternal(item.url)}>
                 {isFeatured && !!item.image_url && <Image source={{uri:item.image_url}} resizeMode="cover"
                   style={isLead ? styles.leadImage : styles.featureImage} />}
+                {item.kind === 'recap' && <RecapPicture picture={recapPicture(item)} muted={styles.muted} />}
                 <Text style={styles.muted}>{[label(item.league), item.kind ? gameStoryLabel(item) : item.source, item.source_count > 1 && !conversation ? item.source_count + ' sources' : null, dateLabel(item.story_time || item.published)].filter(Boolean).join(' · ')}</Text>
                 <Text style={isLead ? styles.articleTitle : styles.text}>{item.title || item.headline}</Text>
                 {isFeatured && !!item.image_source && item.image_source !== item.source && <Text style={styles.muted}>Image: {item.image_source}</Text>}

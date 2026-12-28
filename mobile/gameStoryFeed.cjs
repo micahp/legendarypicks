@@ -29,4 +29,25 @@ function homeFeed(conversations, stories) {
   const first=mergeFeed(conversations.slice(0,2),games.slice(0,3));
   return mergeFeed(first,mergeFeed(conversations.slice(2),games.slice(3)).slice(0,5-first.length));
 }
-module.exports = {gameStories,gameStoryLabel,gameStoryPath,feedKey,mergeFeed,homeFeed};
+// NFL recap picture (docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md): the free photo the
+// server chose for the headline, with its credit, or LP's score graphic. Only the site's own
+// editorial paths become image addresses, and only https links are kept for credit.
+const https = value => typeof value === 'string' && /^https:\/\/[^\s]+$/.test(value) ? value : null;
+const side = value => value && typeof value.abbrev === 'string' && Number.isFinite(value.score)
+  ? {abbrev:value.abbrev, name:typeof value.name === 'string' ? value.name : value.abbrev, score:value.score,
+     color:typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color) ? value.color : null} : null;
+function recapPicture(row, apiBase) {
+  if (!row || row.kind !== 'recap' || row.fallback === undefined) return null;
+  const {editorialUri} = require('./homeData.cjs');
+  const raw = row.image, uri = raw && editorialUri(raw.url, apiBase);
+  const f = row.fallback, away = side(f?.away), home = side(f?.home);
+  return {
+    image: uri ? {uri, id:String(raw.id || uri), focal:{x:Number.isFinite(raw.focal?.x) ? raw.focal.x : 50, y:Number.isFinite(raw.focal?.y) ? raw.focal.y : 35},
+      credit:typeof raw.credit === 'string' ? raw.credit : null, caption:raw.archive_caption || raw.participant_caption || null,
+      source:https(raw.source), license:https(raw.license), licenseName:raw.license_name || null, changes:raw.changes || null,
+      alt:typeof raw.alt === 'string' ? raw.alt : ''} : null,
+    fallback: away && home ? {league:row.league, away, home, winner:f.winner === 'away' || f.winner === 'home' ? f.winner : null,
+      stat:typeof f.stat === 'string' ? f.stat : null} : null,
+  };
+}
+module.exports = {gameStories,gameStoryLabel,gameStoryPath,feedKey,mergeFeed,homeFeed,recapPicture};
