@@ -78,6 +78,10 @@ def team_key(team: str) -> str:
 _CC = re.compile(r"^https?://creativecommons\.org/(?P<path>licenses/(?P<kind>by|by-sa)/(?P<ver>\d\.\d)"
                  r"(?:/(?P<jur>[a-z]{2}))?|publicdomain/(?P<pd>zero|mark)/(?P<pdver>1\.0))/?(?:deed\.[a-z-]+)?$", re.I)
 _SHORT = re.compile(r"^cc[ -](?P<kind>by|by-sa)[ -](?P<ver>\d\.\d)(?:[ -](?P<jur>[a-z]{2}))?$", re.I)
+# Rights that are disputed, uncertain or conditional are never treated as free.
+_DOUBT = re.compile(r"disput|uncertain|unclear|question|doubt|unknown|unverified|possibly|may be|might be|"
+                    r"not sure|contested|needs? (review|permission)|deletion|delete|speedy", re.I)
+_PD_NAMES = {"public domain", "cc0", "cc0 1.0", "pdm", "pdm 1.0", "public domain mark", "public domain mark 1.0"}
 _BLOCKED = re.compile(r"\b(nc|nd)\b|non-?commercial|no ?deriv|noderiv|all rights reserved|fair use|"
                       r"permission needed|copyrighted free use \(needs|test only", re.I)
 
@@ -101,14 +105,21 @@ def license_gate(meta: Dict[str, Any]) -> Dict[str, Any]:
     if not short and not url:
         out["reason"] = "no machine-readable license"
         return out
+    doubt = " ".join([joined, _plain(meta.get("Restrictions")), _plain(meta.get("Permission")),
+                      _plain(meta.get("Copyrighted"))])
+    if _DOUBT.search(doubt):
+        out["reason"] = f"rights disputed or uncertain ({short or url})"
+        return out
     if _BLOCKED.search(joined) or "-nc" in url.lower() or "-nd" in url.lower():
         out["reason"] = f"license forbids commercial use or changes ({short or url})"
         return out
     low = short.lower()
     m_url = _CC.match(url) if url else None
     m_short = _SHORT.match(short)
-    pd_short = low in ("public domain", "cc0", "cc0 1.0", "pdm", "pdm 1.0", "public domain mark") or low.startswith("pd-") \
-        or low.startswith("public domain")
+    pd_short = low in _PD_NAMES
+    if not pd_short and (low.startswith("pd") or low.startswith("public domain")):
+        out["reason"] = f"public-domain claim that is not a plain public-domain grant ({short})"
+        return out
     copyrighted = str(meta.get("Copyrighted") or "").strip().lower()
     if pd_short:
         if url and not (m_url and m_url.group("pd")):
@@ -198,7 +209,7 @@ COLLEGE = re.compile(r"\b(university|college|state|tech)\b.*\bfootball\b|\bncaa\
 
 PERSON_CATEGORY = re.compile(r"[A-Z][a-zA-Z.'-]+(?: [A-Z][a-zA-Z.'-]+){1,3}(?: (?:Jr\.|Sr\.|II|III|IV))?(?: \(American football\))?")
 NOT_PERSON = re.compile(r"stadium|field|bowl|football|season|game|league|team|uniform|county|city|park|center|"
-                        r"centre|arena|dome|university|college|school|camp|photograph|files?|images?|uploaded|"
+                        r"centre|arena|dome|university|college|school|camp|\bstate\b|institute|academy|photograph|files?|images?|uploaded|"
                         r"national|american|united|states|nfl|super|pro|hall|fame|day|week|month|"
                         r"\d", re.I)
 
@@ -225,7 +236,40 @@ def teams_named(text: str) -> List[str]:
     return [code for code, name in nfl_teams().items() if f" {fold(name)} " in hay]
 
 
-def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+DAY_WORDS = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|"
+                       r"may|june|july|august|september|october|november|december|night|week|wild|card|"
+                       r"divisional|conference|championship|street|avenue|road|north|south|east|west)\b", re.I)
+NAME_SEQ = re.compile(r"\b[A-Z][a-z'’.-]+(?:\s+(?:[A-Z][a-z'’.-]+|[A-Z]\.|Jr\.|Sr\.|II|III|IV)){1,3}")
+WIDE = re.compile(r"stadium|\bfield\b|crowd|\bfans\b|huddle|line of scrimmage|formation|sideline|kickoff|tunnel|"
+                  r"flyover|anthem|\bplayers\b|\bteam\b|aerial|panorama|wide view|overview|exterior|interior", re.I)
+
+
+def _team_words() -> set:
+    return {w for name in nfl_teams().values() for w in fold(name).split()}
+
+
+def people_named(text: str, besides: Optional[str] = None) -> List[str]:
+    """Person-like names in a caption (two to four capitalized words) that are not the athlete,
+    a team, a place, a day or a football term. Strict on purpose: a false hit only keeps a
+    photo unpublished."""
+    words, mine = _team_words(), [fold(v) for v in name_variants(besides)] if besides else []
+    out = []
+    for m in NAME_SEQ.finditer(text or ""):
+        seq = m.group(0)
+        rest = f" {fold(seq)} "
+        for v in mine:
+            rest = rest.replace(f" {v} ", " ")
+        rest = rest.strip()
+        parts = rest.split()
+        if len(parts) < 2 or teams_named(seq) or NOT_PERSON.search(seq) or DAY_WORDS.search(seq) or COLLEGE.search(seq + " football"):
+            continue
+        if any(p in words for p in parts):
+            continue
+        out.append(seq)
+    return out
+
+
+def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]], humans: Optional[set] = None) -> Dict[str, Any]:
     """Who and what a candidate shows, from its own metadata and structured data.
 
     file: title, description, categories, date (DateTimeOriginal), depicts (Wikidata ids).
@@ -250,29 +294,43 @@ def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]]) -> Dict[st
     elif STADIUM.search(text):
         out["scene"] = "stadium"
     out["season"] = nfl_season(out["date"])
-    if athlete is None:
-        return out
     depicts = [d for d in file.get("depicts") or [] if d]
+    if athlete is None:
+        # A team scene must be wide and show no one in particular: no personal category, no
+        # person named in the caption, and no person in its structured "depicts" data.
+        people = [c for c in cats if PERSON_CATEGORY.fullmatch(c) and not NOT_PERSON.search(c) and not teams_named(c)]
+        people += people_named(desc) + people_named(title.replace("File:", "").rsplit(".", 1)[0])
+        if depicts and humans is None:
+            people.append("(could not check who it depicts)")
+        people += [d for d in depicts if humans and d in humans]
+        out["people"] = people
+        out["wide"] = bool(WIDE.search(text))
+        return out
     personal = {fold(c.replace("Category:", "")) for c in athlete.get("categories") or []}
     in_personal = any(fold(c) in personal for c in cats)
-    named = _names_in(" ".join([title, desc]), athlete["name"])
+    # The caption (description or structured caption) must name him; a filename does not count.
+    named = _names_in(desc, athlete["name"])
     # Commons files a photo of several players under each one's personal category, so another
-    # person-like category means the photo shows more than him.
+    # person-like category, or another person named in the caption, means it shows more than him.
     crowd = [c for c in cats if fold(c) not in personal and PERSON_CATEGORY.fullmatch(c)
-             and not NOT_PERSON.search(c) and not teams_named(c)]
+             and not NOT_PERSON.search(c) and not teams_named(c)] + people_named(desc, athlete["name"])
+    known = athlete.get("humans")
     if athlete.get("qid") and athlete["qid"] in depicts:
-        # Other people the file depicts (Wikidata items that are humans), looked up by the worker.
-        others = [d for d in depicts if d != athlete["qid"] and d in (athlete.get("humans") or ())]
-        if others and not (in_personal and named):
-            out["identity_reason"] = "depicts several items and his own category/caption does not single him out"
+        rest = [d for d in depicts if d != athlete["qid"]]
+        if rest and known is None:
+            out["identity_reason"] = "could not check who else it depicts"
+        elif [d for d in rest if d in known] and not (in_personal and named and not crowd):
+            out["identity_reason"] = "depicts other people and his own category and caption do not single him out"
         else:
             out.update(verified=True, method="depicts")
     elif in_personal and named and not crowd:
         out.update(verified=True, method="category+caption")
     elif in_personal and named:
-        out["identity_reason"] = f"also filed under {crowd[0]}: shows more than him"
+        out["identity_reason"] = f"also shows {crowd[0]}"
+    elif in_personal:
+        out["identity_reason"] = "in his category, but no caption names him"
     elif named:
-        out["identity_reason"] = "named in the file text only, no structured or category evidence"
+        out["identity_reason"] = "named in the caption only, no structured or category evidence"
     else:
         out["identity_reason"] = "no evidence this file shows him"
     return out
@@ -290,6 +348,12 @@ def tier_of(ev: Dict[str, Any], story: Dict[str, Any]) -> Tuple[Optional[int], s
     if ev.get("subject_kind") == "team":
         if team not in teams:
             return None, "team scene does not name this team"
+        if who.get("people") is None:
+            return None, "team scene was not checked for people"
+        if who["people"]:
+            return None, f"shows a particular person ({who['people'][0]}), not a team scene"
+        if not who.get("wide") and scene != "stadium":
+            return None, "not a wide, contextual team scene"
         if scene == "game" and date == day and (not opp or opp in teams):
             return (1 if story.get("subject_id") is None else 5), "team in action in this game"
         if scene in ("game", "stadium", "unknown", "warmup", "practice"):

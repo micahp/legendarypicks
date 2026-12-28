@@ -252,7 +252,8 @@ def search_files(t, con, subject_key: str, queries: List[str]) -> Tuple[List[str
 
 def file_metadata(t, titles: List[str]) -> Tuple[List[Dict[str, Any]], List[str]]:
     """License metadata, a 1600 px rendition, captions, categories and structured "depicts" for each
-    file, 50 at a time. Returns (files, titles that could not be read)."""
+    file, 50 at a time. Returns (files, titles that could not be read fully). A file whose
+    structured data could not be read is listed as unreadable and still returned with depicts None."""
     files, missed = [], []
     titles = list(dict.fromkeys(titles))
     for i in range(0, len(titles), PAGE):
@@ -276,7 +277,7 @@ def file_metadata(t, titles: List[str]) -> Tuple[List[Dict[str, Any]], List[str]
             missed += chunk
             continue
         ids = [f"M{pid}" for pid in pages if isinstance(pid, int)]
-        depicts: Dict[str, List[str]] = {}
+        depicts: Optional[Dict[str, List[str]]] = {}
         captions: Dict[str, str] = {}
         if ids:
             try:
@@ -287,7 +288,8 @@ def file_metadata(t, titles: List[str]) -> Tuple[List[Dict[str, Any]], List[str]
                                     for c in st.get("P180", [])]
                     captions[mid] = ((ent.get("labels") or {}).get("en") or {}).get("value") or ""
             except Refused:
-                pass
+                depicts = None
+                missed += [p["title"] for p in pages.values()]
         for pid, p in pages.items():
             info = (p.get("imageinfo") or [{}])[0]
             if not info or not str(info.get("mime", "")).startswith("image/") or p.get("missing"):
@@ -300,19 +302,20 @@ def file_metadata(t, titles: List[str]) -> Tuple[List[Dict[str, Any]], List[str]
                           "meta": meta, "categories": p.get("categories") or [],
                           "description": " ".join(x for x in (rp._plain(meta.get("ImageDescription")), captions.get(mid, "")) if x)[:1200],
                           "date": rp._plain(meta.get("DateTimeOriginal"))[:40],
-                          "depicts": [d for d in depicts.get(mid, []) if d]})
+                          "depicts": None if depicts is None else [d for d in depicts.get(mid, []) if d]})
     return files, missed
 
 
-def humans(t, qids: Iterable[str]) -> set:
-    """Which of these Wikidata items are people (P31 = Q5)."""
+def humans(t, qids: Iterable[str]) -> Optional[set]:
+    """Which of these Wikidata items are people (P31 = Q5), or None when any lookup failed:
+    an unknown answer never counts as "nobody else is in the photo"."""
     qids = sorted(set(q for q in qids if q))
     out = set()
     for i in range(0, len(qids), PAGE):
         try:
             ents = api(t, WIKIDATA, {"action": "wbgetentities", "ids": "|".join(qids[i:i + PAGE]), "props": "claims"}).get("entities") or {}
         except Refused:
-            continue
+            return None
         for qid, e in ents.items():
             kinds = {(((c.get("mainsnak") or {}).get("datavalue") or {}).get("value") or {}).get("id")
                      for c in (e.get("claims") or {}).get("P31", [])}
@@ -504,14 +507,20 @@ def evaluate(con, t, media: Path, subject_key: str, athlete: Optional[Dict[str, 
              lp_id: Optional[str] = None) -> Dict[str, int]:
     """Gate every file and store the verdict. A file that cannot be fetched keeps its last stored
     verdict, so an outage never removes a valid photo."""
-    counts = {"eligible": 0, "rejected": 0, "kept": 0}
+    counts = {"eligible": 0, "rejected": 0, "kept": 0, "unchecked": 0}
+    qid = (athlete or {}).get("qid")
+    others = {d for f in files for d in (f.get("depicts") or []) if d != qid}
+    known = humans(t, others) if others else set()
     if athlete is not None:
-        others = {d for f in files for d in f.get("depicts") or [] if d != athlete.get("qid")}
-        athlete = {**athlete, "humans": humans(t, others) if others else set()}
+        athlete = {**athlete, "humans": known}
     now = dt.datetime.now(dt.timezone.utc).isoformat()
     for f in files:
         lic = rp.license_gate(f["meta"])
-        who = rp.classify(f, athlete)
+        if f.get("depicts") is None:  # structured data unreadable: identity cannot be checked this run
+            who = {"verified": False, "scene": "unknown", "teams": [], "people": ["(could not check who it depicts)"],
+                   "identity_reason": "could not check who it depicts"}
+        else:
+            who = rp.classify(f, athlete) if athlete is not None else rp.classify(f, None, humans=known)
         ev = {k: f.get(k) for k in ("source_id", "title", "page", "url", "width", "height", "sha1", "date", "depicts",
                                     "description", "categories")}
         ev.update(provider="commons", license=lic, classification=who, evidence_at=now, lp_id=lp_id,
@@ -524,6 +533,12 @@ def evaluate(con, t, media: Path, subject_key: str, athlete: Optional[Dict[str, 
         if athlete is not None and not who["verified"]:
             _save(con, subject_key, ev, "rejected", "identity: " + (who["identity_reason"] or "not verified"))
             counts["rejected"] += 1
+            counts["unchecked"] += "could not check" in (who["identity_reason"] or "")
+            continue
+        if athlete is None and who.get("people"):
+            _save(con, subject_key, ev, "rejected", f"team scene: shows {who['people'][0]}")
+            counts["rejected"] += 1
+            counts["unchecked"] += "could not check" in who["people"][0]
             continue
         if who["scene"] == "unknown" and athlete is not None:
             _save(con, subject_key, ev, "rejected", "scene: neither game action nor a clear portrait, practice or warmup")
@@ -635,7 +650,21 @@ def work_subject(con, t, media, story, force=False) -> Dict[str, Any]:
             files, missed = file_metadata(t, search_titles)
             counts = evaluate(con, t, media, key, None, files)
             detail = {"searches": states, "files": len(files), "unreadable": len(missed), **counts}
-        complete = all(v == "exhausted" for v in detail["searches"].values()) and not detail["unreadable"]
+        # Complete only when every search ran to its end, every file was read and downloaded, and
+        # every identity lookup answered. Anything else is retried on the next run.
+        problems = []
+        if any(v != "exhausted" for v in detail["searches"].values()):
+            problems.append("search not exhausted")
+        if detail["unreadable"]:
+            problems.append(f"{detail['unreadable']} files not fully readable")
+        if detail.get("kept"):
+            problems.append(f"{detail['kept']} downloads failed")
+        if detail.get("unchecked"):
+            problems.append(f"{detail['unchecked']} files whose people could not be checked")
+        if key.startswith("player:") and str(detail["athlete"].get("identity", "")).startswith("Wikidata unavailable"):
+            problems.append("Wikidata unavailable")
+        detail["problems"] = problems
+        complete = not problems
         con.execute("""INSERT OR REPLACE INTO recap_photo_work(league, game_id, subject_key, evidence_rev, policy_version,
                        status, detail_json, done_at) VALUES ('nfl',?,?,?,?,?,?,?)""",
                     (story["game_id"], key, rev, rp.POLICY, "complete" if complete else "incomplete",

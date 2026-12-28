@@ -51,7 +51,8 @@ def evidence(source, lp_id, scene="game", teams=("BAL",), date="2024-12-21", ver
                         "url": CC_BY["LicenseUrl"], "name": "CC BY 2.0", "share_alike": False},
             "classification": {"verified": verified, "scene": scene, "teams": list(teams), "date": date,
                                "season": rp.nfl_season(date), "college": college,
-                               "identity_reason": None if verified else "no evidence this file shows him"},
+                               "identity_reason": None if verified else "no evidence this file shows him",
+                               **({"people": [], "wide": True} if subject_kind == "team" else {})},
             "crops": {s: dict(ok) if crops else {"ok": False, "reason": "soft"} for s in rp.SLOTS}}
 
 
@@ -338,6 +339,9 @@ class Worker(unittest.TestCase):
         self.assertTrue((self.media / row["file"]).is_file())
         pages = [c for c in t.calls if c.get("cmtitle") == "Category:Justice Hill"]
         self.assertGreaterEqual(len(pages), 2)
+        college = self.con.execute("SELECT COUNT(*) FROM recap_photo_candidates WHERE status='eligible' AND "
+                                   "source_id<>'commons:9000'").fetchone()[0]
+        self.assertEqual(college, 60)  # the college files stay eligible for tier 3; NFL action outranks them
         self.assertFalse(any("chat" in str(c) for c in t.calls))
 
     def test_news_home_and_detail_read_the_same_choice_with_no_requests_or_jobs(self):
@@ -398,6 +402,39 @@ class Worker(unittest.TestCase):
         self.assertEqual(rows, {"library:ill": "rejected", "commons:9000": "eligible"})
 
 
+    def test_failed_downloads_leave_the_work_resumable(self):
+        broken = FakeCommons()
+        broken.get_bytes = lambda url: (_ for _ in ()).throw(worker.Refused("upload host down"))
+        self.run_worker(broken)
+        status = self.con.execute("SELECT status FROM recap_photo_work WHERE subject_key='player:501'").fetchone()[0]
+        self.assertEqual(status, "incomplete")
+        healthy = FakeCommons()
+        self.run_worker(healthy)
+        self.assertTrue(healthy.calls)
+        self.assertEqual(self.con.execute("SELECT status FROM recap_photo_candidates WHERE source_id='commons:9000'"
+                                          ).fetchone()[0], "eligible")
+
+    def test_an_unreadable_people_lookup_never_verifies_by_depicts_and_stays_resumable(self):
+        class Flaky(FakeCommons):
+            def get_json(self, url):
+                q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+                if "wikidata" in url and q.get("action") == "wbgetentities" and q.get("ids") == "Q77":
+                    return {"error": {"code": "ratelimited"}}
+                if "commons" in url and q.get("action") == "wbgetentities":
+                    return {"entities": {"M9000": {"statements": {"P180": [
+                        {"mainsnak": {"datavalue": {"value": {"id": "Q1"}}}},
+                        {"mainsnak": {"datavalue": {"value": {"id": "Q77"}}}}]}}}}
+                return super().get_json(url)
+        t = Flaky()
+        t.cat = [{"ns": 6, "title": "File:Ravens vs Bengals 2024.jpg"}]
+        self.run_worker(t)
+        row = self.con.execute("SELECT status, reason FROM recap_photo_candidates WHERE source_id='commons:9000'").fetchone()
+        self.assertEqual(row[0], "rejected")
+        self.assertIn("could not check", row[1])
+        self.assertEqual(self.con.execute("SELECT status FROM recap_photo_work WHERE subject_key='player:501'").fetchone()[0],
+                         "incomplete")
+
+
 class Crops(unittest.TestCase):
     def test_local_checks_pass_a_clear_subject_and_fail_a_tiny_or_soft_one(self):
         good = worker.crop_checks(picture())
@@ -416,3 +453,68 @@ class Crops(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewFindings(unittest.TestCase):
+    """The five findings from Micah's independent review of f0b6b6f2, plus their siblings."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.media = Path(folder.name)
+
+    def team_ev(self, f, humans=None):
+        who = rp.classify(f, None, humans=humans) if humans is not None else rp.classify(f, None)
+        ev = evidence("commons:" + str(abs(hash(f["title"])) % 10 ** 6), None, subject_kind="team")
+        ev["classification"] = who
+        (self.media / ev["file"]).write_bytes(b"x")
+        return ev
+
+    def pick(self, ev, subject):
+        return rp.select("nfl", "401873149", "2026-12-27", "BAL", "CLE", subject, "standout", "story", [ev], self.media)
+
+    def test_an_opposing_players_close_up_is_never_a_team_photo(self):
+        garrett = {"title": "File:Myles Garrett 2026.jpg", "date": "2026-12-27",
+                   "description": "Cleveland Browns defensive end Myles Garrett rushes against the Baltimore Ravens",
+                   "categories": ["Category:Myles Garrett", "Category:Cleveland Browns players"]}
+        for subject in ("501", None):
+            self.assertIsNone(self.pick(self.team_ev(garrett), subject)["image"], subject)
+        uncategorized = {"title": "File:Browns at Ravens 2026.jpg", "date": "2026-12-27",
+                         "description": "Myles Garrett of the Cleveland Browns tackles in the game against the Baltimore Ravens",
+                         "categories": []}
+        self.assertIsNone(self.pick(self.team_ev(uncategorized), None)["image"])
+        depicted = {"title": "File:Ravens Browns 2026 game.jpg", "date": "2026-12-27", "depicts": ["Q77"],
+                    "description": "Baltimore Ravens game against the Cleveland Browns", "categories": []}
+        self.assertIsNone(self.pick(self.team_ev(depicted, humans={"Q77"}), None)["image"])
+
+    def test_a_wide_stadium_scene_still_serves_as_team_context(self):
+        wide = {"title": "File:M&T Bank Stadium 2026.jpg", "date": "2026-12-27",
+                "description": "Wide view of M&T Bank Stadium during the Baltimore Ravens game against the Cleveland Browns",
+                "categories": ["Category:M&T Bank Stadium"]}
+        out = self.pick(self.team_ev(wide), "501")
+        self.assertEqual(out["tier"], 5)
+
+    def test_disputed_or_uncertain_public_domain_is_rejected(self):
+        for meta in ({"LicenseShortName": "Public domain disputed"}, {"LicenseShortName": "PD-disputed"},
+                     {"LicenseShortName": "Public domain (uncertain)"}, {"LicenseShortName": "PD-US-unpublished"},
+                     {"LicenseShortName": "Public domain", "UsageTerms": "Copyright status disputed"},
+                     {"LicenseShortName": "Public domain", "Restrictions": "copyright status questionable"},
+                     {**CC_BY, "UsageTerms": "license disputed"}):
+            self.assertFalse(rp.license_gate(meta)["ok"], meta)
+        self.assertTrue(rp.license_gate({"LicenseShortName": "Public domain", "Copyrighted": "False"})["ok"])
+
+    def test_a_filename_and_category_without_a_caption_naming_him_is_not_enough(self):
+        hill = {"name": "Justice Hill", "qid": "Q1", "categories": ["Category:Justice Hill"]}
+        no_caption = {"title": "File:Justice Hill 43.jpg", "description": "", "categories": ["Category:Justice Hill"]}
+        self.assertFalse(rp.classify(no_caption, hill)["verified"])
+        other = {"title": "File:Justice Hill.jpg", "description": "Justice Hill and Lamar Jackson celebrate a touchdown",
+                 "categories": ["Category:Justice Hill"]}
+        who = rp.classify(other, hill)
+        self.assertFalse(who["verified"])
+        self.assertIn("Lamar Jackson", who["identity_reason"])
+        fine = {"title": "File:IMG_2041.jpg",
+                "description": "Baltimore Ravens running back Justice Hill (43) rushes against the Cincinnati Bengals on Thursday Night Football",
+                "categories": ["Category:Justice Hill"]}
+        self.assertTrue(rp.classify(fine, hill)["verified"])
+
+
