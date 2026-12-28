@@ -640,6 +640,42 @@ def award_packs(con: sqlite3.Connection, league: str, game_id: str, summary: Dic
     return awarded, False
 
 
+def preview_pack(con: sqlite3.Connection, league: str, game_id: str, device_id: str,
+                 summary: Dict[str, Any]) -> Optional[int]:
+    """A pack that was NOT earned, for recording the rip and reveal on dev (LP_COLLECTIBLES_PREVIEW=1).
+
+    Its cards are the same real top performers from the game's completed box score, but the pack
+    records 0 of 0 picks, and the app labels it "Preview, not earned". Never enabled in production."""
+    info = game_info(summary)
+    if not (info["state"] == "post" and info["completed"]):
+        return None
+    performers = top_performers(summary)
+    if len(performers) < PACK_CARDS:
+        return None
+    t = now_ms()
+    cur = con.execute(
+        "INSERT OR IGNORE INTO collectible_packs(code, device_id, league, game_id, title, away_abbrev, home_abbrev,"
+        " away_color, home_color, game_date, picks_correct, picks_total, card_count, created_at)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,0,0,?,?)",
+        (_code(), device_id, league, str(game_id), pack_title(league, info), info["away"].get("abbrev"),
+         info["home"].get("abbrev"), info["away"].get("color"), info["home"].get("color"), info["game_date"], PACK_CARDS, t))
+    if not cur.rowcount:
+        return None
+    pack_id = cur.lastrowid
+    for slot, p in enumerate(performers):
+        team = info["away"] if info["away"].get("abbrev") == p["team_abbrev"] else info["home"]
+        con.execute(
+            "INSERT INTO collectible_cards(code, source, device_id, kind, league, game_id, subject, athlete_id,"
+            " athlete_name, team_abbrev, team_name, team_color, team_alt_color, jersey, ribbon, away_abbrev,"
+            " home_abbrev, game_date, event_label, stat_line, pack_id, created_at)"
+            " VALUES(?,?,?, 'game_night', ?,?, 'athlete', ?,?,?,?,?,?,?, 'Game night', ?,?,?, 'Final', ?,?,?)",
+            (_code(), "preview:%d:%d" % (pack_id, slot), device_id, league, str(game_id), p["athlete_id"], p["name"],
+             p["team_abbrev"], team.get("name"), team.get("color"), team.get("alt_color"), p["jersey"],
+             info["away"].get("abbrev"), info["home"].get("abbrev"), info["game_date"], p["stat_line"], pack_id, t))
+    con.commit()
+    return pack_id
+
+
 # --------------------------------------------------------------------------- reading for the app
 
 def _owner_clause(device_id: Optional[str], account_id: Optional[str], table: str = "") -> Tuple[str, List[Any]]:
@@ -677,11 +713,13 @@ def card_view(con: sqlite3.Connection, row: Dict[str, Any], clips: Optional[Dict
     photo = card_photo(con, row["league"], row["athlete_id"], row["team_abbrev"], opponent) \
         if row["subject"] == "athlete" else None
     clip = (clips or {}).get(row.get("goal_play_id")) if row.get("goal_play_id") else None
+    preview = str(row.get("source") or "").startswith("preview:")
     return {
         "code": row["code"], "kind": row["kind"], "league": row["league"], "gameId": row["game_id"],
         "subject": row["subject"], "athleteId": row["athlete_id"], "name": row["athlete_name"] or row["team_name"],
         "team": row["team_abbrev"], "teamName": row["team_name"], "color": row["team_color"],
-        "altColor": row["team_alt_color"], "jersey": row["jersey"], "ribbon": row["ribbon"],
+        "altColor": row["team_alt_color"], "jersey": row["jersey"],
+        "ribbon": "Preview, not earned" if preview else row["ribbon"], "preview": preview,
         "away": row["away_abbrev"], "home": row["home_abbrev"], "gameDate": row["game_date"],
         "lockedAt": row["locked_at_ms"], "eventAt": row["event_at_ms"], "eventLabel": row["event_label"],
         "statLine": row["stat_line"], "rarity": rarity(row["crowd_count"], row["crowd_total"]),
@@ -697,6 +735,7 @@ def pack_view(row: Dict[str, Any]) -> Dict[str, Any]:
         "away": row["away_abbrev"], "home": row["home_abbrev"], "awayColor": row["away_color"],
         "homeColor": row["home_color"], "gameDate": row["game_date"], "picksCorrect": row["picks_correct"],
         "picksTotal": row["picks_total"], "cardCount": row["card_count"], "openedAt": row["opened_at"],
+        "preview": row["picks_total"] == 0,
         "createdAt": row["created_at"],
     }
 

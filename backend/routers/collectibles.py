@@ -8,6 +8,7 @@ many fans on one game cost one publisher request per 20 seconds. Nothing here se
 scheduled job (collectibles.py settle, legendarypicks-collectibles.timer) owns all writes
 except placing a pick and opening a pack.
 """
+import os
 import sqlite3
 import time
 from contextlib import closing
@@ -190,3 +191,35 @@ def claim(x_device_id: Optional[str] = Header(None), authorization: Optional[str
         if missing:
             return missing
         return _json({"claimed": core.claim(con, device, account)})
+
+
+@router.post("/api/collectibles/preview-pack")
+async def preview_pack(request: Request, x_device_id: Optional[str] = Header(None)):
+    """Dev only (LP_COLLECTIBLES_PREVIEW=1): a pack labeled "Preview, not earned" from a real final,
+    so the rip and reveal can be recorded before a fan earns one. 404 everywhere else."""
+    if os.environ.get("LP_COLLECTIBLES_PREVIEW") != "1":
+        return _json({"error": "not found"}, 404)
+    device = _device(x_device_id)
+    if not device:
+        return _json({"error": "device id required"}, 400)
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    league = str(data.get("league") or "").lower()
+    game_id = str(data.get("gameId") or "").strip()
+    if league not in core.LIVE_PICK_LEAGUES or not game_id:
+        return _json({"error": "an NHL league and gameId are required"}, 400)
+    try:
+        summary = _summary(league, game_id)
+    except Exception as exc:
+        return _json({"error": "game unavailable: %s" % type(exc).__name__}, 502)
+    with closing(_con()) as con:
+        missing = _unavailable(con)
+        if missing:
+            return missing
+        pack_id = core.preview_pack(con, league, game_id, device, summary)
+        if not pack_id:
+            return _json({"error": "needs a completed game with three point-getters, once per device"}, 409)
+        row = con.execute("SELECT * FROM collectible_packs WHERE id=?", (pack_id,)).fetchone()
+    return _json(core.pack_view(dict(row)))

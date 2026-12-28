@@ -90,6 +90,7 @@ function shareMessage(card) {
 
 function packSubtitle(pack) {
   if (!pack) return '';
+  if (pack.preview || !pack.picksTotal) return 'Preview, not earned';
   return `${pack.picksCorrect} of ${pack.picksTotal} picks correct`;
 }
 

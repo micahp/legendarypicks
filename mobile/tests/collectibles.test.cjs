@@ -61,5 +61,6 @@ test('next-goal state on the game page', () => {
 
 test('packs', () => {
   assert.equal(c.packSubtitle({ picksCorrect: 3, picksTotal: 3 }), '3 of 3 picks correct');
+  assert.equal(c.packSubtitle({ picksCorrect: 0, picksTotal: 0, preview: true }), 'Preview, not earned');
   assert.deepEqual(c.sealedPacks({ packs: [{ code: 'a' }, { code: 'b', openedAt: 1 }] }).map(p => p.code), ['a']);
 });

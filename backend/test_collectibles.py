@@ -220,6 +220,23 @@ class Packs(unittest.TestCase):
         self.assertEqual(c.pack_title("nhl", info), "Battle of Alberta")
 
 
+class PreviewPack(unittest.TestCase):
+    def test_preview_pack_is_labeled_and_never_counts_as_earned(self):
+        con = _db()
+        pack_id = c.preview_pack(con, "nhl", GAME, "d9", FINAL)
+        self.assertIsNotNone(pack_id)
+        self.assertIsNone(c.preview_pack(con, "nhl", GAME, "d9", FINAL))  # once per device and game
+        pack = c.my_collection(con, "d9", None)["packs"][0]
+        self.assertTrue(pack["preview"])
+        self.assertEqual((pack["picksCorrect"], pack["picksTotal"]), (0, 0))
+        cards = c.open_pack(con, pack["code"], "d9", None)["cards"]
+        self.assertEqual({card["ribbon"] for card in cards}, {"Preview, not earned"})
+        self.assertTrue(all(card["preview"] for card in cards))
+
+    def test_preview_needs_a_completed_game(self):
+        self.assertIsNone(c.preview_pack(_db(), "nhl", GAME, "d9", _live(FINAL, LORENZ_2ND)))
+
+
 class PublicCardAndRarity(unittest.TestCase):
     def test_sealed_pack_cards_are_not_public(self):
         con = _db()

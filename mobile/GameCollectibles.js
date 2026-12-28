@@ -182,7 +182,7 @@ export default function GameCollectibles({ league, gameId, state, active }) {
         <Pressable key={p.code} accessibilityRole="button" onPress={() => setPackOpen(p)} style={s.banner}>
           <SealedPack pack={p} width={72} />
           <View style={{ flex: 1, gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Check /><Text style={s.bannerTitle}>Game pack earned</Text></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Check /><Text style={s.bannerTitle}>{p.preview ? 'Preview pack' : 'Game pack earned'}</Text></View>
             <Text style={s.bannerLine}>{packSubtitle(p)}</Text>
             <Pulse><View style={s.cta}><Text style={s.ctaText}>Open pack</Text></View></Pulse>
           </View>
