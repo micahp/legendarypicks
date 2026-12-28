@@ -32,6 +32,7 @@ from contextlib import closing
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import _core  # noqa: E402
+import espn_client as espn  # noqa: E402
 from core_snapshots import capture_box, ensure_final_box_ledger  # noqa: E402
 
 LEAGUES = ("nba", "nhl")
@@ -72,28 +73,31 @@ def run(leagues=LEAGUES, lookback_days=150, limit=60, dry_run=False, out=sys.std
     counts = {"candidates": len(todo), "captured": 0, "not_completed": 0,
               "no_team_stats": 0, "failed": 0, "from_stored": 0, "from_espn": 0}
     print(f"final boxes: {len(todo)} finished game(s) missing a completed capture", file=out)
-    for league, game_id in todo:
-        if dry_run:
-            print(f"  would capture {league} {game_id}", file=out)
-            continue
-        try:
-            result = capture_box(league, game_id)
-        except Exception as exc:  # one game's publisher failure must not stop the rest
-            counts["failed"] += 1
-            print(f"  FAILED {league} {game_id}: {exc}", file=sys.stderr)
-            continue
-        if result.get("final"):
-            counts["captured"] += 1
-            counts["from_stored" if result["source"] == "stored_summary" else "from_espn"] += 1
-            print(f"  {league} {game_id}: {result['team_rows']} team rows, "
-                  f"{result['scoring_plays']} scoring plays ({result['source']})", file=out)
-        elif result.get("state") == "post" and not result.get("completed"):
-            counts["not_completed"] += 1
-            print(f"  {league} {game_id}: over but not completed, retry tomorrow", file=out)
-        else:
-            counts["no_team_stats"] += 1
-            print(f"  {league} {game_id}: summary had no team totals "
-                  f"(state={result.get('state')})", file=out)
+    # Paced like the other batch jobs: ESPN refuses on a per-minute burst, and the live
+    # site shares the same allowance.
+    with espn.batch_pacing():
+        for league, game_id in todo:
+            if dry_run:
+                print(f"  would capture {league} {game_id}", file=out)
+                continue
+            try:
+                result = capture_box(league, game_id)
+            except Exception as exc:  # one game's publisher failure must not stop the rest
+                counts["failed"] += 1
+                print(f"  FAILED {league} {game_id}: {exc}", file=sys.stderr)
+                continue
+            if result.get("final"):
+                counts["captured"] += 1
+                counts["from_stored" if result["source"] == "stored_summary" else "from_espn"] += 1
+                print(f"  {league} {game_id}: {result['team_rows']} team rows, "
+                      f"{result['scoring_plays']} scoring plays ({result['source']})", file=out)
+            elif result.get("state") == "post" and not result.get("completed"):
+                counts["not_completed"] += 1
+                print(f"  {league} {game_id}: over but not completed, retry tomorrow", file=out)
+            else:
+                counts["no_team_stats"] += 1
+                print(f"  {league} {game_id}: summary had no team totals or no scoring plays "
+                      f"(state={result.get('state')})", file=out)
     print("final boxes: " + ", ".join(f"{k}={v}" for k, v in counts.items()), file=out)
     return counts
 

@@ -202,6 +202,27 @@ class AFinishedNhlGamePageShowsBothTabs(_Db):
         self.assertEqual(len(final["team_stats"]), 2)
         self.assertEqual(self.rows("SELECT status FROM final_box_captures"), [("captured",)])
 
+    def test_the_captured_plays_never_change_the_published_final(self):
+        """A shootout's rows carry the shootout tally, so their MAX is not the final."""
+        self.snapshot("post")
+        summary = _summary()
+        summary["plays"] = [p for p in summary["plays"] if p["id"] != "g9"]
+        self.store_summary(summary)
+        self.publisher(error=AssertionError("stored"))
+        for _ in range(2):
+            out = gd.get_game_detail("nhl", GAME)
+            self.assertEqual(out["final_score"], {"home": 8, "away": 2})
+        self.assertEqual(out["scoring_plays"][-1]["home_score"], 7, "the plays do disagree")
+
+    def test_a_final_summary_without_plays_keeps_the_stored_goals(self):
+        self.snapshot("post")
+        core_snapshots.capture_box_from_summary("nhl", GAME, _summary(state="in", completed=False))
+        empty = dict(_summary(), plays=[])
+        result = core_snapshots.capture_box_from_summary("nhl", GAME, empty)
+        self.assertFalse(result["final"])
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM scoring_plays"), [(10,)])
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM final_box_captures"), [(0,)])
+
     def test_a_game_that_has_not_started_asks_no_publisher(self):
         self.snapshot("pre")
         self.publisher(error=AssertionError("pre-game must not fetch a box"))
@@ -256,6 +277,13 @@ class TheScheduledCaptureNeedsNoPageView(_Db):
         self.publisher(_summary())
         self.run_job(lookback_days=30, limit=1)
         self.assertEqual(self.fetches, [("nhl", GAME)])
+
+    def test_the_fan_out_is_paced(self):
+        self.snapshot("post")
+        self.publisher(_summary())
+        with mock.patch.object(job.espn, "batch_pacing", wraps=job.espn.batch_pacing) as pacing:
+            self.run_job(lookback_days=30)
+        pacing.assert_called_once()
 
     def test_postponed_games_are_retried_rather_than_marked_captured(self):
         self.snapshot("post")

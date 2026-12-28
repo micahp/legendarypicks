@@ -413,7 +413,7 @@ def capture_box_from_summary(league, game_id, summary, source="espn_summary"):
     with closing(_db()) as con:
         ensure_final_box_ledger(con)
         result["team_rows"] = _upsert_team_rows(con, league, game_id, team_stats, now)
-        if final:
+        if final and plays:
             con.execute("DELETE FROM scoring_plays WHERE league=? AND game_id=?", (league, game_id))
             existing = set()
         else:
@@ -429,7 +429,7 @@ def capture_box_from_summary(league, game_id, summary, source="espn_summary"):
               p["period"], p["period_disp"], p["clock"],
               p["away_score"], p["home_score"], p["team_abbrev"],
               p["scorer_name"], p["play_text"], p["play_type"]) for p in new])
-        result["scoring_plays"] = len(plays) if final else len(existing) + len(new)
+        result["scoring_plays"] = len(existing) + len(new)
         if ctx.get("home_team") and ctx.get("away_team"):
             con.execute(
                 "INSERT OR REPLACE INTO game_context("
@@ -438,9 +438,9 @@ def capture_box_from_summary(league, game_id, summary, source="espn_summary"):
                 ") VALUES(?,?,?,?,?,?,?,?,?)",
                 (league, game_id, now, ctx["home_team"], ctx["away_team"],
                  ctx["venue_name"], ctx["venue_city"], ctx["attendance"], ctx["officials"]))
-        # A completed summary with no team totals is not a captured box; leave the
-        # game a candidate so the next run tries again.
-        if final and result["team_rows"]:
+        # A completed summary with no team totals or no scoring plays is not a captured
+        # box; keep what was stored and leave the game a candidate for the next run.
+        if final and result["team_rows"] and plays:
             con.execute(
                 "INSERT OR REPLACE INTO final_box_captures(league,game_id,captured_at,status,"
                 "source,team_rows,scoring_plays) VALUES(?,?,?,?,?,?,?)",

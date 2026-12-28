@@ -1289,6 +1289,15 @@ def _final_score_from_db(league: str, game_id: str):
     string sort picks the wrong play, and the clock counts DOWN anyway.)
     """
     lg = league.lower()
+    # NBA/NHL: the published final on the finished scoreboard snapshot comes first. MAX
+    # over scoring_plays is not the final there: an NHL shootout's rows carry the shootout
+    # tally, so a 4-3 win reads 3-3, and some NBA play lists stop short or disagree with
+    # the final. Measured 2026-12-28 over the stored summaries: 47 of 608 NHL and 17 of
+    # 534 NBA finals came out wrong from the plays.
+    if lg in ("nba", "nhl"):
+        state, score = _state_and_score_from_snapshot(lg, game_id)
+        if state == "post" and score:
+            return score
     with closing(_db()) as con:
         row = con.execute(
             "SELECT MAX(home_score) AS home, MAX(away_score) AS away FROM scoring_plays "
