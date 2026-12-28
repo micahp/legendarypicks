@@ -1002,14 +1002,13 @@ class EveryIngestedSportsCatalogueIsChecked(unittest.TestCase):
         "Soccer": {160},
         # 129, 131 and 479 shipped in the relay: Fantasy Score, with no published formula.
         "NFL": {130, 129, 131, 479},
-        "CFB": {138, 139},
+        "CFB": {138, 139, 484},  # 484 first shipped 2026-11-15: Fantasy Score
         "MLB": {236, 237, 300, 480},  # 480 first shipped 2026-10-05: Fantasy Score
         "NHL": {95},
         # Other NBA markets are outside this milestone's Core 7 + PRA + FGM +
-        # FTM scope. FGM and FTM are not present in the archived relay payloads
-        # under a verified Game market id, so no id is inferred for them.
-        # 134 is an unsupported Fantasy Score; 303 is the out-of-scope Triple Double.
-        "NBA": {38, 39, 40, 42, 44, 45, 49, 53, 54, 55, 56, 133, 134, 302, 303},
+        # FTM scope. FGM and FTM are in KNOWN_GAPS below.
+        # 134 and 135 (first shipped 2026-12-08) are unsupported Fantasy Scores; 303 is the out-of-scope Triple Double.
+        "NBA": {38, 39, 40, 42, 44, 45, 49, 53, 54, 55, 56, 133, 134, 135, 302, 303},
     }
     # NOT deliberate -- markets the relay publishes that we do not yet take. This
     # gate found them on 2026-08-26 the moment it stopped being Soccer-only. They
@@ -1020,8 +1019,12 @@ class EveryIngestedSportsCatalogueIsChecked(unittest.TestCase):
         "MLB": {215, 223, 225, 227},
         # First shipped 2026-10-05: 1 Assisted Tackles, 27 Solo Tackles, 28 Tackles +
         # Assists (defensive box-score lines not yet settled for NFL), 2 Completion
-        # Percentage (a ratio, no settlement mapping yet).
-        "NFL": {1, 2, 27, 28},
+        # Percentage (a ratio, no settlement mapping yet). First shipped 2026-11-17:
+        # 6 Fumbles Lost, on 42 of the archived days since.
+        "NFL": {1, 2, 6, 27, 28},
+        # First shipped 2026-12-25, that day only: 43 FT Made, 48 FG Made. Both are in
+        # scope and now have a verified id; they are not mapped yet.
+        "NBA": {43, 48},
     }
     CATALOGUES = {
         "Soccer": "SOCCER_GAME_MARKETS",
