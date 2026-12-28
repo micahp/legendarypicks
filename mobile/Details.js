@@ -1,7 +1,9 @@
 import React, { useContext, useState, useEffect } from "react";
 import { View, Share, Linking, Alert } from "react-native";
 import { Theme, T, Item, Button, Search, wrap } from "./ui";
-import { Notice, Players } from "./Boards";
+import { usePickRecord, useReloadWhenActive } from "./PickRecord";
+import { logOnce } from "./participation";
+import { Notice } from "./Boards";
 import { athletes, followedAthletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
 import { useResource } from "./data";
@@ -210,91 +212,69 @@ export function History({ person }) {
     </>
   );
 }
-export function Game({ game, p, save, open, follow, active }) {
-  const c = useContext(Theme);
-  const players = athletes.filter((a) => game.teams.includes(a.team));
-  const pick = p.picks?.[game.id];
+export function Game({ game, follow, active }) {
+  useReloadWhenActive(active);
   return (
     <NativeScoreDetail path={"/game/" + game.id} game={game} active={active}>
-      {game.state === "Scheduled" &&
-        !game.dayOnly &&
-        game.time > Date.now() && (
-          <>
-            <T size={22} bold>
-              Who wins?
-            </T>
-            <T color={c.muted}>Your pick stays on this device.</T>
-            <View style={wrap}>
-              {game.teams.map((team) => (
-                <Button
-                  key={team}
-                  label={team}
-                  selected={pick?.team === team}
-                  onPress={() => {
-                    if (Date.now() >= game.time)
-                      return Alert.alert("Picks are closed");
-                    save({ picks: { ...p.picks, [game.id]: { team, game } } });
-                  }}
-                />
-              ))}
-            </View>
-          </>
-        )}
-      {!!players.length && (
-        <>
-          <T size={22} bold>
-            Players
-          </T>
-          <Players rows={players} open={open} limit={6} />
-        </>
-      )}
       <View style={wrap}>
         {game.teams.filter((t) => t !== "TBD").map((t) => follow(t, t))}
       </View>
     </NativeScoreDetail>
   );
 }
-export function Play({ p, jump, open, navigate, nbaPreviewEnabled = false }) {
+
+function CompetitionCard({ item, open }) {
   const c = useContext(Theme);
-  const picks = Object.values(p.picks || {}).sort(
-    (a, b) => b.game.time - a.game.time,
+  const tone = item.status === "live" ? c.live : item.status === "open" ? c.action : c.muted;
+  return (
+    <View style={{ gap: 4, paddingVertical: 12, borderTopWidth: 1, borderColor: c.line }}>
+      <T bold size={18}>{item.title}</T>
+      <T size={14} color={c.muted}>{item.rules}</T>
+      <T bold size={14} color={tone}>{item.statusLabel}</T>
+      {item.kind === "dfs" && (
+        <Button label={item.status === "open" ? "Build a lineup" : "View contest"} onPress={() => open(nbaPreviewRoute())} />
+      )}
+      {item.kind === "picks" && (
+        <Button label={item.status === "locked" || item.status === "final" ? "See picks" : "Make picks"} onPress={() => open({ type: "Predict", league: item.league })} />
+      )}
+    </View>
   );
+}
+
+export function Play({ p, jump, open, navigate, active, nbaPreviewEnabled = false }) {
+  const c = useContext(Theme);
+  const record = usePickRecord();
+  useReloadWhenActive(active);
+  useEffect(() => {
+    if (active && record.items.length) logOnce("play-competitions", "competition_seen", "play");
+  }, [active, record.items.length, record.status]);
+  const items = record.items;
   return (
     <>
       <T bold size={34}>
         Play
       </T>
-      {nbaPreviewEnabled && <Item title="NBA Daily Fantasy" subtitle="DraftKings-style classic · real players, salaries and live scoring" onPress={()=>open(nbaPreviewRoute())} />}
+      <T bold size={22}>Competitions</T>
+      {!items.length && record.status === "ready" && <T color={c.muted}>Nothing is open right now. New games open on their game day.</T>}
+      {record.dfsEnabled && record.lobbyFailed && <T color={c.muted}>NBA Daily Fantasy isn’t available right now.</T>}
+      <View>
+        {items.map((item) => (
+          <CompetitionCard key={item.id} item={item} open={open} />
+        ))}
+      </View>
+      <T bold size={22}>
+        More ways to play
+      </T>
       <View>
         {[
           ["UFC picks", "Pick winners on the next card", "/leagues/ufc?tab=predict"],
           ["UFC lineup", "Turn your picks into a DraftKings-style lineup", "/leagues/ufc?tab=lineup"],
           ["Bracket Challenge", "College football playoff bracket", "/brackets"],
-          ["Predict", "Matchup predictions and models", "/predict"],
+          ["Predict", "Pick winners in every sport, your record and history", "/predict"],
         ].map(([title, subtitle, path]) => (
           <Item key={path} title={title} subtitle={subtitle} onPress={() => navigate(path)} />
         ))}
       </View>
-      <T bold size={22}>
-        My picks
-      </T>
-      <T color={c.muted}>
-        {picks.length
-          ? "Saved on this device"
-          : "Open an upcoming matchup in Scores to pick a winner."}
-      </T>
-      {picks.map(({ team, game }) => (
-        <Item
-          key={game.id}
-          title={team}
-          subtitle={
-            game.teams.join(" at ") +
-            " · " +
-            new Date(game.time).toLocaleDateString()
-          }
-        />
-      ))}
-      <Button primary label="Find a game" onPress={() => jump("Scores")} />
     </>
   );
 }
