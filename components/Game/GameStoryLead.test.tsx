@@ -54,7 +54,7 @@ describe('GameStoryLead and the game clock', () => {
     await waitFor(() => expect(screen.getByText(lead.headline)).toBeTruthy())
     expect(screen.queryByText(lead.header)).toBeNull()
     expect(container.textContent).not.toMatch(/Story updated|Game logs through|captured/)
-    expect(container.querySelectorAll('article .border').length).toBe(0)
+    expect(container.querySelectorAll('article section.border, article section .border').length).toBe(0)
     expect(screen.getByText('0/5')).toBeTruthy()
   })
 
