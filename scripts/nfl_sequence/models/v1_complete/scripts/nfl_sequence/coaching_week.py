@@ -27,7 +27,7 @@ def fixture():
     for name, rate, size, cues in [
             ('RSU', 56, 24, ['pressure','pressure','soft_right','short_threat','noise','missed_fit']),
             ('CTU', 62, 12, ['run','run','soft_left','improvisation','limited_line','quick_game'])]:
-        teams[name] = dict(pass_pct=rate, script=size, reps=64, aggression=1 if size == 12 else 0,
+        teams[name] = dict(pass_pct=rate, script=size, aggression=1 if size == 12 else 0,
                            film=[dict(id=str(i), cue=x, event=-10, available=-6) for i,x in enumerate(cues)])
     return dict(version=VERSION, cutoff=0, teams=teams)
 
@@ -53,8 +53,7 @@ def install(team, profile, cutoff, catalog):
         return sorted({x['player'] for x in film if x['available'] <= day and x['cue']=='inactive'})
     rate = profile['pass_pct']
     length = profile.get('script', 16)
-    budget = profile.get('reps', 54)
-    if not (0 <= rate <= 100 and 0 <= length <= 24 and 14 <= budget <= 200):
+    if not (0 <= rate <= 100 and 0 <= length <= 24):
         raise ValueError('invalid staff parameters')
     chain = []
     def save(**output):
@@ -63,7 +62,7 @@ def install(team, profile, cutoff, catalog):
                     cutoff=min(day-6,cutoff), output=deepcopy(output))
         item['hash'] = digest(item)
         chain.append(item)
-    if not all(type(x) is int for x in (rate, length, budget, profile.get('aggression',0))):
+    if not all(type(x) is int for x in (rate, length, profile.get('aggression',0))):
         raise ValueError('staff parameters must be integers')
     monday = evidence(-6)
     save(scout=dict(monday), self_review='repair gap fits' if monday['missed_fit'] else 'review base fits',
@@ -82,31 +81,12 @@ def install(team, profile, cutoff, catalog):
     save(attack=side, take_away=limit, candidates=menu, excluded=sorted(set(concepts)-legal),
          contingency='rally and tackle after catch', coverage=catalog['defense'])
     w = evidence(-4)
-    # A rep consumes one unit period. No simultaneous use of the scout group.
-    reps = Counter()
-    def spend(task, n=1):
-        if sum(reps.values()) + n <= budget:
-            reps[task] += n
-            return True
-        return False
-    for item in ('kick','punt','short','two_minute','backup','base_fit'):
-        spend(item)
-    for concept in menu[:4]:
-        spend(concept,2)
-    if w['noise']: spend('silent_count',2)
-    if w['missed_fit']: spend('base_fit',2)
-    for item in ('man','zone','man_blitz','zone_blitz','double','zero'):
-        spend(item)
-    for concept in menu[4:]:
-        spend(concept,2)
-    installed = [x for x in menu if reps[x] >= 2]
     impossible = 'arm' if w['arm'] else 'improvisation' if w['improvisation'] else None
-    save(install=installed, practices=dict(reps), budget=budget, unrehearsable=impossible,
+    save(install=menu, unrehearsable=impossible,
          fallback={'arm':'play deep thirds for tips','improvisation':'keep safety help'}.get(impossible))
     th = evidence(-3)
-    for tag in ('flat_first','keep_back','switch'):
-        spend(tag,2)
-    save(checks=[tag for tag in catalog['tags'] if reps[tag]>=2],
+    checks = [tag for tag in catalog['tags'] if tag != 'base']
+    save(checks=checks,
          weakness='retain extra protection' if th['limited_line'] else 'preserve outlet',
          late_roles={'QB':'declare tempo','HC':'preserve timeout','OC':'quick outlet',
                      'DC':'protect sticks','ST':'stage field goal unit'},
@@ -116,28 +96,25 @@ def install(team, profile, cutoff, catalog):
     draft = []
     for i, pair in enumerate(PAIRS):
         for concept in pair:
-            if concept not in installed: continue
+            if concept not in menu: continue
             if len(draft) >= length: break
             direction = side if i%2==0 else ('right' if side=='left' else 'left')
             tag = 'base'
-            if concept=='slant_flat' and i>0 and reps['flat_first']>=2: tag='flat_first'
-            if concept=='mesh' and i>4 and reps['switch']>=2: tag='switch'
+            if concept=='slant_flat' and i>0 and 'flat_first' in checks: tag='flat_first'
+            if concept=='mesh' and i>4 and 'switch' in checks: tag='switch'
             draft.append(dict(concept=concept,side=direction,tag=tag))
     if f['uncomfortable']:
         draft.sort(key=lambda x:x['concept'] in ('four_verticals','dagger'))
-    if draft: spend('opener:'+draft[0]['concept'])
-    save(shortlist=draft, exact_opener_reps=reps['opener:'+draft[0]['concept']] if draft else 0)
-    spend('two_minute')
-    spend('backup')
+    save(shortlist=draft)
     script = [x for x in draft if not (outs(-1) and x['tag']=='switch')]
-    save(script=script, walk_through=dict(reps), inactive=outs(-1),
+    save(script=script, inactive=outs(-1),
          backup='remove switches and use base quick game', reviewed='timeout and try assignments')
     unavailable = outs(0)
     script = [x for x in script if not (unavailable and x['tag']=='switch')]
     save(active=script, inactive=unavailable, changes=sorted(set(unavailable)-set(outs(-1))),
          opening='kick deep and cover', return_plan='standard return lanes',
-         tempo='silent' if reps['silent_count'] else 'normal')
-    return dict(days=chain, team=team, film=digest(film), script=script, install=installed, reps=dict(reps),
+         tempo='silent' if w['noise'] else 'normal')
+    return dict(days=chain, team=team, film=digest(film), script=script, install=menu,
                 attack=side, limit=limit, cannot=impossible, prior=rate, unavailable=unavailable,
                 cues=dict(evidence(0)), aggression=profile.get('aggression',0))
 
@@ -283,10 +260,10 @@ class Week:
         if half:
             why.append('halftime order: '+half['answer'])
         if not used and c=='play_action': why.append('pair the run look with a pass')
-        if protect and c in ('slant_flat','curls','stick','smash','dagger') and p['reps'].get('keep_back'):
+        if protect and c in ('slant_flat','curls','stick','smash','dagger') and 'keep_back' in self.catalog['tags']:
             attack['tag']='keep_back'
             why.append('protect the line, lose RB outlet')
-        elif rush and c=='slant_flat' and p['reps'].get('flat_first'):
+        elif rush and c=='slant_flat' and 'flat_first' in self.catalog['tags']:
             attack['tag']='flat_first'
             why.append('check flat first')
         why.append(f'{c} {scores[c]} vs {order[1]} {scores[order[1]]}' +
@@ -317,10 +294,10 @@ class Week:
         hot=next((slot for slot,pid in current.items() if pid==target_id),None)
         if hot and targets[target_id]>=2:
             scores['double']=5+targets[target_id]*3+2*(s['down']>=3)
-        if s.get('motion')=='across' and p['reps'].get('base_fit',0)>1:
+        if s.get('motion')=='across' and p['cues'].get('missed_fit'):
             scores['zone']+=5
         scores={k:v-3*repeat[k] for k,v in scores.items()
-                if k in self.catalog['defense'] and (k in ('man','zone') or p['reps'].get(k))}
+                if k in self.catalog['defense']}
         order=rank(scores)
         shell=order[0]
         reason={'man':'match eligible receivers and keep a deep safety',
@@ -354,7 +331,7 @@ class Week:
         # Both checks use the same pre-check public snapshot. No extra time
         # is invented when the upstream caller has no visible cues.
         if (s.get('box',0)>=8 and s.get('play_clock',0)>=6 and family=='run'
-                and self.plans[s['team']]['reps'].get('backup') and s.get('can_reset')):
+                and 'slant_flat' in self.plans[s['team']]['install'] and s.get('can_reset')):
             attack=dict(concept='slant_flat',tag='base',side=attack['side'])
             family='pass'
             entry=None

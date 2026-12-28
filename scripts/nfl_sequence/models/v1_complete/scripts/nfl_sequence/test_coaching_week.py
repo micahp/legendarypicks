@@ -28,7 +28,9 @@ class StaffTest(unittest.TestCase):
     def test_script(self):
         for plan in self.w.plans.values():
             self.assertEqual([stage['day'] for stage in plan['days']],c.DAYS)
-            self.assertLessEqual(sum(plan['reps'].values()),64)
+            self.assertCountEqual(plan['install'],CAT['run']+CAT['pass'])
+            self.assertNotIn('reps',plan)
+            self.assertNotIn('budget',plan['days'][2]['output'])
         script=self.w.plans['RSU']['script']
         self.assertEqual(len(script),24)
         self.assertEqual(sum(e['concept'] in CAT['run'] for e in script),12)
@@ -36,6 +38,25 @@ class StaffTest(unittest.TestCase):
         self.assertEqual(self.w.decide(S)['entry'],0)
         self.w.remove('RSU','starter')
         self.assertTrue(all(script[i]['tag']!='switch' for i in self.w.live['RSU']['pending']))
+
+    def test_legacy_reps_cannot_gate_calls(self):
+        for value in (0,14,999):
+            source=c.fixture()
+            for profile in source['teams'].values():
+                profile['reps']=value
+            week=c.Week(source,CAT)
+            self.assertEqual(week.plans,self.w.plans)
+            state=dict(S,box=8,play_clock=10,can_reset=True)
+            decision=week.decide(state)
+            self.assertEqual(decision,self.w.decide(state))
+            self.assertEqual(decision['attack']['concept'],'slant_flat')
+            self.assertEqual(set(decision['ranking'][1]),set(CAT['defense'])-{'double'})
+
+    def test_unsupported_tags_stay_unavailable(self):
+        week=c.Week(c.fixture(),dict(CAT,tags=['base']))
+        for plan in week.plans.values():
+            self.assertTrue(all(x['tag']=='base' for x in plan['script']))
+        self.assertEqual(week.decide(dict(S,down=3,togo=8))['attack']['tag'],'base')
 
     def test_cutoff_and_independence(self):
         f=c.fixture()
