@@ -456,7 +456,31 @@ def get_game_boxscore(league: str, game_id: str):
 @router.get("/api/nfl/game/{game_id}/highlights")
 def nfl_highlights(game_id: str):
     from nfl_highlights import read
-    return read(game_id)
+    from nfl_recap import espn_clips
+    data = read(game_id)
+    summary = _stored_nfl_final(game_id)
+    return {**data, "clips": data["clips"] + (espn_clips(summary) if summary else [])}
+
+
+def _stored_nfl_final(game_id: str):
+    from nfl_highlights import stored_final
+    try:
+        with closing(_db()) as con:
+            return stored_final(con, game_id)
+    except sqlite3.Error:
+        logging.getLogger(__name__).warning("NFL stored summary unavailable", exc_info=True)
+    return None
+
+
+@router.get("/api/nfl/game/{game_id}/recap")
+def nfl_recap(game_id: str):
+    """Headline and photo for a finished game. Stored final only, no publisher request."""
+    from nfl_recap import recap
+    summary = _stored_nfl_final(game_id)
+    if not summary:
+        return {"recap": None}
+    with closing(_db()) as con:
+        return {"recap": recap(con, summary)}
 
 
 @router.get("/api/{league}/game/{game_id}/playbyplay")
@@ -468,14 +492,7 @@ def get_game_playbyplay(league: str, game_id: str):
 
     # Final settlement snapshots can already contain the full drive list.
     # Keep the old fallback for live games and incomplete stored payloads.
-    sm = None
-    if lg == "nfl":
-        from nfl_highlights import stored_final
-        try:
-            with closing(_db()) as con:
-                sm = stored_final(con, game_id)
-        except sqlite3.Error:
-            logging.getLogger(__name__).warning("NFL stored summary unavailable", exc_info=True)
+    sm = _stored_nfl_final(game_id) if lg == "nfl" else None
     try:
         sm = sm or espn.summary(league, game_id)
     except Exception:

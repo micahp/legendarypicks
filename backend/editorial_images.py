@@ -169,9 +169,10 @@ def image_for(result: Dict[str, Any], slot: str) -> Optional[Dict[str, Any]]:
     return {
         "id": item["id"], "url": URL_PREFIX + item["file"], "focal": focal,
         "width": item.get("width"), "height": item.get("height"),
-        "credit": item.get("credit"), "license": item.get("license"), "source": item.get("source"),
+        "credit": item.get("credit"), "license": item.get("license"),
+        "license_url": item.get("license_url"), "source": item.get("source"),
         "kind": item.get("kind"), "changes": item.get("changes"),
-        "disclosure": "AI illustration" if illustration else None,
+        "disclosure": "AI illustration" if illustration else item.get("disclosure"),
         "test_only": item.get("rights") == "test-only",
     }
 
