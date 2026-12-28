@@ -33,6 +33,7 @@ from .contexts import (  # noqa: E402
 from .scoreboard import (  # noqa: E402
     get_games, _scoreboard_snapshot, _capture_completed_day,
     _nothing_newer_to_have, _games_from_db, _SNAPSHOT_MAX_AGE,
+    _results_for_day, _reconcile_slate, _completed_day_slate, _gap_asked_at,
 )
 from .schedule import (  # noqa: E402
     get_schedule_dates, get_nfl_schedule_weeks, get_nfl_schedule_week,
