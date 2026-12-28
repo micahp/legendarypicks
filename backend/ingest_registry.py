@@ -124,7 +124,8 @@ JOBS: List[Dict[str, object]] = [
     },
     {
         "id": "final_boxscores",
-        "databases": ["dev", "prod"],
+        # Dev only until Micah says yes to writing the production database.
+        "databases": ["dev"],
         # The NBA/NHL game page's Box Score and Play-by-Play tabs read team_game_stats and
         # scoring_plays by ESPN id, and from 2026-08-27 nothing wrote them (the page's own
         # capture stopped running), so every NBA/NHL final showed both tabs empty. Reported
