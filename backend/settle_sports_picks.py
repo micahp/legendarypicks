@@ -18,8 +18,23 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from routers.games import predictions  # noqa: E402
 
 
+def _issue_winner_cards() -> int | None:
+    """Earned collectibles: a called-it card for each correct pick just graded (or missed)."""
+    import sqlite3
+    from contextlib import closing
+
+    import collectibles
+    from _core import DB
+    with closing(sqlite3.connect(DB, timeout=30)) as con:
+        con.row_factory = sqlite3.Row
+        if not collectibles.tables_ready(con):
+            return None  # Not migrated yet: grading still runs, cards wait for the migration.
+        return collectibles.issue_winner_cards(con)
+
+
 def main() -> int:
     report = predictions.settle_sports_picks()
+    report["winner_cards"] = _issue_winner_cards()
     print(json.dumps(report, sort_keys=True))
     # A pending game (no stored final yet) is normal. An unsettleable one is reported in the
     # output so it is visible, but it is a data problem for that game, not a failed run.
