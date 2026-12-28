@@ -67,3 +67,25 @@ Freeze the December 27, 2026 finals, original headline inputs, asset inventory a
 4. Require a working visual on every tested card, zero false identities or event claims, zero unsupported uses and zero paid calls. Require an improvement in verified action coverage on the known misses without losing valid action photos elsewhere. If coverage stalls, report whether discovery, rights, identity or crop quality blocked each miss before adding another provider. Never count graphics as photo wins.
 
 Ship behind a recap-only switch. Compare in shadow mode before enabling reads. Roll back by disabling the new selection and worker, preserving the existing library and audit evidence. This document does not authorize deployment.
+
+## Implementation status · December 28, 2026
+
+Built on `feat/nfl-recap-photo-fallbacks` (not merged). Proof steps for the server and desktop agents: [runbook](../research/editorial-images/NFL-RECAP-PHOTOS-RUNBOOK.md).
+
+| Part | Where |
+|---|---|
+| Subject on each headline candidate | `backend/game_angle.py` (`subject` on every angle) |
+| One list/detail/Home enrichment, lead failure tolerated | `backend/game_story_feed.py` (`enrich`, `detail`, `recap_story`), `backend/routers/news.py`, `backend/home_edition.py` |
+| Game page hero against its own headline | `backend/nfl_recap.py` (`hero_story`: play participant ids first, duplicate box-score names rejected, team-only caption) |
+| Pure selection, gates, tiers, score graphic | `backend/recap_photos.py` (`select`, `license_gate`, `classify`, `tier_of`, `score_graphic`) |
+| Free worker, Commons paging, cursors, inventory, crops, atomic publish, ledger, freeze | `backend/recap_photo_worker.py`; schedule `ops/systemd/legendarypicks-recap-photos.*` (not installed) |
+| Web | `components/News/RecapMedia.tsx`, `components/News/GameStories.tsx`, `components/HomeEdition/Sections.tsx`, `components/Game/GameRecap.tsx` |
+| App | `mobile/RecapPicture.js`, `mobile/gameStoryFeed.cjs` (`recapPicture`), `mobile/NativeNews.js`, `mobile/NativeHome.js` |
+| Switch | `LP_RECAP_PHOTOS=off|shadow|on`, default `shadow` (`docker-compose.yml`) |
+
+Limits of the first version, recorded so the ledger can name what blocks each miss:
+
+- **Identity** uses only file metadata: a structured Commons "depicts" statement matching the athlete's single Wikidata item, or his personal category plus a caption that names him with no second person category. There is no face matching on the host (Pillow only). Anything else stays unpublished.
+- **Crops** use a saved earlier vision result for the exact file when one exists. Otherwise the subject box comes from local edge energy and the head is taken as its top fifth. This approximates the face/helmet check; the ledger records which method passed each slot.
+- **Providers**: Commons and Wikidata only. Flickr and other free sources wait for the per-miss report the spec requires.
+- **Verified here**: offline tests (`backend/test_recap_photos.py` and the four named test files, `mobile/tests/gameStoryFeed.test.cjs`). Not run here: live Commons search, TypeScript build and jest (no node_modules in the build sandbox), and every screenshot. Those are steps 1 to 5 of the runbook.

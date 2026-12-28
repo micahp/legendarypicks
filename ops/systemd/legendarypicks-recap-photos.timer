@@ -1,0 +1,12 @@
+[Unit]
+Description=Free NFL recap photo search every 3 hours, after the recap sweep
+
+[Timer]
+# Fifteen minutes after the recap sweep (legendarypicks-game-recaps.timer, 1/3:40), so new
+# finals and their headlines exist first. Saved cursors make a repeat run cheap.
+OnCalendar=*-*-* 1/3:55:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

@@ -40,6 +40,9 @@ services:
       # image shows at once, with no frontend rebuild. A missing folder shows as "degraded"
       # on /api/health instead of quiet team-logo fallbacks.
       LP_EDITORIAL_MEDIA: "/app/data/editorial-media"
+      # Free NFL recap photos (docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md): off, shadow
+      # (the worker stores candidates, pages serve nothing new) or on. Shadow until reviewed.
+      LP_RECAP_PHOTOS: "${LP_RECAP_PHOTOS:-shadow}"
       # ESPN response cache. Without this the container runs with cache_dir=""
       # and only paced_http's in-memory cache is live — per process, and gone on
       # every restart, so each deploy cold-started every ESPN surface. ESPN's
