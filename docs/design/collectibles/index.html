@@ -1,0 +1,70 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Game Night · Legendary Picks</title>
+<style>
+@font-face{font-family:lp;src:url(title.ttf)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body{background:#030507;color:white;margin:0;font:15px Arial,sans-serif;text-align:center}
+main{min-height:100vh;height:100dvh;min-height:540px;max-width:490px;margin:auto;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 20px max(16px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 46%,#173353,transparent 65%),#07090d;overflow:hidden}
+header,.row{display:flex;align-items:center;justify-content:space-between}header{font:21px lp;height:42px}b{color:#c3ff32}header b{font:29px lp;margin-right:6px;letter-spacing:-2px}
+button{background:transparent;border:0;color:white;font:bold 15px Arial;cursor:pointer;min-height:44px;touch-action:manipulation}button:active{opacity:.8}
+.cta{width:100%;background:#c3ff32;color:#070908;border-radius:14px;font:24px lp;min-height:54px;text-transform:uppercase}
+section{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+h1,h2,h3{font:clamp(32px,5.6dvh,50px)/1 lp;text-transform:uppercase;margin:8px 0}h2{font-size:28px}h3{font-size:20px}small{font:bold 12px Arial;letter-spacing:1.5px;color:#c3ff32}
+.stage{flex:1;display:grid;place-items:center;perspective:1200px;min-height:0;container-type:size}
+.card,.wrap{height:min(94cqh,139cqw);aspect-ratio:444/634;position:relative;transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.72,.22,1);padding:0;cursor:pointer;touch-action:none}
+.face,.foil{position:absolute;inset:0;background:url(game.png) 50% 43.59% /345.95% 262.56%;border-radius:7%/5%;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:0 15px 34px #0008}
+.back{transform:rotateY(180deg);background-size:360.56% 162.03%;background-position:96.04% 33.16%}
+.front{background-size:345.95% 161.51%}
+.face:after,.foil:after{content:"";position:absolute;inset:0;background:linear-gradient(113deg,transparent 38%,#c8ffff44 48%,#ffbbec29 51%,transparent 62%);background-size:400% 100%;animation:sweep 4s infinite}
+@keyframes sweep{0%,30%{background-position:100%}85%,100%{background-position:0%}}
+@keyframes pop{from{transform:translateY(45px) scale(.8);opacity:0}}
+.stage,.notice{animation:pop .45s both}
+.hint{color:#c6cbd3;margin:0 0 15px;font-size:14px}
+.hero{width:100%;aspect-ratio:480/280;background:url(game.png) 1.5% 30.2% /320% 365.7%;border-radius:15px;max-height:32dvh}
+.notice{display:flex;align-items:center;text-align:left;background:#16191feF;border:1px solid #ffffff35;border-radius:18px;padding:13px;gap:18px;margin-top:15px}
+.mini{width:30%;aspect-ratio:444/634;background:url(game.png) 50% 43.59% /345.95% 161.51%;border-radius:7%;transform:rotate(-6deg)}
+.notice div:last-child{flex:1}.notice button{margin-top:12px;min-height:43px}
+.wrap{aspect-ratio:450/590;height:min(89cqh,128cqw);transform:rotate(-3deg)}
+.foil{background:url(pack.png) 2.85% 57.14% /341.33% 173.56%;border-radius:1%;box-shadow:none}
+#strip{transform-origin:100% 10%;clip-path:polygon(0 0,100% 0,100% 12%,85% 11%,73% 13%,62% 11%,48% 12%,34% 10%,22% 12%,10% 11%,0 12%)}
+#bag{clip-path:polygon(0 11.8%,10% 10.8%,22% 11.8%,34% 9.8%,48% 11.8%,62% 10.8%,73% 12.8%,85% 10.8%,100% 11.8%,100% 100%,0 100%)}
+#track{position:absolute;top:11%;width:100%;border-bottom:2px dashed white;filter:drop-shadow(0 2px 4px black)}
+#knob{position:absolute;background:#c3ff32;color:black;width:46px;height:46px;border-radius:50%;font:30px/46px Arial;transform:translate(-50%,-50%);left:4%}
+.leon{background:url(pack.png) 91.8% 45.8% /405.3% 172.7%;transform:rotate(-1deg)}
+.art{background:linear-gradient(150deg,#08245d,#1754b5 48%,#ff6416 48.1%,#180d08);border:5px ridge silver;display:flex;flex-direction:column;justify-content:space-evenly;container-type:inline-size}
+.art strong{font:15cqw/.94 lp}.art i{font:7cqw lp}.art .hero{border-radius:0}
+.red{background:repeating-linear-gradient(126deg,transparent 0 20px,#ffffff08 21px 22px),linear-gradient(120deg,#0639a0,#060913 49%,#c71f16 50%,#20060a)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(100%,37dvh);margin:18px auto}.grid .card{width:100%;height:auto}
+hr{border:0;border-top:1px solid #ffffff30;width:100%;margin:15px auto}
+</style>
+<main><header><span><b>LP</b> LEGENDARY PICKS</span><button onclick="go('home')" aria-label="Restart demo">↻ Restart</button></header><section id="screen"></section></main>
+<script>
+const el=id=>document.getElementById(id),screenBox=el('screen')
+let ac,state,timer,flipped=false
+function sound(n=620){try{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume();let o=ac.createOscillator(),g=ac.createGain();o.frequency.value=n;g.gain.value=.045;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.24);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.25)}catch{}}
+const btn=(name,to,cls='cta')=>'<button class="'+cls+'" onclick="go(\''+to+'\')">'+name+'</button>'
+const art=['<div class="face front"></div><div class="face back"></div>','<div class="face leon"></div>','<div class="face art"><i>LP　 /　 GAME NIGHT</i><div class="hero"></div><strong>GO AHEAD<br>GOAL</strong><i>EDM 3 – 2 CGY</i></div>','<div class="face art red"><i>LP　 /　 RIVALRY SERIES</i><strong>BATTLE<br>OF ALBERTA</strong><strong>EDM<br>× CGY</strong><i>28 DEC 2026</i></div>']
+function card(i){return '<button class="card" aria-label="'+['Flip McDavid card','Draisaitl','Go ahead goal','Rivalry'][i]+'">'+art[i]+'</button>'}
+function go(s){
+clearTimeout(timer);state=s;sound();let html=''
+if(s==='home'){
+html='<small>● LIVE　 /　 3RD　 08:14</small><h1>EDM　3 – 2　CGY</h1><div class="hero"></div><div class="row"><h3>97　Connor McDavid</h3><small>GOAL</small></div><hr><div class="row">Your pick <b>McDavid to score next</b></div><div id="reward" style="min-height:156px"></div>'
+timer=setTimeout(()=>{el('reward').innerHTML='<div class="notice"><div class="mini"></div><div><h2><b>✓ You called it!</b></h2>McDavid scored next'+btn('View card','card')+'</div></div>';sound(950)},850)
+}else if(s==='card'){
+html='<h1>You called it!</h1><div class="stage">'+card(0)+'</div><div class="hint">Tap or swipe the card to flip it</div>'+btn('View game pack →','pack')+btn('Back to game','home','')
+}else if(s==='pack'){
+html='<h1>Game pack earned</h1><small>✓　3 OF 3 PICKS CORRECT</small><div class="stage"><div class="wrap"><div class="foil" id="bag"></div><div class="foil" id="strip"></div><div id="track"><span id="knob">→</span></div></div></div><div class="hint">Swipe right across the foil to rip it open</div><button class="cta" onclick="rip()">Open pack</button>'+btn('Back to card','card','')
+}else if(s==='all'){
+html='<small>GAME NIGHT　 /　 EDM × CGY</small><h1>Your collection</h1><div class="grid">'+art.map((_,i)=>card(i)).join('')+'</div><div class="hint">Tap any card to inspect it</div>'+btn('Rip another pack','pack')+btn('Replay from the goal','home','')
+}else{
+let n=+s;html='<div class="row"><small>'+n+' OF 3</small>'+btn('Reveal all','all','')+'</div><div class="stage">'+card(n)+'</div><div class="hint">✓　Added to collection</div>'+btn(n===3?'View collection':'Next card →',n===3?'all':n+1)+btn('Back to pack','pack','')
+}
+screenBox.innerHTML=html
+if(s==='all')document.querySelectorAll('.card').forEach((e,i)=>e.onclick=()=>go(i?String(i):'card'))
+if(s==='card'){flipped=false;let c=document.querySelector('.card');c.onclick=()=>{sound(430);flipped=!flipped;c.style.transform='rotateY('+(flipped?180:0)+'deg)'};let start;c.onpointerdown=e=>{start=e.clientX;c.setPointerCapture(e.pointerId)};c.onpointerup=e=>{if(Math.abs(e.clientX-start)>25){c.click();c.onclickOld=c.onclick;c.onclick=null;setTimeout(()=>c.onclick=c.onclickOld,100)}}}
+if(s==='pack'){let w=document.querySelector('.wrap'),x,p=0;w.onpointerdown=e=>{x=e.clientX;w.setPointerCapture(e.pointerId)};w.onpointermove=e=>{if(x==null||state!=='pack')return;let z=Math.min(1,Math.max(0,(e.clientX-x)/(.76*w.offsetWidth)));if(Math.floor(z*22)!=Math.floor(p*22))sound(150+Math.random()*240);progress(p=z);if(p>.87)rip()};w.onpointerup=w.onpointercancel=()=>{x=null;if(state==='pack'){if(p>.48)rip();else progress(p=0)}}}
+if(+s>0)document.querySelector('.card').onclick=()=>go(+s===3?'all':String(+s+1))
+}
+function progress(p){el('knob').style.left=(4+p*92)+'%';el('strip').style.transform='rotate('+p*17+'deg)';el('bag').style.transform='translateY('+p*3+'%)'}
+function rip(){if(state!=='pack')return;state='opening';sound(180);el('track').hidden=true;for(let id of ['strip','bag'])el(id).style.transition='transform .6s ease-in,opacity .55s';el('strip').style.transform='translate(55%,-60%) rotate(42deg)';el('bag').style.transform='translateY(105%) rotate(-12deg)';el('bag').style.opacity=0;timer=setTimeout(()=>go('1'),590)}
+go('home')
+</script></html>
