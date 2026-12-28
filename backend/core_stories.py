@@ -184,6 +184,18 @@ def _nfl_stakes_now(con, game_id):
     return _stakes.for_matchup("nfl", row["home_team"], row["away_team"], row["season"])
 
 
+def _nfl_recap_stakes(game_id, scores=None):
+    """The stakes lines for a finished NFL game, each marked with whether this result caused it."""
+    import stakes as _stakes
+    with closing(_db()) as con:
+        row = con.execute("SELECT home_team, away_team, gameday, season, game_type FROM nfl_schedule "
+                          "WHERE CAST(espn AS TEXT)=?", (str(game_id),)).fetchone()
+    if row is None or row["game_type"] != "REG":
+        return []
+    return _stakes.for_nfl_recap(row["home_team"], row["away_team"], row["gameday"], row["season"],
+                                 scores)
+
+
 def _nfl_standings_for_game(game_id):
     """The NFL standings for the game's season, read from our schedule (no ESPN request). Raises NFLStandingsError
     when the table cannot be trusted, which the caller treats as no records."""
@@ -781,7 +793,8 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                 # that one case regenerates once (below) and becomes final with has_stakes=1.
                 if cached["has_stakes"] or lg not in _stakes_mod.SUPPORTED:
                     return {"league": lg, "game_id": game_id, "story": cached["story"], "cached": True}
-                if lg == "nfl" and _nfl_stakes_now(con, game_id) == []:
+                recap = (state or "").lower() == "post" or cached["story_phase"] == "recap"
+                if lg == "nfl" and (_nfl_recap_stakes(game_id) if recap else _nfl_stakes_now(con, game_id)) == []:
                     # Nothing new since the story was written: no stakes are certain, the form is already in it.
                     return {"league": lg, "game_id": game_id, "story": cached["story"], "cached": True}
                 if lg == "nba" and cached["facts_as_of"] == _nba_facts_as_of(con):
@@ -977,15 +990,29 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
             pass
 
     # Stakes: what each team is playing for in THIS game (stakes.py — certain facts only).
+    is_recap = finished_now or (gr.get("state") or "").lower() == "post"
     try:
         import stakes as _stakes
-        stakes_lines = ([] if (preseason or records_stale)
-                        else _stakes.for_matchup(lg, teams[0], teams[1],
-                                                 game_season if season_type == 2 else None))
+        if preseason or records_stale:
+            stakes_lines = []
+        elif lg == "nfl" and is_recap:
+            # Only a confirmed final is a result; the scoreboard can say "post" before the summary does.
+            stakes_lines = _nfl_recap_stakes(
+                game_id, scores if (gr.get("state") or "").lower() == "post" else None)
+        else:
+            stakes_lines = _stakes.for_matchup(lg, teams[0], teams[1],
+                                               game_season if season_type == 2 else None)
     except Exception:
         stakes_lines = []
     if stakes_lines:
-        grounding += "\nWhat's at stake in this game:\n" + "\n".join(stakes_lines)
+        heading = "What's at stake in this game:"
+        if is_recap and lg == "nfl":
+            heading = ("Where the teams stand after this game (say this game caused a line only where "
+                       "the line says this result settled it):")
+        elif is_recap and lg in ("mlb", "nba"):
+            heading = ("Where the teams stand now (nothing here says this game caused it, so never "
+                       "write that it did):")
+        grounding += f"\n{heading}\n" + "\n".join(stakes_lines)
 
     # Player form, from the prop board first and then from our own game logs.
     #
@@ -1176,7 +1203,9 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                if finished else
                "You are a sharp sports writer. Set up this matchup using ONLY the facts given. ")
     system = (opening +
-              "Lead priority: (1) what's at stake in this game, (2) a player or team on a clear "
+              "Lead priority: (1) "
+              + ("a standings line this result settled" if finished else "what's at stake in this game") +
+              ", (2) a player or team on a clear "
               "hot or cold run, (3) record/quality context, including where these two clubs "
               "sit in the competition. Name the players the facts name. A fact marked "
               "BACKGROUND is true of every game in the competition — it is scenery, not the "
