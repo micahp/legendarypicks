@@ -671,8 +671,10 @@ def get_lead(con, lg: str, game_id: str, now: dt.datetime | None = None,
             if stored["withheld"]:
                 return {"lead": None, "status": "withheld_stale", "frozen": False}
             lead = json.loads(stored["payload"])
-            lead["updated_at"] = stored["built_at"]
-            return {"lead": lead, "frozen": False}
+            # Refresh single-card snapshots while the game is still pregame.
+            if "alternatives" in lead:
+                lead["updated_at"] = stored["built_at"]
+                return {"lead": lead, "frozen": False}
 
     built = build(con, lg, game_id, now=now, loaders=L)
     lead = built.get("lead")

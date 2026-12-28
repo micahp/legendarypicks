@@ -4,6 +4,7 @@ Uses Blake Corum's real December 2026 rushing log, as LP's prop history served i
 2026-12-25, and the 72.5 line in the strategy document's example.
 """
 import datetime as dt
+import json
 import sqlite3
 
 import pytest
@@ -124,6 +125,17 @@ def test_unchanged_evidence_never_moves_the_timestamp(world):
     first = lead_of(world)["lead"]
     second = lead_of(world, now=NOW + dt.timedelta(minutes=20))["lead"]  # past the recheck window
     assert second == first and second["updated_at"] == first["updated_at"]
+
+
+def test_cached_single_card_is_refreshed_before_kickoff(world):
+    lead_of(world)
+    con = world["con"]
+    legacy = json.loads(con.execute("SELECT payload FROM game_story_lead").fetchone()[0])
+    legacy.pop("alternatives")
+    con.execute("UPDATE game_story_lead SET payload=?, evidence_hash=?",
+                (json.dumps(legacy), story_lead._fingerprint(legacy)))
+
+    assert lead_of(world, now=NOW + dt.timedelta(seconds=5))["lead"]["alternatives"] == []
 
 
 def test_a_moved_line_rebuilds_every_comparison(world):
