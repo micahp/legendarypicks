@@ -455,6 +455,7 @@ export default function GameDetailPage() {
       {league && gameId && (recap === null || sharedLead) && (
         <GameStoryLead key={lg + gameId} league={league} gameId={gameId} state={phase}
           tick={displayScore ? String(displayScore.away) + '-' + displayScore.home : ''}
+          requestedCard={sharedLead && typeof router.query.card === 'string' ? router.query.card : undefined}
           focus={sharedLead} onContext={setPreviewContext} />
       )}
       {recap === undefined && <div className="aspect-[1.85] animate-pulse rounded-xl bg-zinc-800 lg:w-2/3" />}
