@@ -513,6 +513,40 @@ def _logs_predate_season(game_season, newest_log_season) -> bool:
 _PUBLISHED_RECORD = re.compile(r"^\d+-\d+(?:-\d+)?$")
 
 
+def _nfl_preview_records(con, game_id):
+    """Use the same captured pregame row as the featured prop."""
+    from story_lead import load_game
+    try:
+        game = load_game(con, "nfl", game_id) or {}
+    except (sqlite3.Error, TypeError, ValueError):
+        return {}
+    if game.get("state") not in ("pre", "scheduled") or game.get("completed"):
+        return {}
+    records = {}
+    for key in ("away", "home"):
+        side = game.get(key) or {}
+        record = str(side.get("record") or "").strip()
+        if side.get("abbrev") and _PUBLISHED_RECORD.fullmatch(record):
+            records[side["abbrev"]] = record
+    return records
+
+
+def _preview_record(row, published):
+    record = f"{row['wins']}-{row['losses']}"
+    if row.get("ties"):
+        record += f"-{row['ties']}"
+    return published or record
+
+
+def _drops_tie(text, records):
+    for record in records.values():
+        parts = record.split("-")
+        if len(parts) == 3 and int(parts[2]) and "-".join(parts[:2]) not in records.values():
+            if re.search(rf"(?<![\d-]){parts[0]}[-–]{parts[1]}(?!\d|[-–]\d)", text or ""):
+                return True
+    return False
+
+
 def _finished_scoreboard_records(lg: str, game_id: str):
     """Published post-game records from the completed scoreboard row, keyed by abbrev.
 
@@ -779,6 +813,7 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
         _ensure_pregame_table(con)
         if lg in postgame_runtime.LEAGUES and (state or "").lower() == "post":
             return _local_final(con, lg, game_id)
+        preview_records = _nfl_preview_records(con, game_id) if lg == "nfl" and preview_mode else {}
         if not refresh:
             cached = con.execute(
                 "SELECT story, has_form, has_stakes, form_suppressed, generated_at, facts_as_of, deterministic, story_phase, "
@@ -789,6 +824,8 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                 # rewritten from live facts, which would turn a preview into a live blog.
                 return _story_response(lg, game_id, cached["story"], True, cached["generated_at"],
                                        "preview", frozen=True)
+            if cached and _drops_tie(cached["story"], preview_records):
+                cached = None  # bypass even a fresh legacy preview that omitted a tie
             if (cached and preview_mode and not cached["deterministic"]
                     and not cached["form_suppressed"] and cached["evidence_hash"]
                     and not _evidence_recheck_due(cached["evidence_checked_at"])):
@@ -900,6 +937,14 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
         if ab not in smap:
             return f"{ab}: no published record (do not cite one)."
         s = smap[ab]
+        record = f"{s.get('wins')}-{s.get('losses')}"
+        if lg == "nfl" and preview_mode and not preseason:
+            canonical = _preview_record(s, preview_records.get(ab))
+            preview_records[ab] = canonical
+            if canonical != _preview_record(s, None):
+                # Do not combine a scoreboard record with form from a different table.
+                return f"{s.get('name', ab)} ({ab}): {canonical}."
+            record = canonical
         rk = f", quality rank #{_rank[ab]} of {len(_rank)}" if ab in _rank else ""
         # ".500 winning percentage", not "0.5 win%". Measured 2026-08-19: two of
         # three runs turned `0.5 win%` into "leads the AL West by half a game",
@@ -912,7 +957,7 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
         except (TypeError, ValueError):
             wp = str(wp)
         diff = _differential_fact(lg, s.get("differential"), s.get("games_played"))
-        return (f"{s.get('name', ab)} ({ab}): {s.get('wins')}-{s.get('losses')}, "
+        return (f"{s.get('name', ab)} ({ab}): {record}, "
                 f"{wp} winning percentage, streak {s.get('streak')}, "
                 f"last-10 {s.get('last10')}"
                 f"{', ' + diff if diff else ''}{rk}")
@@ -1239,7 +1284,11 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
               "injuries, trades, lineup news, or a host city/venue — only the Host fact (if "
               "given) says who is playing at home; never assume it from a team's usual city. "
               "No clichés, no hype, plain confident tone.")
+    if any(r.count("-") == 2 for r in preview_records.values()):
+        system += " Keep all three parts of a win-loss-tie record, including ties."
     story = _deepseek_chat(system, grounding)
+    if story and _drops_tie(story, preview_records):
+        story = None
     if story and lg != "mlb" and "run differential" in story.lower():
         # Runs are baseball's unit. The grounding no longer says it, so a story that does was
         # not written from the facts given; it is discarded, never published.

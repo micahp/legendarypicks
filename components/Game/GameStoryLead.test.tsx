@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import GameStoryLead from './GameStoryLead'
 
 jest.mock('next/link', () => ({ __esModule: true, default: 'a' }))
@@ -88,4 +88,34 @@ it('leads with the final, keeps the zero and hides the frozen article until expa
   expect(screen.getByText(lead.headline).closest('details')?.open).toBe(false)
   rerender(<GameStoryLead league="nhl" gameId="401892999" state="post" tick="3-8" />)
   await waitFor(() => expect(screen.queryByText(current.headline)).toBeNull())
+})
+
+it('uses the surname before a suffix in the history link', async () => {
+  const tracy = { ...lead, featured: { ...lead.featured, player: 'Tyrone Tracy Jr.' } }
+  global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ lead: tracy }) })
+  render(<GameStoryLead league="nfl" gameId="401873155" />)
+  expect(await screen.findByText('Explore Tracy’s history')).toBeTruthy()
+})
+
+it('switches the headline, share target and player together and ignores vertical gestures', async () => {
+  const second = { ...lead, headline: 'Second prop', featured: { ...lead.featured, player_id: 2, player: 'Another Player' },
+    links: { ...lead.links, history: '/player/2' } }
+  global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ lead: { ...lead, alternatives: [second] } }) })
+  const writeText = jest.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  const view = render(<GameStoryLead league="nhl" gameId="401892999" />)
+  fireEvent.click(await screen.findByLabelText('Next prop'))
+  expect(screen.getByText('Explore Player’s history').getAttribute('href')).toBe('/player/2')
+  fireEvent.click(screen.getByText('Share'))
+  await screen.findByText('Link copied')
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('&card=2%3Apoints%3A0.5'))
+  const article = screen.getByRole('article')
+  fireEvent.touchStart(article, { touches: [{ clientX: 120, clientY: 40 }] })
+  fireEvent.touchEnd(article, { changedTouches: [{ clientX: 60, clientY: 280 }] })
+  expect(screen.getByText('Second prop')).toBeTruthy()
+  fireEvent.touchStart(article, { touches: [{ clientX: 120, clientY: 40 }] })
+  fireEvent.touchEnd(article, { changedTouches: [{ clientX: 260, clientY: 45 }] })
+  expect(screen.getByText(lead.headline)).toBeTruthy()
+  view.rerender(<GameStoryLead league="nhl" gameId="401892999" requestedCard="2:points:0.5" />)
+  expect(await screen.findByText('Second prop')).toBeTruthy()
 })

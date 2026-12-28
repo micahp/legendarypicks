@@ -15,7 +15,7 @@ function stamp(iso: string | null | undefined) {
   return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }) + ' CT'
 }
 
-export default function GameStory({ league, gameId, phase }: { league: string; gameId: string; phase?: string }) {
+export default function GameStory({ league, gameId, phase, fallback }: { league: string; gameId: string; phase?: string; fallback?: string[] }) {
   const key = `${league}/${gameId}/${phase}`
   // undefined = not loaded yet (show shimmer); string = story; null = fetched, no story.
   const [story, setStory] = useState<StoryData | null | undefined>(() => storyCache.get(key))
@@ -33,12 +33,12 @@ export default function GameStory({ league, gameId, phase }: { league: string; g
           ? { localFinal: d.phase === 'recap' && !!d.generator?.startsWith('postgame-'), story: d.story, generatedAt: d.generated_at || null, pregame: d.pregame || null }
           : null
         // A late box score can enrich a verified score on the next visit.
-        if (s && !s.localFinal) storyCache.set(key, s)
+        if (s && !s.localFinal && phase !== 'pre') storyCache.set(key, s)
         if (alive) setStory(s)
       })
       .catch(() => { if (alive) setStory(null) })
     return () => { alive = false }
-  }, [key, league, gameId])
+  }, [key, league, gameId, phase])
 
   // Loading: a subdued shimmer bar that mirrors the story's own border-left accent —
   // not a generic spinner. The emerald line is already the story's signature, so we
@@ -50,6 +50,17 @@ export default function GameStory({ league, gameId, phase }: { league: string; g
     </div>
   )
 
+  if (phase === 'pre') {
+    const preview = story?.story || fallback?.join(' ')
+    if (!preview) return null
+    return (
+      <section aria-label="Pregame preview" className="rounded-xl bg-zinc-900 p-5 space-y-2">
+        <h2 className="text-lg font-bold text-zinc-100">Pregame Preview</h2>
+        <p className="text-base leading-relaxed text-zinc-200">{preview}</p>
+        {story?.generatedAt && <p className="text-xs text-zinc-400">Updated {stamp(story.generatedAt)}</p>}
+      </section>
+    )
+  }
   if (!story) return null
   const content = (
     <div className="space-y-1.5">
