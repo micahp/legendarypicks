@@ -22,6 +22,7 @@ import threading as _threading
 from contextlib import closing
 
 import espn_client as espn
+import postgame_runtime
 # The 08-12 split moved the prop-form block here and left these two behind in
 # core_markets. `routers/props.py` still reached them through `from _core import *`,
 # so nothing raised until a code path that ran outside a request did — the recap
@@ -628,6 +629,13 @@ def pregame_story(lg: str, game_id: str):
     """The last preview written before kickoff, exactly as published, or None."""
     try:
         with closing(_db()) as con:
+            if con.execute("SELECT 1 FROM sqlite_master WHERE name='game_story_deterministic'").fetchone():
+                preview = con.execute("SELECT story, generated_at FROM game_story_deterministic "
+                                      "WHERE league=? AND game_id=?", (lg.lower(), str(game_id))).fetchone()
+                start = _parse_instant(_snapshot_state(lg, game_id)[1])
+                written = _parse_instant(preview["generated_at"]) if preview else None
+                if preview and preview["story"] and written and start and written < start:
+                    return {"story": preview["story"], "generated_at": _iso_z(preview["generated_at"])}
             row = con.execute("SELECT story, generated_at FROM game_story_pregame "
                               "WHERE league=? AND game_id=?", (lg.lower(), str(game_id))).fetchone()
     except sqlite3.OperationalError:
@@ -679,13 +687,20 @@ def _withheld_response(lg, game_id, stale_generated_at) -> dict:
             "status": "withheld_stale", "withheld_generated_at": _iso_z(stale_generated_at)}
 
 
+def _local_final(con, lg, game_id):
+    data = postgame_runtime.serve(con, lg, str(game_id), _nfl_recap_stakes, _utc_now_sqlite())
+    if not data:
+        return _story_response(lg, game_id, None, False, None, "recap", status="unverified_final")
+    return _story_response(lg, game_id, phase="recap", **data)
+
+
 def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                         home: str = None, away: str = None,
                         state: str = None, start_time: str = None) -> dict:
     """Generate or fetch a cached story for one game.
 
     Upcoming NBA and NFL games use the local deterministic story engine and its
-    separate evidence-backed cache. Other leagues and postgame recaps keep the
+    separate evidence-backed cache. NBA/NFL finals use local captures. Other leagues keep the
     existing story path. Shared by the /story endpoint and the pregeneration job.
 
     home/away (team abbrevs) let the pre-game path work: a scheduled game has no
@@ -695,6 +710,15 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
     what lets a preview be replaced by a recap once the game is final — without them the
     behaviour is exactly as before, so every existing caller keeps working."""
     lg = lg.lower()
+    # Resolve the local scoreboard before either generator. A preview cache
+    # or missing schedule row must never obscure a confirmed final.
+    if state is None or start_time is None or lg in postgame_runtime.LEAGUES:
+        snap_state, snap_start = _snapshot_state(lg, game_id)
+        if lg in postgame_runtime.LEAGUES and any(
+                (value or "").lower() in ("post", "final", "completed") for value in (snap_state, state)):
+            state = "post"
+        state = state or snap_state
+        start_time = start_time or snap_start
     deterministic_enabled = _deterministic_story_engine_enabled()
     if (deterministic_enabled and lg in _DETERMINISTIC_PREVIEW_LEAGUES
             and (state or "").lower() not in {"in", "post"}):
@@ -705,12 +729,6 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
             return _deterministic_story_failure(lg, game_id, exc)
         if deterministic is not None:
             return deterministic
-    if state is None or start_time is None:
-        # The /story route passes neither. Without them a live or finished game looked like an
-        # upcoming one to every rule below. The scoreboard snapshot already holds both.
-        snap_state, snap_start = _snapshot_state(lg, game_id)
-        state = state or snap_state
-        start_time = start_time or snap_start
     kicked_off = _kicked_off(state, start_time)
     preview_mode = (state or "").lower() != "post" and not kicked_off
     cached = None
@@ -759,6 +777,8 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
                 con.execute(f"ALTER TABLE game_story ADD COLUMN {column} {ddl}")
                 con.commit()
         _ensure_pregame_table(con)
+        if lg in postgame_runtime.LEAGUES and (state or "").lower() == "post":
+            return _local_final(con, lg, game_id)
         if not refresh:
             cached = con.execute(
                 "SELECT story, has_form, has_stakes, form_suppressed, generated_at, facts_as_of, deterministic, story_phase, "
@@ -807,6 +827,9 @@ def generate_game_story(lg: str, game_id: str, refresh: bool = False,
         teams = list((gr.get("scores") or {}).keys())
     except Exception:
         gr, teams = {}, []
+    if lg in postgame_runtime.LEAGUES and (gr.get("state") or "").lower() in ("post", "final", "completed"):
+        with closing(_db()) as con:
+            return _local_final(con, lg, game_id)
     # Pre-game fallback: a scheduled game has no scores yet — use the scoreboard's
     # home/away abbrevs so we can still write the preview when the game is discovered.
     if len(teams) != 2 and away and home:
@@ -1291,6 +1314,7 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
     legacy_preview = set()
     legacy_checked = {}
     deterministic_cached = {}
+    final_checked = set()
     deterministic_checked = {}
     deterministic_failure_checked = {}
     try:
@@ -1303,6 +1327,11 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
                 f"SELECT game_id, generated_at FROM game_story WHERE league=? AND game_id IN ({qs})",
                 [lg] + gid_list)}
             story_cols = {r[1] for r in con.execute("PRAGMA table_info(game_story)")}
+            if lg in postgame_runtime.LEAGUES and {"story_phase", "deterministic", "evidence_hash"} <= story_cols:
+                final_checked = {r[0] for r in con.execute(
+                    f"SELECT game_id FROM game_story WHERE league=? AND game_id IN ({qs}) "
+                    "AND deterministic=1 AND story_phase='recap' AND evidence_hash IS NOT NULL",
+                    [lg] + gid_list)}
             if "story_phase" in story_cols:
                 legacy_preview = {r[0] for r in con.execute(
                     f"SELECT game_id FROM game_story WHERE league=? AND game_id IN ({qs}) AND story_phase='preview'",
@@ -1373,6 +1402,8 @@ def kick_game_stories(lg: str, games: list, *, refresh_evidence: bool = False):
                             and not _story_is_stale_preview(cached_at, state, start_time)
                             and not (state_key != "post"
                                      and _preview_written_too_early(cached_at, start_time)))
+        if state_key == "post" and lg in postgame_runtime.LEAGUES:
+            cache_is_current = gid in final_checked
         recheck_deterministic_inputs = (
             refresh_evidence and lg in _DETERMINISTIC_PREVIEW_LEAGUES
             and _deterministic_story_engine_enabled() and state_key not in {"in", "post"})

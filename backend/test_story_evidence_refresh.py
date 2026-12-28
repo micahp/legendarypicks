@@ -179,10 +179,10 @@ def test_run_differential_outside_baseball_is_never_published(env):
     assert out["story"] is None
 
 
-@pytest.mark.parametrize("board, summary, final", [
-    ("post", "post", {"LAL": 30.0, "PHI": 24.0}), ("in", "post", {"LAL": 30.0, "PHI": 24.0}), ("post", "in", None)])
-def test_an_nfl_recap_is_told_which_result_settled_a_line(env, monkeypatch, board, summary, final):
-    """401873154: the recap said Jacksonville was "clinching" a title it had won a week before."""
+@pytest.mark.parametrize("board, summary", [("post", "post"), ("in", "post"), ("post", "in")])
+def test_an_nfl_recap_never_credits_an_earlier_clinch(env, monkeypatch, board, summary):
+    """401873154 had credited Jacksonville with a title won a week earlier."""
+    import json
     import espn_client as espn
     core = env["core"]
     asked = []
@@ -190,18 +190,25 @@ def test_an_nfl_recap_is_told_which_result_settled_a_line(env, monkeypatch, boar
     def recap_stakes(game_id, scores=None):
         asked.append(scores)
         return ["Jacksonville Jaguars have clinched the AFC South and a playoff spot. This was already "
-                "true before this game, so this result did not cause it."]
+                "true before this game ended, so this result did not cause it."]
     monkeypatch.setattr(core, "_nfl_recap_stakes", recap_stakes)
-    monkeypatch.setattr(core, "_nfl_standings_for_game", lambda gid: {"season": 2027, "teams": env["state"]["standings"]})
     monkeypatch.setattr(espn, "game_result", lambda lg, gid: {
-        "state": summary, "scores": {"LAL": 30.0, "PHI": 24.0}, "winner": "LAL", "home": "PHI"})
-    out = core.generate_game_story("nfl", "g1", home="PHI", away="LAL", state=board,
-                                   start_time="2026-12-20T01:20Z")
-    assert out["story"] == "FIRST"
-    assert asked == [final], "only a confirmed final counts, and the schedule may not have it yet"
-    grounding = env["state"]["calls"][-1]
-    assert "This was already true before this game" in grounding
-    assert "What's at stake in this game" not in grounding
+        "state": summary, "scores": {"JAX": 30.0, "DAL": 24.0}, "winner": "JAX", "home": "DAL"})
+    env["raw"]("CREATE TABLE nfl_schedule(espn)")
+    env["raw"]("CREATE TABLE scoreboard_snapshots(league,game_id,state,payload,fetched_at,start_time,source)")
+    payload = dict(game_id="g1", state=board, completed=board == "post", status="Final",
+                   away=dict(abbrev="JAX", name="Jacksonville Jaguars", score=30),
+                   home=dict(abbrev="DAL", name="Dallas Cowboys", score=24))
+    env["raw"]("INSERT INTO scoreboard_snapshots VALUES('nfl','g1',?,?,"
+               "'2025-12-20T04:30Z','2025-12-20T01:20Z','espn')", board, json.dumps(payload))
+    out = core.generate_game_story("nfl", "g1", home="DAL", away="JAX", state=board,
+                                   start_time="2025-12-20T01:20Z")
+    assert env["state"]["calls"] == []
+    if board == "post":
+        assert asked == [{"JAX": 30, "DAL": 24}]
+        assert "30-24" in out["story"] and "clinch" not in out["story"]
+    else:
+        assert not asked and out["story"] is None  # wait for a confirmed local final
 
 
 class TestDifferentialUnits:
