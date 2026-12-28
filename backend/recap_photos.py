@@ -489,13 +489,14 @@ def event_date(start_time: Optional[str]) -> Optional[str]:
     return (t - dt.timedelta(hours=6)).date().isoformat()
 
 
-def affiliated(summary: Optional[Dict[str, Any]], espn_id: Optional[str], team: str) -> bool:
+def affiliated(summary: Optional[Dict[str, Any]], espn_id: Optional[str], team: str, team_id: Optional[str] = None) -> bool:
     """Was this athlete on this team's side of this game's own box score? A traded player is
     checked against the final, never against his current team."""
     if not summary or not espn_id:
         return False
     for side in (summary.get("boxscore") or {}).get("players") or []:
-        if ((side.get("team") or {}).get("abbreviation")) != team:
+        t = side.get("team") or {}
+        if t.get("abbreviation") != team and not (team_id and str(t.get("id")) == str(team_id)):
             continue
         for group in side.get("statistics") or []:
             for a in group.get("athletes") or []:

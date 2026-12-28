@@ -118,7 +118,7 @@ def hero_story(con, summary):
     who = names[0] if names else None
     espn = _participants(summary, play, team).get(who) if play and who else None
     subject = rp.lp_id_for(con, espn) if espn else None
-    if subject and not rp.affiliated(summary, espn, team["abbreviation"]):
+    if subject and not rp.affiliated(summary, espn, team["abbreviation"], team.get("id")):
         subject = None
     named = bool(who) and title.startswith(who)
     caption = None

@@ -112,5 +112,75 @@ class Recap(unittest.TestCase):
         self.assertEqual([], recap.espn_clips({}, NOW))
 
 
+class RecapPhotoSelection(unittest.TestCase):
+    """LP_RECAP_PHOTOS=on: the photo shows the athlete the game page headline names."""
+
+    def setUp(self):
+        import os
+        import recap_photos
+        self.rp = recap_photos
+        self.con = sqlite3.connect(":memory:")
+        self.addCleanup(self.con.close)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.media = Path(folder.name)
+        (self.media / "recap").mkdir()
+        for p in (patch.object(editorial_images, "MEDIA", self.media), patch.dict(os.environ, {"LP_RECAP_PHOTOS": "on"})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.con.executescript("""CREATE TABLE players(id, league, espn_id);
+            INSERT INTO players VALUES(13234, 'nfl', '4360310'), (20001, 'nfl', '4567');""")
+        recap_photos.init(self.con)
+        self.game = copy.deepcopy(GAME)
+        self.game["header"]["id"] = "401873154"
+        self.game["header"]["competitions"][0]["date"] = "2026-12-28T01:15Z"
+        self.game["boxscore"]["players"][0]["statistics"][0]["athletes"].append(
+            {"athlete": {"id": "4567", "displayName": "Ameer Abdullah"}})
+
+    def store(self, lp_id, source, teams=("JAX",), date="2025-10-05"):
+        import json
+        import test_recap_photos as fx
+        ev = fx.evidence(source, str(lp_id), teams=teams, date=date)
+        (self.media / ev["file"]).write_bytes(b"x")
+        self.con.execute("INSERT INTO recap_photo_candidates VALUES ('nfl',?,?,?,?,?,?,?,?,?,?)",
+                         (f"player:{lp_id}", source, "commons", self.rp.POLICY, "eligible", None, None, ev["file"],
+                          json.dumps(ev), "2026-12-28"))
+
+    def test_the_named_scorer_is_shown_never_the_passer(self):
+        self.store(13234, "commons:1")              # Trevor Lawrence, the passer
+        out = recap.recap(self.con, self.game)
+        self.assertTrue(out["headline"].startswith("Ameer Abdullah"))
+        self.assertIsNone(out["image"])            # no photo of Abdullah yet: the score graphic shows
+        self.assertEqual(out["fallback"]["home"]["abbrev"], "DAL")
+        self.store(20001, "commons:2")
+        self.assertEqual(recap.recap(self.con, self.game)["image"]["id"], "commons:2")
+
+    def test_a_name_listed_twice_in_the_box_score_is_never_guessed(self):
+        self.store(20001, "commons:2")
+        self.game["boxscore"]["players"][0]["statistics"].append(
+            {"athletes": [{"athlete": {"id": "9999", "displayName": "Ameer Abdullah"}}]})
+        self.assertIsNone(recap.recap(self.con, self.game)["image"])
+
+    def test_play_participant_ids_win_over_box_score_names(self):
+        self.store(20001, "commons:2")
+        self.game["boxscore"]["players"][0]["statistics"][0]["athletes"][-1]["athlete"]["id"] = "1"
+        self.game["plays"] = [{"text": "Ameer Abdullah 7 Yd pass from Trevor Lawrence (Cam Little Kick)",
+                               "period": {"number": 4}, "participants": [{"athlete": {"id": "4567", "displayName": "Ameer Abdullah"}}]}]
+        self.game["boxscore"]["players"][0]["statistics"][0]["athletes"].append({"athlete": {"id": "4567", "displayName": "A. Abdullah"}})
+        self.assertEqual(recap.recap(self.con, self.game)["image"]["id"], "commons:2")
+
+    def test_a_team_only_headline_may_show_the_deciding_participant_with_a_caption(self):
+        early = final([play("Cam Little 24 Yd Field Goal", 3, 0, period=1),
+                       play("Bhayshul Tuten 18 Yd Rush (Cam Little Kick)", 10, 0)], "10", "0")
+        early["header"]["id"] = "401873154"
+        early["header"]["competitions"][0]["date"] = "2026-12-28T01:15Z"
+        early["boxscore"]["players"][0]["statistics"][0]["athletes"].append({"athlete": {"id": "777", "displayName": "Cam Little"}})
+        self.con.execute("INSERT INTO players VALUES(20003, 'nfl', '777')")
+        self.store(20003, "commons:3")
+        out = recap.recap(self.con, early)
+        self.assertEqual(out["headline"], "Jaguars beat Cowboys, 10-0")
+        self.assertEqual(out["image"]["participant_caption"], "Cam Little: the field goal that put the Jaguars ahead for good, Q1")
+
+
 if __name__ == "__main__":
     unittest.main()

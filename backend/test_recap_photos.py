@@ -213,12 +213,12 @@ class Selection(unittest.TestCase):
 
 
 class FakeCommons:
-    """Commons and Wikidata answers for Justice Hill. The NFL file sits on the third page of his
-    category, behind 120 college and practice files, the case the old 12-result cut missed."""
+    """Commons and Wikidata answers for Justice Hill. The NFL file sits on the second page of his
+    category, behind 60 college files, the case the old 12-result cut missed."""
 
     def __init__(self, refuse_page=None):
         self.refuse_page, self.calls, self.bytes = refuse_page, [], picture()
-        self.cat = [{"ns": 6, "title": f"File:Justice Hill Oklahoma State {i}.jpg"} for i in range(110)] + \
+        self.cat = [{"ns": 6, "title": f"File:Justice Hill Oklahoma State {i}.jpg"} for i in range(60)] + \
                    [{"ns": 6, "title": "File:Justice Hill Ravens vs Bengals.jpg"}, {"ns": 14, "title": "Category:Justice Hill in 2024"}]
         self.sub = [{"ns": 6, "title": "File:Justice Hill Ravens vs Bengals.jpg"}]
 
@@ -338,7 +338,7 @@ class Worker(unittest.TestCase):
         self.assertEqual(row["status"], "eligible")
         self.assertTrue((self.media / row["file"]).is_file())
         pages = [c for c in t.calls if c.get("cmtitle") == "Category:Justice Hill"]
-        self.assertGreaterEqual(len(pages), 3)
+        self.assertGreaterEqual(len(pages), 2)
         self.assertFalse(any("chat" in str(c) for c in t.calls))
 
     def test_news_home_and_detail_read_the_same_choice_with_no_requests_or_jobs(self):

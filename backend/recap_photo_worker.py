@@ -337,8 +337,9 @@ def subject_box(im) -> Tuple[List[float], str]:
     e = g.filter(ImageFilter.FIND_EDGES)
     w, h = e.size
     # Column and row means of the edge map, by box-resizing to one row and one column.
-    cols = list(e.resize((w, 1), Image.BOX).getdata())
-    rows = list(e.resize((1, h), Image.BOX).getdata())
+    colimg, rowimg = e.resize((w, 1), Image.BOX), e.resize((1, h), Image.BOX)
+    cols = [colimg.getpixel((x, 0)) for x in range(w)]
+    rows = [rowimg.getpixel((0, y)) for y in range(h)]
     def span(v):
         total = sum(v) or 1
         acc, lo, hi = 0.0, 0, len(v) - 1
