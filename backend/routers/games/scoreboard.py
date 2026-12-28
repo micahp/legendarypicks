@@ -1,5 +1,6 @@
 """routers/games/scoreboard.py — /api/{league}/games serving path and its helpers."""
 import datetime as dt
+import time
 
 from fastapi import HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -107,8 +108,13 @@ def _nothing_newer_to_have(league: str, game_date: str) -> bool:
         return False
 
 
-def _games_from_db(league: str, game_date: str):
-    """Return completed publisher results in the scoreboard's shared shape.
+def _results_for_day(league: str, game_date: str):
+    """Return ``(games, gaps)`` from ``team_game_results`` for one day.
+
+    ``games`` are the usable finals in the scoreboard's shared shape. ``gaps``
+    are the games the table itself says exist on this day but cannot show a
+    final for: a row still ``scheduled``, a one-sided pair, or contradictory
+    scores. A nonempty ``games`` therefore never reads as a whole slate.
 
     ``team_game_results.game_date`` is day-precision data.  Keep it that way:
     inventing ``T00:00:00Z`` would move the result onto the prior viewer-local
@@ -116,74 +122,304 @@ def _games_from_db(league: str, game_date: str):
     keeps it in the backend bucket that was requested.
 
     A game is usable only when the published result holds exactly one home row
-    and one away row with reciprocal scores.  A partial or contradictory pair
-    is not a scoreboard result and is reported rather than rendered.
+    and one away row with reciprocal scores.
     """
+    league = league.lower()
     try:
         with closing(_db()) as con:
             rows = con.execute(
                 "SELECT game_id, game_date, team, opponent, home_away,"
                 " score_for, score_against, status"
                 " FROM team_game_results WHERE league=? AND game_date=?"
-                " AND status='completed'"
                 " ORDER BY game_id, home_away, team",
-                (league.lower(), game_date),
+                (league, game_date),
             ).fetchall()
     except sqlite3.Error as exc:
         print(
-            f"[scores] DB fallback unavailable league={league.lower()} "
+            f"[scores] DB fallback unavailable league={league} "
             f"date={game_date} error={type(exc).__name__}: {exc}"
         )
-        return []
+        return [], []
 
     grouped = {}
     for row in rows:
         grouped.setdefault(str(row["game_id"]), []).append(row)
 
-    games = []
-    rejected = []
+    games, gaps, rejected = [], [], []
     for game_id, pair in grouped.items():
-        homes = [row for row in pair if row["home_away"] == "home"]
-        aways = [row for row in pair if row["home_away"] == "away"]
-        if len(homes) != 1 or len(aways) != 1:
-            rejected.append(game_id)
-            continue
-        home, away = homes[0], aways[0]
+        done = [row for row in pair if row["status"] == "completed"]
+        homes = [row for row in done if row["home_away"] == "home"]
+        aways = [row for row in done if row["home_away"] == "away"]
         if (
-            home["score_for"] is None
-            or away["score_for"] is None
-            or home["score_against"] != away["score_for"]
-            or away["score_against"] != home["score_for"]
+            len(homes) == 1
+            and len(aways) == 1
+            and homes[0]["score_for"] is not None
+            and aways[0]["score_for"] is not None
+            and homes[0]["score_against"] == aways[0]["score_for"]
+            and aways[0]["score_against"] == homes[0]["score_for"]
         ):
-            rejected.append(game_id)
+            home, away = homes[0], aways[0]
+            games.append({
+                "game_id": game_id,
+                "date": str(home["game_date"]),
+                "date_precision": "day",
+                "state": "post",
+                "completed": True,
+                "status": home["status"],
+                "home": {"abbrev": home["team"], "score": home["score_for"]},
+                "away": {"abbrev": away["team"], "score": away["score_for"]},
+            })
             continue
-
-        games.append({
+        if done:
+            rejected.append(game_id)
+        row = pair[0]
+        sides = (row["team"], row["opponent"])
+        home, away = sides if row["home_away"] == "home" else sides[::-1]
+        gaps.append({
             "game_id": game_id,
-            "date": str(home["game_date"]),
-            "date_precision": "day",
-            "state": "post",
-            "completed": True,
-            "status": home["status"],
-            "home": {"abbrev": home["team"], "score": home["score_for"]},
-            "away": {"abbrev": away["team"], "score": away["score_for"]},
+            "home": {"abbrev": home, "score": None},
+            "away": {"abbrev": away, "score": None},
         })
 
-    if games and league.lower() in ("nhl", "nfl", "mlb", "ncaaf", "nba"):
+    if (games or gaps) and league in ("nhl", "nfl", "mlb", "ncaaf", "nba"):
         from game_angle import detail_id
         with closing(_db()) as con:
-            for item in games:
-                linked = detail_id(con, league.lower(), game_date, item)
+            for item in games + gaps:
+                linked = detail_id(con, league, game_date, item)
                 if linked and linked != item["game_id"]:
                     item["detail_game_id"] = linked
 
     if rejected:
         print(
             f"[scores] DB fallback rejected {len(rejected)} unpaired or "
-            f"contradictory games league={league.lower()} date={game_date}: "
+            f"contradictory games league={league} date={game_date}: "
             f"{','.join(rejected[:10])}"
         )
-    return games
+    return games, gaps
+
+
+def _games_from_db(league: str, game_date: str):
+    """The usable finals alone, for a caller with no other source to reconcile."""
+    return _results_for_day(league, game_date)[0]
+
+
+def _matchup(league: str, game):
+    """The two teams as an unordered key in one vocabulary, or None if unknown.
+
+    Unordered because publishers disagree about who is home at a neutral site.
+    """
+    from team_codes import key_code
+    codes = []
+    for side in ("home", "away"):
+        code = (game.get(side) or {}).get("abbrev")
+        if not code:
+            return None
+        try:
+            codes.append(key_code(league, str(code)))
+        except ValueError:
+            codes.append(str(code).strip().upper())
+    return tuple(sorted(codes))
+
+
+def _scoreline(league: str, game):
+    """{team: score}, so a scoreline compares equal whoever is listed as home."""
+    from team_codes import key_code
+    line = {}
+    for side in ("home", "away"):
+        team = game.get(side) or {}
+        code, score = str(team.get("abbrev") or ""), team.get("score")
+        try:
+            code = key_code(league, code)
+        except ValueError:
+            code = code.strip().upper()
+        try:
+            line[code] = None if score is None else float(score)
+        except (TypeError, ValueError):
+            line[code] = None
+    return line
+
+
+def _reconcile_slate(league: str, results, gaps, slate):
+    """Merge one day's stored finals with the published slate, one row per game.
+
+    Returns ``(games, added, missing)``. A stored final always wins over the
+    slate's copy of the same game. A slate game no final accounts for is added.
+    ``missing`` names each game a source expects and no source can show.
+
+    Games match on id first (``detail_game_id`` is the publisher's id for a row
+    keyed in another vocabulary), then on the two teams, equal scorelines first,
+    so each half of a doubleheader claims its own row. Every slate row can be
+    claimed once, which is what stops a game appearing twice.
+    """
+    slate_by_id = {}
+    for game in slate:
+        slate_by_id.setdefault(str(game.get("game_id")), game)
+    unclaimed = dict(slate_by_id)
+
+    games, unlinked, seen = [], [], set()
+    for result in results:
+        published_id = str(result.get("detail_game_id") or result["game_id"])
+        if published_id in seen:
+            print(f"[scores] duplicate stored result league={league} "
+                  f"game={result['game_id']} published_id={published_id}")
+            continue
+        seen.add(published_id)
+        games.append(result)
+        if unclaimed.pop(published_id, None) is None and published_id not in slate_by_id:
+            unlinked.append(result)
+
+    def claim(item, same_score):
+        teams = _matchup(league, item)
+        if teams is None:
+            return None
+        for game_id, game in unclaimed.items():
+            if _matchup(league, game) != teams:
+                continue
+            if same_score and _scoreline(league, game) != _scoreline(league, item):
+                continue
+            return unclaimed.pop(game_id)
+        return None
+
+    for same_score in (True, False):
+        waiting = []
+        for result in unlinked:
+            match = claim(result, same_score)
+            if match is None:
+                waiting.append(result)
+                continue
+            if str(match["game_id"]) != result["game_id"]:
+                result["detail_game_id"] = str(match["game_id"])
+            if not same_score and match.get("state") == "post":
+                print(f"[scores] stored result and slate disagree league={league} "
+                      f"game={result['game_id']} slate_game={match['game_id']}")
+        unlinked = waiting
+
+    added = list(unclaimed.values())
+    if results:
+        # Stored finals carry team codes only. A name on one row alone would make
+        # the board label that game differently from every other one.
+        added = [{**game, **{
+            side: {k: v for k, v in (game.get(side) or {}).items()
+                   if k not in ("name", "nickname")}
+            for side in ("home", "away")}} for game in added]
+    missing = []
+    for gap in gaps:
+        published_id = str(gap.get("detail_game_id") or gap["game_id"])
+        if published_id in slate_by_id or published_id in seen:
+            continue
+        seen.add(published_id)  # both sources can name the same absent game
+        teams = _matchup(league, gap)
+        if teams and any(_matchup(league, game) == teams for game in added):
+            continue
+        # A frozen live row (it carries a state) whose final we already hold
+        # under another id is the same game, and its id is the detail link.
+        held = next((r for r in unlinked
+                     if gap.get("state") and _matchup(league, r) == teams), None)
+        if held is not None:
+            unlinked.remove(held)
+            held["detail_game_id"] = published_id
+            continue
+        missing.append(gap["game_id"])
+    return games + added, added, missing
+
+
+def _is_completed_day(league: str, game_date: str) -> bool:
+    """Is this slate day over on the league's own clock?
+
+    ``game_date`` is the slate day (America/New_York for most leagues). The
+    server runs on UTC, whose date rolls over at 19:00 or 20:00 Eastern, so a
+    server-date comparison called tonight's slate finished during prime time.
+    """
+    import scoreboard_store
+    try:
+        return dt.date.fromisoformat(game_date) < dt.date.fromisoformat(
+            scoreboard_store._today_for(league))
+    except ValueError:
+        return False
+
+
+# A known gap is worth one request to the publisher, not one per page view. A
+# successful answer is stored and never asked for again; this bounds a refusal.
+_GAP_RETRY_SECONDS = 15 * 60
+_gap_asked_at = {}
+
+
+def _may_ask_about_gap(league: str, game_date: str) -> bool:
+    now = time.monotonic()
+    last = _gap_asked_at.get((league, game_date))
+    if last is not None and now - last < _GAP_RETRY_SECONDS:
+        return False
+    _gap_asked_at[(league, game_date)] = now
+    return True
+
+
+def _completed_day_slate(league: str, game_date: str):
+    """``(games, source, snapshot_age, missing)`` for a day that is over.
+
+    ``team_game_results`` and ``scoreboard_snapshots`` are filled by different
+    jobs from different publishers, and either can lag the other by hours: on
+    2026-12-27 the snapshot had the late game final five hours before nflverse
+    published its score. Neither one alone proves the slate is whole, so both
+    are read and reconciled. This costs SQLite reads only.
+
+    The publisher is asked when we hold nothing for the day, or when a game is
+    known to be missing and no usable snapshot exists. The answer is stored, so
+    a day costs one request for its whole life rather than one per viewer.
+    """
+    results, gaps = _results_for_day(league, game_date)
+    snapshot = _scoreboard_snapshot(league, game_date)
+    if snapshot is not None:
+        slate, age = snapshot
+        stuck = []
+    else:
+        # Unusable as a whole usually means one game froze mid-play. Its live
+        # score must not be served, but the finals beside it are still facts.
+        age = None
+        try:
+            import scoreboard_store
+            stored = (scoreboard_store.read(league, game_date) or {}).get("games") or []
+        except Exception as exc:
+            print(f"[scores] snapshot unreadable league={league} date={game_date}: "
+                  f"{type(exc).__name__}: {exc}")
+            stored = []
+        slate = [g for g in stored if str(g.get("state") or "").lower() == "post"]
+        stuck = [g for g in stored if str(g.get("state") or "").lower() != "post"]
+
+    games, added, missing = _reconcile_slate(league, results, gaps + stuck, slate)
+    if results:
+        source = "team_game_results+scoreboard_snapshots" if added else "team_game_results"
+    elif snapshot is not None or slate:
+        source = "scoreboard_snapshots"
+    else:
+        source = "unavailable"
+    if not added and results:
+        age = None
+
+    needs_publisher = snapshot is None and (not games or missing)
+    if (needs_publisher and league not in _LOCAL_ONLY_LEAGUES
+            and (not games or _may_ask_about_gap(league, game_date))):
+        try:
+            published = espn.games(league, game_date)
+        except ValueError as exc:
+            if not games:
+                raise HTTPException(404, str(exc))
+            print(f"[scores] gap uncapturable league={league} date={game_date}: {exc}")
+        except Exception as exc:
+            print(f"[scores] completed day uncapturable league={league} "
+                  f"date={game_date}: {type(exc).__name__}: {exc}")
+        else:
+            # An empty answer for a day we hold games for is not evidence the
+            # games were not played, so it must not replace the stored slate.
+            if published or not games:
+                _capture_completed_day(league, game_date, published)
+                games, added, missing = _reconcile_slate(
+                    league, results, gaps, published)
+                source = "team_game_results+espn" if results else "espn"
+
+    if missing:
+        print(f"[scores] slate incomplete league={league} date={game_date} "
+              f"served={len(games)} missing={','.join(missing[:10])}")
+    return games, source, age, missing
 
 
 @router.get("/api/{league}/games")
@@ -208,15 +444,14 @@ def get_games(league: str, date: Optional[str] = Query(None, description="YYYY-M
     lg = league.lower()
     data_source = "espn"
     requested_date = date or dt.date.today().isoformat()
-    try:
-        is_completed_day = date is not None and dt.date.fromisoformat(date) < dt.date.today()
-    except ValueError:
-        is_completed_day = False
+    is_completed_day = date is not None and _is_completed_day(lg, date)
 
-    games = _games_from_db(lg, requested_date) if is_completed_day else None
+    games = None
     snapshot_age = None
-    if games:
-        data_source = "team_game_results"
+    missing = []
+    if is_completed_day:
+        games, data_source, snapshot_age, missing = _completed_day_slate(
+            lg, requested_date)
     else:
         # Rung 1 is now OUR OWN last read of the publisher, not the publisher.
         # `ingest_scoreboards.py` refreshes the slate on a timer and re-reads
@@ -235,30 +470,7 @@ def get_games(league: str, date: Optional[str] = Query(None, description="YYYY-M
         # manufacture an empty published slate.
         games = []
         data_source = "unavailable"
-    if is_completed_day and (games is None or data_source == "espn"):
-        # A DAY THAT IS OVER IS NEVER WORTH A SECOND REQUEST. Its result cannot
-        # change, so once we hold it we hold it forever and every later view is
-        # a SQLite read. But "never ask" and "never captured" are not the same
-        # thing, and conflating them is what blanked the board: measured
-        # 2026-08-18, `team_game_results` holds NFL only, so every other league
-        # had no finished-day rung at all and 08-15 through 08-17 served zero
-        # games. So a gap is filled once, from the publisher, and written to the
-        # store on the way out. The cost is one request per (league, day) for
-        # the whole life of that day, not one per viewer.
-        games = games or []
-        if not games:
-            try:
-                games = espn.games(league, date)
-                data_source = "espn"
-                _capture_completed_day(lg, requested_date, games)
-            except ValueError as e:
-                raise HTTPException(404, str(e))
-            except Exception as exc:
-                print(f"[scores] completed day uncapturable league={lg} "
-                      f"date={requested_date}: {type(exc).__name__}: {exc}")
-                games = []
-                data_source = "unavailable"
-    elif games is None or (not games and data_source == "espn"):
+    if not is_completed_day and data_source == "espn":
         try:
             games = espn.games(league, date)
         except ValueError as e:
@@ -320,6 +532,10 @@ def get_games(league: str, date: Optional[str] = Query(None, description="YYYY-M
         # How old the publisher's answer is, not how old the response is. A
         # score with no age is a claim about now that we cannot support.
         headers["X-LP-Data-Age"] = str(snapshot_age)
+    if missing:
+        # Say so when a game we know about cannot be shown. A short slate looks
+        # exactly like a complete one.
+        headers["X-LP-Slate-Missing"] = str(len(missing))
     return JSONResponse(content=games, headers=headers)
 
 
