@@ -16,7 +16,7 @@ import PlayByPlay from '../../../components/Game/PlayByPlay'
 import GameInfo from '../../../components/Game/GameInfo'
 import GameProps from '../../../components/Game/GameProps'
 import GameStory from '../../../components/Game/GameStory'
-import GameStoryLead from '../../../components/Game/GameStoryLead'
+import GameStoryLead, { isFinalState } from '../../../components/Game/GameStoryLead'
 import WhatDecidedIt from '../../../components/Game/WhatDecidedIt'
 import { useGameProps } from '../../../components/Game/useGameProps'
 import WCContext from '../../../components/Game/WCContext'
@@ -394,10 +394,11 @@ export default function GameDetailPage() {
       ) : null}
       {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
       {/* The pregame story lead: one verified comparison beside one featured prop
-          (docs/STRATEGY-pregame-stories.md). Self-hides when no verified lead exists;
-          ?story=lead (the shared link) scrolls to it. */}
+          (docs/STRATEGY-pregame-stories.md). Self-hides when no verified lead exists and once
+          the game is final, so a finished game opens on its result; ?story=lead (the shared
+          link) still opens it and scrolls to it. */}
       {league && gameId && lg !== 'wc' && (
-        <GameStoryLead league={league} gameId={gameId} focus={router.query.story === 'lead'} />
+        <GameStoryLead league={league} gameId={gameId} focus={router.query.story === 'lead'} final={isFinalState(gameState)} />
       )}
       {league && gameId && (lg === 'wc'
         ? <WCContext gameId={gameId} />
