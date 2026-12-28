@@ -1,4 +1,5 @@
 import { videoForPlay, type GoalVideo } from '../../lib/nhlGoals'
+import { stopGameRadio } from '../Scores/GameRadioButton'
 import { GoalButton } from './NhlGoals'
 import { Clip, ClipLink } from './Highlights'
 import { useState } from 'react'
@@ -67,7 +68,7 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips, videos }
                     {p.play_text}
                     {video && <GoalButton video={video} compact />}
                     {clip && <a className="block py-1 text-xs font-semibold text-emerald-400"
-                      href={clip.url} target="_blank" rel="noopener noreferrer"
+                      href={clip.url} target="_blank" rel="noopener noreferrer" onClick={stopGameRadio}
                       aria-label={`Watch on ESPN: ${clip.title}`}>▶ Watch goal on ESPN ↗</a>}
                   </div>
                   <span className="text-zinc-600 font-mono shrink-0 text-xs pt-0.5 tabular-nums">

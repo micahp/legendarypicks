@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { hockeyDate, type GoalVideo } from '../../lib/nhlGoals'
+import { stopGameRadio } from '../Scores/GameRadioButton'
 
 export function useNhlGoals(start?: string, home?: string, away?: string, live = false) {
   const day = hockeyDate(start)
@@ -47,7 +48,7 @@ export function GoalButton({ video, compact = false }: { video: GoalVideo; compa
       className={compact ? 'block py-2 text-xs font-semibold text-emerald-400' :
         'flex shrink-0 items-center gap-3 text-left pr-4 text-sm font-semibold hover:text-emerald-400'}
       onClick={() => {
-        document.querySelectorAll<HTMLAudioElement>('#game-radio audio').forEach(a => { if (!a.paused) a.pause() })
+        stopGameRadio()
         dialog.current?.showModal()
         setOpen(true)
       }}>

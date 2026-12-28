@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
-// One live game at a time: starting a stream pauses whichever card was playing.
-let current: HTMLAudioElement | null = null
+// One live game at a time, including a stream that is still connecting.
+let current: { audio: HTMLAudioElement; stop: () => void } | null = null
+
+export function stopGameRadio() {
+  current?.stop()
+}
 
 function releaseStream(audio: HTMLAudioElement) {
-  if (current === audio) current = null
+  if (current?.audio === audio) current = null
   if (!audio.hasAttribute('src')) return
   audio.pause()
   audio.removeAttribute('src')
@@ -44,16 +48,26 @@ export default function GameRadioButton({ src, team, station, live = true, black
     event.stopPropagation()
     const a = audioRef.current
     if (!a) return
-    if (state === 'playing' || state === 'loading') {
-      releaseStream(a)
-      setState('idle')
+    if (current?.audio === a) {
+      stopGameRadio()
       return
     }
-    if (current && current !== a) current.pause()
-    current = a
+    stopGameRadio()
+    const session = {
+      audio: a,
+      stop: () => {
+        releaseStream(a)
+        setState('idle')
+      },
+    }
+    current = session
     a.src = src
     setState('loading')
-    a.play().catch(() => { if (current === a) setState('error') })
+    a.play().catch(() => {
+      if (current !== session) return
+      releaseStream(a)
+      setState('error')
+    })
   }
 
   const label = state === 'playing' || state === 'loading' ? 'Stop live radio' : 'Play live radio'
@@ -90,8 +104,12 @@ export default function GameRadioButton({ src, team, station, live = true, black
       <audio
         ref={audioRef}
         preload="none"
-        onPlaying={() => setState('playing')}
-        onPause={() => setState((s) => (s === 'error' ? s : 'idle'))}
+        onPlaying={event => {
+          if (current?.audio === event.currentTarget) setState('playing')
+        }}
+        onPause={event => {
+          if (current?.audio === event.currentTarget) stopGameRadio()
+        }}
         onError={() => setState((s) => (s === 'idle' ? s : 'error'))}
       />
     </div>
