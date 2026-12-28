@@ -5,6 +5,7 @@ import TeamLogo from './TeamLogo';
 import { getJson } from './apiClient.cjs';
 import { list, scalar, present, tabsFor, tabPaths, header, snapshotStats, collapseProps, SNAPSHOT } from './gameDetail.cjs';
 import { GamePick } from './PickRecord';
+import GameCollectibles from './GameCollectibles';
 
 const value = v => present(v) ? scalar(v) : '—';
 const nice = v => scalar(v).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -163,6 +164,7 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
       </View>)}
     </View>
     {!cod&&<GamePick game={pickGame}/>}
+    {!cod&&<GameCollectibles league={league} gameId={decodeURIComponent(id||'')} state={h.state} active={active}/>}
     {detailRes.error&&retry('Unable to refresh matchup details')}
     {!!detailRes.loading&&!detail&&<ActivityIndicator color={c.action}/>}
     {tabs.length>1&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>

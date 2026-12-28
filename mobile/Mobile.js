@@ -50,6 +50,7 @@ import NativeUfc from "./NativeUfc";
 import NativeBracket from "./NativeBracket";
 import NativeNews, { GameStoryDetail, ConversationDetail } from "./NativeNews";
 import NativeScoreDetail from "./NativeScoreDetail";
+import Collection from "./Collection";
 import { classifyUrl } from "./navigation.cjs";
 import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
 import { AuthProvider, AccountPanel } from "./AuthContext";
@@ -61,7 +62,7 @@ import { route as dfsRoute } from "./nbaDfsRules.cjs";
 import NativeNbaDfs, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaDfs } from "./NativeNbaDfs";
 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
-const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esports", "Watch", "UFC", "Bracket",
+const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esports", "Watch", "Collection", "UFC", "Bracket",
   "News", "Game article", "News article", "Matchup", "Game"]);
 const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA Daily Fantasy", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game", Explore: "Search" };
 
@@ -394,6 +395,8 @@ function Screen({ screen, ...props }) {
       return <NativeEsports navigate={navigate} />;
     case "Watch":
       return <NativeWatch />;
+    case "Collection":
+      return <Collection active={props.active} />;
     case "UFC":
       return <NativeUfc route={screen.route} />;
     case "Leagues":
