@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="708" viewBox="0 0 1120 708" role="img" aria-labelledby="title desc">
+<title id="title">Two staffs prepare independently</title><desc id="desc">Proposed deterministic preparation and adjustment stages for one game. Repeat for each team. Only observable facts cross the staff boundary.</desc>
+<rect width="1120" height="708" fill="#f7f9f7"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#132d3e">
+<text x="40" y="43" font-size="15" font-weight="700" fill="#096859">PROPOSED  /  AUTONOMOUS FOOTBALL</text>
+<text x="40" y="92" font-size="35" font-weight="700">Two staffs prepare independently</text>
+<text x="40" y="129" font-size="18">Run this sequence for each team. Each staff sees its own plan and observable football only.</text>
+<path d="M40 157H1080" stroke="#183448" stroke-width="2"/>
+<g transform="translate(0 192)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">MON</text><text x="120" font-weight="bold">Review both teams</text><text x="365">Self-scout, opponent tendencies, uncertainty</text><text x="814" fill="#255e82">Evidence with a cutoff</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<g transform="translate(0 246)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">TUE</text><text x="120" font-weight="bold">Choose the plan</text><text x="365">Attack a matchup, anticipate the counter</text><text x="814" fill="#255e82">Private call sheets</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<g transform="translate(0 300)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">WED</text><text x="120" font-weight="bold">Spend practice reps</text><text x="365">Rehearse base calls and backup roles</text><text x="814" fill="#255e82">Player responsibilities</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<g transform="translate(0 354)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">THU</text><text x="120" font-weight="bold">Prepare situations</text><text x="365">Pressure answers, goal line, clock, injury</text><text x="814" fill="#255e82">Checks and alternatives</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<g transform="translate(0 408)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">FRI</text><text x="120" font-weight="bold">Pick opening calls</text><text x="365">Sequence related looks to test a belief</text><text x="814" fill="#255e82">Conditional shortlist</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<g transform="translate(0 462)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">SAT</text><text x="120" font-weight="bold">Walk through the plan</text><text x="365">Confirm assignments and fallback calls</text><text x="814" fill="#255e82">Versioned opening script</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<g transform="translate(0 516)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">SUN</text><text x="120" font-weight="bold">Reconcile availability</text><text x="365">Replace a starter, retire invalid calls</text><text x="814" fill="#255e82">Active plan at kickoff</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<g transform="translate(0 570)" font-size="16">
+<text x="40" fill="#096859" font-weight="bold">LIVE</text><text x="120" font-weight="bold">Observe and adjust</text><text x="365">Review each series, halftime and overtime</text><text x="814" fill="#255e82">Revised calls and reasons</text>
+<path d="M40 19H1080" stroke="#c5d4d6"/></g>
+<text x="40" y="643" font-weight="bold" font-size="20">The staff chooses assignments. Players and physics determine what happens.</text>
+<text x="40" y="676" font-size="16">Replaying the same inputs and events must reproduce every call, check and adjustment.</text></g></svg>
