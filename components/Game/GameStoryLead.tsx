@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { FeaturedControls, useCardSwipe } from '../FeaturedCarousel'
 
 // The pregame story lead (docs/STRATEGY-pregame-stories.md): one verified comparison beside
 // one featured prop. Built server-side from our own rows by backend/story_lead.py; this
@@ -104,7 +105,7 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
   const [shared, setShared] = useState<string | null>(null)
   const [selected, setSelected] = useState(requestedCard)
   useEffect(() => { setSelected(requestedCard); setShared(null) }, [requestedCard])
-  const touch = useRef<{ x: number; y: number } | null>(null)
+
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -127,6 +128,15 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
     }
   }, [onContext, league, gameId, lead, frozen, state])
 
+  const cards: RankedCard[] = lead ? [lead, ...(lead.alternatives || [])] : []
+  const found = selected ? cards.findIndex(c => cardKey(c) === selected) : 0
+  const index = Math.max(found, 0)
+  const choose = (next: number) => {
+    setSelected(cardKey(cards[(next + cards.length) % cards.length]))
+    setShared(null)
+  }
+  const swipe = useCardSwipe(step => choose(index + step))
+
   if (lead === undefined) return (
     <div className="rounded-xl bg-zinc-900 p-4 space-y-2 animate-pulse">
       <div className="h-4 bg-zinc-800 rounded w-5/6" />
@@ -144,15 +154,8 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
   ) : null
   if (!lead || (final && !focus && !active)) return top
 
-  const cards: RankedCard[] = [lead, ...(lead.alternatives || [])]
-  const found = selected ? cards.findIndex(c => cardKey(c) === selected) : 0
-  const index = Math.max(found, 0)
   const card = cards[index]
   const f = card.featured
-  const choose = (next: number) => {
-    setSelected(cardKey(cards[(next + cards.length) % cards.length]))
-    setShared(null)
-  }
   const share = async () => {
     const url = window.location.origin + card.links.share + '&card=' + encodeURIComponent(cardKey(card))
     try {
@@ -165,42 +168,10 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
   const original = (
     <article ref={ref} id="story" className="rounded-xl bg-zinc-900 p-4 space-y-3 scroll-mt-20"
       aria-label="Featured props"
-      onTouchStart={e => {
-        const t = e.touches[0]
-        touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
-      }}
-      onTouchCancel={() => { touch.current = null }}
-      onTouchEnd={e => {
-        const start = touch.current
-        touch.current = null
-        if (!start || cards.length < 2) return
-        const dx = e.changedTouches[0].clientX - start.x
-        const dy = e.changedTouches[0].clientY - start.y
-        if (Math.abs(dx) >= 44 && Math.abs(dx) > 1.5 * Math.abs(dy)) choose(index + (dx < 0 ? 1 : -1))
-      }}>
+      {...(cards.length > 1 ? swipe : {})}>
       {found < 0 && <p role="status" className="text-sm text-amber-300">That line is no longer featured. Showing the top prop.</p>}
-      {cards.length > 1 && (
-        <nav aria-label="Featured prop carousel" className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Featured <span className="hidden sm:inline">prop </span> {index + 1}/{cards.length}</span>
-          <div className="flex items-center">
-            {cards.map((c, i) => (
-              <button type="button" key={cardKey(c)} aria-label={`Show ${c.featured.player} ${c.featured.market_label}`}
-                aria-current={i === index ? 'true' : undefined} onClick={() => choose(i)}
-                className="flex h-10 w-6 items-center justify-center">
-                <span className={`h-2 w-2 rounded-full ${i === index ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
-              </button>
-            ))}
-            {[-1, 1].map(step => (
-              <button key={step} type="button" onClick={() => choose(index + step)}
-                aria-label={step === 1 ? 'Next prop' : 'Previous prop'}
-                className="flex h-11 shrink-0 items-center border-l border-lp-line px-3 text-lp-text hover:bg-lp-sunk">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-                  className={step < 0 ? 'rotate-180' : undefined} aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-              </button>
-            ))}
-          </div>
-        </nav>
-      )}
+      <FeaturedControls item="prop" index={index} choose={choose}
+        cards={cards.map(c => ({ key: cardKey(c), label: `${c.featured.player} ${c.featured.market_label}` }))} />
       <header className="space-y-1.5">
         <h2 aria-live="polite" className="text-lg font-bold leading-snug text-zinc-100">{card.headline}</h2>
         <p className="hidden md:block text-sm leading-relaxed text-zinc-300">{card.body}</p>

@@ -36,6 +36,8 @@ time is left out (Bovada NBA and NFL in December). See [PREGAME-STORY-LEAD.md](P
 Header on every page: LEGENDARY PICKS, Home, Scores, Props, Compete, News, More (Leagues,
 Esports, Predict, Watch), search, Go Pro and a profile menu.
 
+**Featured games on the web.** Below the score strip, show the top lead followed by up to four distinct games from discoveries in edition order. Swipe across either panel, use the dots, or press the previous and next arrows. The controls disappear with one game. Each slide pairs the headline and game link with the free chart matching league, game, player, market and line. Omit an unmatched chart. Preserve the frozen pregame label for started games. The edition omits same-game alternatives.
+
 **Desktop (`pages/index.tsx`, `components/HomeEdition/`).** Scoreboard strip; the lead beside its
 free research card (last five against tonight's line, L5/L10/L20, Explore prop history); then
 65/35: Today's stories, Statistical discoveries, Around the leagues | Today's games, Free research
@@ -55,7 +57,7 @@ app's System / Light / Dark, in the profile menu, kept on the device. Tokens are
 (`styles/globals.css`, Tailwind `lp-*`). Other pages stay dark until they are converted. Inter,
 self-hosted, site-wide; 900-weight headings.
 
-**Removed from Home.** The hero carousel, welcome copy, the models slide, equal-weight league
+**Removed from Home.** The old promotional carousel, welcome copy, the models slide, equal-weight league
 cards and engine explanations (`components/Home/`).
 
 ## Spec checklist
@@ -82,7 +84,7 @@ cards and engine explanations (`components/Home/`).
 
 ## Images (library first, automated)
 
-Card images come from the athlete image library (`backend/editorial_images.py`), filled by the background pipeline (`backend/editorial_pipeline.py`); see [the image library README](../research/editorial-images/README.md#automated-pipeline-built-december-27). The lead uses the `hero` slot on desktop and the `mobile` slot on phones; discoveries and story cards use `story`. Each asset has a focal point per slot, computed from the face the validator finds. A miss shows the team logo and queues the athlete (lead first, then discoveries, free cards and stories). Nothing is generated during a request. The backend serves images at `/api/editorial/<file>` from `backend/data/editorial-media` (`/app/data/editorial-media` in Docker), so a new image shows without a frontend rebuild. A missing media folder is logged, named in the edition's `absent.images`, and turns `/api/health` to `degraded`; health also lists any usable image whose file is gone and the queue by status. Generated images show "AI illustration". The app's Home lead (`mobile/LeadStory.js`) draws the same image from the same edition.
+Card images come from the athlete image library (`backend/editorial_images.py`), filled by the background pipeline (`backend/editorial_pipeline.py`); see [the image library README](../research/editorial-images/README.md#automated-pipeline-built-december-27). Every featured game uses the `hero` slot on desktop and the `mobile` slot on phones. Discovery tiles and story cards use `story`. Each asset has a focal point per slot, computed from the face the validator finds. A miss shows the team logo and queues the athlete (lead first, then discoveries, free cards and stories). Nothing is generated during a request. The backend serves images at `/api/editorial/<file>` from `backend/data/editorial-media` (`/app/data/editorial-media` in Docker), so a new image shows without a frontend rebuild. A missing media folder is logged, named in the edition's `absent.images`, and turns `/api/health` to `degraded`; health also lists any usable image whose file is gone and the queue by status. Generated images show "AI illustration". The app's Home lead (`mobile/LeadStory.js`) draws the same image from the same edition.
 
 ## Team logos
 

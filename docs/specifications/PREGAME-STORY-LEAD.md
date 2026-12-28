@@ -28,7 +28,7 @@ The game page keeps the winner at `lead` and reads up to four more player-market
 
 The matchup preview appears once beneath the prop research. If the preview is unavailable, use the lead's scoreboard context there. NFL model-written previews use captured pregame records, with schedule wins, losses and ties as fallback. Never reconstruct a record from wins and losses alone when a tie exists.
 
-**Homepage follow-up, separate change.** Let readers browse multiple ranked stories in the homepage lead slot with the same arrows, touch gestures and dots. Preserve the first story, per-card links and existing research access rules. Decide whether to group by matchup or mix games before changing the edition API.
+**Homepage.** The [homepage carousel](HOME-EDITION.md) shows one lead per game. Same-game alternatives stay on the game page.
 
 **Withheld evidence.** A team gets no featured player while its latest final has no box scores in the logs (`stale_teams` in the response). Its history would be missing that game.
 

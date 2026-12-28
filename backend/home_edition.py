@@ -425,7 +425,7 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             continue  # a recap may feature a different player than the pregame chart
         f = l.get("featured") or {}
         opp = _opponent(games.get((l["league"], str(l["game_id"]))) or {}, f.get("team"))
-        slots = ("hero", "mobile") if i == 0 else ("story",)
+        slots = ("hero", "mobile") if i == 0 else ("story", "hero", "mobile")
         game = games.get((l["league"], str(l["game_id"]))) or {}
         team_name = next(((game.get(side) or {}).get("name") for side in ("home", "away")
                           if (game.get(side) or {}).get("abbrev") == f.get("team")), None)
@@ -486,7 +486,7 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         absent["trending"] = "no research opened yet today"
 
     def strip(l):
-        return {k: v for k, v in l.items() if k not in ("rank_score",)}
+        return {k: v for k, v in l.items() if k not in ("rank_score", "alternatives")}
 
     return {
         "contract": "home-edition-v1", "generated_at": story_lead._iso(now), "day": day,
