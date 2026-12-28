@@ -49,6 +49,8 @@ function shortDate(day: string) {
 // Bars oldest → newest, left to right, against the one threshold every result is read by.
 function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label: string }) {
   const shown = [...bars].reverse()
+  const dots = shown.filter(b => b.value === 0).length >= shown.length / 3
+  const center = (i: number) => pad + (i + 0.5) * bw
   const max = Math.max(line * 1.25, ...shown.map(b => b.value)) || 1
   const W = 320, H = 132, pad = 18
   const bw = (W - pad) / shown.length
@@ -59,10 +61,14 @@ function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label
         aria-label={`${label} in the last ${shown.length} games against a line of ${num(line)}`}>
         {shown.map((b, i) => (
           <g key={b.date + i}>
-            <rect x={pad + i * bw + 1.5} y={y(b.value)} width={Math.max(bw - 3, 2)} height={H - y(b.value)}
-              rx={1.5} className={b.cleared ? 'fill-emerald-500/80' : 'fill-zinc-600'} />
-            {shown.length <= 10 && (
-              <text x={pad + i * bw + bw / 2} y={H + 11} textAnchor="middle" className="fill-zinc-500" fontSize="8">{b.opponent}</text>
+            <title>{shortDate(b.date)} · {b.opponent} · {num(b.value)}</title>
+            {dots || b.value === 0 ? (
+              <circle cx={center(i)} cy={y(b.value)} r={3.6}
+                className={b.cleared ? 'fill-emerald-500' : 'fill-zinc-400'} />
+            ) : <rect x={pad + i * bw + 1.5} y={y(b.value)} width={Math.max(bw - 3, 2)} height={H - y(b.value)}
+              rx={1.5} className={b.cleared ? 'fill-emerald-500/80' : 'fill-zinc-600'} />}
+            {(shown.length <= 10 || i % 3 === 1) && (
+              <text x={pad + i * bw + bw / 2} y={H + 13} textAnchor="middle" className="fill-zinc-500" fontSize="8">{b.opponent}</text>
             )}
           </g>
         ))}
@@ -70,42 +76,47 @@ function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label
         <text x={0} y={y(line) + 3} className="fill-amber-300" fontSize="8">{num(line)}</text>
       </svg>
       <figcaption className="text-[11px] text-zinc-500">
-        Last {shown.length} games, oldest to newest. Green bars cleared {num(line)}.
+        Last {shown.length} games, oldest to newest. Green marks cleared {num(line)}.
       </figcaption>
     </figure>
   )
 }
 
-// Once a game is final the page opens on the result (the recap, What decided it, How the
-// props landed), so the pregame lead steps aside. A shared story link (?story=lead) still
-// opens it, so a claim someone sent can be checked against the evidence that was published.
-const FINAL_STATES = ['post', 'final', 'completed']
-export const isFinalState = (state?: string | null) => FINAL_STATES.includes((state || '').toLowerCase())
+export const isFinalState = (state?: string | null) => ['post', 'final', 'completed'].includes((state || '').toLowerCase())
 
-export default function GameStoryLead({ league, gameId, focus, final }: { league: string; gameId: string; focus?: boolean; final?: boolean }) {
+interface Angle {
+  scores?: number[]
+  phase: 'live' | 'final'
+  headline: string
+  resolution?: { text: string } | null
+}
+
+export default function GameStoryLead({ league, gameId, focus, state, tick }: {
+  league: string; gameId: string; focus?: boolean; state?: string | null; tick?: string
+}) {
+  const [current, setCurrent] = useState<Angle | null>(null)
+  const live = ['in', 'live', 'in_progress'].includes(state || '')
+  const [apiState, setApiState] = useState<string | null>(null)
+  const final = isFinalState(state) || isFinalState(apiState)
   const [lead, setLead] = useState<StoryLead | null | undefined>(undefined)
   const [frozen, setFrozen] = useState(false)
-  const [state, setState] = useState<string | null>(null)
-  const hidden = (final || isFinalState(state)) && !focus
   const [shared, setShared] = useState<string | null>(null)
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
     let alive = true
-    setLead(undefined)
-    if (final && !focus) return () => { alive = false }
+    setCurrent(null)
     fetch(`/api/game/${league}/${gameId}/lead`)
       .then(r => r.json())
-      .then(d => { if (alive) { setLead(d?.lead || null); setFrozen(!!d?.frozen); setState(d?.state || null) } })
+      .then(d => { if (alive) { setLead(d?.lead || null); setFrozen(!!d?.frozen); setCurrent(d?.current || null); setApiState(d?.state || null) } })
       .catch(() => { if (alive) setLead(null) })
     return () => { alive = false }
-  }, [league, gameId, final, focus])
+  }, [league, gameId, state, tick])
 
   useEffect(() => {
     if (focus && lead && ref.current) ref.current.scrollIntoView({ block: 'start' })
   }, [focus, lead])
 
-  if (hidden) return null
   if (lead === undefined) return (
     <div className="rounded-xl bg-zinc-900 p-4 space-y-2 animate-pulse">
       <div className="h-4 bg-zinc-800 rounded w-5/6" />
@@ -113,7 +124,15 @@ export default function GameStoryLead({ league, gameId, focus, final }: { league
       <div className="h-24 bg-zinc-800 rounded w-full" />
     </div>
   )
-  if (!lead) return null
+  const active = current && (!tick || !current.scores || current.scores.join('-') === tick) &&
+     !(final && current.phase !== 'final') && !(live && current.phase === 'final')
+  const top = current && active ? (
+    <header className="space-y-2">
+      <h2 className="text-2xl font-black leading-tight text-zinc-100">{current.headline}</h2>
+      {current.resolution && <p className="text-sm text-zinc-300">{current.resolution.text}</p>}
+    </header>
+  ) : null
+  if (!lead || (final && !focus && !active)) return top
 
   const f = lead.featured
   const share = async () => {
@@ -125,14 +144,14 @@ export default function GameStoryLead({ league, gameId, focus, final }: { league
     } catch { setShared(null) }
   }
 
-  return (
+  const original = (
     <article ref={ref} id="story" className="rounded-xl bg-zinc-900 p-4 space-y-4 scroll-mt-20">
       <header className="space-y-1.5">
         <p className="text-[11px] uppercase tracking-wider text-zinc-500">{lead.header}</p>
         <h2 className="text-lg font-bold leading-snug text-zinc-100">{lead.headline}</h2>
         <p className="text-sm leading-relaxed text-zinc-300">{lead.body}</p>
-        {frozen && (
-          <p className="text-xs text-amber-300/90">Pregame story, as published before the game. Live and final results are below.</p>
+        {(frozen || live || final) && (
+          <p className="text-xs text-amber-300/90">Original pregame research · Published before the game</p>
         )}
       </header>
 
@@ -202,4 +221,16 @@ export default function GameStoryLead({ league, gameId, focus, final }: { league
       </footer>
     </article>
   )
+  if (!frozen && !live && !final && !active) return original
+  return <div className="space-y-3">
+    {top}
+    {focus ? original : (
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-zinc-300">
+          Pregame research · {f.player} · {f.market_label} {num(f.line)}
+        </summary>
+        {original}
+      </details>
+    )}
+  </div>
 }

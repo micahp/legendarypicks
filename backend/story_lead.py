@@ -64,6 +64,20 @@ FEATURE_MARKETS: dict[str, dict[str, tuple[str, str, str, float]]] = {
     },
 }
 
+# Extend only to chartable markets. Missing lines or log coverage still abstain.
+FEATURE_MARKETS["ncaaf"] = dict(FEATURE_MARKETS["nfl"])
+FEATURE_MARKETS["mlb"] = {
+    "strikeouts": ("recorded", "strikeouts", "Strikeouts", 2.5),
+    "hits": ("had", "hits", "Hits", 0.5),
+    "total_bases": ("recorded", "total bases", "Total bases", 1.5),
+}
+for _league in ("wc", "mls", "ligamx", "lcup"):
+    FEATURE_MARKETS[_league] = {
+        "shots": ("took", "shots", "Shots", 1.5),
+        "shots_on_target": ("recorded", "shots on target", "Shots on target", 0.5),
+        "goals": ("scored", "goals", "Goals", 0.5),
+    }
+
 # One provider per lead, chosen in this order when several quoted the market. RotoWire
 # relays a sportsbook's quote; the book is named after the colon.
 PROVIDER_ORDER = ("prizepicks", "underdog", "bovada", "draftkings", "fanduel")
@@ -242,7 +256,7 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict[str, dict]:
     share of a provider's rows whose last sighting (captured_at) is after the game's start.
     Computed at most hourly per league; a missing table answers {} (nothing is excluded)."""
     hit = _health_cache.get(lg)
-    if hit and (now - hit[0]).total_seconds() < 3600:
+    if hit and 0 <= (now - hit[0]).total_seconds() < 3600:
         return hit[1]
     since = _iso(now - dt.timedelta(days=HEALTH_DAYS))
     try:
@@ -351,12 +365,29 @@ def _history_games(history: dict, game_day: str) -> list[dict]:
     return games
 
 
-def _score(win: dict, prominence: float = 0.0) -> float:
+def _legacy_score(win: dict, prominence: float = 0.0) -> float:
     r5 = win[5]["cleared"] / 5
     longest = win[max(win)]
     r_long = longest["cleared"] / longest["games"]
     extreme = 0.25 if r5 in (0.0, 1.0) else 0.0
     return abs(r5 - r_long) + extreme + (0.05 if max(win) == 20 else 0.0) + prominence
+
+
+def _score(win: dict, prominence: float = 0.0) -> float:
+    """Absolute standardized shift vs preceding games, not a betting probability.
+
+    Half-credit ties, a one-per-side prior for the older sample and predictive
+    variance for five games. An ordinary sweep no longer earns a fixed bonus.
+    """
+    n = max(win) - 5
+    if n < 5:
+        return 0.0
+    def hits(w):
+        return w["cleared"] + 0.5 * w.get("pushes", 0)
+    k = hits(win[5])
+    p = (hits(win[n + 5]) - k + 1) / (n + 2)
+    variance = 5 * p * (1 - p) * (n + 7) / (n + 3)
+    return abs(k - 5 * p) / variance ** 0.5 + min(prominence, 0.05)
 
 
 def _game_day(start: dt.datetime) -> str:
@@ -406,7 +437,7 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
     unusable = unusable_providers(L["provider_health"](con, lg, now))
     candidates = []
     for prop in _main_lines(L["props"](con, lg, game_id, start), lg, teams, unusable):
-        if prop["player_team"] in stale_teams:
+        if prop["player_team"] in stale_teams or prop["captured"] > now:
             continue
         line = float(prop["line"])
         history = L["history"](lg, prop["player_id"], prop["market"], line)
@@ -422,7 +453,7 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
         floor = FEATURE_MARKETS[lg][prop["market"]][3]
         prominence = min(line / (floor * 3), 1.0) * 0.15
         candidates.append({"prop": prop, "games": games, "values": values, "windows": win,
-                           "score": _score(win, prominence)})
+                           "score": _score(win, prominence), "legacy": _legacy_score(win, prominence)})
     if not candidates:
         return {"lead": None, "status": "no_verified_featured_prop",
                 "stale_teams": stale_teams or None}
@@ -430,6 +461,10 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
     candidates.sort(key=lambda c: (-c["score"], -float(c["prop"]["line"]), c["prop"]["player_name"]))
     pick = candidates[0]
     lead = _write(lg, game_id, game, start, pick, now, L)
+    old = min(candidates, key=lambda c: (-c["legacy"], -float(c["prop"]["line"]), c["prop"]["player_name"]))
+    lead["ranking"] = {"version": 2, "candidates": len(candidates),
+                       "previous_selection": {k: old["prop"][k] for k in ("player_id","player_name","market","line")},
+                       "previous_score": round(old["legacy"], 4)}
     lead["score"] = round(pick["score"], 4)
     lead["excluded_providers"] = sorted(unusable)
     return {"lead": lead}
@@ -451,7 +486,9 @@ def _write(lg, game_id, game, start, pick, now, L) -> dict:
     avg5 = total5 / 5
     when = _when_word(start, now)
     k5_ = win[5]["cleared"]
-    if k5_ == 0 and win[5]["pushes"] == 0:
+    if max(five) == min(five) == 0:
+        headline = f"{name} went five games without recording any {label.lower()}. {when} line is {_num(line)}."
+    elif k5_ == 0 and win[5]["pushes"] == 0:
         headline = (f"{name} has finished under {_num(line)} {label.lower()} in five straight games. "
                     f"{when} line is {_num(line)}.")
     elif k5_ == 5:
@@ -463,7 +500,10 @@ def _write(lg, game_id, game, start, pick, now, L) -> dict:
     lowest = min(range(5), key=lambda i: five[i])
     highest = max(range(5), key=lambda i: five[i])
     body = [f"{last} averaged {avg5:.1f} {unit} over the last five games."]
-    if five[lowest] > line:
+    if max(five) == min(five) == 0:
+        prior = max(win) - 5
+        body = [f"{last} cleared {_num(line)} in {win[max(win)]['cleared']} of the preceding {prior} games."]
+    elif five[lowest] > line:
         body.append(f"Even the lowest total, {_num(five[lowest])} against {recent[lowest]['opponent']}, "
                     f"cleared {_num(line)} by {_num(five[lowest] - line)}.")
     elif five[highest] < line:
@@ -603,13 +643,15 @@ def get_lead(con, lg: str, game_id: str, now: dt.datetime | None = None,
     game = L["game"](con, lg, game_id)
     start = _parse((game or {}).get("start_time"))
     state = ((game or {}).get("state") or "").lower()
-    started = state in ("in", "post") or (state not in ("pre", "scheduled") and start is not None and start <= now)
+    started = state in ("in", "post", "final", "completed", "live", "in_progress") or (start is not None and start <= now)
     if started:
-        if stored and not stored["withheld"]:
-            lead = json.loads(stored["payload"])
+        import game_angle
+        lead = json.loads(stored["payload"]) if stored and not stored["withheld"] else None
+        current = game_angle.current(con, lg, game_id, game or {}, lead)
+        if lead:
             lead["updated_at"] = stored["built_at"]
-            return {"lead": lead, "frozen": True, "state": state or "in"}
-        return {"lead": None, "status": "no_pregame_lead", "state": state or "in"}
+            return {"lead": lead, "frozen": True, "state": state or "in", "current": current}
+        return {"lead": None, "status": "no_pregame_lead", "state": state or "in", "current": current}
 
     if stored and stored["checked_at"]:
         checked = _parse(stored["checked_at"])
@@ -669,7 +711,7 @@ def stored_headlines(con, keys: list[tuple[str, str]]) -> dict[tuple[str, str], 
         f = lead.get("featured") or {}
         out[(lg, str(gid))] = {
             "headline": lead.get("headline"), "body": lead.get("body"),
-            "featured": {"player": f.get("player"), "player_id": f.get("player_id"), "team": f.get("team"),
+            "featured": {"market": f.get("market"), "player": f.get("player"), "player_id": f.get("player_id"), "team": f.get("team"),
                          "market_label": f.get("market_label"),
                          "line": f.get("line"), "provider": f.get("provider"),
                          "windows": f.get("windows")},

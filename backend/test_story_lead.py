@@ -242,3 +242,25 @@ def test_a_whole_number_line_counts_pushes_separately(world):
     f = lead_of(world)["lead"]["featured"]
     w5 = f["windows"][0]
     assert (w5["cleared"], w5["pushes"]) == (4, 1)  # 149, 107, 184, 100 over; 93 exactly
+
+
+@pytest.mark.parametrize("lg", sorted(story_lead.FEATURE_MARKETS))
+def test_same_board_build_records_both_selections_and_freezes_them(world, lg):
+    # Controlled histories isolate the sweep bonus from sport-specific floors.
+    market, (_, _, _, floor) = next(iter(story_lead.FEATURE_MARKETS[lg].items()))
+    world["props"] = [_prop(pid, name, "LAR", market, floor, "2026-12-25T12:36:13Z")
+                      for pid, name in [(1, "Sweep"), (2, "Shift")]]
+    for pid, hits in [(1, [0]*5 + [1]*7 + [0]*8), (2, [1]*4 + [0]*2 + [1] + [0]*13)]:
+        world["history"][pid] = [(d, o, int(floor) + hit) for (d, o, _), hit in zip(CORUM, hits)]
+    def read():
+        return story_lead.get_lead(world["con"], lg, "1", now=NOW, loaders=world["loaders"])
+    lead = read()["lead"]
+    assert lead["ranking"]["previous_selection"]["player_name"] == "Sweep"
+    assert lead["featured"]["player"] == "Shift"
+    world["game"].update(state="post", completed=True)
+    world["game"]["home"]["score"] = 8.0
+    world["game"]["away"]["score"] = 2.0
+    world["props"].clear()
+    final = read()
+    assert final["lead"] == lead
+    assert final["current"]["phase"] == "final"

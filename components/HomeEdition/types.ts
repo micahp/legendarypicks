@@ -16,6 +16,7 @@ export interface EditorialImage {
 export interface Window { games: number; cleared: number; pushes?: number; pct: number }
 export interface Bar { date: string; opponent: string; value: number; cleared: boolean }
 export interface Lead {
+  current?: { phase: 'final' | 'live'; team?: string | null; headline: string }
   league: string; game_id: string; header: string; headline: string; body: string
   window_title: string; window_text: string; caveat: string; stakes: string[]
   start_time: string; updated_at?: string; frozen: boolean; state: string

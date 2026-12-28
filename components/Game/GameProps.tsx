@@ -1,3 +1,4 @@
+import { statValue } from './statValue'
 import { useState } from 'react'
 import PropChart, { PropHistory } from '../Props/PropChart'
 import { GamePropPlayer, Prop } from './useGameProps'
@@ -95,12 +96,12 @@ export default function GameProps({
                   : 'bg-zinc-800/80 text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-800'
                 return (
                   <button key={i} onClick={() => openChart(pl.player_id, pr)}
-                    title={pr.result ? `Line ${pr.line}, actual ${pr.result.actual} — the ${pr.result.cashed} cashed` : undefined}
+                    title={pr.result ? `Line ${pr.line}, actual ${statValue(pr.market, pr.result.actual)} — the ${pr.result.cashed} cashed` : undefined}
                     className={`text-[11px] px-2 py-1 rounded font-mono tabular-nums transition-colors ${open ? 'bg-emerald-600 text-white' : settledClass}`}>
                     {pr.market.replace(/_/g, ' ')} {pr.result ? pr.line : `${pr.side} ${pr.line}`}
                     {pr.result && (
                       <span className={open ? 'ml-1.5' : 'ml-1.5 text-emerald-400'}>
-                        → {pr.result.actual} <span className={open ? '' : 'text-zinc-500'}>{pr.result.cashed}</span>
+                        → {statValue(pr.market, pr.result.actual)} <span className={open ? '' : 'text-zinc-500'}>{pr.result.cashed}</span>
                       </span>
                     )}
                   </button>

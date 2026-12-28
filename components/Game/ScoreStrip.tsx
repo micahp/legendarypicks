@@ -53,7 +53,7 @@ export default function ScoreStrip({ ctx, score, state, league, period, clock, s
           {notPlayed ? '-' : (score?.away ?? '-')}
         </span>
         <div className={`text-xs ${awayDim ? 'text-zinc-600' : 'text-zinc-400'}`}>{awayRecord}</div>
-        <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${awayDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{awayName}</div>
+        {awayName !== ctx?.away_team && <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${awayDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{awayName}</div>}
       </div>
 
       {/* Center: status, with the publisher's preseason phase above it */}
@@ -72,7 +72,7 @@ export default function ScoreStrip({ ctx, score, state, league, period, clock, s
           {notPlayed ? '-' : (score?.home ?? '-')}
         </span>
         <div className={`text-xs ${homeDim ? 'text-zinc-600' : 'text-zinc-400'}`}>{homeRecord}</div>
-        <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${homeDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{homeName}</div>
+        {homeName !== ctx?.home_team && <div className={`text-sm font-semibold mt-0.5 truncate max-w-[140px] ${homeDim ? 'text-zinc-500' : 'text-zinc-200'}`}>{homeName}</div>}
       </div>
     </div>
   )

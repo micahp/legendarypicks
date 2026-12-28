@@ -30,7 +30,8 @@ export function ShareButton({ path, title, className = '' }: { path: string; tit
 
 export default function LeadStory({ lead }: { lead: Lead }) {
   const f = lead.featured
-  const color = teamColor(lead.league, f.team)
+  const team = lead.current?.team || f.team
+  const color = teamColor(lead.league, team)
   const matchup = lead.header.split(' · ')[0]
   const hero = lead.images?.hero || null
   const mobile = lead.images?.mobile || null
@@ -41,17 +42,17 @@ export default function LeadStory({ lead }: { lead: Lead }) {
       {mobile && <EditorialPhoto image={mobile} overlay className="md:hidden" />}
       <div className="relative mt-auto space-y-3 p-5 sm:p-7">
         <div aria-hidden className={`${hero ? 'md:hidden' : ''} ${mobile ? 'max-md:hidden' : ''}`}>
-          <TeamLogo league={lead.league} team={f.team} size={72} onDark className="drop-shadow-[0_6px_18px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24" />
+          <TeamLogo league={lead.league} team={team} size={72} onDark className="drop-shadow-[0_6px_18px_rgba(0,0,0,0.35)] sm:h-24 sm:w-24" />
         </div>
         <div className="text-xs font-extrabold uppercase tracking-wider text-white/85">
-          {LEAGUE_LABEL[lead.league] || lead.league} / {kickerTime(lead)}
+          {LEAGUE_LABEL[lead.league] || lead.league} / {lead.current?.phase.toUpperCase() || kickerTime(lead)}
         </div>
         <Link href={lead.links.share} className="block">
           <h1 className="text-3xl font-black leading-[1.05] tracking-tight sm:text-5xl">{lead.headline}</h1>
         </Link>
         <p className="max-w-2xl text-sm text-white/85 sm:text-base">{matchup}. {lead.body}</p>
         <div className="flex items-center justify-between gap-4 pt-1">
-          <Link href={lead.links.share} className="text-sm font-extrabold hover:underline">Read game preview <span aria-hidden>→</span></Link>
+          <Link href={lead.links.share} className="text-sm font-extrabold hover:underline">{lead.current ? 'View game' : 'Read game preview'} <span aria-hidden>→</span></Link>
           <ShareButton path={lead.links.share} title={lead.headline} className="text-white/90 hover:text-white" />
         </div>
       </div>
