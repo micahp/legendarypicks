@@ -48,6 +48,16 @@ describe('GameStoryLead and the game clock', () => {
     expect(screen.queryByText(lead.headline)).toBeNull()
   })
 
+  it('sits flat in one card without the matchup line or the update footer', async () => {
+    serve('pre')
+    const { container } = render(<GameStoryLead league="nhl" gameId="401892999" />)
+    await waitFor(() => expect(screen.getByText(lead.headline)).toBeTruthy())
+    expect(screen.queryByText(lead.header)).toBeNull()
+    expect(container.textContent).not.toMatch(/Story updated|Game logs through|captured/)
+    expect(container.querySelectorAll('article section.border, article section .border').length).toBe(0)
+    expect(screen.getByText('0/5')).toBeTruthy()
+  })
+
   it('still opens from a shared story link after the game', async () => {
     serve('post')
     Element.prototype.scrollIntoView = jest.fn()
