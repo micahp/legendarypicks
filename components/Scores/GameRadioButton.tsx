@@ -3,6 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 // One live game at a time: starting a stream pauses whichever card was playing.
 let current: HTMLAudioElement | null = null
 
+function releaseStream(audio: HTMLAudioElement) {
+  if (current === audio) current = null
+  if (!audio.hasAttribute('src')) return
+  audio.pause()
+  audio.removeAttribute('src')
+  audio.load()
+}
+
 type State = 'idle' | 'loading' | 'playing' | 'error'
 
 /**
@@ -17,22 +25,27 @@ export default function GameRadioButton({ src, team, station, live = true, black
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [state, setState] = useState<State>('idle')
 
-  useEffect(() => () => {
-    const a = audioRef.current
-    if (a) {
-      a.pause()
-      if (current === a) current = null
+  useEffect(() => {
+    const audio = audioRef.current
+    setState('idle')
+    if (!audio) return
+    const leavePage = () => {
+      releaseStream(audio)
+      setState('idle')
     }
-  }, [])
+    window.addEventListener('pagehide', leavePage)
+    return () => {
+      window.removeEventListener('pagehide', leavePage)
+      releaseStream(audio)
+    }
+  }, [live, src])
 
   const toggle = (event: React.MouseEvent) => {
     event.stopPropagation()
     const a = audioRef.current
     if (!a) return
     if (state === 'playing' || state === 'loading') {
-      a.pause()
-      a.removeAttribute('src')
-      a.load()
+      releaseStream(a)
       setState('idle')
       return
     }
@@ -40,7 +53,7 @@ export default function GameRadioButton({ src, team, station, live = true, black
     current = a
     a.src = src
     setState('loading')
-    a.play().catch(() => setState('error'))
+    a.play().catch(() => { if (current === a) setState('error') })
   }
 
   const label = state === 'playing' || state === 'loading' ? 'Stop live radio' : 'Play live radio'
