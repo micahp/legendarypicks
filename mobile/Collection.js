@@ -77,12 +77,13 @@ export default function Collection({ active }) {
 }
 
 const makeStyles = c => StyleSheet.create({
+  // Lime reads on dark only; a light page uses deep green for the same accent.
   content: { padding: 16, gap: 14, paddingBottom: 48 },
-  kicker: { color: LIME, fontSize: 12, fontWeight: '900', letterSpacing: 1.4 },
+  kicker: { color: c.dark ? LIME : '#3F6212', fontSize: 12, fontWeight: '900', letterSpacing: 1.4 },
   title: { color: c.fg, fontSize: 30, fontWeight: '900', fontStyle: 'italic', letterSpacing: -0.5 },
   muted: { color: c.muted, fontSize: 15, lineHeight: 21 },
   mutedLight: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },
-  error: { color: '#fca5a5' },
+  error: { color: c.dark ? '#fca5a5' : '#B91C1C' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   pack: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 14, borderRadius: 16, backgroundColor: '#111317', borderWidth: 1, borderColor: '#23262d' },
   packTitle: { color: '#fff', fontSize: 20, fontWeight: '900', fontStyle: 'italic' },

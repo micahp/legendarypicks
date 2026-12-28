@@ -78,7 +78,7 @@ function NextGoalPicker({ options, onPick, saving, s }) {
         {shown.skaters.slice(0, 10).map(p => (
           <Pressable key={p.athleteId} accessibilityRole="button" disabled={!!saving} onPress={() => onPick(p)}
             style={({ pressed }) => [s.skater, pressed && { opacity: 0.7 }]}>
-            <Text style={[s.jersey, { color: shown.color || LIME }]}>{p.jersey || '–'}</Text>
+            <Text style={s.jersey}>{p.jersey || '–'}</Text>
             <View style={{ flex: 1 }}>
               <Text style={s.skaterName}>{p.name}</Text>
               <Text style={s.mutedSmall}>{p.position} · {p.seasonGoals} goals this season{p.shots ? ` · ${p.shots} shots tonight` : ''}</Text>
@@ -104,7 +104,7 @@ function Timeline({ goals, picks, s }) {
             <Text style={s.goalPeriod}>{g.period}</Text>
             <Text style={s.goalClock}>{g.clock}</Text>
             <Text style={s.goalTeam}>{g.team}</Text>
-            <Text style={[s.goalScorer, mine && { color: LIME }]} numberOfLines={1}>{g.scorer || 'Goal'}</Text>
+            <Text style={[s.goalScorer, mine && s.won]} numberOfLines={1}>{g.scorer || 'Goal'}</Text>
             {mine && <Check size={18} />}
           </View>
         );
@@ -223,7 +223,7 @@ export default function GameCollectibles({ league, gameId, state, active }) {
             <View key={p.id} style={s.goalRow}>
               <Text style={s.goalClock}>{clockTime(p.lockedAt)}</Text>
               <Text style={[s.goalScorer, { flex: 1 }]} numberOfLines={1}>{p.athleteName}</Text>
-              <Text style={[s.result, p.result === 'win' && { color: LIME }]}>{pickResultText(p)}</Text>
+              <Text style={[s.result, p.result === 'win' && s.won]}>{pickResultText(p)}</Text>
             </View>
           ))}
         </View>
@@ -235,9 +235,9 @@ export default function GameCollectibles({ league, gameId, state, active }) {
   );
 }
 
-const makeStyles = c => StyleSheet.create({
+const makeStyles = c => { const accent = c.dark ? LIME : '#3F6212'; return StyleSheet.create({
   panel: { padding: 14, borderRadius: 14, backgroundColor: c.surface, gap: 8 },
-  kicker: { color: LIME, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 },
+  kicker: { color: accent, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: c.fg, fontSize: 20, fontWeight: '800' },
   heading: { color: c.fg, fontSize: 15, fontWeight: '900', fontStyle: 'italic', letterSpacing: 0.6 },
   muted: { color: c.muted, fontSize: 14, lineHeight: 20 },
@@ -247,20 +247,21 @@ const makeStyles = c => StyleSheet.create({
   segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 10, backgroundColor: c.line },
   segmentText: { color: c.fg, fontWeight: '900', fontStyle: 'italic', fontSize: 16 },
   skater: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 10 },
-  jersey: { width: 34, fontSize: 20, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
+  jersey: { width: 34, fontSize: 20, fontWeight: '900', fontStyle: 'italic', textAlign: 'center', color: c.fg },
   skaterName: { color: c.fg, fontSize: 16, fontWeight: '700' },
-  pickText: { color: LIME, fontWeight: '900', fontSize: 15 },
+  pickText: { color: accent, fontWeight: '900', fontSize: 15 },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, paddingHorizontal: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.line },
-  goalMine: { borderLeftWidth: 3, borderLeftColor: LIME },
+  goalMine: { borderLeftWidth: 3, borderLeftColor: accent },
   goalPeriod: { color: c.fg, width: 30, fontWeight: '600' },
   goalClock: { color: c.fg, width: 64, fontVariant: ['tabular-nums'] },
   goalTeam: { color: c.muted, width: 42, fontWeight: '800' },
   goalScorer: { color: c.fg, fontWeight: '700', flex: 1 },
   result: { color: c.muted, fontWeight: '700' },
+  won: { color: accent },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 14, borderRadius: 16, backgroundColor: '#111317', borderWidth: 1, borderColor: '#23262d' },
   bannerTitle: { color: LIME, fontSize: 22, fontWeight: '900', fontStyle: 'italic' },
   bannerLine: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
   cta: { backgroundColor: LIME, borderRadius: 12, paddingVertical: 11, alignItems: 'center' },
   ctaText: { color: INK, fontSize: 18, fontWeight: '900' },
-  notice: { color: '#fca5a5' },
-});
+  notice: { color: c.dark ? '#fca5a5' : '#B91C1C' },
+}); };
