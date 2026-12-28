@@ -204,7 +204,7 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
 
       <nav className="flex flex-wrap gap-2 text-sm">
         <Link href={lead.links.history} className="rounded-full bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500">
-          Explore {f.player.split(' ').slice(-1)[0]}’s history
+          Explore {f.player.replace(/\s+(?:jr\.?|sr\.?|ii|iii|iv|v)$/i, '').split(' ').slice(-1)[0]}’s history
         </Link>
         <a href={lead.links.props} className="rounded-full border border-zinc-700 px-3 py-1.5 text-zinc-200 hover:border-zinc-500">View all game props</a>
         <button onClick={share} className="rounded-full border border-zinc-700 px-3 py-1.5 text-zinc-200 hover:border-zinc-500">

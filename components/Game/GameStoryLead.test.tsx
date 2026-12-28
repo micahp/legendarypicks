@@ -89,3 +89,10 @@ it('leads with the final, keeps the zero and hides the frozen article until expa
   rerender(<GameStoryLead league="nhl" gameId="401892999" state="post" tick="3-8" />)
   await waitFor(() => expect(screen.queryByText(current.headline)).toBeNull())
 })
+
+it('uses the surname before a suffix in the history link', async () => {
+  const tracy = { ...lead, featured: { ...lead.featured, player: 'Tyrone Tracy Jr.' } }
+  global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ lead: tracy }) })
+  render(<GameStoryLead league="nfl" gameId="401873155" />)
+  expect(await screen.findByText('Explore Tracy’s history')).toBeTruthy()
+})
