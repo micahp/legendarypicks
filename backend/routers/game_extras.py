@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from typing import Optional
 from _core import *
+from actual_starts import start_expr
 
 router = APIRouter()
 
@@ -34,6 +35,8 @@ def game_props(league: str, game_id: str):
     definition a prop we cannot say is anyone's, and serving it would attribute a stranger's
     line to a player page."""
     with closing(_db()) as con:
+        # The real start where it is known (UFC/tennis, see actual_starts), else scheduled.
+        cutoff = start_expr(con)
         rows = con.execute(
             """SELECT pl.id AS player_id, pl.name, pl.team, p.market, p.line, p.side,
                       MAX(p.captured_at) ca, r.actual_value, r.hit, r.settled_at
@@ -45,9 +48,9 @@ def game_props(league: str, game_id: str):
                  -- A line last seen after the start was either posted in-game or had its
                  -- pregame sighting overwritten by a rescrape; neither is the line the
                  -- game was played against, and MAX(captured_at) would pick it first.
-                 AND (COALESCE(g.start_time, '') = ''
+                 AND (COALESCE(""" + cutoff + """, '') = ''
                       OR substr(replace(p.captured_at, ' ', 'T'), 1, 19)
-                         <= substr(g.start_time, 1, 19))
+                         <= substr(""" + cutoff + """, 1, 19))
                GROUP BY pl.id, p.market, p.side
                ORDER BY pl.name""",
             (str(game_id),)).fetchall()

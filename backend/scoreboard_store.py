@@ -42,6 +42,7 @@ from contextlib import closing
 
 from espn_client.scoreboard import _slate_day
 from history_refresh_common import BUSY_TIMEOUT_SECONDS
+import actual_starts
 
 DB = os.environ.get("LP_DB_PATH") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "data", "picks.db")
@@ -316,6 +317,13 @@ def save(league, game_date, games, source="espn", con=None):
                  game.get("state"), _normalize_start(game.get("date")),
                  fetched_at, source),
             )
+            # The minute a fight or match is first seen under way is its real start
+            # (actual_starts). Recording it must never cost the slate its refresh.
+            try:
+                actual_starts.note_state(con, league, game_id, game.get("state"),
+                                         _normalize_start(game.get("date")), fetched_at, source)
+            except sqlite3.Error as exc:
+                print(f"[scoreboard_store] actual start not recorded: {type(exc).__name__}: {exc}")
         if keep:
             marks = ",".join("?" * len(keep))
             con.execute(
@@ -336,6 +344,11 @@ def save(league, game_date, games, source="espn", con=None):
             "   source=excluded.source",
             (league, game_date, fetched_at, len(keep), source),
         )
+        if league in actual_starts.LEAGUES:
+            try:
+                actual_starts.copy_to_prop_games(con)
+            except sqlite3.Error as exc:
+                print(f"[scoreboard_store] actual starts not copied: {type(exc).__name__}: {exc}")
         if own:
             con.commit()
         return len(keep)

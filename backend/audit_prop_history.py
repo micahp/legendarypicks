@@ -73,6 +73,7 @@ import urllib.request
 from typing import Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from actual_starts import start_expr  # noqa: E402
 from prop_quotes import (  # noqa: E402  the one rule for "the line", shared with the app
     USABLE, base_market, choose_main_line, devig_over, evaluate_unit, implied, parse_ts,
     result_status)
@@ -121,7 +122,8 @@ def load_db(path: str, leagues: List[str], date_from: str, date_to: str) -> List
                   if has_snapshots else "NULL")
     placeholders = ",".join("?" for _ in leagues)
     sql = f"""
-        SELECT p.id AS prop_id, g.league, p.game_id, g.date AS game_date, g.start_time,
+        SELECT p.id AS prop_id, g.league, p.game_id, g.date AS game_date,
+               {start_expr(con)} AS start_time,
                g.home, g.away, p.player_id, pl.name AS player_name, pl.team AS player_team,
                p.market, p.line, p.side, p.source, p.captured_at, p.odds,
                r.actual_value, r.hit, r.settled_at, {first_seen} AS first_seen
@@ -181,7 +183,7 @@ def rows_from_api_day(data: Dict) -> List[Dict]:
     starts = {}
     for game in data.get("slate") or []:
         for gid in game.get("game_ids") or [game.get("game_id")]:
-            starts[gid] = game.get("start_time")
+            starts[gid] = game.get("actual_start") or game.get("start_time")
     out = []
     for r in data.get("rows") or []:
         out.append({

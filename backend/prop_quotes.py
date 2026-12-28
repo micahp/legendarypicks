@@ -209,7 +209,10 @@ def player_quotes(con, player_id: int, market: Optional[str] = None,
     in-game line.
     """
     now = now or dt.datetime.now(UTC)
-    sql = """SELECT p.id, p.game_id, g.start_time, g.date AS game_date, p.market, p.line,
+    # The cutoff is the real start where it is known (UFC/tennis, see actual_starts).
+    from actual_starts import start_expr
+    sql = """SELECT p.id, p.game_id, """ + start_expr(con) + """ AS start_time,
+                    g.date AS game_date, p.market, p.line,
                     p.side, p.source, p.captured_at, p.odds,
                     r.actual_value, r.hit, r.settled_at
                FROM props p

@@ -6,6 +6,7 @@ from _core import *
 from prop_game_merge import fold_prop_game
 from settlement.boxscore_extract import _find_player_stat
 import league_membership
+import actual_starts
 import json
 import logging
 import datetime as dt
@@ -910,7 +911,7 @@ def props_slate(league: Optional[str] = Query(None),
         # in one endpoint -- count the distinct questions, as the expanded
         # path does when it dedupes on (market, line, side) per player.
         gsql = ("SELECT pg.id AS game_id, pg.espn_event_id, pg.home, pg.away, "
-                "pg.date AS game_date, pg.start_time, "
+                "pg.date AS game_date, pg.start_time, {ACTUAL} AS actual_start, "
                 "pg.league, COUNT(DISTINCT p.player_id || '|' || p.market || '|' || "
                 "p.line || '|' || p.side) AS prop_count "
                 "FROM prop_games pg JOIN props p ON p.game_id = pg.id WHERE 1=1" + filters)
@@ -938,6 +939,9 @@ def props_slate(league: Optional[str] = Query(None),
                          GROUP BY game_id, market
                          ORDER BY game_id, market"""
         with closing(_db()) as con:
+            # The real start of a fight or match, once seen (actual_starts); None before.
+            gsql = gsql.replace("{ACTUAL}", "pg.actual_start"
+                                if actual_starts.has_column(con) else "NULL")
             grows = con.execute(gsql, filter_params).fetchall()
             market_rows = con.execute(market_sql, filter_params).fetchall()
             ncaaf_display = _ncaaf_slate_display(
@@ -986,6 +990,7 @@ def props_slate(league: Optional[str] = Query(None),
                     "away_rank": display.get("away_rank"),
                     "date": display_row["game_date"],
                     "start_time": display_row["start_time"],
+                    "actual_start": display_row["actual_start"],
                     "league": display_row["league"],
                     "prop_count": prop_count,
                     "markets": game_markets,
@@ -1325,7 +1330,11 @@ def ingest_props(batch: PropIngest):
     """
     now_dt = dt.datetime.now(dt.timezone.utc)
     now = now_dt.isoformat()
-    if _game_has_started(batch.start_time, now_dt):
+    # For UFC and tennis the provider's start is the scheduled time, and the fight or
+    # match usually begins later; refusing on it threw away real pregame lines. Those
+    # leagues are judged below by the start the scoreboard actually saw (actual_starts).
+    estimated = str(batch.league or "").lower() in actual_starts.LEAGUES
+    if not estimated and _game_has_started(batch.start_time, now_dt):
         return _refused_started(batch)
     # Say the zero: every response reports the crosswalk outcome, so "we did not need to
     # link" is distinguishable from "the link failed" by the caller, not just in a log.
@@ -1504,11 +1513,16 @@ def ingest_props(batch: PropIngest):
         # Only when the batch carries no start of its own. Some stored starts are
         # date-only placeholders (UFC cards and tennis days at 00:00Z), and checking
         # them regardless would refuse a fight's pregame props all through fight day.
-        stored_start = None if batch.start_time else con.execute(
-            "SELECT start_time FROM prop_games WHERE id=?", (game_id,)).fetchone()
-        if stored_start and _game_has_started(stored_start["start_time"], now_dt):
-            con.commit()
-            return _refused_started(batch, game_id, link_outcome)
+        if estimated:
+            if _game_has_started(actual_starts.known_start(con, game_id), now_dt):
+                con.commit()
+                return _refused_started(batch, game_id, link_outcome)
+        else:
+            stored_start = None if batch.start_time else con.execute(
+                "SELECT start_time FROM prop_games WHERE id=?", (game_id,)).fetchone()
+            if stored_start and _game_has_started(stored_start["start_time"], now_dt):
+                con.commit()
+                return _refused_started(batch, game_id, link_outcome)
         ingested = 0
         refreshed = 0
         unresolved = 0

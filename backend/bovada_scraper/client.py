@@ -71,7 +71,11 @@ def fetch_tennis_tour(tour: str) -> list:
     return tennis_tour_events(tour, data)
 
 
-def event_started(event: dict, now=None) -> bool:
+# Leagues where Bovada's startTime is a schedule estimate, not the real start.
+SCHEDULED_ONLY_LEAGUES = ("ufc", "atp", "wta")
+
+
+def event_started(event: dict, now=None, league: str = "") -> bool:
     """True when the game is already under way, so its lines are not pregame lines.
 
     The coupon path (`/A/description`) lists games in progress beside upcoming ones, and
@@ -89,6 +93,11 @@ def event_started(event: dict, now=None) -> bool:
     """
     if event.get("live"):
         return True
+    if league in SCHEDULED_ONLY_LEAGUES:
+        # A UFC bout or tennis match's startTime is when it was scheduled; it usually
+        # begins later, and until then its lines are pregame lines. Bovada's own `live`
+        # flag is the signal for these (backend/actual_starts.py).
+        return False
     stamp = event.get("startTime")
     try:
         stamp = float(stamp)
