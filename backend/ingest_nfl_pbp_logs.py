@@ -10,6 +10,7 @@ Usage:
       --season 2015 [--allow-new-games] [--apply]
 """
 import argparse
+import datetime as dt
 import hashlib
 import json
 import os
@@ -17,6 +18,7 @@ import sqlite3
 import sys
 
 
+import check_nfl_schedule_scores as cs
 from team_codes import normalize
 
 
@@ -102,6 +104,24 @@ def ensure_pbp_table(con: sqlite3.Connection) -> None:
     con.commit()
 
 
+# A finished game's plays must be in the published file this long after kickoff. nflverse publishes overnight.
+PBP_GRACE_HOURS = 30
+# Fewer run and pass plays than this is a part-published game. The fewest in any 2010-2026 game is 103.
+MIN_GAME_PLAYS = 60
+
+
+def finished_without_plays(con, season, now, grace_hours=PBP_GRACE_HOURS):
+    """REG games of the season that kicked off over grace_hours ago and lack a full game of stored plays."""
+    have = {g for g, in con.execute(
+        "SELECT game_id FROM nfl_pbp WHERE season = ? AND (pass_attempt = 1 OR rush_attempt = 1) "
+        "GROUP BY game_id HAVING COUNT(*) >= ?", (season, MIN_GAME_PLAYS))}
+    rows = con.execute(
+        "SELECT game_id, gameday, gametime FROM nfl_schedule WHERE season = ? AND game_type = 'REG' "
+        "AND gameday IS NOT NULL ORDER BY game_id", (season,)).fetchall()
+    limit = now - dt.timedelta(hours=grace_hours)
+    return [g for g, day, time in rows if g not in have and cs.kickoff_utc(day, time) < limit]
+
+
 def ingest(year: int = 2025) -> int:
     import warnings
 
@@ -122,8 +142,11 @@ def ingest(year: int = 2025) -> int:
             "pbp source is missing expected columns: {}".format(missing)
         )
 
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(DB, timeout=120)
     ensure_pbp_table(con)
+    # Nothing is deleted, so a file that lost a stored game still loads its other games; the loss is raised after.
+    lost = {g for g, in con.execute(
+        "SELECT DISTINCT game_id FROM nfl_pbp WHERE season=?", (year,))} - set(frame["game_id"])
     plays = frame[_PLAY_COLS].astype(object).where(
         frame[_PLAY_COLS].notna(), None
     )
@@ -133,10 +156,13 @@ def ingest(year: int = 2025) -> int:
             plays[col] = plays[col].apply(
                 lambda x: normalize("nfl", x) if x is not None else None
             )
+    # Update in place, not REPLACE: a replace blanks the columns other jobs own (penalty, fumble).
     con.executemany(
-        "INSERT OR REPLACE INTO nfl_pbp ({}) VALUES ({})".format(
+        "INSERT INTO nfl_pbp ({}) VALUES ({}) ON CONFLICT(game_id, play_id) DO UPDATE SET {}".format(
             ",".join('"{}"'.format(column) for column in _PLAY_COLS),
             ",".join("?" for _ in _PLAY_COLS),
+            ",".join('"{0}"=excluded."{0}"'.format(column) for column in _PLAY_COLS
+                     if column not in ("game_id", "play_id")),
         ),
         plays.itertuples(index=False, name=None),
     )
@@ -146,6 +172,9 @@ def ingest(year: int = 2025) -> int:
     ).fetchone()[0]
     con.close()
     print("  retained {} plays".format(retained))
+    if lost:
+        raise RuntimeError("pbp source lacks {} stored game(s), e.g. {}; the other games were loaded".format(
+            len(lost), sorted(lost)[:3]))
     return retained
 
 
@@ -283,6 +312,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Retain nflverse play-by-play in nfl_pbp")
     ap.add_argument("--year", type=int, default=2025,
                     help="season to ingest via nfl_data_py (rewrites that season's stored plays)")
+    ap.add_argument("--check-finished", action="store_true",
+                    help="after the load, exit 1 if a finished game of the season has no plays")
     ap.add_argument("--backfill-file",
                     help="absolute path of an nflverse play_by_play_<season>.parquet; fills only "
                          "the added columns on the stored plays of --season")
@@ -293,7 +324,31 @@ def main(argv=None):
                     help="write; without it --backfill-file is a dry run")
     a = ap.parse_args(argv)
     if not a.backfill_file:
-        ingest(a.year)
+        if not a.check_finished:
+            ingest(a.year)
+            return 0
+
+        def late_games():
+            con = sqlite3.connect("file:{}?mode=ro".format(DB), uri=True, timeout=120)
+            try:
+                started = con.execute("SELECT 1 FROM nfl_pbp WHERE season = ? LIMIT 1", (a.year,)).fetchone()
+                return started, finished_without_plays(con, a.year, dt.datetime.now(dt.timezone.utc))
+            finally:
+                con.close()
+
+        started, late = late_games()
+        if not started and not late:
+            print("  no finished {} game yet, nothing to load".format(a.year))
+            return 0
+        try:
+            ingest(a.year)
+        finally:
+            late = late_games()[1]
+            if late:
+                print("ALERT {} finished game(s) without full play-by-play: {}".format(len(late), ", ".join(late)))
+        if late:
+            return 1
+        print("  every finished game has plays")
         return 0
     db = os.environ.get("LP_DB_PATH")
     if not db or os.path.basename(db) == "picks.db" or not os.path.exists(db):
