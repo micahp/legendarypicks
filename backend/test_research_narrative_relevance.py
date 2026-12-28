@@ -72,14 +72,13 @@ class ResearchNarrativeRelevanceTests(unittest.TestCase):
                       any(isinstance(target, ast.Name) and target.id == "system"
                           for target in node.targets))
 
-        def constant_string(node):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                return node.value
-            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-                return constant_string(node.left) + constant_string(node.right)
-            self.fail(f"unexpected production prompt expression node: {ast.dump(node)}")
+        # Both expressions choose their words on `finished`; a preview is not finished.
+        def evaluate(node, **names):
+            return eval(compile(ast.Expression(node), "core_stories.py", "eval"),
+                        {"__builtins__": {}}, names)
 
-        expected = ast.literal_eval(opening.orelse) + constant_string(system.right)
+        expected = evaluate(system, finished=False,
+                            opening=evaluate(opening, finished=False))
         self.assertEqual(expected, CORE_PREVIEW_SYSTEM)
 
     def test_unrelated_accurate_facts_do_not_get_forced_into_a_relationship(self):

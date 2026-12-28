@@ -464,7 +464,8 @@ def test_team_missing_from_the_table_gets_no_invented_record(harness):
     assert "None-None" not in g and "TOR: no published record" in g
 
 
-def test_finished_nfl_story_uses_postgame_scoreboard_record(harness, monkeypatch):
+def test_finished_story_uses_postgame_scoreboard_record(harness, monkeypatch):
+    """NBA and NFL finals no longer reach this writer (test_postgame_runtime.py); NHL and MLB do."""
     import json
     import espn_client as espn
     import matchup_context
@@ -472,36 +473,36 @@ def test_finished_nfl_story_uses_postgame_scoreboard_record(harness, monkeypatch
     con = _open(path)
     con.execute(
         "INSERT INTO scoreboard_snapshots VALUES (?,?,?,?,?)",
-        ("nfl", "401872967", "post", json.dumps({
+        ("nhl", "401872967", "post", json.dumps({
             "completed": True,
-            "away": {"abbrev": "DAL", "name": "Dallas Cowboys", "record": "2-2"},
-            "home": {"abbrev": "HOU", "name": "Houston Texans", "record": "0-4"},
+            "away": {"abbrev": "DAL", "name": "Dallas Stars", "record": "2-2"},
+            "home": {"abbrev": "STL", "name": "St. Louis Blues", "record": "0-4"},
         }), "2026-10-04T20:14:00Z"),
     )
     con.commit()
     con.close()
     monkeypatch.setattr(espn, "game_result", lambda lg, gid: {
-        "state": "post", "home": "HOU", "winner": "DAL",
-        "scores": {"DAL": 34.0, "HOU": 30.0}})
+        "state": "post", "home": "STL", "winner": "DAL",
+        "scores": {"DAL": 4.0, "STL": 3.0}})
     monkeypatch.setattr(espn, "summary", lambda lg, gid: {
         "header": {"season": {"year": 2026, "type": 2,
                                 "name": "2026 Regular Season"}}})
     monkeypatch.setattr(espn, "team_strength_standings", lambda lg, season=None: {
         "season": 2026, "teams": [
-            {"abbrev": "DAL", "name": "Dallas Cowboys", "wins": 1, "losses": 2,
+            {"abbrev": "DAL", "name": "Dallas Stars", "wins": 1, "losses": 2,
              "win_pct": .333, "streak": "L1", "last10": "1-2", "differential": -2},
-            {"abbrev": "HOU", "name": "Houston Texans", "wins": 0, "losses": 3,
+            {"abbrev": "STL", "name": "St. Louis Blues", "wins": 0, "losses": 3,
              "win_pct": 0, "streak": "L3", "last10": "0-3", "differential": -4},
         ]})
     monkeypatch.setattr(matchup_context, "context_lines", lambda *a, **k: [])
 
     out = cs.generate_game_story(
-        "nfl", "401872967", refresh=True, home="HOU", away="DAL",
+        "nhl", "401872967", refresh=True, home="STL", away="DAL",
         state="post", start_time="2026-10-04T17:00:00Z")
     grounding = seen["grounding"][-1]
     assert out["story"] == "STORY"
-    assert "Dallas Cowboys (DAL): post-game record 2-2" in grounding
-    assert "Houston Texans (HOU): post-game record 0-4" in grounding
+    assert "Dallas Stars (DAL): post-game record 2-2" in grounding
+    assert "St. Louis Blues (STL): post-game record 0-4" in grounding
     assert "0-3" not in grounding and "1-2" not in grounding
     assert "quality rank" not in grounding
 
