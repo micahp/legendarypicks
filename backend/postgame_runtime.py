@@ -130,7 +130,7 @@ def serve(con, league, gid, stakes, now):
         try:
             # Never print model instructions or credit unresolved / pre-existing outcomes.
             suffix = " This result settled it."
-            consequences = [s.removesuffix(suffix) for s in stakes(gid, scores) if s.endswith(suffix)]
+            consequences = [s[:-len(suffix)] for s in stakes(gid, scores) if s.endswith(suffix)]
         except (sqlite3.Error, ValueError, KeyError):
             LOG.warning("Stakes unavailable for %s", gid, exc_info=True)
     text = " ".join([recap["lede"], *recap["paragraphs"], *consequences])
