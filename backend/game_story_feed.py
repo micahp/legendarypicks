@@ -161,26 +161,103 @@ def game_story_feed(con, *, now=None, league=None, game_id=None):
     return sorted(cards, key=lambda row: (row["story_time"], row["id"]), reverse=True)
 
 
-def _with_leads(con, cards):
-    """A preview with a stored story lead (story_lead.py) is titled by the lead's headline and
-    carries its featured prop, so News opens on the same finding as the game page."""
+def _final(con, card, lead):
+    """A recap titled by its current final angle (game_angle.py). The pregame lead is only read to
+    resolve a streak; it is never attached to a recap."""
+    import game_angle
+    import story_lead
+    game = story_lead.load_game(con, card["league"], card["game_id"])
+    angle = game_angle.current(con, card["league"], card["game_id"], game or {}, lead)
+    if angle and angle["phase"] == "final":
+        excerpt = (angle.get("resolution") or {}).get("text") or card["title"]
+        card = {**card, "title": angle["headline"], "excerpt": excerpt}
+    return card, game, angle
+
+
+def recap_story(con, card, game, angle):
+    """The subject a recap card's photo must show: the athlete its headline names when the final's
+    own box score puts him on that team, else the team. Shared by the readers and the free worker
+    (recap_photo_worker.py) so both work on the same subjects. Returns (story, score graphic)."""
+    import recap_photos as rp
+    from nfl_highlights import stored_final
+    summary = None
+    try:
+        summary = stored_final(con, card["game_id"])
+    except Exception:
+        LOG.exception("stored NFL final unreadable for %s", card["game_id"])
+    colors = {}
+    for side in (((summary or {}).get("header") or {}).get("competitions") or [{}])[0].get("competitors") or []:
+        team = side.get("team") or {}
+        if re.fullmatch(r"[0-9a-fA-F]{6}", team.get("color") or ""):
+            colors[team.get("abbreviation")] = "#" + team["color"]
+    subject = (angle or {}).get("subject") or {}
+    away, home = (game.get("away") or {}).get("abbrev"), (game.get("home") or {}).get("abbrev")
+    team = subject.get("team") or (angle or {}).get("team")
+    if team not in (away, home):
+        team = None
+    subject_id = None
+    if subject.get("kind") == "player" and team and rp.affiliated(summary, rp.espn_id_for(con, subject.get("lp_id")), team):
+        subject_id = subject["lp_id"]
+    stat = f"{subject['name']} {subject['stat']}" if subject_id and subject.get("stat") else None
+    story = {"league": "nfl", "game_id": card["game_id"], "event_date": rp.event_date(card.get("start_time")),
+             "team": team, "opponent": away if team == home else home if team else None,
+             "subject_id": subject_id, "role": subject.get("role"), "name": subject.get("name") if subject_id else None,
+             "headline": card.get("title")}
+    return story, rp.score_graphic("nfl", game, stat, colors)
+
+
+def _photos(con, items):
+    """NFL recap photos and the score graphic fallback (docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md).
+    Reads stored candidates in one query for all visible cards; no network, no writes, no queue."""
+    import recap_photos as rp
+    stories = []
+    for i, (card, game, angle) in enumerate(items):
+        if card["league"] != "nfl" or card["kind"] != "recap" or not game:
+            continue
+        story, graphic = recap_story(con, card, game, angle)
+        stories.append((i, story, graphic))
+    out = [c for c, _, _ in items]
+    if not stories:
+        return out
+    keys = [k for _, st, _ in stories for k in ((rp.player_key(st["subject_id"]) if st["subject_id"] else None),
+                                                 (rp.team_key(st["team"]) if st["team"] else None))]
+    pool = rp.load_candidates(con, "nfl", keys)
+    media = rp.media_folder()
+    for i, st, graphic in stories:
+        image = None
+        if st["team"] and media is not None:
+            image = rp.choose_for(st, ("story",), pool, media)["story"]["image"]
+        out[i] = {**out[i], "image": image, "fallback": graphic}
+    return out
+
+
+def enrich(con, cards):
+    """The one enrichment shared by the News list, the News detail and Home: final angle for
+    recaps, NFL recap photo or score graphic, and the stored lead for previews. A failure to load
+    preview leads never stops the recap enrichment."""
+    leads = {}
     try:
         import story_lead
-        leads = story_lead.stored_headlines(
-            con, [(c["league"], c["game_id"]) for c in cards])
+        leads = story_lead.stored_headlines(con, [(c["league"], c["game_id"]) for c in cards])
     except Exception:
         LOG.exception("story lead lookup failed")
-        return cards
+    items = []
+    for card in cards:
+        game = angle = None
+        if card["kind"] == "recap":
+            try:
+                card, game, angle = _final(con, card, leads.get((card["league"], card["game_id"])))
+            except Exception:
+                LOG.exception("final angle failed for %s:%s", card["league"], card["game_id"])
+        items.append((card, game, angle))
+    try:
+        import recap_photos
+        cards = _photos(con, items) if recap_photos.serving() else [c for c, _, _ in items]
+    except Exception:
+        LOG.exception("recap photo selection failed")
+        cards = [c for c, _, _ in items]
     out = []
     for card in cards:
-        if card["kind"] == "recap":
-            import game_angle
-            game = story_lead.load_game(con, card["league"], card["game_id"])
-            angle = game_angle.current(con, card["league"], card["game_id"], game or {},
-                                       leads.get((card["league"], card["game_id"])))
-            if angle and angle["phase"] == "final":
-                excerpt = (angle.get("resolution") or {}).get("text") or card["title"]
-                card = {**card, "title": angle["headline"], "excerpt": excerpt}
         lead = leads.get((card["league"], card["game_id"])) if card["kind"] == "preview" else None
         if lead and lead.get("headline"):
             card = {**card, "title": lead["headline"], "lead": lead,
@@ -189,6 +266,18 @@ def _with_leads(con, cards):
             card = {**card, "link": f"/game/{card['league']}/{card['game_id']}"}
         out.append(card)
     return out
+
+
+def _with_leads(con, cards):
+    return enrich(con, cards)
+
+
+def detail(con, league, game_id, kind):
+    """One story with its body, enriched exactly as the list is."""
+    for story in game_story_feed(con, league=league, game_id=game_id):
+        if story["kind"] == kind:
+            return enrich(con, [story])[0]
+    return None
 
 
 def list_cards(con, *, limit=20, league=None, now=None):

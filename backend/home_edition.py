@@ -455,6 +455,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         stories = []
         absent["stories"] = f"game stories unavailable: {type(exc).__name__}"
     for st in stories:
+        if st.get("kind") == "recap":
+            continue  # a recap carries its own photo or score graphic, chosen for its headline (game_story_feed.enrich)
         f = ((st.get("lead") or {}).get("featured") or {})
         game = games.get((st.get("league"), str(st.get("game_id"))))
         if game and f.get("player_id"):

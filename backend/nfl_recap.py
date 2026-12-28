@@ -67,6 +67,96 @@ def _image(con, summary, names, team, opponent):
     return None
 
 
+def _participants(summary, play, team):
+    """{display name: ESPN athlete id} for the deciding play. The play's own participant ids come
+    first; the box score of the scoring side is used only when the play lists none, and any name
+    that appears twice there is dropped rather than guessed."""
+    from espn_client.nfl import football_summary_plays
+    found = {}
+    for p in football_summary_plays(summary):
+        same = (play.get("id") is not None and str(p.get("id")) == str(play.get("id"))) or (
+            p.get("text") == play.get("text") and (p.get("period") or {}).get("number") == play["period"]["number"])
+        if not same:
+            continue
+        for part in p.get("participants") or []:
+            athlete = part.get("athlete") or {}
+            if athlete.get("id") and athlete.get("displayName"):
+                found.setdefault(athlete["displayName"], str(athlete["id"]))
+        if found:
+            return found
+    counts, ids = {}, {}
+    for side in summary.get("boxscore", {}).get("players", []):
+        if str(side["team"]["id"]) != str(team["id"]):
+            continue
+        seen = set()
+        for group in side.get("statistics") or []:
+            for a in group.get("athletes") or []:
+                name, aid = a["athlete"]["displayName"], str(a["athlete"]["id"])
+                if (name, aid) in seen:
+                    continue
+                seen.add((name, aid))
+                counts[name] = counts.get(name, 0) + 1
+                ids[name] = aid
+    return {n: i for n, i in ids.items() if counts[n] == 1}
+
+
+def hero_story(con, summary):
+    """The subject the game page photo must show, resolved against the page's own headline: the
+    scorer it names, by this play's ESPN participant id, checked against the final's box score.
+    A team-only headline may show the verified deciding participant, with a caption saying so.
+    Shared with the free worker. Returns (story, caption, headline) or None for a tie."""
+    import recap_photos as rp
+    sides = summary["header"]["competitions"][0]["competitors"]
+    won = [s for s in sides if s.get("winner")]
+    if len(sides) != 2 or len(won) != 1:
+        return None
+    winner = won[0]
+    loser = next(s for s in sides if s is not winner)
+    play = deciding_play(summary, winner, loser)
+    title, names = _headline(play, winner, loser)
+    team, opp = winner["team"], loser["team"]
+    who = names[0] if names else None
+    espn = _participants(summary, play, team).get(who) if play and who else None
+    subject = rp.lp_id_for(con, espn) if espn else None
+    if subject and not rp.affiliated(summary, espn, team["abbreviation"]):
+        subject = None
+    named = bool(who) and title.startswith(who)
+    caption = None
+    if subject and not named:
+        kind = "field goal" if "field goal" in play["text"].lower() else "touchdown"
+        quarter = "overtime" if play["period"]["number"] > 4 else f"Q{play['period']['number']}"
+        caption = f"{who}: the {kind} that put the {team['name']} ahead for good, {quarter}"
+    competition = summary["header"]["competitions"][0]
+    story = {"league": "nfl", "game_id": str(summary["header"].get("id")),
+             "event_date": rp.event_date(competition.get("date")), "team": team["abbreviation"],
+             "opponent": opp["abbreviation"], "subject_id": subject, "name": who if subject else None,
+             "role": "scorer" if named else "deciding participant", "headline": title}
+    return story, caption, title
+
+
+def _hero(con, summary):
+    """The new selection (LP_RECAP_PHOTOS=on), from stored candidates only."""
+    import recap_photos as rp
+    story, caption, _ = hero_story(con, summary)
+    pool = rp.load_candidates(con, "nfl", [k for k in (rp.player_key(story["subject_id"]) if story["subject_id"] else None,
+                                                       rp.team_key(story["team"])) if k])
+    media = rp.media_folder()
+    picks = rp.choose_for(story, ("hero", "mobile"), pool, media) if media is not None else {}
+    hero = (picks.get("hero") or {}).get("image")
+    mobile = (picks.get("mobile") or {}).get("image")
+    for image in (hero, mobile):
+        if image and caption and image.get("tier") in (1, 2, 3, 4):
+            image["participant_caption"] = caption
+    competition = summary["header"]["competitions"][0]
+    colors, game = {}, {"state": "post"}
+    for side in competition.get("competitors") or []:
+        c = side["team"].get("color") or ""
+        if re.fullmatch(r"[0-9a-fA-F]{6}", c):
+            colors[side["team"]["abbreviation"]] = "#" + c
+        game[side["homeAway"]] = {"abbrev": side["team"]["abbreviation"], "name": side["team"]["name"], "score": side["score"]}
+    return hero, mobile, rp.score_graphic("nfl", game, None, colors)
+
+
 def recap(con, summary):
     sides = summary["header"]["competitions"][0]["competitors"]
     won = [s for s in sides if s.get("winner")]
@@ -76,14 +166,22 @@ def recap(con, summary):
     loser = next(s for s in sides if s is not winner)
     play = deciding_play(summary, winner, loser)
     title, names = _headline(play, winner, loser)
+    import recap_photos
+    mobile = fallback = None
     try:
-        image = _image(con, summary, names, winner["team"], loser["team"])
+        if recap_photos.serving():
+            image, mobile, fallback = _hero(con, summary)
+        else:
+            image = _image(con, summary, names, winner["team"], loser["team"])
     except (editorial_images.LibraryUnavailable, sqlite3.Error):
         LOG.error("Recap photo skipped: image library unavailable", exc_info=True)
         image = None
     color = winner["team"].get("color") or ""
-    return {"headline": title, "image": image,
-            "winner": {"team": winner["team"]["abbreviation"],
-                       "color": "#" + color if re.fullmatch(r"[0-9a-fA-F]{6}", color) else None},
-            "play": play and {"text": play["text"], "period": play["period"]["number"],
-                              "clock": play["clock"]["displayValue"]}}
+    out = {"headline": title, "image": image,
+           "winner": {"team": winner["team"]["abbreviation"],
+                      "color": "#" + color if re.fullmatch(r"[0-9a-fA-F]{6}", color) else None},
+           "play": play and {"text": play["text"], "period": play["period"]["number"],
+                             "clock": play["clock"]["displayValue"]}}
+    if recap_photos.serving():
+        out.update(image_mobile=mobile, fallback=fallback)
+    return out
