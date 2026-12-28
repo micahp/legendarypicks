@@ -48,6 +48,8 @@ function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label
   const W = 320, H = 132, pad = 18
   const bw = (W - pad) / shown.length
   const y = (v: number) => H - (v / max) * (H - 14)
+  // A narrow last bar has no room for a centred team name, so that one ends at the chart edge.
+  const edge = (i: number) => i === shown.length - 1 && bw < 24
   return (
     <figure className="space-y-1">
       <svg viewBox={`0 0 ${W} ${H + 14}`} className="w-full" role="img"
@@ -61,7 +63,7 @@ function FeaturedChart({ bars, line, label }: { bars: Bar[]; line: number; label
             ) : <rect x={pad + i * bw + 1.5} y={y(b.value)} width={Math.max(bw - 3, 2)} height={H - y(b.value)}
               rx={1.5} className={b.cleared ? 'fill-emerald-500/80' : 'fill-zinc-600'} />}
             {(shown.length <= 10 || i % 3 === 1) && (
-              <text x={pad + i * bw + bw / 2} y={H + 13} textAnchor="middle" className="fill-zinc-500" fontSize="8">{b.opponent}</text>
+              <text x={edge(i) ? W : center(i)} y={H + 13} textAnchor={edge(i) ? 'end' : 'middle'} className="fill-zinc-500" fontSize="8">{b.opponent}</text>
             )}
           </g>
         ))}
