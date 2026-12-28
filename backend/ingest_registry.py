@@ -321,6 +321,8 @@ JOBS: List[Dict[str, object]] = [
     },
     {
         "id": "sports_picks_settlement",
+        # Dev only until Micah says yes to grading picks in the production database.
+        "databases": ["dev"],
         # Game-winner picks (Predict, and the mobile game screen) had no scheduled grader:
         # settle_sports_picks() was reachable only through a POST nobody called, so every
         # pick stayed pending after the final. Same cadence as prop settlement, so a result

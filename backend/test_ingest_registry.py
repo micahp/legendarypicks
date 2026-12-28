@@ -76,6 +76,7 @@ class TheShippedRegistryIsValid(unittest.TestCase):
         self.assertEqual(job["cadence_min"], 30)
         self.assertEqual(job["steps"], [["settle_sports_picks.py"]])
         self.assertEqual(job["host_lock"], "sports_picks")
+        self.assertEqual(job["databases"], ["dev"])
         self.assertIn("sports_picks_settlement", job["freshness"][0]["where"])
 
     def test_home_prop_preview_has_a_weekly_publisher_job(self):
@@ -226,7 +227,7 @@ class DatabaseScopedJobs(unittest.TestCase):
                 self.assertIn("nba_schedule", listing)
                 self.assertIn("nba_player_logs", listing)
                 self.assertNotIn("nba_sportsdataverse_logs", listing)
-                self.assertIn("skipped_scope=2 (database=prod)", listing)
+                self.assertIn("skipped_scope=3 (database=prod)", listing)
 
                 for job_id in sorted(nba_ids):
                     output = io.StringIO()
