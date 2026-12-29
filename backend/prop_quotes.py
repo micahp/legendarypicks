@@ -209,7 +209,7 @@ def player_quotes(con, player_id: int, market: Optional[str] = None,
     in-game line.
     """
     now = now or dt.datetime.now(UTC)
-    sql = """SELECT p.id, p.game_id, g.start_time, g.date AS game_date, p.market, p.line,
+    sql = """SELECT p.id, p.game_id, g.league, g.start_time, g.date AS game_date, p.market, p.line,
                     p.side, p.source, p.captured_at, p.odds,
                     r.actual_value, r.hit, r.settled_at
                FROM props p
@@ -232,7 +232,7 @@ def player_quotes(con, player_id: int, market: Optional[str] = None,
         quote = evaluate_unit(rows, start, now)
         if quote.get("verdict") not in USABLE:
             continue
-        quote.update({"game_id": game_id, "game_date": rows[0]["game_date"],
+        quote.update({"game_id": game_id, "league": rows[0]["league"], "game_date": rows[0]["game_date"],
                       "start_time": rows[0]["start_time"], "market": mkt,
                       "provider": source,
                       "prop_ids": sorted(r["id"] for r in rows if r["line"] == quote["line"])})

@@ -6,7 +6,7 @@ import { Theme } from '../ui';
 import TeamLogo from '../TeamLogo';
 import { teamColor } from '../teamColors.cjs';
 import { API_BASE, editorialUri } from '../homeData.cjs';
-import { LEAGUE_LABEL, ago, appPath, clockCT, gameStatus, num, providerShort, windowSummary } from '../homeEdition.cjs';
+import { LEAGUE_LABEL, ago, appPath, clockCT, gameStatus, num, providerShort, rateText, windowResult, windowSummary } from '../homeEdition.cjs';
 import { LineBars, homeColors } from './ResearchCard';
 
 // The sections under the website's lead (components/HomeEdition/Sections.tsx and
@@ -105,7 +105,7 @@ export function FreeResearchToday({ cards, navigate, onAll }) {
       <SectionTitle title="Free research today" more="All props" onMore={onAll} />
       <Card>
         {cards.map((r, i) => {
-          const w = windowSummary(r.windows), path = appPath(r.history);
+          const w = windowSummary(r.windows, r.league), path = appPath(r.history);
           return (
             <Row key={`${r.player_id}:${r.market}`} first={i === 0} onPress={path ? () => navigate(path) : null}>
               <TeamLogo league={r.league} team={{ abbrev: r.team }} size={22} />
@@ -115,8 +115,8 @@ export function FreeResearchToday({ cards, navigate, onAll }) {
               </View>
               {w && (
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: c.fg, fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{w.pct5}%</Text>
-                  <Text style={{ color: c.muted, fontSize: 10, fontVariant: ['tabular-nums'] }}>L5 · L{w.longest} {w.pctLong}%</Text>
+                  <Text style={{ color: c.fg, fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{rateText(w.pct5)}</Text>
+                  <Text style={{ color: c.muted, fontSize: 10, fontVariant: ['tabular-nums'] }}>L5 · L{w.longest} {rateText(w.pctLong)}</Text>
                 </View>
               )}
             </Row>
@@ -135,7 +135,7 @@ export function ResearchToday({ research, navigate }) {
   const cell = (r, n) => {
     if (!r.free || !Array.isArray(r.windows) || !r.windows.length) return <View style={styles.cell}><Lock /></View>;
     const w = r.windows.find(x => x.games === n);
-    return <Text style={[styles.cell, { color: c.fg, fontWeight: '800' }]}>{w ? `${w.pct}%` : '—'}</Text>;
+    return <Text style={[styles.cell, { color: c.fg, fontWeight: '800' }]}>{rateText(w && windowResult(w, r.league).pct)}</Text>;
   };
   const pro = siteUrl('/pro');
   return (
@@ -223,7 +223,7 @@ export function Discoveries({ leads, games, navigate }) {
       <SectionTitle title="Statistical discoveries" />
       <View style={{ gap: 12 }}>
         {leads.map(l => {
-          const f = l.featured, w = windowSummary(f.windows);
+          const f = l.featured, w = windowSummary(f.windows, l.league);
           const history = appPath(l.links && l.links.history), share = appPath(l.links && l.links.share);
           return (
             <Card key={`${l.league}:${l.game_id}`}>
@@ -239,7 +239,7 @@ export function Discoveries({ leads, games, navigate }) {
                     <TeamLogo league={l.league} team={{ abbrev: f.team }} size={18} />
                     <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, flexShrink: 1 }}>{f.market_label} · {providerShort(f.provider)}</Text>
                   </View>
-                  {w && <Text style={{ color: c.fg, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] }}>L5 {w.pct5}% · L{w.longest} {w.pctLong}%</Text>}
+                  {w && <Text style={{ color: c.fg, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] }}>L5 {rateText(w.pct5)} · L{w.longest} {rateText(w.pctLong)}</Text>}
                 </View>
                 {(history || share) && (
                   <Pressable accessibilityRole="button" onPress={() => navigate(history || share)} style={{ minHeight: 36, justifyContent: 'center' }}>

@@ -42,11 +42,22 @@ function appPath(link) {
 
 const providerShort = p => String(p || '').replace(/ \(via RotoWire\)$/, '');
 
+const rateText = pct => Number.isFinite(pct) ? `${pct}%` : '—';
+
+function windowResult(window, league) {
+  const pushes = league === 'nfl' ? window.pushes ?? 0 : 0;
+  const graded = window.games - pushes;
+  // Frozen windows keep their original percentage alongside the push count.
+  const pct = pushes ? (graded ? Math.round(100 * window.cleared / graded) : null) : window.pct;
+  return { pct, graded, pushes };
+}
+
 // "L5 100% · L20 35%": the shortest and longest window, as the website's lists show them.
-function windowSummary(windows) {
+function windowSummary(windows, league) {
   const w = list(windows);
   const w5 = w.find(x => x.games === 5), wl = w[w.length - 1];
-  return w5 && wl ? { pct5: w5.pct, longest: wl.games, pctLong: wl.pct } : null;
+  return w5 && wl ? { pct5: windowResult(w5, league).pct, longest: wl.games,
+    pctLong: windowResult(wl, league).pct } : null;
 }
 
 const completeCard = c => !!(c && c.player && c.team && Number.isFinite(c.line) && list(c.chart).length && list(c.windows).length);
@@ -104,4 +115,4 @@ function gameStatus(g) {
   return { text: /^Final/.test(g.status_detail || '') ? g.status_detail : 'Final', live: false };
 }
 
-module.exports = { LEAGUE_LABEL, num, clockCT, stampCT, ago, appPath, providerShort, windowSummary, editionFeed, gameStatus, RESEARCH_ROWS };
+module.exports = { LEAGUE_LABEL, num, clockCT, stampCT, ago, appPath, providerShort, rateText, windowResult, windowSummary, editionFeed, gameStatus, RESEARCH_ROWS };

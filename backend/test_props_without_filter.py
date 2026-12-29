@@ -189,6 +189,16 @@ class WithoutFilter(unittest.TestCase):
         self.assertEqual({"l5": 1.0, "l10": 1.0, "l20": 1.0, "season": 1.0}, res["hit_rates"])
         self.assertEqual(2, res["hit_rate_n"]["season"])
 
+    def test_player_history_keeps_the_push_in_the_filtered_quote_window(self):
+        with sqlite3.connect(self.path) as con:
+            con.execute("UPDATE prop_results SET actual_value=40.5, hit=NULL WHERE prop_id=4")
+        result = props.player_prop_history(1, market="receiving_yards", without="2", with_=None)
+        self.assertEqual([4, 2], [row["id"] for row in result["history"]])
+        self.assertEqual([None, True], [row["hit"] for row in result["history"]])
+        self.assertEqual(1.0, result["hit_rates"]["l5"])
+        self.assertEqual(1, result["hit_rate_n"]["l5"])
+        self.assertEqual(1, result["hit_rate_pushes"]["l5"])
+
     def test_player_history_unfiltered_is_unchanged(self):
         res = props.player_prop_history(1, market="receiving_yards", without=None, with_=None)
         self.assertEqual(5, len(res["history"]))

@@ -65,3 +65,13 @@ test('game status and windows read as on the website', () => {
   assert.equal(e.providerShort('Underdog (via RotoWire)'), 'Underdog');
   assert.equal(e.num(2.5), '2.5'); assert.equal(e.num(24), '24');
 });
+
+
+test('NFL Home shows the graded rate without replacing pushes in the window', () => {
+  const l5 = { games: 5, cleared: 3, pushes: 1, pct: 60 };
+  const l10 = { games: 10, cleared: 0, pushes: 10, pct: 0 };
+  assert.deepEqual(e.windowResult(l5, 'nfl'), { pct: 75, graded: 4, pushes: 1 });
+  assert.deepEqual(e.windowSummary([l5, l10], 'nfl'), { pct5: 75, longest: 10, pctLong: null });
+  assert.equal(e.rateText(e.windowResult(l10, 'nfl').pct), '—');
+  assert.deepEqual(e.windowResult(l5, 'nhl'), { pct: 60, graded: 5, pushes: 0 });
+});

@@ -280,13 +280,16 @@ def _filter_fields(filtering, without_ids, with_ids, n_games, counts):
             "n_excluded_unknown": counts["unknown"], "n_excluded_not_teammate": counts["not_teammate"]}
 
 
-def _hit_windows(settled):
-    """Hit rate over the most recent 5 / 10 / 20 settled and the whole filtered season (newest first)."""
-    def rate(sub):
-        return round(sum(1 for h in sub if h) / len(sub), 3) if sub else None
-    return ({"l5": rate(settled[:5]), "l10": rate(settled[:10]), "l20": rate(settled[:20]), "season": rate(settled)},
-            {"l5": len(settled[:5]), "l10": len(settled[:10]), "l20": len(settled[:20]), "season": len(settled)})
-
+def _hit_windows(history):
+    """Rates and counts over chronological windows, keeping pushes in place."""
+    windows = {"l5": history[:5], "l10": history[:10], "l20": history[:20], "season": history}
+    rates, graded, pushes = {}, {}, {}
+    for key, games in windows.items():
+        decided = [hit for hit in games if hit is not None]
+        rates[key] = round(sum(decided) / len(decided), 3) if decided else None
+        graded[key] = len(decided)
+        pushes[key] = len(games) - len(decided)
+    return rates, graded, pushes
 
 
 @router.get("/api/props/player/{player_id}/teammates-out")
@@ -341,6 +344,7 @@ def player_prop_history(player_id: int, market: Optional[str] = Query(None),
     filtering = bool(without_ids or with_ids)
     with closing(_db()) as con:
         quotes = prop_quotes.player_quotes(con, player_id, market)
+        nfl = bool(quotes) and all(quote.get("league") == "nfl" for quote in quotes)
         if filtering:
             import player_splits
             status = player_splits.game_status(con, player_id, without_ids, with_ids)
@@ -361,9 +365,9 @@ def player_prop_history(player_id: int, market: Optional[str] = Query(None),
                 "hit": None if q["outcome"] == "push" else q["outcome"] == "over",
                 "settled_at": None} for q in quotes]
     settled = [h for h in history if h["hit"] is not None]
-    hit_rate = (round(sum(1 for h in settled[:20] if h["hit"]) / len(settled[:20]), 3)
-                if settled else None)
-    out = {"player_id": player_id, "history": history, "hit_rate": hit_rate,
+    rate_rows = history if nfl else settled
+    rates, rates_n, pushes = _hit_windows([row["hit"] for row in rate_rows])
+    out = {"player_id": player_id, "history": history, "hit_rate": rates["l20"],
            "total_settled": len(settled), "counts": "games"}
     import entitlements
     with closing(_db()) as gate_con:
@@ -373,10 +377,11 @@ def player_prop_history(player_id: int, market: Optional[str] = Query(None),
         return {"player_id": player_id, "locked": True, "reason": "pro", "history": [], "hit_rate": None,
                 "total_settled": len(settled), "counts": "games"}
     if filtering:
-        rates, rates_n = _hit_windows([h["hit"] for h in settled])
         out.update(_filter_fields(True, without_ids, with_ids, len(kept_games),
                                   {"unknown": excluded_unknown, "not_teammate": excluded_not_teammate}))
         out.update({"hit_rates": rates, "hit_rate_n": rates_n})
+        if nfl:
+            out["hit_rate_pushes"] = pushes
     return out
 
 
