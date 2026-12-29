@@ -119,12 +119,34 @@ class FreeTransport:
         return self._fetch(url, True)
 
 
+# "maxlag" means the site's copies are a few seconds behind: wait and ask again, as Wikimedia asks.
+LAG_WAITS = (5, 10, 20, 40)
+
+
 def api(t: FreeTransport, base: str, params: Dict[str, Any]) -> Dict[str, Any]:
     params = {"format": "json", "formatversion": "2", "maxlag": "5", **params}
-    reply = t.get_json(f"{base}?{urllib.parse.urlencode(params)}")
-    if reply.get("error"):
-        raise Refused(f"{base.split('/')[2]} refused: {reply['error'].get('code')}")
+    url = f"{base}?{urllib.parse.urlencode(params)}"
+    for wait in LAG_WAITS + (None,):
+        reply = t.get_json(url)
+        error = reply.get("error") or {}
+        if error.get("code") == "maxlag" and error.get("type") == "wikibase-queryservice":
+            # Only Wikidata's query service is behind. That slows editors down; page reads like
+            # ours do not use it.
+            reply = t.get_json(f"{base}?{urllib.parse.urlencode({k: v for k, v in params.items() if k != 'maxlag'})}")
+            error = reply.get("error") or {}
+        code = error.get("code")
+        if code != "maxlag" or wait is None:
+            break
+        time.sleep(wait)
+    if code:
+        raise Refused(f"{base.split('/')[2]} refused: {code}")
     return reply
+
+
+# Commons switches its text search off for everyone when it is overloaded, while categories and
+# file pages still answer. After that reply, searches wait this long instead of asking per player.
+SEARCH_BUSY = "cirrussearch-too-busy-error"
+SEARCH_PAUSE_SECONDS = 600
 
 
 def paged(t, con, base, params, subject_key, query_key, list_key, max_pages=MAX_PAGES, league="nfl"):
@@ -136,8 +158,12 @@ def paged(t, con, base, params, subject_key, query_key, list_key, max_pages=MAX_
     items, pages, state, error = [], 0, "exhausted", None
     while True:
         try:
+            if list_key == "search" and time.monotonic() < getattr(t, "search_closed_until", 0):
+                raise Refused(f"not asked: {SEARCH_BUSY} moments ago")
             reply = api(t, base, {**params, **cursor})
         except Refused as exc:
+            if list_key == "search" and str(exc).endswith(SEARCH_BUSY):
+                t.search_closed_until = time.monotonic() + SEARCH_PAUSE_SECONDS
             state, error = ("failed" if pages == 0 and not cursor else "incomplete"), str(exc)
             break
         found = (reply.get("query") or {}).get(list_key) or []
@@ -171,11 +197,30 @@ SPORT_ITEMS = {
     "ncaab": ({"Q3665646"}, {"Q5372"}, "basketball player"),
     "mlb": ({"Q10871364"}, {"Q5369"}, "baseball player"),
 }
+# Wikidata properties that hold a publisher's own player id, by the LP players column with that id.
+ID_PROPS = {"nba": {"P3685": "espn_id"}, "nfl": {"P3686": "espn_id"}, "mlb": {"P3541": "mlbam_id", "P3571": "espn_id"},
+            "nhl": {"P3522": "nhl_id", "P3687": "espn_id"}}
 
 
-def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl") -> Dict[str, Any]:
-    """The athlete's Wikidata item (an American football player with this exact name), his Commons
-    categories and colleges. Ambiguous or missing: qid None, and only category evidence counts."""
+def publisher_ids(con, lp_id, league: str) -> Dict[str, str]:
+    """{Wikidata property: this player's id} for every publisher id LP holds for him."""
+    out = {}
+    for prop, column in ID_PROPS.get(league, {}).items():
+        try:
+            row = con.execute(f"SELECT {column} FROM players WHERE id=? AND league=?", (int(lp_id), league)).fetchone()
+        except (sqlite3.Error, TypeError, ValueError):
+            continue
+        if row and row[0]:
+            out[prop] = str(row[0])
+    return out
+
+
+def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl",
+                    ids: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """The athlete's Wikidata item (a player of this sport with this exact name), his Commons
+    categories and colleges. Two players who share a name are told apart only by a publisher id
+    (ids, from publisher_ids), and an item that carries another player's id is never his.
+    Ambiguous or missing: qid None, and only category evidence counts."""
     out = {"name": name, "qid": None, "categories": [], "colleges": [], "identity": None}
     if not name:
         out["identity"] = "no name for this player in LP"
@@ -183,12 +228,13 @@ def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl")
     try:
         hits = api(t, WIKIDATA, {"action": "wbsearchentities", "search": name, "language": "en",
                                  "type": "item", "limit": 10}).get("search") or []
-        ids = [h["id"] for h in hits]
-        if not ids:
+        qids = [h["id"] for h in hits]
+        if not qids:
             out["identity"] = "no Wikidata item with this name"
             return out
-        ents = api(t, WIKIDATA, {"action": "wbgetentities", "ids": "|".join(ids),
-                                 "props": "claims|labels|aliases", "languages": "en"}).get("entities") or {}
+        ents = api(t, WIKIDATA, {"action": "wbgetentities", "ids": "|".join(qids),
+                                 "props": "claims|labels|aliases|sitelinks", "languages": "en|mul",
+                                 "sitefilter": "commonswiki"}).get("entities") or {}
     except Refused as exc:
         out["identity"] = f"Wikidata unavailable: {exc}"
         return out
@@ -200,14 +246,29 @@ def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl")
 
     matches = []
     for qid, e in ents.items():
-        labels = [((e.get("labels") or {}).get("en") or {}).get("value", "")] + \
-                 [a.get("value", "") for a in ((e.get("aliases") or {}).get("en") or [])]
+        # "mul" is Wikidata's name for every language; many athletes have no separate English label.
+        labels = [((e.get("labels") or {}).get(lang) or {}).get("value", "") for lang in ("en", "mul")] + \
+                 [a.get("value", "") for lang in ("en", "mul") for a in ((e.get("aliases") or {}).get(lang) or [])]
         if not any(rp.fold(lbl) in want for lbl in labels if lbl):
             continue
         jobs = {(v or {}).get("id") for v in values(e, "P106") if isinstance(v, dict)}
         sports = {(v or {}).get("id") for v in values(e, "P641") if isinstance(v, dict)}
         if jobs & occupations or sports & sport_items:
             matches.append((qid, e))
+    def agrees(e):
+        """True: an id is the same. False: only different ids. None: no id to compare."""
+        checks = [str(ours) in map(str, theirs) for prop, ours in (ids or {}).items() if (theirs := values(e, prop))]
+        return None if not checks else any(checks)
+
+    proven = [m for m in matches if agrees(m[1])]
+    others = [m for m in matches if agrees(m[1]) is False]
+    if len(proven) == 1:
+        matches = proven
+    elif others and not proven:
+        matches = [m for m in matches if m not in others]
+        if len(matches) == 1:
+            # The namesake was ruled out, but nothing shows that the one left over is this player.
+            matches = []
     if len(matches) != 1:
         out["identity"] = f"no {kind} item with this name" if not matches else \
             f"{len(matches)} {kind}s share this name"
@@ -215,16 +276,20 @@ def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl")
     qid, e = matches[0]
     out["qid"] = qid
     out["categories"] = [f"Category:{v}" for v in values(e, "P373") if isinstance(v, str)]
+    linked = ((e.get("sitelinks") or {}).get("commonswiki") or {}).get("title") or ""
+    if linked.startswith("Category:") and linked not in out["categories"]:
+        out["categories"].append(linked)
     colleges = [(v or {}).get("id") for v in values(e, "P69") if isinstance(v, dict)]
     if colleges:
         try:
             labs = api(t, WIKIDATA, {"action": "wbgetentities", "ids": "|".join(colleges[:20]), "props": "labels",
-                                     "languages": "en"}).get("entities") or {}
-            out["colleges"] = [((x.get("labels") or {}).get("en") or {}).get("value") for x in labs.values()]
+                                     "languages": "en|mul"}).get("entities") or {}
+            out["colleges"] = [((x.get("labels") or {}).get("en") or (x.get("labels") or {}).get("mul") or {}).get("value")
+                               for x in labs.values()]
             out["colleges"] = [c for c in out["colleges"] if c]
         except Refused:
             pass
-    out["identity"] = f"one {kind} item"
+    out["identity"] = f"{kind} item with his publisher id" if proven else f"one {kind} item"
     return out
 
 
@@ -251,6 +316,16 @@ def category_files(t, con, subject_key: str, roots: List[str], tokens: List[str]
             elif m.get("ns") == 6:
                 titles.append(m["title"])
     return titles, states
+
+
+def own_categories(athlete: Dict[str, Any], states: Dict[str, str]) -> List[str]:
+    """His Wikidata-linked categories plus the walked ones named for one of them, such as "Josh
+    Allen in 2021" under "Josh Allen". Another namesake's "Josh Allen (baseball)" is not his."""
+    own = list(athlete["categories"])
+    for cat in (k[4:] for k in states if k.startswith("cat:")):
+        if any(cat.startswith(c + " in ") or cat.startswith(c + " by ") for c in athlete["categories"]) and cat not in own:
+            own.append(cat)
+    return own
 
 
 def search_files(t, con, subject_key: str, queries: List[str], league: str = "nfl") -> Tuple[List[str], Dict[str, str]]:
@@ -638,7 +713,7 @@ def work_subject(con, t, media, story, force=False) -> Dict[str, Any]:
         season = rp.nfl_season(story.get("event_date"))
         if key.startswith("player:"):
             name = story.get("name") or (con.execute("SELECT name FROM players WHERE id=?", (int(story["subject_id"]),)).fetchone() or [None])[0]
-            athlete = resolve_athlete(t, name, _team_name(story["team"]))
+            athlete = resolve_athlete(t, name, _team_name(story["team"]), ids=publisher_ids(con, story["subject_id"], "nfl"))
             roots = athlete["categories"] + [f"Category:{v}" for v in rp.name_variants(name)] + \
                 [f"Category:{v} (American football)" for v in rp.name_variants(name)]
             surname = rp.fold(rp.SUFFIX.sub("", name)).split()[-1]

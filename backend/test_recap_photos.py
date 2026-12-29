@@ -444,7 +444,7 @@ class Worker(unittest.TestCase):
                 q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
                 if "wikidata" in url and q.get("action") == "wbgetentities" and q.get("ids") == "Q77":
                     return {"error": {"code": "ratelimited"}}
-                if "commons" in url and q.get("action") == "wbgetentities":
+                if "commons.wikimedia" in url and q.get("action") == "wbgetentities":
                     return {"entities": {"M9000": {"statements": {"P180": [
                         {"mainsnak": {"datavalue": {"value": {"id": "Q1"}}}},
                         {"mainsnak": {"datavalue": {"value": {"id": "Q77"}}}}]}}}}

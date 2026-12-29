@@ -57,6 +57,9 @@ LP_API = os.environ.get("LP_ATHLETE_PHOTOS_API_BASE", os.environ.get("LP_EDITORI
 NONE_FOUND_RETRY_DAYS = float(os.environ.get("LP_ATHLETE_PHOTOS_RETRY_DAYS", "7"))
 # A search that stopped early (throttle, page cap, unreadable files) is resumed after this long.
 INCOMPLETE_RETRY_HOURS = float(os.environ.get("LP_ATHLETE_PHOTOS_INCOMPLETE_HOURS", "2"))
+# When only the Commons text search is missing, his categories were already read to the end.
+SEARCH_RETRY_HOURS = float(os.environ.get("LP_ATHLETE_PHOTOS_SEARCH_RETRY_HOURS", "12"))
+SEARCH_UNFINISHED = "text search not exhausted"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS athlete_photo_jobs(
@@ -142,12 +145,13 @@ def search_athlete(con, t, media: Path, job: Dict[str, Any], now: dt.datetime) -
     if not name:
         return {"problems": ["no name for this player in LP"], "files": 0, "eligible": 0, "unreadable": 0,
                 "searches": {}, "athlete": {"identity": "no name for this player in LP"}}
-    athlete = rw.resolve_athlete(t, name, team_name, league)
+    athlete = rw.resolve_athlete(t, name, team_name, league, rw.publisher_ids(con, pid, league))
     suffix = CATEGORY_SUFFIX.get(league)
     roots = athlete["categories"] + [f"Category:{v}" for v in rp.name_variants(name)] + \
         ([f"Category:{v} ({suffix})" for v in rp.name_variants(name)] if suffix else [])
     surname = rp.fold(rp.SUFFIX.sub("", name)).split()[-1]
     cat_titles, states = rw.category_files(t, con, key, roots, [surname], league=league)
+    athlete["categories"] = rw.own_categories(athlete, states)
     season = _season_now(league, now)
     queries = [f'"{v}"' for v in rp.name_variants(name)] + [f'"{name}" "{team_name}"']
     if season:
@@ -164,8 +168,10 @@ def search_athlete(con, t, media: Path, job: Dict[str, Any], now: dt.datetime) -
     detail = {"athlete": {k: athlete[k] for k in ("qid", "categories", "colleges", "identity")},
               "searches": states, "files": len(files), "unreadable": len(missed), **counts}
     problems = []
-    if any(v != "exhausted" for v in states.values()):
-        problems.append("search not exhausted")
+    if any(v != "exhausted" for k, v in states.items() if not k.startswith("search:")):
+        problems.append("categories not exhausted")
+    if any(v != "exhausted" for k, v in states.items() if k.startswith("search:")):
+        problems.append(SEARCH_UNFINISHED)
     if missed:
         problems.append(f"{len(missed)} files not fully readable")
     if counts.get("kept"):
@@ -179,6 +185,17 @@ def search_athlete(con, t, media: Path, job: Dict[str, Any], now: dt.datetime) -
 
 
 # ------------------------------------------------------------------------------ the library
+
+def _other_team_game(ev: Dict[str, Any], name: Optional[str]) -> bool:
+    """A verified, dated game photo with a national, minor league or school team that we cannot
+    name (Filip Hronek with Grand Rapids). Its own file title must carry his surname, because a
+    game album shot can show him as a speck at the far end of the ice."""
+    who = ev.get("classification") or {}
+    words = [w for w in rp.fold(name or "").split() if w not in ("jr", "sr", "ii", "iii", "iv")]
+    return bool(ev.get("subject_kind") != "team" and not ev.get("generated") and who.get("verified")
+                and who.get("scene") == "game" and who.get("date") and not who.get("teams")
+                and words and words[-1] in rp.fold(ev.get("title") or ""))
+
 
 def publish(con, league: str, player_id: str, team: str, name: Optional[str], media: Optional[Path],
             now: Optional[dt.datetime] = None) -> List[Dict[str, Any]]:
@@ -194,6 +211,9 @@ def publish(con, league: str, player_id: str, team: str, name: Optional[str], me
     for ev in pool:
         tier, why = rp.tier_of(ev, story)
         lic = ev.get("license") or {}
+        dated_only = tier is None and _other_team_game(ev, name or ev.get("name"))
+        if dated_only:
+            tier, why = 4, "dated game photo with a team outside this league"
         if tier is None or not lic.get("ok") or not rp._file_ok(ev, media):
             continue
         crops = ev.get("crops") or {}
@@ -201,8 +221,9 @@ def publish(con, league: str, player_id: str, team: str, name: Optional[str], me
         if not any(slots.values()):
             continue
         focal = {s: (crops.get(s) or {}).get("focal") or {"x": 50, "y": 35} for s in lib.SLOTS}
-        caption = rp._caption(ev, tier, story)
         who = ev.get("classification") or {}
+        # Tier 2 words are the plain "File photo · date": no team is claimed for these photos.
+        caption = rp._caption(ev, 2 if dated_only else tier, story)
         validation = {"policy": POLICY, "free": True, "tier": tier, "tier_reason": why, "scene": who.get("scene"),
                       "photo_date": who.get("date"), "photo_season": who.get("season"), "caption": caption,
                       "slots": slots, "identity": who.get("method"), "teams_in_photo": who.get("teams"),
@@ -242,7 +263,8 @@ def work_job(con, t, media: Path, job: Dict[str, Any], now: Optional[dt.datetime
     rows = publish(con, job["league"], str(job["player_id"]), job["team"],
                    _name(con, job["league"], str(job["player_id"]), job.get("player")), media, now)
     if detail["problems"]:
-        status, retry = "incomplete", now + dt.timedelta(hours=INCOMPLETE_RETRY_HOURS)
+        hours = SEARCH_RETRY_HOURS if detail["problems"] == [SEARCH_UNFINISHED] else INCOMPLETE_RETRY_HOURS
+        status, retry = "incomplete", now + dt.timedelta(hours=hours)
     elif rows:
         status, retry = "complete", None
     else:
@@ -276,7 +298,8 @@ def due_jobs(con, now: dt.datetime, limit: int, league: Optional[str] = None) ->
     if league:
         sql += " AND league=?"
         args.append(league)
-    sql += " ORDER BY priority, CASE status WHEN 'queued' THEN 0 ELSE 1 END, updated_at LIMIT ?"
+    # A player never searched goes before any retry, so a busy source cannot starve the queue.
+    sql += " ORDER BY CASE status WHEN 'queued' THEN 0 ELSE 1 END, priority, updated_at LIMIT ?"
     args.append(limit)
     return lib._rows(con, sql, args)
 
@@ -368,7 +391,9 @@ def warm(con, days: int = 2, leagues: Iterable[str] = LEAGUES, now: Optional[dt.
          api: str = LP_API, t=None, back: int = 0) -> Dict[str, Any]:
     """Queue every rostered player on today's and the next days' games (and, with back, the last
     days' finals, whose top performers fill packs), so a photo is ready before a card is earned
-    or a preview is built. NHL first (cards go out on NHL games)."""
+    or a preview is built. Always after the players a page or a card
+    is asking for now (priorities 1 to 5): today's games in every league, then the next days', then
+    the last days' finals."""
     init(con)
     now = _now(now)
     central = now - dt.timedelta(hours=6)
@@ -386,7 +411,7 @@ def warm(con, days: int = 2, leagues: Iterable[str] = LEAGUES, now: Optional[dt.
                 for team in game_teams(g):
                     for p in roster(con, league, team):
                         enqueue(con, {"league": league, "player_id": p["id"], "team": team, "player": p.get("name"),
-                                      "priority": (2 if league == "nhl" else 3) + max(d, 0),
+                                      "priority": 6 + d if d >= 0 else 9,
                                       "reason": f"roster for {day}"}, now)
                         out["queued"] += 1
     return out

@@ -197,13 +197,125 @@ class FreePhotosForEveryLeague(Base):
         out = apw.warm(self.con, days=1, leagues=["nhl"], now=NOW, api="http://lp.test/api", t=t)
         self.assertEqual(out["queued"], 2)
         jobs = {r["player_id"]: r["priority"] for r in self.con.execute("SELECT player_id, priority FROM athlete_photo_jobs")}
-        self.assertEqual(jobs, {str(BOLDY): 2, "9102": 2})
+        self.assertEqual(jobs, {str(BOLDY): 6, "9102": 6})
         apw.work(self.con, 1, t, self.media, now=NOW)  # Boldy only; Bedard is left for the report
         cov = apw.coverage(self.con, "nhl", "2026-12-28", self.media, "http://lp.test/api", t)
         self.assertEqual((cov["tonight"]["players"], cov["tonight"]["with_photo"]), (2, 1))
         missing = [r for r in cov["tonight"]["rows"] if not r["photo"]]
         self.assertEqual(missing[0]["player"], "Connor Bedard")
         self.assertEqual(missing[0]["job"], "queued")
+
+
+class Wikidata:
+    """Answers for items keyed by id; the shapes are the live replies of December 28, 2026."""
+
+    def __init__(self, *items):
+        self.items = dict(items)
+
+    def get_json(self, url):
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+        if q["action"] == "wbsearchentities":
+            return {"search": [{"id": i} for i in self.items]}
+        return {"entities": {i: self.items[i] for i in q["ids"].split("|") if i in self.items}}
+
+
+def item(qid, name, lang="en", **claims):
+    def value(v):
+        return [{"mainsnak": {"datavalue": {"value": v}}}]
+    return qid, {"labels": {lang: {"value": name}},
+                 "claims": {"P106": value({"id": "Q3665646"}), **{p: value(v) for p, v in claims.items()}}}
+
+
+class TheRightPlayer(Base):
+    """Two Devin Bookers play basketball: the Suns guard (born 1996) and a center born 1991."""
+    SUNS = item("Q20031362", "Devin Booker", P373="Devin Booker (basketball, born 1996)", P3685="3136193")
+    CENTER = item("Q15409290", "Devin Booker", P373="Devin Booker (basketball, born 1991)")
+
+    def who(self, *items, ids=None):
+        return rw.resolve_athlete(Wikidata(*items), self.name, "Phoenix Suns", "nba", ids)
+
+    def setUp(self):
+        super().setUp()
+        self.name = "Devin Booker"
+
+    def test_a_publisher_id_picks_the_right_namesake(self):
+        who = self.who(self.CENTER, self.SUNS, ids={"P3685": "3136193"})
+        self.assertEqual((who["qid"], who["categories"]),
+                         ("Q20031362", ["Category:Devin Booker (basketball, born 1996)"]))
+
+    def test_namesakes_without_a_matching_id_stay_unresolved(self):
+        self.assertIsNone(self.who(self.CENTER, self.SUNS)["qid"])
+        # The Suns guard is ruled out by his id, but nothing shows that the other man is ours.
+        other = self.who(self.CENTER, self.SUNS, ids={"P3685": "999"})
+        self.assertEqual((other["qid"], other["categories"]), (None, []))
+        self.assertIsNone(self.who(self.SUNS, ids={"P3685": "999"})["qid"])
+
+    def test_a_name_stored_for_all_languages_is_found(self):
+        self.name = "Nikola Jokic"
+        star = item("Q17281073", "Nikola Jokić", "mul", P373="Nikola Jokić", P3685="3112335")
+        stub = item("Q142857955", "Nikola Jokić")
+        self.assertEqual(self.who(star, stub, ids={"P3685": "3112335"})["qid"], "Q17281073")
+
+    def test_ids_come_from_the_players_table(self):
+        self.assertEqual(rw.publisher_ids(self.con, BOLDY, "nhl"), {"P3687": "4565257"})  # no nhl_id column here
+        self.assertEqual(rw.publisher_ids(self.con, BOLDY, "nba"), {})
+
+    def test_year_categories_under_his_own_are_his_and_a_namesakes_are_not(self):
+        states = {"cat:Category:Josh Allen": "exhausted", "cat:Category:Josh Allen in 2021": "exhausted",
+                  "cat:Category:Josh Allen (baseball)": "exhausted", 'search:"Josh Allen"': "failed"}
+        self.assertEqual(rw.own_categories({"categories": ["Category:Josh Allen"]}, states),
+                         ["Category:Josh Allen", "Category:Josh Allen in 2021"])
+
+
+class OtherTeamGame(unittest.TestCase):
+    """Filip Hronek with the 2017 Calder Cup, and a 2026 Olympics shot from the far stand."""
+    WHO = {"verified": True, "scene": "game", "date": "2017-06-13", "teams": []}
+
+    def ok(self, title="File:Hronek1721 35838414336 o (40584280261).jpg", **who):
+        return apw._other_team_game({"title": title, "classification": {**self.WHO, **who}}, "Filip Hronek")
+
+    def test_only_a_verified_dated_game_photo_titled_with_his_name(self):
+        self.assertTrue(self.ok())
+        self.assertFalse(self.ok("File:Czechia-France pools game at the 2026 Olympics 18.jpg"))
+        for who in ({"verified": False}, {"scene": "unknown"}, {"date": None}, {"teams": ["DET"]}):
+            self.assertFalse(self.ok(**who), who)
+
+
+class BusySource(Base):
+    class Busy(FakeCommons):
+        def get_json(self, url):
+            reply = super().get_json(url)
+            return {"error": {"code": rw.SEARCH_BUSY}} if self.calls[-1].get("list") == "search" else reply
+
+    def test_category_photos_publish_while_search_is_busy_and_search_is_asked_once(self):
+        t = self.Busy()
+        out = self.fill(t)
+        self.assertGreater(out[0]["photos"], 0)
+        self.assertEqual((out[0]["status"], out[0]["reason"]), ("incomplete", apw.SEARCH_UNFINISHED))
+        self.assertEqual(sum(c.get("list") == "search" for c in t.calls), 1)
+        self.assertEqual(apw.due_jobs(self.con, NOW + dt.timedelta(hours=11), 10), [])
+        self.assertEqual(len(apw.due_jobs(self.con, NOW + dt.timedelta(hours=13), 10)), 1)
+
+    def test_a_retry_never_goes_before_a_player_not_yet_searched(self):
+        self.fill(self.Busy())
+        apw.enqueue(self.con, {"league": "nhl", "player_id": 9102, "team": "CHI", "priority": 9}, NOW)
+        due = apw.due_jobs(self.con, NOW + dt.timedelta(days=1), 10)
+        self.assertEqual([j["player_id"] for j in due], ["9102", str(BOLDY)])
+
+    def test_query_service_lag_does_not_stop_a_read_but_database_lag_waits(self):
+        class Lagged:
+            def __init__(self, kind):
+                self.kind, self.urls = kind, []
+
+            def get_json(self, url):
+                self.urls.append(url)
+                return {"error": {"code": "maxlag", "type": self.kind}} if "maxlag" in url else {"search": []}
+        t = Lagged("wikibase-queryservice")
+        self.assertEqual(rw.api(t, rw.WIKIDATA, {}), {"search": []})
+        t = Lagged("db")
+        with patch.object(rw.time, "sleep") as wait, self.assertRaises(rw.Refused):
+            rw.api(t, rw.WIKIDATA, {})
+        self.assertEqual([c.args[0] for c in wait.call_args_list], list(rw.LAG_WAITS))
 
 
 class HomeShowsOnlyRealPhotos(Base):
