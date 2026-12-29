@@ -223,7 +223,7 @@ def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl",
     categories and colleges. Two players who share a name are told apart only by a publisher id
     (ids, from publisher_ids), and an item that carries another player's id is never his.
     Ambiguous or missing: qid None, and only category evidence counts."""
-    out = {"name": name, "qid": None, "categories": [], "colleges": [], "identity": None}
+    out = {"name": name, "qid": None, "categories": [], "colleges": [], "images": [], "identity": None}
     if not name:
         out["identity"] = "no name for this player in LP"
         return out
@@ -277,6 +277,8 @@ def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl",
         return out
     qid, e = matches[0]
     out["qid"] = qid
+    # Wikidata's direct image claim is a discovery lead, never a rights or identity exemption.
+    out["images"] = [f"File:{v}" for v in values(e, "P18") if isinstance(v, str) and v]
     out["categories"] = [f"Category:{v}" for v in values(e, "P373") if isinstance(v, str)]
     linked = ((e.get("sitelinks") or {}).get("commonswiki") or {}).get("title") or ""
     if linked.startswith("Category:") and linked not in out["categories"]:
