@@ -155,16 +155,23 @@ def license_gate(meta: Dict[str, Any]) -> Dict[str, Any]:
 # ------------------------------------------------------------------- identity and scene
 
 NFL_TEAMS: Dict[str, str] = {}
+LEAGUE_TEAMS: Dict[str, Dict[str, str]] = {"nfl": NFL_TEAMS}
+
+
+def league_teams(league: str = "nfl") -> Dict[str, str]:
+    """Team code -> full name for one league, from the published ESPN team code table."""
+    have = LEAGUE_TEAMS.setdefault(league, {})
+    if not have:
+        path = Path(__file__).resolve().parent.parent / "docs" / "espn-team-codes-2026-07-27.json"
+        try:
+            have.update(json.loads(path.read_text())[league])
+        except (OSError, ValueError, KeyError):
+            LOG.error("%s team names unavailable at %s", league.upper(), path)
+    return have
 
 
 def nfl_teams() -> Dict[str, str]:
-    if not NFL_TEAMS:
-        path = Path(__file__).resolve().parent.parent / "docs" / "espn-team-codes-2026-07-27.json"
-        try:
-            NFL_TEAMS.update(json.loads(path.read_text())["nfl"])
-        except (OSError, ValueError, KeyError):
-            LOG.error("NFL team names unavailable at %s", path)
-    return NFL_TEAMS
+    return league_teams("nfl")
 
 
 def fold(text: str) -> str:
@@ -230,10 +237,54 @@ def nfl_season(date: Optional[str]) -> Optional[int]:
     return y - 1 if mth <= 2 else y
 
 
-def teams_named(text: str) -> List[str]:
-    """NFL team codes named in the text (full names only; "Ravens" alone is not enough)."""
+def season_of(league: str, date: Optional[str]) -> Optional[int]:
+    """The season key for a date, as ESPN names it (its start year, DATA-COVERAGE-CONTRACT.md):
+    football seasons run September to February, NBA and NHL seasons October to June, MLB is the
+    calendar year."""
+    if not date:
+        return None
+    if league in ("nfl", "ncaaf"):
+        return nfl_season(date)
+    y, mth = int(date[:4]), int(date[5:7])
+    if league in ("nba", "nhl", "ncaab"):
+        return y if mth >= 8 else y - 1
+    return y
+
+
+# What makes a caption game action, per sport. Practice and warmup words are checked first.
+GAME_BY_LEAGUE = {
+    "nhl": re.compile(r"\bvs\.?\b|\bversus\b|\bgame\b|\bgoals?\b|face-?offs?\b|power play|\bshots?\b|\bshoot(s|ing)?\b|"
+                      r"\bskates with\b|\bscor(es|ed|ing)\b|"
+                      r"\bpuck\b|\bsaves?\b|stanley cup|winter classic|stadium series|heritage classic|playoffs?\b|"
+                      r"\bin action\b|\bhockey game\b|\bat the\b.*\b(arena|centre|center|garden)\b", re.I),
+    "nba": re.compile(r"\bvs\.?\b|\bversus\b|\bgame\b|\bdunk|\blayup|jump ?shot|three-point|free throw|\brebound|"
+                      r"\bdribbl|\bshoot(s|ing)?\b|playoffs?\b|\bnba finals\b|\bin action\b", re.I),
+    "mlb": re.compile(r"\bvs\.?\b|\bversus\b|\bgame\b|\bbatting\b|\bat bat\b|\bpitch(es|ing|ed)?\b|\bswing|home run|"
+                      r"\binning|fielding|\bon deck\b|world series|playoffs?\b|\bin action\b|spring training game", re.I),
+}
+COLLEGE_SPORT = {"nba": "basketball", "nhl": "hockey", "mlb": "baseball"}
+NEVER = re.compile(r"(?!x)x")
+
+
+def game_re(league: str):
+    return GAME_BY_LEAGUE.get(league, GAME)
+
+
+def college_re(league: str):
+    """College play for a pro league's athlete. A college league's own teams are its teams, so
+    nothing there counts as "college" in the file-photo sense."""
+    if league in ("nfl",):
+        return COLLEGE
+    if league in COLLEGE_SPORT:
+        sport = COLLEGE_SPORT[league]
+        return re.compile(rf"\b(university|college|state)\b.*\b{sport}\b|\bncaa\b|\b{sport}\b.*\b(university|college)\b", re.I)
+    return NEVER
+
+
+def teams_named(text: str, league: str = "nfl") -> List[str]:
+    """Team codes of this league named in the text (full names only; "Ravens" alone is not enough)."""
     hay = f" {fold(text)} "
-    return [code for code, name in nfl_teams().items() if f" {fold(name)} " in hay]
+    return [code for code, name in league_teams(league).items() if f" {fold(name)} " in hay]
 
 
 DAY_WORDS = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|"
@@ -244,15 +295,15 @@ WIDE = re.compile(r"stadium|\bfield\b|crowd|\bfans\b|huddle|line of scrimmage|fo
                   r"flyover|anthem|\bplayers\b|\bteam\b|aerial|panorama|wide view|overview|exterior|interior", re.I)
 
 
-def _team_words() -> set:
-    return {w for name in nfl_teams().values() for w in fold(name).split()}
+def _team_words(league: str = "nfl") -> set:
+    return {w for name in league_teams(league).values() for w in fold(name).split()}
 
 
-def people_named(text: str, besides: Optional[str] = None) -> List[str]:
+def people_named(text: str, besides: Optional[str] = None, league: str = "nfl") -> List[str]:
     """Person-like names in a caption (two to four capitalized words) that are not the athlete,
     a team, a place, a day or a football term. Strict on purpose: a false hit only keeps a
     photo unpublished."""
-    words, mine = _team_words(), [fold(v) for v in name_variants(besides)] if besides else []
+    words, mine = _team_words(league), [fold(v) for v in name_variants(besides)] if besides else []
     out = []
     for m in NAME_SEQ.finditer(text or ""):
         seq = m.group(0)
@@ -261,7 +312,7 @@ def people_named(text: str, besides: Optional[str] = None) -> List[str]:
             rest = rest.replace(f" {v} ", " ")
         rest = rest.strip()
         parts = rest.split()
-        if len(parts) < 2 or teams_named(seq) or NOT_PERSON.search(seq) or DAY_WORDS.search(seq) or COLLEGE.search(seq + " football"):
+        if len(parts) < 2 or teams_named(seq, league) or NOT_PERSON.search(seq) or DAY_WORDS.search(seq) or COLLEGE.search(seq + " football"):
             continue
         if any(p in words for p in parts):
             continue
@@ -269,7 +320,8 @@ def people_named(text: str, besides: Optional[str] = None) -> List[str]:
     return out
 
 
-def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]], humans: Optional[set] = None) -> Dict[str, Any]:
+def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]], humans: Optional[set] = None,
+             league: str = "nfl") -> Dict[str, Any]:
     """Who and what a candidate shows, from its own metadata and structured data.
 
     file: title, description, categories, date (DateTimeOriginal), depicts (Wikidata ids).
@@ -281,25 +333,26 @@ def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]], humans: Op
     cats = [c.replace("Category:", "") for c in file.get("categories") or []]
     text = " ".join([title, desc] + cats)
     out: Dict[str, Any] = {"date": _date(file.get("date") or "") or None, "scene": "unknown",
-                           "teams": teams_named(" ".join([title, desc] + cats)), "college": bool(COLLEGE.search(text)),
+                           "teams": teams_named(" ".join([title, desc] + cats), league),
+                           "college": bool(college_re(league).search(text)),
                            "verified": False, "method": None, "identity_reason": None}
     if PRACTICE.search(text):
         out["scene"] = "practice"
     elif WARMUP.search(text):
         out["scene"] = "warmup"
-    elif GAME.search(text):
+    elif game_re(league).search(text):
         out["scene"] = "game"
     elif PORTRAIT.search(text):
         out["scene"] = "portrait"
     elif STADIUM.search(text):
         out["scene"] = "stadium"
-    out["season"] = nfl_season(out["date"])
+    out["season"] = season_of(league, out["date"])
     depicts = [d for d in file.get("depicts") or [] if d]
     if athlete is None:
         # A team scene must be wide and show no one in particular: no personal category, no
         # person named in the caption, and no person in its structured "depicts" data.
-        people = [c for c in cats if PERSON_CATEGORY.fullmatch(c) and not NOT_PERSON.search(c) and not teams_named(c)]
-        people += people_named(desc) + people_named(title.replace("File:", "").rsplit(".", 1)[0])
+        people = [c for c in cats if PERSON_CATEGORY.fullmatch(c) and not NOT_PERSON.search(c) and not teams_named(c, league)]
+        people += people_named(desc, league=league) + people_named(title.replace("File:", "").rsplit(".", 1)[0], league=league)
         if depicts and humans is None:
             people.append("(could not check who it depicts)")
         people += [d for d in depicts if humans and d in humans]
@@ -313,7 +366,7 @@ def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]], humans: Op
     # Commons files a photo of several players under each one's personal category, so another
     # person-like category, or another person named in the caption, means it shows more than him.
     crowd = [c for c in cats if fold(c) not in personal and PERSON_CATEGORY.fullmatch(c)
-             and not NOT_PERSON.search(c) and not teams_named(c)] + people_named(desc, athlete["name"])
+             and not NOT_PERSON.search(c) and not teams_named(c, league)] + people_named(desc, athlete["name"], league)
     known = athlete.get("humans")
     if athlete.get("qid") and athlete["qid"] in depicts:
         rest = [d for d in depicts if d != athlete["qid"]]
@@ -376,7 +429,7 @@ def tier_of(ev: Dict[str, Any], story: Dict[str, Any]) -> Tuple[Optional[int], s
         if team in teams:
             if date and date == day and (not opp or opp in teams):
                 return 1, "in action in this game"
-            if date == day:
+            if day and date == day:
                 return None, "same day but the opponent does not match this game"
             return 2, "NFL game action for this team"
         return 3, f"NFL game action for {teams[0]}"
@@ -389,7 +442,7 @@ def _caption(ev: Dict[str, Any], tier: int, story: Dict[str, Any]) -> Optional[s
     who = ev.get("classification") or {}
     date, season, teams = who.get("date"), who.get("season"), who.get("teams") or []
     when = (dt.date.fromisoformat(date).strftime("%b %-d, %Y") if date else (f"{season} season" if season else "date unknown"))
-    names = nfl_teams()
+    names = league_teams(story.get("league") or "nfl")
     if tier == 1:
         return None
     if tier == 2:

@@ -195,6 +195,13 @@ function BigNumber({ text, width, height }) {
   );
 }
 
+// Pack art credits its reference photo and says it is AI artwork; a file photo from another team
+// or from college says so ("File photo · with the Minnesota Wild · Nov 7, 2024").
+function photoCredit(photo) {
+  if (photo.disclosure) return photo.credit;
+  return [photo.archive_caption, `Photo: ${photo.credit}`].filter(Boolean).join(' · ');
+}
+
 function photoFor(card) {
   const uri = card.photo && editorialUri(card.photo.url);
   return uri ? { uri, focal: card.photo.focal || { x: 50, y: 30 } } : null;
@@ -317,7 +324,7 @@ export function CardBack({ card, width }) {
           ) : <Text style={[st.rareText, { fontSize: innerW * 0.055 }]}>{card.kind === 'game_night' ? 'From your game pack' : 'Earned on Legendary Picks'}</Text>}
           <Divider />
           <Text numberOfLines={1} adjustsFontSizeToFit style={[st.signature, { fontSize: innerW * 0.11 }]}>@{String(card.signature || 'LP fan').replace(/\s+/g, '').toLowerCase()}</Text>
-          {!!card.photo?.credit && <Text numberOfLines={1} adjustsFontSizeToFit style={st.credit}>Photo: {card.photo.credit}</Text>}
+          {!!card.photo?.credit && <Text numberOfLines={1} adjustsFontSizeToFit style={st.credit}>{photoCredit(card.photo)}</Text>}
         </View>
       </View>
       <Shine width={width} height={height} t={t} strength={0.3} />

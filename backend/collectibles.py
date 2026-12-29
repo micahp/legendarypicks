@@ -303,31 +303,50 @@ def grade_next_goal(locked_at_ms: int, athlete_id: str, game_goals: List[Dict[st
 # --------------------------------------------------------------------------- images
 
 def card_photo(con: sqlite3.Connection, league: str, espn_athlete_id: Optional[str],
-               team: Optional[str], opponent: Optional[str]) -> Optional[Dict[str, Any]]:
-    """A free library photo for the card, or None. Never queues an image job."""
+               team: Optional[str], opponent: Optional[str], pack: bool = False,
+               jersey: Optional[str] = None, name: Optional[str] = None,
+               colors: Tuple[Optional[str], Optional[str]] = (None, None)) -> Optional[Dict[str, Any]]:
+    """The card's picture from the shared athlete library (editorial_images.py), or None.
+
+    A pack card shows its paid portrait (card_art.py) once LP_CARD_ART=on and one exists; every
+    card otherwise shows the best free real photo (athlete_photo_worker.py), never an
+    illustration or a generative edit. A miss queues the athlete on the free photo queue and,
+    for a pack card, on the card art queue: one cheap insert each. Nothing is downloaded or
+    generated here."""
     if os.environ.get("LP_CARD_PHOTOS", "1") == "0" or not espn_athlete_id or not team:
         return None
     try:
-        row = con.execute("SELECT id FROM players WHERE league=? AND espn_id=? ORDER BY active DESC, id LIMIT 1",
+        row = con.execute("SELECT id, name FROM players WHERE league=? AND espn_id=? ORDER BY active DESC, id LIMIT 1",
                           (league, str(espn_athlete_id))).fetchone()
     except sqlite3.Error:
         return None
     if not row:
+        log.error("card photo: no LP player for %s ESPN athlete %s; photo cannot be found or queued", league, espn_athlete_id)
         return None
+    player_id, player = str(row[0]), name or row[1]
     try:
         import editorial_images
-        result = editorial_images.lookup(con, {"league": league, "player": str(row[0]), "team": team,
-                                               "opponent": opponent or "*", "slot": "mobile"})
+        request = {"league": league, "player": player_id, "team": team, "opponent": opponent or "*", "slot": "mobile"}
+        if pack:
+            import card_art
+            if card_art.serving():
+                art = editorial_images.lookup(con, request, kinds=editorial_images.CARD_ART)
+                if art.get("usable"):
+                    return editorial_images.image_for(art, "mobile")
+            card_art.try_enqueue(con, {"league": league, "player_id": player_id, "team": team, "player": player,
+                                       "jersey": jersey, "color": colors[0], "alt_color": colors[1], "priority": 1,
+                                       "reason": "pack card"})
+        result = editorial_images.lookup(con, request, kinds=editorial_images.REAL_PHOTOS)
     except Exception:
         log.warning("card photo lookup failed for %s %s", league, espn_athlete_id, exc_info=True)
         return None
     item = result.get("item") or {}
-    if not result.get("usable") or item.get("kind") == "illustration" or float(item.get("cost_usd") or 0) > 0:
+    if not result.get("usable") or not item.get("attribution"):
+        import athlete_photo_worker
+        athlete_photo_worker.try_enqueue(con, {"league": league, "player_id": player_id, "team": team,
+                                               "player": player, "priority": 1, "reason": "collectible card"})
         return None
-    if not item.get("license_url") or not item.get("attribution"):
-        return None
-    image = editorial_images.image_for(result, "mobile")
-    return image if image and not image.get("disclosure") else None
+    return editorial_images.image_for(result, "mobile")
 
 
 # --------------------------------------------------------------------------- live picks
@@ -722,7 +741,9 @@ def rarity(count: Optional[int], total: Optional[int]) -> Optional[Dict[str, Any
 
 def card_view(con: sqlite3.Connection, row: Dict[str, Any], clips: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     opponent = row["home_abbrev"] if row["team_abbrev"] == row["away_abbrev"] else row["away_abbrev"]
-    photo = card_photo(con, row["league"], row["athlete_id"], row["team_abbrev"], opponent) \
+    photo = card_photo(con, row["league"], row["athlete_id"], row["team_abbrev"], opponent,
+                       pack=row.get("pack_id") is not None, jersey=row.get("jersey"), name=row.get("athlete_name"),
+                       colors=(row.get("team_color"), row.get("team_alt_color"))) \
         if row["subject"] == "athlete" else None
     clip = (clips or {}).get(row.get("goal_play_id")) if row.get("goal_play_id") else None
     preview = str(row.get("source") or "").startswith("preview:")

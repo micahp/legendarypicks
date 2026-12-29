@@ -88,6 +88,7 @@ function editionLead(data, apiBase = API_BASE) {
     image: uri ? {
       uri, focal: { x: x ?? 50, y: y ?? 35 }, credit: raw.credit || null,
       testOnly: !!raw.test_only, disclosure: raw.disclosure || null,
+      caption: raw.archive_caption || null,
     } : null,
   };
 }

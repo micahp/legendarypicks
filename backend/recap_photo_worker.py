@@ -126,11 +126,11 @@ def api(t: FreeTransport, base: str, params: Dict[str, Any]) -> Dict[str, Any]:
     return reply
 
 
-def paged(t, con, base, params, subject_key, query_key, list_key, max_pages=MAX_PAGES):
+def paged(t, con, base, params, subject_key, query_key, list_key, max_pages=MAX_PAGES, league="nfl"):
     """Every page of one list query through `continue`, resuming from a saved cursor. Records
     the state as exhausted, incomplete (stopped at the page cap or a throttle) or failed."""
-    row = con.execute("SELECT state, cursor_json FROM recap_photo_searches WHERE league='nfl' AND subject_key=? AND query_key=?",
-                      (subject_key, query_key)).fetchone()
+    row = con.execute("SELECT state, cursor_json FROM recap_photo_searches WHERE league=? AND subject_key=? AND query_key=?",
+                      (league, subject_key, query_key)).fetchone()
     cursor = json.loads(row[1]) if row and row[0] == "incomplete" and row[1] else {}
     items, pages, state, error = [], 0, "exhausted", None
     while True:
@@ -149,11 +149,11 @@ def paged(t, con, base, params, subject_key, query_key, list_key, max_pages=MAX_
             state = "incomplete"
             break
     con.execute("""INSERT INTO recap_photo_searches(league, subject_key, query_key, state, cursor_json, pages, results,
-                   error, updated_at) VALUES ('nfl',?,?,?,?,?,?,?,?)
+                   error, updated_at) VALUES (?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(league, subject_key, query_key) DO UPDATE SET state=excluded.state,
                    cursor_json=excluded.cursor_json, pages=recap_photo_searches.pages+excluded.pages,
                    results=recap_photo_searches.results+excluded.results, error=excluded.error, updated_at=excluded.updated_at""",
-                (subject_key, query_key, state, json.dumps(cursor) if state == "incomplete" else None, pages, len(items),
+                (league, subject_key, query_key, state, json.dumps(cursor) if state == "incomplete" else None, pages, len(items),
                  error, dt.datetime.now(dt.timezone.utc).isoformat()))
     con.commit()
     return items, state
@@ -161,7 +161,18 @@ def paged(t, con, base, params, subject_key, query_key, list_key, max_pages=MAX_
 
 # --------------------------------------------------------------------------- the athlete
 
-def resolve_athlete(t, name: str, team_name: Optional[str]) -> Dict[str, Any]:
+# Wikidata occupation and sport items that make a name match an athlete of this league.
+SPORT_ITEMS = {
+    "nfl": ({FOOTBALL_PLAYER}, {AMERICAN_FOOTBALL}, "American football player"),
+    "ncaaf": ({FOOTBALL_PLAYER}, {AMERICAN_FOOTBALL}, "American football player"),
+    "nhl": ({"Q11774891"}, {"Q41466"}, "ice hockey player"),
+    "nba": ({"Q3665646"}, {"Q5372"}, "basketball player"),
+    "ncaab": ({"Q3665646"}, {"Q5372"}, "basketball player"),
+    "mlb": ({"Q10871364"}, {"Q5369"}, "baseball player"),
+}
+
+
+def resolve_athlete(t, name: str, team_name: Optional[str], league: str = "nfl") -> Dict[str, Any]:
     """The athlete's Wikidata item (an American football player with this exact name), his Commons
     categories and colleges. Ambiguous or missing: qid None, and only category evidence counts."""
     out = {"name": name, "qid": None, "categories": [], "colleges": [], "identity": None}
@@ -181,6 +192,7 @@ def resolve_athlete(t, name: str, team_name: Optional[str]) -> Dict[str, Any]:
         out["identity"] = f"Wikidata unavailable: {exc}"
         return out
     want = {rp.fold(v) for v in rp.name_variants(name)}
+    occupations, sport_items, kind = SPORT_ITEMS.get(league, SPORT_ITEMS["nfl"])
 
     def values(e, prop):
         return [((c.get("mainsnak") or {}).get("datavalue") or {}).get("value") for c in (e.get("claims") or {}).get(prop, [])]
@@ -193,11 +205,11 @@ def resolve_athlete(t, name: str, team_name: Optional[str]) -> Dict[str, Any]:
             continue
         jobs = {(v or {}).get("id") for v in values(e, "P106") if isinstance(v, dict)}
         sports = {(v or {}).get("id") for v in values(e, "P641") if isinstance(v, dict)}
-        if FOOTBALL_PLAYER in jobs or AMERICAN_FOOTBALL in sports:
+        if jobs & occupations or sports & sport_items:
             matches.append((qid, e))
     if len(matches) != 1:
-        out["identity"] = "no American football player item with this name" if not matches else \
-            f"{len(matches)} American football players share this name"
+        out["identity"] = f"no {kind} item with this name" if not matches else \
+            f"{len(matches)} {kind}s share this name"
         return out
     qid, e = matches[0]
     out["qid"] = qid
@@ -211,13 +223,14 @@ def resolve_athlete(t, name: str, team_name: Optional[str]) -> Dict[str, Any]:
             out["colleges"] = [c for c in out["colleges"] if c]
         except Refused:
             pass
-    out["identity"] = "one American football player item"
+    out["identity"] = f"one {kind} item"
     return out
 
 
 # ------------------------------------------------------------------------------ commons
 
-def category_files(t, con, subject_key: str, roots: List[str], tokens: List[str]) -> Tuple[List[str], Dict[str, str]]:
+def category_files(t, con, subject_key: str, roots: List[str], tokens: List[str],
+                   league: str = "nfl") -> Tuple[List[str], Dict[str, str]]:
     """Files in the athlete's categories and the relevant subcategories, every page."""
     titles, states, seen = [], {}, set()
     frontier = [(c if c.startswith("Category:") else "Category:" + c, 0) for c in roots]
@@ -228,7 +241,7 @@ def category_files(t, con, subject_key: str, roots: List[str], tokens: List[str]
         seen.add(cat)
         members, state = paged(t, con, COMMONS, {"action": "query", "list": "categorymembers", "cmtitle": cat,
                                                   "cmtype": "file|subcat", "cmlimit": PAGE},
-                               subject_key, f"cat:{cat}", "categorymembers")
+                               subject_key, f"cat:{cat}", "categorymembers", league=league)
         states[f"cat:{cat}"] = state
         for m in members:
             if m.get("ns") == 14:
@@ -239,12 +252,12 @@ def category_files(t, con, subject_key: str, roots: List[str], tokens: List[str]
     return titles, states
 
 
-def search_files(t, con, subject_key: str, queries: List[str]) -> Tuple[List[str], Dict[str, str]]:
+def search_files(t, con, subject_key: str, queries: List[str], league: str = "nfl") -> Tuple[List[str], Dict[str, str]]:
     titles, states = [], {}
     for q in dict.fromkeys(queries):
         hits, state = paged(t, con, COMMONS, {"action": "query", "list": "search", "srnamespace": 6,
                                                "srsearch": f"{q} filetype:bitmap", "srlimit": PAGE, "srwhat": "text"},
-                            subject_key, f"search:{q}", "search")
+                            subject_key, f"search:{q}", "search", league=league)
         states[f"search:{q}"] = state
         titles += [h["title"] for h in hits]
     return titles, states
@@ -433,7 +446,7 @@ def crop_checks(data: bytes, prior: Optional[Dict[str, Any]] = None) -> Dict[str
 
 # --------------------------------------------------------------------------------- store
 
-def _publish(media: Path, data: bytes) -> Tuple[str, str, Tuple[int, int]]:
+def _publish(media: Path, data: bytes, league: str = "nfl") -> Tuple[str, str, Tuple[int, int]]:
     """Write the file atomically (temp name, then rename) before any metadata points at it. Files
     are named recap-nfl-<hash>.jpg in the media folder, served at /api/editorial/, and never
     referenced by athlete_images, so preview lookups cannot pick them up."""
@@ -444,7 +457,7 @@ def _publish(media: Path, data: bytes) -> Tuple[str, str, Tuple[int, int]]:
     raw = buf.getvalue()
     sha = hashlib.sha256(raw).hexdigest()
     media.mkdir(parents=True, exist_ok=True)
-    name = f"recap-nfl-{sha[:16]}.jpg"
+    name = f"recap-{league}-{sha[:16]}.jpg"
     final = media / name
     if not final.is_file():
         tmp = media / f".recap-{sha[:16]}.tmp"
@@ -453,13 +466,13 @@ def _publish(media: Path, data: bytes) -> Tuple[str, str, Tuple[int, int]]:
     return name, sha, im.size
 
 
-def _save(con, subject_key, ev, status, reason):
+def _save(con, subject_key, ev, status, reason, league="nfl"):
     con.execute("""INSERT INTO recap_photo_candidates(league, subject_key, source_id, provider, policy_version, status,
-                   reason, sha1, file, evidence_json, evidence_at) VALUES ('nfl',?,?,?,?,?,?,?,?,?,?)
+                   reason, sha1, file, evidence_json, evidence_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(league, subject_key, source_id) DO UPDATE SET provider=excluded.provider,
                    policy_version=excluded.policy_version, status=excluded.status, reason=excluded.reason,
                    sha1=excluded.sha1, file=excluded.file, evidence_json=excluded.evidence_json, evidence_at=excluded.evidence_at""",
-                (subject_key, ev["source_id"], ev.get("provider", "commons"), rp.POLICY, status, reason, ev.get("sha1"),
+                (league, subject_key, ev["source_id"], ev.get("provider", "commons"), rp.POLICY, status, reason, ev.get("sha1"),
                  ev.get("file"), json.dumps(ev, default=str), ev["evidence_at"]))
 
 
@@ -483,19 +496,19 @@ def prior_evidence(con, lp_id: Optional[str], sha1: Optional[str]) -> Optional[D
     return None
 
 
-def inventory(con, lp_id: str) -> Tuple[List[str], List[Dict[str, Any]]]:
+def inventory(con, lp_id: str, league: str = "nfl") -> Tuple[List[str], List[Dict[str, Any]]]:
     """What the library already holds for this athlete: Commons titles to recheck, and generated
     images recorded as ineligible so they can never suppress a search or win a tier."""
     titles, generated = [], []
     try:
         rows = con.execute("SELECT id, kind, treatment_level, source_url, source_title FROM athlete_images "
-                           "WHERE league='nfl' AND player_id=?", (str(lp_id),)).fetchall()
-        refs = con.execute("SELECT source_title FROM image_references WHERE league='nfl' AND player_id=?",
-                           (str(lp_id),)).fetchall()
+                           "WHERE league=? AND player_id=?", (league, str(lp_id))).fetchall()
+        refs = con.execute("SELECT source_title FROM image_references WHERE league=? AND player_id=?",
+                           (league, str(lp_id))).fetchall()
     except sqlite3.Error:
         return [], []
     for aid, kind, level, url, title in rows:
-        if kind in ("illustration", "edit") or (level or 0) >= 3:
+        if kind in ("illustration", "edit", "card_art") or (level or 0) >= 3:
             generated.append({"source_id": f"library:{aid}", "title": title, "generated": True, "kind": kind})
         elif title and title.startswith("File:"):
             titles.append(title)
@@ -504,7 +517,7 @@ def inventory(con, lp_id: str) -> Tuple[List[str], List[Dict[str, Any]]]:
 
 
 def evaluate(con, t, media: Path, subject_key: str, athlete: Optional[Dict[str, Any]], files: List[Dict[str, Any]],
-             lp_id: Optional[str] = None) -> Dict[str, int]:
+             lp_id: Optional[str] = None, league: str = "nfl") -> Dict[str, int]:
     """Gate every file and store the verdict. A file that cannot be fetched keeps its last stored
     verdict, so an outage never removes a valid photo."""
     counts = {"eligible": 0, "rejected": 0, "kept": 0, "unchecked": 0}
@@ -520,28 +533,29 @@ def evaluate(con, t, media: Path, subject_key: str, athlete: Optional[Dict[str, 
             who = {"verified": False, "scene": "unknown", "teams": [], "people": ["(could not check who it depicts)"],
                    "identity_reason": "could not check who it depicts"}
         else:
-            who = rp.classify(f, athlete) if athlete is not None else rp.classify(f, None, humans=known)
+            who = rp.classify(f, athlete, league=league) if athlete is not None else \
+                rp.classify(f, None, humans=known, league=league)
         ev = {k: f.get(k) for k in ("source_id", "title", "page", "url", "width", "height", "sha1", "date", "depicts",
                                     "description", "categories")}
-        ev.update(provider="commons", license=lic, classification=who, evidence_at=now, lp_id=lp_id,
+        ev.update(provider="commons", league=league, license=lic, classification=who, evidence_at=now, lp_id=lp_id,
                   subject_kind="player" if athlete is not None else "team",
                   name=(athlete or {}).get("name"), alt=f["title"].replace("File:", "").rsplit(".", 1)[0])
         if not lic["ok"]:
-            _save(con, subject_key, ev, "rejected", "rights: " + lic["reason"])
+            _save(con, subject_key, ev, "rejected", "rights: " + lic["reason"], league)
             counts["rejected"] += 1
             continue
         if athlete is not None and not who["verified"]:
-            _save(con, subject_key, ev, "rejected", "identity: " + (who["identity_reason"] or "not verified"))
+            _save(con, subject_key, ev, "rejected", "identity: " + (who["identity_reason"] or "not verified"), league)
             counts["rejected"] += 1
             counts["unchecked"] += "could not check" in (who["identity_reason"] or "")
             continue
         if athlete is None and who.get("people"):
-            _save(con, subject_key, ev, "rejected", f"team scene: shows {who['people'][0]}")
+            _save(con, subject_key, ev, "rejected", f"team scene: shows {who['people'][0]}", league)
             counts["rejected"] += 1
             counts["unchecked"] += "could not check" in who["people"][0]
             continue
         if who["scene"] == "unknown" and athlete is not None:
-            _save(con, subject_key, ev, "rejected", "scene: neither game action nor a clear portrait, practice or warmup")
+            _save(con, subject_key, ev, "rejected", "scene: neither game action nor a clear portrait, practice or warmup", league)
             counts["rejected"] += 1
             continue
         try:
@@ -552,12 +566,12 @@ def evaluate(con, t, media: Path, subject_key: str, athlete: Optional[Dict[str, 
             continue
         ev["crops"] = crop_checks(data, prior_evidence(con, lp_id, f.get("sha1")))
         if not any(c.get("ok") for c in ev["crops"].values()):
-            _save(con, subject_key, ev, "rejected", "crop: " + "; ".join(f"{s}: {c.get('reason')}" for s, c in ev["crops"].items()))
+            _save(con, subject_key, ev, "rejected", "crop: " + "; ".join(f"{s}: {c.get('reason')}" for s, c in ev["crops"].items()), league)
             counts["rejected"] += 1
             continue
-        ev["file"], ev["file_sha256"], size = _publish(media, data)
+        ev["file"], ev["file_sha256"], size = _publish(media, data, league)
         ev["width"], ev["height"] = size
-        _save(con, subject_key, ev, "eligible", None)
+        _save(con, subject_key, ev, "eligible", None, league)
         counts["eligible"] += 1
     con.commit()
     return counts
