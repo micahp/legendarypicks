@@ -67,6 +67,10 @@ html[data-theme='light'] .lp-theme {
   --c-neg: 220 38 38;
   --c-live: 176 24 56;      /* #B01838 */
 }
+/* Home's For You section break (docs/specifications/HOME-FOR-YOU-COMMUNITY.md, Visual contract):
+   a solid black band in dark mode, the theme's recessed neutral in light mode. */
+.lp-for-you-band { background-color: #000; }
+html[data-theme='light'] .lp-theme .lp-for-you-band { background-color: rgb(var(--c-sunk)); }
 html[data-theme='light'] body:has(.lp-theme) {
   background-color: #ffffff;
 }

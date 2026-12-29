@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import ScoreStrip from '../components/HomeEdition/ScoreStrip'
 import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
+import ForYou from '../components/HomeEdition/ForYou'
+import { useForYou } from '../components/HomeEdition/useForYou'
 import {
   AroundTheLeagues, Discoveries, FreeResearchToday, TodayStories, TodaysGames, TrendingResearch, YourPicks,
 } from '../components/HomeEdition/Sections'
@@ -76,11 +78,22 @@ function EditionView({ e }: { e: Edition }) {
   const previews = e.stories.filter((s) => s.kind !== 'recap')
   const recaps = e.stories.filter((s) => s.kind === 'recap')
   const live = e.scoreboard.filter((g) => g.state !== 'post')
+  // For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md) sits below the carousel, mounted once for
+  // both layouts. Your Picks shares its picks read and leaves out the picks For You shows.
+  const forYou = useForYou(e.scoreboard, e.stories)
+  const picks = Array.isArray(forYou.picks.picks) ? forYou.picks.picks : null
+  const hide = forYou.feed.shownPicks
   return (
     <>
       <ScoreStrip games={e.scoreboard} />
 
       <FeaturedGames edition={e} />
+
+      {(forYou.leagues.length > 0 || forYou.feed.failed.length > 0) && (
+        <div className="mb-10 md:grid md:grid-cols-[65fr_35fr] md:gap-8">
+          <div className="min-w-0"><ForYou state={forYou} /></div>
+        </div>
+      )}
 
       <div className="hidden space-y-10 md:block">
         <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
@@ -93,7 +106,7 @@ function EditionView({ e }: { e: Edition }) {
             <TodaysGames games={e.scoreboard} />
             <FreeResearchToday cards={e.free_research} />
             <TrendingResearch items={e.trending} />
-            <YourPicks />
+            <YourPicks shared={picks} hide={hide} />
           </aside>
         </div>
         <ResearchSection research={e.research} />
@@ -109,7 +122,7 @@ function EditionView({ e }: { e: Edition }) {
         <TodaysGames games={live} />
         <AroundTheLeagues items={e.around} />
         <TodayStories stories={recaps} games={e.scoreboard} title="Final scores" />
-        <YourPicks />
+        <YourPicks shared={picks} hide={hide} />
       </div>
     </>
   )

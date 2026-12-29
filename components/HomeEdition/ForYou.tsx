@@ -1,0 +1,313 @@
+// Home's For You, drawn to the approved mobile mockup v3 (docs/design/for-you/For-You-Mobile-v3.png,
+// spec docs/specifications/HOME-FOR-YOU-COMMUNITY.md). One continuous surface inside the shell's
+// gutters: no panels, outlines, rules or shadows. Groups are set apart only by a 10px band that runs
+// edge to edge (.lp-for-you-band in styles/globals.css). Only the collectible has card styling.
+// What each item says comes from components/HomeEdition/forYouFeed.ts.
+import Link from 'next/link'
+import { useState } from 'react'
+import MiniCard from '../Collectibles/MiniCard'
+import TeamLogo from '../TeamLogo'
+import { supportsCrowd } from '../Game/Community'
+import type { EditorialImage, SlateGame } from './types'
+import type { ForYouState } from './useForYou'
+import { postNextGoalPick, postWinnerPick } from './useForYou'
+import {
+  DRAW_LEAGUES, earnedCrowd, earnedHeadline, keyOf, leagueLabel, parseStatLine, shortAgo, startLabel,
+} from './forYouFeed'
+import type { CardPhoto, Item } from './forYouFeed'
+
+type Of<K extends Item['kind']> = Extract<Item, { kind: K }>
+
+const scoreOf = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v))
+const scoreline = (g: SlateGame) => {
+  const a = scoreOf(g.away.score), h = scoreOf(g.home.score)
+  return a === null || h === null || g.state === 'pre' ? `${g.away.abbrev} at ${g.home.abbrev}` : `${g.away.abbrev} ${a} – ${h} ${g.home.abbrev}`
+}
+// The period, then the clock: the scoreboard's "4:16 - 1st" reads "1st · 4:16" as in the mockup.
+export function liveClock(g: Pick<SlateGame, 'status_detail' | 'clock'>): string {
+  const detail = (g.status_detail || g.clock || '').trim()
+  const m = /^(\d{1,2}:\d{2}(?:\.\d)?) - (.+)$/.exec(detail)
+  return m ? `${m[2]} · ${m[1]}` : detail.replace(/\s+-\s+/, ' · ')
+}
+const communityHref = (league: string, gameId: string, link?: string) =>
+  supportsCrowd(league) ? `/game/${league}/${gameId}#community` : (link || `/game/${league}/${gameId}`)
+
+export default function ForYou({ state }: { state: ForYouState }) {
+  const { feed, filter, setFilter, chosen, setChosen, leagues } = state
+  const [editing, setEditing] = useState(false)
+  if (!leagues.length && !feed.failed.length) return null
+  return (
+    <section aria-label="For You" className="text-lp-text">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[30px] font-black leading-tight tracking-[-0.03em]">For You</h2>
+        {leagues.length > 0 && (
+          <button type="button" onClick={() => setEditing((v) => !v)} aria-expanded={editing}
+            className="text-base font-bold text-lp-accent">{editing ? 'Done' : 'Personalize'}</button>
+        )}
+      </div>
+
+      {editing && <Personalize leagues={leagues} chosen={chosen} save={setChosen} />}
+
+      {feed.filters.length > 0 && (
+        <div role="group" aria-label="Show in For You" className="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {feed.filters.map((f) => {
+            const on = f === filter
+            return (
+              <button key={f} type="button" aria-pressed={on} onClick={() => setFilter(f)}
+                className={`shrink-0 rounded-full px-3 py-2 text-[13px] font-bold ${on ? 'bg-lp-accent text-lp-on-accent' : 'bg-lp-sunk text-lp-text'}`}>
+                {f === 'All' ? 'All' : leagueLabel(f)}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {feed.failed.length > 0 && (
+        <p className="mt-4 text-sm text-lp-muted" role="status">
+          {feed.failed.length === 2 ? 'Your picks and cards could not load right now.' : feed.failed[0] === 'picks' ? 'Your picks could not load right now.' : 'Your cards could not load right now.'}
+        </p>
+      )}
+
+      {feed.groups.length === 0 && leagues.length > 0 && (
+        <p className="mt-5 text-sm text-lp-muted">Nothing from the leagues you chose right now.</p>
+      )}
+
+      <div className="mt-5">
+        {feed.groups.map((group, i) => (
+          <div key={group[0].key}>
+            {i > 0 && <div aria-hidden data-testid="for-you-band" className="lp-for-you-band -mx-4 my-4 h-[10px]" />}
+            <div className="space-y-6">
+              {group.map((item) => <ItemView key={item.key} item={item} state={state} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Personalize({ leagues, chosen, save }: { leagues: string[]; chosen: string[] | null; save: (next: string[] | null) => void }) {
+  const kept = chosen && chosen.length ? chosen : leagues
+  const toggle = (lg: string) => {
+    const next = kept.includes(lg) ? kept.filter((x) => x !== lg) : [...kept, lg]
+    save(next.length === leagues.length || next.length === 0 ? null : next)
+  }
+  return (
+    <fieldset className="mt-3">
+      <legend className="text-sm text-lp-muted">Leagues to show in For You</legend>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+        {leagues.map((lg) => (
+          <label key={lg} className="flex items-center gap-2 text-[15px] font-bold">
+            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--c-accent))]" checked={kept.includes(lg)} onChange={() => toggle(lg)} />
+            {leagueLabel(lg)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function ItemView({ item, state }: { item: Item; state: ForYouState }) {
+  switch (item.kind) {
+    case 'earned': return <Earned item={item} />
+    case 'live_pick': return <LivePickRow item={item} />
+    case 'live_question': return <LiveQuestion item={item} state={state} />
+    case 'upcoming': return <Upcoming item={item} state={state} />
+  }
+}
+
+function Avatar({ name }: { name: string }) {
+  return (
+    <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lp-sunk text-sm font-black text-lp-text">
+      {(name.trim()[0] || '?').toUpperCase()}
+    </span>
+  )
+}
+
+// A library photo with the credit its license asks for, kept clear of the card on the right.
+function InsetPhoto({ image }: { image: CardPhoto | EditorialImage }) {
+  const ed = image as EditorialImage
+  const credit = [ed.test_only ? 'Test only' : null, ed.disclosure, ed.archive_caption,
+    image.credit && image.credit !== ed.disclosure ? image.credit : null].filter(Boolean).join(' · ')
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={image.url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover"
+        style={{ objectPosition: `${image.focal?.x ?? 50}% ${image.focal?.y ?? 30}%` }} />
+      {credit && (
+        <span className="absolute bottom-1.5 left-1.5 max-w-[58%] truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white/90 bg-black/55">{credit}</span>
+      )}
+    </>
+  )
+}
+
+function Earned({ item }: { item: Of<'earned'> }) {
+  const { card, game } = item
+  const who = card.signature && card.signature !== 'LP fan' ? card.signature : 'You'
+  const crowd = earnedCrowd(card)
+  const line = parseStatLine(card.statLine)
+  const result = game
+    ? { text: scoreline(game), state: game.state === 'post' ? (game.status_detail || 'Final') : game.state === 'in' ? liveClock(game) : '' }
+    : line
+      ? { text: `${line.away} ${line.awayScore} – ${line.homeScore} ${line.home}`, state: 'Final' }
+      : { text: [card.away, card.home].filter(Boolean).join(' vs '), state: card.gameDate ? new Date(`${card.gameDate}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '' }
+  return (
+    <article>
+      <div className="flex items-center gap-3">
+        <Avatar name={who} />
+        <p className="min-w-0 truncate text-[15px]">
+          <b className="font-bold">{who}</b>
+          <span className="ml-2 text-lp-muted">{leagueLabel(card.league)} · {shortAgo(card.eventAt || card.createdAt)}</span>
+        </p>
+        <span className="ml-auto shrink-0 text-[13px] font-bold text-lp-accent">Card earned</span>
+      </div>
+      <h3 className="mt-3 text-[24px] font-black leading-tight tracking-[-0.02em]">{earnedHeadline(card)}</h3>
+      <Link href={`/c/${card.code}`} aria-label={`Open your ${card.name} card`} className="relative mt-4 block aspect-[358/163]">
+        <div className="absolute inset-0 overflow-hidden rounded-xl"
+          style={item.image ? undefined : { background: `linear-gradient(110deg, ${card.color || '#1e293b'}, #04060b)` }}>
+          {item.image && <InsetPhoto image={item.image} />}
+        </div>
+        <MiniCard card={card} className="absolute -top-[7%] right-[3%] h-[114%] rotate-[3deg]" />
+      </Link>
+      {result.text && (
+        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <p className="text-[17px] font-black">
+            {result.text}
+            {result.state && <span className="ml-2 text-xs font-bold uppercase text-lp-muted">{result.state}</span>}
+          </p>
+          <Link href={communityHref(card.league, card.gameId, game?.link)} className="text-[15px] font-bold text-lp-accent">
+            {supportsCrowd(card.league) ? 'Game community' : 'Game details'} <span aria-hidden>↗</span>
+          </Link>
+        </div>
+      )}
+      {crowd && <p className="mt-1 text-[15px] text-lp-muted">{crowd}</p>}
+    </article>
+  )
+}
+
+function LiveHeader({ game }: { game: SlateGame }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <p className="text-[13px] font-bold uppercase text-lp-live">
+        <span aria-hidden>● </span>Live{liveClock(game) && <span className="ml-3 normal-case">{liveClock(game)}</span>}
+      </p>
+      <p className="shrink-0 text-[15px] font-black">{scoreline(game)}</p>
+    </div>
+  )
+}
+
+function Portrait({ photo, league, team, size }: { photo: CardPhoto | null | undefined; league: string; team: string | null; size: number }) {
+  const box = { width: size, height: size }
+  if (photo?.url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={photo.url} alt="" aria-hidden loading="lazy" decoding="async" style={{ ...box, objectPosition: `${photo.focal?.x ?? 50}% ${photo.focal?.y ?? 25}%` }}
+        className="shrink-0 rounded-full bg-lp-sunk object-cover" />
+    )
+  }
+  return (
+    <span aria-hidden style={box} className="flex shrink-0 items-center justify-center rounded-full bg-lp-sunk">
+      {team && <TeamLogo league={league} team={team} size={Math.round(size * 0.62)} fallback={<span className="text-xs font-black">{team}</span>} />}
+    </span>
+  )
+}
+
+function LivePickRow({ item }: { item: Of<'live_pick'> }) {
+  const { game } = item
+  return (
+    <div>
+      <LiveHeader game={game} />
+      <Link href={game.link} className="mt-3 flex items-center gap-4" aria-label={`${item.name}, ${item.progress}. Open ${game.away.abbrev} at ${game.home.abbrev}`}>
+        <Portrait photo={item.photo} league={item.league} team={item.team} size={48} />
+        <span className="min-w-0">
+          <span className="block truncate text-[18px] font-black">{item.name}</span>
+          <span className="block text-[15px] text-lp-muted">{item.progress}</span>
+        </span>
+        <span aria-hidden className="ml-auto text-xl text-lp-accent">→</span>
+      </Link>
+    </div>
+  )
+}
+
+function LiveQuestion({ item, state }: { item: Of<'live_question'>; state: ForYouState }) {
+  const { game } = item
+  const [saving, setSaving] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const choose = async (athleteId: string, name: string) => {
+    setSaving(athleteId); setError(null)
+    const out = await postNextGoalPick(game.league, String(game.game_id), athleteId)
+    if (!out.ok) { setSaving(null); setError(out.error); return }
+    // Read the pick back from the server before saying it is in; the feed then shows it as yours.
+    const back = await state.readLive(game.league, String(game.game_id))
+    setSaving(null)
+    const found = back?.picks.some((p) => p.athleteId === athleteId && (p.settledAt === null || p.settledAt === undefined))
+    if (found) setSaved(`${name} is your pick to score next.`)
+    else setError('The pick was sent, but it did not show on your picks yet. Check the game page.')
+  }
+  return (
+    <div>
+      <LiveHeader game={game} />
+      <h3 className="mt-2 text-[26px] font-black leading-tight tracking-[-0.02em]">Who scores next?</h3>
+      <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
+        {item.teams.flatMap((team) => team.skaters.map((s) => (
+          <button key={s.athleteId} type="button" disabled={!!saving} onClick={() => choose(s.athleteId, s.name)}
+            aria-label={`Pick ${s.name} (${team.abbrev}) to score next`} className="flex items-center gap-3 text-left disabled:opacity-60">
+            <Portrait photo={s.photo} league={item.league} team={team.abbrev} size={36} />
+            <span className="text-[16px] font-bold">{saving === s.athleteId ? 'Saving…' : s.name}</span>
+          </button>
+        )))}
+      </div>
+      <p aria-live="polite" className={`mt-2 text-sm ${error ? 'text-lp-neg' : 'text-lp-muted'}`}>{error || saved || ''}</p>
+    </div>
+  )
+}
+
+function Upcoming({ item, state }: { item: Of<'upcoming'>; state: ForYouState }) {
+  const { game } = item
+  const key = keyOf(game.league, String(game.game_id))
+  const [saving, setSaving] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const { when, question } = startLabel(game.start_time)
+  const picked = item.pick?.side || null
+  const sides: { side: string; abbrev: string | null; name: string }[] = [
+    { side: 'A', abbrev: game.away.abbrev, name: game.away.nickname || game.away.name || game.away.abbrev },
+    { side: 'B', abbrev: game.home.abbrev, name: game.home.nickname || game.home.name || game.home.abbrev },
+    ...(DRAW_LEAGUES.includes(game.league) ? [{ side: 'D', abbrev: null, name: 'Draw' }] : []),
+  ]
+  const choose = async (side: string) => {
+    setSaving(side); setError(null)
+    const out = await postWinnerPick(game.league, key, side)
+    if (!out.ok) { setSaving(null); setError(out.error); return }
+    // The confirmation is the server's own record, read back.
+    const rows = await state.picks.refresh()
+    setSaving(null)
+    if (!rows?.some((p) => p.matchKey === key && p.side === side)) setError('The pick was sent, but it did not show on your picks yet.')
+  }
+  const lock = new Date(Date.parse(game.start_time || '')).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' })
+  return (
+    <div>
+      <p className="text-[13px] font-bold uppercase tracking-wide text-lp-muted">
+        {game.away.abbrev} at {game.home.abbrev}{when && <><span aria-hidden className="mx-3">·</span>{when}</>}
+      </p>
+      <h3 className="mt-2 text-[26px] font-black leading-tight tracking-[-0.02em]">{question}</h3>
+      <div role="group" aria-label={question} className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
+        {sides.map((s) => {
+          const mine = picked === s.side
+          return (
+            <button key={s.side} type="button" aria-pressed={mine} disabled={!!saving} onClick={() => choose(s.side)}
+              className="flex items-center gap-3 text-left disabled:opacity-60">
+              <Portrait photo={null} league={game.league} team={s.abbrev} size={36} />
+              <span className={`text-[16px] font-bold ${mine ? 'text-lp-accent' : ''}`}>
+                {saving === s.side ? 'Saving…' : s.name}{mine && <span aria-hidden> ✓</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <p aria-live="polite" className={`mt-2 text-sm ${error ? 'text-lp-neg' : 'text-lp-muted'}`}>
+        {error || (picked ? `Your pick is saved. It locks at ${lock} CT.` : '')}
+      </p>
+    </div>
+  )
+}
