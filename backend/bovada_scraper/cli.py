@@ -14,6 +14,7 @@ from .config import API_BASE, LEAGUES, _MINTED_PLAYERS, _RESTED_LEAGUES, _STALE_
 from .backoff import _load_backoff, _record_result, _save_backoff, _should_fetch  # noqa: E402
 from .client import event_started, fetch_events, fetch_tennis_tour, parse_player_props  # noqa: E402
 from .direct import _event_start_iso, _ufc_direct_ingest, _wc_direct_ingest, _wc_event_date  # noqa: E402
+from .parsers import NFL_MARKET_ALERTS
 from .ingest import capture_snapshots, ingest_batch  # noqa: E402
 
 # league -> games refused this run because they had already started (see event_started).
@@ -37,6 +38,7 @@ def main():
         print(f"Unknown league: {league}")
         sys.exit(1)
 
+    NFL_MARKET_ALERTS.clear()
     all_props = []
     resolve_counts = {}
     today = dt.date.today().isoformat()
@@ -170,7 +172,11 @@ def main():
     else:
         print("  (no props found — games may not have started yet, or sport is out of season)")
 
-    sys.exit(_run_report(resolve_counts, do_ingest))
+    result = _run_report(resolve_counts, do_ingest)
+    for (reason, market_id, name), lines in sorted(NFL_MARKET_ALERTS.items()):
+        print(f"  {reason} provider=bovada league=nfl id={market_id} "
+              f"name={name!r} affected_lines={len(lines)}")
+    sys.exit(4 if NFL_MARKET_ALERTS else result)
 
 def _run_report(resolve_counts: dict, did_ingest: bool) -> int:
     """Print what this run could NOT do, and return the process exit code.

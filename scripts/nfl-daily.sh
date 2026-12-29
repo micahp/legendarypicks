@@ -62,6 +62,9 @@ for env_name in DEV PROD; do
   if [ "$month" -le 2 ]; then season=$(( year - 1 )); else season=$year; fi
   if [ "$month" -ge 9 ] || [ "$month" -le 2 ]; then
     run_step 300 ingest_nfl_weekly_stats.py --year "$season" --all-positions
+    # Longest catch, run and completion per game, from play-by-play. After the weekly step: it
+    # adds to that step's rows and checks each player's plays against their totals.
+    run_step 300 ingest_nfl_longest_plays.py --year "$season"
     # Season totals for the leaderboard. Never scheduled before 2026-12-23, so it served 2025.
     run_step 300 ingest_nfl_season_stats.py --year "$season" --apply
     # Per-game shares (player_game_shares). DEV only: the PROD write needs its own authorization.
@@ -82,6 +85,9 @@ for env_name in DEV PROD; do
       logger -p daemon.alert -t legendarypicks-alert "$env_name NFL play-by-play load failed; v2 locks stop without it; see $LOG"
     fi
   fi
+  # Every NFL prop market a book offered this week has a chart field and a settlement field.
+  # Fails the step, and so the job, on a market nobody has mapped.
+  run_step 300 audit_nfl_prop_markets.py --since "$(date -d '-7 days' +%F)" --check --allow-empty-offseason
   log "--- $env_name: $(( STEP_FAILURES - before )) step(s) failed"
 done
 

@@ -1017,11 +1017,8 @@ class EveryIngestedSportsCatalogueIsChecked(unittest.TestCase):
     # Singles 719, Stolen Bases 138, Batter Strikeouts 7, Wins (pitcher) low.
     KNOWN_GAPS = {
         "MLB": {215, 223, 225, 227},
-        # First shipped 2026-10-05: 1 Assisted Tackles, 27 Solo Tackles, 28 Tackles +
-        # Assists (defensive box-score lines not yet settled for NFL), 2 Completion
-        # Percentage (a ratio, no settlement mapping yet). First shipped 2026-11-17:
-        # 6 Fumbles Lost, on 42 of the archived days since.
-        "NFL": {1, 2, 6, 27, 28},
+        # First shipped 2026-10-05: 2 Completion Percentage, a ratio no stored field answers.
+        "NFL": {2},
         # First shipped 2026-12-25, that day only: 43 FT Made, 48 FG Made. Both are in
         # scope and now have a verified id; they are not mapped yet.
         "NBA": {43, 48},

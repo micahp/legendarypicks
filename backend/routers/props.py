@@ -5,6 +5,7 @@ from typing import Optional
 from _core import *
 from prop_game_merge import fold_prop_game
 from settlement.boxscore_extract import _find_player_stat
+from nfl_prop_actuals import actual_from_log, inactive_games, snap_zero_games
 import league_membership
 import json
 import logging
@@ -279,13 +280,16 @@ def _filter_fields(filtering, without_ids, with_ids, n_games, counts):
             "n_excluded_unknown": counts["unknown"], "n_excluded_not_teammate": counts["not_teammate"]}
 
 
-def _hit_windows(settled):
-    """Hit rate over the most recent 5 / 10 / 20 settled and the whole filtered season (newest first)."""
-    def rate(sub):
-        return round(sum(1 for h in sub if h) / len(sub), 3) if sub else None
-    return ({"l5": rate(settled[:5]), "l10": rate(settled[:10]), "l20": rate(settled[:20]), "season": rate(settled)},
-            {"l5": len(settled[:5]), "l10": len(settled[:10]), "l20": len(settled[:20]), "season": len(settled)})
-
+def _hit_windows(history):
+    """Rates and counts over chronological windows, keeping pushes in place."""
+    windows = {"l5": history[:5], "l10": history[:10], "l20": history[:20], "season": history}
+    rates, graded, pushes = {}, {}, {}
+    for key, games in windows.items():
+        decided = [hit for hit in games if hit is not None]
+        rates[key] = round(sum(decided) / len(decided), 3) if decided else None
+        graded[key] = len(decided)
+        pushes[key] = len(games) - len(decided)
+    return rates, graded, pushes
 
 
 @router.get("/api/props/player/{player_id}/teammates-out")
@@ -340,6 +344,7 @@ def player_prop_history(player_id: int, market: Optional[str] = Query(None),
     filtering = bool(without_ids or with_ids)
     with closing(_db()) as con:
         quotes = prop_quotes.player_quotes(con, player_id, market)
+        nfl = bool(quotes) and all(quote.get("league") == "nfl" for quote in quotes)
         if filtering:
             import player_splits
             status = player_splits.game_status(con, player_id, without_ids, with_ids)
@@ -360,9 +365,9 @@ def player_prop_history(player_id: int, market: Optional[str] = Query(None),
                 "hit": None if q["outcome"] == "push" else q["outcome"] == "over",
                 "settled_at": None} for q in quotes]
     settled = [h for h in history if h["hit"] is not None]
-    hit_rate = (round(sum(1 for h in settled[:20] if h["hit"]) / len(settled[:20]), 3)
-                if settled else None)
-    out = {"player_id": player_id, "history": history, "hit_rate": hit_rate,
+    rate_rows = history if nfl else settled
+    rates, rates_n, pushes = _hit_windows([row["hit"] for row in rate_rows])
+    out = {"player_id": player_id, "history": history, "hit_rate": rates["l20"],
            "total_settled": len(settled), "counts": "games"}
     import entitlements
     with closing(_db()) as gate_con:
@@ -372,10 +377,11 @@ def player_prop_history(player_id: int, market: Optional[str] = Query(None),
         return {"player_id": player_id, "locked": True, "reason": "pro", "history": [], "hit_rate": None,
                 "total_settled": len(settled), "counts": "games"}
     if filtering:
-        rates, rates_n = _hit_windows([h["hit"] for h in settled])
         out.update(_filter_fields(True, without_ids, with_ids, len(kept_games),
                                   {"unknown": excluded_unknown, "not_teammate": excluded_not_teammate}))
         out.update({"hit_rates": rates, "hit_rate_n": rates_n})
+        if nfl:
+            out["hit_rate_pushes"] = pushes
     return out
 
 
@@ -538,6 +544,15 @@ def prop_history(player_id: int = Query(...),
     summary_market = league == "nhl" and canonical_market in _NHL_SUMMARY_MARKETS
     if not stat_key and not summary_market:
         return {"error": f"market not chartable from logs: {market}", "games": []}
+    is_nfl = league == "nfl"
+    if is_nfl and target_season is None:
+        # An NFL season is named for the year it starts in, and the last one stands as "the
+        # season" until the next begins in September.
+        today = dt.date.today()
+        target_season = today.year if today.month >= 9 else today.year - 1
+    # A result exactly on the line is a push: neither a hit nor a miss, and out of the rate,
+    # which is how settlement grades it.
+    pushes = is_nba or is_nfl
 
     # A cross-border tournament's athletes keep their domestic logs, and the chart
     # is about the PLAYER, not the competition the prop happens to sit in. Reading
@@ -694,20 +709,32 @@ def prop_history(player_id: int = Query(...),
                 # game_id but no game_date. Resolve the date from nflverse's
                 # published schedule, then sort by season/week so undated rows
                 # cannot fall behind older dated seasons.
-                rows = con.execute(
-                    f"""SELECT p.game_id,
-                                COALESCE(NULLIF(p.game_date, ''), s.gameday) AS game_date,
-                                p.opponent, p.home_away, {val_expr} AS val
-                           FROM player_game_logs_all p
-                           LEFT JOIN nfl_schedule s
-                             ON s.game_id = p.game_id AND s.season = p.season
-                          WHERE p.player_id=? AND p.league IN ({league_placeholders})
-                            AND {where_clause}{_PLAYED}
-                          ORDER BY p.season DESC, CAST(p.game_no AS INTEGER) DESC,
-                                   COALESCE(NULLIF(p.game_date, ''), s.gameday) DESC
-                          {'' if filtering else 'LIMIT 100'}""",
-                    (player_id, *log_leagues)
-                ).fetchall()
+                published = con.execute(
+                    """SELECT p.game_id,
+                              COALESCE(NULLIF(p.game_date, ''), s.gameday) AS game_date,
+                              p.opponent, p.home_away, p.stats, p.season,
+                              CAST(p.game_no AS INTEGER) AS week
+                         FROM player_game_logs p
+                         LEFT JOIN nfl_schedule s
+                           ON s.game_id=p.game_id AND s.season=p.season
+                        WHERE p.player_id=? AND p.league='nfl'""",
+                    (player_id,),
+                )
+                rows = []
+                for row in published:
+                    stats = json.loads(row["stats"])
+                    if stats.get("minutes") in (0, "0") or stats.get("appearances") in (0, "0"):
+                        continue
+                    value = actual_from_log(stats, canonical_market)
+                    if value is not None:
+                        rows.append({**dict(row), "val": value})
+                rows.extend(snap_zero_games(con, player_id, canonical_market))
+                if rows:
+                    inactive = inactive_games(con, player_id)
+                    rows = [row for row in rows if row["game_id"] not in inactive]
+                rows.sort(key=lambda r: (r["season"], r["week"] or 0, r["game_date"] or ""),
+                          reverse=True)
+                rows = rows if filtering else rows[:100]
             else:
                 rows = con.execute(
                     f"""SELECT game_id, game_date, opponent, home_away, {val_expr} AS val
@@ -741,10 +768,11 @@ def prop_history(player_id: int = Query(...),
             "side": side,
             "projection": None,
             "hit_rate": ({"l5": None, "l10": None, "l20": None, "season": None}
-                         if is_nba else {"l5": 0, "l10": 0, "l20": 0, "season": 0}),
+                         if pushes else {"l5": 0, "l10": 0, "l20": 0, "season": 0}),
             "hit_rate_n": {"l5": 0, "l10": 0, "l20": 0, "season": 0},
+            **({"hit_rate_pushes": dict.fromkeys(("l5", "l10", "l20", "season"), 0)} if is_nfl else {}),
             "games": [],
-            **({"season": target_season} if is_nba else {}),
+            **({"season": target_season} if pushes else {}),
             **_filter_fields(filtering, without_ids, with_ids, 0, filter_counts if filtering else None),
         }
 
@@ -765,7 +793,7 @@ def prop_history(player_id: int = Query(...),
             hit = None
         elif is_nba and source_status in ("dnp", "unknown"):
             hit = None
-        elif is_nba:
+        elif pushes:
             if side == "over":
                 hit = True if val > line else False if val < line else None
             else:
@@ -779,6 +807,7 @@ def prop_history(player_id: int = Query(...),
             "home": (r["home_away"] == "home") if r["home_away"] else None,
             "hit": hit,
             **({"game_id": r["game_id"]} if filtering else {}),
+            **({"season": r["season"]} if is_nfl else {}),
         }
         if is_nba:
             minutes = r["minutes"]
@@ -797,13 +826,6 @@ def prop_history(player_id: int = Query(...),
             })
         games.append(game)
 
-    def _rate(games_subset, ln):
-        sample = ([g for g in games_subset if g["hit"] is not None]
-                  if is_nba else games_subset)
-        if not sample: return None if is_nba else 0.0
-        hits = sum(1 for g in sample if g["hit"] is True)
-        return round(hits / len(sample), 3)
-
     # Projection: recency-weighted EV from the shared projections module (games is recent-first).
     # A conditional sample is not the player's projection: with a filter, none is published.
     played_games = [g for g in games if g["value"] is not None
@@ -811,14 +833,26 @@ def prop_history(player_id: int = Query(...),
     proj = None if filtering else proj_mod.project_stat([g["value"] for g in played_games])
     projection = proj["projection"] if proj else None
     nba_recent = [g for g in games if g["status"] == "played"] if is_nba else games
-    nba_season = ([g for g in games if g["status"] == "played"
-                   and g["season"] == target_season] if is_nba else games)
+    season_games = ([g for g in games if g["status"] == "played"
+                   and g["season"] == target_season] if is_nba else
+                  [g for g in games if g["season"] == target_season] if is_nfl else games)
     rate_games = nba_recent if is_nba else games
     # A DNP is out of every rate above; it is also out of the chart. Listing them drew a
     # bench player as 69 DNP cells around 12 games, which reads as broken data. Prod's
     # history query never returned them, and that is the behavior Micah chose (2026-10-21).
     if is_nba:
         games = [g for g in games if g["status"] != "dnp"]
+
+    windows = {"l5": rate_games[:5], "l10": rate_games[:10],
+               "l20": rate_games[:20], "season": season_games}
+    graded = {name: [g for g in window if g["hit"] is not None]
+              for name, window in windows.items()} if pushes else windows
+    sizes = {name: len(window) for name, window in (graded if is_nfl else windows).items()}
+    rates = {
+        name: round(sum(g["hit"] is True for g in window) / len(window), 3)
+        if window else (None if pushes else 0)
+        for name, window in graded.items()
+    }
 
     return {
         "player_id": player_id,
@@ -829,26 +863,11 @@ def prop_history(player_id: int = Query(...),
         "line": line,
         "side": side,
         "projection": projection,
-        **({"season": target_season} if is_nba else {}),
-        # The SAMPLE behind each window, because a window's NAME is not its
-        # size. `games[:20]` on a player with three matches is three matches,
-        # so L5, L10 and L20 all report the same number and it reads as a
-        # twenty-game record. Surfaced on Liga MX first only because those
-        # players have three games where an MLS player has forty; the
-        # arithmetic was always this.
-        "hit_rate_n": {
-            "l5": len(rate_games[:5]),
-            "l10": len(rate_games[:10]),
-            "l20": len(rate_games[:20]),
-            "season": len(nba_season) if is_nba else len(games),
-        },
-        "hit_rate": {
-            "l5": _rate(rate_games[:5], line) if rate_games else (None if is_nba else 0),
-            "l10": _rate(rate_games[:10], line) if rate_games else (None if is_nba else 0),
-            "l20": _rate(rate_games[:20], line) if rate_games else (None if is_nba else 0),
-            "season": _rate(nba_season if is_nba else games, line)
-                       if (nba_season if is_nba else games) else (None if is_nba else 0),
-        },
+        **({"season": target_season} if pushes else {}),
+        "hit_rate_n": sizes,
+        "hit_rate": rates,
+        **({"hit_rate_pushes": {name: len(window) - sizes[name] for name, window in windows.items()}}
+           if is_nfl else {}),
         "games": games,
         **_filter_fields(filtering, without_ids, with_ids, len(games), filter_counts if filtering else None),
     }

@@ -195,9 +195,20 @@ NFL_GAME_MARKETS = {
     17: ("Targets", "targets"),
     21: ("Rush Attempts", "rush_attempts"),
     22: ("Rushing Touchdowns", "rushing_touchdowns"),
+    # ADDED 2026-12-28, once the weekly ingest stored individual defence and the settlement
+    # map had a field for each. The relay had shipped them since 2026-10-05 (6 since 11-17).
+    1: ("Assisted Tackles", "assisted_tackles"),
+    6: ("Fumbles Lost", "fumbles_lost"),
+    27: ("Solo Tackles", "solo_tackles"),
+    28: ("Tackles + Assists", "tackles_assists"),
+    # NOT added: 2 Completion Percentage, a ratio no stored field answers yet.
     # NOT added: 130 Fantasy Score. It is a composite of a scoring formula the
     # publisher does not send, so nothing downstream could settle it -- the same
     # deferral already applied to the MLB and soccer Fantasy Score ids.
+}
+NFL_UNSUPPORTED_GAME_MARKETS = {
+    2: "Completion Percentage",
+    **dict.fromkeys((129, 130, 131, 479), "Fantasy Score"),
 }
 CFB_GAME_MARKETS = {
     99: ("Field Goals Made", "field_goals_made"),
@@ -375,10 +386,20 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
     counts = collections.Counter()
     unmapped_markets = collections.Counter()
     renamed_markets = {}
+    unsupported_markets = collections.Counter()
+    nfl_market_alerts = collections.Counter()
     rows = []
 
     for prop in payload.get("props", []):
         market = published.get(prop.get("marketID"))
+        if league == "nfl":
+            line_count = sum(line.get("line") is not None for line in prop.get("lines") or [])
+            market_id = prop.get("marketID")
+            if not market and any(
+                (entities.get(entity_id) or {}).get("sport") == "NFL"
+                for entity_id in prop.get("entities") or []
+            ) and line_count:
+                nfl_market_alerts[("UNKNOWN", market_id, None)] += line_count
         if not market or market.get("sport") != spec["sport"]:
             continue
         counts["sport_props"] += 1
@@ -395,6 +416,14 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
             known = NBA_NAME_FALLBACKS.get(
                 str(market.get("marketName") or "").strip().lower()
             )
+        if league == "nfl" and not known:
+            unsupported = NFL_UNSUPPORTED_GAME_MARKETS.get(market["marketID"])
+            if unsupported == market.get("marketName") and unsupported is not None:
+                unsupported_markets[(market["marketID"], unsupported)] += line_count
+                continue
+            if line_count:
+                nfl_market_alerts[("RENAMED" if unsupported else "UNKNOWN",
+                                   market["marketID"], market.get("marketName"))] += line_count
         if not known:
             unmapped_markets[(market["marketID"], market.get("marketName"))] += 1
             continue
@@ -403,6 +432,8 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
             # The id we trust now names something else. Report it and take nothing:
             # writing these would file a new market's lines under an old market's key.
             renamed_markets[market["marketID"]] = (expected_name, market.get("marketName"))
+            if league == "nfl" and line_count:
+                nfl_market_alerts[("RENAMED", market["marketID"], market.get("marketName"))] += line_count
             continue
 
         participants = prop.get("entities") or []
@@ -443,6 +474,8 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
         "counts": counts,
         "unmapped_markets": unmapped_markets,
         "renamed_markets": renamed_markets,
+        "unsupported_markets": unsupported_markets,
+        "nfl_market_alerts": nfl_market_alerts,
     }
 
 
@@ -1499,6 +1532,14 @@ def ingest_payload(payload: Dict, league: str, dry_run: bool = False,
             else "rows on a team code the league does not publish"
         )
         print("  {} {}.".format(summary["unknown_team"], label))
+    for (market_id, name), line_count in report["unsupported_markets"].items():
+        print(f"  UNSUPPORTED provider=rotowire league=nfl id={market_id} "
+              f"name={name!r} affected_lines={line_count}")
+    for (reason, market_id, name), line_count in report["nfl_market_alerts"].items():
+        print(f"  {reason} provider=rotowire league=nfl id={market_id} "
+              f"name={name!r} affected_lines={line_count}")
+    if report["nfl_market_alerts"]:
+        return 4  # Provider runner escalates market drift even if another provider succeeds.
     if dry_run:
         print("dry run -- nothing written.")
         return 0

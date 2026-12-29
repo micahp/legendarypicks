@@ -354,6 +354,17 @@ def _windows(values: list[float], line: float) -> dict:
     return out
 
 
+def display_windows(windows: dict, league: str) -> list[dict]:
+    result = []
+    for size, window in sorted(windows.items()):
+        graded = size - window["pushes"] if league == "nfl" else size
+        pct = 100 * window["cleared"] / graded if graded else None
+        if pct is not None:
+            pct = int(pct + .5) if league == "nfl" else round(pct)
+        result.append({**window, "pct": pct})
+    return result
+
+
 def _history_games(history: dict, game_day: str) -> list[dict]:
     games = []
     for g in history.get("games") or []:
@@ -588,8 +599,7 @@ def _write(lg, game_id, game, start, pick, now) -> dict:
             "market": prop["market"], "market_label": label, "line": line, "side": "over",
             "provider": provider_label(prop["source"]), "provider_source": prop["source"],
             "captured_at": _iso(prop["captured"]),
-            "windows": [{"games": n, "cleared": win[n]["cleared"], "pushes": win[n]["pushes"],
-                         "pct": round(100 * win[n]["cleared"] / n)} for n in sorted(win)],
+            "windows": display_windows(win, lg),
             "last_five": table, "chart": chart,
         },
         "caveat": (f"Each result uses the same {_num(line)} threshold. These figures describe past "

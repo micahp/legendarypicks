@@ -275,9 +275,9 @@ function BoardCard({ entry, selectedKey, onSelect, league, date }) {
         ) : h ? (
           <>
             <View style={styles.rateRow}>
-              <RateChip label="L5" value={h.hit_rate.l5} />
-              <RateChip label="L10" value={h.hit_rate.l10} />
-              <RateChip label="L20" value={h.hit_rate.l20} />
+              <RateChip label="L5" value={h.hit_rate.l5} graded={h.raw?.hit_rate_n?.l5} pushes={h.raw?.hit_rate_pushes?.l5} required={5} />
+              <RateChip label="L10" value={h.hit_rate.l10} graded={h.raw?.hit_rate_n?.l10} pushes={h.raw?.hit_rate_pushes?.l10} required={10} />
+              <RateChip label="L20" value={h.hit_rate.l20} graded={h.raw?.hit_rate_n?.l20} pushes={h.raw?.hit_rate_pushes?.l20} required={20} />
             </View>
             <View style={styles.statRow}>
               <Stat label="Confidence" value={conf === null ? '—' : pct(conf)} />
@@ -309,11 +309,16 @@ function BoardCard({ entry, selectedKey, onSelect, league, date }) {
   );
 }
 
-function RateChip({ label, value }) {
+function RateChip({ label, value, graded, pushes, required }) {
   const styles = useStyles();
+  const hasSample = pushes !== undefined && graded !== undefined;
+  const rate = hasSample && graded + pushes < required ? '—' : pct(value);
   return (
     <View style={styles.rateChip}>
-      <Text style={styles.rateText}>{label} <Text style={styles.rateValue}>{pct(value)}</Text></Text>
+      <Text style={styles.rateText}>{label} <Text style={styles.rateValue}>{rate}</Text></Text>
+      {hasSample && (
+        <Text style={styles.rateText}>{graded} graded · {pushes} {pushes === 1 ? 'push' : 'pushes'}</Text>
+      )}
     </View>
   );
 }

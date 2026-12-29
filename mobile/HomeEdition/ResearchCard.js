@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { Theme } from '../ui';
 import TeamLogo from '../TeamLogo';
-import { LEAGUE_LABEL, appPath, num, stampCT } from '../homeEdition.cjs';
+import { LEAGUE_LABEL, appPath, num, rateText, stampCT, windowResult } from '../homeEdition.cjs';
 
 // The website's FREE RESEARCH card (components/HomeEdition/ResearchChart.tsx), the card the
 // website shows beside the lead: the last five games against tonight's line, L5/L10/L20 and
@@ -48,18 +48,21 @@ export function LineBars({ bars, line, height = 170 }) {
   );
 }
 
-export function Windows({ windows, size = 'lg' }) {
+export function Windows({ windows, league, size = 'lg' }) {
   const c = useContext(Theme);
   if (!windows || !windows.length) return null;
   return (
     <View style={{ flexDirection: 'row' }}>
-      {windows.map((w, i) => (
-        <View key={w.games} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 6, borderLeftWidth: i ? 1 : 0, borderColor: c.line }}>
-          <Text style={{ color: c.muted, fontSize: size === 'lg' ? 13 : 11 }}>Last {w.games}</Text>
-          <Text style={{ color: c.fg, fontSize: size === 'lg' ? 28 : 18, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{w.pct}%</Text>
-          <Text style={{ color: c.muted, fontSize: 11, fontVariant: ['tabular-nums'] }}>{w.cleared}/{w.games}</Text>
-        </View>
-      ))}
+      {windows.map((w, i) => {
+        const { pct, graded, pushes } = windowResult(w, league);
+        return (
+          <View key={w.games} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 6, borderLeftWidth: i ? 1 : 0, borderColor: c.line }}>
+            <Text style={{ color: c.muted, fontSize: size === 'lg' ? 13 : 11 }}>Last {w.games}</Text>
+            <Text style={{ color: c.fg, fontSize: size === 'lg' ? 28 : 18, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{rateText(pct)}</Text>
+            <Text style={{ color: c.muted, fontSize: 11, fontVariant: ['tabular-nums'] }}>{w.cleared}/{graded}{pushes > 0 ? ` · ${pushes} ${pushes === 1 ? "push" : "pushes"}` : ""}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -84,7 +87,7 @@ export default function ResearchCard({ card, navigate, kicker = 'FREE RESEARCH' 
         <Text style={{ color: c.fg, fontSize: 30, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{num(card.line)}</Text>
       </View>
       <View style={{ marginTop: 8 }}><LineBars bars={card.chart} line={card.line} /></View>
-      <View style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 12, marginTop: 4 }}><Windows windows={card.windows} /></View>
+      <View style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 12, marginTop: 4 }}><Windows windows={card.windows} league={card.league} /></View>
       <Text style={{ color: c.muted, fontSize: 11, lineHeight: 15, marginTop: 6 }}>
         Every past game read against today's {num(card.line)}. Line captured {stampCT(card.captured_at)}.
       </Text>

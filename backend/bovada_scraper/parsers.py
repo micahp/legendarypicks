@@ -10,6 +10,7 @@ import urllib.request
 
 import collections
 import re
+from core_markets import _MARKET_STAT_KEY
 from .config import (MARKET_MAP, _MLS_CLUB_CODES, _MLS_NON_PLAYER_OUTCOMES, _MLS_PLAYER_GROUPS, _MLS_PLAYER_MARKETS, _SOCCER_MARKET_RULES, _STALE_TEAM_TAGS, _TEAM_LEVEL_OUTCOMES, _GROUP_SEEN, _LADDER_OUTCOMES, _UFC_METHOD, _UNMAPPED_PLAYER_MARKETS, _WC_SKIP_KW)  # noqa: E402
 
 def _parse_ufc_props(event: dict) -> list:
@@ -417,6 +418,28 @@ def _split_market_and_player(market_desc: str):
         return head.strip(), m.group(1).strip(), m.group(2).strip().upper()
     return head.strip(), player_part, ""
 
+# Bovada offer ids include the player and period; marketTypeId identifies the
+# market across players and fixtures. Names below are from its NFL coupon.
+NFL_MARKET_TYPES = {
+    "121328": ("Total Rushing & Receiving Yards", "rushing_receiving_yards"),
+    "121329": ("Total Interceptions Thrown", "total_interceptions_thrown"),
+    "121331": ("Longest Reception", "longest_reception"),
+    "121332": ("Total Receptions", "receptions"),
+    "121333": ("Total Receiving Yards", "receiving_yards"),
+    "121335": ("Total Passing Touchdowns", "total_passing_touchdowns"),
+    "121337": ("Total Rushing Yards", "rushing_yards"),
+    "121339": ("Total Passing Attempts", "total_passing_attempts"),
+    "121342": ("Total Completions", "total_completions"),
+    "121343": ("Total Rush Attempts", "total_rush_attempts"),
+    "121347": ("Longest Pass Completion", "longest_pass_completion"),
+    "121348": ("Total Passing Yards", "passing_yards"),
+    "121494": ("Total Passing & Rushing Yards O/U", "passing_rushing_yards"),
+    "121495": ("Longest Rushing Attempt", "longest_rushing_attempt"),
+}
+NFL_MARKET_ALERTS = {}
+NFL_UNSUPPORTED_NAMES = {"completion_percentage", "fantasy_score"}
+
+
 def _parse_standard_props(event: dict, league: str) -> list:
     """Extract all player props from a single Bovada event (non-WC leagues)."""
     results = []
@@ -459,6 +482,9 @@ def _parse_standard_props(event: dict, league: str) -> list:
             _GROUP_SEEN.get((league, dg.get("description") or ""), 0) + 1)
 
         for market in dg.get("markets", []):
+            period = (market.get("period") or {}).get("abbreviation")
+            if league == "nfl" and period and period != "G":
+                continue  # The NFL history and grader use full-game totals.
             market_desc = (market.get("description") or "").strip()
 
             # Split the player off BEFORE canonicalising. An unmapped market slugs its whole
@@ -475,6 +501,17 @@ def _parse_standard_props(event: dict, league: str) -> list:
                     break
             if not canonical:
                 canonical = market_head.lower().replace(" ", "_").replace("-", "_")
+
+            market_type = str(market.get("marketTypeId") or "")
+            nfl_market = NFL_MARKET_TYPES.get(market_type) if league == "nfl" else None
+            renamed = nfl_market is not None and market_head != nfl_market[0]
+            if nfl_market and not renamed:
+                canonical = nfl_market[1]
+            elif league == "nfl" and not nfl_market:
+                # A novel label containing "passing yards" is not a passing-yards
+                # market. Retain exact legacy labels when the offer lacks a reviewed type.
+                raw = market_head.lower().replace(" ", "_").replace("-", "_")
+                canonical = MARKET_MAP.get(market_head.lower(), raw)
 
             for outcome in market.get("outcomes", []):
                 desc = (outcome.get("description") or "").strip()
@@ -532,6 +569,14 @@ def _parse_standard_props(event: dict, league: str) -> list:
                 if player_name.strip().lower() in fixture_clubs:
                     key = (league, market_head, player_name.strip())
                     _TEAM_LEVEL_OUTCOMES[key] = _TEAM_LEVEL_OUTCOMES.get(key, 0) + 1
+                    continue
+
+                if league == "nfl" and (renamed or canonical not in _MARKET_STAT_KEY["nfl"]):
+                    if (renamed or canonical not in NFL_UNSUPPORTED_NAMES) and handicap is not None:
+                        key = ("RENAMED" if renamed else "UNKNOWN",
+                               market_type or str(market.get("id") or ""), market_head)
+                        offer = (str(event.get("id") or game_desc), player_name, handicap)
+                        NFL_MARKET_ALERTS.setdefault(key, set()).add(offer)
                     continue
 
                 results.append({

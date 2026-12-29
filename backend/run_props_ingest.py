@@ -353,6 +353,7 @@ def main(argv: Optional[Sequence[str]] = None, registry=None,
 
     attempted = 0
     succeeded = 0
+    market_drift = False
     host_lock_conflicts = 0
     cycle_started = _utc_now()
     cycle_started_at = cycle_started.isoformat()
@@ -467,6 +468,7 @@ def main(argv: Optional[Sequence[str]] = None, registry=None,
                         if completed.returncode != 0:
                             status = "failed"
                             exit_code = completed.returncode
+                            market_drift |= provider_id in {"rotowire", "bovada"} and exit_code == 4
                             detail = output
                             tail = "exit {} on step {} of {}: {}".format(
                                 completed.returncode, step_number, len(provider["steps"]),
@@ -503,7 +505,7 @@ def main(argv: Optional[Sequence[str]] = None, registry=None,
     # did not ask again. A host-lock skip is different: the two staggered units should not
     # collide, so it proves an unexpected publisher caller is active and must turn the unit
     # red even if another provider succeeded.
-    if host_lock_conflicts:
+    if host_lock_conflicts or market_drift:
         return 1
     healthy = succeeded + sum(
         1 for r in results.values() if r["status"] == "skipped_cadence"

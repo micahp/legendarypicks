@@ -275,7 +275,7 @@ async function fetchAllProps(
 // perfect twenty-game record. Reported from the board 2026-08-26 on Liga MX,
 // whose players have ~8 appearances where an MLS player has 40.
 //
-// `sample` is hit_rate_n from the API: the games actually behind this window.
+// The window length includes pushes. The rate sample counts only graded games.
 // Short of the window's own count there is no L10 to report, so the chip shows
 // a dash. Undefined (an older payload) keeps the previous behaviour rather
 // than blanking every chip.
@@ -308,10 +308,10 @@ function confidenceFloor(hits: number, games: number): number {
   return Math.max(0, (centre - margin) / denom)
 }
 
-function RateChip({ label, value, sample, required }: {
-  label: string; value: number | null; sample?: number; required: number
+function RateChip({ label, value, sample, pushes, required }: {
+  label: string; value: number | null; sample?: number; pushes?: number; required: number
 }) {
-  const short = value === null || (sample !== undefined && sample < required)
+  const short = value === null || (sample !== undefined && sample + (pushes ?? 0) < required)
   const pct = value === null ? 0 : Math.round(value * 100)
   const tone = short
     ? 'border-zinc-800 bg-zinc-900/60 text-zinc-600'
@@ -324,6 +324,9 @@ function RateChip({ label, value, sample, required }: {
     <span data-rate-chip={label}
           className={`rounded-md border px-2 py-1 text-[11px] tabular-nums ${tone}`}>
       <span className="text-zinc-500">{label}</span> {short ? '—' : `${pct}%`}
+      {pushes !== undefined && sample !== undefined && (
+        <span className="ml-1 text-zinc-400">{sample} graded · {pushes} {pushes === 1 ? 'push' : 'pushes'}</span>
+      )}
     </span>
   )
 }
@@ -940,9 +943,9 @@ export default function MarketSlateBoard({ league, date, filterLabel, onViewAll,
                   ) : history ? (
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-1.5 md:justify-end">
-                        <RateChip label="L5" value={history.hit_rate.l5} sample={history.hit_rate_n?.l5} required={5} />
-                        <RateChip label="L10" value={history.hit_rate.l10} sample={history.hit_rate_n?.l10} required={10} />
-                        <RateChip label="L20" value={history.hit_rate.l20} sample={history.hit_rate_n?.l20} required={20} />
+                        <RateChip label="L5" value={history.hit_rate.l5} sample={history.hit_rate_n?.l5} pushes={history.hit_rate_pushes?.l5} required={5} />
+                        <RateChip label="L10" value={history.hit_rate.l10} sample={history.hit_rate_n?.l10} pushes={history.hit_rate_pushes?.l10} required={10} />
+                        <RateChip label="L20" value={history.hit_rate.l20} sample={history.hit_rate_n?.l20} pushes={history.hit_rate_pushes?.l20} required={20} />
                       </div>
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs md:justify-end">
                         {/* Every other sort key is a number the reader can see on the

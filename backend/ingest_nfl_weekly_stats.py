@@ -138,6 +138,15 @@ _MAP = {
     "pass_2pt": "passing_2pt_conversions",
     "rush_2pt": "rushing_2pt_conversions",
     "rec_2pt": "receiving_2pt_conversions",
+    # Individual defence (2026-12-28). `def_sacks` keeps the published halves; it is not
+    # named `sacks` because the D/ST log uses that for the whole unit. Tackles are the
+    # three published parts: solo + with_ast + ast is the box score's total.
+    "def_sacks": "def_sacks",
+    "def_tkl_solo": "def_tackles_solo",
+    "def_tkl_with_ast": "def_tackles_with_assist",
+    "def_tkl_ast": "def_tackle_assists",
+    "def_int": "def_interceptions",
+    "def_td": "def_tds",
 }
 
 # Groups are emitted only when the player actually had that role, so a QB does
@@ -146,6 +155,16 @@ _PASS_KEYS = ("att", "cmp", "pass_yds", "pass_td", "intc", "air_yds",
               "pass_epa", "cpoe", "dropbacks", "sacks_taken")
 _RUSH_KEYS = ("carries", "rush_yds", "rush_td")
 _RECV_KEYS = ("targets", "rec", "rec_yds", "rec_td", "rec_air_yds")
+# For a defender, and for anyone who made a defensive play: a receiver's tackle after an
+# interception is real, but a receiver does not acquire a zero sack line.
+_DEF_KEYS = ("def_sacks", "def_tkl_solo", "def_tkl_with_ast", "def_tkl_ast", "def_int", "def_td")
+_DEF_GROUPS = ("DL", "LB", "DB")
+
+# Preserve the publisher's numeric prop fields when a role group is omitted.
+# In particular, a QB who only ran can have zero passing attempts. Keep these
+# values separate so the profile's role-specific fields stay sparse.
+_PROP_COMPONENTS = ("att", "cmp", "pass_td", "intc", "pass_yds",
+                    "rush_yds", "rec_yds", "rush_td", "rec_td", "def_td")
 
 # target_share is deliberately outside the gate above.  The gate asks "did this
 # player have this role *this week*" and uses week volume as the proxy -- fine
@@ -187,10 +206,10 @@ _KICK_KEYS = (
 # Replace both the canonical keys and the legacy nflverse names written by
 # ingest_nfl_logs.py.  The 2024 DEV rows still carry those legacy aliases; they
 # are box-score data, not snap/NGS enrichment, and must not survive the swap.
-_OWNED = set(_MAP) | set(_MAP.values()) | {"dropbacks", "interceptions"} | set(_KICK_KEYS)
+_OWNED = set(_MAP) | set(_MAP.values()) | {"dropbacks", "interceptions", "prop_components"} | set(_KICK_KEYS)
 
 _NEEDED = sorted(set(_MAP.values()) | {
-    "player_id", "player_display_name", "position", "season", "week",
+    "player_id", "player_display_name", "position", "position_group", "season", "week",
     "season_type", "game_id", "team", "opponent_team", "sacks_suffered",
 } | set(_TWO_POINT_COLS) | set(_KICK_KEYS))
 
@@ -307,12 +326,16 @@ def build_rows(path: str, all_positions: bool = False):
         seen_keys[natural_key] = row["game_id"]
 
         stats = {}
-        # A kicker is anyone who attempted a field goal or PAT
+        # A kicker is anyone who attempted a field goal or PAT, or who holds the job: a
+        # kicker who played and was never sent out to kick made zero.
         fg_att = _num(row["fg_att"]) or 0
         pat_att_val = _num(row["pat_att"]) or 0
-        is_kicker = bool(fg_att or pat_att_val)
+        is_kicker = bool(fg_att or pat_att_val or row["position"] == "K")
+        is_defender = (row["position_group"] in _DEF_GROUPS
+                       or any(_num(row[_MAP[k]]) for k in _DEF_KEYS))
         groups = ((_PASS_KEYS, att or sac), (_RUSH_KEYS, car),
-                  (_RECV_KEYS, tgt or rec_yds or rec_td), (_KICK_KEYS, is_kicker))
+                  (_RECV_KEYS, tgt or rec_yds or rec_td), (_KICK_KEYS, is_kicker),
+                  (_DEF_KEYS, is_defender))
         for keys, active in groups:
             if not active:
                 continue
@@ -332,6 +355,10 @@ def build_rows(path: str, all_positions: bool = False):
                 stats[k] = v
         if not stats:
             continue
+        if all_positions:
+            stats["prop_components"] = {
+                k: v for k in _PROP_COMPONENTS if (v := _num(row[_MAP[k]])) is not None
+            }
         out.append({
             "gsis": row["player_id"],
             "week": week,
@@ -486,6 +513,49 @@ def upsert_rows(con: sqlite3.Connection, year: int, rows, gsis_to_espn=None) -> 
     return written, preserved_rows
 
 
+def add_missing_keys(con: sqlite3.Connection, year: int, rows) -> tuple:
+    """Give stored rows the published fields they lack, and change nothing they hold.
+
+    For seasons loaded before a field was mapped. Unlike upsert_rows it never replaces a
+    stored value, so a publisher's later revision of an old season cannot move a number
+    that something else already used. A stored row with no game_id also gets its game, date
+    and opponent: prod's 2024 rows had none, so their games charted without a date.
+    Returns (rows changed, artifact rows with no stored row).
+    """
+    unlinked = {i for i, in con.execute(
+        "SELECT id FROM player_game_logs WHERE league='nfl' AND season=? AND game_id IS NULL", (year,))}
+    dates = published_game_dates(con, year, rows) if unlinked else {}
+    links = []
+    stored = {(k, w): (i, s) for i, k, w, s in con.execute(
+        "SELECT id, source_player_key, game_no, stats FROM player_game_logs "
+        "WHERE league='nfl' AND season=? AND source_player_key IS NOT NULL", (year,))}
+    updates, absent = [], 0
+    for row in rows:
+        hit = stored.get((row["gsis"], str(row["week"])))
+        if hit is None:
+            absent += 1
+            continue
+        if hit[0] in unlinked:
+            links.append((row["game_id"], dates[str(row["game_id"])], row["season_type"],
+                          row["team"], row["opponent"], hit[0]))
+        old = json.loads(hit[1])
+        merged = dict(row["stats"])
+        merged.update(old)
+        components = row["stats"].get("prop_components")
+        existing_components = old.get("prop_components")
+        if isinstance(components, dict) and isinstance(existing_components, dict):
+            merged["prop_components"] = {**components, **existing_components}
+        if merged != old:
+            updates.append((json.dumps(merged), hit[0]))
+    with con:
+        con.executemany("UPDATE player_game_logs SET stats=? WHERE id=?", updates)
+        con.executemany(
+            "UPDATE player_game_logs SET game_id=?, game_date=COALESCE(NULLIF(game_date,''),?), "
+            "game_type=COALESCE(game_type,?), team=COALESCE(team,?), opponent=COALESCE(opponent,?) "
+            "WHERE id=?", links)
+    return len(updates), absent
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--year", type=int, default=2025)
@@ -493,6 +563,8 @@ def main():
                     help="build and report, write nothing")
     ap.add_argument("--all-positions", action="store_true",
                     help="include defensive and kicking lines (row-set expansion)")
+    ap.add_argument("--add-missing-keys", action="store_true",
+                    help="backfill: add fields stored rows lack; never change a stored value or insert a row")
     ap.add_argument("--cache-dir", default="/tmp")
     args = ap.parse_args()
 
@@ -504,7 +576,12 @@ def main():
         print("  dry run: nothing written")
         return
 
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(DB, timeout=120)
+    if args.add_missing_keys:
+        changed, absent = add_missing_keys(con, args.year, rows)
+        con.close()
+        print("  added fields to {} stored rows; {} published rows have no stored row".format(changed, absent))
+        return
     written, preserved_rows = upsert_rows(con, args.year, rows, fetch_gsis_to_espn(args.cache_dir))
     con.close()
     print("  wrote {} rows ({} carried forward snap/NGS keys)".format(

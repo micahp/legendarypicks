@@ -1,11 +1,12 @@
 [Unit]
-Description=Grade next-goal picks and issue earned collectibles every minute
+Description=Grade next-goal picks and issue earned collectibles every 30 minutes
 
 [Timer]
-# Every minute at :40 so a run never lands on the ingest runner's :22 and :52 starts.
-# The service's ExecCondition skips a minute with no open pick or final to re-check:
+# Every 30 minutes, like production. :14 and :44 stay clear of the ingest runner's :22 and :52
+# starts and of the production run at :12 and :42.
+# The service's ExecCondition skips a run with no open pick or final to re-check:
 # no publisher request and no write.
-OnCalendar=*-*-* *:*:40
+OnCalendar=*-*-* *:14,44:40
 AccuracySec=1s
 Persistent=false
 Unit=legendarypicks-collectibles.service

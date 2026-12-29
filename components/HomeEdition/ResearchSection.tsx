@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type { Edition, ResearchRow } from './types'
-import { LEAGUE_LABEL, num } from './format'
+import { LEAGUE_LABEL, num, windowResult } from './format'
 import { Lock } from './Sections'
 import TeamChip from './TeamChip'
 import { authFetch, useAccount } from '../../lib/session'
@@ -11,7 +11,7 @@ const PRO_MONTHLY = '$9.99'
 function Cell({ row, n }: { row: ResearchRow; n: number }) {
   const w = row.windows?.find((x) => x.games === n)
   if (!row.free && !row.windows?.length) return <td className="px-1.5 py-3 text-right sm:px-3"><span className="inline-flex justify-end"><Lock /></span></td>
-  return <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{w ? `${w.pct}%` : '—'}</td>
+  return <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{w ? windowResult(w, row.league).percent : '—'}</td>
 }
 
 // Research today's props: every player and market on today's board is visible and searchable.

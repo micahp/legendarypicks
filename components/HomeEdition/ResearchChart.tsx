@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Bar, Window } from './types'
-import { LEAGUE_LABEL, num, stampCT } from './format'
+import { LEAGUE_LABEL, num, stampCT, windowResult } from './format'
 import TeamChip from './TeamChip'
 
 // Last-five bars against the one threshold every result is read by, newest on the left as
@@ -35,17 +35,18 @@ export function LineBars({ bars, line, height = 170 }: { bars: Bar[]; line: numb
   )
 }
 
-export function Windows({ windows, size = 'lg' }: { windows: Window[]; size?: 'lg' | 'sm' }) {
+export function Windows({ windows, league, size = 'lg' }: { windows: Window[]; league: string; size?: 'lg' | 'sm' }) {
   if (!windows.length) return null
   return (
     <div className={`grid divide-x divide-lp-line ${windows.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {windows.map((w) => (
-        <div key={w.games} className="px-2 text-center">
+      {windows.map((w) => {
+        const { percent, graded, pushes } = windowResult(w, league)
+        return <div key={w.games} className="px-2 text-center">
           <div className={`text-lp-muted ${size === 'lg' ? 'text-sm' : 'text-[11px]'}`}>Last {w.games}</div>
-          <div className={`font-black tabular-nums text-lp-text ${size === 'lg' ? 'text-3xl' : 'text-lg'}`}>{w.pct}%</div>
-          <div className="text-[11px] tabular-nums text-lp-muted">{w.cleared}/{w.games}</div>
+          <div className={`font-black tabular-nums text-lp-text ${size === 'lg' ? 'text-3xl' : 'text-lg'}`}>{percent}</div>
+          <div className="text-[11px] tabular-nums text-lp-muted">{w.cleared}/{graded}{pushes > 0 && ` · ${pushes} ${pushes === 1 ? "push" : "pushes"}`}</div>
         </div>
-      ))}
+      })}
     </div>
   )
 }
@@ -73,7 +74,7 @@ export default function ResearchChartCard(p: ChartCardProps) {
         <div className="text-3xl font-black tabular-nums text-lp-text">{num(p.line)}</div>
       </div>
       <div className="mt-3"><LineBars bars={p.chart} line={p.line} /></div>
-      <div className="mt-2 border-t border-lp-line pt-3"><Windows windows={p.windows} /></div>
+      <div className="mt-2 border-t border-lp-line pt-3"><Windows windows={p.windows} league={p.league} /></div>
       <p className="mt-2 text-[11px] leading-snug text-lp-muted">
         Every past game read against today&apos;s {num(p.line)}. Line captured {stampCT(p.captured_at)}.
       </p>

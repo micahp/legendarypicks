@@ -1,0 +1,13 @@
+[Unit]
+Description=Grade production next-goal picks every 30 minutes
+
+[Timer]
+# Every 30 minutes, the cadence settle_sports_picks.py already grades game picks on
+# (sports_picks_settlement in ingest_registry.py). :12 and :42 stay clear of the ingest
+# runner's :22 and :52 starts.
+OnCalendar=*-*-* *:12,42:45
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

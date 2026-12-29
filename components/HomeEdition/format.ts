@@ -1,3 +1,13 @@
+import type { Window } from './types'
+
+export function windowResult(window: Window, league: string) {
+  const pushes = league === 'nfl' ? window.pushes ?? 0 : 0
+  const graded = window.games - pushes
+  // Frozen older windows already carry push counts but used games as the denominator.
+  const rate = pushes ? (graded ? Math.round(100 * window.cleared / graded) : null) : window.pct
+  return { percent: rate === null ? '—' : `${rate}%`, graded, pushes }
+}
+
 export const LEAGUE_LABEL: Record<string, string> = { nfl: 'NFL', nba: 'NBA', nhl: 'NHL', ncaaf: 'NCAAF' }
 
 export const num = (v: number) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10))

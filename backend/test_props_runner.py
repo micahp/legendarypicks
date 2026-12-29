@@ -371,3 +371,17 @@ def test_a_quiet_run_is_not_a_red_run(monkeypatch, tmp_path):
     # Second run: `healthy` is inside its cadence, `broken` fails again. Still exit 0.
     assert runner.main([]) == 0
     assert [row[1] for row in _rows(db_path)][-2:] == ["skipped_cadence", "failed"]
+
+
+def test_market_drift_fails_the_unit_even_with_a_healthy_provider(monkeypatch, tmp_path):
+    db_path = _db(tmp_path / "market-drift.db")
+    providers = [
+        _provider("rotowire", "import sys; print('UNKNOWN provider=rotowire'); sys.exit(4)"),
+        _provider("later"),
+    ]
+    _configure(monkeypatch, tmp_path, providers, db_path)
+    assert runner.main([]) == 1
+    rows = _rows(db_path)
+    assert rows[0][:3] == ("rotowire", "failed", 4)
+    assert "UNKNOWN provider=rotowire" in rows[0][4]
+    assert rows[1][:3] == ("later", "ok", 0)

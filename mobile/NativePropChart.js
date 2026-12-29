@@ -87,7 +87,7 @@ export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
 
   const displayGames = useMemo(() => {
     let games = data.games;
-    if (data.league === 'nba' && win === 'season' && data.season !== undefined) {
+    if ((data.league === 'nba' || data.league === 'nfl') && win === 'season' && data.season !== undefined) {
       games = games.filter(g => g.season === data.season);
     }
     if (venue === 'home') games = games.filter(g => g.home === true);
@@ -121,6 +121,7 @@ export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
   }, [displayGames, win, data.league]);
 
   const measured = displayGames.filter(g => g.value !== null && (data.league !== 'nba' || g.status === 'played' || !g.status));
+  const nflPushes = data.league === 'nfl' ? measured.filter(g => g.hit === null).length : 0;
   const average = measured.length ? measured.reduce((sum, g) => sum + g.value, 0) / measured.length : null;
 
   const values = measured.map(g => g.value);
@@ -145,6 +146,9 @@ export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
         <Text style={hitRate === null ? styles.muted : hitRate >= 0.5 ? styles.good : styles.bad}>
           {pctText(hitRate)} <Text style={styles.muted}>({win === 'season' ? 'season' : win.toUpperCase()})</Text>
         </Text>
+        {data.league === 'nfl' && (
+          <Text style={styles.muted}>{measured.length - nflPushes} graded · {nflPushes} {nflPushes === 1 ? 'push' : 'pushes'}</Text>
+        )}
       </View>
 
       {data.league === 'nba' && <Text style={styles.legend}>● DNP · ● Stat data missing</Text>}
@@ -197,9 +201,11 @@ export default function NativePropChart({ data: base, initialWindow = 'l10' }) {
                       <View key={i} style={[styles.marker, { left: x + BAR_W / 2 - 4, top: PAD_TOP + CHART_H - 6, backgroundColor: tint(g.status === 'dnp' ? '#71717a' : '#f59e0b', 'fill') }]} />
                     );
                   }
+                  const color = data.league === 'nfl' && g.hit === null
+                    ? '#a1a1aa' : isHit(g.value) ? GREEN : RED;
                   const barH = Math.max(3, CHART_H * (g.value - minVal) / range);
                   return (
-                    <View key={i} style={[styles.bar, { left: x, top: PAD_TOP + CHART_H - barH, height: barH, backgroundColor: tint(isHit(g.value) ? GREEN : RED, 'fill') }]} />
+                    <View key={i} style={[styles.bar, { left: x, top: PAD_TOP + CHART_H - barH, height: barH, backgroundColor: tint(color, 'fill') }]} />
                   );
                 })}
               </View>

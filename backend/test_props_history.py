@@ -1075,14 +1075,19 @@ class TheNflMapNamesKeysTheNflLogsActuallyHold(unittest.TestCase):
         """)
         _provider_tables(con)
         con.execute("INSERT INTO players VALUES(1,'Receiver','KC','nfl','WR')")
+        con.execute("INSERT INTO players VALUES(19602,'Ben Sauls','NYG','nfl','K')")
         # The real nflverse_weekly vocabulary, not the map's names.
         rows = [
             (1, "nfl", 2026, json.dumps({"rec_yds": 92, "rec": 7, "rec_td": 1,
-                                         "rush_yds": 8, "rush_td": 0}),
+                                         "rush_yds": 8, "rush_td": 0, "st_td": 0, "def_td": 0, "fum_rec_td": 0}),
              "2026-09-14", "LV", "home", 2, "REG", "nflverse_weekly"),
             (1, "nfl", 2026, json.dumps({"rec_yds": 41, "rec": 3, "rec_td": 0,
-                                         "rush_yds": 2, "rush_td": 1}),
+                                         "rush_yds": 2, "rush_td": 1, "st_td": 0, "def_td": 0, "fum_rec_td": 0}),
              "2026-09-07", "DEN", "away", 1, "REG", "nflverse_weekly"),
+            (19602, "nfl", 2026, json.dumps({"fg_made": 0, "pat_made": 3}),
+             "2026-12-20", "CLE", None, 15, "REG", "nflverse_weekly"),
+            (19602, "nfl", 2025, json.dumps({"fg_made": 4, "pat_made": 2}),
+             "2026-01-04", "DAL", None, 18, "REG", "nflverse_weekly"),
         ]
         con.executemany(
             "INSERT INTO player_game_logs(player_id, league, season, stats,"
@@ -1132,17 +1137,21 @@ class TheNflMapNamesKeysTheNflLogsActuallyHold(unittest.TestCase):
         import core_markets
         stored = {"pass_yds", "rush_yds", "rec_yds", "rec", "pass_td",
                   "rush_td", "rec_td", "intc", "carries", "targets",
-                  "fpts", "fpts_ppr", "att", "cmp"}
+                  "fpts", "fpts_ppr", "att", "cmp", "fg_made", "pat_made",
+                  "st_td", "fum_rec_td", "fum_lost", "def_td", "def_sacks",
+                  "def_tkl_solo", "def_tkl_with_ast", "def_tkl_ast",
+                  # ingest_nfl_longest_plays
+                  "pass_long", "rec_long", "rush_long"}
         for market, key in core_markets._MARKET_STAT_KEY["nfl"].items():
             for one in (key if isinstance(key, list) else [key]):
                 self.assertIn(one, stored, f"{market} -> {one}")
 
-    def test_field_goals_made_stays_unmapped(self):
-        """nflverse_weekly holds no kicking fields, so mapping it would draw an
-        empty series as though the market were answerable."""
-        import core_markets
-        self.assertNotIn("field_goals_made",
-                         core_markets._MARKET_STAT_KEY["nfl"])
+    def test_kicking_markets_chart_published_makes_including_zero(self):
+        for market, expected in (("field_goals_made", [0, 4]),
+                                 ("extra_points_made", [3, 2])):
+            result = props.prop_history(
+                player_id=19602, market=market, line=1.5, side="over", league="nfl")
+            self.assertEqual([g["value"] for g in result["games"]], expected)
 
     def test_ncaaf_maps_only_the_stats_its_history_rows_publish(self):
         import core_markets
