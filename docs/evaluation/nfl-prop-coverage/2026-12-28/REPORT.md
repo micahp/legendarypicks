@@ -1,5 +1,136 @@
 # NFL prop history: market coverage, 2026-12-28
 
+## Review after bringing in dev
+
+Pi merged clean dev `3eabd1aa` into the feature branch at `48518360`. Dev advanced during verification, and the branch subsequently took `6b420728` at merge `1034b71e`. The bulk database replay used `706294f7`, the published-zero recheck used `cb5df9d0`, and the final consumer changes are at `6da4dd06`. Database writes used SQLite backups of dev and prod. The managed checkout, live databases and installed units were left alone.
+
+### Settlement and chart evidence
+
+Both paths read the same NFL log values. A missing row supplies a numeric zero only when the relevant snap count is positive and the weekly release contains stats for both clubs in that game. Existing partial rows require published components or explicit no-usage counts. An explicit DNP or a confirmed inactive status can void an entry. Conflicting participation evidence leaves the grade pending. Longest-play values withheld by the reconciliation job stay missing. The settlement path keeps fractional sacks. Existing grades stay in place.
+
+| Replay | Original prop buttons with a chart | Current prop buttons with history | Historical log rows from prior capture retained |
+|---|---:|---:|---:|
+| Dev copy | 266 / 266 | 282 / 282 | 303,384 / 303,384 |
+| Prod copy | 266 / 266 | 284 / 288 | 303,384 / 303,384 |
+
+Chromium at 390 px clicked every original button on each copy using the branch’s actual `GameProps` and `PropChart` components with replayed handler responses. There were zero page errors. The 266 include the 28 original problem lines and both sides of each. The historical log comparison found zero changed values among the keys already stored. The four new prod buttons without history are receiving yards and receptions for Cedrick Wilson. Their player ID `24438` is the retired player. The active player is Cedrick Wilson Jr. `24439`, who has 78 logs on this copy. Keep this separate from the ten identity exceptions listed below. The lines stayed on their existing records.
+
+### Two-database grading reconciliation
+
+The audit covered all 31 stored NFL markets and passed on both backups. Every market has a chart and settlement mapping. Coverage was 4,133 of 4,200 player-market pairs on dev and 4,143 of 4,212 on prod. The recent-window audit used by the daily job also passed on both.
+
+| Copy | Previously graded numeric rows that match history | New numeric result rows | New voids | Left pending |
+|---|---:|---:|---:|---:|
+| Dev | 743,669 | 69,379 | 13,798 | 16,338 |
+| Prod | 739,454 | 67,829 | 2,192 | 28,250 |
+
+The replay attempted every linked NFL game through December 28 with at least one ungraded prop. The wider historical scope explains the difference from Pi’s 2026-only grading counts below. There were zero processing errors, zero changes to existing grades and zero discrepancies between new numeric results and their chart values or line verdicts. A separate check of distinct newly graded 2026 player-game-market values found 1,566 explicit, complete cached ESPN box-score matches on dev and 1,575 on prod, with zero disagreements. The other 5,205 dev and 5,162 prod comparisons lacked a completed summary, a corresponding ESPN market, or all explicit components needed for comparison.
+
+The table counts existing graded rows rather than unique bets or games. All other tested market comparisons matched.
+
+| Market | Cause | Dev rows | Prod rows |
+|---|---|---:|---:|
+| Field goals made | August event has no regular-season schedule match | 64 | 60 |
+| Passing yards | August event has no regular-season schedule match | 266 | 268 |
+| Receiving yards | August event has no regular-season schedule match | 286 | 298 |
+| Rushing yards | August event has no regular-season schedule match | 194 | 194 |
+| Longest reception | Reconciliation withheld two Thanksgiving lateral values, or there is no published longest catch for a legacy zero | 46 | 44 |
+| Longest rushing attempt | Legacy grades of zero for games with no reconciled longest run | 10 | 10 |
+| Receiving yards and receptions | Greg Desrosiers Jr. has an ESPN result but no weekly log joined to his player record | 4 | 4 |
+| Rushing attempts and rushing + receiving yards | Greg Desrosiers Jr. has an ESPN result but no weekly log joined to his player record | 8 | 8 |
+| Rushing yards | Greg Desrosiers Jr. has an ESPN result but no weekly log joined to his player record | 22 | 22 |
+| Interceptions thrown, pass attempts, pass completions and passing touchdowns | The bulk replay lacked the passing zeros for Jalon Daniels and Jameis Winston | 0 | 16 |
+| Kicking points | Seven ESPN PTS cells disagree with 3 × FG + XP | 106 | 108 |
+| Targets | Luther Burden III on November 8. ESPN has 9 and the weekly log has 10 | 4 | 4 |
+| Rushing yards | ESPN has 74 for Bo Nix on October 25 and 150 for Blake Corum on December 20. Weekly logs have 73 and 149 | 248 | 0 |
+| Passing + rushing yards | The Bo Nix rushing-yard discrepancy, 296 versus 295 combined | 86 | 0 |
+| Rushing + receiving yards | The Blake Corum rushing-yard discrepancy, 155 versus 154 combined | 124 | 0 |
+
+The seven kicker games are Evan McPherson on November 15 (8 weekly points vs 7 already graded), Cameron Dicker on November 22 (6 vs 5), Riley Patterson on November 22 (7 vs 6), Ryan Fitzgerald on November 22 (9 vs 10), Cairo Santos on November 26 (7 vs 6), Jake Moody on November 29 (2 vs 3) and Will Reichard on November 29 (4 vs 3). Per-row reconciliation evidence is in the two `*.reconciliation.json` captures.
+
+The sixteen historical passing comparisons on prod led to one more fix. On October 25 both quarterbacks played and ran. The weekly file explicitly reports zero passing attempts, completions, touchdowns and interceptions. The older ingest omitted that role group. The additive backfill now retains those four published cells, and fresh history requests returned all eight zeros on both copies. The settlement guard also now requires complete components when it uses an NFL box score. A read-only check found no newly graded nonzero compound without a paired weekly log, so that guard does not invalidate the bulk replay’s numeric compound grades.
+
+### NFL sample sizes and frontend baseline
+
+NFL `hit_rate_n` counts graded games. `hit_rate_pushes` counts pushes in the same chronological window. In the L5 example, three wins, one loss and one push yield 75%, four graded results and five bars. An all-push window has no rate. The game chart, board chips and featured research show the corrected rate. The public home and game preview components also handle frozen windows with the old stored percentage.
+
+NBA has the same count mismatch. Among the first 30 distinct integer points lines sorted by player and line on the prod copy since December 21, 15 had an L10 push, with 17 pushes across 300 displayed games. Domantas Sabonis at 14.0 points had ten displayed games, nine graded and one push. The reported rate was 44.4%, with `hit_rate_n.l10` incorrectly reading ten. NBA behavior was left for separate review.
+
+The two requested Jest files returned seven passes and two failures on clean dev, the dev merge and the follow-up. All three runs used Node `v20.19.2`, the same linked dependencies and `--runInBand --silent --no-cache`.
+
+| Test | Clean dev `3eabd1aa` | Merge `48518360` | Follow-up | Cause |
+|---|---|---|---|---|
+| `locked prop history › shows what Pro unlocks and links back to the same research after checkout` | `ReferenceError: fetch is not defined` | Same | Same | The Jest fixture lacks `fetch`. Mounting the pre-existing NFL chart starts a teammates request. |
+| `prices on the offer row › keeps OVER and UNDER together in one group, so they wrap as a pair` | Expected length 2, received 0 | Same | Same | The fixture searches whole-element text for exactly OVER or UNDER. Both interactive chips already include the caret in their text. |
+
+The final Game, Props and HomeEdition run returned 130 passes and four failures. The other two are the World Cup live-context polling tests. Clean dev reproduced the missing `Opening read` and `Keep this read` assertions. The current component does not render the fixture’s `read` array. Assertions and fixtures for those existing failures were left intact. The six focused web suites returned 43 passes. The two original regressions were also reproduced on clean `6b420728` and on the branch after the second dev merge.
+
+The native Home carousel arrived in the second dev merge. It now shows the graded denominator, keeps the chronological window and renders a dash when every game pushed. The native prop board and chart use the same rules, including a neutral bar for pushes and the correct NFL season. The historical-book-line endpoint keeps pushes in the selected window for teammate filters. The final affected backend group passed 94 tests, and all 173 mobile logic tests passed. Native JSX parsed successfully. No physical-device build was part of this verification.
+
+### Provider alerts
+
+The stored NFL sources were Bovada and eleven RotoWire book labels. No direct Underdog or PrizePicks NFL job is registered. The RotoWire archive replay injected unknown type `99991` and renamed type `13`. It wrote 18 valid rows to an isolated database, logged ten affected provider lines for each finding, and exited 4. The real provider runner recorded the failure and exited 1 even though the second provider succeeded. This is the exit that the existing unit handles through `OnFailure`.
+
+The Bovada coupon exposed a stable `marketTypeId` in addition to per-offer IDs. Replay of the saved coupon renamed type `121348` and added type `99991`. The CLI logged one affected line for each, handed 92 valid rows to an intercepted ingestion sink and exited 4. Known unsupported markets and non-player or non-O/U offers are excluded at the boundary. The downstream database audit remains independent. The scheduled audit accepts an empty recent window entirely inside March–July. Explicit event and open-ended historical audits still fail on empty inputs.
+
+### Whole-backend run
+
+The offline full backend run returned 4,606 passed, 17 failed, 40 skipped, five expected failures and 154 passing subtests. One failure came from the branch changing the Bovada CLI’s in-process exit contract. Commit `c882f240` restored it. The exact failing test passed afterward, and the saved Bovada replay still emitted the alerts and exited 4.
+
+The other sixteen failures reproduced on clean `3eabd1aa` with the same generated fixture database. Twelve were the team-vocabulary and league-search assertions that expect populated data in that fixture. The other four were the ESPN weekly-projection mapping fixture, the stored narrative baseline, the prior-art context test and the installed spine schema pin. The focused backend run following the settlement and passing-zero changes passed 261 tests. The complete backend run preceded the final CLI and consumer edits. Their affected suites were rerun separately.
+
+### Daily job and monitoring
+
+The cached weekly and longest-play steps and the seven-day market audit ran successfully for both backups under the daily job’s real step runner. A separate offline replay of the entire job ran both environments and returned exit 1 with six named failures. ADP could not reach its upstream in either environment, roster sync hit the reduced 45-second replay budget, and the legacy `nfl_data_py` play-by-play import failed while handling the blocked download. Weekly stats, longest plays, season stats, applicable share builders and the market audit completed. The transactions script printed an offline upstream error but returned 0. The runner’s ordinary failure handling worked and reached the prod copy after dev failed.
+
+The installed props unit and its alert unit were inspected read-only. The command propagates the runner’s failure and has an `OnFailure` hook to the operator journal. The replay verified the failure ledger and unit exit path without triggering the installed service.
+
+### The denominator change
+
+Pi’s earlier copy had 4,193 distinct prod player-market pairs. The later live baseline and the fresh prod copy each had 4,212 under the same normalized key. The earlier set is a strict subset. Zero pairs were removed, consolidated or renamed. The 19 new pairs came in later RotoWire captures on December 28 at 6:36 p.m. or 7:05 p.m. CT.
+
+| Player | New markets | Pairs |
+|---|---|---:|
+| Drew Allar | Interceptions thrown, pass attempts, pass completions, passing + rushing yards, passing touchdowns, rush attempts, rushing + receiving touchdowns | 7 |
+| Cade Klubnik | Interceptions thrown, pass attempts, pass completions, passing + rushing yards, passing touchdowns, rush attempts, rushing yards | 7 |
+| Tay Martin | Receptions | 1 |
+| Jonnu Smith | Rushing + receiving touchdowns | 1 |
+| Tyler Warren | Rushing + receiving touchdowns | 1 |
+| Cedrick Wilson | Receiving yards, receptions | 2 |
+
+### Commands and evidence
+
+From the feature worktree, run the frontend baseline command on each of the three revisions above.
+
+```bash
+/usr/bin/node node_modules/jest/bin/jest.js --runInBand --silent --no-cache \
+  components/Props/LockedResearch.test.tsx components/Props/SlatePlayerOffers.test.tsx
+
+/usr/bin/node node_modules/jest/bin/jest.js --runInBand --silent --no-cache \
+  components/Props components/Game components/HomeEdition
+/usr/bin/node --test --test-concurrency=2 mobile/tests/*.test.cjs
+```
+
+From `backend/`, only pass the detached backup paths to the verification commands. Saved payloads, the settlement reconciliation and the browser replay are in `/root/lp-nfl-prop-verify.J8WWQO` on the verification host.
+
+```bash
+export LP_ROTOWIRE_ARCHIVE=/root/legendarypicks/backend/data/rotowire-archive
+unshare -n lp-python -m pytest -q --tb=short
+unshare -n lp-python -m pytest -q test_props_without_filter.py test_prop_history_fix.py \
+  test_nfl_prop_market_history.py test_props_history.py
+
+proof=/root/lp-nfl-prop-verify.J8WWQO
+for db in picks.dev.db picks.db; do
+  unshare -n lp-python audit_nfl_prop_markets.py --db "$proof/$db" --check --json
+  unshare -n lp-python "$proof/original-board.py" "$proof/$db"
+done
+```
+
+The Chromium replay command from the worktree root is `node "$proof/browser.cjs" "$proof/$db.original-board.json"` for each backup. `reconcile.py` takes one backup path and attempts new grades before comparing all numeric grades against the branch history handler. Use a fresh copy for another newly graded count. The verification used zero ESPN requests. `boxscore-crosscheck.py` rechecks the completed stored summaries, `verify-pass-zero.py` checks the follow-up backfill on a copy and `nfl-daily-offline.sh` is the daily replay with backup paths, copied cache and local logging.
+
+## Original branch evaluation at 5abaa403
+
+
 Every NFL prop market we hold now has a chart field and a settlement field. On a copy of prod, 4,122 of 4,193 player-market pairs chart (98%). Before, 2,283 of 4,212 did (54%).
 
 Nothing here is merged or deployed. Prod and dev were only read. All writes went to copies of both databases.
@@ -152,9 +283,9 @@ Not done. Needs the owner's go.
 ```bash
 export LP_DB_PATH=/root/legendarypicks/backend/data/picks.db
 for y in $(seq 2010 2026); do
-  python3 ingest_nfl_weekly_stats.py --year $y --all-positions --add-missing-keys
+  lp-python ingest_nfl_weekly_stats.py --year $y --all-positions --add-missing-keys
 done
-python3 ingest_nfl_longest_plays.py --from-year 2010 --year 2026
+lp-python ingest_nfl_longest_plays.py --from-year 2010 --year 2026
 ```
 
 It took under 2 minutes with the files already downloaded. The files are 359 MB. They go to `/tmp` unless `--cache-dir` is set. The database file does not grow by a measurable amount.
@@ -163,7 +294,7 @@ It took under 2 minutes with the files already downloaded. The files are 359 MB.
    - From dev: prod also needs six schema updates that belong to other work (predictions, participation, collectibles). `migrate_schema.py --apply` took 15 minutes on the prod copy while the server was busy, and needs 4.7 GB free for its own backup.
    - Alone: cherry-pick this branch onto the prod revision. This route was not tested.
 4. Install `ops/systemd/legendarypicks-nfl-daily.service` and reload systemd.
-5. Check: `python3 audit_nfl_prop_markets.py --db data/picks.db --check` must exit 0. Then open the Props tab of an NFL game.
+5. Check: `lp-python audit_nfl_prop_markets.py --db data/picks.db --check` must exit 0. Then open the Props tab of an NFL game.
 6. The next settlement run grades about 8,400 old prod lines that had no field before.
 
 Rollback: put back the old image. The added fields can stay.
