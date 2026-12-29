@@ -513,7 +513,7 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
                 [component[0] for component in components],
                 [component[1] for component in components],
                 espn_id=prop["espn_id"],
-                missing_as_zero=league in ("ncaaf", "nfl"), league=league)
+                missing_as_zero=league == "ncaaf", league=league)
             if actual and league == "nfl" and stat_key == "total_touchdowns":
                 actual -= _nfl_return_touchdowns_counted_twice(box, prop)
         elif box and mapping is not None:

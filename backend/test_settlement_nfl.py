@@ -118,6 +118,16 @@ def test_requested_nfl_markets_settle_from_stored_boxscore():
     payload = json.loads(con.execute(
         "SELECT payload FROM game_summaries WHERE league='nfl'"
     ).fetchone()[0])
+    stats = payload["boxscore"]["players"][0]["statistics"]
+    for group in ("rushing", "kickReturns", "puntReturns", "defensive"):
+        category = next((s for s in stats if s["name"] == group), None)
+        if category is None:
+            category = {"name": group, "labels": ["TD"], "athletes": []}
+            stats.append(category)
+        category["athletes"].append({
+            "athlete": {"id": "1200", "displayName": "Example Receiver"},
+            "stats": ["0"] * len(category["labels"]),
+        })
     kicking = payload["boxscore"]["players"][1]["statistics"][0]
     kicking["labels"] += ["LONG", "XP", "PTS"]
     kicking["athletes"][0]["stats"] += ["52", "3/3", "9"]
@@ -201,3 +211,13 @@ def test_published_log_zero_inactive_withheld_and_half_sack_are_distinct():
     assert list(map(tuple, con.execute(
         "SELECT prop_id, actual_value, hit FROM prop_results ORDER BY prop_id"
     ))) == [(1, 0.0, 1), (2, None, None), (3, 0.5, 1)]
+
+
+def test_incomplete_nfl_boxscore_does_not_supply_zero_compound_components():
+    con = _database()
+    con.execute("DELETE FROM props")
+    con.execute("INSERT INTO props VALUES (1,1,'total_touchdowns',0.5,'over',12)")
+    result = settlement.settle_game(con, 1)
+    assert result["pending"] == 1
+    assert result["settled"] == 0
+    assert con.execute("SELECT COUNT(*) FROM prop_results").fetchone()[0] == 0

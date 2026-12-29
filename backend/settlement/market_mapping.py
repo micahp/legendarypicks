@@ -125,8 +125,8 @@ _NFL_KICKING_POINTS = (
 NFL_LOG_MARKETS = {"longest_pass_completion": "pass_long", "assisted_tackles": "def_tkl_ast"}
 
 # Compounds are explicit component lists rather than invented stored keys.
-# A football athlete missing from one component group recorded zero in that
-# category; at least one component still has to identify the athlete.
+# College fallback retains the existing omission rule. NFL requires the
+# complete component group or a reconciled game log.
 COMPOUND_MARKET_STAT = {
     ("mlb", "hits_runs_rbis"): (
         ("batting", "H"), ("batting", "R"), ("batting", "RBI"),
