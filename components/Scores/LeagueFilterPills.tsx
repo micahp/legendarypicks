@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import SportIcon from '../SportIcon'
 import LiveDot from '../LiveDot'
 
@@ -13,9 +15,8 @@ import LiveDot from '../LiveDot'
  *
  * The mapping is explicit and exported so the URL contract can keep its
  * promise: `?league=` still accepts every legacy league value (and now also
- * the sport names) and resolves to the same sport the reader picked. Selecting
- * a sport writes the sport name; a shared link with `?league=NCAAF` still
- * lands on Football with both fetches made.
+ * the sport names) and resolves to the corresponding sport pill. NFL and NCAAF
+ * URLs also select the matching football league on the scoreboard.
  *
  * Each pill is a real <button> with `aria-pressed`, so keyboard users tab to
  * it and press Enter/Space, and assistive tech hears the on/off state —
@@ -26,6 +27,15 @@ import LiveDot from '../LiveDot'
 export type SportFilter =
   | 'All' | 'Basketball' | 'Baseball' | 'Hockey' | 'Football'
   | 'Soccer' | 'Tennis' | 'MMA' | 'Esports'
+
+export type ScoreFilter = SportFilter | 'NFL' | 'NCAAF'
+
+const FOOTBALL_FILTERS = [
+  { value: 'Football', label: 'All football' },
+  { value: 'NFL', label: 'NFL' },
+  { value: 'NCAAF', label: 'College football' },
+] as const
+const FOOTBALL_MENU_WIDTH = 176
 
 export const SPORTS: { name: SportFilter }[] = [
   { name: 'All' },
@@ -110,10 +120,61 @@ export default function LeagueFilterPills({
   onChange,
   live,
 }: {
-  value: string
-  onChange: (sport: SportFilter) => void
+  value: ScoreFilter
+  onChange: (filter: ScoreFilter) => void
   live?: LivePill
 }) {
+  const sportValue = sportForQuery(value)
+  const footballButton = useRef<HTMLButtonElement>(null)
+  const footballMenu = useRef<HTMLDivElement>(null)
+  const [menuPosition, setMenuPosition] = useState<{ left: number; top: number } | null>(null)
+
+  useEffect(() => {
+    if (!menuPosition) return
+    if (sportValue !== 'Football') {
+      setMenuPosition(null)
+      return
+    }
+    footballMenu.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
+    const dismiss = () => setMenuPosition(null)
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!footballButton.current?.contains(target) && !footballMenu.current?.contains(target)) dismiss()
+    }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      dismiss()
+      footballButton.current?.focus()
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleEscape)
+    window.addEventListener('resize', dismiss)
+    window.addEventListener('scroll', dismiss, true)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleEscape)
+      window.removeEventListener('resize', dismiss)
+      window.removeEventListener('scroll', dismiss, true)
+    }
+  }, [menuPosition, sportValue])
+
+  const toggleFootball = () => {
+    if (sportValue !== 'Football') {
+      onChange('Football')
+      return
+    }
+    if (menuPosition) {
+      setMenuPosition(null)
+      return
+    }
+    const rect = footballButton.current?.getBoundingClientRect()
+    if (!rect) return
+    setMenuPosition({
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - FOOTBALL_MENU_WIDTH - 8)),
+      top: rect.bottom + 6,
+    })
+  }
+
   return (
     <div
       role="group"
@@ -139,13 +200,18 @@ export default function LeagueFilterPills({
         </button>
       ) : null}
       {SPORTS.map((sport) => {
-        const active = value === sport.name
+        const active = sportValue === sport.name
+        const isFootball = sport.name === 'Football'
+        const hasFootballMenu = isFootball && active
         return (
           <button
             type="button"
             key={sport.name}
+            ref={isFootball ? footballButton : undefined}
             aria-pressed={active}
-            onClick={() => onChange(sport.name)}
+            aria-expanded={hasFootballMenu ? Boolean(menuPosition) : undefined}
+            aria-controls={hasFootballMenu && menuPosition ? 'scoreboard-football-leagues' : undefined}
+            onClick={isFootball ? toggleFootball : () => { setMenuPosition(null); onChange(sport.name) }}
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
               active
                 ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
@@ -154,9 +220,32 @@ export default function LeagueFilterPills({
           >
             <SportIcon league={sport.name} className="h-4 w-4" />
             {sport.name}
+            {hasFootballMenu && (
+              <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 12 12" fill="currentColor">
+                <path d="M2 4h8L6 8z" />
+              </svg>
+            )}
           </button>
         )
       })}
+      {menuPosition && sportValue === 'Football' && createPortal(
+        <div id="scoreboard-football-leagues" ref={footballMenu} role="group" aria-label="Football leagues"
+          style={{ ...menuPosition, width: FOOTBALL_MENU_WIDTH }}
+          className="fixed z-50 rounded-xl border border-zinc-700 bg-zinc-900 p-1.5 shadow-xl">
+          {FOOTBALL_FILTERS.map((option) => (
+            <button key={option.value} type="button" aria-pressed={value === option.value}
+              onClick={() => {
+                onChange(option.value)
+                setMenuPosition(null)
+                footballButton.current?.focus({ preventScroll: true })
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-zinc-800 aria-pressed:bg-emerald-500/10 aria-pressed:text-emerald-300">
+              {option.label}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

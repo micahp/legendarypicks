@@ -64,7 +64,12 @@ describe('/scores sport filter', () => {
     render(<ScoresPage />)
     // All on first paint fans out over every league.
     await waitFor(() => expect(getGames.mock.calls.some((c) => c[0] === 'cod')).toBe(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Football' }))
+    const football = screen.getByRole('button', { name: 'Football' })
+    expect(football.querySelectorAll('svg')).toHaveLength(1)
+    fireEvent.click(football)
+    expect(football.querySelectorAll('svg')).toHaveLength(2)
+    expect(football.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('group', { name: 'Football leagues' })).toBeNull()
     await waitFor(() => expect(getGames.mock.calls.some((c) => c[0] === 'nfl' && c[1] === today)).toBe(true))
     await waitFor(() => expect(getGames.mock.calls.some((c) => c[0] === 'ncaaf' && c[1] === today)).toBe(true))
     await waitFor(() => expect(screen.getByText('NFL-GAME')).toBeTruthy())
@@ -88,8 +93,60 @@ describe('/scores sport filter', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Football' }))
     await waitFor(() => expect(screen.getByText('NFL-GAME')).toBeTruthy())
     await waitFor(() => expect(screen.getByText('NCAAF-GAME')).toBeTruthy())
-    expect(screen.getByText('NFL')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'NFL' })).toBeTruthy()
     expect(screen.getByText('NCAAF')).toBeTruthy()
+  })
+
+  it('switches between individual football leagues and returns to both', async () => {
+    mockRouter.query = { league: 'Football' }
+    getGames.mockImplementation((league: string, date: string) => Promise.resolve([
+      game(league, league.toUpperCase(), date),
+    ]))
+    render(<ScoresPage />)
+    await screen.findByText('ncaaf')
+    const football = screen.getByRole('button', { name: 'Football' })
+    expect(football.getAttribute('aria-expanded')).toBe('false')
+    expect(football.querySelectorAll('svg')).toHaveLength(2)
+
+    for (const [label, key, code] of [['NFL', 'nfl', 'NFL'], ['College football', 'ncaaf', 'NCAAF']]) {
+      getGames.mockClear()
+      fireEvent.click(football)
+      expect(football.getAttribute('aria-expanded')).toBe('true')
+      fireEvent.click(screen.getByRole('button', { name: label }))
+      expect(await screen.findByText(key)).toBeTruthy()
+      expect(football.getAttribute('aria-expanded')).toBe('false')
+      fireEvent.click(football)
+      expect(screen.getByRole('button', { name: label }).getAttribute('aria-pressed')).toBe('true')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('group', { name: 'Football leagues' })).toBeNull()
+      expect(getGames.mock.calls.map(([league]) => league)).toEqual([key])
+      expect(mockRouter.push).toHaveBeenLastCalledWith(
+        { pathname: '/scores', query: { league: code } }, undefined, { shallow: true },
+      )
+    }
+
+    fireEvent.click(football)
+    fireEvent.click(screen.getByRole('button', { name: 'All football' }))
+    expect(await screen.findByText('nfl')).toBeTruthy()
+    expect(screen.getByText('ncaaf')).toBeTruthy()
+  })
+
+  it('uses only the deep-linked league to find the next game date', async () => {
+    mockRouter.query = { date: '2026-12-26', league: 'NCAAF', live: '1' }
+    getGames.mockResolvedValue([])
+    getNeighbour.mockResolvedValue('2026-12-31')
+    render(<ScoresPage />)
+    const football = screen.getByRole('button', { name: 'Football' })
+    fireEvent.click(football)
+    expect(screen.getByRole('button', { name: 'College football' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(getNeighbour).toHaveBeenCalledWith(['ncaaf'], '2026-12-26', 1)
+    await waitFor(() => expect(mockRouter.push).toHaveBeenLastCalledWith(
+      { pathname: '/scores', query: { league: 'NCAAF', date: '2026-12-31', live: '1' } },
+      undefined,
+      { shallow: true },
+    ))
   })
 
   it('a legacy ?league= value selects the sport it used to filter', async () => {
