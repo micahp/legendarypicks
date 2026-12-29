@@ -208,6 +208,30 @@ def image_for(result: Dict[str, Any], slot: str) -> Optional[Dict[str, Any]]:
     }
 
 
+def team_photo(con, league: str, teams, slot: str, now: Optional[dt.datetime] = None,
+               media: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """For a story about a game, not a player: the best real photo of an active player on one of
+    these teams, first team first at equal tier. The caption names him, so nobody has to guess who
+    is shown. None when neither team has one; the page then draws its team graphic."""
+    init(con)
+    found = []
+    for order, team in enumerate(t for t in teams if t):
+        for (pid,) in con.execute("""SELECT DISTINCT i.player_id FROM athlete_images i JOIN players p
+                ON p.id = CAST(i.player_id AS INTEGER) AND p.league = i.league
+                WHERE i.league=? AND i.team=? AND i.status='usable' AND i.kind='photo'
+                AND p.team = i.team AND COALESCE(p.active, 1) = 1""", (league, team)):
+            res = lookup(con, {"league": league, "player": pid, "team": team, "opponent": "*", "slot": slot},
+                         now=now, media=media, kinds=REAL_PHOTOS)
+            if res["usable"]:
+                found.append(((_rank(res["item"], "*")[1], order, int(pid)), res))
+    if not found:
+        return None
+    res = min(found, key=lambda f: f[0])[1]
+    image, name = image_for(res, slot), res["item"].get("player")
+    image["caption"] = image["archive_caption"] = " · ".join(x for x in (name, image.get("caption")) if x)
+    return image
+
+
 def enqueue(con, job: Dict[str, Any], now: Optional[dt.datetime] = None) -> None:
     """Queue a job for the background pipeline, or raise the priority of the one queued.
     Opponent-neutral first: a generic image serves every game this season."""

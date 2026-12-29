@@ -155,6 +155,12 @@ def load_image(con, request: dict, now: dt.datetime) -> dict:
     return editorial_images.resolve(con, request, now=now, kinds=editorial_images.REAL_PHOTOS, queue="free")
 
 
+def load_team_image(con, league: str, teams: list, slot: str, now: dt.datetime) -> Optional[dict]:
+    """The photo for a story about a game rather than one player (editorial_images.team_photo)."""
+    import editorial_images
+    return editorial_images.team_photo(con, league, teams, slot, now=now)
+
+
 def load_trending(con, day: str) -> list:
     _ensure_opens(con)
     names = ("pl.name", "pl.team", "LEFT JOIN players pl ON pl.id = o.player_id")
@@ -171,7 +177,8 @@ def load_trending(con, day: str) -> list:
 LOADERS: Dict[str, Callable] = {
     "games": load_games, "lead": load_lead, "stories": load_stories, "around": load_around,
     "board_props": load_board_props, "provider_health": load_provider_health,
-    "trending": load_trending, "image": load_image, "espn_game_id": load_espn_game_id,
+    "trending": load_trending, "image": load_image, "team_image": load_team_image,
+    "game": story_lead.load_game, "espn_game_id": load_espn_game_id,
     "history": story_lead.load_history,
 }
 
@@ -266,6 +273,18 @@ def _image(con, L, league: str, player_id, team: Optional[str], opponent: Option
         absent["images"] = f"image library unavailable: {exc or type(exc).__name__}"
         return None
     return out.get("image")
+
+
+def _team_image(con, L, league: str, game: Optional[dict], first: Optional[str], slot: str,
+                now: dt.datetime, absent: dict) -> Optional[dict]:
+    """A captioned photo of a player on one of the two teams, the story's own team first."""
+    teams = [((game or {}).get(side) or {}).get("abbrev") for side in ("home", "away")]
+    teams.sort(key=lambda t: t != first)
+    try:
+        return L["team_image"](con, league, teams, slot, now)
+    except Exception as exc:
+        absent["images"] = f"image library unavailable: {exc or type(exc).__name__}"
+        return None
 
 
 def _research_card(lead: dict, frozen: bool) -> dict:
@@ -424,9 +443,12 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     leads.sort(key=lambda l: (l["frozen"], -l["rank_score"], l.get("start_time") or ""))
     games = {(g["league"], g["game_id"]): g for g in slate}
     for i, l in enumerate(leads[:1 + DISCOVERIES]):
-        if l.get("current"):
-            continue  # a recap may feature a different player than the pregame chart
         f = l.get("featured") or {}
+        if l.get("current"):
+            # The result's own subject, never the pregame player: his prop did not drive the result.
+            who = l["current"].get("subject") or {}
+            f = {"player_id": who.get("lp_id"), "player": who.get("name"),
+                 "team": who.get("team") or l["current"].get("team")}
         opp = _opponent(games.get((l["league"], str(l["game_id"]))) or {}, f.get("team"))
         slots = ("hero", "mobile") if i == 0 else ("story", "hero", "mobile")
         game = games.get((l["league"], str(l["game_id"]))) or {}
@@ -437,6 +459,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         l["images"] = {slot: _image(con, L, l["league"], f.get("player_id"), f.get("team"), opp, slot, now, absent,
                                     name=f.get("player"), team_name=team_name, priority=priority)
                        for slot in slots}
+        if l.get("current") and not f["player_id"]:
+            l["images"] = {slot: _team_image(con, L, l["league"], game, f["team"], slot, now, absent) for slot in slots}
     lead = leads[0] if leads else None
     if lead is None:
         absent["lead"] = ("no game today has a verified featured prop" if slate
@@ -462,7 +486,14 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             continue  # a recap carries its own photo or score graphic, chosen for its headline (game_story_feed.enrich)
         f = ((st.get("lead") or {}).get("featured") or {})
         game = games.get((st.get("league"), str(st.get("game_id"))))
-        if game and f.get("player_id"):
+        if not game:  # a preview can be for tomorrow, off today's slate
+            try:
+                game = L["game"](con, st.get("league"), str(st.get("game_id")))
+            except Exception as exc:
+                absent[f"game_{st.get('league')}_{st.get('game_id')}"] = f"game read failed: {type(exc).__name__}"
+        if game and not f.get("player_id"):
+            st["image"] = _team_image(con, L, st["league"], game, None, "story", now, absent)
+        elif game:
             st["image"] = _image(con, L, st["league"], f["player_id"], f.get("team"),
                                  _opponent(game, f.get("team")), "story", now, absent,
                                  name=f.get("player"), priority=4)

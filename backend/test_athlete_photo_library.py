@@ -341,6 +341,14 @@ class HomeShowsOnlyRealPhotos(Base):
         self.assertFalse(lib.lookup(self.con, {**req, "slot": "hero"}, kinds=lib.REAL_PHOTOS)["usable"])
         self.assertTrue(lib.lookup(self.con, {**req, "slot": "story"}, kinds=lib.REAL_PHOTOS)["usable"])
 
+    def test_a_game_story_gets_a_named_player_who_is_still_on_the_team(self):
+        self.fill()
+        image = lib.team_photo(self.con, "nhl", ["CHI", None, "MIN"], "story", now=NOW)
+        self.assertTrue(image["archive_caption"].startswith("Matt Boldy · File photo"), image["archive_caption"])
+        self.assertIsNone(lib.team_photo(self.con, "nhl", ["CHI"], "story", now=NOW))
+        self.con.execute("UPDATE players SET team='CHI' WHERE id=?", (BOLDY,))  # traded: the MIN row no longer serves
+        self.assertIsNone(lib.team_photo(self.con, "nhl", ["CHI", "MIN"], "story", now=NOW))
+
     def test_home_asks_for_real_photos_on_the_free_queue(self):
         import home_edition
         seen = {}
