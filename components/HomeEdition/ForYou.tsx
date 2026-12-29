@@ -5,14 +5,15 @@
 // What each item says comes from components/HomeEdition/forYouFeed.ts.
 import Link from 'next/link'
 import { useState } from 'react'
+import type { SyntheticEvent } from 'react'
 import MiniCard from '../Collectibles/MiniCard'
 import TeamLogo from '../TeamLogo'
 import { supportsCrowd } from '../Game/Community'
 import type { EditorialImage, SlateGame } from './types'
 import type { ForYouState } from './useForYou'
-import { postNextGoalPick, postWinnerPick } from './useForYou'
+import { postNextGoalPick, postWinnerPick, useFinalScore } from './useForYou'
 import {
-  DRAW_LEAGUES, earnedCrowd, earnedHeadline, keyOf, leagueLabel, parseStatLine, shortAgo, startLabel,
+  DRAW_LEAGUES, SLOT_BOX, anchor, earnedCrowd, earnedHeadline, keyOf, leagueLabel, parseStatLine, shortAgo, startLabel,
 } from './forYouFeed'
 import type { CardPhoto, Item } from './forYouFeed'
 
@@ -110,7 +111,7 @@ function Personalize({ leagues, chosen, save }: { leagues: string[]; chosen: str
 function ItemView({ item, state }: { item: Item; state: ForYouState }) {
   switch (item.kind) {
     case 'earned': return <Earned item={item} />
-    case 'live_pick': return <LivePickRow item={item} />
+    case 'live_pick': return <LivePickRow item={item} saved={item.pick === 'next_goal' && state.savedGoal === String(item.game.game_id)} />
     case 'live_question': return <LiveQuestion item={item} state={state} />
     case 'upcoming': return <Upcoming item={item} state={state} />
   }
@@ -125,17 +126,24 @@ function Avatar({ name }: { name: string }) {
 }
 
 // A library photo with the credit its license asks for, kept clear of the card on the right.
-function InsetPhoto({ image }: { image: CardPhoto | EditorialImage }) {
+function InsetPhoto({ image, slot }: { image: CardPhoto | EditorialImage; slot: { w: number; h: number } }) {
   const ed = image as EditorialImage
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const credit = [ed.test_only ? 'Test only' : null, ed.disclosure, ed.archive_caption,
     image.credit && image.credit !== ed.disclosure ? image.credit : null].filter(Boolean).join(' · ')
+  const place = (e: SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget
+    if (img.naturalWidth && img.clientWidth) {
+      setPos(anchor(image.focal, { w: img.naturalWidth, h: img.naturalHeight }, { w: img.clientWidth, h: img.clientHeight }, slot))
+    }
+  }
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover"
-        style={{ objectPosition: `${image.focal?.x ?? 50}% ${image.focal?.y ?? 30}%` }} />
+      <img src={image.url} alt="" loading="lazy" decoding="async" onLoad={place} className="absolute inset-0 h-full w-full object-cover"
+        style={{ objectPosition: pos ? `${pos.x}% ${pos.y}%` : `${image.focal?.x ?? 50}% 20%`, opacity: pos ? 1 : 0, transition: 'opacity .2s' }} />
       {credit && (
-        <span className="absolute bottom-1.5 left-1.5 max-w-[58%] truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white/90 bg-black/55">{credit}</span>
+        <span className="absolute bottom-1.5 left-1.5 max-w-[60%] rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white/90">{credit}</span>
       )}
     </>
   )
@@ -146,11 +154,14 @@ function Earned({ item }: { item: Of<'earned'> }) {
   const who = card.signature && card.signature !== 'LP fan' ? card.signature : 'You'
   const crowd = earnedCrowd(card)
   const line = parseStatLine(card.statLine)
+  const final = useFinalScore(card.league, card.gameId, card.gameDate, !!game || !!line)
   const result = game
     ? { text: scoreline(game), state: game.state === 'post' ? (game.status_detail || 'Final') : game.state === 'in' ? liveClock(game) : '' }
     : line
       ? { text: `${line.away} ${line.awayScore} – ${line.homeScore} ${line.home}`, state: 'Final' }
-      : { text: [card.away, card.home].filter(Boolean).join(' vs '), state: card.gameDate ? new Date(`${card.gameDate}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '' }
+      : final
+        ? { text: `${final.away} ${final.awayScore} – ${final.homeScore} ${final.home}`, state: final.final ? 'Final' : '' }
+        : { text: [card.away, card.home].filter(Boolean).join(' vs '), state: card.gameDate ? new Date(`${card.gameDate}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '' }
   return (
     <article>
       <div className="flex items-center gap-3">
@@ -162,15 +173,15 @@ function Earned({ item }: { item: Of<'earned'> }) {
         <span className="ml-auto shrink-0 text-[13px] font-bold text-lp-accent">Card earned</span>
       </div>
       <h3 className="mt-3 text-[24px] font-black leading-tight tracking-[-0.02em]">{earnedHeadline(card)}</h3>
-      <Link href={`/c/${card.code}`} aria-label={`Open your ${card.name} card`} className="relative mt-4 block aspect-[358/163]">
+      <Link href={`/c/${card.code}`} aria-label={`Open your ${card.name} card`} className="relative mt-4 block aspect-[358/163] md:max-w-[560px]">
         <div className="absolute inset-0 overflow-hidden rounded-xl"
           style={item.image ? undefined : { background: `linear-gradient(110deg, ${card.color || '#1e293b'}, #04060b)` }}>
-          {item.image && <InsetPhoto image={item.image} />}
+          {item.image && <InsetPhoto image={item.image} slot={item.imageSlot === 'story' ? SLOT_BOX.story : SLOT_BOX.mobile} />}
         </div>
-        <MiniCard card={card} className="absolute -top-[7%] right-[3%] h-[114%] rotate-[3deg]" />
+        <MiniCard card={card} className="absolute -top-[6%] right-[3%] h-[112%] rotate-[3deg]" />
       </Link>
       {result.text && (
-        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="relative z-10 mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 md:max-w-[560px]">
           <p className="text-[17px] font-black">
             {result.text}
             {result.state && <span className="ml-2 text-xs font-bold uppercase text-lp-muted">{result.state}</span>}
@@ -188,7 +199,7 @@ function Earned({ item }: { item: Of<'earned'> }) {
 function LiveHeader({ game }: { game: SlateGame }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <p className="text-[13px] font-bold uppercase text-lp-live">
+      <p className="min-w-0 text-[13px] font-bold uppercase text-lp-live">
         <span aria-hidden>● </span>Live{liveClock(game) && <span className="ml-3 normal-case">{liveClock(game)}</span>}
       </p>
       <p className="shrink-0 text-[15px] font-black">{scoreline(game)}</p>
@@ -212,7 +223,7 @@ function Portrait({ photo, league, team, size }: { photo: CardPhoto | null | und
   )
 }
 
-function LivePickRow({ item }: { item: Of<'live_pick'> }) {
+function LivePickRow({ item, saved }: { item: Of<'live_pick'>; saved: boolean }) {
   const { game } = item
   return (
     <div>
@@ -222,6 +233,7 @@ function LivePickRow({ item }: { item: Of<'live_pick'> }) {
         <span className="min-w-0">
           <span className="block truncate text-[18px] font-black">{item.name}</span>
           <span className="block text-[15px] text-lp-muted">{item.progress}</span>
+          {saved && <span role="status" className="block text-[13px] font-bold text-lp-accent">Saved. The server has your pick.</span>}
         </span>
         <span aria-hidden className="ml-auto text-xl text-lp-accent">→</span>
       </Link>
@@ -237,12 +249,12 @@ function LiveQuestion({ item, state }: { item: Of<'live_question'>; state: ForYo
   const choose = async (athleteId: string, name: string) => {
     setSaving(athleteId); setError(null)
     const out = await postNextGoalPick(game.league, String(game.game_id), athleteId)
-    if (!out.ok) { setSaving(null); setError(out.error); return }
+    if (!out.ok) { setSaving(null); setError(out.error || 'The pick was not saved.'); return }
     // Read the pick back from the server before saying it is in; the feed then shows it as yours.
     const back = await state.readLive(game.league, String(game.game_id))
     setSaving(null)
     const found = back?.picks.some((p) => p.athleteId === athleteId && (p.settledAt === null || p.settledAt === undefined))
-    if (found) setSaved(`${name} is your pick to score next.`)
+    if (found) { setSaved(`${name} is your pick to score next.`); state.setSavedGoal(String(game.game_id)) }
     else setError('The pick was sent, but it did not show on your picks yet. Check the game page.')
   }
   return (
@@ -278,12 +290,16 @@ function Upcoming({ item, state }: { item: Of<'upcoming'>; state: ForYouState })
   const choose = async (side: string) => {
     setSaving(side); setError(null)
     const out = await postWinnerPick(game.league, key, side)
-    if (!out.ok) { setSaving(null); setError(out.error); return }
-    // The confirmation is the server's own record, read back.
+    if (!out.ok) { setSaving(null); setError(out.error || 'The pick was not saved.'); return }
+    // Hold this game in place before the picks re-read, so the block never jumps to the next game
+    // between the save and its confirmation. The confirmation is the server's own record, read back.
+    state.setHeld(key)
     const rows = await state.picks.refresh()
     setSaving(null)
     if (!rows?.some((p) => p.matchKey === key && p.side === side)) setError('The pick was sent, but it did not show on your picks yet.')
   }
+  const justSaved = state.held === key && !!picked
+  const pickedName = sides.find((s) => s.side === picked)?.name
   const lock = new Date(Date.parse(game.start_time || '')).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' })
   return (
     <div>
@@ -305,9 +321,14 @@ function Upcoming({ item, state }: { item: Of<'upcoming'>; state: ForYouState })
           )
         })}
       </div>
-      <p aria-live="polite" className={`mt-2 text-sm ${error ? 'text-lp-neg' : 'text-lp-muted'}`}>
-        {error || (picked ? `Your pick is saved. It locks at ${lock} CT.` : '')}
+      <p aria-live="polite" className={`mt-2 text-sm ${error ? 'text-lp-neg' : justSaved ? 'font-bold text-lp-accent' : 'text-lp-muted'}`}>
+        {error || (justSaved ? `Saved: ${pickedName} to win. It locks at ${lock} CT.` : picked ? `Your pick is saved. It locks at ${lock} CT.` : '')}
       </p>
+      {justSaved && (
+        <button type="button" onClick={() => state.setHeld(null)} className="mt-2 text-[15px] font-bold text-lp-accent">
+          Next game <span aria-hidden>→</span>
+        </button>
+      )}
     </div>
   )
 }

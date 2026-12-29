@@ -101,8 +101,11 @@ describe('For You on Home', () => {
     const home = nextPre.home.nickname || nextPre.home.name
     await act(async () => { fireEvent.click(await fy.findByRole('button', { name: home })) })
     expect(posts).toEqual([{ url: '/api/sports/picks', body: { league: nextPre.league, matchKey: `${nextPre.league}:${nextPre.game_id}`, side: 'B' } }])
-    await waitFor(() => expect(fy.getByText(/Your pick is saved\. It locks at/)).toBeTruthy())
+    // The saved pick stays on screen with the server's confirmation until the fan moves on.
+    await waitFor(() => expect(fy.getByText(new RegExp(`Saved: ${home} to win\\. It locks at`))).toBeTruthy())
     expect(fy.getByRole('button', { pressed: true, name: new RegExp(home!) })).toBeTruthy()
+    fireEvent.click(fy.getByRole('button', { name: 'Next game' }))
+    expect(fy.queryByText(/Saved: /)).toBeNull()
   })
 
   it('saves a next-goal pick, then shows it as the fan’s live pick', async () => {
@@ -110,6 +113,7 @@ describe('For You on Home', () => {
     await act(async () => { fireEvent.click(await fy.findByRole('button', { name: 'Pick Alex Laferriere (LA) to score next' })) })
     expect(posts[0]).toEqual({ url: '/api/sports/live-picks', body: { league: 'nhl', gameId: '401893018', athleteId: '4697725' } })
     await waitFor(() => expect(fy.getByText('Your pick to score next · 1 shot')).toBeTruthy())
+    expect(fy.getByText('Saved. The server has your pick.')).toBeTruthy()
     expect(fy.queryByText('Who scores next?')).toBeNull()
   })
 

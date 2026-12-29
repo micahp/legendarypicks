@@ -15,7 +15,7 @@ export default function MiniCard({ card, className = '', style }: { card: Earned
   const last = card.subject === 'team' ? (card.team || words[words.length - 1]) : words.length > 1 ? words.slice(1).join(' ') : words[0]
   const photo = card.photo?.url
   return (
-    <div aria-hidden className={`aspect-[1/1.4] rounded-[7%] p-[5%] shadow-[0_10px_24px_rgba(0,0,0,0.55)] ${className}`} style={{ background: FOIL, ...style }}>
+    <div aria-hidden className={`aspect-[1/1.4] rounded-[7%] p-[5%] shadow-[0_10px_24px_rgba(0,0,0,0.55)] [container-type:inline-size] ${className}`} style={{ background: FOIL, ...style }}>
       <div className="relative h-full w-full overflow-hidden rounded-[5%]"
         style={{ background: `radial-gradient(circle at 50% 38%, ${main}ee, ${main} 55%, #04060b 100%)` }}>
         <div className="absolute right-0 top-0 h-[35%] w-[40%] opacity-85"
@@ -32,7 +32,9 @@ export default function MiniCard({ card, className = '', style }: { card: Earned
           <div className="absolute right-[7%] top-[2%] text-[16px] font-black italic text-white [text-shadow:0_2px_6px_rgba(0,0,0,.6)]">{card.jersey}</div>
         )}
         <div className="absolute inset-x-[6%] bottom-[5%]">
-          <div className="break-words text-[17px] font-black uppercase italic leading-[0.95] tracking-[-0.5px] text-white [text-shadow:0_2px_8px_rgba(0,0,0,.75)]">{last}</div>
+          {/* One line, never split mid-word: the size shrinks with the name's length to fit the card. */}
+          <div className="overflow-hidden whitespace-nowrap font-black uppercase italic leading-[0.95] tracking-[-0.5px] text-white [text-shadow:0_2px_8px_rgba(0,0,0,.75)]"
+            style={{ fontSize: `min(17px, ${Math.round(900 / Math.max(4, (last || '').length)) / 10}cqw)` }}>{last}</div>
           <div className="mt-1 px-1 py-[2px] text-center text-[8px] font-black uppercase italic text-[#07080b]"
             style={{ background: card.kind === 'game_night' ? '#dfe6f2' : accent, clipPath: 'polygon(3% 0, 100% 0, 97% 100%, 0 100%)' }}>{card.ribbon}</div>
         </div>

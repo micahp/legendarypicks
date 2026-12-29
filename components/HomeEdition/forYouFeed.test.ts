@@ -1,5 +1,5 @@
 import fx from './for-you-fixture.json'
-import { earnedCrowd, earnedHeadline, forYouFeed, parseStatLine, shortAgo, startLabel } from './forYouFeed'
+import { SLOT_BOX, anchor, earnedCrowd, earnedHeadline, forYouFeed, parseStatLine, shortAgo, startLabel } from './forYouFeed'
 import type { EarnedCard, LiveOptions, PickRow } from './forYouFeed'
 import type { SlateGame, StoryCard } from './types'
 
@@ -92,5 +92,35 @@ describe('For You wording', () => {
     expect(startLabel('2026-12-30T01:00Z', NOW).when).toBe('Tomorrow, 7 PM CT')
     expect(shortAgo(NOW - 12 * 60000, NOW)).toBe('12m ago')
     expect(shortAgo(NOW - 3 * 3600e3, NOW)).toBe('3h ago')
+  })
+})
+
+describe('inset photo anchor', () => {
+  // A portrait library photo, 800 x 1200, face a fifth of the way down. Its "mobile" slot position
+  // (358 x 340 box, face a third down) is what the API returns; reused as is in the 358 x 163 box it
+  // put the face above the top edge.
+  const natural = { w: 800, h: 1200 }
+  const slotY = ((0.2 * 537) - 0.3 * 340) / (537 - 340) * 100
+  it('puts the face a little above the middle of the wide box', () => {
+    const { x, y } = anchor({ x: 50, y: slotY }, natural, { w: 358, h: 163 }, SLOT_BOX.mobile)
+    expect(x).toBe(50)
+    const faceInBox = 0.2 * 537 - (y / 100) * (537 - 163)
+    expect(Math.round(faceInBox)).toBe(Math.round(0.4 * 163))
+  })
+  it('falls back to the middle when the image has no room to move', () => {
+    expect(anchor({ x: 50, y: 35 }, { w: 358, h: 163 }, { w: 358, h: 163 }, SLOT_BOX.story)).toEqual({ x: 50, y: 50 })
+  })
+})
+
+describe('a saved pick stays put', () => {
+  it('keeps the just-picked upcoming game in place instead of jumping to the next one', () => {
+    const extra = { ...nextPre, game_id: 'second-pre', start_time: '2026-12-29T04:00Z' } as SlateGame
+    const slate = [...games, extra]
+    const picked: PickRow = { matchKey: `${nextPre.league}:${nextPre.game_id}`, league: nextPre.league, side: 'B', result: null }
+    const moved = forYouFeed({ games: slate, stories, picks: [picked], cards: [], live: {}, now: NOW })
+    expect(moved.groups.flat().find((i) => i.kind === 'upcoming')!.key).toBe(`next:${nextPre.league}:second-pre`)
+    const held = forYouFeed({ games: slate, stories, picks: [picked], cards: [], live: {}, hold: picked.matchKey, now: NOW })
+    const up = held.groups.flat().find((i) => i.kind === 'upcoming')!
+    expect(up.kind === 'upcoming' && [up.game.game_id, up.pick?.side]).toEqual([nextPre.game_id, 'B'])
   })
 })

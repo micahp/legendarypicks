@@ -76,7 +76,8 @@ async function open(browser, { device, theme, view, routes = {} }) {
 }
 
 async function measure(page) {
-  return page.evaluate(() => {
+  return page.evaluate((src) => {
+    const overflowers = eval(src)
     const s = document.querySelector('section[aria-label="For You"]')
     if (!s) return { forYou: false }
     const bands = [...s.querySelectorAll('[data-testid="for-you-band"]')].map((b) => { const r = b.getBoundingClientRect(); return { h: r.height, left: r.left, right: Math.round(r.right), bg: getComputedStyle(b).backgroundColor } })
@@ -90,9 +91,19 @@ async function measure(page) {
       heading: getComputedStyle(s.querySelector('h2')).fontSize + ' ' + getComputedStyle(s.querySelector('h2')).fontWeight,
       groups: s.innerText.split('\n').filter(Boolean).slice(0, 40).join(' | '),
       bottomNav: nav ? getComputedStyle(nav).display : 'none',
+      overflowers: overflowers(),
     }
-  })
+  }, overflowers)
 }
+
+// What pokes past the right edge (the 320px page measured 347px wide on 727c94a8): every element
+// whose right edge is past the viewport and that is not inside a sideways-scrolling row.
+const overflowers = `() => [...document.querySelectorAll('body *')].filter((el) => {
+  const r = el.getBoundingClientRect()
+  if (r.width === 0 || r.right <= innerWidth + 1) return false
+  for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return false }
+  return true
+}).slice(0, 8).map((el) => ({ tag: el.tagName, cls: String(el.className).slice(0, 80), right: Math.round(el.getBoundingClientRect().right), text: (el.innerText || '').slice(0, 40), inForYou: !!el.closest('section[aria-label="For You"]') }))`
 
 ;(async () => {
   const browser = await chromium.launch()
@@ -109,6 +120,15 @@ async function measure(page) {
       log(tag, JSON.stringify(await measure(page)), 'errors:', JSON.stringify(errors))
       await ctx.close()
     }
+  }
+
+  // Is the 320px overflow new? The same check on the managed dev site (read only).
+  {
+    const ctx = await browser.newContext({ viewport: views['320'], deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: 'America/Chicago' })
+    const page = await ctx.newPage()
+    await page.goto('http://127.0.0.1:3096/', { waitUntil: 'networkidle', timeout: 90000 }); await page.waitForTimeout(2500)
+    log('dev-320', JSON.stringify(await page.evaluate((src) => ({ width: document.scrollingElement.scrollWidth, overflowers: eval(src)() }), overflowers)))
+    await ctx.close()
   }
 
   // Side by side with v3: the mockup at 390 CSS px next to our 390px dark For You.
@@ -153,7 +173,7 @@ async function measure(page) {
     if (await group.count()) {
       const name = await group.first().innerText()
       await group.first().click(); await page.waitForTimeout(3000)
-      log('winner pick', name, '->', await fy.getByText(/Your pick is saved|not saved|locked|not show/).first().innerText().catch(() => 'no message'))
+      log('winner pick', name, '->', await fy.getByText(/Saved: |not saved|locked|not show/).first().innerText().catch(() => 'no message'), '| Next game button:', await fy.getByRole('button', { name: 'Next game' }).count() > 0)
       await fy.screenshot({ path: `${OUT}/flow-winner-pick-saved.png` })
     } else log('winner pick: no upcoming game in a pick league right now')
     await ctx.close()
@@ -195,10 +215,11 @@ cd /root/legendarypicks && git worktree remove --force /root/lp-for-you
 Send back: the tested commit, the jest/tsc/pytest tails, `checks.txt`, both side-by-side PNGs and the
 per-view For You PNGs. What to look for in `checks.txt`:
 
+- `overflowers` is empty at every width (and `dev-320` shows whether any overflow was already on dev).
 - Every band `h` is 10, `left` 0 and `right` equals the viewport; `bg` is `rgb(0, 0, 0)` in dark and
   `rgb(245, 246, 248)` in light. `pageScrollsSideways` is false at every width.
 - Pills: `radius` fully round, `border` 0px, exactly one `pressed: "true"`. `outlinedElements` 0.
 - Heading `30px 900`. Fresh device: no "Card earned" (private activity stays on its own device).
 - Flows: the filter pill pressed, Personalize opens and closes, Game community lands on
   `#community` with "Community picks" shown, Back returns to Home with For You, the winner pick reads
-  "Your pick is saved", "cards down" true, crowd down shows "Picks unavailable.", and no page errors.
+  "Saved: <team> to win…" and stays on that game with a Next game button, "cards down" true, crowd down shows "Picks unavailable.", and no page errors.

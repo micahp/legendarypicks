@@ -106,13 +106,17 @@ export function useChosenLeagues(): [string[] | null, (next: string[] | null) =>
   return [chosen, save]
 }
 
-export async function postWinnerPick(league: string, matchKey: string, side: string): Promise<{ ok: true } | { ok: false; error: string }> {
+// One shape, not a union: the project compiles without strictNullChecks, where a union on `ok`
+// does not narrow.
+export interface SaveResult { ok: boolean; error: string | null }
+
+export async function postWinnerPick(league: string, matchKey: string, side: string): Promise<SaveResult> {
   try {
     const r = await fetch('/api/sports/picks', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...device() },
       body: JSON.stringify({ league, matchKey, side }),
     })
-    if (r.ok) return { ok: true }
+    if (r.ok) return { ok: true, error: null }
     const d = await r.json().catch(() => null)
     return { ok: false, error: typeof d?.error === 'string' ? d.error : `The pick was not saved (HTTP ${r.status}).` }
   } catch {
@@ -120,13 +124,13 @@ export async function postWinnerPick(league: string, matchKey: string, side: str
   }
 }
 
-export async function postNextGoalPick(league: string, gameId: string, athleteId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function postNextGoalPick(league: string, gameId: string, athleteId: string): Promise<SaveResult> {
   try {
     const r = await fetch('/api/sports/live-picks', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...device() },
       body: JSON.stringify({ league, gameId, athleteId }),
     })
-    if (r.ok) return { ok: true }
+    if (r.ok) return { ok: true, error: null }
     const d = await r.json().catch(() => null)
     return { ok: false, error: typeof d?.error === 'string' ? d.error : `The pick was not saved (HTTP ${r.status}).` }
   } catch {
@@ -143,6 +147,10 @@ export interface ForYouState {
   leagues: string[]   // every league For You could show, before Personalize
   picks: PicksState; readLive: (league: string, gameId: string) => Promise<LiveOptions | null>
   loading: boolean
+  // A pick the server confirmed in this visit: the winner pick's match key (kept showing until the
+  // fan moves on) and the game of a next-goal pick (its row says it was saved).
+  held: string | null; setHeld: (key: string | null) => void
+  savedGoal: string | null; setSavedGoal: (gameId: string | null) => void
 }
 
 export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState {
@@ -151,9 +159,35 @@ export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState
   const { live, read } = useLiveMarkets(games, picks.picks)
   const [chosen, setChosen] = useChosenLeagues()
   const [filter, setFilter] = useState('All')
+  const [held, setHeld] = useState<string | null>(null)
+  const [savedGoal, setSavedGoal] = useState<string | null>(null)
   const base = { games, stories, picks: picks.picks, cards, live }
-  const feed = forYouFeed({ ...base, chosen, filter })
+  const feed = forYouFeed({ ...base, chosen, filter, hold: held })
   const leagues = forYouFeed(base).filters.slice(1)
   const loading = picks.picks === undefined || cards === undefined
-  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive: read, loading }
+  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive: read, loading,
+    held, setHeld, savedGoal, setSavedGoal }
+}
+
+// The final score of a card's game when it is no longer on today's scoreboard: one read of that
+// day's games (GET /api/{league}/games?date=), matched by the ESPN id the card stores.
+export interface FinalScore { away: string; home: string; awayScore: number; homeScore: number; final: boolean }
+export function useFinalScore(league: string, gameId: string, date: string | null | undefined, skip: boolean): FinalScore | null {
+  const [score, setScore] = useState<FinalScore | null>(null)
+  useEffect(() => {
+    if (skip || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return
+    const ctl = new AbortController()
+    fetch(`/api/${encodeURIComponent(league)}/games?date=${date}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((rows) => {
+        const g = Array.isArray(rows) ? rows.find((x) => String(x?.detail_game_id) === String(gameId) || String(x?.game_id) === String(gameId)) : null
+        const a = Number(g?.away?.score), h = Number(g?.home?.score)
+        if (g && g.away?.abbrev && g.home?.abbrev && Number.isFinite(a) && Number.isFinite(h)) {
+          setScore({ away: g.away.abbrev, home: g.home.abbrev, awayScore: a, homeScore: h, final: g.state === 'post' || g.completed === true })
+        }
+      })
+      .catch(() => { /* the line keeps the matchup and date */ })
+    return () => ctl.abort()
+  }, [league, gameId, date, skip])
+  return score
 }

@@ -46,7 +46,7 @@ export const leagueLabel = (league: string) =>
   ({ nfl: 'NFL', nba: 'NBA', nhl: 'NHL', ncaaf: 'NCAAF', mlb: 'MLB', mls: 'MLS', wc: 'World Cup', lcup: 'Leagues Cup' } as Record<string, string>)[league] || league.toUpperCase()
 
 export type Item =
-  | { kind: 'earned'; key: string; league: string; card: EarnedCard; game?: SlateGame; image: CardPhoto | EditorialImage | null }
+  | { kind: 'earned'; key: string; league: string; card: EarnedCard; game?: SlateGame; image: CardPhoto | EditorialImage | null; imageSlot: 'story' | 'mobile' }
   | { kind: 'live_pick'; key: string; league: string; game: SlateGame; pick: 'next_goal' | 'winner'; name: string; team: string | null; photo: CardPhoto | null; progress: string }
   | { kind: 'live_question'; key: string; league: string; game: SlateGame; teams: LiveTeam[] }
   | { kind: 'upcoming'; key: string; league: string; game: SlateGame; pick: PickRow | null }
@@ -64,6 +64,7 @@ export interface FeedInput {
   live: Record<string, Remote<LiveOptions>>   // by game_id
   chosen?: string[] | null                    // leagues the fan kept under Personalize; null = all
   filter?: string                             // 'All' or a league code
+  hold?: string | null                        // match key of a winner pick just saved: keep it showing
   now?: number
 }
 
@@ -124,7 +125,8 @@ export function forYouFeed(input: FeedInput): Feed {
   if (card) {
     const story = stories.find((s) => s.league === card.league && String(s.game_id) === String(card.gameId) && s.image)
     earned.push({ kind: 'earned', key: `card:${card.code}`, league: card.league, card,
-      game: gameOf(card.league, card.gameId), image: story?.image || card.photo || null })
+      // The story photo (library "story" slot) first: it is a game photo, not the card's portrait again.
+      game: gameOf(card.league, card.gameId), image: story?.image || card.photo || null, imageSlot: story?.image ? 'story' : 'mobile' })
   }
 
   // 2. Live: the fan's picks in games under way, then the next-goal question of a live NHL game.
@@ -162,7 +164,9 @@ export function forYouFeed(input: FeedInput): Feed {
     .filter((g) => g.state === 'pre' && PICK_LEAGUES.includes(g.league) && !UNPLAYABLE.test(`${g.status || ''} ${g.status_detail || ''}`))
     .filter((g) => { const t = startMs(g); return t !== null && t > now })
     .sort((a, b) => (startMs(a)! - startMs(b)!) || String(a.game_id).localeCompare(String(b.game_id)))
-  const next = upcoming.find((g) => !mine.has(keyOf(g.league, g.game_id))) || upcoming[0]
+  // A pick the fan just saved stays in place, with its confirmation, until they move on.
+  const held = input.hold ? upcoming.find((g) => keyOf(g.league, g.game_id) === input.hold) : undefined
+  const next = held || upcoming.find((g) => !mine.has(keyOf(g.league, g.game_id))) || upcoming[0]
   const upcomingGroup: Item[] = next
     ? [{ kind: 'upcoming', key: `next:${next.league}:${next.game_id}`, league: next.league, game: next, pick: mine.get(keyOf(next.league, next.game_id)) || null }]
     : []
@@ -207,4 +211,25 @@ export function shortAgo(ms: number | null | undefined, now = Date.now()): strin
   if (m < 60) return `${m}m ago`
   const h = Math.round(m / 60)
   return h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`
+}
+
+// The library stores each photo's position as object-position percentages worked out for one slot
+// box (backend/editorial_images.py focal_for: the face centered across and a third of the way down).
+// Our box is wider and shorter than the slot the photo came from, so reusing those percentages can
+// cut off the face. This recovers the face point from the slot's numbers and the image's own size,
+// then places it a little above the middle of our box and across in the part the card does not
+// cover (the left ~62%).
+export const SLOT_BOX = { mobile: { w: 358, h: 340 }, story: { w: 358, h: 201 } }
+export function anchor(focal: { x: number; y: number } | null | undefined, natural: { w: number; h: number },
+  box: { w: number; h: number }, slot: { w: number; h: number }) {
+  const point = (full: number, size: number, pct: number, want: number) =>
+    full - size < 1 ? want : ((pct / 100) * (full - size) + want * size) / full
+  const s = Math.max(slot.w / natural.w, slot.h / natural.h)
+  const fx = point(natural.w * s, slot.w, focal?.x ?? 50, 0.5)
+  const fy = point(natural.h * s, slot.h, focal?.y ?? 35, 0.3)
+  const b = Math.max(box.w / natural.w, box.h / natural.h)
+  const W = natural.w * b, H = natural.h * b
+  const place = (full: number, size: number, f: number, want: number) =>
+    full - size < 1 ? 50 : Math.round(Math.min(1, Math.max(0, (f * full - want * size) / (full - size))) * 1000) / 10
+  return { x: place(W, box.w, fx, 0.31), y: place(H, box.h, fy, 0.4) }
 }
