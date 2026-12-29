@@ -176,7 +176,7 @@ def main():
     for (reason, market_id, name), lines in sorted(NFL_MARKET_ALERTS.items()):
         print(f"  {reason} provider=bovada league=nfl id={market_id} "
               f"name={name!r} affected_lines={len(lines)}")
-    return 4 if NFL_MARKET_ALERTS else result
+    sys.exit(4 if NFL_MARKET_ALERTS else result)
 
 def _run_report(resolve_counts: dict, did_ingest: bool) -> int:
     """Print what this run could NOT do, and return the process exit code.
