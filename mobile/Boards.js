@@ -1,3 +1,4 @@
+import HoustonEsports from "./HoustonEsports";
 import React, { useContext, useMemo, useState } from "react";
 import { View, Pressable, Linking, Alert } from "react-native";
 import {
@@ -264,7 +265,7 @@ function Section({ p, area, board, open }) {
   );
 }
 // The reader's own places and schools, stacked as sections inside Home.
-export function HomeAreas({ p, open, edit, jump, active }) {
+export function HomeAreas({ p, save, navigate, openExternal, open, edit, jump, active }) {
   const chosen = p.inputs.filter((a) => a.kind === "school");
   const [schoolId, choose] = useState(null);
   const school = chosen.find((a) => a.id === schoolId) || chosen[0];
@@ -289,6 +290,7 @@ export function HomeAreas({ p, open, edit, jump, active }) {
   const national = board.rows?.filter((g) => extras.includes(g.league));
   return (
     <View style={{ gap: 20 }}>
+      <HoustonEsports {...{p, save, navigate, openExternal, active}} />
       {stateArea && <Section {...{ p, board, open }} area={stateArea} />}
       {chosen.length > 1 && (
         <View style={wrap}>
