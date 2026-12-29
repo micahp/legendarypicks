@@ -474,6 +474,7 @@ def _save(con, subject_key, ev, status, reason, league="nfl"):
                    sha1=excluded.sha1, file=excluded.file, evidence_json=excluded.evidence_json, evidence_at=excluded.evidence_at""",
                 (league, subject_key, ev["source_id"], ev.get("provider", "commons"), rp.POLICY, status, reason, ev.get("sha1"),
                  ev.get("file"), json.dumps(ev, default=str), ev["evidence_at"]))
+    con.commit()  # never hold the write lock through the next download: live picks share this database
 
 
 def prior_evidence(con, lp_id: Optional[str], sha1: Optional[str]) -> Optional[Dict[str, Any]]:

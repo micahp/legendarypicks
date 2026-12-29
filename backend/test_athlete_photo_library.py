@@ -161,6 +161,13 @@ class FreePhotosForEveryLeague(Base):
         # No paid queue and no paid call on this path.
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM image_jobs").fetchone()[0], 0)
 
+    def test_no_write_is_left_open_while_a_photo_downloads(self):
+        t, held = FakeCommons(), []
+        t.get_bytes = lambda url: held.append(self.con.in_transaction) or t.bytes
+        self.fill(t)
+        self.assertGreater(len(held), 1)
+        self.assertNotIn(True, held)
+
     def test_a_college_file_photo_is_captioned_and_ranks_below_his_team(self):
         self.fill(FakeCommons(files=["File:Matt Boldy Boston College.jpg"]))
         res = lib.lookup(self.con, {"league": "nhl", "player": str(BOLDY), "team": "MIN", "opponent": "*",

@@ -496,7 +496,7 @@ def main(argv: List[str]) -> int:
     sub.add_parser("status")
     a = p.parse_args(argv)
     if a.db:
-        con = sqlite3.connect(a.db)
+        con = sqlite3.connect(a.db, timeout=60)
     else:
         import _core
         con = _core._db()
