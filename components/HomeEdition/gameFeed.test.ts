@@ -1,0 +1,219 @@
+import {
+  buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, mergeLive, nhlClips, orderMoments,
+  phaseOf, pinOf, witchingHour,
+} from './gameFeed'
+import type { HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
+
+// A mixed slate: a live game without video, a late scoring play, two upcoming starts, a final
+// with a recap and a final awaiting its recap (the spec's acceptance fixture).
+function game(id: string, state: string, extra: Partial<SlateGame> = {}): SlateGame {
+  return {
+    league: 'nfl', game_id: id, state, status: null, status_detail: null, start_time: '2026-12-28T18:00:00Z',
+    period: null, clock: null, link: `/game/nfl/${id}`,
+    home: { abbrev: 'CHI', name: 'Chicago', record: null, score: state === 'pre' ? null : 0 },
+    away: { abbrev: 'GB', name: 'Green Bay', record: null, score: state === 'pre' ? null : 0 },
+    ...extra,
+  }
+}
+const score = (g: SlateGame, away: number, home: number, period?: number) =>
+  ({ ...g, period: period ?? g.period, away: { ...g.away, score: away }, home: { ...g.home, score: home } })
+
+function lead(id: string, extra: Partial<Lead> = {}): Lead {
+  return {
+    league: 'nfl', game_id: id, header: `${id} header`, headline: `${id} headline`, body: 'b',
+    window_title: '', window_text: '', caveat: '', stakes: [], start_time: '2026-12-28T18:00:00Z', frozen: false, state: 'pre',
+    featured: { player_id: 1, player: 'P', team: 'CHI', market: 'rushing_yards', market_label: 'Rush Yds', line: 60.5,
+      provider: 'PrizePicks', captured_at: null, windows: [], chart: [], last_five: [] },
+    links: { history: '/h', props: '/p', share: '/s' }, ...extra,
+  }
+}
+const story = (id: string, kind: string, extra: Partial<StoryCard> = {}): StoryCard =>
+  ({ id: `${kind}-${id}`, league: 'nfl', game_id: id, kind, title: `${kind} ${id}`, ...extra })
+function clip(id: string, extra: Partial<HomeClip> = {}): HomeClip {
+  return {
+    league: 'nfl', game_id: 'L2', clip_id: id, provider: 'nfl.com', play_id: null, headline: `clip ${id}`,
+    poster: null, duration: 30, occurred_at: null, published_at: '2026-12-28T20:00:00Z', kind: 'play',
+    playback: { kind: 'link' }, source_url: 'https://www.nfl.com/videos/x', play_score: null, ...extra,
+  }
+}
+
+const slate = [
+  game('L1', 'in', { period: 2, status_detail: '2nd - 4:00' }),
+  score(game('L2', 'in', { status_detail: '4th - 2:00' }), 20, 21, 4),
+  game('U2', 'pre', { start_time: '2026-12-29T01:20:00Z' }),
+  game('U1', 'pre', { start_time: '2026-12-28T21:25:00Z' }),
+  score(game('P1', 'post', { status_detail: 'Final', start_time: '2026-12-28T15:00:00Z' }), 24, 30),
+  score(game('P2', 'post', { status_detail: 'Final/OT', start_time: '2026-12-28T15:05:00Z' }), 27, 24),
+]
+const edition = {
+  scoreboard: slate,
+  lead: lead('U1'),
+  discoveries: [lead('P1', { frozen: true, state: 'post' }), lead('U2'), lead('ZZ')],
+  stories: [story('P1', 'recap', { story_time: '2026-12-28T19:00:00Z' }), story('U1', 'preview'), story('OFF', 'preview')],
+  free_research: [{ league: 'nfl', game_id: 'U1', player_id: 1, market: 'rushing_yards', line: 60.5 } as ResearchCard],
+  recent_finals: [],
+}
+
+describe('homepage game feed', () => {
+  it('orders Live, then Upcoming by start, then Past by finish', () => {
+    const f = buildGameFeed({ edition, clips: [clip('a', { play_score: { period: 4, away: 20, home: 21, before: { away: 20, home: 14 } } })] })
+    expect(f.live.map((i) => i.key)).toEqual(['nfl:L2', 'nfl:L1'])
+    expect(f.upcoming.map((i) => i.key)).toEqual(['nfl:U1', 'nfl:U2'])
+    expect(f.past.map((i) => i.key)).toEqual(['nfl:P1', 'nfl:P2'])
+    expect(f.order).toEqual(['nfl:L2', 'nfl:L1', 'nfl:U1', 'nfl:U2', 'nfl:P1', 'nfl:P2'])
+  })
+
+  it('joins stories, leads, free cards and clips by league and game id only', () => {
+    const f = buildGameFeed({ edition })
+    const u1 = f.upcoming[0]
+    expect(u1.lead?.game_id).toBe('U1')
+    expect(u1.preview?.id).toBe('preview-U1')
+    expect(u1.card?.game_id).toBe('U1')
+    expect(f.past[0].recap?.id).toBe('recap-P1')
+    // Unmatched content keeps its existing section.
+    expect(f.unmatched.stories.map((s) => s.id)).toEqual(['preview-OFF'])
+    expect(f.unmatched.discoveries.map((l) => l.game_id)).toEqual(['ZZ'])
+    expect(f.unmatched.free).toEqual([])
+  })
+
+  it('leads the carousel with the highest active phase, never a frozen pregame hero over a live game', () => {
+    const live = { ...edition, discoveries: [...edition.discoveries, lead('L1', { frozen: true, state: 'in' })] }
+    const f = buildGameFeed({ edition: live })
+    expect(f.slides.map((l) => l.game_id)).toEqual(['L1', 'U1', 'U2', 'P1'])
+    expect(f.carouselPhase).toBe('live')
+    expect(f.featuredKey).toBe('nfl:L1')
+    // Without a live slide the carousel belongs to Upcoming and Live leads on its own.
+    expect(buildGameFeed({ edition }).carouselPhase).toBe('upcoming')
+  })
+
+  it('keeps every phase empty but useful when nothing is on', () => {
+    const f = buildGameFeed({ edition: { scoreboard: [], lead: null, discoveries: [], stories: [], free_research: [] } })
+    expect([f.live, f.upcoming, f.past].every((p) => p.length === 0)).toBe(true)
+    expect(f.carouselPhase).toBeNull()
+  })
+
+  it('respects schedule exceptions before the normal state and never calls a cancellation Final', () => {
+    expect(phaseOf(game('x', 'post', { status: 'STATUS_CANCELED', status_detail: 'Canceled' }))).toBeNull()
+    expect(phaseOf(game('x', 'pre', { flag: 'postponed' }))).toBeNull()
+    expect(phaseOf(game('x', 'in', { status_detail: 'Suspended' }))).toBeNull()
+    expect(phaseOf(game('x', 'pre', { status_detail: 'Delayed' }))).toBe('upcoming')
+    expect(phaseOf(game('x', 'in', { status_detail: 'Rain delay' }))).toBe('live')
+    expect(flagLabel('canceled')).toBe('Canceled')
+    // A late start is not live, and a final without a confirmed score is not Past.
+    expect(phaseOf(game('x', 'pre', { start_time: '2020-01-01T00:00:00Z' }))).toBe('upcoming')
+    expect(phaseOf(game('x', 'post', { home: { abbrev: 'CHI', name: null, record: null, score: null } }))).toBeNull()
+    const f = buildGameFeed({ edition: { ...edition, scoreboard: [...slate, game('C', 'post', { flag: 'canceled' })],
+      discoveries: [lead('C')] } })
+    expect(f.order).not.toContain('nfl:C')
+    expect(f.slides.map((l) => l.game_id)).not.toContain('C')
+  })
+
+  it('keeps a game carried past Central midnight and a recent final a recap names', () => {
+    const f = buildGameFeed({ edition: { ...edition, scoreboard: [game('LATE', 'in', { carried: true })],
+      recent_finals: [score(game('P1', 'post'), 24, 30)] } })
+    expect(f.live.map((i) => i.key)).toEqual(['nfl:LATE'])
+    expect(f.past.map((i) => i.key)).toEqual(['nfl:P1'])
+  })
+})
+
+describe('live moments', () => {
+  it('ranks late ties, lead changes and one-possession scores from the scores before and after the play', () => {
+    expect(isBigPlay('nfl', { period: 4, away: 21, home: 21, before: { away: 14, home: 21 } })).toBe(true) // tie
+    expect(isBigPlay('nfl', { period: 4, away: 22, home: 21, before: { away: 14, home: 21 } })).toBe(true) // lead change
+    expect(isBigPlay('nfl', { period: 4, away: 14, home: 21, before: { away: 7, home: 21 } })).toBe(true) // within 8
+    expect(isBigPlay('nfl', { period: 4, away: 7, home: 24, before: { away: 0, home: 24 } })).toBe(false)
+    expect(isBigPlay('nfl', { period: 2, away: 21, home: 21, before: { away: 14, home: 21 } })).toBe(false) // not late
+    expect(isBigPlay('nfl', { period: 4, away: 21, home: 21 })).toBe(false) // no score before the play
+    expect(isBigPlay('nhl', { period: 3, away: 2, home: 2, before: { away: 1, home: 2 } })).toBe(true)
+  })
+
+  it('puts big plays first, then newest, and compilations after single plays', () => {
+    const big = clip('big', { published_at: '2026-12-28T19:00:00Z', play_score: { period: 4, away: 21, home: 21, before: { away: 14, home: 21 } } })
+    const recent = clip('new', { published_at: '2026-12-28T21:00:00Z' })
+    const comp = clip('comp', { kind: 'compilation', published_at: '2026-12-28T22:00:00Z' })
+    expect(orderMoments([comp, recent, big]).map((c) => c.clip_id)).toEqual(['big', 'new', 'comp'])
+  })
+
+  it('collapses provider versions of one play and prefers the playable one', () => {
+    const link = clip('a', { play_id: '99' })
+    const x = clip('b', { play_id: '99', provider: 'x', playback: { kind: 'x_post', id: '1', author: 'NFL' } })
+    const other = clip('c', { play_id: '100' })
+    const comp = clip('d', { kind: 'compilation', play_id: null })
+    expect(dedupeClips([link, x, other, comp]).map((c) => c.clip_id)).toEqual(['b', 'c', 'd'])
+  })
+
+  it('names the Witching Hour only for two or more late close NFL games', () => {
+    const late = (id: string, a: number, h: number) => score(game(id, 'in'), a, h, 4)
+    expect(witchingHour([late('a', 17, 20), late('b', 24, 24)])).toBe(true)
+    expect(witchingHour([late('a', 17, 20), late('b', 3, 24)])).toBe(false)
+    expect(witchingHour([late('a', 17, 20)])).toBe(false)
+  })
+
+  it('updates a late clip in place on the same game card without a second announcement', () => {
+    const after = buildGameFeed({ edition, clips: [clip('late', { game_id: 'L1' })] })
+    expect(after.live.map((i) => i.key)).toEqual(['nfl:L1', 'nfl:L2'])
+    expect(after.live.find((i) => i.key === 'nfl:L1')!.clips.map((c) => c.clip_id)).toEqual(['late'])
+    expect(after.order.filter((k) => k === 'nfl:L1')).toHaveLength(1)
+  })
+
+  it('keeps a playing game where it was when it goes final, and lets a new clip never promote a final', () => {
+    const playing = buildGameFeed({ edition })
+    const pin = pinOf(playing)
+    const ended = slate.map((g) => (g.game_id === 'L2' ? { ...g, state: 'post', status_detail: 'Final' } : g))
+    const held = buildGameFeed({ edition, scoreboard: ended, pin })
+    const l2 = held.live.find((i) => i.key === 'nfl:L2')!
+    expect(l2.game.status_detail).toBe('Final') // the badge reads the fresh game
+    const released = buildGameFeed({ edition, scoreboard: ended, clips: [clip('z', { game_id: 'L2' })] })
+    expect(released.past.map((i) => i.key)).toContain('nfl:L2')
+    expect(released.live.map((i) => i.key)).not.toContain('nfl:L2')
+  })
+})
+
+describe('live refresh merge', () => {
+  const feed = (at: string, scoreboard: SlateGame[], failed: string[] = [], clips: HomeClip[] = []): LiveFeed =>
+    ({ contract: 'home-live-v1', generated_at: at, day: '2026-12-28', scoreboard, clips, failed })
+
+  it('ignores an older response', () => {
+    const a = feed('2026-12-28T20:01:00Z', [game('L1', 'in')])
+    const b = feed('2026-12-28T20:00:00Z', [game('L1', 'pre')])
+    expect(mergeLive(a, b)).toBe(a)
+  })
+
+  it('never regresses a confirmed final or a live game, but takes a corrected score', () => {
+    const a = feed('2026-12-28T20:00:00Z', [score(game('P1', 'post'), 24, 30), game('L1', 'in')])
+    const b = feed('2026-12-28T20:01:00Z', [game('P1', 'in'), game('L1', 'pre')])
+    const m = mergeLive(a, b)
+    expect(m.scoreboard.map((g) => [g.game_id, g.state])).toEqual([['P1', 'post'], ['L1', 'in']])
+    const c = feed('2026-12-28T20:02:00Z', [score(game('P1', 'post'), 24, 31)])
+    expect(mergeLive(a, c).scoreboard[0].home.score).toBe(31)
+  })
+
+  it('keeps a failed league’s last good rows and clips, marked stale', () => {
+    const nba = { ...game('B1', 'in'), league: 'nba' }
+    const a = feed('2026-12-28T20:00:00Z', [game('L1', 'in'), nba], [], [{ ...clip('n'), league: 'nba', game_id: 'B1' }])
+    const b = feed('2026-12-28T20:01:00Z', [game('L1', 'in')], ['nba'])
+    const m = mergeLive(a, b)
+    expect(m.scoreboard.find((g) => g.game_id === 'B1')?.stale).toBe(true)
+    expect(m.clips.map((c) => c.clip_id)).toEqual(['n'])
+  })
+})
+
+describe('NHL goal player and research groups', () => {
+  it('matches goal videos to one game by hockey date and both team codes', () => {
+    const g = { ...score(game('N1', 'in', { start_time: '2026-12-29T00:30:00Z' }), 1, 2, 3), league: 'nhl',
+      home: { abbrev: 'CAR', name: null, record: null, score: 2 }, away: { abbrev: 'PIT', name: null, record: null, score: 1 } }
+    const clips = nhlClips([{ day: '2026-12-28', games: [{ home: 'CAR', away: 'PIT',
+      videos: [{ id: '6380000000001', team: 'CAR', scorer: 'Sebastian Aho', period: 3, clock: '12:01', home: 2, away: 1 }] }] }], [g])
+    expect(clips).toHaveLength(1)
+    expect(clips[0].play_score?.before).toEqual({ away: 1, home: 1 })
+    expect(isBigPlay('nhl', clips[0].play_score)).toBe(true)
+    expect(nhlClips([{ day: '2026-12-29', games: [] }], [g])).toEqual([])
+  })
+
+  it('groups default research rows by game in the feed order', () => {
+    const row = (id: string, player: string) => ({ league: 'nfl', game_id: id, matchup: `${id} m`, player } as ResearchRow)
+    const groups = groupResearchRows([row('U2', 'a'), row('U1', 'b'), row('X', 'c'), row('U2', 'd')], ['nfl:U1', 'nfl:U2'])
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.player)])).toEqual([
+      ['nfl:U1', ['b']], ['nfl:U2', ['a', 'd']], ['nfl:X', ['c']]])
+  })
+})
