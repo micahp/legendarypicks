@@ -3,6 +3,8 @@ import { Pressable, ScrollView, View } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { Theme, T, Button, Search, Segments, horizontal, content } from './ui';
 import { requestJson } from './apiClient.cjs';
+import ScoreStrip from './HomeEdition/ScoreStrip';
+import { fromNbaDfs } from './HomeEdition/scoreStrip.cjs';
 import { getDeviceId } from './deviceId';
 import {
   ROUTE, SLOTS, TABS, route, previewEnabled, SLATES_PATH, MY_CONTESTS_PATH, poolPath, entryPath, livePath,
@@ -69,15 +71,9 @@ function Injury({ injury }) {
 function Tabs({ value, choose, options }) { return <Segments options={options} value={value} choose={choose} />; }
 
 // --- lobby ------------------------------------------------------------------------------------------
-function GameStrip({ games }) {
-  const c = useContext(Theme);
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-    {games.map(g => <View key={g.id} style={{ backgroundColor: c.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6, minWidth: 86 }}>
-      <T size={12} bold>{g.away_team} @ {g.home_team}</T>
-      <T size={11} color={g.state === 'live' ? c.live : c.muted}>{g.state === 'scheduled' ? etTime(g.start_at)
-        : g.state === 'final' ? `Final ${g.away_score}-${g.home_score}` : g.state === 'live' ? `${g.away_score}-${g.home_score} ${g.status || 'Live'}` : g.state}</T>
-    </View>)}
-  </ScrollView>;
+// The slate's games in the website homepage's score strip design (HomeEdition/ScoreStrip.js).
+function GameStrip({ games, inset = 0, edge = 'both' }) {
+  return <ScoreStrip cells={(games || []).map(fromNbaDfs)} edge={edge} inset={inset} />;
 }
 function SlateCard({ slate, today, open }) {
   const c = useContext(Theme), started = slate.state !== 'open';
@@ -88,7 +84,7 @@ function SlateCard({ slate, today, open }) {
         <T size={13} color={c.muted}>Classic · {slate.games.length} games · {money(slate.salary_cap)} cap · {slate.entries} {slate.entries === 1 ? 'entry' : 'entries'}</T></View>
       <T bold size={13} color={started && slate.state !== 'final' ? c.live : c.action}>{status}</T>
     </View>
-    <GameStrip games={slate.games} />
+    <GameStrip games={slate.games} inset={12} />
     {(slate.out_players || []).map(p => <T key={p.player_id} size={13} color={c.live}>{outWarning(p)}</T>)}
     {!started && <Button primary label={slate.entry_id ? 'Edit lineup' : 'Draft team'} onPress={() => open(route('draft', { day: slate.day }))} />}
     {started && slate.entry_id && <Button primary label={slate.state === 'final' ? 'View results' : 'View live'} onPress={() => open(route('live', { day: slate.day }))} />}
@@ -262,6 +258,7 @@ function Live({ record, open, screen }) {
   return <>
     <Top heading="NBA Classic" subtitle={dayLabel(d)} />
     <Tabs options={['My Lineup', 'Leaderboard']} value={tab} choose={setTab} />
+    <GameStrip games={(tab === 'My Lineup' ? live : board).data?.slate?.games} inset={20} />
     {tab === 'My Lineup' ? (live.status === 'loading' || live.status === 'error' ? <Waiting state={live} label="your lineup" /> : (() => {
       const v = live.data, final = v.slate.state === 'final';
       return <>

@@ -10,6 +10,7 @@ import { teamColor } from './teamColors.cjs';
 // focal point; with none (or if it fails to load) the card shows the team logo on the team
 // color. The card stays dark in both themes, like the website's lead.
 const LABEL = { nfl: 'NFL', nba: 'NBA', nhl: 'NHL', ncaaf: 'College football', mlb: 'MLB' };
+const GAME_STATE = { pre: 'Pregame', in: 'Live', post: 'Final' };
 
 function Shade({ id, stops }) {
   return (
@@ -28,7 +29,7 @@ export default function LeadStory({ lead, onPress }) {
   const [broken, setBroken] = useState(null);
   const image = lead.image && broken !== lead.image.uri ? lead.image : null;
   const color = teamColor(lead.league, lead.team);
-  const kicker = [LABEL[lead.league] || lead.league.toUpperCase(), lead.frozen ? 'Before the game' : 'Pregame'].join(' / ');
+  const kicker = [LABEL[lead.league] || lead.league.toUpperCase(), GAME_STATE[lead.state]].filter(Boolean).join(' / ');
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={lead.headline} onPress={onPress}
       style={[s.card, { backgroundColor: image ? '#0b0b0d' : color }]}>
@@ -50,7 +51,7 @@ export default function LeadStory({ lead, onPress }) {
         <Text style={s.kicker}>{kicker.toUpperCase()}</Text>
         <Text accessibilityRole="header" style={s.headline}>{lead.headline}</Text>
         {!!lead.body && <Text style={s.text} numberOfLines={4}>{lead.header ? lead.header.split(' · ')[0] + '. ' : ''}{lead.body}</Text>}
-        <Text style={s.link}>Explore the research ›</Text>
+        <Text style={s.link}>Open game ›</Text>
       </View>
     </Pressable>
   );

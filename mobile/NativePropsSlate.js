@@ -85,10 +85,10 @@ export default function NativePropsSlate({ league, date, onPlayer }) {
               <Text style={styles.league}>{String(game.league || '').toUpperCase()}{game.start_time ? ' · ' + timeOf(game.start_time) : ''}</Text>
               <View style={styles.matchup}>
                 <TeamLogo league={game.league} team={{ name: game.away }} size={20} />
-                <Text style={styles.title}>{game.away}</Text>
-                <Text style={styles.muted}>@</Text>
+                <Text style={[styles.title, styles.team]} numberOfLines={1}>{game.away}</Text>
+                <Text style={styles.at}>@</Text>
                 <TeamLogo league={game.league} team={{ name: game.home }} size={20} />
-                <Text style={styles.title}>{game.home}</Text>
+                <Text style={[styles.title, styles.team]} numberOfLines={1}>{game.home}</Text>
               </View>
               <Text style={styles.muted}>{game.prop_count} props · {open ? 'hide' : 'show players'}</Text>
             </Pressable>
@@ -163,7 +163,10 @@ const useStyles = themedSheet({
   card: { backgroundColor: '#18181b', borderRadius: 12, padding: 14, gap: 10 },
   league: { color: '#a1a1aa', fontSize: 11, fontWeight: '700' },
   title: { color: '#e5e5e5', fontSize: 16, fontWeight: '700' },
-  matchup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
+  // One line: the row never wraps; a long name is shortened with an ellipsis instead.
+  matchup: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  team: { flexShrink: 1, minWidth: 0 },
+  at: { color: '#71717a', fontSize: 12 },
   muted: { color: '#71717a', fontSize: 12, paddingHorizontal: 16 },
   player: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#27272a', paddingTop: 10, gap: 8 },
   playerName: { color: '#e5e5e5', fontSize: 14, fontWeight: '700' },
