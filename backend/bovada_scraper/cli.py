@@ -66,7 +66,7 @@ def main():
         # A game already under way is not a source of pregame lines. Counted and printed
         # so "we refused it" never reads as "Bovada stopped sending it".
         now = dt.datetime.now(dt.timezone.utc)
-        under_way = [ev for ev in events if event_started(ev, now)]
+        under_way = [ev for ev in events if event_started(ev, now, key)]
         if under_way:
             print(f"  skipped {len(under_way)} event(s) already under way: "
                   + "; ".join(ev.get("description", "?") for ev in under_way[:5])
@@ -74,7 +74,7 @@ def main():
         STARTED_EVENTS_SKIPPED[key] = len(under_way)
 
         for ev in events:
-            if event_started(ev, now):
+            if event_started(ev, now, key):
                 continue
             props = parse_player_props(ev, key)
             if props:
