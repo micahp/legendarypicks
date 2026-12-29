@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { requestJson } from './apiClient.cjs';
+import { predictPath } from './nativeRoutes.cjs';
 import {
   PARENT_HOST, buildBroadcastViews, clockLabel, fmtCountdown, fmtViewers, groupByLocalDay, liveMatchKey,
   playableSources, playerDocument, splitSchedule, watchLabel,
@@ -82,7 +83,7 @@ export default function NativeEsports({ navigate }) {
           <Text style={styles.title}>Esports</Text>
           {onAir > 0 ? <View style={styles.liveBadge}><Text style={styles.liveBadgeText}>● Live</Text></View> : null}
         </View>
-        <Pressable accessibilityRole="button" onPress={() => navigate && navigate('/predict')} style={styles.picksButton}>
+        <Pressable accessibilityRole="button" onPress={() => navigate && navigate(predictPath('esports'))} style={styles.picksButton}>
           <Text style={styles.picksText}>Make Picks</Text>
         </Pressable>
       </View>

@@ -5,7 +5,7 @@ import { getDeviceId } from './deviceId';
 import SportIcon from './SportIcon';
 import TeamLogo from './TeamLogo';
 import {
-  EMPTY_RECORD, predictSportGroups, dayLabel, timeLabel, groupMatchesByDay, isLocked, recordForTitle,
+  EMPTY_RECORD, predictSportGroups, predictStartLeague, dayLabel, timeLabel, groupMatchesByDay, isLocked, recordForTitle,
   adaptUfcSlate, normalizeUfcPicks, normalizeUfcCrowd, pickSideName, pickTeams, crowdFavorite, settledPicks, leagueQuery,
 } from './predictLogic.cjs';
 import { themedSheet, useTint } from './themed';
@@ -24,9 +24,8 @@ export default function NativePredict({ navigate, initialLeague }) {
   const tint = useTint();
   // Picks go to the account when signed in, and the shared record (Home, Profile) reloads after each one.
   const shared = usePickRecord();
-  // Opens on the league asked for, else on the league of your latest pick, else esports as before.
-  const latest = [...(shared.picks || [])].sort((a, b) => (b.startTime || 0) - (a.startTime || 0))[0];
-  const startLeague = groupFor(initialLeague) ? initialLeague : latest && groupFor(latest.league) ? latest.league : null;
+  // Opens on the league asked for, else on the league of the pick you made last, else esports.
+  const startLeague = predictStartLeague(initialLeague, shared.picks);
   const startGroup = groupFor(startLeague);
   const [sportKey, setSportKey] = useState(startGroup ? startGroup.key : 'esports');
   const [competition, setCompetition] = useState(startGroup && startGroup.competitions.length > 1 ? startLeague : undefined);
