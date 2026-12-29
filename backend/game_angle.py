@@ -110,9 +110,13 @@ def choose(lg, game, stats=(), featured=None):
         return None
     scores = [x, y]
     result = resolution(lg, featured, stats) if final else None
-    def angle(kind, text, rank):
+    def angle(kind, text, rank, subject=None):
+        # The subject travels with the headline so a photo can show the athlete it names
+        # (docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md). Headline choice ignores it.
+        winner = a.get('abbrev') if x > y else b.get('abbrev') if y > x else None
         return dict(phase='final' if final else 'live', kind=kind, headline=text,
-                    team=a.get('abbrev') if x > y else None, scores=scores, rank=round(rank, 3), resolution=result)
+                    team=a.get('abbrev') if x > y else None, scores=scores, rank=round(rank, 3), resolution=result,
+                    subject=subject or {'kind': 'team', 'team': winner, 'lp_id': None, 'role': kind})
     if lg not in BASKETBALL | HOCKEY | FOOTBALL | SOCCER | {'mlb'} or x == y or (final and (lg in SOCCER and re.search('penalt|pens|aggregate', detail, re.I)
                             or (a if x < y else b).get('winner') is True)):
         return angle('score', f'{left} {x}–{y} {right}' + (' · ' + detail if detail else ''), 40)
@@ -138,14 +142,19 @@ def choose(lg, game, stats=(), featured=None):
             and featured.get('team') == a.get('abbrev')):
         import story_lead
         verb, unit, *_ = story_lead.FEATURE_MARKETS.get(lg, {}).get(featured['market'], ('had', featured['market_label'].lower()))
-        options.append(angle('streak', f"{featured['player']} {verb} {result['actual']:g} {unit} in {left}’s {score} win", 60))
-    for _, name, team, key, value in stats:
+        options.append(angle('streak', f"{featured['player']} {verb} {result['actual']:g} {unit} in {left}’s {score} win", 60,
+                             {'kind': 'player', 'lp_id': str(featured['player_id']), 'team': featured['team'],
+                              'name': featured['player'], 'role': 'streak',
+                              'stat': f"{result['actual']:g} {unit}"}))
+    for pid, name, team, key, value in stats:
         if not team or team != a.get('abbrev') or not name:
             continue
         perf = standout(lg, key, value, x)
         if perf:
             rank, phrase = perf
-            options.append(angle('player', f'{name} {phrase} as {left} beat {right} {score}', rank))
+            options.append(angle('player', f'{name} {phrase} as {left} beat {right} {score}', rank,
+                                 {'kind': 'player', 'lp_id': str(pid), 'team': team, 'name': name,
+                                  'role': 'standout', 'stat': phrase}))
     return min(options, key=lambda r: (-r['rank'], r['headline']))
 
 

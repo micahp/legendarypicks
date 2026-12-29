@@ -1,0 +1,20 @@
+[Unit]
+# Free NFL recap photos (backend/recap_photo_worker.py, docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md):
+# for finals from the last two days, search Wikimedia Commons for the athlete each recap headline
+# names, check rights, identity and crops, and store the candidates. No model calls exist on this
+# path and nothing is spent. DEV database. LP_RECAP_PHOTOS=off makes it do nothing; shadow (the
+# default) stores candidates that pages do not serve; on is set on the backend, not here.
+Description=Free NFL recap photo search (dev DB)
+After=network-online.target legendarypicks-game-recaps.service
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks/backend
+Environment=LP_DB_PATH=/root/legendarypicks/backend/data/picks.dev.db
+Environment=LP_EDITORIAL_MEDIA=/root/legendarypicks/backend/data/editorial-media-dev
+Environment=LP_RECAP_PHOTOS=shadow
+Nice=10
+ExecStart=/root/legendarypicks/backend/venv/bin/python recap_photo_worker.py --db /root/legendarypicks/backend/data/picks.dev.db run --days 2
+TimeoutStartSec=3600

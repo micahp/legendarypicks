@@ -278,11 +278,11 @@ def news_game_stories(league: Optional[str] = None, limit: int = Query(20, ge=1,
 
 @router.get("/api/news/game-stories/{league}/{game_id}/{kind}")
 def news_game_story(league: str, game_id: str, kind: str):
+    from game_story_feed import detail
     with closing(_db()) as con:
-        stories = game_story_feed(con, league=league, game_id=game_id)
-    for story in stories:
-        if story["kind"] == kind:
-            return story
+        story = detail(con, league, game_id, kind)
+    if story:
+        return story
     raise HTTPException(status_code=404, detail="This game story is no longer available")
 
 

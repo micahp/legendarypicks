@@ -147,9 +147,12 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict:
 
 
 def load_image(con, request: dict, now: dt.datetime) -> dict:
-    """The library image for one slot (editorial_images.py). Never generates; a miss queues."""
+    """The library photo for one slot (editorial_images.py): real photographs only, never an
+    illustration or a generative edit (Micah, 2026-12-28: "the homepage previews should always
+    show a real photo using the free pipeline"). Never generates; a miss queues the athlete on
+    the free photo queue (athlete_photo_worker.py), which spends nothing."""
     import editorial_images
-    return editorial_images.resolve(con, request, now=now)
+    return editorial_images.resolve(con, request, now=now, kinds=editorial_images.REAL_PHOTOS, queue="free")
 
 
 def load_trending(con, day: str) -> list:
@@ -455,6 +458,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         stories = []
         absent["stories"] = f"game stories unavailable: {type(exc).__name__}"
     for st in stories:
+        if st.get("kind") == "recap":
+            continue  # a recap carries its own photo or score graphic, chosen for its headline (game_story_feed.enrich)
         f = ((st.get("lead") or {}).get("featured") or {})
         game = games.get((st.get("league"), str(st.get("game_id"))))
         if game and f.get("player_id"):
