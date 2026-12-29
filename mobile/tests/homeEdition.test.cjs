@@ -46,3 +46,13 @@ test('team colors match the website table',()=>{
   assert.equal(teamColor('nba','ind'),'#002D62');
   assert.equal(teamColor('cricket','IND'),'#3f3f46');
 });
+
+test('a photo held for another slot stands in for the phone slot (Boozer, Dec 29)',()=>{
+  const tall={url:'/api/editorial/recap-nba-312807f8bc9dacbb.jpg',focal:{x:50,y:22.8},credit:'Credit',archive_caption:'Portrait photo'};
+  const hero=h.editionLead(lead({hero:tall,mobile:null}),API);
+  assert.equal(hero.image.uri,'https://legendarypicks.xyz/api/editorial/recap-nba-312807f8bc9dacbb.jpg');
+  assert.deepEqual(hero.image.focal,{x:50,y:22.8});
+  const story=h.editionLead(lead({hero:null,mobile:null,story:{...tall,focal:{x:40,y:30}}}),API);
+  assert.deepEqual(story.image.focal,{x:40,y:30});
+  assert.equal(h.editionLead(lead({hero:null,mobile:null,story:null}),API).image,null);
+});

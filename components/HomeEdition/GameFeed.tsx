@@ -177,7 +177,7 @@ function UpcomingCard({ item, featured }: { item: GameItem; featured: boolean })
   const g = item.game
   const l = item.lead
   const f = l?.featured
-  const photo = l?.images?.story || l?.images?.hero || item.preview?.image || null
+  const photo = l?.images?.story || l?.images?.hero || l?.images?.mobile || item.preview?.image || null
   const windows = item.card?.windows?.length ? item.card.windows : f?.windows || []
   return (
     <Card>

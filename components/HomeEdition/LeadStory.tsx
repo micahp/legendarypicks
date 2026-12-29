@@ -1,14 +1,15 @@
 import Link from 'next/link'
 import { useState } from 'react'
-import type { Lead } from './types'
+import type { EditorialImage, Lead } from './types'
 import { LEAGUE_LABEL, kickerTime } from './format'
 import { teamColor } from '../../lib/teamColors'
 import EditorialPhoto from './EditorialPhoto'
 import TeamLogo from '../TeamLogo'
 
 // The lead: the day's most interesting verified comparison, written by story_lead.py.
-// The picture is the library's approved image for the slot (hero on wide screens, mobile on
-// phones). Where a slot has none, the panel is the player's team color with the team logo.
+// The picture is the library's photo for the slot (hero on wide screens, mobile on phones). A
+// photo the edition holds for one slot stands in for the other, so a photo we have always shows.
+// Only a card with no photo at all is the player's team color with the team logo.
 export function ShareButton({ path, title, className = '' }: { path: string; title: string; className?: string }) {
   const [copied, setCopied] = useState(false)
   const share = async () => {
@@ -28,13 +29,19 @@ export function ShareButton({ path, title, className = '' }: { path: string; tit
   )
 }
 
+// Desktop prefers the hero crop and phones the mobile crop; either falls back to any other photo
+// of the player on the card (the story crop last), never to an empty panel.
+export function leadPhotos(images: Lead['images']): { hero: EditorialImage | null; mobile: EditorialImage | null } {
+  const i: Record<string, EditorialImage | null> = images || {}
+  return { hero: i.hero || i.mobile || i.story || null, mobile: i.mobile || i.hero || i.story || null }
+}
+
 export default function LeadStory({ lead }: { lead: Lead }) {
   const f = lead.featured
   const team = lead.current?.team || f.team
   const color = teamColor(lead.league, team)
   const matchup = lead.header.split(' · ')[0]
-  const hero = lead.images?.hero || null
-  const mobile = lead.images?.mobile || null
+  const { hero, mobile } = leadPhotos(lead.images)
   return (
     <article className="relative flex min-h-[340px] flex-col overflow-hidden rounded-2xl text-white sm:min-h-[420px]"
       style={{ background: `linear-gradient(135deg, ${color} 0%, ${color} 35%, #0b0b0d 100%)` }}>

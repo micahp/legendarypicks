@@ -227,7 +227,7 @@ export function Discoveries({ leads, games, navigate }) {
           const history = appPath(l.links && l.links.history), share = appPath(l.links && l.links.share);
           return (
             <Card key={`${l.league}:${l.game_id}`}>
-              <Picture image={l.images && l.images.story} league={l.league} game={gameOf(games, l.league, l.game_id)} />
+              <Picture image={l.images && (l.images.story || l.images.hero || l.images.mobile)} league={l.league} game={gameOf(games, l.league, l.game_id)} />
               <View style={{ padding: 14, gap: 6 }}>
                 <Kicker parts={[LEAGUE_LABEL[l.league] || l.league, l.current ? l.current.phase : l.frozen ? 'Before the game' : `${clockCT(l.start_time)} CT`]} />
                 <Pressable disabled={!share} onPress={() => share && navigate(share)}>

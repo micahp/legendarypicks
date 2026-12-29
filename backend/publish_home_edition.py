@@ -25,7 +25,7 @@ from home_lead_inputs import LeadInputs
 
 def _photo(con, request, now):
     return editorial_images.resolve(con, request, now=now, kinds=editorial_images.REAL_PHOTOS, queue="free",
-                                    schema_ready=True)
+                                    schema_ready=True, fill=True)
 
 
 def _stored_games(league, day):

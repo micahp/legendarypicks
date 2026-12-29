@@ -153,10 +153,15 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict:
 
 
 def load_image(con, request: dict, now: dt.datetime) -> dict:
-    """The library's real photo for this slot. The edition publisher records misses."""
+    """The library's real photo for this slot: any photo held for the player, cropped for the
+    slot when it was checked for another one (editorial_images.lookup with fill). A miss says
+    why. The edition publisher records misses."""
     import editorial_images
-    result = editorial_images.lookup(con, request, now=now, kinds=editorial_images.REAL_PHOTOS)
-    return {"image": editorial_images.image_for(result, request["slot"])}
+    result = editorial_images.lookup(con, request, now=now, kinds=editorial_images.REAL_PHOTOS, fill=True)
+    out = {"image": editorial_images.image_for(result, request["slot"])}
+    if out["image"] is None:
+        out["reason"] = editorial_images.miss_reason(con, request["league"], request["player"])
+    return out
 
 
 def load_team_image(con, league: str, teams: list, slot: str, now: dt.datetime) -> Optional[dict]:
@@ -275,23 +280,33 @@ def _opponent(game: dict, team: Optional[str]) -> Optional[str]:
 
 def _image(con, L, league: str, player_id, team: Optional[str], opponent: Optional[str], slot: str,
            now: dt.datetime, absent: dict, name: Optional[str] = None, team_name: Optional[str] = None,
-           priority: int = 5) -> Optional[dict]:
-    """Library first: a usable image for this player, team, opponent and slot, or None (the
-    page keeps its team logo). A miss queues the athlete for the background pipeline, with
-    the priority of the place on the page; nothing is generated here. The opponent comes from
-    the game, never a file."""
-    if not (player_id and team and opponent):
+           priority: int = 5, gaps: Optional[dict] = None) -> Optional[dict]:
+    """Library first: any photo held for this player, cropped for this slot, or None (the page
+    keeps its team logo). A miss queues the athlete for the background pipeline, with the
+    priority of the place on the page, and its reason goes in `gaps` under the slot, so the
+    edition says why a card has no photo; nothing is generated here. The opponent comes from
+    the game, never a file; without one the opponent-neutral photos still serve."""
+    def miss(reason):
+        if gaps is not None:
+            gaps[slot] = reason
         return None
+    if not player_id:
+        return miss("no player on this card")
+    if not team:
+        return miss("no team for this player")
     try:
         out = L["image"](con, {"league": league, "player": str(player_id), "team": team,
-                               "opponent": opponent, "slot": slot, "name": name,
+                               "opponent": opponent or "*", "slot": slot, "name": name,
                                "team_name": team_name, "priority": priority}, now)
     except Exception as exc:
         # Named in absent so the payload shows why the page fell back to logos, e.g.
         # "image library unavailable: media folder missing at /app/data/editorial-media".
         absent["images"] = f"image library unavailable: {exc or type(exc).__name__}"
-        return None
-    return out.get("image")
+        return miss(absent["images"])
+    image = out.get("image")
+    if image is None:
+        miss(out.get("reason") or "no photo of this player in the library")
+    return image
 
 
 def _team_image(con, L, league: str, game: Optional[dict], first: Optional[str], slot: str,
@@ -525,11 +540,16 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
                           if (game.get(side) or {}).get("abbrev") == f.get("team")), None)
         # Queue order for the pipeline: today's lead, then discoveries, then the free cards.
         priority = 1 if i == 0 else 2 if i <= DISCOVERIES else 3
+        gaps: Dict[str, str] = {}
         l["images"] = {slot: _image(con, L, l["league"], f.get("player_id"), f.get("team"), opp, slot, now, absent,
-                                    name=f.get("player"), team_name=team_name, priority=priority)
+                                    name=f.get("player"), team_name=team_name, priority=priority, gaps=gaps)
                        for slot in slots}
         if l.get("current") and not f["player_id"]:
+            gaps = {}
             l["images"] = {slot: _team_image(con, L, l["league"], game, f["team"], slot, now, absent) for slot in slots}
+            gaps.update({slot: "neither team has a usable player photo" for slot, img in l["images"].items() if img is None})
+        if gaps:
+            l["image_gaps"] = gaps
     lead = leads[0] if leads else None
     if lead is None:
         absent["lead"] = (
@@ -562,12 +582,21 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
                 game = L["game"](con, st.get("league"), str(st.get("game_id")))
             except Exception as exc:
                 absent[f"game_{st.get('league')}_{st.get('game_id')}"] = f"game read failed: {type(exc).__name__}"
-        if game and not f.get("player_id"):
-            st["image"] = _team_image(con, L, st["league"], game, None, "story", now, absent)
-        elif game:
+        gaps: Dict[str, str] = {}
+        if f.get("player_id"):
+            # A preview's game may be off today's slate and unreadable: the player's
+            # opponent-neutral photos still serve without it.
             st["image"] = _image(con, L, st["league"], f["player_id"], f.get("team"),
-                                 _opponent(game, f.get("team")), "story", now, absent,
-                                 name=f.get("player"), priority=4)
+                                 _opponent(game or {}, f.get("team")), "story", now, absent,
+                                 name=f.get("player"), priority=4, gaps=gaps)
+        elif game:
+            st["image"] = _team_image(con, L, st["league"], game, None, "story", now, absent)
+            if st["image"] is None:
+                gaps["story"] = "neither team has a usable player photo"
+        else:
+            gaps["story"] = "no player on this story and its game could not be read"
+        if gaps:
+            st["image_gap"] = gaps["story"]
 
     try:
         around = (L["around"](con, now) or [])[:AROUND]

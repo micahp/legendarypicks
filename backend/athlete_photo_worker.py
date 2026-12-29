@@ -24,6 +24,7 @@ lists him by name.
   python backend/athlete_photo_worker.py work --max-jobs 40 [--league nhl]
   python backend/athlete_photo_worker.py coverage --league nhl --date 2026-12-28 [--csv out.csv]
   python backend/athlete_photo_worker.py report --league nhl --player-id 123
+  python backend/athlete_photo_worker.py home                          # Home's photo coverage, card by card
   python backend/athlete_photo_worker.py status
 """
 from __future__ import annotations
@@ -469,6 +470,69 @@ def coverage(con, league: str, day: Optional[str], media: Optional[Path] = None,
     return out
 
 
+HOME_SLOTS = {"lead": ("hero", "mobile"), "discovery": ("story", "hero", "mobile"), "story": ("story",)}
+
+
+def home_cards(edition: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Every card on a Home edition that shows a player photo, with the slots it asks for."""
+    games = {(g.get("league"), str(g.get("game_id"))): g for g in edition.get("scoreboard") or []}
+    out = []
+
+    def add(kind, league, game_id, f, images):
+        g = games.get((league, str(game_id))) or {}
+        home, away = (g.get("home") or {}).get("abbrev"), (g.get("away") or {}).get("abbrev")
+        team = f.get("team")
+        out.append({"kind": kind, "league": league, "game_id": str(game_id), "player_id": f.get("player_id"),
+                    "player": f.get("player"), "team": team,
+                    "opponent": away if team == home else home if team == away else None, "images": images})
+    if edition.get("lead"):
+        lead = edition["lead"]
+        add("lead", lead.get("league"), lead.get("game_id"), lead.get("featured") or {}, lead.get("images") or {})
+    for d in edition.get("discoveries") or []:
+        add("discovery", d.get("league"), d.get("game_id"), d.get("featured") or {}, d.get("images") or {})
+    for st in edition.get("stories") or []:
+        if st.get("kind") == "recap":
+            continue  # a recap carries its own photo or score graphic (game_story_feed.enrich)
+        f = ((st.get("lead") or {}).get("featured") or {})
+        add("story", st.get("league"), st.get("game_id"), f, {"story": st.get("image")})
+    return out
+
+
+def home_coverage(edition: Dict[str, Any], con=None, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    """Photo coverage of a published Home edition, card by card and slot by slot: what the edition
+    shows (before) and, given the database, what the library serves for the same slot now (after,
+    the same read the publisher makes). Every slot still missing a photo is listed with its reason;
+    no card is left out of the count."""
+    import home_edition
+    now = _now(now)
+    rows = []
+    for card in home_cards(edition):
+        for slot in HOME_SLOTS[card["kind"]]:
+            shown = card["images"].get(slot)
+            row = {k: card[k] for k in ("kind", "league", "game_id", "player_id", "player", "team")}
+            row.update(slot=slot, before=bool(shown), before_url=(shown or {}).get("url"))
+            if con is not None and card["player_id"] and card["team"]:
+                got = home_edition.load_image(con, {"league": card["league"], "player": str(card["player_id"]),
+                                                    "team": card["team"], "opponent": card["opponent"] or "*",
+                                                    "slot": slot}, now)
+                image = got.get("image")
+                row.update(after=bool(image), after_url=(image or {}).get("url"), fit=(image or {}).get("fit"),
+                           reason=got.get("reason"))
+            elif con is not None:
+                row.update(after=False, after_url=None, fit=None,
+                           reason="no player on this card" if not card["player_id"] else "no team for this player")
+            rows.append(row)
+
+    def count(key):
+        have = sum(1 for r in rows if r.get(key))
+        return {"slots": len(rows), "with_photo": have, "percent": round(100 * have / len(rows), 1) if rows else None}
+    out = {"generated_at": edition.get("generated_at"), "before": count("before"), "rows": rows}
+    if con is not None:
+        out["after"] = count("after")
+        out["missing_after"] = [r for r in rows if not r["after"]]
+    return out
+
+
 def write_csv(path: str, result: Dict[str, Any]) -> None:
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
@@ -521,6 +585,8 @@ def main(argv: List[str]) -> int:
     c.add_argument("--date")
     c.add_argument("--csv")
     c.add_argument("--full", action="store_true", help="print every player row, not only those missing a photo")
+    hc = sub.add_parser("home", help="photo coverage of the published Home edition, card by card and slot by slot")
+    hc.add_argument("--edition-json", help="read the edition from this file instead of the published store")
     r = sub.add_parser("report")
     r.add_argument("--league", required=True)
     r.add_argument("--player-id", required=True)
@@ -551,6 +617,18 @@ def main(argv: List[str]) -> int:
             for scope in ("tonight", "league_wide"):
                 if scope in out:
                     out[scope]["missing"] = [r for r in out[scope].pop("rows") if not r["photo"]]
+    elif a.cmd == "home":
+        if a.edition_json:
+            edition = json.loads(Path(a.edition_json).read_text())
+        else:
+            import home_edition_store
+            published = home_edition_store.read(a.db or __import__("_core").DB)
+            if published is None:
+                raise SystemExit("No Home edition has been published")
+            edition = published[1]
+        if a.media:
+            lib.MEDIA = media
+        out = home_coverage(edition, con)
     elif a.cmd == "report":
         out = report(con, a.league, a.player_id)
     else:

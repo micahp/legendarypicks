@@ -388,7 +388,7 @@ class HomeShowsOnlyRealPhotos(Base):
         seen = {}
         with patch.object(lib, "resolve", side_effect=lambda con, request, now=None, **kw: seen.update(kw) or {"image": None}):
             publish_home_edition._photo(self.con, {"league": "nhl"}, NOW)
-        self.assertEqual(seen, {"kinds": lib.REAL_PHOTOS, "queue": "free", "schema_ready": True})
+        self.assertEqual(seen, {"kinds": lib.REAL_PHOTOS, "queue": "free", "schema_ready": True, "fill": True})
 
 
 class FakeModels:

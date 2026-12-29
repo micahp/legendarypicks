@@ -65,8 +65,9 @@ function gamesForToday(rows, date) {
     String(a.game_id).localeCompare(String(b.game_id))).slice(0,8);
 }
 // The homepage edition's lead (GET /home/edition, backend/home_edition.py), as the app draws it.
-// image is the library's approved picture for the phone slot, or null: then the card shows the
-// team logo on the team color, as the website does. The library serves paths like
+// image is the library's picture for the phone slot, else any other photo of the player the edition
+// holds (hero, then story), so a photo we have always shows; null only when the card has no photo,
+// and then the card shows the team logo on the team color, as the website does. The library serves paths like
 // /editorial/x.jpg from the site, so the address is the API's own origin plus that path, and
 // any other kind of path is refused.
 const EDITORIAL_PATH = /^\/(?:api\/)?editorial\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp)$/i;
@@ -82,7 +83,7 @@ function editionLead(data, apiBase = API_BASE) {
 function editionStory(lead, apiBase = API_BASE) {
   const f = lead?.featured;
   if (!lead?.headline || !lead.league || !f?.team) return null;
-  const raw = lead.images?.mobile || null;
+  const raw = lead.images?.mobile || lead.images?.hero || lead.images?.story || null;
   const uri = raw && editorialUri(raw.url, apiBase);
   const x = percent(raw?.focal?.x), y = percent(raw?.focal?.y);
   return {

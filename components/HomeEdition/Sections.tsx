@@ -83,6 +83,9 @@ function StoryTile({ s, wide, games }: { s: StoryCard; wide: boolean; games: Sla
 }
 
 // Statistical discoveries: the other games' leads, each with its last-five chart.
+// A discovery tile's photo: the story crop, else any other photo of the player on the card.
+export const storyPhoto = (l: Lead) => l.images?.story || l.images?.hero || l.images?.mobile || null
+
 export function Discoveries({ leads, games = [] }: { leads: Lead[]; games?: SlateGame[] }) {
   if (!leads.length) return null
   return (
@@ -95,8 +98,8 @@ export function Discoveries({ leads, games = [] }: { leads: Lead[]; games?: Slat
           const wl = f.windows[f.windows.length - 1]
           return (
             <article key={`${l.league}:${l.game_id}`} className="flex flex-col overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4">
-              {l.images?.story
-                ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={l.images.story} /></div>
+              {storyPhoto(l)
+                ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={storyPhoto(l)!} /></div>
                 : <MatchupBand league={l.league} game={gameOf(games, l.league, l.game_id)} className="-mx-4 -mt-4 mb-3" />}
               <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
                 <span>{LEAGUE_LABEL[l.league] || l.league.toUpperCase()}</span><span>·</span>

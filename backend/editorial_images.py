@@ -152,13 +152,32 @@ def _rank(item: Dict[str, Any], opponent: str) -> tuple:
             "".join(chr(0x10FFFF - ord(c)) for c in str(item.get("created_at") or "")))
 
 
+def _servable(item: Dict[str, Any], now: dt.datetime, media: Path, allow: bool) -> bool:
+    if item["test_only"] and not allow:
+        return False
+    if _expired(item.get("expires_at"), now):
+        return False
+    if not (item.get("file") and safe_file(item["file"]) and (media / item["file"]).is_file()):
+        log.error("library image %s is usable but its file %s is missing", item["id"], item.get("file"))
+        return False
+    return True
+
+
 def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
            media: Optional[Path] = None, allow_test_only: Optional[bool] = None,
-           kinds: Optional[tuple] = None) -> Dict[str, Any]:
+           kinds: Optional[tuple] = None, fill: bool = False) -> Dict[str, Any]:
     """The usable asset for this request, preferring one made for this opponent, then an
     opponent-neutral one, then the best free photo tier. Rows that expired, lost their file, are
-    test-only (outside the sandbox), are not one of `kinds` (when given) or failed this slot's
-    crop check are skipped."""
+    test-only (outside the sandbox) or are not one of `kinds` (when given) are skipped.
+
+    Without `fill`, a row whose crop check failed for this slot is skipped and only rows filed
+    under this team count (the paid pipeline and card art decide what to make from that answer).
+
+    With `fill` (what Home asks for), a photo the library holds for this player is never left
+    out: when no row passes this slot's crop check, the best row that passed another slot is
+    served, cropped at the face for this slot (`fit` "recrop"); when none is filed under this
+    team, the player's photo filed under another team is served, labeled with that team (`fit`
+    "other_team"). The answer's `fit` says which; a slot-checked row is `fit` "slot"."""
     for key in KEYS:
         if not request.get(key):
             raise ValueError(f"Specify {key}")
@@ -167,37 +186,90 @@ def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
     if not con.execute("SELECT 1 FROM sqlite_master WHERE name='athlete_images'").fetchone():
         return {"action": "queued", "usable": False, "selected": None, "item": None}
     allow = ALLOW_TEST_ONLY if allow_test_only is None else allow_test_only
-    rows = _rows(con, """SELECT * FROM athlete_images WHERE league=? AND player_id=? AND team=?
-                         AND opponent IN (?, '*') AND status='usable'
-                         ORDER BY opponent='*', created_at DESC""",
-                 (request["league"], str(request["player"]), request["team"], request["opponent"]))
+    if fill:
+        rows = _rows(con, """SELECT * FROM athlete_images WHERE league=? AND player_id=?
+                             AND opponent IN (?, '*') AND status='usable'""",
+                     (request["league"], str(request["player"]), request["opponent"]))
+    else:
+        rows = _rows(con, """SELECT * FROM athlete_images WHERE league=? AND player_id=? AND team=?
+                             AND opponent IN (?, '*') AND status='usable'
+                             ORDER BY opponent='*', created_at DESC""",
+                     (request["league"], str(request["player"]), request["team"], request["opponent"]))
     if kinds:
         rows = [r for r in rows if r.get("kind") in kinds]
-    rows.sort(key=lambda r: _rank(r, request["opponent"]))
-    for item in rows:
+
+    def fits(item):
         slots = _validation(item).get("slots")
-        if isinstance(slots, dict) and slots.get(request["slot"]) is False:
+        return not (isinstance(slots, dict) and slots.get(request["slot"]) is False)
+    def upscaled(item):
+        # A photo smaller than the card (it would be blown up) after one that covers it.
+        bw, bh = SLOT_BOXES[request["slot"]][0]
+        iw, ih = item.get("width") or 0, item.get("height") or 0
+        return not (iw and ih) or max(bw / iw, bh / ih) > 1
+    # Same team before another team, then a row that passed this slot before one cropped for it,
+    # then the free photo tier, then one that covers the card before one that would be blown up.
+    def order(r):
+        opp, tier, newest = _rank(r, request["opponent"])
+        return (r.get("team") != request["team"], not fits(r), opp, tier, upscaled(r), newest)
+    rows.sort(key=order)
+    for item in rows:
+        if not fill and not fits(item):
             continue
-        if item["test_only"] and not allow:
+        if not _servable(item, now, media, allow):
             continue
-        if _expired(item.get("expires_at"), now):
-            continue
-        if not (item.get("file") and safe_file(item["file"]) and (media / item["file"]).is_file()):
-            log.error("library image %s is usable but its file %s is missing", item["id"], item.get("file"))
-            continue
-        return {"action": "reuse", "usable": True, "selected": item["id"], "item": item}
+        fit = "other_team" if item.get("team") != request["team"] else "slot" if fits(item) else "recrop"
+        action = "reuse" if fit == "slot" else fit
+        return {"action": action, "usable": True, "selected": item["id"], "item": item, "fit": fit,
+                "slot": request["slot"], "team": request["team"]}
     return {"action": "queued", "usable": False, "selected": None, "item": None}
 
 
+def _face_point(item: Dict[str, Any]) -> tuple:
+    """Where the face is, as fractions of the image, recovered from the focal point of a slot
+    whose crop check passed (focal_for run backwards). The middle across and a quarter down when
+    no slot says (a portrait's usual head position)."""
+    iw, ih = item.get("width") or 0, item.get("height") or 0
+    try:
+        focal = json.loads(item.get("focal_json") or "{}") or {}
+    except ValueError:
+        focal = {}
+    slots = _validation(item).get("slots")
+    px = py = None
+    for slot in ("mobile", "hero", "story"):
+        f = focal.get(slot)
+        if not (iw and ih and isinstance(f, dict)) or (isinstance(slots, dict) and slots.get(slot) is not True):
+            continue
+        bw, bh = SLOT_BOXES[slot][0]
+        scale = max(bw / iw, bh / ih)
+        w, h = iw * scale, ih * scale
+        if px is None and w - bw >= 1 and isinstance(f.get("x"), (int, float)):
+            px = (f["x"] / 100 * (w - bw) + 0.5 * bw) / w
+        if py is None and h - bh >= 1 and isinstance(f.get("y"), (int, float)):
+            py = (f["y"] / 100 * (h - bh) + 0.3 * bh) / h
+    return (0.5 if px is None else px, 0.25 if py is None else py)
+
+
 def image_for(result: Dict[str, Any], slot: str) -> Optional[Dict[str, Any]]:
-    """What the page needs: address, focal point for the slot, credit and disclosure."""
+    """What the page needs: address, focal point for the slot, credit and disclosure. A photo
+    served to a slot it was not checked for gets a focal point computed for that slot's card from
+    the face; one filed under another team says which team in its caption."""
     item = result.get("item")
     if not result.get("usable") or not item:
         return None
-    focal = (json.loads(item.get("focal_json") or "{}") or {}).get(slot) or {"x": 50, "y": 35}
-    illustration = item.get("kind") == "illustration"
+    fit = result.get("fit") or "slot"
     v = _validation(item)
+    slots = v.get("slots")
+    focal = (json.loads(item.get("focal_json") or "{}") or {}).get(slot)
+    passed = not isinstance(slots, dict) or slots.get(slot) is not False
+    if fit != "slot" and not passed and item.get("width") and item.get("height"):
+        # Never checked for this card: aim the crop at the face found for the slots that passed.
+        focal = focal_for(SLOT_BOXES[slot][0], (item["width"], item["height"]), _face_point(item))
+    focal = focal or {"x": 50, "y": 35}
+    illustration = item.get("kind") == "illustration"
     disclosure = "AI illustration" if illustration else ("AI artwork" if item.get("kind") == "card_art" else None)
+    caption = v.get("caption")
+    if fit == "other_team":
+        caption = _other_team_caption(item, caption)
     return {
         "id": item["id"], "url": URL_PREFIX + item["file"], "focal": focal,
         "width": item.get("width"), "height": item.get("height"),
@@ -205,8 +277,54 @@ def image_for(result: Dict[str, Any], slot: str) -> Optional[Dict[str, Any]]:
         "source": item.get("source_url"), "kind": item.get("kind"),
         "disclosure": disclosure,
         "test_only": bool(item.get("test_only")),
-        "caption": v.get("caption"), "archive_caption": v.get("caption"), "tier": v.get("tier"),
+        "caption": caption, "archive_caption": caption, "tier": v.get("tier"),
+        "fit": fit,
     }
+
+
+def _other_team_caption(item: Dict[str, Any], caption: Optional[str]) -> str:
+    """A photo filed under the player's previous team says so, so nobody takes it for the current one."""
+    if caption and " with the " in caption:
+        return caption
+    try:
+        import recap_photos
+        name = recap_photos.league_teams(item.get("league") or "nfl").get(item.get("team"), item.get("team"))
+    except Exception:  # the label is a courtesy; never lose the photo over it
+        name = item.get("team")
+    rest = caption[len("File photo"):].lstrip(" ·") if caption and caption.startswith("File photo") else caption
+    return " · ".join(x for x in ("File photo", f"with the {name}" if name else None, rest) if x)
+
+
+def miss_reason(con, league: str, player_id: str) -> str:
+    """Why the library has no photo for this player, in words: what it holds for him that cannot
+    be served, and where the free photo search stands (athlete_photo_worker.py). Read only."""
+    parts = []
+    try:
+        held = con.execute("""SELECT status, COUNT(*) FROM athlete_images WHERE league=? AND player_id=?
+                              GROUP BY status""", (league, str(player_id))).fetchall()
+    except sqlite3.Error:
+        held = []
+    usable = sum(n for st, n in held if st == "usable")
+    if usable:
+        parts.append(f"{usable} usable row(s), none servable as a real photo (illustration, test only, expired or file missing)")
+    elif held:
+        parts.append("library rows: " + ", ".join(f"{n} {st}" for st, n in held))
+    else:
+        parts.append("no photo of this player in the library")
+    try:
+        jobs = con.execute("""SELECT team, status, last_error, next_attempt_at FROM athlete_photo_jobs
+                              WHERE league=? AND player_id=? ORDER BY updated_at DESC""",
+                           (league, str(player_id))).fetchall()
+    except sqlite3.Error:
+        jobs = None
+    if jobs is None:
+        parts.append("free photo search has no queue table here")
+    elif not jobs:
+        parts.append("not yet queued for the free photo search")
+    for team, status, err, nxt in jobs or []:
+        parts.append(f"free photo search ({team}): {status}" + (f", {err}" if err else "")
+                     + (f", next try {nxt[:16]}" if nxt else ""))
+    return "; ".join(parts)
 
 
 def team_photo(con, league: str, teams, slot: str, now: Optional[dt.datetime] = None,
@@ -264,21 +382,25 @@ def log_lookup(con, request: Dict[str, str], result: Dict[str, Any], now: dt.dat
 
 
 def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
-            kinds: Optional[tuple] = None, queue: str = "paid", *, schema_ready: bool = False) -> Dict[str, Any]:
+            kinds: Optional[tuple] = None, queue: str = "paid", *, schema_ready: bool = False,
+            fill: bool = False) -> Dict[str, Any]:
     """Resolve an asset and record demand in a publisher or operator command. queue
     "free" puts a miss on the free photo queue (athlete_photo_worker.py), which never spends;
     "paid" keeps the original behaviour (editorial_pipeline.py's image_jobs)."""
     if not schema_ready:
         init(con)
     now = _now(now)
-    result = lookup(con, request, now=now, kinds=kinds)
-    if not result["usable"] and queue == "free":
+    result = lookup(con, request, now=now, kinds=kinds, fill=fill)
+    # A photo served cropped for this slot, or filed under his old team, still asks the free
+    # search for a better one; the page shows the photo meanwhile.
+    strict = result["usable"] and result.get("fit", "slot") == "slot"
+    if not strict and queue == "free":
         import athlete_photo_worker
         athlete_photo_worker.try_enqueue(con, {
             "league": request["league"], "player_id": request["player"], "team": request["team"],
             "player": request.get("name"), "priority": request.get("priority") or 5,
             "reason": f"{request.get('slot')} slot miss"})
-    elif not result["usable"]:
+    elif not strict:
         try:
             enqueue(con, {"league": request["league"], "player_id": request["player"],
                           "player": request.get("name"), "team": request["team"],
@@ -287,8 +409,11 @@ def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
         except sqlite3.Error as exc:
             log.error("could not queue an image job: %s", exc)
     log_lookup(con, request, result, now)
-    return {"request": {k: request.get(k) for k in KEYS}, "action": result["action"],
-            "selected": result["selected"], "image": image_for(result, request["slot"])}
+    out = {"request": {k: request.get(k) for k in KEYS}, "action": result["action"],
+           "selected": result["selected"], "image": image_for(result, request["slot"])}
+    if not result["usable"]:
+        out["reason"] = miss_reason(con, request["league"], request["player"])
+    return out
 
 
 def library_status(con, media: Optional[Path] = None) -> Dict[str, Any]:
