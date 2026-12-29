@@ -75,7 +75,11 @@ function editorialUri(path, apiBase = API_BASE) {
 }
 const percent = value => Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null;
 function editionLead(data, apiBase = API_BASE) {
-  const lead = data?.lead, f = lead?.featured;
+  return editionStory(data?.lead, apiBase);
+}
+
+function editionStory(lead, apiBase = API_BASE) {
+  const f = lead?.featured;
   if (!lead?.headline || !lead.league || !f?.team) return null;
   const raw = lead.images?.mobile || null;
   const uri = raw && editorialUri(raw.url, apiBase);
@@ -92,4 +96,4 @@ function editionLead(data, apiBase = API_BASE) {
     } : null,
   };
 }
-module.exports = {API_BASE,resolveApiBase,HOME_PATHS,editorialUri,editionLead,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,featuredProp,poolOpen,conversations,gamesForToday};
+module.exports = {API_BASE,resolveApiBase,HOME_PATHS,editorialUri,editionLead,editionStory,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,featuredProp,poolOpen,conversations,gamesForToday};

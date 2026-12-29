@@ -1,24 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
-import { feedKey, gameStories, gameStoryLabel, homeFeed, recapPicture } from './gameStoryFeed.cjs';
-import RecapPicture from './RecapPicture';
-import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, editionLead, eligibleFights, featuredProp, gamesForToday, readJson } from './homeData.cjs';
+import { HOME_PATHS, bracketAction, eligibleFights, readJson } from './homeData.cjs';
+import { appPath, editionFeed } from './homeEdition.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
-import { SAMPLE_DISCOVER } from './previewContent.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
 import { themedSheet, useTint } from './themed';
-import TeamLogo from './TeamLogo';
-import LeadStory from './LeadStory';
 import { usePickRecord, useReloadWhenActive } from './PickRecord';
 import { homeSummary, recordText, summaryText } from './pickRecord.cjs';
 import { homeLead } from './homeLead.cjs';
 import { logOnce } from './participation';
+import ScoreStrip from './HomeEdition/ScoreStrip';
+import { fromEdition } from './HomeEdition/scoreStrip.cjs';
+import FeaturedGames from './HomeEdition/FeaturedGames';
+import { AroundTheLeagues, Discoveries, FreeResearchToday, ResearchToday, TodayStories, TodaysGames, TrendingResearch } from './HomeEdition/Sections';
 
-// For You, one scroll of sections. The live ones are the game cards (UFC only while a
-// card is open for picks), the main event pick with the real crowd split, games, fighters,
-// the featured player and news. `children` are the reader's own places and schools.
+// Home: the website's homepage edition first, in the website's phone order (pages/index.tsx):
+// score strip, featured games, free research today, research today's props,
+// previews, discoveries, trending, today's games, around the leagues, final scores. Then the
+// app's own places to play: the competition cards, the main event pick, fighters, the reader's
+// places and schools (`children`) and their people.
 const C = { bg: '#0f0f11', panel: '#18181b', line: '#27272a', text: '#e5e5e5', muted: '#9ca3af', faint: '#71717a', green: '#22c55e' };
 const lastName = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
 const kickerDay = (lockAt, now) => {
@@ -28,7 +30,6 @@ const kickerDay = (lockAt, now) => {
   return day.toLocaleDateString(undefined, { weekday: 'long' });
 };
 
-const dateText = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 
 function Section({ title, link, onPress, children }) {
   const s = useStyles();
@@ -52,11 +53,6 @@ function Action({ label, onPress, secondary = false }) {
   );
 }
 
-function Preview({ label = 'Preview' }) {
-  const s = useStyles();
-  return <Text style={s.preview}>{label}</Text>;
-}
-
 // Loading previews: same footprint as the card they stand in for, bars only,
 // the way the web's QuietCard and skeletons do it. They never show a number.
 function CrowdSkeleton() {
@@ -70,8 +66,7 @@ function CrowdSkeleton() {
   );
 }
 
-// The one card on top: the most useful thing about your competitions right now (live, fresh
-// results, or the next lock). Nothing to say means no card, and Home opens on the news.
+// The member's current competition status, when there is an actionable item.
 function LeadCard({ lead, onPicks, navigate, openDfs }) {
   const s = useStyles();
   if (!lead) return null;
@@ -138,8 +133,6 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const [data, setData] = useState({});
   const [failed, setFailed] = useState({});
   const [feedBusy, setFeedBusy] = useState(true);
-  const [vote, setVote] = useState(null);
-  const [showWhy, setShowWhy] = useState(false);
   const [clock, setClock] = useState(Date.now());
 
   useEffect(() => { const id = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(id); }, []);
@@ -161,30 +154,14 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
     return () => controller.abort();
   }, [refresh, refreshToken]);
 
-  // Games, the homepage lead, featured player and news. Each source fails on its own and keeps what is on screen.
+  // The homepage edition. It fails on its own and keeps what is on screen.
   useEffect(() => {
     const controller = new AbortController();
-    const live = () => !controller.signal.aborted;
-    setFeedBusy(true); setFailed({});
-    const run = async (key, load) => {
-      try { const value = await load(); if (live()) setData(prev => ({ ...prev, [key]: value })); }
-      catch { if (live()) setFailed(prev => ({ ...prev, [key]: true })); }
-    };
-    // A limited preview of five leagues; full league coverage remains in Scores.
-    const scoreJobs = PREVIEW_LEAGUES.flatMap(league => dayBuckets(new Date()).map(bucket => ({ league, bucket })));
-    Promise.all([
-      ...['featured', 'news', 'gameStories', 'edition'].map(key => run(key, () => readJson(HOME_PATHS[key], fetch, controller.signal))),
-      run('games', async () => {
-        const result = await Promise.allSettled(scoreJobs.map(async ({ league, bucket }) => {
-          const games = await readJson('/' + league + '/games?date=' + bucket, fetch, controller.signal);
-          if (!Array.isArray(games)) throw Error('Unexpected scoreboard response');
-          return { league, bucket, games };
-        }));
-        if (live() && result.some(x => x.status === 'rejected')) setFailed(prev => ({ ...prev, games: true }));
-        if (result.every(x => x.status === 'rejected')) throw Error('Scores unavailable');
-        return result.filter(x => x.status === 'fulfilled').map(x => x.value);
-      }),
-    ]).then(() => { if (live()) setFeedBusy(false); });
+    setFeedBusy(true);
+    readJson(HOME_PATHS.edition, fetch, controller.signal)
+      .then(value => { if (!controller.signal.aborted) { setData({ edition: value }); setFailed({}); } })
+      .catch(() => { if (!controller.signal.aborted) setFailed({ edition: true }); })
+      .finally(() => { if (!controller.signal.aborted) setFeedBusy(false); });
     return () => controller.abort();
   }, [refresh, refreshToken]);
 
@@ -219,28 +196,34 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 
   const split = crowdShare(crowd.data);
   const bracketInfo = bracketLine(bracket.data, bracket.status);
-  const date = new Date(clock);
   const openFights = eligibleFights(card, clock);
   const fights = openFights.filter(f => f.fightKey !== hero?.fightKey);
-  const prop = featuredProp(data.featured, clock);
-  const storyLead = editionLead(data.edition);
-  const games = gamesForToday(data.games || [], date);
-  const news = homeFeed(conversations(data.news), gameStories(data.gameStories, clock));
+  const feed = editionFeed(data.edition);
 
   return (
     <ScrollView style={s.root} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={(busy || feedBusy) && !!card} onRefresh={() => setRefresh(x => x + 1)} tintColor={tint(C.green)} />}>
-      <Text style={s.date}>{date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
-      <View style={s.rowBetween}>
-        <Text accessibilityRole="header" style={s.title}>For You</Text>
-        {onPersonalize && <Pressable accessibilityRole="button" onPress={onPersonalize} style={s.touch}><Text style={s.link}>Personalize</Text></Pressable>}
-      </View>
       {!API_BASE && <Text style={s.warning}>Invalid API base. Configure a valid HTTPS API URL.</Text>}
+      {failed.edition && <Text style={s.warning}>Today's edition could not be loaded. Pull to refresh.</Text>}
+      {!feed && !failed.edition && feedBusy && <Text style={s.muted}>Loading today's edition…</Text>}
 
-      {storyLead && (
-        <LeadStory lead={storyLead} onPress={() => storyLead.playerId ? navigate('/player/' + encodeURIComponent(storyLead.playerId)) : navigate('/props')} />
-      )}
+      {feed && <ScoreStrip cells={feed.scoreboard.map(fromEdition)} inset={20} onPress={cell => { const path = appPath(cell.link); if (path) navigate(path); }} />}
+
+      {feed && <FeaturedGames slides={feed.featuredGames} fallbackCard={feed.freeCards[0]} navigate={navigate} />}
       <LeadCard lead={lead} onPicks={onPicks} navigate={navigate} openDfs={openDfs} />
+
+      {feed && (
+        <View style={s.edition}>
+          <FreeResearchToday cards={feed.freeCards} navigate={navigate} onAll={() => navigate('/props')} />
+          <ResearchToday research={feed.research} navigate={navigate} />
+          <TodayStories stories={feed.previews} games={feed.scoreboard} navigate={navigate} />
+          <Discoveries leads={feed.discoveries} games={feed.scoreboard} navigate={navigate} />
+          <TrendingResearch items={feed.trending} navigate={navigate} />
+          <TodaysGames games={feed.live} navigate={navigate} />
+          <AroundTheLeagues items={feed.around} navigate={navigate} />
+          <TodayStories stories={feed.recaps} games={feed.scoreboard} navigate={navigate} title="Final scores" />
+        </View>
+      )}
 
       <Section title="Get in the game">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
@@ -301,44 +284,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </View>
       )}
 
-      <Section title="Live & upcoming" link="All scores" onPress={() => navigate('/scores')}>
-        <Text style={s.muted}>NBA, NFL, college football, NHL and UFC preview</Text>
-        {failed.games && <Text style={s.warning}>Some score sources unavailable</Text>}
-        {!games.length && !failed.games && <Text style={s.muted}>{feedBusy ? 'Loading games…' : 'No eligible games in this preview today.'}</Text>}
-        {games.map(g => (
-          <Pressable accessibilityRole="button" key={g.league + ':' + g.game_id} style={s.game}
-            onPress={() => navigate('/game/' + g.league + '/' + encodeURIComponent(String(g.game_id)), g)}>
-            <Text style={s.kicker}>{g.league.toUpperCase()} · {g.state === 'in' ? 'LIVE' : g.state === 'post' ? 'FINAL' : dateText(g.date) || 'Scheduled'}</Text>
-            {[g.away, g.home].map((team, i) => (
-              <View key={i} style={s.rowBetween}>
-                <View style={s.matchTeam}>
-                  <TeamLogo league={g.league} team={team} />
-                  <Text style={[s.body, s.matchTeamName]}>{team.name}</Text>
-                </View>
-                {g.state !== 'pre' && team.score !== null && team.score !== undefined && team.score !== '' && <Text style={s.body}>{String(team.score)}</Text>}
-              </View>
-            ))}
-          </Pressable>
-        ))}
-      </Section>
-
       {children}
-
-      <Section title="News & analysis" link="News" onPress={() => navigate('/news')}>
-        {failed.news && <Text style={s.warning}>Conversations unavailable. Pull to refresh.</Text>}
-        {failed.gameStories && <Text style={s.warning}>Game stories unavailable. Pull to refresh.</Text>}
-        {!news.length && !failed.news && <Text style={s.muted}>{feedBusy ? 'Loading news…' : 'No stories available.'}</Text>}
-        {news.map(c => (
-          <Pressable accessibilityRole="button" key={feedKey(c)} style={s.story} onPress={() => navigate('/news', c)}>
-            {c.kind === 'recap' && <RecapPicture picture={recapPicture(c)} height={170} muted={s.muted} />}
-            <Text style={s.kicker}>{String(c.league || 'Sports').toUpperCase()} · {c.kind ? gameStoryLabel(c) + ' · ' : ''}{new Date(c.story_time).toLocaleDateString()}</Text>
-            <Text style={s.body}>{c.title}</Text>
-            {typeof (c.excerpt || c.paragraph) === 'string' && <Text numberOfLines={3} style={s.muted}>{c.excerpt || c.paragraph}</Text>}
-            {!!c.kind && <Text style={s.link}>Legendary Picks</Text>}
-            {Number.isFinite(c.source_count) && <Text style={s.muted}>{c.source_count} sources · Open News</Text>}
-          </Pressable>
-        ))}
-      </Section>
 
       {fights.length > 0 && (
         <Section title="Fighters to watch" link="Fight card" onPress={() => navigate('/leagues/ufc?tab=predict')}>
@@ -351,18 +297,10 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </Section>
       )}
 
-      {prop && (
-        <Section title="Featured player">
-          <Pressable accessibilityRole="button" style={s.game} onPress={() => navigate('/player/' + encodeURIComponent(String(prop.player_id)))}>
-            <Text style={s.kicker}>{[prop.matchup.away, prop.matchup.home].filter(Boolean).join(' at ')} · {dateText(prop.matchup.start_time)}</Text>
-            <Text style={s.cardTitle}>{prop.player}</Text>
-            <Text style={s.muted}>{[prop.team, String(prop.market || '').replace(/_/g, ' '), prop.line != null ? 'Line ' + prop.line : null].filter(Boolean).join(' · ')}</Text>
-            {Array.isArray(prop.games) && prop.games.length > 0 && <Text style={s.body}>Recent values: {prop.games.slice(-5).map(g => g.value == null ? '—' : String(g.value)).join(' · ')}</Text>}
-          </Pressable>
-        </Section>
-      )}
-
-      <View style={s.sectionHead}><Text style={s.heading}>Your people</Text></View>
+      <View style={s.sectionHead}>
+        <Text style={s.heading}>Your people</Text>
+        {onPersonalize && <Pressable accessibilityRole="button" onPress={onPersonalize} style={s.touch}><Text style={s.link}>Personalize</Text></Pressable>}
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>
         {people.map(person => (
           <Pressable key={person.id} style={s.person} accessibilityRole="button" onPress={() => openPlayer(person)}>
@@ -375,31 +313,6 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
           <Text style={s.personName}>Find more</Text>
         </Pressable>
       </ScrollView>
-
-      <View style={s.panel}>
-        <View style={s.rowBetween}><Text style={s.kicker}>{SAMPLE_DISCOVER.reason.toUpperCase()}</Text><Preview label="Sample story" /></View>
-        <Text style={s.cardTitle}>{SAMPLE_DISCOVER.title}</Text>
-        <Pressable accessibilityRole="button" onPress={() => setShowWhy(x => !x)} style={s.touch}>
-          <Text style={s.link}>{showWhy ? 'Hide' : 'Why this?'}</Text>
-        </Pressable>
-        {showWhy && <Text style={s.muted}>{SAMPLE_DISCOVER.why}</Text>}
-      </View>
-
-      {hero && (
-        <View style={s.panel}>
-          <View style={s.rowBetween}><Text style={s.kicker}>FAN VOICES</Text><Preview label="Preview · not saved" /></View>
-          <Text style={s.body}>Does {lastName(hero.home.name)} vs. {lastName(hero.away.name)} go the distance?</Text>
-          <View style={s.sides}>
-            {['Yes', 'No'].map(answer => (
-              <Pressable key={answer} accessibilityRole="button" accessibilityState={{ selected: vote === answer }}
-                onPress={() => setVote(answer)} style={[s.vote, vote === answer && s.sideOn]}>
-                <Text style={[s.voteText, vote === answer && s.sideNameOn]}>{answer}</Text>
-              </Pressable>
-            ))}
-          </View>
-          {vote && <Text style={s.faint}>Votes stay on this screen until polls have a server.</Text>}
-        </View>
-      )}
 
       {openFights.length > 0 && (
         <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=boards')} style={s.panel}>
@@ -419,15 +332,11 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 }
 
 const useStyles = themedSheet({
-  matchTeam: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  matchTeamName: { flexShrink: 1 },
   root: { flex: 1, backgroundColor: C.bg },
   content: { padding: 20, gap: 14, paddingBottom: 32 },
-  date: { color: C.muted, fontSize: 14, marginTop: 4 },
-  title: { color: C.text, fontSize: 34, fontWeight: '800', marginTop: -8 },
   section: { gap: 10, marginTop: 8 },
+  edition: { gap: 28, marginTop: 6, marginBottom: 12 },
   game: { padding: 14, backgroundColor: C.panel, borderRadius: 14, gap: 6 },
-  story: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line, gap: 5 },
   rail: { gap: 12, paddingRight: 8 },
   gameCard: { width: 285, padding: 18, borderRadius: 20, backgroundColor: '#202520', gap: 10 },
   action: { backgroundColor: C.green, minHeight: 44, borderRadius: 10, padding: 9, alignItems: 'center', justifyContent: 'center' },
@@ -459,13 +368,10 @@ const useStyles = themedSheet({
   addText: { color: C.muted, fontSize: 26 },
   personName: { color: C.text, fontSize: 12, fontWeight: '600', textAlign: 'center' },
   cardTitle: { color: C.text, fontSize: 20, fontWeight: '700' },
-  vote: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  voteText: { color: C.text, fontSize: 15, fontWeight: '600' },
   touch: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   body: { color: C.text, fontSize: 15, fontWeight: '500', flexShrink: 1 },
   link: { color: C.green, fontSize: 14, fontWeight: '600' },
   muted: { color: C.muted, fontSize: 13, lineHeight: 19 },
   faint: { color: C.faint, fontSize: 12 },
-  preview: { color: C.faint, fontSize: 11, fontWeight: '600', borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
   warning: { color: '#fbbf24', fontSize: 13 },
 });

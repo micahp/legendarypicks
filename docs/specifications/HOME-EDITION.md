@@ -38,6 +38,8 @@ Esports, Predict, Watch), search, Go Pro and a profile menu.
 
 **Featured games on the web.** Below the score strip, show the top lead followed by up to four distinct games from discoveries in edition order. Swipe across either panel, use the dots, or press the previous and next arrows. The controls disappear with one game. Each slide pairs the headline and game link with the free chart matching league, game, player, market and line. Omit an unmatched chart. Preserve the frozen pregame label for started games. The edition omits same-game alternatives.
 
+**Featured games in the native app.** Home uses that same edition order and research match below its native score strip. Each slide uses the game's mobile photo and focal point or its team logo when the photo is unavailable. Swipe across the photo or chart, tap a dot, or use the arrows. The photo opens the native game screen. The research card opens player history.
+
 **Desktop (`pages/index.tsx`, `components/HomeEdition/`).** Scoreboard strip; the lead beside its
 free research card (last five against tonight's line, L5/L10/L20, Explore prop history); then
 65/35: Today's stories, Statistical discoveries, Around the leagues | Today's games, Free research

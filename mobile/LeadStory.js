@@ -50,7 +50,7 @@ export default function LeadStory({ lead, onPress }) {
         <Text style={s.kicker}>{kicker.toUpperCase()}</Text>
         <Text accessibilityRole="header" style={s.headline}>{lead.headline}</Text>
         {!!lead.body && <Text style={s.text} numberOfLines={4}>{lead.header ? lead.header.split(' · ')[0] + '. ' : ''}{lead.body}</Text>}
-        <Text style={s.link}>Explore the research ›</Text>
+        <Text style={s.link}>Open game ›</Text>
       </View>
     </Pressable>
   );

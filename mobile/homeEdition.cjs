@@ -1,0 +1,107 @@
+// The website's homepage edition (GET /home/edition, backend/home_edition.py) as the app's Home
+// draws it, in the website's phone order: score strip, featured games, free research today,
+// research today's props, previews, discoveries, trending, live games,
+// around the leagues, final scores. Every number comes from the edition; a piece that is missing
+// or empty is left out, never filled with a placeholder. No network, no React.
+
+const { editionStory } = require('./homeData.cjs');
+const LEAGUE_LABEL = { nfl: 'NFL', nba: 'NBA', nhl: 'NHL', ncaaf: 'NCAAF', mlb: 'MLB' };
+const CT = 'America/Chicago';
+
+const num = v => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
+const list = v => (Array.isArray(v) ? v : []);
+
+function clockCT(iso) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  return new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: CT });
+}
+
+function stampCT(iso) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: CT }) + ' CT';
+}
+
+function ago(iso, now = Date.now()) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  const m = Math.max(0, Math.round((now - t) / 60000));
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} hr ago` : `${Math.round(h / 24)} d ago`;
+}
+
+// The edition links to website paths ("/player/25701?league=nhl&market=shots&line=2.5",
+// "/game/nhl/401893013#props"). The app opens players by id and games by path, so the query and
+// fragment are dropped; anything that is not a site path is refused.
+function appPath(link) {
+  if (typeof link !== 'string' || !link.startsWith('/') || link.startsWith('//')) return null;
+  return link.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+}
+
+const providerShort = p => String(p || '').replace(/ \(via RotoWire\)$/, '');
+
+// "L5 100% · L20 35%": the shortest and longest window, as the website's lists show them.
+function windowSummary(windows) {
+  const w = list(windows);
+  const w5 = w.find(x => x.games === 5), wl = w[w.length - 1];
+  return w5 && wl ? { pct5: w5.pct, longest: wl.games, pctLong: wl.pct } : null;
+}
+
+const completeCard = c => !!(c && c.player && c.team && Number.isFinite(c.line) && list(c.chart).length && list(c.windows).length);
+
+function featuredGames(edition, freeCards) {
+  const slides = new Map();
+  for (const game of [edition.lead, ...list(edition.discoveries)]) {
+    const story = editionStory(game);
+    if (!story || game.game_id == null) continue;
+    const key = game.league + '/' + game.game_id;
+    if (slides.has(key)) continue;
+    const f = game.featured;
+    const card = freeCards.find(c => c.league === game.league && c.game_id === game.game_id &&
+      c.player_id === f.player_id && c.market === f.market && c.line === f.line);
+    slides.set(key, {
+      key, story, card: card || null,
+      path: appPath(game.links?.props) || '/game/' + game.league + '/' + encodeURIComponent(game.game_id),
+    });
+  }
+  return [...slides.values()];
+}
+
+const RESEARCH_ROWS = 8;
+
+function editionFeed(e, { rows = RESEARCH_ROWS } = {}) {
+  if (!e || typeof e !== 'object') return null;
+  const scoreboard = list(e.scoreboard).filter(g => g && g.home && g.away && g.league && g.game_id);
+  const stories = list(e.stories).filter(s => s && s.title);
+  const research = e.research && typeof e.research === 'object' ? e.research : null;
+  const discoveries = list(e.discoveries).filter(l => l && l.headline && l.featured && list(l.featured.chart).length);
+  const freeCards = list(e.free_research).filter(completeCard);
+  return {
+    scoreboard,
+    featuredGames: featuredGames(e, freeCards),
+    freeCards,
+    research: research && list(research.rows).length ? {
+      total: Number.isFinite(research.total) ? research.total : list(research.rows).length,
+      free: Number.isFinite(research.free) ? research.free : list(research.rows).filter(r => r.free).length,
+      leagues: list(research.leagues),
+      rows: list(research.rows).slice(0, rows),
+    } : null,
+    previews: stories.filter(s => s.kind !== 'recap'),
+    recaps: stories.filter(s => s.kind === 'recap'),
+    discoveries,
+    trending: list(e.trending).filter(t => t && t.market_label),
+    live: scoreboard.filter(g => g.state !== 'post'),
+    around: list(e.around).filter(a => a && a.headline && /^https:\/\//.test(a.url || '')),
+  };
+}
+
+// The status text of one game, as the website's strip and Today's games read it.
+function gameStatus(g) {
+  if (g.state === 'pre') return { text: clockCT(g.start_time), live: false };
+  if (g.state === 'in') return { text: g.status_detail || 'Live', live: true };
+  return { text: /^Final/.test(g.status_detail || '') ? g.status_detail : 'Final', live: false };
+}
+
+module.exports = { LEAGUE_LABEL, num, clockCT, stampCT, ago, appPath, providerShort, windowSummary, editionFeed, gameStatus, RESEARCH_ROWS };
