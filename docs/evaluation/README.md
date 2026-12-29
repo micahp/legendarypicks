@@ -15,3 +15,5 @@ Week 14 (2026) V1 Complete across 8 Gridiron engine revisions, 15 games, 10 seed
 Prop history for the Pro pilot: [prop history audit, 2026-12-25](prop-history-audit/2026-12-25/REPORT.md), produced by `backend/audit_prop_history.py` (read-only; rules in its docstring). It reports usable over eligible recorded pregame lines by league, provider and market, lines last seen after the start, freshness, settled values against published logs, and both views (recorded line and today's line) over the same games.
 
 NFL prop market coverage: [every NFL market, 2026-12-28](nfl-prop-coverage/2026-12-28/REPORT.md), produced by `backend/audit_nfl_prop_markets.py` (read-only; `--check` runs in the daily NFL job).
+
+Open NFL props on production: [every prop with no result, by cause and ID, 2026-12-29](open-nfl-props/2026-12-29/REPORT.md), with CSV files of the player, game and prop IDs. Read-only; nothing was regraded.
