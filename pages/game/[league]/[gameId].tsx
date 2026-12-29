@@ -468,6 +468,23 @@ export default function GameDetailPage() {
             document.getElementById('props')?.scrollIntoView()
           }} />
       )}
+      {lg === 'nfl' && gameId === '401873155' && (
+        <section aria-label="Playing Hurt collectible" className="mx-auto w-full max-w-lg overflow-hidden rounded-xl bg-zinc-950 text-white">
+          <div className="p-4">
+            <p className="text-xs font-bold uppercase tracking-widest text-sky-400">Playing Hurt / 001</p>
+            <h2 className="mt-1 text-2xl font-bold italic">The Broken Rib Game</h2>
+            <p className="mt-2 text-sm">Amon-Ra St. Brown was listed as questionable with a broken rib. He was active for Monday night against the Giants.</p>
+          </div>
+          <img src="/collectibles/playing-hurt/001/pregame.webp" width="610" height="432" className="block h-auto w-full"
+            alt="Amon-Ra St. Brown with an illustrated X-ray effect and a locked collectible preview" />
+          <details className="p-4">
+            <summary className="cursor-pointer py-2 font-semibold text-sky-400">Preview collectible</summary>
+            <img src="/collectibles/playing-hurt/001/card.webp" width="556" height="790" loading="lazy" className="mt-3 block h-auto w-full"
+              alt="Playing Hurt 001, Amon-Ra St. Brown, Giants at Lions, December 28, 2026" />
+          </details>
+          <p className="px-4 pb-4 text-xs text-zinc-400">Concept art. The X-ray illustrates the injury. The exact fracture location is unconfirmed.</p>
+        </section>
+      )}
       {nhlFinal && (process.env.NODE_ENV === 'development' ? story
         : <NhlPostgameSummary detail={nhlFinal} homeName={sHome?.name || ctx.home_team} awayName={sAway?.name || ctx.away_team} />)}
       <NhlGoalReplays key={gameId} videos={videos} />
