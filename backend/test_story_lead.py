@@ -4,6 +4,7 @@ Uses Blake Corum's real December 2026 rushing log, as LP's prop history served i
 2026-12-25, and the 72.5 line in the strategy document's example.
 """
 import datetime as dt
+import json
 import sqlite3
 
 import pytest
@@ -124,6 +125,17 @@ def test_unchanged_evidence_never_moves_the_timestamp(world):
     first = lead_of(world)["lead"]
     second = lead_of(world, now=NOW + dt.timedelta(minutes=20))["lead"]  # past the recheck window
     assert second == first and second["updated_at"] == first["updated_at"]
+
+
+def test_cached_single_card_is_refreshed_before_kickoff(world):
+    lead_of(world)
+    con = world["con"]
+    legacy = json.loads(con.execute("SELECT payload FROM game_story_lead").fetchone()[0])
+    legacy.pop("alternatives")
+    con.execute("UPDATE game_story_lead SET payload=?, evidence_hash=?",
+                (json.dumps(legacy), story_lead._fingerprint(legacy)))
+
+    assert lead_of(world, now=NOW + dt.timedelta(seconds=5))["lead"]["alternatives"] == []
 
 
 def test_a_moved_line_rebuilds_every_comparison(world):
@@ -264,3 +276,20 @@ def test_same_board_build_records_both_selections_and_freezes_them(world, lg):
     final = read()
     assert final["lead"] == lead
     assert final["current"]["phase"] == "final"
+
+
+def test_ranked_cards_are_capped_and_frozen_with_the_original(world):
+    for i in range(6):
+        world["props"].append(_prop(120+i, f"Player {i}", "SEA", "rushing_yards",
+                                    50.5+i, "2026-12-25T12:36:13Z"))
+        world["history"][120+i] = CORUM
+    first = lead_of(world)["lead"]
+    assert first["ranking"]["candidates"] == 7
+    cards = [first, *first["alternatives"]]
+    assert len(cards) == 5
+    assert [c["score"] for c in cards] == sorted((c["score"] for c in cards), reverse=True)
+    assert len({c["featured"]["player_id"] for c in cards}) == 5
+    assert all(f"/player/{c['featured']['player_id']}?" in c["links"]["history"] for c in cards)
+    world["props"].clear()
+    frozen = lead_of(world, NOW + dt.timedelta(hours=9))
+    assert frozen["frozen"] and frozen["lead"]["alternatives"] == first["alternatives"]

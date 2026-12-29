@@ -8,6 +8,7 @@ export default function HorizontalScrollRail({
   className = '',
   railClassName = '',
   stickyControls = false,
+  showControlsOnMobile = false,
 }: {
   children: ReactNode
   label: string
@@ -16,6 +17,7 @@ export default function HorizontalScrollRail({
   className?: string
   railClassName?: string
   stickyControls?: boolean
+  showControlsOnMobile?: boolean
 }) {
   const railRef = useRef<HTMLDivElement>(null)
   const [canGoBack, setCanGoBack] = useState(false)
@@ -55,7 +57,7 @@ export default function HorizontalScrollRail({
         onClick={() => moveRail(-1)}
         className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950/95 text-zinc-300 shadow-lg shadow-black/50 backdrop-blur hover:border-zinc-500 hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-0"
       >
-        <span aria-hidden="true">←</span>
+        <span aria-hidden="true" className="text-xl leading-none">‹</span>
       </button>
       <button
         type="button"
@@ -64,7 +66,7 @@ export default function HorizontalScrollRail({
         onClick={() => moveRail(1)}
         className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950/95 text-zinc-300 shadow-lg shadow-black/50 backdrop-blur hover:border-zinc-500 hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-0"
       >
-        <span aria-hidden="true">→</span>
+        <span aria-hidden="true" className="text-xl leading-none">›</span>
       </button>
     </div>
   )
@@ -79,7 +81,7 @@ export default function HorizontalScrollRail({
       >
         {children}
       </div>
-      <div className="pointer-events-none absolute inset-0 hidden sm:block">
+      <div className={`pointer-events-none absolute inset-0 ${showControlsOnMobile ? '' : 'hidden sm:block'}`}>
         {stickyControls
           ? <div className="sticky top-[50vh] -translate-y-1/2">{controls}</div>
           : <div className="flex h-full items-center">{controls}</div>}

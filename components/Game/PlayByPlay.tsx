@@ -1,5 +1,6 @@
 import { videoForPlay, type GoalVideo } from '../../lib/nhlGoals'
-import { GoalButton } from './NhlGoals'
+import { stopGameRadio } from '../Scores/GameRadioButton'
+import { GoalReplayButton, GoalReplayPlayer, NhlGoalReplays, useGoalReplayQueue } from './NhlGoals'
 import { Clip, ClipLink } from './Highlights'
 import { useState } from 'react'
 import { ScoringPlay, PbPData, PbPPlay, SoccerPbPData, SoccerEvent } from './types'
@@ -22,6 +23,12 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips, videos }
     if (!byQuarter[p.period]) byQuarter[p.period] = []
     byQuarter[p.period].push(p)
   }
+
+  const replays = Object.values(byQuarter).flatMap(quarter => quarter.flatMap(play => {
+    const video = videos && videoForPlay(videos, play)
+    return video ? [video] : []
+  }))
+  const { playerId, selectedId, queue, toggle } = useGoalReplayQueue(replays)
 
   return (
     <div>
@@ -46,7 +53,7 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips, videos }
       </div>
 
       {/* Timeline */}
-      <div className="max-h-[500px] overflow-y-auto">
+      <div className="max-h-[500px] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {Object.entries(byQuarter).map(([q, pplays]) => (
           <div key={q} className="mb-4">
             <div className="text-xs font-bold text-zinc-500 mb-2 sticky top-0 bg-zinc-900/90 py-1 backdrop-blur z-10">
@@ -63,11 +70,17 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips, videos }
                   <span className={`shrink-0 pt-0.5 text-[10px] ${isHome ? 'text-blue-400' : 'text-red-400'}`}>
                     {icon}
                   </span>
-                  <div className="text-zinc-300 flex-1 leading-snug">
+                  <div className="min-w-0 flex-1 leading-snug text-zinc-300">
                     {p.play_text}
-                    {video && <GoalButton video={video} compact />}
+                    {video && (
+                      <>
+                        <GoalReplayButton video={video} compact open={video.id === selectedId} playerId={playerId}
+                          onToggle={() => toggle(video.id)} />
+                        {video.id === selectedId && <GoalReplayPlayer key={video.id} queue={queue} id={playerId} />}
+                      </>
+                    )}
                     {clip && <a className="block py-1 text-xs font-semibold text-emerald-400"
-                      href={clip.url} target="_blank" rel="noopener noreferrer"
+                      href={clip.url} target="_blank" rel="noopener noreferrer" onClick={stopGameRadio}
                       aria-label={`Watch on ESPN: ${clip.title}`}>▶ Watch goal on ESPN ↗</a>}
                   </div>
                   <span className="text-zinc-600 font-mono shrink-0 text-xs pt-0.5 tabular-nums">
@@ -265,7 +278,7 @@ export default function PlayByPlay({
   if (videos?.length) return (
     <section aria-label="Goal replays" className="space-y-4">
       <h3 className="text-sm font-bold">Goal replays</h3>
-      {videos.map(video => <GoalButton key={video.id} video={video} />)}
+      <NhlGoalReplays videos={videos} />
     </section>
   )
 

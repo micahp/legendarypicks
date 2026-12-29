@@ -185,7 +185,7 @@ def test_images_come_from_the_library_by_player_team_opponent_and_slot():
     w["loaders"]["image"] = image
     ed = build(w)
     assert ed["lead"]["images"] == {"hero": {"id": "x", "url": "/editorial/x.jpg"}, "mobile": None}
-    assert all(d["images"] == {"story": None} for d in ed["discoveries"])
+    assert all(d["images"] == {"story": None, "hero": None, "mobile": None} for d in ed["discoveries"])
     # the opponent is the other team in the game, read from the scoreboard; the queue priority
     # follows the place on the page (lead 1, discoveries 2)
     keys = ("league", "player", "team", "opponent", "slot", "priority")
@@ -241,3 +241,14 @@ def test_a_recap_story_keeps_the_photo_chosen_for_its_headline_and_queues_nothin
     story, = ed["stories"]
     assert story["image"] is photo and story["fallback"] is graphic
     assert not [r for r in seen if r["team"] == "BAL"]
+
+
+def test_home_only_sends_one_ranked_card_per_game():
+    w = world()
+    for result in w["leads"].values():
+        result["lead"]["alternatives"] = [{"headline": "Same game"}]
+    ed = build(w)
+    slides = [ed["lead"], *ed["discoveries"]]
+    assert all("alternatives" not in slide for slide in slides)
+    assert [(s["league"], s["game_id"]) for s in slides] == [
+        (c["league"], c["game_id"]) for c in ed["free_research"]]

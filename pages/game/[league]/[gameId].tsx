@@ -6,8 +6,8 @@ import {
   hasGameTabs, usesDetailEndpoint, usesPerTabEndpoints,
   BoxScoreData, PbPData, SoccerBoxScoreData, SoccerPbPData, GameInfoData,
 } from '../../../components/Game/types'
-import { GoalButton, useNhlGoals } from '../../../components/Game/NhlGoals'
-import GameRadioButton from '../../../components/Scores/GameRadioButton'
+import { NhlGoalReplays, useNhlGoals } from '../../../components/Game/NhlGoals'
+import GameRadioButton, { stopGameRadio } from '../../../components/Scores/GameRadioButton'
 import { audioForGame } from '../../../lib/gameAudio'
 import { useRadioBlackout } from '../../../lib/useRadioBlackouts'
 import ScoreStrip from '../../../components/Game/ScoreStrip'
@@ -20,7 +20,7 @@ import PlayByPlay from '../../../components/Game/PlayByPlay'
 import GameInfo from '../../../components/Game/GameInfo'
 import GameProps from '../../../components/Game/GameProps'
 import GameRecap, { useRecap } from '../../../components/Game/GameRecap'
-import GameStory from '../../../components/Game/GameStory'
+import GameStory, { NhlPostgameSummary } from '../../../components/Game/GameStory'
 import GameStoryLead, { isFinalState } from '../../../components/Game/GameStoryLead'
 import WhatDecidedIt from '../../../components/Game/WhatDecidedIt'
 import { useGameProps } from '../../../components/Game/useGameProps'
@@ -293,6 +293,7 @@ export default function GameDetailPage() {
 
   // ONE props fetch for the page. Both the "What decided it" panel and the Props tab
   // are views over the same response — fetching per component downloaded it twice.
+  const [previewContext, setPreviewContext] = useState<{ key: string; lines: string[] }>()
   const phase = (detail?.state || '').toLowerCase()
   const gameProps = useGameProps(loading ? undefined : league, gameId, isFinalState(phase))
 
@@ -402,12 +403,15 @@ export default function GameDetailPage() {
   const sAway = detail?.strength ? detail.strength[ctx?.away_team || ''] : undefined
   const homeRecord = sHome ? `${sHome.wins}-${sHome.losses}` : ''
   const awayRecord = sAway ? `${sAway.wins}-${sAway.losses}` : ''
+  const nhlFinal = isNHL(lg) && detail?.game_id === gameId && ctx && detail.final_score && isFinalState(phase)
+    ? detail : null
 
   // A finished NFL game opens on its recap, so the settled lines move into the Props tab and
   // the written story goes below the tabs.
   const story = league && gameId && (lg === 'wc'
     ? <WCContext gameId={gameId} />
-    : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase} />)
+    : <GameStory key={lg + gameId + phase} league={league} gameId={gameId} phase={phase} archiveOnly={!!nhlFinal}
+        fallback={previewContext?.key === `${league}/${gameId}` ? previewContext.lines : undefined} />)
   const sharedLead = router.query.story === 'lead' && !router.asPath.endsWith('#props')
   const decided = league && gameId && isFinalState(phase) && (
     <WhatDecidedIt leaders={gameProps.leaders} settledLines={gameProps.settledLines} />
@@ -453,7 +457,8 @@ export default function GameDetailPage() {
       {league && gameId && (recap === null || sharedLead) && (
         <GameStoryLead key={lg + gameId} league={league} gameId={gameId} state={phase}
           tick={displayScore ? String(displayScore.away) + '-' + displayScore.home : ''}
-          focus={sharedLead} />
+          requestedCard={sharedLead && typeof router.query.card === 'string' ? router.query.card : undefined}
+          focus={sharedLead} onContext={setPreviewContext} />
       )}
       {recap === undefined && <div className="aspect-[1.85] animate-pulse rounded-xl bg-zinc-800 lg:w-2/3" />}
       {recap && (
@@ -463,15 +468,13 @@ export default function GameDetailPage() {
             document.getElementById('props')?.scrollIntoView()
           }} />
       )}
-      {!!videos.length && (
-        <section aria-label="NHL goal videos" className="flex gap-3 overflow-x-auto pb-1">
-          {videos.map(video => <GoalButton key={video.id} video={video} />)}
-        </section>
-      )}
+      {nhlFinal && (process.env.NODE_ENV === 'development' ? story
+        : <NhlPostgameSummary detail={nhlFinal} homeName={sHome?.name || ctx.home_team} awayName={sAway?.name || ctx.away_team} />)}
+      <NhlGoalReplays key={gameId} videos={videos} />
       {!!goals?.length && (
         <section aria-label="NHL goal videos" className="flex gap-3 overflow-x-auto pb-1">
           {goals.map(clip => (
-            <a key={clip.id} href={clip.url} target="_blank" rel="noopener noreferrer"
+            <a key={clip.id} href={clip.url} target="_blank" rel="noopener noreferrer" onClick={stopGameRadio}
               className="flex shrink-0 items-center gap-3 w-64 max-w-full text-sm font-semibold hover:text-emerald-400">
               <span aria-hidden className="rounded-full bg-zinc-800 px-3 py-2 text-emerald-400">▶</span>
               <span>{clip.title}<span className="block text-xs text-zinc-400">Watch on ESPN ↗</span></span>
@@ -480,7 +483,7 @@ export default function GameDetailPage() {
         </section>
       )}
       {/* Game context: WC gets the broadcast+market+form summary; others the AI matchup story */}
-      {recap === null && story}
+      {recap === null && !nhlFinal && story}
 
       {/* The settled lines that moved furthest past their own number — the "leaders"
           slot on a finished game, self-hides until anything has settled. */}

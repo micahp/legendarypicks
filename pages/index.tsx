@@ -1,13 +1,12 @@
 import Head from 'next/head'
 import { useEffect, useState } from 'react'
 import ScoreStrip from '../components/HomeEdition/ScoreStrip'
-import LeadStory from '../components/HomeEdition/LeadStory'
-import ResearchChartCard from '../components/HomeEdition/ResearchChart'
+import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
 import {
   AroundTheLeagues, Discoveries, FreeResearchToday, TodayStories, TodaysGames, TrendingResearch, YourPicks,
 } from '../components/HomeEdition/Sections'
-import type { Edition, Load, ResearchCard } from '../components/HomeEdition/types'
+import type { Edition, Load } from '../components/HomeEdition/types'
 
 // The homepage is where the pilot's two priorities meet (docs/specifications/HOME-EDITION.md):
 // pregame storytelling for acquisition and historical prop research for Legendary Pro. Every
@@ -24,11 +23,6 @@ function useEdition(): Load<Edition> {
     return () => ctl.abort()
   }, [])
   return state
-}
-
-function leadCard(e: Edition): ResearchCard | null {
-  if (!e.lead) return e.free_research[0] || null
-  return e.free_research.find((c) => c.player_id === e.lead!.featured.player_id && c.market === e.lead!.featured.market) || null
 }
 
 function Skeleton() {
@@ -79,7 +73,6 @@ export default function Home() {
 }
 
 function EditionView({ e }: { e: Edition }) {
-  const card = leadCard(e)
   const previews = e.stories.filter((s) => s.kind !== 'recap')
   const recaps = e.stories.filter((s) => s.kind === 'recap')
   const live = e.scoreboard.filter((g) => g.state !== 'post')
@@ -87,14 +80,9 @@ function EditionView({ e }: { e: Edition }) {
     <>
       <ScoreStrip games={e.scoreboard} />
 
-      {/* Desktop: lead beside the free research card, then 65/35, then research. */}
+      <FeaturedGames edition={e} />
+
       <div className="hidden space-y-10 md:block">
-        {e.lead && (
-          <div className="grid items-stretch gap-5 md:grid-cols-[1.75fr_1fr]">
-            <LeadStory lead={e.lead} />
-            {card && <ResearchChartCard {...card} />}
-          </div>
-        )}
         <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
           <div className="min-w-0 space-y-10">
             <TodayStories stories={e.stories} games={e.scoreboard} />
@@ -113,8 +101,6 @@ function EditionView({ e }: { e: Edition }) {
 
       {/* Phone: one editorial feed, in the spec's order. */}
       <div className="space-y-8 md:hidden">
-        {e.lead && <LeadStory lead={e.lead} />}
-        {card && <ResearchChartCard {...card} />}
         <FreeResearchToday cards={e.free_research} />
         <ResearchSection research={e.research} />
         <TodayStories stories={previews} games={e.scoreboard} />

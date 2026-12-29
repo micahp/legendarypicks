@@ -1,4 +1,6 @@
 """Regression tests for the MLS/NCAAF published grouped-standings contract."""
+import datetime as dt
+import functools
 import sys
 import unittest
 from unittest.mock import patch
@@ -271,7 +273,12 @@ class MlsPublishedSeasonTest(unittest.TestCase):
     """
 
     def test_season_and_phase_come_from_the_publisher(self):
-        with patch.object(espn, "_get", return_value=mls_payload()):
+        # The fixture's season ends 2026-11-09, so "in progress" is asked in August.
+        from espn_client import soccer
+        phase = functools.partial(
+            soccer._season_phase, now=dt.datetime(2026, 8, 17, tzinfo=dt.timezone.utc))
+        with patch.object(espn, "_get", return_value=mls_payload()), \
+                patch.object(soccer, "_season_phase", phase):
             out = espn.mls_conference_standings()
 
         self.assertEqual(out["season"], 2026)

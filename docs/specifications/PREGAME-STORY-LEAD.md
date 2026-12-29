@@ -22,7 +22,13 @@ Lines follow the [prop history audit](../evaluation/prop-history-audit/2026-12-2
 - Only the provider's last pregame capture counts. Its main line is the only line there, or the two-sided line priced closest to even money. With no single main line (a tie, or several unpriced lines), the next provider is used.
 - A provider family whose recent rows for the league were last seen after the start more than 20% of the time is not used (`load_provider_health`, last 14 days, at least 50 rows). In December that left out Bovada for NBA (85%) and NFL (44%). The lead lists them in `excluded_providers`.
 
-Candidates are scored by the gap between the last-5 and longest-window clear rates, with a small, capped weight for line size.
+Version 2 compares the last five games with the preceding sample using a standardized change in clearance rate. Pushes get half credit. The line-size adjustment is capped at 0.05. Ties favor the larger line, then the player name.
+
+The game page keeps the winner at `lead` and reads up to four more player-market pairs from `lead.alternatives`, in rank order. One player may appear in multiple markets. The entire set freezes at kickoff. Older single-card payloads still render. Use arrows, dots or a horizontal swipe to switch. The shared URL adds `card=player_id:market:line` to `?story=lead`. If that line leaves the set before kickoff, show a notice and the top card.
+
+The matchup preview appears once beneath the prop research. If the preview is unavailable, use the lead's scoreboard context there. NFL model-written previews use captured pregame records, with schedule wins, losses and ties as fallback. Never reconstruct a record from wins and losses alone when a tie exists.
+
+**Homepage.** The [homepage carousel](HOME-EDITION.md) shows one lead per game. Same-game alternatives stay on the game page.
 
 **Withheld evidence.** A team gets no featured player while its latest final has no box scores in the logs (`stale_teams` in the response). Its history would be missing that game.
 
