@@ -12,5 +12,6 @@ Environment=LP_ESPN_CACHE_DIR=/var/lib/docker/volumes/legendarypicks_espn_cache/
 UnsetEnvironment=LP_CARD_ART OPENROUTER_API_KEY
 Nice=10
 ExecCondition=/bin/sh -c '/usr/local/bin/lp-python collectibles.py settle --has-open; rc=$$?; case $$rc in 0|3) exit $$rc;; *) exit 255;; esac'
-ExecStart=/bin/sh -c '/usr/bin/flock -w 8 -E 75 /run/lock/legendarypicks-provider-espn.lock /usr/local/bin/lp-python collectibles.py settle; rc=$$?; if [ "$$rc" -eq 75 ]; then echo "ESPN lock busy; will retry at the next tick"; exit 0; fi; exit $$rc'
-TimeoutStartSec=50
+ExecStart=/bin/sh -c '/usr/bin/flock -w 45 -E 75 /run/lock/legendarypicks-provider-espn.lock /usr/local/bin/lp-python collectibles.py settle; rc=$$?; if [ "$$rc" -eq 75 ]; then echo "ESPN lock busy; will retry at the next tick"; exit 0; fi; exit $$rc'
+# A run that misses the ESPN lock waits 30 minutes for the next one, so it holds out longer.
+TimeoutStartSec=120
