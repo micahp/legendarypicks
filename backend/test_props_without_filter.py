@@ -111,7 +111,7 @@ class WithoutFilter(unittest.TestCase):
 
     def test_without_returns_exactly_the_weeks_x_missed_with_recomputed_rates(self):
         res = props.prop_history(player_id=1, market="receiving_yards", line=40.5, side="over",
-                                 league="nfl", without="2", with_=None)
+                                 league="nfl", season=2025, without="2", with_=None)
         self.assertEqual([gid(4), gid(2)], [g["game_id"] for g in res["games"]])
         self.assertEqual([70, 90], [g["value"] for g in res["games"]])
         self.assertEqual({"without": [2], "with": []}, res["filter"])
@@ -124,7 +124,7 @@ class WithoutFilter(unittest.TestCase):
 
     def test_with_returns_the_weeks_x_played(self):
         res = props.prop_history(player_id=1, market="receiving_yards", line=40.5, side="over",
-                                 league="nfl", without=None, with_="2")
+                                 league="nfl", season=2025, without=None, with_="2")
         self.assertEqual([30, 50], [g["value"] for g in res["games"]])
         self.assertEqual(0.5, res["hit_rate"]["season"])
         self.assertEqual(1, res["n_excluded_unknown"])
@@ -167,7 +167,8 @@ class WithoutFilter(unittest.TestCase):
         res = props.prop_history(player_id=1, market="receiving_yards", line=40.5, side="over",
                                  league="nfl", without=None, with_=None)
         self.assertEqual([10, 70, 30, 90, 50], [g["value"] for g in res["games"]])
-        self.assertEqual([""] * 5, [g["date"] for g in res["games"]])
+        # The date comes from the stored schedule, as it has since the chart joined it.
+        self.assertEqual(["2025-10-%02d" % w for w in (5, 4, 3, 2, 1)], [g["date"] for g in res["games"]])
 
     # -- /api/props/player/{id}/history ------------------------------------------------------
 

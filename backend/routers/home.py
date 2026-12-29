@@ -11,7 +11,7 @@ Selection rules
              start time is excluded). A finished game's line is never featured. For each
              player take the line offered by the most distinct sources (ties: the most recently
              captured line, then the higher line). Keep players whose line has at least 8 distinct
-             sources and at least 20 settled games of history (hit_rate_n.season, from
+             sources and at least 20 games of history (the chart, all seasons, from
              routers/props.py prop_history, called as is so hit rates and games equal the prop board
              chart). Pick the highest line; ties by more sources, then lowest player id. If nobody
              qualifies, relax once to at least 5 sources; if still nobody, the prop is null and
@@ -123,7 +123,7 @@ def featured_prop(con, now: dt.datetime) -> Dict[str, Any]:
         for _, neg_src, player_id, r in order:
             h = props_router.prop_history(player_id=player_id, market=PROP_MARKET, line=float(r[3]),
                                           side="over", league=PROP_LEAGUE)
-            if h.get("error") or not h.get("games") or h["hit_rate_n"]["season"] < PROP_MIN_GAMES:
+            if h.get("error") or not h.get("games") or len(h["games"]) < PROP_MIN_GAMES:
                 continue
             best = (r, h, -neg_src)
             break
@@ -321,7 +321,7 @@ def featured_payload(
     if prop is not None and fp["history"].get("projection") is not None:
         player_chain = {"player": prop["player"], "market": prop["market"], "line": prop["line"],
                         "matchup": prop["matchup"], "projection": fp["history"]["projection"],
-                        "games": prop["hit_rate_n"]["season"], "source": {
+                        "games": len(fp["history"]["games"]), "source": {
                             "projection": "recency-weighted mean of the player's game log "
                                           "(analytics/projections.py)", "as_of": prop["source"]["as_of"]}}
     if player_chain is None:

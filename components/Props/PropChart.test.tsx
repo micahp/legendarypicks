@@ -217,3 +217,28 @@ describe('a window short of its own sample reports a dash', () => {
     expect(headline(container)).toContain('60%')
   })
 })
+
+describe('NFL pushes and season', () => {
+  // An NFL chart asks which teammates were out; this test is not about them.
+  beforeEach(() => { global.fetch = jest.fn(() => Promise.reject(new Error('no network'))) as jest.Mock })
+
+  const nfl = (games: PropHistory['games']): PropHistory =>
+    ({ ...chartData(games), league: 'nfl', market: 'longest_reception', line: 20, season: 2026 })
+  const games: PropHistory['games'] = [
+    { date: '2026-12-20', value: 20, opponent: 'MIN', home: null, hit: null, season: 2026 },
+    { date: '2026-12-13', value: 31, opponent: 'TEN', home: null, hit: true, season: 2026 },
+    { date: '2025-12-25', value: 4, opponent: 'CHI', home: null, hit: false, season: 2025 },
+  ]
+
+  it('draws a push in neither colour and leaves it out of the rate', () => {
+    const { container } = render(<PropChart data={nfl(games)} window="season" />)
+    expect(Array.from(container.querySelectorAll('rect')).map(r => r.getAttribute('fill')))
+      .toEqual(['#34d399', '#a1a1aa'])
+    expect(container.textContent).toContain('100%')
+  })
+
+  it('counts only this season in the season window', () => {
+    const { container } = render(<PropChart data={nfl(games)} window="season" />)
+    expect(container.querySelector('[data-game-labels]')?.textContent).not.toContain('CHI')
+  })
+})

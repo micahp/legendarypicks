@@ -63,11 +63,23 @@ MARKET_STAT: Dict[Tuple[str, str], Tuple[str, str]] = {
     ("nfl", "receptions"):    ("receiving", "Rec"),
     ("nfl", "longest_reception"): ("receiving", "LONG"),
     ("nfl", "targets"):       ("receiving", "TGTS"),
-    ("nfl", "tackles"):       ("defensive", "Tkl"),
+    # The published label is TOT. It read "Tkl", which matches nothing, so every tackle
+    # line on a player who appeared would have graded as zero.
+    ("nfl", "tackles"):       ("defensive", "TOT"),
+    ("nfl", "tackles_assists"): ("defensive", "TOT"),
+    ("nfl", "solo_tackles"):  ("defensive", "SOLO"),
+    ("nfl", "fumbles_lost"):  ("fumbles", "LOST"),
     ("nfl", "sacks"):         ("defensive", "SACKS"),
     ("nfl", "field_goals_made"):("kicking", "FG"),
-    ("nfl", "kicking_points"): ("kicking", "PTS"),
-    ("nfl", "total_kicking_points"): ("kicking", "PTS"),
+    ("nfl", "extra_points_made"): ("kicking", "XP"),
+    # Spellings one book uses. Entries here and not in MARKET_ALIASES, which every league
+    # shares: an alias would also start grading college lines nobody has checked.
+    ("nfl", "total_completions"): ("passing", "C/ATT:made"),
+    ("nfl", "total_interceptions_thrown"): ("passing", "INT"),
+    ("nfl", "total_rushing_attempts"): ("rushing", "CAR"),
+    ("nfl", "total_longest_rushing_attempt_o/u"): ("rushing", "LONG"),
+    ("nfl", "rushing_touchdowns"): ("rushing", "TD"),
+    ("nfl", "receiving_touchdowns"): ("receiving", "TD"),
     # ── NCAAF ──
     # College football publishes the same site-boxscore groups as NFL, but the
     # RotoWire relay uses a slightly different market vocabulary. C/ATT is one
@@ -104,6 +116,14 @@ MARKET_STAT: Dict[Tuple[str, str], Tuple[str, str]] = {
 }
 
 
+_NFL_KICKING_POINTS = (
+    ("kicking", "FG"), ("kicking", "FG"), ("kicking", "FG"), ("kicking", "XP"),
+)
+
+# NFL markets the box score has no cell for, graded from our play-by-play game log.
+# Value: the key in player_game_logs.stats.
+NFL_LOG_MARKETS = {"longest_pass_completion": "pass_long", "assisted_tackles": "def_tkl_ast"}
+
 # Compounds are explicit component lists rather than invented stored keys.
 # A football athlete missing from one component group recorded zero in that
 # category; at least one component still has to identify the athlete.
@@ -131,6 +151,14 @@ COMPOUND_MARKET_STAT = {
     ("nfl", "rushing_receiving_yards"): (
         ("rushing", "YDS"), ("receiving", "YDS"),
     ),
+    ("nfl", "rushing_receiving_touchdowns"): (
+        ("rushing", "TD"), ("receiving", "TD"),
+    ),
+    # Three per made field goal, one per extra point. Not the published PTS cell: on 7 of
+    # 381 kicker lines in 2026 it contradicts the FG and XP cells beside it (Jake Moody,
+    # week 12: FG 0/0, XP 2/2, PTS 3), and nflverse agrees with FG and XP every time.
+    ("nfl", "kicking_points"): _NFL_KICKING_POINTS,
+    ("nfl", "total_kicking_points"): _NFL_KICKING_POINTS,
     # A player touchdown is a score credited to the player, not a passing TD.
     ("nfl", "total_touchdowns"): (
         ("rushing", "TD"), ("receiving", "TD"),

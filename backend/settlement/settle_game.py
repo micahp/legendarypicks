@@ -5,7 +5,8 @@ import json
 import re
 import sqlite3
 
-from settlement.market_mapping import resolve_market, resolve_compound_market
+from settlement.market_mapping import (
+    NFL_LOG_MARKETS, normalize_market, resolve_compound_market, resolve_market)
 from settlement.boxscore_extract import (
     _find_player_stat,
     _find_player_compound_stat,
@@ -131,6 +132,29 @@ def _publisher_cancellation_reason(result: dict):
         if "postpon" in normalized or "cancel" in normalized:
             return value
     return None
+
+
+def _nfl_log_value(con: sqlite3.Connection, event_id, player_id, stat_key: str):
+    """The player's stat in this event from the published game log, or None if not there yet."""
+    row = con.execute(
+        "SELECT json_extract(l.stats, ?) FROM nfl_schedule s JOIN player_game_logs l "
+        "ON l.league='nfl' AND l.game_id=s.game_id AND l.player_id=? WHERE s.espn=?",
+        ("$." + stat_key, player_id, str(event_id))).fetchone()
+    return None if row is None or row[0] is None else float(row[0])
+
+
+def _nfl_return_touchdowns_counted_twice(box, prop) -> float:
+    """ESPN lists some kick and punt return scores in the defensive TD cell as well.
+
+    In the 2026 box scores 3 of 5 return touchdowns appear in both places. Return the
+    overlap so one touchdown is not graded as two.
+    """
+    def cell(category):
+        return _find_player_stat(box, prop["player_name"], prop["player_team"], category, "TD",
+                                 espn_id=prop["espn_id"], league="nfl") or 0.0
+    returns = cell("kickReturns") + cell("puntReturns")
+    # An interception return is in the defensive cell on its own account.
+    return min(returns, max(cell("defensive") - cell("interceptions"), 0.0))
 
 
 def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
@@ -413,7 +437,8 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
     now = dt.datetime.now(dt.timezone.utc).isoformat()
 
     for prop in props:
-        mapping = resolve_market(league, prop["market"])
+        log_key = NFL_LOG_MARKETS.get(normalize_market(prop["market"])) if league == "nfl" else None
+        mapping = ("log", log_key) if log_key else resolve_market(league, prop["market"])
         if mapping is None:
             unmappable += 1
             continue
@@ -428,7 +453,13 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
         category, stat_key = mapping
 
         # Handle compound stats
-        if category is None:
+        if log_key:
+            # Published a day or so after the game; until then the prop stays pending.
+            actual = _nfl_log_value(con, espn_event_id, prop["player_id"], log_key)
+            if actual is None:
+                pending += 1
+                continue
+        elif category is None:
             components = resolve_compound_market(league, prop["market"])
             if not components:
                 unmappable += 1
@@ -439,6 +470,8 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
                 [component[1] for component in components],
                 espn_id=prop["espn_id"],
                 missing_as_zero=league in ("ncaaf", "nfl"), league=league)
+            if actual and league == "nfl" and stat_key == "total_touchdowns":
+                actual -= _nfl_return_touchdowns_counted_twice(box, prop)
         else:
             actual = _find_player_stat(
                 box, prop["player_name"], prop["player_team"],

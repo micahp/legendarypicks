@@ -195,6 +195,13 @@ NFL_GAME_MARKETS = {
     17: ("Targets", "targets"),
     21: ("Rush Attempts", "rush_attempts"),
     22: ("Rushing Touchdowns", "rushing_touchdowns"),
+    # ADDED 2026-12-28, once the weekly ingest stored individual defence and the settlement
+    # map had a field for each. The relay had shipped them since 2026-10-05 (6 since 11-17).
+    1: ("Assisted Tackles", "assisted_tackles"),
+    6: ("Fumbles Lost", "fumbles_lost"),
+    27: ("Solo Tackles", "solo_tackles"),
+    28: ("Tackles + Assists", "tackles_assists"),
+    # NOT added: 2 Completion Percentage, a ratio no stored field answers yet.
     # NOT added: 130 Fantasy Score. It is a composite of a scoring formula the
     # publisher does not send, so nothing downstream could settle it -- the same
     # deferral already applied to the MLB and soccer Fantasy Score ids.

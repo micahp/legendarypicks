@@ -192,7 +192,7 @@ export default function PropChart({ data: base, window: initialWindow = 'l10' }:
 
   const displayGames = useMemo(() => {
     let filtered = data.games
-    if (data.league === 'nba' && win === 'season' && data.season !== undefined) {
+    if ((data.league === 'nba' || data.league === 'nfl') && win === 'season' && data.season !== undefined) {
       filtered = filtered.filter(g => g.season === data.season)
     }
     if (venue === 'home') filtered = filtered.filter(g => g.home === true)
@@ -273,6 +273,9 @@ export default function PropChart({ data: base, window: initialWindow = 'l10' }:
 
   const y = (v: number) => padTop + chartH * (1 - (v - minVal) / range)
   const lineY = y(data.line)
+  // Exactly on the line, in the leagues whose API grades that as a push: neither colour.
+  const isPush = (g: GameLog) => (data.league === 'nba' || data.league === 'nfl')
+    && g.hit === null && g.value === data.line
   const isHit = (v: number) => data.side === 'over' ? v >= data.line : v <= data.line
 
   if (data.locked) return <LockedResearch info={{ ...data, locked: true }} />
@@ -382,7 +385,9 @@ export default function PropChart({ data: base, window: initialWindow = 'l10' }:
                   const hit = isHit(g.value as number)
                   return (
                     <rect key={i} x={x} y={barY} width={barW} height={barH}
-                          rx={6} ry={6} fill={hit ? '#34d399' : '#f87171'} />
+                          rx={6} ry={6} fill={isPush(g) ? '#a1a1aa' : hit ? '#34d399' : '#f87171'}>
+                      {isPush(g) && <title>Push: exactly on the line</title>}
+                    </rect>
                   )
                 })}
                 {/* Baseline the bars stand on. */}
