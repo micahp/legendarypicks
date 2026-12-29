@@ -575,6 +575,15 @@ def _stored_summary(con: sqlite3.Connection, league: str, game_id: str) -> Optio
         return None
 
 
+def completed_summary(con: sqlite3.Connection, league: str, game_id: str) -> Optional[Dict[str, Any]]:
+    summary = _stored_summary(con, league, game_id)
+    if summary:
+        info = game_info(summary)
+        if info["state"] == "post" and info["completed"]:
+            return summary
+    return None
+
+
 # --------------------------------------------------------------------------- packs
 
 def top_performers(summary: Dict[str, Any], count: int = PACK_CARDS) -> List[Dict[str, Any]]:
@@ -983,10 +992,7 @@ def run(con: sqlite3.Connection, fetch_summary, as_of_ms: Optional[int] = None) 
     summaries = {}
     for league, game_id in games_to_settle(con):
         try:
-            summary = _stored_summary(con, league, game_id)
-            info = game_info(summary) if summary else None
-            if not info or not (info["state"] == "post" and info["completed"]):
-                summary = fetch_summary(league, game_id)
+            summary = completed_summary(con, league, game_id) or fetch_summary(league, game_id)
         except Exception as exc:  # one game's failure never stops the others
             report["errors"].append({"league": league, "gameId": game_id, "error": "%s: %s" % (type(exc).__name__, exc)})
             continue
@@ -1023,7 +1029,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if "--has-open" in argv:
             return 0 if games_to_settle(con) else 3
         import espn_client
-        report = run(con, espn_client.summary)
+        report = run(con, lambda league, game_id: espn_client.summary(league, game_id, fresh_only=True))
     print(json.dumps(report, sort_keys=True, default=str))
     return 1 if report["errors"] and not report["games"] else 0
 

@@ -52,6 +52,13 @@ class DegradationTest(unittest.TestCase):
         import time
         self.assertLessEqual(expires - time.time(), 60.5)
 
+    def test_live_reads_reject_stale_data_even_after_an_interactive_read(self):
+        espn_client._CACHE[self.url] = (0, {"play": "expired"})
+        with mock.patch.object(urllib.request, "urlopen", self.refuse):
+            self.assertEqual(espn_client._get(self.url), {"play": "expired"})
+            with self.assertRaises(urllib.error.HTTPError):
+                espn_client._FETCHER.json(self.url, ttl=20, allow_stale=False)
+
     def test_with_nothing_cached_it_still_fails(self):
         # Serving invented emptiness would be worse than failing: an empty
         # standings table is indistinguishable from a real one with no rows.
