@@ -1,8 +1,7 @@
 import { statValue } from './statValue'
 import { useState } from 'react'
-import PropChart, { PropHistory } from '../Props/PropChart'
+import PropHistoryPanel from '../Props/PropHistoryPanel'
 import { GamePropPlayer, Prop } from './useGameProps'
-import { authFetch } from '../../lib/session'
 
 export type { Prop }
 
@@ -39,8 +38,7 @@ export default function GameProps({
   loading: boolean
   inTab?: boolean
 }) {
-  const [openKey, setOpenKey] = useState<string | null>(null)
-  const [chart, setChart] = useState<PropHistory | null>(null)
+  const [selection, setSelection] = useState<{ playerId: number; key: string; prop: Prop } | null>(null)
 
   if (loading) return inTab ? (
     <div className="space-y-3 animate-pulse">
@@ -50,18 +48,6 @@ export default function GameProps({
   if (!players.length) return inTab ? (
     <p className="py-8 text-center text-sm text-zinc-500">No player props available for this game.</p>
   ) : null
-
-  const openChart = async (pid: number, pr: Prop) => {
-    const key = `${pid}-${pr.market}-${pr.side}`
-    if (openKey === key) { setOpenKey(null); setChart(null); return }
-    setOpenKey(key); setChart(null)
-    try {
-      const params = new URLSearchParams({ player_id: String(pid), market: pr.market, line: String(pr.line), side: pr.side, league })
-      const r = await authFetch(`/api/props/history?${params}`)
-      const d = await r.json()
-      setChart(d.games?.length || d.locked ? d : null)
-    } catch { setChart(null) }
-  }
 
   return (
     <section className={inTab ? '' : 'bg-zinc-900 border border-zinc-800 rounded-xl p-4'}>
@@ -87,8 +73,8 @@ export default function GameProps({
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {collapseSettledSides(pl.props).map((pr, i) => {
-                const key = `${pl.player_id}-${pr.market}-${pr.side}`
-                const open = openKey === key
+                const key = `${pl.player_id}-${pr.market}-${pr.side}-${pr.line}`
+                const open = selection?.key === key
                 // Three states, three looks. Settled-and-hit and settled-and-missed both
                 // make a claim; unsettled makes none and keeps the neutral chip it always
                 // had, so "we don't know yet" never reads as "we were wrong".
@@ -96,7 +82,8 @@ export default function GameProps({
                   ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
                   : 'bg-zinc-800/80 text-zinc-300 ring-1 ring-zinc-700 hover:bg-zinc-800'
                 return (
-                  <button key={i} onClick={() => openChart(pl.player_id, pr)}
+                  <button key={i} type="button" aria-expanded={open}
+                    onClick={() => setSelection(open ? null : { playerId: pl.player_id, key, prop: pr })}
                     title={pr.result ? `Line ${pr.line}, actual ${statValue(pr.market, pr.result.actual)} — the ${pr.result.cashed} cashed` : undefined}
                     className={`text-[11px] px-2 py-1 rounded font-mono tabular-nums transition-colors ${open ? 'bg-emerald-600 text-white' : settledClass}`}>
                     {pr.market.replace(/_/g, ' ')} {pr.result ? pr.line : `${pr.side} ${pr.line}`}
@@ -109,7 +96,12 @@ export default function GameProps({
                 )
               })}
             </div>
-            {openKey?.startsWith(`${pl.player_id}-`) && chart && <div className="mt-2"><PropChart data={chart} /></div>}
+            {selection?.playerId === pl.player_id && (
+              <div className="mt-2">
+                <PropHistoryPanel key={selection.key} playerId={pl.player_id} league={league}
+                  market={selection.prop.market} side={selection.prop.side} line={selection.prop.line} />
+              </div>
+            )}
           </div>
         ))}
       </div>

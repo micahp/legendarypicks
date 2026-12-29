@@ -1,0 +1,105 @@
+{
+  "_about": "Captured 2026-12-29 ~12:10 CT from prod https://legendarypicks.xyz/api (the API the app reads): the first match per league from /sports/predict?leagues=nba,nhl,nfl,ncaaf and the first fight from /ufc/upcoming. Used by makeYourPick.test.cjs.",
+  "sportsPredict": {
+    "matches": [
+      {
+        "matchKey": "nba:401910211",
+        "gameId": "401910211",
+        "teamA": "Chicago Bulls",
+        "teamB": "Atlanta Hawks",
+        "teamAId": "CHI",
+        "teamBId": "ATL",
+        "title": "NBA",
+        "league": "nba",
+        "startTime": 1798588800000,
+        "logoA": null,
+        "logoB": null,
+        "seedA": null,
+        "seedB": null,
+        "live": false,
+        "finished": false,
+        "allowDraw": false,
+        "eventDate": "2026-12-29",
+        "source": "scoreboard_snapshots"
+      },
+      {
+        "matchKey": "nhl:401893019",
+        "gameId": "401893019",
+        "teamA": "Columbus Blue Jackets",
+        "teamB": "Montreal Canadiens",
+        "teamAId": "CBJ",
+        "teamBId": "MTL",
+        "title": "NHL",
+        "league": "nhl",
+        "startTime": 1798588800000,
+        "logoA": null,
+        "logoB": null,
+        "seedA": null,
+        "seedB": null,
+        "live": false,
+        "finished": false,
+        "allowDraw": false,
+        "eventDate": "2026-12-29",
+        "source": "scoreboard_snapshots"
+      },
+      {
+        "matchKey": "nfl:401873156",
+        "gameId": "401873156",
+        "teamA": "BAL",
+        "teamB": "CIN",
+        "teamAId": "BAL",
+        "teamBId": "CIN",
+        "title": "NFL",
+        "league": "nfl",
+        "startTime": 1798766100000,
+        "logoA": null,
+        "logoB": null,
+        "seedA": null,
+        "seedB": null,
+        "live": false,
+        "finished": false,
+        "allowDraw": false,
+        "eventDate": "2026-12-31",
+        "source": "prop_games"
+      },
+      {
+        "matchKey": "ncaaf:401874424",
+        "gameId": "401874424",
+        "teamA": "East Carolina Pirates",
+        "teamB": "South Carolina Gamecocks",
+        "teamAId": "ECU",
+        "teamBId": "SC",
+        "title": "NCAAF",
+        "league": "ncaaf",
+        "startTime": 1798570800000,
+        "logoA": null,
+        "logoB": null,
+        "seedA": null,
+        "seedB": null,
+        "live": false,
+        "finished": false,
+        "allowDraw": false,
+        "eventDate": "2026-12-29",
+        "source": "scoreboard_snapshots"
+      }
+    ]
+  },
+  "ufcFight": {
+    "fightKey": "401954298",
+    "date": "2027-01-16T22:00Z",
+    "event": "UFC Fight Night: Rodriguez vs. Garcia",
+    "cardSegment": "Prelims",
+    "state": "pre",
+    "home": {
+      "id": "5401598",
+      "name": "Douglas da Lapa",
+      "record": "7-0-0"
+    },
+    "away": {
+      "id": "5291733",
+      "name": "Jackson McVey",
+      "record": "8-2-0"
+    },
+    "lockAt": 1800136800000
+  }
+}

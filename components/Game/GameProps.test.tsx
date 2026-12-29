@@ -1,6 +1,9 @@
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import GameProps from './GameProps'
+import { authFetch } from '../../lib/session'
+
+jest.mock('../../lib/session', () => ({ authFetch: jest.fn() }))
 
 const payload = {
   league: 'mlb',
@@ -71,4 +74,37 @@ describe('GameProps after the game settles', () => {
     await waitFor(() => expect(screen.getByText('Player Props')).toBeTruthy())
     expect(screen.queryByText(/hit$/)).toBeNull()
   })
+})
+
+it('opens each alternate line on the first click and ignores the previous response', async () => {
+  let finishPrevious!: (response: Response) => void
+  const previous = new Promise<Response>(resolve => { finishPrevious = resolve })
+  const request = jest.mocked(authFetch)
+    .mockReturnValueOnce(previous)
+    .mockResolvedValueOnce({ ok: true, json: async () => ({
+      error: 'market not chartable from logs: total_bases', games: [],
+    }) } as Response)
+  renderProps({ ...payload, players: [{ ...payload.players[0], props: [
+    { market: 'total_bases', side: 'over', line: 1.5 },
+    { market: 'total_bases', side: 'over', line: 2.5 },
+  ] }] })
+
+  const first = screen.getByRole('button', { name: 'total bases over 1.5' })
+  const second = screen.getByRole('button', { name: 'total bases over 2.5' })
+  fireEvent.click(first)
+  expect(screen.getByRole('status').textContent).toBe('Loading prop history…')
+  fireEvent.click(second)
+  expect(first.getAttribute('aria-expanded')).toBe('false')
+  expect(second.getAttribute('aria-expanded')).toBe('true')
+  expect(request.mock.calls[1][0]).toContain('line=2.5')
+  expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  await screen.findByText('No game history available for this prop.')
+
+  await act(async () => {
+    finishPrevious({ ok: false, status: 503 } as Response)
+    await previous
+  })
+  expect(screen.getByRole('status').textContent).toBe('No game history available for this prop.')
+  fireEvent.click(second)
+  expect(screen.queryByRole('status')).toBeNull()
 })

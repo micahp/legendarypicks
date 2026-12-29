@@ -1,5 +1,6 @@
 // Which website URLs the app should draw with its own screens instead of the WebView.
 const { leagueById } = require('./leagues.cjs');
+const { predictSportGroups } = require('./predictLogic.cjs');
 
 const LP_ORIGIN = 'https://legendarypicks.xyz';
 
@@ -28,6 +29,30 @@ function isNativeBracket(url) {
   return !!parsed && parsed.pathname === '/brackets';
 }
 
+// Predict, opened on one league. Same query the website's Predict page reads
+// (pages/predict.tsx: ?sport=<group>&league=<league>), so the path works in both places.
+// No league, or one Predict does not offer, opens Predict as the menu does.
+const PREDICT_GROUPS = predictSportGroups();
+const predictGroupFor = league => PREDICT_GROUPS.find(g => g.competitions.some(c => c.league === league));
+function predictPath(league) {
+  const group = predictGroupFor(league);
+  if (!group) return '/predict';
+  return group.competitions.length > 1 ? `/predict?sport=${group.key}&league=${league}` : `/predict?sport=${group.key}`;
+}
+
+// The league a Predict path asks for: ?league=nba, ?sport=basketball (a one-league sport), or
+// the website's older ?sport=nba. Null when the path names none.
+function predictLeagueFor(url) {
+  const parsed = parseLp(url);
+  if (!parsed || parsed.pathname.replace(/\/+$/, '') !== '/predict') return null;
+  const league = (parsed.searchParams.get('league') || '').toLowerCase();
+  if (predictGroupFor(league)) return league;
+  const sport = (parsed.searchParams.get('sport') || '').toLowerCase();
+  if (predictGroupFor(sport)) return sport;
+  const group = PREDICT_GROUPS.find(g => g.key === sport);
+  return group && group.competitions.length === 1 ? group.competitions[0].league : null;
+}
+
 // Website links that should open the native screen instead of the WebView. Returns the native
 // navigate() path, or null when the link stays on the web. Covers the same screens the tab bar and
 // More menu open, plus native game detail and the native UFC tabs.
@@ -41,6 +66,8 @@ function nativePathFor(url) {
   const ufcTab = ufcTabFor(url);
   if (ufcTab) return '/leagues/ufc?tab=' + ufcTab;
   const path = parsed.pathname.replace(/\/+$/, '') || '/';
+  // Keep the league a Predict link asks for, so it opens on that league.
+  if (path === '/predict') return predictPath(predictLeagueFor(url));
   if (NATIVE_PATHS.includes(path) || GAME_PATH.test(path)) return path;
   return null;
 }
@@ -52,6 +79,8 @@ function screenFor(path, item) {
   if (TAB_PATHS[path]) return { tab: TAB_PATHS[path] };
   if (path === '/news' && item) return { type: item.kind ? 'Game article' : 'News article', story: item };
   if (SCREEN_PATHS[path]) return { type: SCREEN_PATHS[path] };
+  const predictLeague = predictLeagueFor(path);
+  if (predictLeague) return { type: 'Predict', league: predictLeague };
   const ufcTab = ufcTabFor(path);
   if (ufcTab) return { type: 'UFC', route: { tab: ufcTab } };
   const league = leagueById(LEAGUE_PATH.exec(path)?.[1]);
@@ -74,4 +103,4 @@ const MORE = [
   { label: 'UFC picks and lineups', description: 'Pick winners on the next card', path: '/leagues/ufc?tab=predict' },
 ];
 
-module.exports = { MORE, screenFor, UFC_TABS, ufcTabFor, isNativeBracket, nativePathFor };
+module.exports = { MORE, screenFor, UFC_TABS, ufcTabFor, isNativeBracket, nativePathFor, predictPath, predictLeagueFor };

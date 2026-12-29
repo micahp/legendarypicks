@@ -9,7 +9,7 @@ import LeagueFilterPills, {
   SPORT_LEAGUE_CODES,
   SPORT_FETCH_KEYS,
   sportForQuery,
-  type SportFilter,
+  type ScoreFilter,
 } from '../components/Scores/LeagueFilterPills'
 import { SkeletonList, ErrorBanner, EmptyState } from '../components/Scores/States'
 import ListenLive from '../components/ListenLive'
@@ -55,22 +55,27 @@ const LEAGUE_LABELS: Record<string, string> = {
 // Revalidate interval for live games (ms) — must not be statically cached
 const LIVE_POLL_MS = 30_000
 
+function scoreFilterForQuery(value: string | string[] | undefined): ScoreFilter | null {
+  if (typeof value !== 'string') return null
+  const code = value.toUpperCase()
+  return code === 'NFL' || code === 'NCAAF' ? code : sportForQuery(value)
+}
+
+function dateForQuery(value: string | string[] | undefined): string | null {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
+}
+
 export default function ScoresPage() {
   const router = useRouter()
   const today = new Date().toLocaleDateString('en-CA')
-  const [date, setDate] = useState<string>(today)
-  // The filter is a SPORT, not a league: Basketball = NBA, Football = NFL+NCAAF,
-  // Soccer = the six soccer competitions, and so on (components/Scores/
-  // LeagueFilterPills). Fetching stays per league key — SPORT_FETCH_KEYS expands
-  // the sport to every league it covers and `All` keeps expanding to
-  // LEAGUE_KEYS — so the board still renders one section per league.
-  // Seeded from the URL so a deep link (?league=ATP or a legacy league value)
-  // fetches its own sport on the first pass instead of bursting through every
-  // league once and then re-fetching (the load effect runs on mount before the
-  // query-sync effect can act).
-  const [sportFilter, setSportFilter] = useState<SportFilter>(
-    () => (typeof router.query.league === 'string' ? sportForQuery(router.query.league) : null) ?? 'All',
-  )
+  const [date, setDate] = useState(() => dateForQuery(router.query.date) ?? today)
+  const [filter, setFilter] = useState<ScoreFilter>(() => scoreFilterForQuery(router.query.league) ?? 'All')
+  const sportFilter = sportForQuery(filter) ?? 'All'
+  const footballLeague = filter === 'NFL' || filter === 'NCAAF' ? filter : null
+  const leagueKeys = useMemo(() => {
+    if (footballLeague) return [footballLeague.toLowerCase()]
+    return sportFilter === 'All' ? SCHEDULE_DATE_KEYS : SPORT_FETCH_KEYS[sportFilter]
+  }, [footballLeague, sportFilter])
   const isToday = date === today
 
   // The URL is the state, not a one-way seed into it. Until 2026-08-25 the query
@@ -82,8 +87,8 @@ export default function ScoresPage() {
   // Shallow on purpose: the board loads from its own effect keyed on `date`, so a
   // route change must not re-run getServerSideProps or refetch the page.
   const syncQuery = useCallback((next: { date?: string; league?: string }) => {
-    const nextDate = next.date ?? date
-    const nextLeague = next.league ?? sportFilter
+    const nextDate = next.date ?? dateForQuery(router.query.date) ?? date
+    const nextLeague = next.league ?? filter
     const q: Record<string, string> = {}
     // Defaults stay OUT of the URL, so a shared link carries only what was chosen
     // and `/scores` keeps meaning "today, all leagues".
@@ -93,20 +98,16 @@ export default function ScoresPage() {
     // "more live games" destination). It has to survive a day or league change.
     if (router.query.live === '1') q.live = '1'
     router.push({ pathname: '/scores', query: q }, undefined, { shallow: true })
-  }, [date, sportFilter, today, router])
+  }, [date, filter, today, router])
 
   const selectDate = (d: string) => { setDate(d); syncQuery({ date: d }) }
-  // Writes the sport name into ?league=. Legacy league values a reader already
-  // has in a URL still resolve on the way in (sportForQuery), so old links
-  // land on the right sport even though nothing new is ever written as a
-  // league name.
-  const selectSport = (s: SportFilter) => { setSportFilter(s); syncQuery({ league: s }) }
+  const selectFilter = (next: ScoreFilter) => { setFilter(next); syncQuery({ league: next }) }
   // The Live pill: live is a fact about the present, so turning it on goes to today; turning it
   // off keeps the day. The sport pick stays either way.
   const toggleLive = () => {
     const turningOn = router.query.live !== '1'
     const q: Record<string, string> = {}
-    if (sportFilter !== 'All') q.league = sportFilter
+    if (filter !== 'All') q.league = filter
     if (turningOn) {
       setDate(today)
       q.live = '1'
@@ -124,11 +125,8 @@ export default function ScoresPage() {
     // distinguishable. When schedule discovery cannot answer or finds no game
     // in that direction, we do NOT invent a calendar date — the board stays
     // on the anchor, honestly showing what the anchor has.
-    const selected = sportFilter === 'All'
-      ? SCHEDULE_DATE_KEYS
-      : SPORT_FETCH_KEYS[sportFilter]
-    if (!selected.length) return
-    SportsService.getNeighbourGameDate(selected, date, delta as -1 | 1)
+    if (!leagueKeys.length) return
+    SportsService.getNeighbourGameDate(leagueKeys, date, delta as -1 | 1)
       .then((target) => {
         if (target) selectDate(target)
       })
@@ -138,17 +136,13 @@ export default function ScoresPage() {
 
   // allow a shareable/deep-linkable day via ?date=YYYY-MM-DD
   useEffect(() => {
-    const q = router.query.date
-    if (typeof q === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(q)) setDate(q)
+    const queryDate = router.query.date
+    const nextDate = dateForQuery(queryDate)
+    if (nextDate || queryDate === undefined) setDate(nextDate ?? today)
     const l = router.query.league
-    // ?league= accepts the sport names this control writes AND every legacy
-    // league value already in circulation (sportForQuery); unknown values
-    // change nothing, as before.
-    if (typeof l === 'string') {
-      const s = sportForQuery(l)
-      if (s) setSportFilter(s)
-    }
-  }, [router.query.date, router.query.league])
+    const next = l === undefined ? 'All' : scoreFilterForQuery(l)
+    if (next) setFilter(next)
+  }, [router.query.date, router.query.league, today])
 
   // ?live=1 — the destination the rail's "more live games" points at. A whole
   // scoreboard showing only what is in progress, rather than a live game buried
@@ -226,7 +220,7 @@ export default function ScoresPage() {
       // calendar day is resolving. Loading has a skeleton; stale games do not.
       setGames([])
       try {
-        const keys = sportFilter === 'All' ? LEAGUE_KEYS : SPORT_FETCH_KEYS[sportFilter]
+        const keys = leagueKeys
         if (keys.length > 1) {
           // Progressive: paint each league as it resolves so the fast ones (<200ms) show
           // immediately instead of the whole board waiting on the slowest (cod ~1.3s).
@@ -258,7 +252,7 @@ export default function ScoresPage() {
     }
     load()
     return () => { ignore = true }
-  }, [date, sportFilter])
+  }, [date, leagueKeys])
 
   // ── live-score polling ──────────────────────────────────────────
   // Live scores must not be frozen; re-fetch every LIVE_POLL_MS when
@@ -290,7 +284,7 @@ export default function ScoresPage() {
     // progress get re-fetched (All polls every live league; a sport polls its
     // own — the board carries only that sport's games, so the filter is
     // belt-and-braces, not a second data source of truth).
-    const sportCodes = sportFilter === 'All' ? null : SPORT_LEAGUE_CODES[sportFilter]
+    const sportCodes = footballLeague ? [footballLeague] : sportFilter === 'All' ? null : SPORT_LEAGUE_CODES[sportFilter]
     const polled = liveLeagueKey.split(',')
       .filter((code) => !sportCodes || sportCodes.includes(code))
     const timer = setInterval(() => {
@@ -311,7 +305,7 @@ export default function ScoresPage() {
       refetch()
     }, LIVE_POLL_MS)
     return () => { ignore = true; clearInterval(timer) }
-  }, [liveLeagueKey, date, sportFilter])
+  }, [liveLeagueKey, date, sportFilter, footballLeague])
 
   const visibleGames = liveOnly ? games.filter((g) => g.status === 'LIVE') : games
 
@@ -359,8 +353,8 @@ export default function ScoresPage() {
             railClassName="overscroll-x-contain"
           >
             <LeagueFilterPills
-              value={sportFilter}
-              onChange={selectSport}
+              value={filter}
+              onChange={selectFilter}
               live={liveGames.length > 0 || liveOnly
                 ? { count: liveGames.length, active: liveOnly, onToggle: toggleLive }
                 : undefined}
@@ -405,7 +399,7 @@ export default function ScoresPage() {
               Nothing is live right now.
             </div>
           ) : (
-            <EmptyState leagueFilter={sportFilter} onViewAll={() => selectSport('All')} />
+            <EmptyState leagueFilter={filter === 'NCAAF' ? 'College football' : filter} onViewAll={() => selectFilter('All')} />
           )
         ) : (
           <div className="space-y-6">

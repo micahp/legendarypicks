@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
-import PropChart, { PropHistory } from '../../components/Props/PropChart'
+import PropHistoryPanel from '../../components/Props/PropHistoryPanel'
 import NflUsageTrend from '../../components/Leagues/NflUsageTrend'
 import StatRankCard from '../../components/Leagues/StatRankCard'
 import InjuryTag from '../../components/Leagues/InjuryTag'
@@ -23,7 +23,9 @@ import TabStrip, { playerTabs } from '../../components/Player/TabStrip'
 import LogContextSelectors from '../../components/Player/LogContextSelectors'
 import type { PlayerTab } from '../../components/Player/TabStrip'
 import { recordOpen } from '../../components/HomeEdition/format'
-import { authFetch } from '../../lib/session'
+
+const propKey = (prop: Pick<PropRow, 'market' | 'side' | 'line'>) =>
+  `${prop.market}-${prop.side}-${prop.line}`
 
 export default function PlayerPage() {
   const router = useRouter()
@@ -34,7 +36,6 @@ export default function PlayerPage() {
   const [state, setState] = useState<FetchState>('loading')
   const [retryTick, setRetryTick] = useState(0)
   const [openProp, setOpenProp] = useState<string | null>(null)
-  const [chart, setChart] = useState<PropHistory | null>(null)
   const [tab, setTab] = useState<PlayerTab>('overview')
   const [news, setNews] = useState<{ articles: Array<{ id: number; headline: string; description: string; published: string; link: string; images: Array<{ url: string; caption: string | null }> }> } | null>(null)
   const [newsLoading, setNewsLoading] = useState(false)
@@ -46,6 +47,7 @@ export default function PlayerPage() {
     let alive = true
     setState('loading')
     setP(null)
+    setOpenProp(null)
     const params = new URLSearchParams()
     if (queryLeague) params.set('league', queryLeague)
     if (querySeason && /^\d+$/.test(querySeason)) params.set('season', querySeason)
@@ -100,42 +102,31 @@ export default function PlayerPage() {
     return () => { cancelled = true }
   }, [tab, id])
 
-  const openChart = async (pr: PropRow, keyOverride?: string) => {
-    const key = keyOverride || `${pr.market}-${pr.side}`
-    if (openProp === key) { setOpenProp(null); setChart(null); return }
-    setOpenProp(key); setChart(null)
+  const openChart = (pr: PropRow) => {
+    const key = propKey(pr)
+    if (openProp === key) { setOpenProp(null); return }
+    setOpenProp(key)
     if (p?.league) recordOpen(p.league, Number(id), pr.market)  // Trending research on Home
-    try {
-      const params = new URLSearchParams({ player_id: String(id), market: pr.market, line: String(pr.line), side: pr.side, league: p?.league || 'mlb' })
-      const r = await authFetch(`/api/props/history?${params}`)
-      if (!r.ok) { setChart(null); return }
-      const d = await r.json()
-      setChart(d.games?.length || d.locked ? d : null)
-    } catch { setChart(null) }
   }
 
   // A story lead's "Explore history" link opens straight onto its market:
   // /player/{id}?league=nfl&market=rushing_yards&line=72.5
   const queryMarket = typeof router.query.market === 'string' ? router.query.market : null
-  const queryLine = typeof router.query.line === 'string' ? Number(router.query.line) : null
-  const [autoOpened, setAutoOpened] = useState(false)
+  const rawLine = typeof router.query.line === 'string' && router.query.line.trim() ? Number(router.query.line) : NaN
+  const queryLine = Number.isFinite(rawLine) ? rawLine : null
+  const linkedRow = queryMarket ? p?.props.find(pr => pr.market === queryMarket && pr.side === 'over' &&
+    (queryLine === null || pr.line === queryLine)) : undefined
+  const linkedKey = queryMarket ? (linkedRow ? propKey(linkedRow) : `${queryMarket}-over-linked-${queryLine ?? 0}`) : null
   useEffect(() => {
-    if (autoOpened || !queryMarket || !p) return
-    setAutoOpened(true)
-    // The link carries the line the reader saw (a story lead or a homepage research card). Open
-    // that line, not whichever line the board lists first for the market: Corum's card read 73.5
-    // while the first current row was another book's 54.5.
-    const current = p.props.find(pr => pr.market === queryMarket && pr.side === 'over' &&
-      (queryLine === null || pr.line === queryLine))
-    if (current) openChart(current)
-    else openChart({ market: queryMarket, side: 'over', line: queryLine ?? 0 } as PropRow, `${queryMarket}-over-linked`)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p, queryMarket])
+    if (!queryMarket || !linkedKey || !p || String(p.id) !== id) return
+    setOpenProp(linkedKey)
+    setTab('overview')
+    recordOpen(p.league, p.id, queryMarket)
+  }, [id, p, queryMarket, linkedKey])
   useEffect(() => {
-    if (!autoOpened || !queryMarket || !chart) return
-    ;(document.getElementById(`prop-${queryMarket}-over-linked`) || document.getElementById(`prop-${queryMarket}-over`))
-      ?.scrollIntoView({ block: 'start' })
-  }, [autoOpened, queryMarket, chart])
+    if (!linkedKey || openProp !== linkedKey || tab !== 'overview') return
+    document.getElementById(`prop-${linkedKey}`)?.scrollIntoView({ block: 'start' })
+  }, [linkedKey, openProp, tab])
 
   if (state === 'loading') return <div className="text-zinc-500 text-sm py-16 text-center">Loading…</div>
   if (state === 'not_found') return <div className="text-zinc-500 text-sm py-16 text-center">Player not found.</div>
@@ -249,11 +240,12 @@ export default function PlayerPage() {
         )}
 
         {/* Opened from a link whose line has no current prop row: show that line's chart on its own. */}
-        {queryMarket && openProp === `${queryMarket}-over-linked` && (
-          <section id={`prop-${queryMarket}-over-linked`} className="scroll-mt-20">
+        {queryMarket && !linkedRow && linkedKey && openProp === linkedKey && (
+          <section id={`prop-${linkedKey}`} className="scroll-mt-20">
             <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-2">{queryMarket.replace(/_/g, ' ')} history{queryLine !== null ? ` · line ${queryLine}` : ''}</h2>
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-4">
-              {chart ? <PropChart data={chart} /> : <div className="text-xs text-zinc-600 py-3">Chart not available for this market.</div>}
+              <PropHistoryPanel key={linkedKey} playerId={p.id} league={p.league}
+                market={queryMarket} side="over" line={queryLine ?? 0} />
             </div>
           </section>
         )}
@@ -262,10 +254,10 @@ export default function PlayerPage() {
             <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-2">Current Props</h2>
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 divide-y divide-zinc-800">
               {p.props.map((pr, i) => {
-                const key = `${pr.market}-${pr.side}`
+                const key = propKey(pr)
                 return (
                   <div key={i} id={`prop-${key}`} className="scroll-mt-20">
-                    <button onClick={() => openChart(pr)} className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-800/40 text-sm">
+                    <button type="button" aria-expanded={openProp === key} onClick={() => openChart(pr)} className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-800/40 text-sm">
                       <span className="font-medium">{pr.market.replace(/_/g, ' ')}</span>
                       <span className="font-mono tabular-nums text-zinc-300">
                         {pr.side} {pr.line}
@@ -273,7 +265,9 @@ export default function PlayerPage() {
                       </span>
                     </button>
                     {openProp === key && (
-                      <div className="px-4 pb-4">{chart ? <PropChart data={chart} /> : <div className="text-xs text-zinc-600 py-3">Chart not available for this market.</div>}</div>
+                      <div className="px-4 pb-4">
+                        <PropHistoryPanel playerId={p.id} league={p.league} market={pr.market} side={pr.side} line={pr.line} />
+                      </div>
                     )}
                   </div>
                 )

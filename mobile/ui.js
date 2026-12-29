@@ -110,6 +110,7 @@ export function Button({
   selected,
   disabled = false,
   style,
+  leading,
 }) {
   const c = useContext(Theme),
     ink = primary ? c.on : plain || selected ? c.action : c.fg;
@@ -143,6 +144,8 @@ export function Button({
       {(icon || selected) && (
         <Icon name={icon || "check"} color={ink} size={18} />
       )}
+      {/* Optional mark before the label, drawn in the label's colour: leading(ink). */}
+      {leading ? leading(ink) : null}
       <T bold size={primary ? 17 : 15} style={{ flexShrink: 1 }} color={ink}>
         {label}
       </T>
