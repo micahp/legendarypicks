@@ -97,11 +97,21 @@ it('keeps one live player under a double mount, as React strict mode does in dev
     return p
   }) as unknown as typeof mockBc
   render(<StrictMode><NhlGoalReplays videos={[middle, first, last]} /></StrictMode>)
-  fireEvent.click(screen.getByRole('button', { name: /Watch goal: Frank Nazar/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Watch goal: Frank Nazar · P3 17:21/ }))
   const region = screen.getByRole('region', { name: 'NHL goal replay' })
   expect(players.filter(p => !p.disposed)).toHaveLength(1)
   expect(region.querySelectorAll('video-js')).toHaveLength(1)
   // The live player is the one that advances the queue.
   act(() => endPlayback())
   expect(mockPlayer.catalog.load).toHaveBeenCalledWith({ id: first.id })
+})
+
+it('moves the playing highlight to the goal in the player as the queue advances', () => {
+  render(<NhlGoalReplays videos={[middle, first, last]} />)
+  const section = screen.getByRole('region', { name: 'NHL goal videos' })
+  fireEvent.click(within(section).getByRole('button', { name: /Watch goal: Frank Nazar · P3 17:21/ }))
+  const current = () => within(section).getAllByRole('button').filter(b => b.getAttribute('aria-current') === 'true')
+  expect(current().map(b => b.getAttribute('aria-label'))).toEqual([expect.stringContaining('17:21')])
+  act(() => endPlayback())
+  expect(current().map(b => b.getAttribute('aria-label'))).toEqual([expect.stringContaining('06:12')])
 })

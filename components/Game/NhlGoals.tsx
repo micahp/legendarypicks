@@ -45,20 +45,23 @@ function goalLabel(video: GoalVideo) {
   return period + ' ' + video.clock + ' · ' + video.away + '–' + video.home
 }
 
-export function GoalReplayButton({ video, compact, open, playerId, onToggle }: {
-  video: GoalVideo; compact?: boolean; open: boolean; playerId: string; onToggle: () => void
+// `playing`: this goal is the one in the player now. The queue moves on after each goal, so the
+// highlight follows the clip, not the thumbnail that was pressed.
+export function GoalReplayButton({ video, compact, open, playing = open, playerId, onToggle }: {
+  video: GoalVideo; compact?: boolean; open: boolean; playing?: boolean; playerId: string; onToggle: () => void
 }) {
   const [failedThumbnail, setFailedThumbnail] = useState<string>()
   const showThumbnail = video.thumbnail && video.thumbnail !== failedThumbnail
   return (
     <button type="button" aria-expanded={open} aria-controls={open ? playerId : undefined}
       aria-label={`${open ? 'Hide' : 'Watch'} goal: ${video.scorer} · ${goalLabel(video)}`}
-      className={`flex items-center gap-3 text-left font-semibold hover:text-emerald-400 ${compact ? 'py-2 text-xs' : 'pr-4 text-sm'}`}
+      aria-current={playing ? 'true' : undefined}
+      className={`flex items-center gap-3 text-left font-semibold hover:text-emerald-400 ${playing ? 'text-emerald-400' : ''} ${compact ? 'py-2 text-xs' : 'pr-4 text-sm'}`}
       onClick={() => {
         if (!open) stopGameRadio()
         onToggle()
       }}>
-      <span aria-hidden className={`relative flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded bg-zinc-800 ${compact ? 'w-20' : 'w-28'}`}>
+      <span aria-hidden className={`relative flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded bg-zinc-800 ${playing ? 'ring-2 ring-emerald-400' : ''} ${compact ? 'w-20' : 'w-28'}`}>
         {showThumbnail && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={video.thumbnail} alt="" loading="lazy" decoding="async"
@@ -76,12 +79,14 @@ export function GoalReplayButton({ video, compact, open, playerId, onToggle }: {
 // The player is built in an effect and disposed in its cleanup (lib/brightcove.ts). React's
 // development double mount (strict mode) used to leave a disposed player behind: the element
 // stayed black and the queue stopped.
-export function GoalReplayPlayer({ queue, id }: { queue: GoalVideo[]; id: string }) {
+export function GoalReplayPlayer({ queue, id, onPlaying }: { queue: GoalVideo[]; id: string; onPlaying?: (id: string) => void }) {
   const mount = useRef<HTMLDivElement>(null)
   const latestQueue = useRef(queue)
   const firstId = queue[0].id
   const [current, setCurrent] = useState(queue[0])
   const [unavailable, setUnavailable] = useState(false)
+  const playing = useRef(onPlaying)
+  playing.current = onPlaying
   useEffect(() => { latestQueue.current = queue }, [queue])
 
   useEffect(() => {
@@ -118,6 +123,7 @@ export function GoalReplayPlayer({ queue, id }: { queue: GoalVideo[]; id: string
               activeId = next.id
               player.catalog!.load(media)
               setCurrent(next)
+              playing.current?.(next.id)
               setUnavailable(false)
             })
           })
@@ -149,10 +155,16 @@ export function GoalReplayPlayer({ queue, id }: { queue: GoalVideo[]; id: string
 export function useGoalReplayQueue(videos: GoalVideo[]) {
   const playerId = useId()
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [playingId, setPlayingId] = useState<string | null>(null)
   const position = videos.findIndex(item => item.id === selectedId)
   return {
-    playerId, selectedId, queue: position < 0 ? [] : videos.slice(position),
-    toggle: (id: string) => setSelectedId(selected => selected === id ? null : id),
+    playerId, selectedId, playingId: selectedId ? playingId || selectedId : null,
+    queue: position < 0 ? [] : videos.slice(position),
+    onPlaying: setPlayingId,
+    toggle: (id: string) => {
+      setPlayingId(null)
+      setSelectedId(selected => selected === id ? null : id)
+    },
   }
 }
 
@@ -160,7 +172,7 @@ export function NhlGoalReplays({ videos }: { videos: GoalVideo[] }) {
   const newestFirst = [...videos].sort((a, b) =>
     b.period - a.period || b.clock.padStart(5, '0').localeCompare(a.clock.padStart(5, '0')),
   )
-  const { playerId, selectedId, queue, toggle } = useGoalReplayQueue(newestFirst)
+  const { playerId, selectedId, playingId, queue, toggle, onPlaying } = useGoalReplayQueue(newestFirst)
   if (!videos.length) return null
   return (
     <section aria-label="NHL goal videos" className="space-y-3">
@@ -168,12 +180,12 @@ export function NhlGoalReplays({ videos }: { videos: GoalVideo[] }) {
         nextLabel="More NHL replays" railClassName="flex gap-3 pb-1" showControlsOnMobile>
         {newestFirst.map(item => (
           <div key={item.id} className="w-64 max-w-full shrink-0">
-            <GoalReplayButton video={item} open={item.id === selectedId} playerId={playerId}
-              onToggle={() => toggle(item.id)} />
+            <GoalReplayButton video={item} open={item.id === selectedId} playing={item.id === playingId}
+              playerId={playerId} onToggle={() => toggle(item.id)} />
           </div>
         ))}
       </HorizontalScrollRail>
-      {queue.length > 0 && <GoalReplayPlayer key={selectedId} queue={queue} id={playerId} />}
+      {queue.length > 0 && <GoalReplayPlayer key={selectedId} queue={queue} id={playerId} onPlaying={onPlaying} />}
     </section>
   )
 }

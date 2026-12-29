@@ -38,6 +38,8 @@ it('shows a publisher link, never a Play control, for a link-only clip', () => {
   const a = screen.getByText('Goal n').closest('a')!
   expect(a.getAttribute('href')).toBe('https://www.nfl.com/videos/n')
   expect(a.textContent).toMatch(/Watch on NFL\.com/)
+  // No thumbnail LP may use: no empty picture box either.
+  expect(a.querySelector('.aspect-video')).toBeNull()
 })
 
 it('offers an X post as Show post, never Play, and loads X’s widget only after the tap', () => {

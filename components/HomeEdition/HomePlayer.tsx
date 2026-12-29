@@ -125,14 +125,17 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
     return (
       <a href={clip.source_url} target="_blank" rel="noopener noreferrer" onClick={stopGameRadio}
         className={`group flex items-center gap-3 ${compact ? 'py-1.5' : ''}`}>
-        <span className={`relative aspect-video shrink-0 overflow-hidden rounded-lg ${compact ? 'w-24' : 'w-32 sm:w-40'}`}>
-          <Poster clip={clip} />
-          {time && <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[10px] text-white">{time}</span>}
-        </span>
+        {/* ESPN gives LP no thumbnail it may use: no picture rather than an empty grey box. */}
+        {clip.poster && (
+          <span className={`relative aspect-video shrink-0 overflow-hidden rounded-lg ${compact ? 'w-24' : 'w-32 sm:w-40'}`}>
+            <Poster clip={clip} />
+            {time && <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[10px] text-white">{time}</span>}
+          </span>
+        )}
         <span className="min-w-0">
           <span className="block text-sm font-bold leading-snug text-lp-text group-hover:underline">{clip.headline}</span>
           <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-lp-accent">
-            Watch on {sourceName(clip)}
+            Watch on {sourceName(clip)}{!clip.poster && time ? ` · ${time}` : ''}
             <svg aria-hidden width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 13L13 3M4 3H13V12" /></svg>
           </span>
         </span>
