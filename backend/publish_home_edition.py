@@ -1,7 +1,4 @@
-"""Build and atomically publish Home's editorial edition outside the API process.
-
-One edition a Central day. The timer keeps calling through the day, so a failed build is tried
-again; once the day's edition is up, later runs do nothing (--force rebuilds it)."""
+"""Build and atomically publish Home's editorial edition outside the API process."""
 from __future__ import annotations
 
 import argparse
@@ -118,7 +115,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--environment", choices=("dev", "prod"))
     parser.add_argument("--leads-only", action="store_true")
-    parser.add_argument("--force", action="store_true", help="rebuild an edition already published today")
     options = parser.parse_args()
     path = os.environ.get("LP_DB_PATH")
     if not path and options.environment:
@@ -143,10 +139,6 @@ def main() -> None:
             if home_edition_store.read(str(db_path), day) is not None:
                 print(f"Home edition already published for {day}")
                 return
-        today = home_edition.ct_day(dt.datetime.now(dt.timezone.utc))
-        if not options.force and home_edition_store.published_day(str(db_path)) == today:
-            print(f"Home edition for {today} is already published")
-            return
         with closing(sqlite3.connect(db_path.as_uri() + "?mode=rw", uri=True, timeout=30)) as con:
             con.row_factory = sqlite3.Row
             if options.leads_only:
