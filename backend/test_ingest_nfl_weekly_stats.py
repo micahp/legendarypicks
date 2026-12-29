@@ -20,6 +20,7 @@ def _artifact_row(**overrides):
         "player_id": "00-0000001",
         "player_display_name": "Quarterback One",
         "position": "QB",
+        "position_group": "QB",
         "season": 2025,
         "week": 1,
         "season_type": "REG",
@@ -78,6 +79,12 @@ def _artifact_row(**overrides):
         "fumbles_lost_total": 0,
         "special_teams_tds": 0,
         "fumble_recovery_tds": 0,
+        "def_sacks": 0.0,
+        "def_tackles_solo": 0,
+        "def_tackles_with_assist": 0,
+        "def_tackle_assists": 0,
+        "def_interceptions": 0,
+        "def_tds": 0,
     }
     row.update(overrides)
     return row
@@ -120,6 +127,25 @@ class BuildRowsTests(unittest.TestCase):
         self.assertNotIn("rec", stats)
         self.assertNotIn("rec_yds", stats)
         self.assertEqual(0, stats["carries"])
+
+    def test_a_defender_keeps_half_sacks_and_a_real_zero(self):
+        _write_artifact(self.path, [
+            _artifact_row(player_id="00-1", position="OLB", position_group="LB", attempts=0,
+                          completions=0, sacks_suffered=0, def_sacks=1.5, def_tackles_solo=2),
+            _artifact_row(player_id="00-2", position="CB", position_group="DB", attempts=0,
+                          completions=0, sacks_suffered=0, def_tackles_solo=1),
+            _artifact_row(player_id="00-3"),
+        ])
+        by = {r["gsis"]: r["stats"] for r in mod.build_rows(self.path, all_positions=True)}
+        self.assertEqual(by["00-1"]["def_sacks"], 1.5)
+        self.assertEqual(by["00-2"]["def_sacks"], 0)
+        self.assertNotIn("def_sacks", by["00-3"], "a quarterback acquired a sack line")
+
+    def test_a_kicker_never_sent_out_made_zero(self):
+        _write_artifact(self.path, [_artifact_row(
+            position="K", position_group="SPEC", attempts=0, completions=0, sacks_suffered=0)])
+        stats = mod.build_rows(self.path, all_positions=True)[0]["stats"]
+        self.assertEqual((stats["fg_made"], stats["pat_made"]), (0, 0))
 
     def test_reused_week_across_season_types_fails_loud(self):
         _write_artifact(self.path, [
@@ -337,6 +363,25 @@ class UpsertTests(unittest.TestCase):
         self.con.execute("INSERT INTO players VALUES (3, 'nfl', 'B', 'X2', '77')")
         mod.upsert_rows(self.con, 2026, [self._row("00-0099999")], {"00-0099999": "77"})
         self.assertIsNone(self._player_of("00-0099999"))
+
+    def test_backfill_adds_fields_and_never_changes_or_inserts(self):
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE player_game_logs(id INTEGER PRIMARY KEY, league TEXT, season INT,"
+                    " source_player_key TEXT, game_no TEXT, stats TEXT, game_id TEXT, game_date TEXT,"
+                    " game_type TEXT, team TEXT, opponent TEXT)")
+        con.execute("CREATE TABLE nfl_schedule(game_id TEXT, season INT, gameday TEXT)")
+        con.execute("INSERT INTO nfl_schedule VALUES('2025_03_A_B',2025,'2025-09-21')")
+        con.execute("INSERT INTO player_game_logs(id,league,season,source_player_key,game_no,stats,team)"
+                    " VALUES(1,'nfl',2025,'g1','3',?,'OLD')", (json.dumps({"off_snaps": 9, "carries": 4}),))
+        about = {"week": 3, "game_id": "2025_03_A_B", "season_type": "REG", "team": "A", "opponent": "B"}
+        rows = [{"gsis": "g1", "stats": {"carries": 5, "def_sacks": 0.5}, **about},
+                {"gsis": "g2", "stats": {"def_sacks": 1}, **about}]
+        self.assertEqual(mod.add_missing_keys(con, 2025, rows), (1, 1))
+        self.assertEqual([json.loads(s) for s, in con.execute("SELECT stats FROM player_game_logs")],
+                         [{"off_snaps": 9, "carries": 4, "def_sacks": 0.5}])
+        self.assertEqual(mod.add_missing_keys(con, 2025, rows), (0, 1))
+        self.assertEqual(con.execute("SELECT game_id,game_date,team,opponent FROM player_game_logs").fetchall(),
+                         [("2025_03_A_B", "2025-09-21", "OLD", "B")])
 
     def test_postseason_rows_land_with_numeric_week_keys(self):
         artifact = os.path.join(self.tmp.name, "stats.parquet")
