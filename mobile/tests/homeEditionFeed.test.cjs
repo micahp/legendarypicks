@@ -39,6 +39,7 @@ test('featured slides follow the edition order, with their own images, game link
   for (const [i, game] of [real.lead, ...real.discoveries].entries()) {
     const slide = f.featuredGames[i];
     assert.equal(slide.story.headline, game.headline);
+    assert.equal(slide.story.state, game.state || null);
     assert.equal(slide.path, '/game/' + slide.key);
     assert.equal(slide.story.image?.uri, game.images?.mobile?.url ? 'https://legendarypicks.xyz' + game.images.mobile.url : undefined);
     assert.equal(slide.card?.line, game.featured.line);

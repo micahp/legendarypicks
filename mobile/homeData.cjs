@@ -88,7 +88,7 @@ function editionStory(lead, apiBase = API_BASE) {
     league: lead.league, team: f.team, player: f.player || null,
     playerId: f.player_id != null ? String(f.player_id) : null,
     headline: lead.headline, body: lead.body || '', header: lead.header || '',
-    startTime: lead.start_time || null, frozen: !!lead.frozen,
+    startTime: lead.start_time || null, state: lead.state || null, frozen: !!lead.frozen,
     image: uri ? {
       uri, focal: { x: x ?? 50, y: y ?? 35 }, credit: raw.credit || null,
       testOnly: !!raw.test_only, disclosure: raw.disclosure || null,
