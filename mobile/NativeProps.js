@@ -93,9 +93,9 @@ export default function NativeProps() {
       </ScrollView>
       {selectedSport && selectedSport.competitions.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRail} contentContainerStyle={styles.chips}>
-          <Chip label="All" on={competition === 'all'} onPress={() => setCompetition('all')} />
+          <Chip label="All" sport={selectedSport.key} on={competition === 'all'} onPress={() => setCompetition('all')} />
           {selectedSport.competitions.map(c => (
-            <Chip key={c.league} label={c.league.toUpperCase()} on={competition === c.league} onPress={() => setCompetition(c.league)} />
+            <Chip key={c.league} label={c.league.toUpperCase()} sport={c.league} on={competition === c.league} onPress={() => setCompetition(c.league)} />
           ))}
         </ScrollView>
       )}

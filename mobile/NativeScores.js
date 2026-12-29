@@ -4,6 +4,7 @@ import { getJson } from './apiClient.cjs';
 import { dayBuckets, dayKey } from './homeData.cjs';
 import stations from './radio-listen.json';
 import NativeRadioButton from './NativeRadioButton';
+import SportIcon from './SportIcon';
 import TeamLogo from './TeamLogo';
 import { themedSheet, useTint } from './themed';
 
@@ -277,7 +278,10 @@ export default function NativeScores({ active, openGame }) {
         {Object.keys(sports).map(key => <Pressable key={key} accessibilityRole="button"
           accessibilityState={{ selected: sport === key }} style={[s.button, sport === key && s.selected]}
           onPress={() => { setJump(0); setJumpError(false); setSport(key); }}>
-          <Text style={s.text}>{key}</Text>
+          <View style={s.pill}>
+            <SportIcon sport={key} size={16} color={tint('#e5e5e5')} />
+            <Text style={s.text}>{key}</Text>
+          </View>
         </Pressable>)}
       </ScrollView>
     </View>
@@ -315,6 +319,8 @@ const useStyles = themedSheet({
   controls: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 8, gap: 8 },
   button: { backgroundColor: '#18181b', borderRadius: 22, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
   selected: { backgroundColor: '#14532d' },
+  // Sport pill: the web scoreboard's icon before the name.
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   text: { color: '#e5e5e5', fontWeight: '600' },
   section: { color: '#9ca3af', fontWeight: '700', marginHorizontal: 16, marginTop: 12,
     padding: 14, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: '#18181b' },

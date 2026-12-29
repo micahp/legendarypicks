@@ -4,6 +4,7 @@ import { Theme } from './ui';
 import { getJson } from './apiClient.cjs';
 import { gameStories, gameStoryLabel, gameStoryPath, feedKey, mergeFeed, recapPicture } from './gameStoryFeed.cjs';
 import RecapPicture from './RecapPicture';
+import SportIcon from './SportIcon';
 
 const leagueOrder = ['nfl', 'mlb', 'nba', 'nhl', 'mls', 'ncaaf', 'ufc', 'tennis', 'esports'];
 const label = key => ({ home: 'All leagues', tennis: 'Tennis', esports: 'Esports', wc: 'FIFA World Cup' }[key] || key?.toUpperCase());
@@ -139,7 +140,10 @@ export default function NativeNews({ onStory, openExternal, active=true }) {
             {tabs.map(key => (
               <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: key === selected }}
                 style={[styles.tab, key === selected && styles.active]} onPress={() => setLeague(key)}>
-                <Text style={styles.text}>{label(key)}</Text>
+                <View style={styles.tabInner}>
+                  <SportIcon sport={key} size={18} color={c.fg} />
+                  <Text style={styles.text}>{label(key)}</Text>
+                </View>
               </Pressable>
             ))}
           </ScrollView>
@@ -204,6 +208,8 @@ const makeStyles = c => StyleSheet.create({
   tabs: { paddingHorizontal: 16, paddingBottom: 12, gap: 8 },
   tab: { minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 14, backgroundColor: c.surface },
   active: { backgroundColor: c.tint },
+  // League tab: the web News tab's sport icon before the name.
+  tabInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   section: { color: c.muted, fontSize: 14, fontWeight: '700', margin: 16 },
   row: { padding: 14, marginHorizontal: 16, marginBottom: 8, borderRadius: 12, backgroundColor: c.surface, gap: 5 },
   text: { color: c.fg, fontSize: 16, fontWeight: '600' },
