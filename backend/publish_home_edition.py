@@ -1,4 +1,7 @@
-"""Build and atomically publish Home's editorial edition outside the API process."""
+"""Build and atomically publish Home's editorial edition outside the API process.
+
+One edition a Central day. The timer keeps calling through the day, so a failed build is tried
+again; once the day's edition is up, later runs do nothing (--force rebuilds it)."""
 from __future__ import annotations
 
 import argparse
@@ -94,9 +97,28 @@ def refresh(con, db_path: str, *, now: dt.datetime | None = None, loaders=None) 
     return edition
 
 
+def recheck_leads(con):
+    """Keep game detail and News previews fresh without touching the daily edition."""
+    now = dt.datetime.now(dt.timezone.utc)
+    health = _health(con, now)
+    inputs = LeadInputs(con, now)
+    inputs.loaders["provider_health"] = lambda con, league, now: health[league]
+    games = con.execute("""SELECT DISTINCT league,game_id FROM scoreboard_snapshots
+        WHERE state='pre' AND start_time>? AND start_time<=? ORDER BY league,game_id""",
+        (story_lead._iso(now), story_lead._iso(now + dt.timedelta(hours=48)))).fetchall()
+    for league, game_id in games:
+        if league in home_edition.LEAD_LEAGUES:
+            story_lead.refresh_lead(con, league, game_id, now=now, loaders=inputs.loaders,
+                                    evidence=inputs.signature, clock=lambda: dt.datetime.now(dt.timezone.utc),
+                                    schema_ready=True)
+    inputs.save_histories()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--environment", choices=("dev", "prod"))
+    parser.add_argument("--leads-only", action="store_true")
+    parser.add_argument("--force", action="store_true", help="rebuild an edition already published today")
     options = parser.parse_args()
     path = os.environ.get("LP_DB_PATH")
     if not path and options.environment:
@@ -106,15 +128,30 @@ def main() -> None:
         parser.error("LP_DB_PATH or --environment is required")
     db_path = Path(path).resolve()
     os.environ["LP_DB_PATH"] = str(db_path)
+    if options.environment and not os.environ.get("LP_EDITORIAL_MEDIA"):
+        folder = "editorial-media-dev" if options.environment == "dev" else "editorial-media"
+        editorial_images.MEDIA = db_path.parent / folder
     start = time.monotonic()
     with db_path.with_suffix(".home-edition.lock").open("a") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if options.leads_only else 0))
         except BlockingIOError:
             print("Home edition publisher is already running")
             return
+        if not options.leads_only:
+            day = home_edition.ct_day(dt.datetime.now(dt.timezone.utc))
+            if home_edition_store.read(str(db_path), day) is not None:
+                print(f"Home edition already published for {day}")
+                return
+        today = home_edition.ct_day(dt.datetime.now(dt.timezone.utc))
+        if not options.force and home_edition_store.published_day(str(db_path)) == today:
+            print(f"Home edition for {today} is already published")
+            return
         with closing(sqlite3.connect(db_path.as_uri() + "?mode=rw", uri=True, timeout=30)) as con:
             con.row_factory = sqlite3.Row
+            if options.leads_only:
+                recheck_leads(con)
+                return
             edition = refresh(con, str(db_path))
     print(f"Published Home edition {edition['generated_at']}: {len(edition['scoreboard'])} games, "
           f"{edition['research']['total']} research lines, {time.monotonic() - start:.2f}s")

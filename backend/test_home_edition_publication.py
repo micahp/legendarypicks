@@ -120,3 +120,39 @@ def test_player_history_is_reused_across_lines_and_rebuilt_on_a_stat_correction(
         corrected = LeadInputs(con, now).loaders["history"]("nba", 1, "points", 21.5)
         assert corrected["games"] == [{"date": "2026-12-25", "value": 22}]
         assert loads == [20.5, 21.5]
+
+
+def test_daily_worker_skips_duplicate_and_lead_job_never_publishes(tmp_path, monkeypatch):
+    path = str(tmp_path / "picks.db")
+    now = dt.datetime.now(dt.timezone.utc)
+    monkeypatch.setenv("LP_DB_PATH", path)
+    monkeypatch.setattr("sys.argv", ["publish_home_edition.py"])
+    calls = []
+
+    def build(con, db_path):
+        calls.append("edition")
+        today = {**_edition(now), "research": {"total": 0}}
+        home_edition_store.publish(db_path, today, [])
+        return today
+
+    with sqlite3.connect(path) as con:
+        con.execute("CREATE TABLE scoreboard_snapshots(league, game_id, state, start_time)")
+        con.execute("INSERT INTO scoreboard_snapshots VALUES('nba','123','pre',?)",
+                    (story_lead._iso(now + dt.timedelta(hours=1)),))
+    monkeypatch.setattr(publish_home_edition, "refresh", build)
+    monkeypatch.setattr(publish_home_edition, "_health", lambda *_: {})
+    monkeypatch.setattr(story_lead, "refresh_lead", lambda con, lg, gid, **kw: calls.append(gid))
+    home_edition_store.publish(path, _edition(now - dt.timedelta(days=1)), [])
+    publish_home_edition.main()
+    publish_home_edition.main()
+    monkeypatch.setattr("sys.argv", ["publish_home_edition.py", "--leads-only"])
+    publish_home_edition.main()
+    assert calls == ["edition", "123"]
+
+
+def test_missing_daily_edition_never_starts_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(_core, "DB", str(tmp_path / "picks.db"))
+    monkeypatch.setattr(home_edition, "build", lambda *_a, **_kw: pytest.fail("on-demand build"))
+    with _client() as client:
+        assert client.get("/api/home/edition").status_code == 503
+    assert not list(tmp_path.iterdir())

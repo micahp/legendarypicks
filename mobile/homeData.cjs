@@ -8,6 +8,7 @@ const HOME_PATHS = Object.freeze({
   news: '/news',
   gameStories: '/news/game-stories?limit=5',
   edition: '/home/edition',
+  live: '/home/live',
 });
 const PREVIEW_LEAGUES = ['nba','nfl','ncaaf','nhl','ufc'];
 function dayKey(date) {

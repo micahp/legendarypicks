@@ -75,3 +75,14 @@ test('NFL Home shows the graded rate without replacing pushes in the window', ()
   assert.equal(e.rateText(e.windowResult(l10, 'nfl').pct), '—');
   assert.deepEqual(e.windowResult(l5, 'nhl'), { pct: 60, graded: 5, pushes: 0 });
 });
+
+test('live scores preserve daily content and the last scores for unavailable leagues', () => {
+  const daily = { day: '2026-12-28', lead: real.lead, scoreboard: [{ league: 'nba' }, { league: 'nhl' }] };
+  const live = { day: daily.day, scoreboard: [{ league: 'nba', state: 'in' }], failed: ['nhl'] };
+  const updated = e.withLiveScores(daily, live);
+  assert.deepEqual(updated.scoreboard, [live.scoreboard[0], daily.scoreboard[1]]);
+  assert.equal(updated.lead, daily.lead);
+  assert.equal(e.withLiveScores(updated, { ...live, day: '2026-12-27' }), updated);
+  assert.equal(e.withLiveScores(updated, null), updated);
+  assert.equal(daily.scoreboard[0].state, undefined);
+});

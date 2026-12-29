@@ -82,6 +82,14 @@ function featuredGames(edition, freeCards) {
 
 const RESEARCH_ROWS = 8;
 
+function withLiveScores(edition, live) {
+  if (!edition || !live?.day || live.day !== edition.day || !Array.isArray(live.scoreboard)) return edition;
+  const failed = new Set(list(live.failed));
+  const scoreboard = live.scoreboard.filter(g => g && !failed.has(g.league))
+    .concat(list(edition.scoreboard).filter(g => g && failed.has(g.league)));
+  return { ...edition, scoreboard };
+}
+
 function editionFeed(e, { rows = RESEARCH_ROWS } = {}) {
   if (!e || typeof e !== 'object') return null;
   const scoreboard = list(e.scoreboard).filter(g => g && g.home && g.away && g.league && g.game_id);
@@ -115,4 +123,4 @@ function gameStatus(g) {
   return { text: /^Final/.test(g.status_detail || '') ? g.status_detail : 'Final', live: false };
 }
 
-module.exports = { LEAGUE_LABEL, num, clockCT, stampCT, ago, appPath, providerShort, rateText, windowResult, windowSummary, editionFeed, gameStatus, RESEARCH_ROWS };
+module.exports = { withLiveScores, LEAGUE_LABEL, num, clockCT, stampCT, ago, appPath, providerShort, rateText, windowResult, windowSummary, editionFeed, gameStatus, RESEARCH_ROWS };

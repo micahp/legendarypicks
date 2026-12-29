@@ -1,9 +1,8 @@
 [Unit]
-Description=Refresh the published Legendary Picks Home edition (%i)
+Description=Publish the daily Legendary Picks Home edition (%i)
 
 [Timer]
-OnCalendar=*-*-* *:*:42
-RandomizedDelaySec=10s
+OnCalendar=*-*-* 00:00:00 America/Chicago
 AccuracySec=1s
 Persistent=true
 

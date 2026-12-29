@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
 import { HOME_PATHS, bracketAction, eligibleFights, readJson } from './homeData.cjs';
-import { appPath, editionFeed } from './homeEdition.cjs';
+import { appPath, editionFeed, withLiveScores } from './homeEdition.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
@@ -159,11 +159,38 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
     const controller = new AbortController();
     setFeedBusy(true);
     readJson(HOME_PATHS.edition, fetch, controller.signal)
-      .then(value => { if (!controller.signal.aborted) { setData({ edition: value }); setFailed({}); } })
+      .then(value => { if (!controller.signal.aborted) { setData(prev => ({ edition: prev.edition?.day === value.day ? { ...value, scoreboard: prev.edition.scoreboard } : value })); setFailed({}); } })
       .catch(() => { if (!controller.signal.aborted) setFailed({ edition: true }); })
       .finally(() => { if (!controller.signal.aborted) setFeedBusy(false); });
     return () => controller.abort();
   }, [refresh, refreshToken]);
+
+  // Only the scores change during the day. Never hold up the daily edition for them.
+  const editionDay = data.edition?.day;
+  useEffect(() => {
+    if (!active || !editionDay) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer;
+    async function readScores() {
+      try {
+        const live = await readJson(HOME_PATHS.live, fetch, signal);
+        if (signal.aborted) return;
+        if (live?.day > editionDay) {
+          const edition = await readJson(HOME_PATHS.edition, fetch, signal);
+          if (!signal.aborted) { setData({ edition: withLiveScores(edition, live) }); setFailed({}); }
+        } else {
+          setData(prev => ({ edition: withLiveScores(prev.edition, live) }));
+        }
+      } catch {
+        // Keep the last scores if the live feed or the next daily edition is unavailable.
+      } finally {
+        if (!signal.aborted) timer = setTimeout(readScores, 60000);
+      }
+    }
+    readScores();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [active, editionDay, refresh, refreshToken]);
 
   const hero = heroFight(card?.fights, clock);
   const myPick = hero ? card.picks.find(p => p.fightKey === hero.fightKey) : null;

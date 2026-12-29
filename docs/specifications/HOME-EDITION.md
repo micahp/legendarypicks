@@ -32,7 +32,13 @@ can make an older edition ineligible. `/api/home/live` refreshes scores and clip
 
 Seed the provider-health job and publish the first edition for each target database before switching
 its API to the published response. The `legendarypicks-home-edition@dev` and `@prod` timers run the
-publisher each minute when idle. Failed runs report through the existing systemd alert service.
+publisher at midnight America/Chicago. A missed run catches up after boot. The worker skips a valid
+same-day edition under the publication lock. A failed build retries at five-minute intervals up to
+three times and reports through the systemd alert service. Until today's first successful publish,
+the API returns 503 with Retry-After. Opening or refreshing Home never starts a build.
+The separate `legendarypicks-game-leads@` timer checks upcoming games every ten minutes for News
+and game detail within the 15-minute freshness window. It never publishes an edition or processes photos.
+Editorial content, including research and trending, reflects the daily publication time.
 
 **Line rule (prop history audit).** Each provider is judged alone. Its main line comes from its
 last pregame capture: the only line, or the two-sided line closest to even money. A provider
