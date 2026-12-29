@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
 // The appearance choice the mobile app already offers (System / Light / Dark, mobile/Mobile.js),
-// for the web pages marked .lp-theme (styles/globals.css). Kept on this device only. System
-// follows the phone or computer's setting and keeps following it.
+// for the web pages marked .lp-theme (styles/globals.css). Kept on this device only. Dark is
+// the default. System is saved as a choice, and then follows the phone or computer's setting.
 export type Theme = 'light' | 'dark'
 export type Choice = 'System' | 'Light' | 'Dark'
 export const CHOICES: Choice[] = ['System', 'Light', 'Dark']
@@ -16,9 +16,9 @@ function systemTheme(): Theme {
 function savedChoice(): Choice {
   try {
     const v = window.localStorage.getItem(KEY)
-    return v === 'light' ? 'Light' : v === 'dark' ? 'Dark' : 'System'
+    return v === 'light' ? 'Light' : v === 'system' ? 'System' : 'Dark'
   } catch {
-    return 'System'
+    return 'Dark'
   }
 }
 
@@ -42,8 +42,7 @@ export function useTheme(): { choice: Choice | null; setChoice: (c: Choice) => v
 
   const setChoice = useCallback((c: Choice) => {
     try {
-      if (c === 'System') window.localStorage.removeItem(KEY)
-      else window.localStorage.setItem(KEY, c.toLowerCase())
+      window.localStorage.setItem(KEY, c.toLowerCase())
     } catch { /* private mode: this visit only */ }
     apply(c)
     setChoiceState(c)
