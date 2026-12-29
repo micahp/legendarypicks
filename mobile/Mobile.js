@@ -89,11 +89,11 @@ export default function Mobile() {
   const system = useColorScheme();
   if (!p)
     return (
-      <SafeAreaView>
+      <SafeAreaView style={{ flex: 1, backgroundColor: palette(true).bg }}>
         <Pressable onPress={() => set(load())}>
           <View>
-            <StatusBar barStyle="dark-content" />
-            <Theme.Provider value={palette(false)}>
+            <StatusBar barStyle="light-content" />
+            <Theme.Provider value={palette(true)}>
               <T>Cannot read saved choices. Tap to retry.</T>
             </Theme.Provider>
           </View>
@@ -526,7 +526,7 @@ function Profile({ p, save, edit, follow, open, jump, active }) {
             key={theme}
             label={theme}
             selected={theme === p.theme}
-            onPress={() => save({ theme })}
+            onPress={() => save({ theme, themeChosen: true })}
           />
         ))}
       </View>

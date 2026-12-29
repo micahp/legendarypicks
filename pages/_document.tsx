@@ -13,13 +13,13 @@ const nativeShellBootstrap = `
 `
 
 // Theme before first paint, so a light-theme visitor never sees a dark flash: the device's
-// saved choice (lib/theme.ts), else the system setting.
+// saved choice (lib/theme.ts), else dark. Only a saved 'system' follows the device setting.
 const themeBootstrap = `
   (function () {
     try {
       var saved = window.localStorage.getItem('lp-theme');
-      var theme = saved === 'light' || saved === 'dark' ? saved
-        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      var theme = saved === 'light' || (saved === 'system' && window.matchMedia
+        && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', theme);
     } catch (_) { document.documentElement.setAttribute('data-theme', 'dark'); }
   })();
