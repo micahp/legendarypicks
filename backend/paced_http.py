@@ -12,20 +12,16 @@ Three mechanisms, each of which had to be learned the hard way:
 a property of the publisher: nhle.com has taken ~1,748 unpaced requests without
 complaint, ESPN has not.
 
-**A per-host budget.** Pacing alone does not describe ESPN's wall. Measured at
-identical 1s spacing on 2026-08-04, `site.web.api` served 128 requests clean
-while `sports.core` refused at ~119 -- both ~60 requests/minute, so no rate
-ceiling explains either. The limit is a COUNT per host, about 100. The budget is
-shared process-wide and keyed on host, because that is what the publisher counts;
-two callers hitting one host spend one budget.
+**A per-host budget.** ESPN requests share a rolling rate limit across
+processes. Other publishers continue to use the local safeguards.
 
 **A disk cache.** In-process caches die with the process, so their TTLs never
 survive a run and every invocation re-pays for bytes it already had. Cache hits
 do not charge the budget, which is what makes a refused batch job resumable for
 free rather than restartable from zero.
 
-All three are opt-in. A serving path must not pause and must not answer from an
-hours-old payload, so the defaults do nothing.
+Callers can opt into disk caching and pacing. Serving paths use
+`on_exhausted="refuse"` so an exhausted budget cannot hold a response open.
 
     fetch = Fetcher(min_interval=0.5, retry_waits=(5.0, 20.0, 60.0))
     doc = fetch.json(url)
@@ -36,12 +32,14 @@ from __future__ import annotations
 import json
 import collections
 import os
+import sqlite3
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
+import espn_budget
 
 DEFAULT_HDRS = {
     "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -96,14 +94,7 @@ def reset_host_budget():
 def _pace_rate(url, on_exhausted="sleep"):
     """Hold the per-host short-window rate. Returns the seconds waited.
 
-    Process-wide, like `_host_spend`, because the publisher counts per host and
-    not per module. **It does NOT coordinate across processes**, so five jobs
-    each pacing at HOST_RATE can still show the host 5x that. That is the same
-    per-process-versus-per-host flaw the count budget has, and it is left open
-    on purpose: 71% of the traffic is a single job, so pacing each process
-    removes most of the burst without the shared-state machinery whose last
-    attempt was reverted. Whether the rest matters is a question for the next
-    day of spend-log data, not a guess to build against now.
+    This is process-wide. ESPN uses the shared ledger when it is available.
 
     `on_exhausted` carries the same meaning as in `_charge`: a batch job may
     wait, a request handler may NOT. Getting that backwards is what made prod
@@ -245,6 +236,45 @@ def record_spend(url, status, cached=False, note=""):
 
 class BudgetExhausted(RuntimeError):
     """The per-host count is spent and this caller must not wait it out."""
+
+
+def _uses_shared_budget(host):
+    # The default production ledger must never count mocked data in pytest.
+    return espn_budget.is_espn(host) and not (_IS_TEST_RUN and espn_budget.DB == espn_budget.DEFAULT_DB)
+
+
+def _admit_request(url, on_exhausted):
+    host = urllib.parse.urlsplit(url).hostname
+    if not _uses_shared_budget(host):
+        return _pace_rate(url, on_exhausted)
+    interactive = on_exhausted == "refuse"
+    while True:
+        try:
+            wait, reason = espn_budget.reserve(espn_budget.DB, host, interactive)
+        except sqlite3.Error as exc:
+            code = getattr(exc, "sqlite_errorcode", 0) & 0xFF
+            if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise BudgetExhausted(f"{host}: ESPN budget ledger is busy") from exc
+            print(f"paced_http: ESPN budget ledger unavailable; using local limit: {exc}",
+                  file=sys.stderr, flush=True)
+            return _pace_rate(url, on_exhausted)
+        if reason is None:
+            return
+        if interactive or reason == "upstream cooldown":
+            raise BudgetExhausted(f"{host}: {reason}; retry in {wait:.1f}s")
+        time.sleep(wait)
+
+
+def _observe_refusal(url, exc):
+    parts = urllib.parse.urlsplit(url)
+    if exc.code not in (403, 429) or not _uses_shared_budget(parts.hostname):
+        return
+    try:
+        retry_after = exc.headers.get("Retry-After") if exc.headers else None
+        espn_budget.record_refusal(espn_budget.DB, parts.hostname, parts.path, exc.code, retry_after)
+    except sqlite3.Error:
+        # Recording a refusal never replaces the HTTP error the caller received.
+        pass
 
 
 def _charge(url, budget, cooldown, on_exhausted="sleep"):
@@ -457,9 +487,9 @@ class Fetcher:
         payload -- and a user -- is worse than answering immediately.
         """
         for wait in (*(self.retry_waits if retry else ()), None):
-            _pace_rate(url, self.on_exhausted)
             _charge(url, self.host_budget, self.host_cooldown, self.on_exhausted)
             self._throttle()
+            _admit_request(url, self.on_exhausted)
             try:
                 request = urllib.request.Request(url, headers=self.headers)
                 with urllib.request.urlopen(request, timeout=self.timeout) as r:
@@ -467,6 +497,7 @@ class Fetcher:
                 record_spend(url, getattr(r, "status", 200))
                 return payload
             except urllib.error.HTTPError as exc:
+                _observe_refusal(url, exc)
                 # A refusal is the most valuable line in the log: it is the one
                 # that says whether a 403 tracks a request count or nothing.
                 record_spend(url, exc.code, note="retrying" if
@@ -491,9 +522,9 @@ class Fetcher:
         with no pacing, no retry and no cache at all.
         """
         for wait in (*(self.retry_waits if retry else ()), None):
-            _pace_rate(url, self.on_exhausted)
             _charge(url, self.host_budget, self.host_cooldown, self.on_exhausted)
             self._throttle()
+            _admit_request(url, self.on_exhausted)
             try:
                 request = urllib.request.Request(url, headers=self.headers)
                 with urllib.request.urlopen(request, timeout=self.timeout) as r:
@@ -501,6 +532,7 @@ class Fetcher:
                 record_spend(url, getattr(r, "status", 200))
                 return body
             except urllib.error.HTTPError as exc:
+                _observe_refusal(url, exc)
                 record_spend(url, exc.code, note="retrying" if
                              (exc.code in RETRYABLE and wait is not None) else "raised")
                 if exc.code in RETRYABLE and wait is not None:

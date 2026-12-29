@@ -46,6 +46,7 @@ _SITE = "https://site.web.api.espn.com/apis/site/v2/sports/{path}"
 _CORE = "https://site.web.api.espn.com/apis/v2/sports/{path}"
 _COMMON = "https://site.web.api.espn.com/apis/common/v3/sports/{path}"
 _SPORTS_CORE = "https://sports.core.api.espn.com/v2/sports/{sport}"
+_SEARCH = "https://site.web.api.espn.com/apis/search/v2"
 _HDRS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"}
 
 # Pacing, the per-host budget and the disk cache all live in `paced_http`, which
