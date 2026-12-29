@@ -1,6 +1,6 @@
 {
   "name": "legendarypicks",
-  "version": "10.5.2",
+  "version": "10.5.3",
   "private": true,
   "scripts": {
     "predev": "node scripts/sync-team-logos.mjs",
