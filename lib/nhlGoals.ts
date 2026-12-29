@@ -20,6 +20,9 @@ type ScoreGame = {
 // NHL schedules use the Eastern date even when puck drop is the next UTC day.
 export function hockeyDate(start?: string | null) {
   if (!start || !Number.isFinite(Date.parse(start))) return ''
+  // A finished day's rows carry the schedule date alone ("2026-12-28"). Date.parse reads that as
+  // UTC midnight, which is the evening before in New York: use the date as written.
+  if (/^\d{4}-\d\d-\d\d$/.test(start)) return start
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(new Date(start))
 }
 

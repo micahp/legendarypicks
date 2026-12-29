@@ -116,7 +116,7 @@ export interface GameFeed {
   live: GameItem[]; upcoming: GameItem[]; past: GameItem[]
   witching: boolean
   slides: Lead[]; carouselPhase: Phase | null; featuredKey: string | null
-  // Pieces the feed did not place: they stay in their existing sections.
+  // Pieces the game cards do not show: they stay in their existing sections.
   unmatched: { stories: StoryCard[]; discoveries: Lead[]; free: ResearchCard[] }
   order: string[] // every placed game, Live → Upcoming → Past
 }
@@ -195,14 +195,18 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   const carouselPhase = slides[0] ? slidePhase(slides[0]) : null
 
   const placed = new Set(items.map((i) => i.key))
+  // Only an upcoming card shows the pregame research itself (headline, line, windows). Once a
+  // game is live or final its card shows the frozen line or the graded result, so the
+  // discovery and the free chart stay in their own sections, where the chart lives.
+  const researchShown = new Set(items.filter((i) => i.phase === 'upcoming').map((i) => i.key))
   return {
     ...phases,
     witching: witchingHour(Array.from(games.values())),
     slides, carouselPhase, featuredKey: slides[0] ? keyOf(slides[0]) : null,
     unmatched: {
       stories: edition.stories.filter((s) => !placed.has(keyOf(s))),
-      discoveries: edition.discoveries.filter((l) => !placed.has(keyOf(l))),
-      free: edition.free_research.filter((c) => !placed.has(keyOf(c))),
+      discoveries: edition.discoveries.filter((l) => !researchShown.has(keyOf(l))),
+      free: edition.free_research.filter((c) => !researchShown.has(keyOf(c))),
     },
     order: [...phases.live, ...phases.upcoming, ...phases.past].map((i) => i.key),
   }

@@ -102,6 +102,7 @@ function Scores({ g }: { g: SlateGame }) {
         <div key={t.abbrev} className="flex items-center gap-2">
           <TeamChip league={g.league} team={t.abbrev} />
           <span className={`truncate text-base ${lead(t, o) || !final ? 'font-extrabold text-lp-text' : 'font-semibold text-lp-muted'}`}>{t.nickname || t.name}</span>
+          {t.record && <span className="shrink-0 text-xs tabular-nums text-lp-muted">{t.record}</span>}
           {g.state !== 'pre' && t.score !== null && (
             <span className={`ml-auto text-xl tabular-nums ${lead(t, o) || !final ? 'font-black text-lp-text' : 'font-bold text-lp-muted'}`}>{num(t.score)}</span>
           )}

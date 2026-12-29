@@ -1,4 +1,3 @@
-import Script from 'next/script'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { stopGameRadio } from '../Scores/GameRadioButton'
 import { selections } from '../Game/XHighlights'
@@ -28,7 +27,10 @@ const Ctx = createContext<PlayerApi | null>(null)
 export const usePlayer = () => useContext(Ctx)
 const MAX_FAILURES = 3
 
-export const playable = (c: HomeClip) => c.playback.kind !== 'link'
+// Only the NHL goal player plays inside the card. X's widget shows the post in the card, but
+// for most accounts its video opens on x.com, so an X post gets "Show post", never Play.
+export const playable = (c: HomeClip) => c.playback.kind === 'brightcove'
+export const embeddable = (c: HomeClip) => c.playback.kind !== 'link'
 // Watch all advances on the player's own end event; an X post widget reports none.
 export const advances = (c: HomeClip) => c.playback.kind === 'brightcove'
 
@@ -117,7 +119,7 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
   const player = usePlayer()
   const active = player?.session?.mode === 'single' && player.session.key === clipKey(clip)
   const time = duration(clip.duration)
-  if (!playable(clip)) {
+  if (!embeddable(clip)) {
     // A publisher page link: no Play control, because LP cannot play it here.
     return (
       <a href={clip.source_url} target="_blank" rel="noopener noreferrer" onClick={stopGameRadio}
@@ -150,6 +152,20 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
       </div>
     )
   }
+  if (clip.playback.kind === 'x_post') {
+    return (
+      <div className={compact ? 'py-1.5' : 'space-y-1'}>
+        <button type="button" onClick={() => player?.play(clip)} aria-label={`Show post: ${clip.headline}`}
+          className="group flex w-full items-center gap-3 rounded-lg bg-lp-sunk px-3 py-2 text-left hover:bg-lp-line">
+          <span aria-hidden className="shrink-0 rounded bg-black px-1.5 py-0.5 text-xs font-black text-white">X</span>
+          <span className="min-w-0">
+            <span className="block text-sm font-bold leading-snug text-lp-text">{clip.headline}</span>
+            <span className="block text-xs text-lp-muted">Show the @{clip.playback.author} post · video may open on X</span>
+          </span>
+        </button>
+      </div>
+    )
+  }
   return (
     <div className={compact ? 'flex items-center gap-3 py-1.5' : 'space-y-1.5'}>
       <button type="button" onClick={() => player?.play(clip)} aria-label={`Play: ${clip.headline}`}
@@ -159,9 +175,6 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
           <span className="rounded-full bg-black/70 px-3 py-2 text-white group-hover:bg-lp-accent"><PlayIcon /></span>
         </span>
         {time && <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[10px] text-white">{time}</span>}
-        {!compact && clip.playback.kind === 'x_post' && (
-          <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">Post on X</span>
-        )}
       </button>
       <div className="min-w-0">
         <span className="block text-sm font-bold leading-snug text-lp-text">{clip.headline}</span>
@@ -267,43 +280,67 @@ type BcPlayer = {
 }
 type BcWindow = Window & { bc?: (el: HTMLElement, o: { autoplay: boolean; playsinline: boolean }) => BcPlayer }
 
-// The NHL goal player (development only, as on the game page). If the browser blocks
+// The NHL goal player (development only, as on the game page). The player is built in an
+// effect and torn down in its cleanup, so React's development double mount (strict mode)
+// ends with exactly one live player instead of a disposed one. If the browser blocks
 // playback, one tap resumes it.
+let bcScript: Promise<void> | null = null
+function loadBrightcove(): Promise<void> {
+  if ((window as BcWindow).bc) return Promise.resolve()
+  if (!bcScript) {
+    bcScript = new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = PLAYER_ROOT + '/index.min.js'
+      script.async = true
+      script.onload = () => resolve()
+      script.onerror = () => { script.remove(); bcScript = null; reject(new Error('player script failed')) }
+      document.head.append(script)
+    })
+  }
+  return bcScript
+}
+
 function BrightcovePlayer({ videoId, onEnded, onFailed }: { videoId: string; onEnded?: () => void; onFailed: () => void }) {
   const mount = useRef<HTMLDivElement>(null)
   const player = useRef<BcPlayer | undefined>(undefined)
   const handlers = useRef({ onEnded, onFailed })
   handlers.current = { onEnded, onFailed }
   const [blocked, setBlocked] = useState(false)
-  useEffect(() => () => { player.current?.dispose(); player.current = undefined }, [])
-  const start = () => {
-    const bc = (window as BcWindow).bc
-    if (player.current || !mount.current) return
-    if (!bc) { handlers.current.onFailed(); return }
-    const el = document.createElement('video-js')
-    el.className = 'h-full w-full'
-    el.setAttribute('controls', '')
-    el.setAttribute('playsinline', '')
-    el.setAttribute('data-account', BRIGHTCOVE_ACCOUNT)
-    el.setAttribute('data-player', BRIGHTCOVE_PLAYER)
-    el.setAttribute('data-embed', 'default')
-    el.setAttribute('data-video-id', videoId)
-    mount.current.appendChild(el)
-    try {
+  useEffect(() => {
+    let cancelled = false
+    let instance: BcPlayer | undefined
+    let el: HTMLElement | undefined
+    loadBrightcove().then(() => {
+      const bc = (window as BcWindow).bc
+      if (cancelled || !mount.current) return
+      if (!bc) { handlers.current.onFailed(); return }
+      el = document.createElement('video-js')
+      el.className = 'h-full w-full'
+      el.setAttribute('controls', '')
+      el.setAttribute('playsinline', '')
+      el.setAttribute('data-account', BRIGHTCOVE_ACCOUNT)
+      el.setAttribute('data-player', BRIGHTCOVE_PLAYER)
+      el.setAttribute('data-embed', 'default')
+      el.setAttribute('data-video-id', videoId)
+      mount.current.appendChild(el)
       const p = bc(el, { autoplay: false, playsinline: true })
+      instance = p
       player.current = p
       p.ready(() => {
-        if (player.current !== p) return
-        p.on('ended', () => handlers.current.onEnded?.())
-        p.on('error', () => handlers.current.onFailed())
+        if (cancelled) return
+        p.on('ended', () => { if (!cancelled) handlers.current.onEnded?.() })
+        p.on('error', () => { if (!cancelled) handlers.current.onFailed() })
         const attempt = p.play()
-        if (attempt && typeof attempt.catch === 'function') attempt.catch(() => setBlocked(true))
+        if (attempt && typeof attempt.catch === 'function') attempt.catch(() => { if (!cancelled) setBlocked(true) })
       })
-    } catch {
-      el.remove()
-      handlers.current.onFailed()
+    }).catch(() => { if (!cancelled) handlers.current.onFailed() })
+    return () => {
+      cancelled = true
+      try { instance?.dispose() } catch { /* already gone */ }
+      el?.remove()
+      if (player.current === instance) player.current = undefined
     }
-  }
+  }, [videoId])
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
       <div ref={mount} className="h-full w-full" />
@@ -313,7 +350,6 @@ function BrightcovePlayer({ videoId, onEnded, onFailed }: { videoId: string; onE
           <span className="rounded-full bg-lp-accent px-4 py-2 text-lp-on-accent">Tap to resume</span>
         </button>
       )}
-      <Script src={PLAYER_ROOT + '/index.min.js'} onReady={start} onError={() => handlers.current.onFailed()} />
     </div>
   )
 }

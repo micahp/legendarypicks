@@ -2,7 +2,6 @@ import React from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { HomeClip } from './types'
 
-jest.mock('next/script', () => ({ __esModule: true, default: () => null }))
 const stopGameRadio = jest.fn()
 jest.mock('../Scores/GameRadioButton', () => ({ stopGameRadio: () => stopGameRadio() }))
 
@@ -41,11 +40,12 @@ it('shows a publisher link, never a Play control, for a link-only clip', () => {
   expect(a.textContent).toMatch(/Watch on NFL\.com/)
 })
 
-it('loads X’s widget only after Play', () => {
+it('offers an X post as Show post, never Play, and loads X’s widget only after the tap', () => {
   const [post] = xClips()
   render(<HomePlayerProvider><InlineClip clip={post} /></HomePlayerProvider>)
+  expect(screen.queryByLabelText(/^Play:/)).toBeNull()
   expect(document.querySelector('script[src*="platform.twitter.com"]')).toBeNull()
-  fireEvent.click(screen.getByLabelText(`Play: ${post.headline}`))
+  fireEvent.click(screen.getByLabelText(`Show post: ${post.headline}`))
   expect(document.querySelector('script[src*="platform.twitter.com"]')).toBeTruthy()
   expect(document.querySelector('blockquote.twitter-tweet')).toBeTruthy()
 })
@@ -77,6 +77,21 @@ it('Watch all skips an unavailable clip and stops cleanly after repeated failure
   act(() => api!.failed(queue[1]))
   act(() => api!.failed(queue[2]))
   expect(screen.getByText('Playback stopped after clips failed to load.')).toBeTruthy()
+})
+
+it('builds one live player under a double mount, as React strict mode does in development', async () => {
+  const created: { disposed: boolean }[] = []
+  ;(window as any).bc = () => {
+    const p = { disposed: false, ready: (cb: () => void) => cb(), on: () => {}, play: () => Promise.resolve(), dispose: () => { p.disposed = true } }
+    created.push(p)
+    return p
+  }
+  render(<React.StrictMode><HomePlayerProvider><InlineClip clip={clip('a')} /></HomePlayerProvider></React.StrictMode>)
+  fireEvent.click(screen.getByLabelText('Play: Goal a'))
+  await act(async () => { await Promise.resolve() })
+  expect(created.filter((p) => !p.disposed)).toHaveLength(1)
+  expect(document.querySelectorAll('video-js')).toHaveLength(1)
+  delete (window as any).bc
 })
 
 it('offers no Watch all when nothing in the section can advance on its own', () => {

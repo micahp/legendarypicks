@@ -72,8 +72,12 @@ describe('homepage game feed', () => {
     expect(f.past[0].recap?.id).toBe('recap-P1')
     // Unmatched content keeps its existing section.
     expect(f.unmatched.stories.map((s) => s.id)).toEqual(['preview-OFF'])
-    expect(f.unmatched.discoveries.map((l) => l.game_id)).toEqual(['ZZ'])
+    // A final's card shows only the graded result, so its discovery keeps its own section.
+    expect(f.unmatched.discoveries.map((l) => l.game_id)).toEqual(['P1', 'ZZ'])
     expect(f.unmatched.free).toEqual([])
+    // When a game ends, its free chart returns to Free research today.
+    const ended = slate.map((g) => (g.game_id === 'U1' ? score({ ...g, state: 'post' }, 3, 7) : g))
+    expect(buildGameFeed({ edition, scoreboard: ended }).unmatched.free.map((c) => c.game_id)).toEqual(['U1'])
   })
 
   it('leads the carousel with the highest active phase, never a frozen pregame hero over a live game', () => {
@@ -210,6 +214,10 @@ describe('NHL goal player and research groups', () => {
     expect(clips[0].play_score?.before).toEqual({ away: 1, home: 1 })
     expect(isBigPlay('nhl', clips[0].play_score)).toBe(true)
     expect(nhlClips([{ day: '2026-12-29', games: [] }], [g])).toEqual([])
+    // A finished day's row carries the date alone; it is that hockey date, not the day before.
+    const final = { ...g, state: 'post', start_time: '2026-12-28' }
+    expect(nhlClips([{ day: '2026-12-28', games: [{ home: 'CAR', away: 'PIT',
+      videos: [{ id: '6380000000002', team: 'PIT', scorer: 'Sidney Crosby', period: 1, clock: '5:00', home: 0, away: 1 }] }] }], [final])).toHaveLength(1)
   })
 
   it('groups default research rows by game in the feed order', () => {
