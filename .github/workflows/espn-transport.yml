@@ -1,0 +1,31 @@
+name: ESPN transport
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/espn-transport.yml'
+      - 'backend/espn_budget.py'
+      - 'backend/espn_client/**'
+      - 'backend/paced_http.py'
+      - 'backend/routers/**'
+      - 'backend/test_espn_budget.py'
+  push:
+    branches: [dev, main]
+    paths:
+      - '.github/workflows/espn-transport.yml'
+      - 'backend/espn_budget.py'
+      - 'backend/espn_client/**'
+      - 'backend/paced_http.py'
+      - 'backend/routers/**'
+      - 'backend/test_espn_budget.py'
+permissions:
+  contents: read
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+      - run: python -m pip install --require-hashes -r backend/requirements-runtime.lock
+      - run: python -m pytest -q backend/test_espn_budget.py

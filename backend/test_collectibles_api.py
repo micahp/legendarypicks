@@ -13,6 +13,7 @@ import os
 import sqlite3
 from contextlib import closing
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 import pytest
 
@@ -67,6 +68,32 @@ def test_options_list_both_rosters_and_goals(db):
     assert [t["abbrev"] for t in out["teams"]] == ["VGK", "MIN"]
     assert out["goals"][0]["scorer"] == "Marcus Foligno"
     assert all(s["athleteId"] for t in out["teams"] for s in t["skaters"])
+
+
+def test_upstream_refusal_keeps_live_picks_closed(db):
+    failure = HTTPError("https://site.web.api.espn.com", 403, "Forbidden", None, None)
+    with patch.object(api, "_summary", side_effect=failure):
+        options = api.live_pick_options("nhl", GAME, None, None)
+        placed = asyncio.run(api.post_live_pick(
+            FakeRequest({"league": "nhl", "gameId": GAME, "athleteId": "5080224"}), "d1", None))
+    assert options.status_code == placed.status_code == 503
+    with closing(sqlite3.connect(db)) as con:
+        assert con.execute("SELECT count(*) FROM live_picks").fetchone()[0] == 0
+
+
+def test_options_reuse_completed_summary(db):
+    from settlement import stored_summary
+
+    with closing(sqlite3.connect(db)) as con:
+        stored_summary.ensure_table(con)
+        con.execute("INSERT INTO game_summaries VALUES(?, ?, ?, 'post', 1, '', 'espn')",
+                    ("nhl", GAME, json.dumps(FINAL)))
+        con.commit()
+    with patch("espn_client.summary", side_effect=AssertionError("called ESPN")):
+        result = api.live_pick_options("nhl", GAME, None, None)
+    assert result.status_code == 200
+    assert body(result)["state"] == "post"
+    assert body(result)["open"] is False
 
 
 def test_pick_locks_then_refuses_a_second(db):

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check production next-goal picks for settlement every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:45
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
