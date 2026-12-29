@@ -12,6 +12,7 @@ import sqlite3
 import time
 from contextlib import closing
 from typing import Optional
+from urllib.error import URLError
 
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import JSONResponse
@@ -51,7 +52,16 @@ def _con():
 
 def _summary(league, game_id):
     import espn_client
-    return espn_client.summary(league, game_id)
+    with closing(_con()) as con:
+        final = core.completed_summary(con, league, game_id)
+    return final or espn_client.summary(league, game_id, fresh_only=True)
+
+
+def _game_feed_error(exc):
+    from paced_http import BudgetExhausted
+    if isinstance(exc, (URLError, TimeoutError, BudgetExhausted)):
+        return _json({"error": "Game data is temporarily unavailable. Try again shortly."}, 503)
+    return _json({"error": "game unavailable: %s" % type(exc).__name__}, 502)
 
 
 def _unavailable(con):
@@ -71,7 +81,7 @@ def live_pick_options(league: str = Query(...), gameId: str = Query(...),
     try:
         summary = _summary(lg, gameId)
     except Exception as exc:
-        return _json({"error": "game unavailable: %s" % type(exc).__name__}, 502)
+        return _game_feed_error(exc)
     info = core.game_info(summary)
     teams = []
     for side in ("away", "home"):
@@ -119,7 +129,7 @@ async def post_live_pick(request: Request, x_device_id: Optional[str] = Header(N
     try:
         summary = _summary(league, game_id)
     except Exception as exc:
-        return _json({"error": "game unavailable: %s" % type(exc).__name__}, 502)
+        return _game_feed_error(exc)
     with closing(_con()) as con:
         missing = _unavailable(con)
         if missing:
@@ -238,7 +248,7 @@ async def claim_welcome(request: Request, x_device_id: Optional[str] = Header(No
         try:
             summary = _summary("nhl", game_id)
         except Exception as exc:
-            return _json({"error": "game unavailable: %s" % type(exc).__name__}, 502)
+            return _game_feed_error(exc)
     with closing(_con()) as con:
         try:
             pack = core.claim_welcome_pack(con, "nhl", game_id, device, account, summary)

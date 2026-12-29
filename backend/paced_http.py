@@ -532,11 +532,14 @@ class Fetcher:
         self._memory[key] = (now + ttl, body)
         return body
 
-    def json(self, url, ttl=None):
+    def json(self, url, ttl=None, *, allow_stale=True):
         """Cached GET. `ttl` overrides the in-memory lifetime for this URL."""
         now = time.time()
         ttl = self.cache_ttl if ttl is None else float(ttl)
-        hit = self._memory.get(url)
+        # Interactive readers extend expired memory entries during a refusal.
+        # A consumer placing or grading a pick must never read those entries.
+        key = url if allow_stale else (url, "fresh")
+        hit = self._memory.get(key)
         if hit and hit[0] > now:
             # Logged too: a request we did NOT make is the cheapest lever we
             # have, and the hit rate is the number that says whether caching
@@ -545,19 +548,22 @@ class Fetcher:
             return hit[1]
         on_disk = self._read_disk(url, ttl)
         if on_disk is not None:
-            self._memory[url] = (now + ttl, on_disk)
+            if allow_stale:
+                self._memory[key] = (now + ttl, on_disk)
             record_spend(url, 200, cached=True, note="disk")
             return on_disk
         # Only interactive readers may use stale-on-error. A batch publisher
         # must fail instead of treating an expired response as fresh input.
         stale_disk = (self._read_disk_stale(url)
-                      if self.on_exhausted == "refuse" else None)
+                      if allow_stale and self.on_exhausted == "refuse" else None)
         try:
             # Retry hard only when failing is the alternative. With a stale
             # payload in hand the ladder is pure latency on a request somebody
             # is waiting for, so a refusal falls straight through to it.
             data = self.fetch(url, retry=hit is None)
         except Exception:
+            if not allow_stale:
+                raise
             # A stale payload beats a stack trace. On 2026-08-04 an ESPN 403 made
             # every scores and standings surface 500 the instant a 30s cache
             # expired, and the page then read "No data available" -- blaming our
@@ -572,6 +578,6 @@ class Fetcher:
                 record_spend(url, 200, cached=True, note="stale-disk")
                 return stale_disk
             raise
-        self._memory[url] = (now + ttl, data)
+        self._memory[key] = (now + ttl, data)
         self._write_disk(url, data)
         return data

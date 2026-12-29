@@ -1,0 +1,17 @@
+[Unit]
+Description=Refresh the free athlete photo library on production
+After=network-online.target docker.service
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/lp-backend-release/backend
+Environment=LP_DB_PATH=/root/legendarypicks/backend/data/picks.db
+Environment=LP_EDITORIAL_MEDIA=/root/legendarypicks/backend/data/editorial-media
+Environment=LP_ATHLETE_PHOTOS_API_BASE=http://127.0.0.1:8100/api
+UnsetEnvironment=LP_CARD_ART OPENROUTER_API_KEY
+Nice=10
+ExecStart=/usr/local/bin/lp-python athlete_photo_worker.py warm --days 2 --back 1
+ExecStart=/usr/local/bin/lp-python athlete_photo_worker.py work --max-jobs 40
+TimeoutStartSec=3600

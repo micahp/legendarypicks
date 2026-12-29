@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh production athlete photos every two hours
+
+[Timer]
+OnCalendar=*-*-* 1/2:30:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

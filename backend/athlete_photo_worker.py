@@ -239,8 +239,14 @@ def publish(con, league: str, player_id: str, team: str, name: Optional[str], me
                VALUES (?,?,?,?,?,?, '*', 'usable', 'photo', 1, ?,?,?,?,?,?,?,?,?,?,?,?,?,?, 0, ?, 0, ?)
                ON CONFLICT(id) DO UPDATE SET status='usable', file=excluded.file, sha256=excluded.sha256,
                    width=excluded.width, height=excluded.height, license_name=excluded.license_name,
-                   license_url=excluded.license_url, attribution=excluded.attribution, focal_json=excluded.focal_json,
-                   validation_json=excluded.validation_json, rejection=NULL""",
+                   license_url=excluded.license_url, attribution=excluded.attribution,
+                   focal_json=CASE WHEN athlete_images.sha256=excluded.sha256
+                       AND json_extract(athlete_images.validation_json, '$.reviewed_focal')
+                       THEN athlete_images.focal_json ELSE excluded.focal_json END,
+                   validation_json=CASE WHEN athlete_images.sha256=excluded.sha256
+                       AND json_extract(athlete_images.validation_json, '$.reviewed_focal')
+                       THEN json_set(excluded.validation_json, '$.reviewed_focal', 1)
+                       ELSE excluded.validation_json END, rejection=NULL""",
             (rid, league, str(player_id), name or ev.get("name"), team, str(season or ""), ev["file"],
              ev.get("file_sha256"), ev.get("width"), ev.get("height"), ev.get("page"), ev.get("title"),
              lic.get("creator"), lic.get("name"), lic.get("url"), lic.get("attribution"), who.get("scene"),

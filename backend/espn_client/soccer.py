@@ -16,13 +16,16 @@ import re
 import espn_client
 
 
-def summary(league, game_id):
+def summary(league, game_id, *, fresh_only=False):
     """Cached raw ESPN /summary JSON for one game. TTL 20s.
     Shared by boxscore, play-by-play, lineups, match_events, and game_result.
     One fetch serves all callers — the second and subsequent hits come from the in-memory
     _CACHE without an extra HTTP round-trip."""
     _, path = espn_client._check(league)
-    return espn_client._get(espn_client._SITE.format(path=path) + f"/summary?event={game_id}", ttl=20)
+    url = espn_client._SITE.format(path=path) + f"/summary?event={game_id}"
+    if fresh_only:
+        return espn_client._FETCHER.json(url, ttl=20, allow_stale=False)
+    return espn_client._get(url, ttl=20)
 
 
 def game_result_soccer(league, game_id):
