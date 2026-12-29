@@ -260,7 +260,7 @@ def log_lookup(con, request: Dict[str, str], result: Dict[str, Any], now: dt.dat
                      request["opponent"], request["slot"], result["action"], result["selected"]))
         con.commit()
     except sqlite3.Error:
-        pass  # logging never blocks the page
+        log.exception("could not record editorial image lookup")
 
 
 def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,

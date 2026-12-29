@@ -1,7 +1,9 @@
 import {
   buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, mergeLive, nhlClips, orderMoments,
-  phaseOf, pinOf, witchingHour, withGameState,
+  phaseOf, pinOf, witchingHour, editionFeed, needsRefresh, reconcileEdition, clipKey, fillFailed,
+  markUnread,
 } from './gameFeed'
+import { kickerTime } from './format'
 import type { HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
 
 // A mixed slate: a live game without video, a late scoring play, two upcoming starts, a final
@@ -232,13 +234,13 @@ describe('a daily edition against the live scoreboard', () => {
   const now = Date.parse('2026-12-28T23:00:00Z')
   const row = (id: string, start_time: string) => ({ game_id: id, start_time } as ResearchRow)
   const daily = {
-    ...edition,
+    ...edition, trending: [],
     discoveries: [lead('L1'), lead('U2', { start_time: '2026-12-29T01:20:00Z' }), lead('GONE')],
     stories: [...edition.stories, story('GONE', 'preview', { start_time: '2026-12-28T18:00:00Z' })],
     free_research: ['L1', 'U1'].map((game_id) => ({ league: 'nfl', game_id, frozen: false } as ResearchCard)),
     research: { total: 2, free: 0, leagues: [], rows: [row('L1', '2026-12-28T18:00:00Z'), row('U2', '2026-12-29T01:20:00Z')] },
   }
-  const e = withGameState(daily, slate, now)
+  const e = reconcileEdition(daily as unknown as import('./types').Edition, slate, now)
   it('marks started games and games that left the slate', () => {
     expect(e.lead).toBe(daily.lead)
     expect(e.discoveries.map((l) => [l.game_id, l.state, l.frozen])).toEqual(
@@ -248,5 +250,127 @@ describe('a daily edition against the live scoreboard', () => {
   it('drops previews and lines for games already played', () => {
     expect(e.stories.map((s) => s.id)).toEqual(edition.stories.map((s) => s.id))
     expect(e.research.rows.map((r) => r.game_id)).toEqual(['U2'])
+  })
+})
+
+describe('transitions between edition refreshes', () => {
+  it('keeps the first scoreboard during an outage and retries until recovery', () => {
+    const before = editionFeed({ day: '2026-12-28', generated_at: '2026-12-28T20:00:00Z', scoreboard: slate })
+    const failed = mergeLive(before, { ...before, scoreboard: [], failed: ['nfl'] })
+    expect(failed.scoreboard.map(g => g.game_id)).toEqual(slate.map(g => g.game_id))
+    expect(failed.scoreboard.every(g => g.stale)).toBe(true)
+    expect(needsRefresh(failed)).toBe(true)
+    expect(needsRefresh({ ...failed, scoreboard: [] })).toBe(true)
+    expect(mergeLive(failed, before).scoreboard).toEqual(slate)
+    expect(needsRefresh({ ...before, scoreboard: [game('final', 'post')] })).toBe(false)
+  })
+
+  it('freezes the lead and its chart before the next edition arrives', () => {
+    const input = { ...edition, trending: [{ league: 'nfl', game_id: 'U1', line: 60.5, player_id: 1, market: 'rushing_yards' }] }
+    const next = reconcileEdition(input as unknown as import('./types').Edition, [game('U1', 'in')])
+    expect(next.trending[0].line).toBeNull()
+    expect(next.lead?.state).toBe('in')
+    expect(next.lead?.frozen).toBe(true)
+    expect(next.lead?.links.share).toBe('/game/nfl/U1')
+    expect(next.free_research[0].frozen).toBe(true)
+    expect(edition.lead.frozen).toBe(false)
+  })
+
+  it('closes a pregame offer when its game is unread, canceled or gone from the slate', () => {
+    const now = Date.parse('2026-12-28T17:00:00Z')
+    const input = { ...edition, trending: [{ league: 'nfl', game_id: 'U1', line: 60.5, player_id: 1, market: 'rushing_yards' }],
+      research: { total: 1, free: 0, leagues: [], rows: [{ league: 'nfl', game_id: 'U1', start_time: '2026-12-28T21:25:00Z' }] },
+    } as unknown as import('./types').Edition
+    const open = reconcileEdition(input, slate, now)
+    expect(open.lead).toBe(input.lead)
+    expect(open.trending[0].line).toBe(60.5)
+    expect(open.research).toBe(input.research)
+    for (const g of [game('U1', 'pre', { stale: true }), game('U1', 'pre', { flag: 'canceled' })]) {
+      const next = reconcileEdition(input, [g], now)
+      expect(next.lead).toBeNull()
+      expect(next.free_research).toEqual([])
+      expect(next.trending[0].line).toBeNull()
+    }
+    const gone = reconcileEdition(input, [], Date.parse('2026-12-29T09:00:00Z'))
+    expect(gone.lead).toMatchObject({ state: 'post', frozen: true, links: { share: '/game/nfl/U1' } })
+    expect(gone.trending[0].line).toBeNull()
+    expect(gone.free_research[0].frozen).toBe(true)
+    expect(gone.research).toMatchObject({ rows: [], trimmed: true })
+  })
+
+  it('never turns a game called off into a final after it leaves the slate', () => {
+    const now = Date.parse('2026-12-29T07:00:00Z')
+    const input = { ...edition, trending: [], research: { total: 0, free: 0, leagues: [], rows: [] } } as unknown as import('./types').Edition
+    const feed = (day: string, scoreboard: SlateGame[], at = '05:00') => ({ ...editionFeed({ day, generated_at: `2026-12-29T${at}:00Z`, scoreboard }) })
+    const off = mergeLive(feed('2026-12-28', slate), feed('2026-12-28', [game('U1', 'pre', { flag: 'postponed' })]))
+    const next = mergeLive(mergeLive(off, feed('2026-12-29', [], '06:01')), feed('2026-12-29', [], '06:02'))
+    expect(next.withdrawn).toEqual(['nfl:U1'])
+    const e = reconcileEdition(input, next.scoreboard, now, next.withdrawn)
+    expect(e.lead).toBeNull()
+    expect(e.free_research).toEqual([])
+    // The edition's own row can say so too.
+    expect(reconcileEdition({ ...input, scoreboard: [game('U1', 'pre', { flag: 'canceled' })] }, [], now).lead).toBeNull()
+    // Back on the slate: no longer withdrawn.
+    expect(mergeLive(next, feed('2026-12-29', [game('U1', 'pre')], '06:03')).withdrawn).toEqual([])
+    // Only gone: shown as a pregame piece, without a final nobody confirmed.
+    const gone = reconcileEdition(input, [], now)
+    expect(kickerTime(gone.lead!)).toBe('BEFORE THE GAME')
+    expect(kickerTime(reconcileEdition(input, [game('U1', 'post')], now).lead!)).toBe('FINAL · BEFORE THE GAME')
+  })
+
+  it('takes the featured prop off a preview whose game is called off or unread', () => {
+    const preview = story('U1', 'preview', { lead: { headline: 'h', featured: { player: 'P' } } })
+    const input = { ...edition, trending: [], stories: [preview] } as unknown as import('./types').Edition
+    expect(reconcileEdition(input, [game('U1', 'pre')]).stories[0]).toBe(preview)
+    for (const extra of [{ flag: 'canceled' as const }, { stale: true }]) {
+      expect(reconcileEdition(input, [game('U1', 'pre', extra)]).stories[0].lead).toEqual({ headline: 'h', featured: undefined })
+    }
+  })
+
+  it('takes a game called off, and one put back on, from a later response', () => {
+    const feed = (g: SlateGame, minute: string) => editionFeed({ day: '2026-12-28', generated_at: `2026-12-28T20:${minute}:00Z`, scoreboard: [g] })
+    const off = mergeLive(feed(game('A', 'in'), '00'), feed(game('A', 'pre', { flag: 'postponed' }), '01'))
+    expect(off.scoreboard[0]).toMatchObject({ state: 'pre', flag: 'postponed' })
+    const zero = feed(game('A', 'post', { flag: 'postponed' }), '02')
+    expect(mergeLive(zero, feed(game('A', 'in'), '03')).scoreboard[0]).toEqual(game('A', 'in'))
+  })
+
+  it('takes a pause in play and its restart, but no other reversal', () => {
+    const feed = (g: SlateGame, minute: string) => editionFeed({ day: '2026-12-28', generated_at: `2026-12-28T20:${minute}:00Z`, scoreboard: [g] })
+    const step = (from: SlateGame, to: SlateGame) => mergeLive(feed(from, '00'), feed(to, '01')).scoreboard[0]
+    const [playing, over] = [score(game('A', 'in'), 1, 2), score(game('A', 'post'), 1, 2)]
+    const held = { ...over, flag: 'suspended' as const }
+    expect(step(held, playing)).toEqual(playing)
+    expect(step(playing, game('A', 'pre', { flag: 'suspended' })).flag).toBe('suspended')
+    for (const [from, to] of [[over, { ...playing, flag: 'suspended' as const }], [playing, game('A', 'pre', { flag: 'delayed' })], [held, game('A', 'pre')], [over, playing]]) {
+      expect(step(from, to)).toEqual({ ...from, stale: true })
+    }
+  })
+
+  it('marks only scores under way and started games unread when no live response arrives', () => {
+    const feed = editionFeed({ day: '2026-12-28', generated_at: '2026-12-28T20:00:00Z', scoreboard: slate })
+    const next = markUnread(feed, Date.parse('2026-12-28T21:30:00Z'))
+    expect(next.scoreboard.filter((g) => g.stale).map((g) => g.game_id)).toEqual(['L1', 'L2', 'U1'])
+    expect(markUnread(next, Date.parse('2026-12-28T21:30:00Z'))).toBe(next)
+  })
+
+  it('adds the new edition’s rows for a league the live feed cannot read', () => {
+    const carried = game('L1', 'in', { stale: true })
+    const feed = { ...editionFeed({ day: '2026-12-29', generated_at: '2026-12-29T10:00:00Z', scoreboard: [carried] }), failed: ['nfl'] }
+    const seed = { day: '2026-12-29', scoreboard: [game('L1', 'pre'), game('N1', 'pre'), game('H1', 'pre', { league: 'nhl' })] }
+    expect(fillFailed(feed, seed).scoreboard).toEqual([carried, game('N1', 'pre', { stale: true })])
+    expect(fillFailed({ ...feed, failed: [] }, seed).scoreboard).toEqual([carried])
+    expect(fillFailed(feed, { ...seed, day: '2026-12-28' })).toBe(feed)
+  })
+
+  it('keeps the standalone slot even when its clip drops off the latest response', () => {
+    const active = clip('old', { playback: { kind: 'brightcove', id: 'old' } })
+    const pin = pinOf(buildGameFeed({ edition, clips: [active] }), clipKey(active))
+    const clips = ['a', 'b', 'c'].map(id => clip(id))
+    const scoreboard = [game('L2', 'post'), game('U1', 'in')]
+    const held = buildGameFeed({ edition, clips, scoreboard, pin })
+    expect(held.live.find(i => i.game.game_id === 'L2')?.clips[0]).toEqual(active)
+    expect(held.live.some(i => i.game.game_id === 'U1')).toBe(true)
+    expect(buildGameFeed({ edition, clips, scoreboard }).past[0].clips).toEqual(clips)
   })
 })

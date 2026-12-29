@@ -24,6 +24,9 @@ export function flagOf(g: SlateGame): Flag | null {
   return FLAG_TEXT.find(([, re]) => re.test(text))?.[0] || null
 }
 
+// Called off: the game was not played on this date.
+const isOff = (g: SlateGame) => ['canceled', 'postponed'].includes(flagOf(g) || '')
+
 // The label a schedule shows for a game. A cancellation is never "Final".
 export function flagLabel(flag: Flag | null): string | null {
   return flag ? flag[0].toUpperCase() + flag.slice(1) : null
@@ -122,7 +125,7 @@ export interface GameFeed {
 }
 // While a clip plays, games keep the phase and position they had when it started, so a
 // refresh never moves or replaces the playing node; badges still read the fresh game.
-export type Pin = Record<string, { phase: Phase; index: number }>
+export type Pin = Record<string, { phase: Phase; index: number; held?: GameItem; playing?: GameItem }>
 
 export interface FeedInput {
   edition: Pick<Edition, 'scoreboard' | 'lead' | 'discoveries' | 'stories' | 'free_research' | 'recent_finals'>
@@ -131,10 +134,60 @@ export interface FeedInput {
   pin?: Pin | null
 }
 
+// The edition is built once a day, so its game states age. The live scoreboard says which games
+// have started; a game no longer on it is over once its start time has passed. A canceled,
+// postponed or unread pregame game offers nothing. `withdrawn`: games seen canceled or postponed
+// that have since left the slate; they were never played, so they do not become finals.
+export function reconcileEdition(e: Edition, scoreboard: SlateGame[], now = Date.now(), withdrawn: string[] = []): Edition {
+  const games = new Map(scoreboard.map(g => [keyOf(g), g] as const))
+  const leads = e.lead ? [e.lead, ...e.discoveries] : e.discoveries
+  const starts = new Map([...e.scoreboard, ...leads].map(g => [keyOf(g), g.start_time] as const))
+  const begun = (iso: string | null | undefined) => { const t = ms(iso); return t !== null && t <= now }
+  const stateOf = (key: string) => games.get(key)?.state || (begun(starts.get(key)) ? 'post' : 'pre')
+  const off = new Set([...withdrawn, ...e.scoreboard.filter(isOff).map(keyOf)])
+  const available = (item: { league: string; game_id: string | number }) => {
+    const game = games.get(keyOf(item))
+    if (!game) return !off.has(keyOf(item))
+    return phaseOf(game) !== null && !(game.stale && game.state === 'pre')
+  }
+  const freeze = (lead: Lead): Lead => {
+    const game = games.get(keyOf(lead))
+    const state = game || lead.state !== 'post' ? stateOf(keyOf(lead)) : 'post'
+    if (state === 'pre' || (state === lead.state && lead.frozen)) return lead
+    return { ...lead, state, frozen: true, current: undefined,
+      // Gone from the slate is not a final anyone confirmed: the label must not say so.
+      unconfirmed: !game && state !== lead.state ? true : lead.unconfirmed,
+      links: { ...lead.links, share: game?.link || `/game/${lead.league}/${lead.game_id}` } }
+  }
+  const gone = (key: string) => !games.has(key) && off.has(key)
+  const rows = e.research?.rows.filter(r => !begun(r.start_time) && !gone(keyOf(r)))
+  return { ...e, scoreboard,
+    trending: e.trending.map(t => {
+      if (!t.game_id) return t
+      const key = gameKey(t.league, t.game_id)
+      const game = games.get(key)
+      if (game ? !game.stale && phaseOf(game) === 'upcoming' : stateOf(key) === 'pre' && !gone(key)) return t
+      return { ...t, line: null, history: `/player/${t.player_id}?league=${t.league}&market=${t.market}` }
+    }),
+    lead: e.lead && available(e.lead) ? freeze(e.lead) : null,
+    discoveries: e.discoveries.filter(available).map(freeze),
+    free_research: e.free_research.filter(available).map(card => (
+      card.frozen || stateOf(keyOf(card)) === 'pre' ? card : { ...card, frozen: true })),
+    stories: e.stories.filter(s => s.kind !== 'preview' || games.has(keyOf(s)) || !begun(s.start_time))
+      .map(s => (s.kind !== 'preview' || !s.lead?.featured || available(s) ? s : { ...s, lead: { ...s.lead, featured: undefined } })),
+    // Same object while nothing started: the research section reads the server again on a change.
+    research: !rows || rows.length === e.research.rows.length ? e.research : { ...e.research, rows, trimmed: true },
+  }
+}
+
 export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInput): GameFeed {
   const games = new Map<string, SlateGame>()
   for (const g of [...(scoreboard || edition.scoreboard), ...(edition.recent_finals || [])]) {
     if (!games.has(keyOf(g))) games.set(keyOf(g), g)
+  }
+  for (const entry of Object.values(pin || {})) {
+    const held = entry.held
+    if (held && !games.has(held.key)) games.set(held.key, { ...held.game, stale: true })
   }
   const leads = (edition.lead ? [edition.lead, ...edition.discoveries] : edition.discoveries)
   const leadBy = new Map<string, { lead: Lead; rank: number }>()
@@ -154,12 +207,12 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
 
   const items: GameItem[] = []
   for (const [key, game] of Array.from(games.entries())) {
-    const phase = pin?.[key]?.phase || phaseOf(game)
+    const phase = pin?.[key]?.held ? pin[key].phase : phaseOf(game)
     if (!phase) continue
     const flag = flagOf(game)
     const l = leadBy.get(key)
     const stories = storiesBy.get(key) || []
-    const ordered = orderMoments(clipsBy.get(key) || [])
+    const ordered = pin?.[key]?.playing?.clips || orderMoments(clipsBy.get(key) || [])
     items.push({
       key, phase, game, flag, lead: l?.lead || null, editorialRank: l ? l.rank : null,
       preview: stories.find((s) => s.kind !== 'recap') || null,
@@ -179,8 +232,10 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   // then the scheduled start, newest first.
   const finished = (i: GameItem) => ms(i.recap?.story_time) ?? ms(i.game.start_time) ?? 0
   const past = byPhase('past').sort((a, b) => finished(b) - finished(a) || cmp(a.key, b.key))
-  const pinned = (list: GameItem[]) => pin ? [...list].sort((a, b) =>
-    (pin[a.key]?.index ?? Infinity) - (pin[b.key]?.index ?? Infinity)) : list
+  // A saved place counts only in the phase it was saved for: a game that arrives from another
+  // phase goes last, so it cannot push the playing card out of the visible set.
+  const place = (i: GameItem) => (pin?.[i.key]?.phase === i.phase ? pin[i.key].index : Number.MAX_SAFE_INTEGER)
+  const pinned = (list: GameItem[]) => pin ? [...list].sort((a, b) => place(a) - place(b)) : list
   const phases = { live: pinned(live), upcoming: pinned(upcoming), past: pinned(past) }
 
   // The carousel keeps every editorial slide; they are ordered by phase so a frozen pregame
@@ -212,35 +267,12 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   }
 }
 
-// The edition is built once a day, so its game states age. The live scoreboard says which games
-// have started; a game no longer on it is over once its start time has passed.
-type DailyPieces = Pick<Edition, 'lead' | 'discoveries' | 'free_research' | 'stories' | 'research'>
-export function withGameState<E extends DailyPieces>(edition: E, scoreboard: SlateGame[], now: number): E {
-  const states = new Map(scoreboard.map((g) => [keyOf(g), g.state]))
-  const leads = edition.lead ? [edition.lead, ...edition.discoveries] : edition.discoveries
-  const starts = new Map(leads.map((l) => [keyOf(l), l.start_time]))
-  const begun = (iso: string | null | undefined) => { const t = ms(iso); return t !== null && t <= now }
-  const stateOf = (g: { league: string; game_id: string }, start?: string | null) =>
-    states.get(keyOf(g)) || (begun(start) ? 'post' : 'pre')
-  const update = (l: Lead): Lead => {
-    if (l.state === 'post') return l
-    const state = stateOf(l, l.start_time)
-    return state === l.state ? l : { ...l, state, frozen: l.frozen || state !== 'pre' }
-  }
-  return {
-    ...edition,
-    lead: edition.lead && update(edition.lead),
-    discoveries: edition.discoveries.map(update),
-    free_research: edition.free_research.map((c) => (
-      c.frozen || stateOf(c, starts.get(keyOf(c))) === 'pre' ? c : { ...c, frozen: true })),
-    stories: edition.stories.filter((s) => s.kind !== 'preview' || states.has(keyOf(s)) || !begun(s.start_time)),
-    research: edition.research && { ...edition.research, rows: edition.research.rows.filter((r) => !begun(r.start_time)) },
-  }
-}
-
-export function pinOf(feed: GameFeed): Pin {
+export function pinOf(feed: GameFeed, singleKey?: string): Pin {
   const pin: Pin = {}
-  for (const p of PHASES) feed[p].forEach((i, index) => { pin[i.key] = { phase: p, index } })
+  for (const p of PHASES) feed[p].forEach((i, index) => {
+    const playing = singleKey && i.clips.some(c => clipKey(c) === singleKey) ? i : undefined
+    pin[i.key] = { phase: p, index, playing, held: !singleKey && p === 'live' ? i : playing }
+  })
   return pin
 }
 
@@ -248,9 +280,39 @@ export function pinOf(feed: GameFeed): Pin {
 
 const STATE_RANK: Record<string, number> = { pre: 0, in: 1, post: 2 }
 
-// Merge a refresh into the rows on screen. An older response is ignored. A league the
-// refresh could not read keeps its previous rows, marked stale. A game never moves back
-// from a confirmed final, or from live to pregame; a corrected final score is accepted.
+// The edition is already visible when the first live response arrives.
+export function editionFeed(e: Pick<Edition, 'generated_at' | 'day' | 'scoreboard'> & Partial<Pick<Edition, 'absent'>>): LiveFeed {
+  const failed = Object.keys(e.absent || {}).filter(k => /^scoreboard_[^_]+$/.test(k)).map(k => k.slice('scoreboard_'.length))
+  return { contract: 'home-live-v1', generated_at: e.generated_at, day: e.day,
+    scoreboard: e.scoreboard, clips: [], failed }
+}
+
+export function needsRefresh(feed: LiveFeed): boolean {
+  return !!feed.failed?.length || feed.scoreboard.some(g => g.stale || g.state === 'in' || g.state === 'pre')
+}
+
+// No live response arrived. Scores under way, and games whose start has passed, are unread, so
+// their pregame offers close. A game that has not started keeps its offer.
+export function markUnread(feed: LiveFeed, now = Date.now()): LiveFeed {
+  const unread = (g: SlateGame) => !g.stale && (g.state === 'in' || (g.state === 'pre' && (ms(g.start_time) ?? Infinity) <= now))
+  return feed.scoreboard.some(unread)
+    ? { ...feed, scoreboard: feed.scoreboard.map((g) => (unread(g) ? { ...g, stale: true } : g)) } : feed
+}
+
+// The day's edition has rows for a league the live feed has failed to read since midnight.
+export function fillFailed(feed: LiveFeed, e: Pick<Edition, 'day' | 'scoreboard'>): LiveFeed {
+  if (feed.day !== e.day || !feed.failed?.length) return feed
+  const have = new Set(feed.scoreboard.map(keyOf))
+  const rows = e.scoreboard.filter((g) => feed.failed.includes(g.league) && !have.has(keyOf(g)))
+  return rows.length ? { ...feed, scoreboard: [...feed.scoreboard, ...rows.map((g) => ({ ...g, stale: true }))] } : feed
+}
+
+// Play stopped or started again. The stores publish a suspended game as `pre`, `in` or `post`.
+const paused = (g: SlateGame, old: SlateGame) => (flagOf(g) === 'suspended' && (old.state !== 'post' || !!flagOf(old)))
+  || (g.state === 'in' && ['suspended', 'delayed'].includes(flagOf(old) || ''))
+
+// Failed leagues keep their last rows. Reject older snapshots and state reversals, but allow
+// corrections to a final score, a game called off, one put back on, and a pause in play.
 export function mergeLive(prev: LiveFeed | null, next: LiveFeed): LiveFeed {
   if (!prev) return next
   if ((ms(next.generated_at) ?? 0) < (ms(prev.generated_at) ?? 0)) return prev
@@ -259,17 +321,25 @@ export function mergeLive(prev: LiveFeed | null, next: LiveFeed): LiveFeed {
   const rows = next.scoreboard.map((g) => {
     const old = before.get(keyOf(g))
     if (!old) return g
+    if (isOff(g) || isOff(old) || paused(g, old)) return g
     const regress = (STATE_RANK[g.state] ?? -1) < (STATE_RANK[old.state] ?? -1)
       && (old.state !== 'post' || hasScore(old))
     return regress ? { ...old, stale: true } : g
   })
   const present = new Set(rows.map(keyOf))
-  const kept = prev.scoreboard.filter((g) => failed.has(g.league) && !present.has(keyOf(g)))
+  // After midnight a live game comes from yesterday's slate, which can fail on its own.
+  const carriedFailed = (g: SlateGame) => g.state === 'in' && !!next.absent?.[`scoreboard_${g.league}_yesterday`]
+  const kept = prev.scoreboard.filter((g) => !present.has(keyOf(g))
+    && ((failed.has(g.league) && (prev.day === next.day || g.state === 'in')) || carriedFailed(g)))
     .map((g) => ({ ...g, stale: true }))
   // Clips: a refresh that failed to read a league keeps that league's previous clips.
   const clipLeagues = new Set(next.clips.map((c) => c.league))
   const keptClips = prev.clips.filter((c) => failed.has(c.league) && !clipLeagues.has(c.league))
-  return { ...next, scoreboard: [...rows, ...kept], clips: [...next.clips, ...keptClips] }
+  const scoreboard = [...rows, ...kept]
+  const listed = new Set(scoreboard.map(keyOf))
+  const withdrawn = Array.from(new Set([...(prev.withdrawn || []), ...prev.scoreboard.filter(isOff).map(keyOf)]))
+    .filter((k) => !listed.has(k))
+  return { ...next, scoreboard, withdrawn, clips: [...next.clips, ...keptClips] }
 }
 
 // ---------------------------------------------------------------------------- NHL goal player

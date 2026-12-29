@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import type { Edition, ResearchRow } from './types'
+import type { Edition, ResearchRow, SlateGame } from './types'
 import { LEAGUE_LABEL, num, windowResult } from './format'
 import { Lock } from './Sections'
-import { groupResearchRows } from './gameFeed'
+import { groupResearchRows, keyOf, phaseOf } from './gameFeed'
 import TeamChip from './TeamChip'
 import { authFetch, useAccount } from '../../lib/session'
 
@@ -20,10 +20,10 @@ function Cell({ row, n }: { row: ResearchRow; n: number }) {
 // Legendary Pro account (GET /api/home/research with its session returns them).
 // `order`: the homepage feed's game order (gameFeed.ts). The default view groups rows by game
 // in that order; a search or a league filter keeps the server's order.
-export default function ResearchSection({ research, order }: { research: Edition['research']; order?: string[] }) {
+export default function ResearchSection({ research, order, games = [], withdrawn = [] }: { research: Edition['research']; order?: string[]; games?: SlateGame[]; withdrawn?: string[] }) {
   const [q, setQ] = useState('')
   const [league, setLeague] = useState('all')
-  const [rows, setRows] = useState<ResearchRow[]>(research.rows)
+  const [source, setRows] = useState<ResearchRow[]>(research.rows)
   const [total, setTotal] = useState(research.total)
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
   const first = useRef(true)
@@ -44,6 +44,11 @@ export default function ResearchSection({ research, order }: { research: Edition
     return () => { clearTimeout(t); ctl.abort() }
   }, [q, league, research.rows, research.total, pro])
 
+  // Apply the same guard to the edition, Pro and search results, even for a
+  // response that was requested before kickoff and arrived afterwards.
+  const closed = new Set([...withdrawn, ...games.filter(g => phaseOf(g) !== 'upcoming' || g.stale).map(keyOf)])
+  const rows = source.filter(r => !closed.has(keyOf(r)))
+  const countsPending = research.trimmed || rows.length !== source.length || research.rows.some(r => closed.has(keyOf(r)))
   const row = (r: ResearchRow) => (
     <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
       <td className="px-2 py-3 sm:px-3">
@@ -72,7 +77,7 @@ export default function ResearchSection({ research, order }: { research: Edition
         {tabs.map((t) => (
           <button key={t.league} type="button" role="tab" aria-selected={league === t.league} onClick={() => setLeague(t.league)}
             className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-bold ${league === t.league ? 'bg-lp-text text-lp-bg' : 'bg-lp-sunk text-lp-text hover:bg-lp-line'}`}>
-            {t.label} <span className="font-semibold opacity-60">{t.count}</span>
+            {t.label} {!countsPending && <span className="font-semibold opacity-60">{t.count}</span>}
           </button>
         ))}
       </div>
@@ -104,7 +109,7 @@ export default function ResearchSection({ research, order }: { research: Edition
           </tbody>
         </table>
       </div>
-      {total > rows.length && <p className="mt-2 text-xs text-lp-muted">Showing {rows.length} of {total} lines. Search to find any player.</p>}
+      {!countsPending && total > rows.length && <p className="mt-2 text-xs text-lp-muted">Showing {rows.length} of {total} lines. Search to find any player.</p>}
 
       {!pro && <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-lp-sunk p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>

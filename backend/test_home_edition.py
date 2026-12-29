@@ -176,6 +176,7 @@ def test_trending_is_absent_until_research_is_opened_then_counts_opens():
     ed = build(w)
     assert [(t["market"], t["opens"]) for t in ed["trending"]] == [("rushing_yards", 3), ("assists", 1)]
     assert ed["trending"][0]["line"] == 72.5
+    assert ed["trending"][0]["game_id"] == "401873143"
 
 
 def test_a_league_outage_is_named_not_blank():

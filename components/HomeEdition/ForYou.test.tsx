@@ -25,6 +25,7 @@ const card = {
 let picks: any[]
 let options: any
 let cardsOk: boolean
+let liveOk: boolean
 let posts: { url: string; body: any }[]
 const ok = (data: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) })
 
@@ -39,6 +40,10 @@ function respond(url: string, init?: RequestInit) {
     return ok({})
   }
   if (url === '/api/home/edition') return ok({ ...edition, scoreboard: fx.scoreboard, stories: fx.stories })
+  if (url === '/api/home/live') {
+    return liveOk ? ok({ day: '2026-12-28', generated_at: new Date(NOW).toISOString(), scoreboard: fx.scoreboard, clips: [], failed: [] })
+      : Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) })
+  }
   if (url === '/team-logos/index.json') return ok(logoIndex)
   if (url.startsWith('/api/sports/picks/me')) return ok({ picks })
   if (url.startsWith('/api/collectibles/me')) return cardsOk ? ok({ cards: [card], packs: [] }) : Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) })
@@ -50,6 +55,7 @@ beforeEach(() => {
   picks = [{ matchKey: `nfl:${nflLive.game_id}`, league: 'nfl', side: 'B', teamA: 'New York Giants', teamB: 'Detroit Lions', result: null }]
   options = JSON.parse(JSON.stringify(fx.options))
   cardsOk = true
+  liveOk = true
   posts = []
   jest.spyOn(Date, 'now').mockReturnValue(NOW)
   ;(global as any).fetch = jest.fn((url: string, init?: RequestInit) => respond(url, init))
@@ -117,10 +123,38 @@ describe('For You on Home', () => {
     expect(fy.queryByText('Who scores next?')).toBeNull()
   })
 
+  it('asks no next-goal question while the scores cannot be read', async () => {
+    liveOk = false
+    const fy = await forYou()
+    await fy.findByText('Who wins tonight?')
+    expect(fy.queryByText('Who scores next?')).toBeNull()
+  })
+
   it('says the cards could not load instead of showing nothing', async () => {
     cardsOk = false
     const fy = await forYou()
     await fy.findByText('Your cards could not load right now.')
     expect(fy.queryByText('Card earned')).toBeNull()
   })
+})
+
+it('reopens the next-goal question when settlement follows the scoreboard change', async () => {
+  const changed = fx.scoreboard.map(g => g.game_id === '401893018'
+    ? { ...g, home: { ...g.home, score: Number(g.home.score) + 1 } } : g)
+  options = { ...options, open: false, picks: [{ athleteId: '4697725', athleteName: 'Alex Laferriere', settledAt: null }] }
+  let tick = 0
+  ;(global as any).fetch = jest.fn((url: string, init?: RequestInit) => {
+    if (url !== '/api/home/live') return respond(url, init)
+    tick++
+    return ok({ day: '2026-12-28', generated_at: new Date(NOW + tick * 60000).toISOString(),
+      scoreboard: JSON.parse(JSON.stringify(tick === 1 ? fx.scoreboard : changed)), clips: [], failed: [] })
+  })
+  const fy = await forYou()
+  await fy.findByText('Your pick to score next · 1 shot')
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(fy.queryByText('Who scores next?')).toBeNull()
+  options = { ...options, open: true, picks: [{ ...options.picks[0], settledAt: NOW + 300000 }] }
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  await fy.findByText('Who scores next?')
+  expect(fy.queryByText('Your pick to score next · 1 shot')).toBeNull()
 })

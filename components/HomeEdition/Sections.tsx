@@ -193,7 +193,7 @@ export function FreeResearchToday({ cards }: { cards: ResearchCard[] }) {
                 <Chip league={c.league} team={c.team} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-extrabold text-lp-text">{c.player}</span>
-                  <span className="block text-xs text-lp-muted">{c.market_label} · {num(c.line)} · {c.provider.replace(' (via RotoWire)', '')}</span>
+                  <span className="block text-xs text-lp-muted">{c.frozen && 'Pregame · '}{c.market_label} · {num(c.line)} · {c.provider.replace(' (via RotoWire)', '')}</span>
                 </span>
                 {w5 && wl && (
                   <span className="text-right">

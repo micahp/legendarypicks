@@ -1,8 +1,9 @@
 // The reads behind Home's For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md). Each is one
 // request on page load: the fan's winner picks (shared with Your Picks so the page asks once), their
-// cards, and the next-goal market of at most MAX_MARKETS live NHL games. No polling and nothing per
-// card. A failed read is kept as 'error' so the page never shows it as "nothing yet".
-import { useCallback, useEffect, useState } from 'react'
+// cards, and up to MAX_MARKETS NHL games. Recheck pending markets on scoreboard
+// updates: a goal may stand for several minutes before settlement.
+// A failed read stays distinct from an empty result.
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getDeviceId } from '../../lib/deviceId'
 import type { SlateGame, StoryCard } from './types'
 import { NEXT_GOAL_LEAGUES, forYouFeed, keyOf } from './forYouFeed'
@@ -53,36 +54,70 @@ export function useMyCards(): Remote<EarnedCard[]> {
   return cards
 }
 
-// Live NHL games to read the next-goal market for: the fan's picked games first, then by start.
-export function marketGames(games: SlateGame[], picks: Remote<PickRow[]>): SlateGame[] {
+type Markets = Record<string, Remote<LiveOptions>>
+const unsettled = (m: Remote<LiveOptions>) => !!m && m !== 'error' && m.picks.some((p) => p.settledAt == null)
+
+// Live NHL games to read the next-goal market for: games with an unsettled next-goal pick, then
+// the fan's picked games, then by start.
+export function marketGames(games: SlateGame[], picks: Remote<PickRow[]>, live: Markets = {}): SlateGame[] {
   const picked = new Set(Array.isArray(picks) ? picks.map((p) => p.matchKey) : [])
   return games
     .filter((g) => g.state === 'in' && NEXT_GOAL_LEAGUES.includes(g.league))
-    .sort((a, b) => Number(picked.has(keyOf(b.league, b.game_id))) - Number(picked.has(keyOf(a.league, a.game_id)))
+    .sort((a, b) => Number(unsettled(live[String(b.game_id)])) - Number(unsettled(live[String(a.game_id)]))
+      || Number(picked.has(keyOf(b.league, b.game_id))) - Number(picked.has(keyOf(a.league, a.game_id)))
       || String(a.start_time || '').localeCompare(String(b.start_time || '')))
     .slice(0, MAX_MARKETS)
 }
 
 export function useLiveMarkets(games: SlateGame[], picks: Remote<PickRow[]>) {
-  const [live, setLive] = useState<Record<string, Remote<LiveOptions>>>({})
-  const ids = picks === undefined ? null : marketGames(games, picks).map((g) => `${g.league}:${g.game_id}`).join(',')
-  const read = useCallback(async (league: string, gameId: string) => {
+  const [live, setLive] = useState<Markets>({})
+  const versions = useRef<Record<string, number>>({})
+  const applied = useRef<Record<string, number>>({})
+  const latest = useRef(live)
+  latest.current = live
+  const scores = useRef<Record<string, string>>({})
+  // `saved`: the read that follows a saved pick. If it fails the question stays, so the fan sees
+  // why the pick is not shown yet, and the next refresh reads the market again.
+  const read = useCallback(async (league: string, gameId: string, saved = false) => {
+    const version = (versions.current[gameId] || 0) + 1
+    versions.current[gameId] = version
     try {
       const q = new URLSearchParams({ league, gameId })
       const r = await fetch(`/api/sports/live-picks/options?${q}`, { headers: device() })
       if (!r.ok) throw new Error(String(r.status))
       const d: LiveOptions = await r.json()
-      setLive((m) => ({ ...m, [gameId]: d }))
+      if (!Array.isArray(d?.picks) || !Array.isArray(d?.teams)) throw new Error('bad market response')
+      // A newer read may still fail, so an older answer counts until a newer one arrives.
+      if (version > (applied.current[gameId] || 0)) {
+        applied.current[gameId] = version
+        setLive((m) => ({ ...m, [gameId]: d }))
+      }
       return d
     } catch {
-      setLive((m) => ({ ...m, [gameId]: 'error' }))
+      if (saved) { delete scores.current[gameId]; return null }
+      // Keep the fan's pick on screen, but close the question until a read succeeds.
+      if (versions.current[gameId] === version) setLive((m) => {
+        const last = m[gameId]
+        return { ...m, [gameId]: last && last !== 'error' ? { ...last, open: false } : 'error' }
+      })
       return null
     }
   }, [])
   useEffect(() => {
-    if (!ids) return
-    ids.split(',').forEach((k) => { const [league, gameId] = k.split(':'); read(league, gameId) })
-  }, [ids, read])
+    if (picks === undefined) return
+    const next: Record<string, string> = {}
+    for (const game of marketGames(games, picks, latest.current)) {
+      const id = String(game.game_id)
+      const score = JSON.stringify([game.away.score, game.home.score])
+      const market = latest.current[id]
+      // A closed market can open with no goal: at puck drop, or after a failed read.
+      if (scores.current[id] !== score || market === 'error' || (market && !market.open) || unsettled(market)) {
+        void read(game.league, id)
+      }
+      next[id] = score
+    }
+    scores.current = next
+  }, [games, picks, read])
   return { live, read }
 }
 
@@ -157,15 +192,18 @@ export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState
   const picks = useMyPicks()
   const cards = useMyCards()
   const { live, read } = useLiveMarkets(games, picks.picks)
+  const readLive = useCallback((league: string, gameId: string) => read(league, gameId, true), [read])
   const [chosen, setChosen] = useChosenLeagues()
   const [filter, setFilter] = useState('All')
   const [held, setHeld] = useState<string | null>(null)
   const [savedGoal, setSavedGoal] = useState<string | null>(null)
-  const base = { games, stories, picks: picks.picks, cards, live }
+  // Only the markets still being read: another game's last answer may be old.
+  const markets = Object.fromEntries(marketGames(games, picks.picks, live).map((g) => [String(g.game_id), live[String(g.game_id)]]))
+  const base = { games, stories, picks: picks.picks, cards, live: markets }
   const feed = forYouFeed({ ...base, chosen, filter, hold: held })
   const leagues = forYouFeed(base).filters.slice(1)
   const loading = picks.picks === undefined || cards === undefined
-  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive: read, loading,
+  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
     held, setHeld, savedGoal, setSavedGoal }
 }
 
