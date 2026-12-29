@@ -31,6 +31,7 @@ def _team_strength_rows(d):
             t = ent.get("team", {})
             wp = s.get("winPercent")
             w, l = espn_client._int(s.get("wins")), espn_client._int(s.get("losses"))
+            diff = s.get("pointDifferential", s.get("differential"))
             if l is None:
                 # College football publishes no `losses` stat: its record is the
                 # `overall` displayValue ("8-4"), the same field
@@ -42,6 +43,13 @@ def _team_strength_rows(d):
                 ow, ol = espn_client._parse_record(disp.get("overall"))
                 if ow is not None and ol is not None:
                     w, l = ow, ol
+                    # The bare differential on these rows is not the season
+                    # margin either: checked against every 2026 NCAAF final on
+                    # Dec 29, it matched 0 of 124 teams (CLEM read -59, its
+                    # finals add up to +18; OKST -20 against +130). No field
+                    # here carries the overall margin, so serve none rather
+                    # than a number nobody can define.
+                    diff = None
             if wp is None and w is not None:
                 # NHL (and any league) exposes no winPercent stat — derive it.
                 # Prefer games played (includes OT losses) so it isn't overstated.
@@ -58,7 +66,7 @@ def _team_strength_rows(d):
                 "wins": w,
                 "losses": l,
                 "win_pct": round(wp, 4) if wp is not None else None,
-                "differential": s.get("pointDifferential", s.get("differential")),
+                "differential": diff,
                 "streak": disp.get("streak"),
                 "last10": last10,
                 "games_played": espn_client._int(s.get("gamesPlayed")),

@@ -22,11 +22,12 @@ sys.path.insert(0, HERE)
 import espn_client as espn  # noqa: E402
 
 
-def cfb_entry(abbrev, name, overall, wins_stat, streak):
+def cfb_entry(abbrev, name, overall, wins_stat, streak, diff_stat):
     return {
         "team": {"abbreviation": abbrev, "displayName": name},
         "stats": [
             {"name": "wins", "value": wins_stat, "displayValue": str(wins_stat)},
+            {"name": "differential", "value": diff_stat},
             {"name": "overall", "displayValue": overall},
             {"name": "streak", "displayValue": streak},
         ],
@@ -36,10 +37,10 @@ def cfb_entry(abbrev, name, overall, wins_stat, streak):
 CFB_STANDINGS = {
     "children": [
         {"name": "Atlantic Coast Conference", "standings": {"entries": [
-            cfb_entry("CLEM", "Clemson Tigers", "8-4", 1, "W2"),
+            cfb_entry("CLEM", "Clemson Tigers", "8-4", 1, "W2", -59.0),
         ]}},
         {"name": "Big 12 Conference", "standings": {"entries": [
-            cfb_entry("OKST", "Oklahoma State Cowboys", "8-4", 1, "W2"),
+            cfb_entry("OKST", "Oklahoma State Cowboys", "8-4", 1, "W2", -20.0),
         ]}},
     ],
 }
@@ -64,6 +65,21 @@ class NcaafStrengthRecord(unittest.TestCase):
         row = espn.team_strength_map("ncaaf")["CLEM"]
         self.assertAlmostEqual(row["win_pct"], 8 / 12, places=4)
 
+    def test_the_bare_differential_is_not_served_as_the_season_margin(self):
+        # /api/ncaaf/strength served CLEM -59 and OKST -20 on Dec 29 2026. Their
+        # 2026 finals on our schedule pages add up to +18 (251-233) and +130
+        # (501-371). The bare stat is not the season margin, so none is served.
+        smap = espn.team_strength_map("ncaaf")
+        self.assertIsNone(smap["CLEM"]["differential"])
+        self.assertIsNone(smap["OKST"]["differential"])
+
+    def test_streak_is_copied_as_published(self):
+        # W2 is right for both: Clemson beat Duke and South Carolina, Oklahoma
+        # State beat Arizona State and Kansas to close the regular season.
+        smap = espn.team_strength_map("ncaaf")
+        self.assertEqual(smap["CLEM"]["streak"], "W2")
+        self.assertEqual(smap["OKST"]["streak"], "W2")
+
     def test_no_published_record_stays_absent(self):
         source = {"children": [{"name": "Big 12 Conference", "standings": {"entries": [{
             "team": {"abbreviation": "OKST", "displayName": "Oklahoma State Cowboys"},
@@ -79,12 +95,14 @@ class NcaafStrengthRecord(unittest.TestCase):
             "stats": [
                 {"name": "wins", "value": 50}, {"name": "losses", "value": 32},
                 {"name": "winPercent", "value": 0.61},
+                {"name": "pointDifferential", "value": 4.2},
                 {"name": "overall", "displayValue": "50-32"},
             ],
         }]}}]}
         with mock.patch.object(espn, "_get", return_value=source):
             row = espn.team_strength_map("nba")["BOS"]
         self.assertEqual((row["wins"], row["losses"], row["win_pct"]), (50, 32, 0.61))
+        self.assertEqual(row["differential"], 4.2)
 
 
 if __name__ == "__main__":
