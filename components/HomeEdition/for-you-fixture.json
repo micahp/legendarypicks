@@ -1,0 +1,614 @@
+{
+ "_source": "Real responses from https://legendarypicks.xyz read at 2026-12-29T03:14Z (edition) and 03:15Z (next-goal options for LA at VAN, 401893018, skaters trimmed to 6 per team). Picks and cards in the tests are test inputs, not fans.",
+ "scoreboard": [
+  {
+   "league": "nba",
+   "game_id": "401910208",
+   "state": "in",
+   "status": "In Progress",
+   "status_detail": "10:12 - 4th",
+   "start_time": "2026-12-29T01:00Z",
+   "period": 4,
+   "clock": "10:12",
+   "home": {
+    "abbrev": "BOS",
+    "name": "Boston Celtics",
+    "nickname": "Celtics",
+    "record": "23-8",
+    "score": 104.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "CLE",
+    "name": "Cleveland Cavaliers",
+    "nickname": "Cavaliers",
+    "record": "15-17",
+    "score": 95.0,
+    "winner": null
+   },
+   "link": "/game/nba/401910208"
+  },
+  {
+   "league": "nfl",
+   "game_id": "401873155",
+   "state": "in",
+   "status": "In Progress",
+   "status_detail": "8:17 - 3rd",
+   "start_time": "2026-12-29T01:15Z",
+   "period": 3,
+   "clock": "8:17",
+   "home": {
+    "abbrev": "DET",
+    "name": "Detroit Lions",
+    "nickname": "Lions",
+    "record": "11-3",
+    "score": 14.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "NYG",
+    "name": "New York Giants",
+    "nickname": "Giants",
+    "record": "8-5-1",
+    "score": 0.0,
+    "winner": null
+   },
+   "link": "/game/nfl/401873155"
+  },
+  {
+   "league": "nba",
+   "game_id": "401910209",
+   "state": "in",
+   "status": "Halftime",
+   "status_detail": "Halftime",
+   "start_time": "2026-12-29T02:00Z",
+   "period": 2,
+   "clock": "0.0",
+   "home": {
+    "abbrev": "PHX",
+    "name": "Phoenix Suns",
+    "nickname": "Suns",
+    "record": "15-16",
+    "score": 60.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "GS",
+    "name": "Golden State Warriors",
+    "nickname": "Warriors",
+    "record": "16-16",
+    "score": 47.0,
+    "winner": null
+   },
+   "link": "/game/nba/401910209"
+  },
+  {
+   "league": "nhl",
+   "game_id": "401893018",
+   "state": "in",
+   "status": "In Progress",
+   "status_detail": "4:16 - 1st",
+   "start_time": "2026-12-29T02:30Z",
+   "period": 1,
+   "clock": "4:16",
+   "home": {
+    "abbrev": "VAN",
+    "name": "Vancouver Canucks",
+    "nickname": "Canucks",
+    "record": "8-30-2",
+    "score": 1.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "LA",
+    "name": "Los Angeles Kings",
+    "nickname": "Kings",
+    "record": "16-17-3",
+    "score": 1.0,
+    "winner": null
+   },
+   "link": "/game/nhl/401893018"
+  },
+  {
+   "league": "nba",
+   "game_id": "401910210",
+   "state": "pre",
+   "status": "Scheduled",
+   "status_detail": "12/28 - 10:30 PM EST",
+   "start_time": "2026-12-29T03:30Z",
+   "period": 0,
+   "clock": "0.0",
+   "home": {
+    "abbrev": "DEN",
+    "name": "Denver Nuggets",
+    "nickname": "Nuggets",
+    "record": "18-12",
+    "score": 0.0,
+    "winner": null
+   },
+   "away": {
+    "abbrev": "MIN",
+    "name": "Minnesota Timberwolves",
+    "nickname": "Timberwolves",
+    "record": "21-12",
+    "score": 0.0,
+    "winner": null
+   },
+   "link": "/game/nba/401910210"
+  },
+  {
+   "league": "ncaaf",
+   "game_id": "401874423",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final",
+   "start_time": "2026-12-28T19:00Z",
+   "period": 4,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "VT",
+    "name": "Virginia Tech Hokies",
+    "nickname": "Hokies",
+    "record": "6-7",
+    "score": 18.0,
+    "winner": false
+   },
+   "away": {
+    "abbrev": "ARMY",
+    "name": "Army Black Knights",
+    "nickname": "Black Knights",
+    "record": "8-5",
+    "score": 34.0,
+    "winner": true
+   },
+   "link": "/game/ncaaf/401874423"
+  },
+  {
+   "league": "nhl",
+   "game_id": "401893012",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final/OT",
+   "start_time": "2026-12-28T19:00Z",
+   "period": 4,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "MIN",
+    "name": "Minnesota Wild",
+    "nickname": "Wild",
+    "record": null,
+    "score": 4.0,
+    "winner": true
+   },
+   "away": {
+    "abbrev": "VGK",
+    "name": "Vegas Golden Knights",
+    "nickname": "Golden Knights",
+    "record": null,
+    "score": 3.0,
+    "winner": false
+   },
+   "link": "/game/nhl/401893012"
+  },
+  {
+   "league": "ncaaf",
+   "game_id": "401915453",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final",
+   "start_time": "2026-12-28T22:00Z",
+   "period": 4,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "ARIZ",
+    "name": "Arizona Wildcats",
+    "nickname": "Wildcats",
+    "record": "10-3",
+    "score": 24.0,
+    "winner": true
+   },
+   "away": {
+    "abbrev": "DUKE",
+    "name": "Duke Blue Devils",
+    "nickname": "Blue Devils",
+    "record": "7-6",
+    "score": 14.0,
+    "winner": false
+   },
+   "link": "/game/ncaaf/401915453"
+  },
+  {
+   "league": "nhl",
+   "game_id": "401893013",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final",
+   "start_time": "2026-12-29T00:00Z",
+   "period": 3,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "BUF",
+    "name": "Buffalo Sabres",
+    "nickname": "Sabres",
+    "record": null,
+    "score": 2.0,
+    "winner": false
+   },
+   "away": {
+    "abbrev": "DET",
+    "name": "Detroit Red Wings",
+    "nickname": "Red Wings",
+    "record": null,
+    "score": 6.0,
+    "winner": true
+   },
+   "link": "/game/nhl/401893013"
+  },
+  {
+   "league": "nhl",
+   "game_id": "401893014",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final/OT",
+   "start_time": "2026-12-29T00:00Z",
+   "period": 4,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "FLA",
+    "name": "Florida Panthers",
+    "nickname": "Panthers",
+    "record": null,
+    "score": 3.0,
+    "winner": true
+   },
+   "away": {
+    "abbrev": "NSH",
+    "name": "Nashville Predators",
+    "nickname": "Predators",
+    "record": null,
+    "score": 2.0,
+    "winner": false
+   },
+   "link": "/game/nhl/401893014"
+  },
+  {
+   "league": "nhl",
+   "game_id": "401893015",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final",
+   "start_time": "2026-12-29T00:00Z",
+   "period": 3,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "WSH",
+    "name": "Washington Capitals",
+    "nickname": "Capitals",
+    "record": null,
+    "score": 4.0,
+    "winner": true
+   },
+   "away": {
+    "abbrev": "EDM",
+    "name": "Edmonton Oilers",
+    "nickname": "Oilers",
+    "record": null,
+    "score": 2.0,
+    "winner": false
+   },
+   "link": "/game/nhl/401893015"
+  },
+  {
+   "league": "nhl",
+   "game_id": "401893016",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final",
+   "start_time": "2026-12-29T00:00Z",
+   "period": 3,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "CAR",
+    "name": "Carolina Hurricanes",
+    "nickname": "Hurricanes",
+    "record": null,
+    "score": 6.0,
+    "winner": true
+   },
+   "away": {
+    "abbrev": "TB",
+    "name": "Tampa Bay Lightning",
+    "nickname": "Lightning",
+    "record": null,
+    "score": 2.0,
+    "winner": false
+   },
+   "link": "/game/nhl/401893016"
+  },
+  {
+   "league": "nba",
+   "game_id": "401910207",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final",
+   "start_time": "2026-12-29T00:30Z",
+   "period": 4,
+   "clock": "0.0",
+   "home": {
+    "abbrev": "TOR",
+    "name": "Toronto Raptors",
+    "nickname": "Raptors",
+    "record": "13-19",
+    "score": 108.0,
+    "winner": true
+   },
+   "away": {
+    "abbrev": "NO",
+    "name": "New Orleans Pelicans",
+    "nickname": "Pelicans",
+    "record": "8-26",
+    "score": 95.0,
+    "winner": false
+   },
+   "link": "/game/nba/401910207"
+  },
+  {
+   "league": "nhl",
+   "game_id": "401893017",
+   "state": "post",
+   "status": "Final",
+   "status_detail": "Final",
+   "start_time": "2026-12-29T01:00Z",
+   "period": 3,
+   "clock": "0:00",
+   "home": {
+    "abbrev": "WPG",
+    "name": "Winnipeg Jets",
+    "nickname": "Jets",
+    "record": null,
+    "score": 0.0,
+    "winner": false
+   },
+   "away": {
+    "abbrev": "SJ",
+    "name": "San Jose Sharks",
+    "nickname": "Sharks",
+    "record": null,
+    "score": 5.0,
+    "winner": true
+   },
+   "link": "/game/nhl/401893017"
+  }
+ ],
+ "stories": [
+  {
+   "id": "game:nba:401910207:recap",
+   "league": "nba",
+   "game_id": "401910207",
+   "kind": "recap",
+   "title": "Toronto Raptors beat New Orleans Pelicans 108\u201395",
+   "excerpt": "Immanuel Quickley \u00b7 Assists \u00b7 11 vs 7 (over)",
+   "story_time": "2026-12-29T03:03:23+00:00",
+   "start_time": "2026-12-29T00:30:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nba/401910207"
+  },
+  {
+   "id": "game:nhl:401893014:recap",
+   "league": "nhl",
+   "game_id": "401893014",
+   "kind": "recap",
+   "title": "Florida Panthers edge Nashville Predators 3\u20132",
+   "excerpt": "Brady Tkachuk \u00b7 Points \u00b7 0 vs 0.5 (under)",
+   "story_time": "2026-12-29T02:55:22+00:00",
+   "start_time": "2026-12-29T00:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nhl/401893014"
+  },
+  {
+   "id": "game:nhl:401893017:recap",
+   "league": "nhl",
+   "game_id": "401893017",
+   "kind": "recap",
+   "title": "San Jose Sharks shut out Winnipeg Jets 5\u20130",
+   "excerpt": "San Jose Sharks defeats Winnipeg Jets, 5-0",
+   "story_time": "2026-12-29T02:46:41+00:00",
+   "start_time": "2026-12-29T01:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nhl/401893017"
+  },
+  {
+   "id": "game:nhl:401893013:recap",
+   "league": "nhl",
+   "game_id": "401893013",
+   "kind": "recap",
+   "title": "Detroit Red Wings rout Buffalo Sabres 6\u20132",
+   "excerpt": "Josh Doan \u00b7 Shots on goal \u00b7 1 vs 2.5 (under)",
+   "story_time": "2026-12-29T02:46:41+00:00",
+   "start_time": "2026-12-29T00:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nhl/401893013"
+  },
+  {
+   "id": "game:nhl:401893016:recap",
+   "league": "nhl",
+   "game_id": "401893016",
+   "kind": "recap",
+   "title": "Carolina Hurricanes rout Tampa Bay Lightning 6\u20132",
+   "excerpt": "William Carrier \u00b7 Points \u00b7 0 vs 0.5 (under) \u00b7 Six straight on this side of the line",
+   "story_time": "2026-12-29T02:44:24+00:00",
+   "start_time": "2026-12-29T00:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nhl/401893016"
+  },
+  {
+   "id": "game:nhl:401893015:recap",
+   "league": "nhl",
+   "game_id": "401893015",
+   "kind": "recap",
+   "title": "Washington Capitals beat Edmonton Oilers 4\u20132",
+   "excerpt": "Tom Wilson \u00b7 Shots on goal \u00b7 2 vs 1.5 (over)",
+   "story_time": "2026-12-29T02:44:24+00:00",
+   "start_time": "2026-12-29T00:00:00+00:00",
+   "source": "Legendary Picks",
+   "link": "/game/nhl/401893015"
+  }
+ ],
+ "options": {
+  "league": "nhl",
+  "gameId": "401893018",
+  "state": "in",
+  "detail": "3:33 - 1st",
+  "open": true,
+  "teams": [
+   {
+    "abbrev": "LA",
+    "name": "Los Angeles Kings",
+    "color": "#121212",
+    "altColor": "#a2aaad",
+    "score": "1",
+    "skaters": [
+     {
+      "athleteId": "4697725",
+      "name": "Alex Laferriere",
+      "short": "A. Laferriere",
+      "jersey": "14",
+      "position": "RW",
+      "seasonGoals": 15,
+      "shots": 1
+     },
+     {
+      "athleteId": "3891952",
+      "name": "Artemi Panarin",
+      "short": "A. Panarin",
+      "jersey": "10",
+      "position": "LW",
+      "seasonGoals": 15,
+      "shots": 1
+     },
+     {
+      "athleteId": "3114802",
+      "name": "Adrian Kempe",
+      "short": "A. Kempe",
+      "jersey": "9",
+      "position": "RW",
+      "seasonGoals": 15,
+      "shots": 0
+     },
+     {
+      "athleteId": "4697383",
+      "name": "Quinton Byfield",
+      "short": "Q. Byfield",
+      "jersey": "55",
+      "position": "RW",
+      "seasonGoals": 10,
+      "shots": 0
+     },
+     {
+      "athleteId": "3096186",
+      "name": "Trevor Moore",
+      "short": "T. Moore",
+      "jersey": "12",
+      "position": "LW",
+      "seasonGoals": 7,
+      "shots": 0
+     },
+     {
+      "athleteId": "2593311",
+      "name": "Erik Haula",
+      "short": "E. Haula",
+      "jersey": "56",
+      "position": "LW",
+      "seasonGoals": 6,
+      "shots": 0
+     }
+    ]
+   },
+   {
+    "abbrev": "VAN",
+    "name": "Vancouver Canucks",
+    "color": "#003e7e",
+    "altColor": "#008752",
+    "score": "1",
+    "skaters": [
+     {
+      "athleteId": "5080159",
+      "name": "Jonathan Lekkerimaki",
+      "short": "J. Lekkerimaki",
+      "jersey": "88",
+      "position": "RW",
+      "seasonGoals": 11,
+      "shots": 0
+     },
+     {
+      "athleteId": "5080163",
+      "name": "Liam Ohgren",
+      "short": "L. Ohgren",
+      "jersey": "92",
+      "position": "LW",
+      "seasonGoals": 10,
+      "shots": 1
+     },
+     {
+      "athleteId": "3899979",
+      "name": "Brock Boeser",
+      "short": "B. Boeser",
+      "jersey": "6",
+      "position": "RW",
+      "seasonGoals": 10,
+      "shots": 0
+     },
+     {
+      "athleteId": "4697391",
+      "name": "Marco Rossi",
+      "short": "M. Rossi",
+      "jersey": "23",
+      "position": "C",
+      "seasonGoals": 9,
+      "shots": 0
+     },
+     {
+      "athleteId": "4587713",
+      "name": "Linus Karlsson",
+      "short": "L. Karlsson",
+      "jersey": "94",
+      "position": "C",
+      "seasonGoals": 7,
+      "shots": 0
+     },
+     {
+      "athleteId": "4712146",
+      "name": "Drew O'Connor",
+      "short": "D. O'Connor",
+      "jersey": "18",
+      "position": "LW",
+      "seasonGoals": 5,
+      "shots": 0
+     }
+    ]
+   }
+  ],
+  "goals": [
+   {
+    "playId": "401893018000000930",
+    "at": 1798512520000,
+    "period": "1st",
+    "clock": "2:55",
+    "scorer": "Artemi Panarin",
+    "scorerId": "3891952",
+    "team": "LA"
+   },
+   {
+    "playId": "401893018000001540",
+    "at": 1798513019000,
+    "period": "1st",
+    "clock": "7:32",
+    "scorer": "Liam Ohgren",
+    "scorerId": "5080163",
+    "team": "VAN"
+   }
+  ],
+  "picks": [],
+  "standMinutes": 5
+ }
+}

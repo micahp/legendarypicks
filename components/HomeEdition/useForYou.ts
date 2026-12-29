@@ -1,0 +1,159 @@
+// The reads behind Home's For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md). Each is one
+// request on page load: the fan's winner picks (shared with Your Picks so the page asks once), their
+// cards, and the next-goal market of at most MAX_MARKETS live NHL games. No polling and nothing per
+// card. A failed read is kept as 'error' so the page never shows it as "nothing yet".
+import { useCallback, useEffect, useState } from 'react'
+import { getDeviceId } from '../../lib/deviceId'
+import type { SlateGame, StoryCard } from './types'
+import { NEXT_GOAL_LEAGUES, forYouFeed, keyOf } from './forYouFeed'
+import type { EarnedCard, Feed, LiveOptions, PickRow, Remote } from './forYouFeed'
+
+export const PICK_READ_LEAGUES = 'nfl,nba,nhl,ncaaf'
+export const MAX_MARKETS = 2
+const CHOSEN_KEY = 'lp.forYou.leagues'
+
+const device = () => ({ 'X-Device-Id': getDeviceId() })
+
+export interface PicksState { picks: Remote<PickRow[]>; refresh: () => Promise<PickRow[] | null> }
+
+export function useMyPicks(): PicksState {
+  const [picks, setPicks] = useState<Remote<PickRow[]>>(undefined)
+  const refresh = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/sports/picks/me?leagues=${PICK_READ_LEAGUES}`, { headers: device() })
+      if (!r.ok) throw new Error(String(r.status))
+      const d = await r.json()
+      const rows: PickRow[] = Array.isArray(d?.picks) ? d.picks : []
+      setPicks(rows)
+      return rows
+    } catch {
+      setPicks('error')
+      return null
+    }
+  }, [])
+  useEffect(() => { refresh() }, [refresh])
+  return { picks, refresh }
+}
+
+export function useMyCards(): Remote<EarnedCard[]> {
+  const [cards, setCards] = useState<Remote<EarnedCard[]>>(undefined)
+  useEffect(() => {
+    const ctl = new AbortController()
+    fetch('/api/collectibles/me', { headers: device(), signal: ctl.signal })
+      .then(async (r) => {
+        // 503 means collectibles are not set up on this server: there is nothing to show, not a failure.
+        if (r.status === 503) return setCards([])
+        if (!r.ok) throw new Error(String(r.status))
+        const d = await r.json()
+        setCards(Array.isArray(d?.cards) ? d.cards : [])
+      })
+      .catch((e) => { if (e?.name !== 'AbortError') setCards('error') })
+    return () => ctl.abort()
+  }, [])
+  return cards
+}
+
+// Live NHL games to read the next-goal market for: the fan's picked games first, then by start.
+export function marketGames(games: SlateGame[], picks: Remote<PickRow[]>): SlateGame[] {
+  const picked = new Set(Array.isArray(picks) ? picks.map((p) => p.matchKey) : [])
+  return games
+    .filter((g) => g.state === 'in' && NEXT_GOAL_LEAGUES.includes(g.league))
+    .sort((a, b) => Number(picked.has(keyOf(b.league, b.game_id))) - Number(picked.has(keyOf(a.league, a.game_id)))
+      || String(a.start_time || '').localeCompare(String(b.start_time || '')))
+    .slice(0, MAX_MARKETS)
+}
+
+export function useLiveMarkets(games: SlateGame[], picks: Remote<PickRow[]>) {
+  const [live, setLive] = useState<Record<string, Remote<LiveOptions>>>({})
+  const ids = picks === undefined ? null : marketGames(games, picks).map((g) => `${g.league}:${g.game_id}`).join(',')
+  const read = useCallback(async (league: string, gameId: string) => {
+    try {
+      const q = new URLSearchParams({ league, gameId })
+      const r = await fetch(`/api/sports/live-picks/options?${q}`, { headers: device() })
+      if (!r.ok) throw new Error(String(r.status))
+      const d: LiveOptions = await r.json()
+      setLive((m) => ({ ...m, [gameId]: d }))
+      return d
+    } catch {
+      setLive((m) => ({ ...m, [gameId]: 'error' }))
+      return null
+    }
+  }, [])
+  useEffect(() => {
+    if (!ids) return
+    ids.split(',').forEach((k) => { const [league, gameId] = k.split(':'); read(league, gameId) })
+  }, [ids, read])
+  return { live, read }
+}
+
+// The leagues the fan keeps in For You (Personalize), stored on this device. Null means all.
+export function useChosenLeagues(): [string[] | null, (next: string[] | null) => void] {
+  const [chosen, setChosen] = useState<string[] | null>(null)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CHOSEN_KEY)
+      const parsed = raw ? JSON.parse(raw) : null
+      if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'string')) setChosen(parsed)
+    } catch { /* unreadable storage: show every league */ }
+  }, [])
+  const save = useCallback((next: string[] | null) => {
+    setChosen(next)
+    try {
+      if (next && next.length) localStorage.setItem(CHOSEN_KEY, JSON.stringify(next))
+      else localStorage.removeItem(CHOSEN_KEY)
+    } catch { /* the choice still applies until the page reloads */ }
+  }, [])
+  return [chosen, save]
+}
+
+export async function postWinnerPick(league: string, matchKey: string, side: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const r = await fetch('/api/sports/picks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...device() },
+      body: JSON.stringify({ league, matchKey, side }),
+    })
+    if (r.ok) return { ok: true }
+    const d = await r.json().catch(() => null)
+    return { ok: false, error: typeof d?.error === 'string' ? d.error : `The pick was not saved (HTTP ${r.status}).` }
+  } catch {
+    return { ok: false, error: 'The pick was not saved. Check your connection and try again.' }
+  }
+}
+
+export async function postNextGoalPick(league: string, gameId: string, athleteId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const r = await fetch('/api/sports/live-picks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...device() },
+      body: JSON.stringify({ league, gameId, athleteId }),
+    })
+    if (r.ok) return { ok: true }
+    const d = await r.json().catch(() => null)
+    return { ok: false, error: typeof d?.error === 'string' ? d.error : `The pick was not saved (HTTP ${r.status}).` }
+  } catch {
+    return { ok: false, error: 'The pick was not saved. Check your connection and try again.' }
+  }
+}
+
+// Everything For You needs, read once on the page. Home calls this so Your Picks can share the
+// picks read and leave out the picks For You already shows.
+
+export interface ForYouState {
+  feed: Feed; filter: string; setFilter: (f: string) => void
+  chosen: string[] | null; setChosen: (next: string[] | null) => void
+  leagues: string[]   // every league For You could show, before Personalize
+  picks: PicksState; readLive: (league: string, gameId: string) => Promise<LiveOptions | null>
+  loading: boolean
+}
+
+export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState {
+  const picks = useMyPicks()
+  const cards = useMyCards()
+  const { live, read } = useLiveMarkets(games, picks.picks)
+  const [chosen, setChosen] = useChosenLeagues()
+  const [filter, setFilter] = useState('All')
+  const base = { games, stories, picks: picks.picks, cards, live }
+  const feed = forYouFeed({ ...base, chosen, filter })
+  const leagues = forYouFeed(base).filters.slice(1)
+  const loading = picks.picks === undefined || cards === undefined
+  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive: read, loading }
+}
