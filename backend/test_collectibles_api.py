@@ -69,6 +69,32 @@ def test_options_list_both_rosters_and_goals(db):
     assert all(s["athleteId"] for t in out["teams"] for s in t["skaters"])
 
 
+def test_options_carry_library_photos_for_top_skaters_and_my_pick(db):
+    calls = []
+
+    def fake_photo(con, league, athlete_id, team, opponent, **_):
+        calls.append((athlete_id, team, opponent))
+        return {"url": "/media/%s.jpg" % athlete_id, "credit": "Test credit"}
+
+    with patch.object(api, "_summary", lambda *_: live_until(FOLIGNO_1ST)):
+        asyncio.run(api.post_live_pick(FakeRequest({"league": "nhl", "gameId": GAME, "athleteId": "5080224"}), "d1", None))
+        with patch.object(core, "card_photo", fake_photo):
+            out = body(api.live_pick_options(league="nhl", gameId=GAME, x_device_id="d1", authorization=None))
+    for team in out["teams"]:
+        shown = team["skaters"][:api.PHOTO_SKATERS]
+        assert all(s["photo"]["url"] == "/media/%s.jpg" % s["athleteId"] for s in shown)
+        assert all("photo" not in s for s in team["skaters"][api.PHOTO_SKATERS:])
+    assert out["picks"][0]["photo"]["url"] == "/media/5080224.jpg"
+    # Each photo is looked up against the other team, the way a card's photo is.
+    assert all(opponent and opponent != team for _, team, opponent in calls)
+
+
+def test_options_photo_is_null_without_a_library_row(db):
+    with patch.object(api, "_summary", lambda *_: live_until(FOLIGNO_1ST)):
+        out = body(api.live_pick_options(league="nhl", gameId=GAME, x_device_id=None, authorization=None))
+    assert all(s["photo"] is None for t in out["teams"] for s in t["skaters"][:api.PHOTO_SKATERS])
+
+
 def test_pick_locks_then_refuses_a_second(db):
     with patch.object(api, "_summary", lambda *_: live_until(FOLIGNO_1ST)):
         first = asyncio.run(api.post_live_pick(FakeRequest({"league": "nhl", "gameId": GAME, "athleteId": "5080224"}), "d1", None))
