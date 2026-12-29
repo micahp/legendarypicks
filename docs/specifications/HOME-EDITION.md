@@ -24,7 +24,15 @@ there writes a sentence or computes a comparison of its own.
 | `research` | Every pregame main line on today's board (`story_lead._main_lines`, the audit rule below). The line is always shown; L5/L10/L20 only on the free cards. `GET /api/home/research?q=&league=` searches it |
 | `trending` | Players and markets whose prop chart was opened most today (`research_opens`, counted by `POST /api/home/research-open` when a chart opens on the player page). Empty until someone opens one |
 
-A piece that cannot be computed is empty and `absent` names it. The response is cached 60 seconds.
+A piece that cannot be computed is empty and `absent` names it. `publish_home_edition.py` evaluates
+the leads, ranks the research board, and records image demand and free-card access in the background.
+It replaces the edition and research board together after a successful build. The API reads the
+published file for the current Central day while a refresh runs or fails. A new provider exclusion
+can make an older edition ineligible. `/api/home/live` refreshes scores and clips independently.
+
+Seed the provider-health job and publish the first edition for each target database before switching
+its API to the published response. The `legendarypicks-home-edition@dev` and `@prod` timers run the
+publisher each minute when idle. Failed runs report through the existing systemd alert service.
 
 **Line rule (prop history audit).** Each provider is judged alone. Its main line comes from its
 last pregame capture: the only line, or the two-sided line closest to even money. A provider

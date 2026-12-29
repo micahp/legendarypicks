@@ -72,7 +72,7 @@ def world():
 
 
 def lead_of(w, now=NOW):
-    return story_lead.get_lead(w["con"], "nfl", "401873143", now=now, loaders=w["loaders"])
+    return story_lead.refresh_lead(w["con"], "nfl", "401873143", now=now, loaders=w["loaders"])
 
 
 def test_the_corum_example_is_reproduced_from_the_log(world):
@@ -275,6 +275,44 @@ def test_publication_rechecks_cached_game_leads_and_news_previews(world):
     assert lead_of(world, now=updated)["status"] == "no_verified_featured_prop"
 
 
+def test_publisher_remembers_negative_evaluations_and_rechecks_changed_evidence(world):
+    good = world["props"]
+    world["props"] = []
+    build_calls = []
+
+    def history(*args):
+        build_calls.append(args)
+        return {"games": [{"date": date, "opponent": opponent, "value": value}
+                          for date, opponent, value in CORUM]}
+
+    world["loaders"]["history"] = history
+    con = world["con"]
+    assert story_lead.get_lead(con, "nfl", "401873143", now=NOW, loaders=world["loaders"])["status"] == "lead_not_published"
+    with pytest.MonkeyPatch.context() as patch:
+        original = story_lead.build
+        generated = []
+
+        def measure(*args, **kwargs):
+            generated.append(True)
+            return original(*args, **kwargs)
+
+        patch.setattr(story_lead, "build", measure)
+
+        def evaluate(key, minutes):
+            now = NOW + dt.timedelta(minutes=minutes)
+            return story_lead.refresh_lead(con, "nfl", "401873143", now=now, loaders=world["loaders"],
+                                           evidence=lambda *_: key)
+
+        assert evaluate("empty-observation", 0)["status"] == "no_verified_featured_prop"
+        assert evaluate("empty-observation", 1)["status"] == "no_verified_featured_prop"
+        assert len(generated) == 1
+        world["props"] = good
+        assert evaluate("arrived-line", 2)["lead"]["featured"]["player"] == "Blake Corum"
+        assert len(generated) == 2 and len(build_calls) == 1
+        assert evaluate("arrived-line", 3)["lead"]["featured"]["line"] == 72.5
+        assert len(generated) == 2 and len(build_calls) == 1
+
+
 def test_a_cold_streak_is_written_as_one(world):
     world["props"] = [_prop(4775, "Blake Corum", "LAR", "rushing_yards", 190.5, "2026-12-25T12:36:13Z")]
     lead = lead_of(world)["lead"]
@@ -299,7 +337,7 @@ def test_same_board_build_records_both_selections_and_freezes_them(world, lg):
     for pid, hits in [(1, [0]*5 + [1]*7 + [0]*8), (2, [1]*4 + [0]*2 + [1] + [0]*13)]:
         world["history"][pid] = [(d, o, int(floor) + hit) for (d, o, _), hit in zip(CORUM, hits)]
     def read():
-        return story_lead.get_lead(world["con"], lg, "1", now=NOW, loaders=world["loaders"])
+        return story_lead.refresh_lead(world["con"], lg, "1", now=NOW, loaders=world["loaders"])
     lead = read()["lead"]
     assert lead["ranking"]["previous_selection"]["player_name"] == "Sweep"
     assert lead["featured"]["player"] == "Shift"

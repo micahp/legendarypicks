@@ -45,7 +45,7 @@ from contextlib import closing
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Header, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from _core import _db
 import check_nfl_schedule_scores as cs
@@ -400,33 +400,22 @@ def home_featured():
 
 # ── the homepage edition: pregame stories and prop research (home_edition.py) ─────────────
 
-EDITION_CACHE_SECONDS = 60
-_edition_cache: Dict[str, Any] = {"at": 0.0, "payload": None, "health_revision": None}
-
-
-def _edition(con) -> Dict[str, Any]:
-    global _edition_cache
-    import time
+def _published_edition(now: dt.datetime, *, include_research: bool = False):
+    from _core import DB
     import home_edition
-    import prop_provider_health
-    now = dt.datetime.now(dt.timezone.utc)
-    revision = prop_provider_health.revision(con, now)
-    cached = _edition_cache
-    if (cached["payload"] is not None and cached["health_revision"] == revision
-            and time.monotonic() - cached["at"] <= EDITION_CACHE_SECONDS):
-        return cached["payload"]
-    payload = home_edition.build(con, now=now)
-    # Store the response and its revision together even when another request rebuilds it.
-    _edition_cache = {"payload": payload, "at": time.monotonic(), "health_revision": revision}
-    return payload
+    import home_edition_store
+    result = home_edition_store.read(DB, home_edition.ct_day(now), include_research=include_research)
+    if result is None:
+        raise HTTPException(status_code=503, detail="Today's edition has not been published",
+                            headers={"Retry-After": "30", "Cache-Control": "no-store"})
+    return result
 
 
 @router.get("/api/home/edition")
 def home_edition_payload():
-    with closing(_db()) as con:
-        con.row_factory = sqlite3.Row
-        payload = _edition(con)
-    return JSONResponse(payload, headers={"X-LP-Data-Source": "db"})
+    body, _, _ = _published_edition(dt.datetime.now(dt.timezone.utc))
+    return Response(body, media_type="application/json", headers={"X-LP-Data-Source": "published",
+                                                                   "Cache-Control": "no-store"})
 
 
 LIVE_CACHE_SECONDS = 30
@@ -436,7 +425,7 @@ _live_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
 @router.get("/api/home/live")
 def home_live_payload():
     """The homepage's once-a-minute refresh: scoreboard rows and stored clip metadata, read in
-    bulk (home_live.py). Research, leads and stories stay on the 60-second edition."""
+    bulk (home_live.py). Research, leads and stories stay on the published edition."""
     import time
     import home_live
     if _live_cache["payload"] is None or time.monotonic() - _live_cache["at"] > LIVE_CACHE_SECONDS:
@@ -469,13 +458,13 @@ def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 2
     row's windows; everyone else gets them on the free cards only."""
     import entitlements
     import home_edition
+    now = dt.datetime.now(dt.timezone.utc)
+    _, edition, rows = _published_edition(now, include_research=True)
     pro = entitlements.account_is_pro(authorization)
     limit = max(1, min(int(limit), 50))
     offset = max(0, int(offset))
-    with closing(_db()) as con:
-        con.row_factory = sqlite3.Row
-        return home_edition.research(con, q=q[:80], league=league[:10], offset=offset, limit=limit,
-                                     edition=_edition(con), pro=pro)
+    return home_edition.research(None, q=q[:80], league=league[:10], offset=offset, limit=limit,
+                                 now=now, edition=edition, pro=pro, published_rows=rows)
 
 
 @router.post("/api/home/research-open")

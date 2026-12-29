@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the published Legendary Picks Home edition (%i)
+
+[Timer]
+OnCalendar=*-*-* *:*:42
+RandomizedDelaySec=10s
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

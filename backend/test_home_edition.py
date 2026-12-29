@@ -150,39 +150,6 @@ def test_missing_provider_health_withholds_only_the_affected_leagues_research():
     assert research["absent"]["research_nba"] == "NBA provider health unavailable"
 
 
-def test_edition_cache_expires_when_published_provider_health_changes(monkeypatch):
-    import prop_provider_health
-    from routers import home
-
-    con = sqlite3.connect(":memory:")
-    con.executescript("""
-        CREATE TABLE prop_games(id INTEGER, league TEXT, start_time TEXT);
-        CREATE TABLE props(game_id INTEGER, source TEXT, captured_at TEXT);
-    """)
-    now = dt.datetime.now(dt.timezone.utc)
-    monkeypatch.setattr(home, "_edition_cache", {"payload": None, "at": 0.0, "health_revision": None})
-    builds = []
-
-    def build_edition(con, now):
-        builds.append(prop_provider_health.revision(con, now))
-        return {"revision": builds[-1]}
-
-    monkeypatch.setattr(home_edition, "build", build_edition)
-    prop_provider_health.publish(con, ("nba",), now - dt.timedelta(minutes=31))
-    first = home._edition(con)
-    assert first["revision"] is not None
-    assert home._edition(con) is first
-
-    prop_provider_health.publish(con, ("nba",), now - dt.timedelta(minutes=1))
-    second = home._edition(con)
-    assert second["revision"] != first["revision"]
-    assert home._edition(con) is second
-
-    con.execute("DELETE FROM prop_provider_health")
-    assert home._edition(con) == {"revision": None}
-    assert len(builds) == 3
-
-
 def test_a_started_game_has_no_rows_on_the_research_board():
     rows = home_edition.research(world()["con"], now=NOW, loaders=world()["loaders"])["rows"]
     assert all(r["game_id"] != "401873141" for r in rows)

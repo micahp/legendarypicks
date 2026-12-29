@@ -153,12 +153,10 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict:
 
 
 def load_image(con, request: dict, now: dt.datetime) -> dict:
-    """The library photo for one slot (editorial_images.py): real photographs only, never an
-    illustration or a generative edit (Micah, 2026-12-28: "the homepage previews should always
-    show a real photo using the free pipeline"). Never generates; a miss queues the athlete on
-    the free photo queue (athlete_photo_worker.py), which spends nothing."""
+    """The library's real photo for this slot. The edition publisher records misses."""
     import editorial_images
-    return editorial_images.resolve(con, request, now=now, kinds=editorial_images.REAL_PHOTOS, queue="free")
+    result = editorial_images.lookup(con, request, now=now, kinds=editorial_images.REAL_PHOTOS)
+    return {"image": editorial_images.image_for(result, request["slot"])}
 
 
 def load_team_image(con, league: str, teams: list, slot: str, now: dt.datetime) -> Optional[dict]:
@@ -475,7 +473,8 @@ def load_slate(con, now: dt.datetime, L: Dict[str, Callable], absent: dict) -> t
 
 # --------------------------------------------------------------------------- the edition
 
-def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None) -> dict:
+def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
+          research_board: Optional[list] = None) -> dict:
     L = {**LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)
     day = ct_day(now)
@@ -575,6 +574,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
         absent["around"] = "no injury, trade or staff news in the last 48 hours"
 
     rows = research_rows(con, now, slate, L, free, absent)
+    if research_board is not None:
+        research_board.extend(rows)
     if not rows and not any(key.startswith("research_") for key in absent):
         absent["research"] = "no pregame lines on today's board"
     counts: Dict[str, int] = {}
@@ -615,7 +616,7 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
 
 def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 25,
              now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
-             edition: Optional[dict] = None, pro: bool = False) -> dict:
+             edition: Optional[dict] = None, pro: bool = False, published_rows: Optional[list] = None) -> dict:
     """Search today's board. The free cards come from the edition, so a search never unlocks
     a row the homepage keeps locked."""
     L = {**LOADERS, **(loaders or {})}
@@ -623,7 +624,11 @@ def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 2
     edition = edition or build(con, now=now, loaders=L)
     free = {(c["league"], c["player_id"], c["market"]): c for c in edition.get("free_research") or []}
     absent: Dict[str, str] = {}
-    rows = research_rows(con, now, edition.get("scoreboard") or [], L, free, absent)
+    if published_rows is None:
+        rows = research_rows(con, now, edition.get("scoreboard") or [], L, free, absent)
+    else:
+        rows = [row for row in published_rows if (start := _parse(row.get("start_time"))) and start > now]
+        absent = {key: reason for key, reason in edition.get("absent", {}).items() if key.startswith("research_")}
     out = search_rows(rows, q=q, league=league, offset=offset, limit=limit)
     if pro:
         out["rows"] = [with_windows(r, L) for r in out["rows"]]

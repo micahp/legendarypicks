@@ -114,6 +114,7 @@ def load_provider_health(con, league: str, now: dt.datetime) -> dict[str, dict]:
 
 
 def main() -> None:
+    from home_edition_store import publish_exclusions
     from story_lead import FEATURE_MARKETS
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -122,10 +123,14 @@ def main() -> None:
     path = os.environ.get("LP_DB_PATH")
     if not path:
         parser.error("LP_DB_PATH is required")
-    uri = Path(path).resolve().as_uri() + ("?mode=ro" if args.dry_run else "?mode=rw")
+    db_path = Path(path).resolve()
+    uri = db_path.as_uri() + ("?mode=ro" if args.dry_run else "?mode=rw")
     now = dt.datetime.now(dt.timezone.utc)
     with closing(sqlite3.connect(uri, uri=True, timeout=30)) as con:
         snapshots = publish(con, FEATURE_MARKETS, now, dry_run=args.dry_run)
+        if not args.dry_run:
+            exclusions = {league: unusable_providers(load_provider_health(con, league, now)) for league in snapshots}
+            publish_exclusions(str(db_path), exclusions)
     print(f"{_stamp(now)} provider health {'calculated (dry run)' if args.dry_run else 'published'}")
     for league, health in snapshots.items():
         excluded = ", ".join(sorted(unusable_providers(health))) or "none"
