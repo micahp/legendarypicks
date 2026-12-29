@@ -38,13 +38,15 @@ Esports, Predict, Watch), search, Go Pro and a profile menu.
 
 **Featured games on the web.** Below the score strip, show the top lead followed by up to four distinct games from discoveries in edition order. Swipe across either panel, use the dots, or press the previous and next arrows. The controls disappear with one game. Each slide pairs the headline and game link with the free chart matching league, game, player, market and line. Omit an unmatched chart. Preserve the frozen pregame label for started games. The edition omits same-game alternatives.
 
-**Desktop (`pages/index.tsx`, `components/HomeEdition/`).** Scoreboard strip; the lead beside its
+**Live → Upcoming → Past (2026-12-28, [brief](HOMEPAGE-LIVE-UPCOMING-PAST.md)).** This supersedes the desktop and phone orders below for game content. One page tree serves both layouts: score strip, then Live, Upcoming and Final scores, each with a short set and Show more. `components/HomeEdition/gameFeed.ts` is the one ordering. It joins leads, stories, free cards and clips by league and LP game id, applies canceled, postponed, suspended and delayed before the normal state, and orders the carousel slides by phase. The carousel opens the section of its first slide; with live games and no live slide, Live leads on its own. Pieces the feed cannot place stay in Today's stories, Statistical discoveries and Free research today. Then 65/35: those sections and Around the leagues | Today's games, Free research today, Trending research, Your picks; then Research today's props, grouped by game in the feed's order when no search or league filter is set. The page refreshes `GET /api/home/live` (`backend/home_live.py`: scoreboard plus stored clip metadata) once a minute while visible. Inline playback (`HomePlayer.tsx`) plays one clip at a time in its card. NFL.com and ESPN clips are publisher links with no Play control. The selected X posts play in X's widget; the NHL goal player runs on development only, as on the game page, and is the only source Watch all can advance.
+
+**Desktop, before 2026-12-28 (`pages/index.tsx`, `components/HomeEdition/`).** Scoreboard strip; the lead beside its
 free research card (last five against tonight's line, L5/L10/L20, Explore prop history); then
 65/35: Today's stories, Statistical discoveries, Around the leagues | Today's games, Free research
 today, Trending research, Your picks; then Research today's props (search, league tabs, locked
 rows, the $9.99 Pro offer).
 
-**Phone.** One feed: scoreboard, lead, free research card and list, research table, previews,
+**Phone, before 2026-12-28.** One feed: scoreboard, lead, free research card and list, research table, previews,
 discoveries, trending, live games, around the leagues, final scores, your picks. Tab bar: Home,
 Scores, Props, Compete, Profile. News is part of Home.
 

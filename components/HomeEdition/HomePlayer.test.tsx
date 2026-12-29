@@ -1,0 +1,85 @@
+import React from 'react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { HomeClip } from './types'
+
+jest.mock('next/script', () => ({ __esModule: true, default: () => null }))
+const stopGameRadio = jest.fn()
+jest.mock('../Scores/GameRadioButton', () => ({ stopGameRadio: () => stopGameRadio() }))
+
+import { HomePlayerProvider, InlineClip, WatchAll, usePlayer, xClips } from './HomePlayer'
+
+const clip = (id: string, extra: Partial<HomeClip> = {}): HomeClip => ({
+  league: 'nhl', game_id: 'G1', clip_id: id, provider: 'nhl', play_id: null, headline: `Goal ${id}`,
+  poster: null, duration: 42, occurred_at: null, published_at: null, kind: 'play',
+  playback: { kind: 'brightcove', id }, source_url: `https://www.nhl.com/video/${id}`, play_score: null, ...extra,
+})
+const describe_ = () => ({ matchup: 'PIT at CAR', score: '1–2', status: '3rd 12:01', link: '/game/nhl/G1' })
+
+let api: ReturnType<typeof usePlayer> = null
+function Spy() { api = usePlayer(); return null }
+
+beforeEach(() => { stopGameRadio.mockClear(); document.head.querySelectorAll('script').forEach((s) => s.remove()) })
+
+it('plays one clip at a time in its own card and stops the game radio', () => {
+  render(<HomePlayerProvider><InlineClip clip={clip('a')} /><InlineClip clip={clip('b')} /></HomePlayerProvider>)
+  fireEvent.click(screen.getByLabelText('Play: Goal a'))
+  expect(stopGameRadio).toHaveBeenCalledTimes(1)
+  expect(screen.queryByLabelText('Play: Goal a')).toBeNull()
+  fireEvent.click(screen.getByLabelText('Play: Goal b'))
+  // Starting b stops a: a is back to its poster and only b has a player.
+  expect(screen.getByLabelText('Play: Goal a')).toBeTruthy()
+  expect(screen.queryByLabelText('Play: Goal b')).toBeNull()
+  expect(screen.getAllByText('Close')).toHaveLength(1)
+})
+
+it('shows a publisher link, never a Play control, for a link-only clip', () => {
+  const link = clip('n', { provider: 'nfl.com', playback: { kind: 'link' }, source_url: 'https://www.nfl.com/videos/n' })
+  render(<HomePlayerProvider><InlineClip clip={link} /></HomePlayerProvider>)
+  expect(screen.queryByLabelText(/^Play:/)).toBeNull()
+  const a = screen.getByText('Goal n').closest('a')!
+  expect(a.getAttribute('href')).toBe('https://www.nfl.com/videos/n')
+  expect(a.textContent).toMatch(/Watch on NFL\.com/)
+})
+
+it('loads X’s widget only after Play', () => {
+  const [post] = xClips()
+  render(<HomePlayerProvider><InlineClip clip={post} /></HomePlayerProvider>)
+  expect(document.querySelector('script[src*="platform.twitter.com"]')).toBeNull()
+  fireEvent.click(screen.getByLabelText(`Play: ${post.headline}`))
+  expect(document.querySelector('script[src*="platform.twitter.com"]')).toBeTruthy()
+  expect(document.querySelector('blockquote.twitter-tweet')).toBeTruthy()
+})
+
+it('Watch all advances on each end, keeps a snapshot, counts new arrivals and ends after the last clip', () => {
+  const queue = [clip('a'), clip('b'), clip('c', { game_id: 'G2' })]
+  const view = render(<HomePlayerProvider><Spy /><WatchAll queue={queue} describe={describe_} /></HomePlayerProvider>)
+  fireEvent.click(screen.getByRole('button', { name: /Watch all/ }))
+  expect(screen.getByText('Clip 1 of 3 · NHL.com', { exact: false })).toBeTruthy()
+  act(() => api!.ended(queue[0]))
+  expect(screen.getByText('Goal b')).toBeTruthy()
+  // A new clip arrives during playback: counted, never inserted.
+  view.rerender(<HomePlayerProvider><Spy /><WatchAll queue={[...queue, clip('d')]} describe={describe_} /></HomePlayerProvider>)
+  expect(screen.getByText('1 new highlight since you started')).toBeTruthy()
+  fireEvent.click(screen.getByText('Previous'))
+  expect(screen.getByText('Goal a')).toBeTruthy()
+  fireEvent.click(screen.getByText('Next'))
+  act(() => api!.ended(queue[1]))
+  act(() => api!.ended(queue[2]))
+  expect(screen.getByText('Watched all 3 highlights.')).toBeTruthy()
+})
+
+it('Watch all skips an unavailable clip and stops cleanly after repeated failures', () => {
+  const queue = [clip('a'), clip('b'), clip('c'), clip('d')]
+  render(<HomePlayerProvider><Spy /><WatchAll queue={queue} describe={describe_} /></HomePlayerProvider>)
+  fireEvent.click(screen.getByRole('button', { name: /Watch all/ }))
+  act(() => api!.failed(queue[0]))
+  expect(screen.getByText('Goal b')).toBeTruthy()
+  act(() => api!.failed(queue[1]))
+  act(() => api!.failed(queue[2]))
+  expect(screen.getByText('Playback stopped after clips failed to load.')).toBeTruthy()
+})
+
+it('offers no Watch all when nothing in the section can advance on its own', () => {
+  render(<HomePlayerProvider><WatchAll queue={xClips()} describe={describe_} /></HomePlayerProvider>)
+  expect(screen.queryByRole('button', { name: /Watch all/ })).toBeNull()
+})

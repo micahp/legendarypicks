@@ -6,9 +6,11 @@ import type { Edition, Lead } from './types'
 
 const gameKey = (lead: Lead) => `${lead.league}/${lead.game_id}`
 
-export default function FeaturedGames({ edition }: { edition: Pick<Edition, 'lead' | 'discoveries' | 'free_research'> }) {
+// `ordered`: the slides in phase order from the homepage feed (gameFeed.ts), so the first slide
+// matches the highest active phase. Editorial selection and free cards are unchanged.
+export default function FeaturedGames({ edition, ordered }: { edition: Pick<Edition, 'lead' | 'discoveries' | 'free_research'>; ordered?: Lead[] }) {
   const { lead, discoveries, free_research } = edition
-  const games = lead ? [lead, ...discoveries] : discoveries
+  const games = ordered || (lead ? [lead, ...discoveries] : discoveries)
   const slides = games.filter((game, i) => games.findIndex(g => gameKey(g) === gameKey(game)) === i)
   const [selected, setSelected] = useState<string>()
   const index = Math.max(0, slides.findIndex(g => gameKey(g) === selected))

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Edition, ResearchRow } from './types'
 import { LEAGUE_LABEL, num } from './format'
 import { Lock } from './Sections'
+import { groupResearchRows } from './gameFeed'
 import TeamChip from './TeamChip'
 import { authFetch, useAccount } from '../../lib/session'
 
@@ -17,7 +18,9 @@ function Cell({ row, n }: { row: ResearchRow; n: number }) {
 // Research today's props: every player and market on today's board is visible and searchable.
 // The line is always shown; the windows are unlocked on the free cards, and on every row for a
 // Legendary Pro account (GET /api/home/research with its session returns them).
-export default function ResearchSection({ research }: { research: Edition['research'] }) {
+// `order`: the homepage feed's game order (gameFeed.ts). The default view groups rows by game
+// in that order; a search or a league filter keeps the server's order.
+export default function ResearchSection({ research, order }: { research: Edition['research']; order?: string[] }) {
   const [q, setQ] = useState('')
   const [league, setLeague] = useState('all')
   const [rows, setRows] = useState<ResearchRow[]>(research.rows)
@@ -41,6 +44,21 @@ export default function ResearchSection({ research }: { research: Edition['resea
     return () => { clearTimeout(t); ctl.abort() }
   }, [q, league, research.rows, research.total, pro])
 
+  const row = (r: ResearchRow) => (
+    <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
+      <td className="px-2 py-3 sm:px-3">
+        <Link href={r.history} className="flex flex-wrap items-center gap-x-2 gap-y-1 hover:underline">
+          <TeamChip league={r.league} team={r.team} className="max-sm:hidden" />
+          <span className="font-extrabold text-lp-text">{r.player}</span>
+          {r.free && <span className="rounded bg-lp-accent/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-lp-accent">Free</span>}
+        </Link>
+        <div className="mt-0.5 pl-1 text-[11px] text-lp-muted"><span className="font-semibold text-lp-text sm:hidden">{r.market_label} · </span>{LEAGUE_LABEL[r.league]} · {r.matchup}<span className="hidden sm:inline"> · {r.provider.replace(' (via RotoWire)', '')}</span></div>
+      </td>
+      <td className="hidden px-3 py-3 text-lp-text sm:table-cell">{r.market_label}</td>
+      <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{num(r.line)}</td>
+      <Cell row={r} n={5} /><Cell row={r} n={10} /><Cell row={r} n={20} />
+    </tr>
+  )
   const tabs = [{ league: 'all', label: 'All', count: research.total }, ...research.leagues]
   return (
     <section id="research" className="scroll-mt-24 rounded-2xl border border-lp-line bg-lp-card p-5 sm:p-7">
@@ -69,21 +87,15 @@ export default function ResearchSection({ research }: { research: Edition['resea
             </tr>
           </thead>
           <tbody className={state === 'loading' ? 'opacity-60' : ''}>
-            {rows.map((r) => (
-              <tr key={`${r.league}:${r.player_id}:${r.market}`} className="border-b border-lp-line last:border-0">
-                <td className="px-2 py-3 sm:px-3">
-                  <Link href={r.history} className="flex flex-wrap items-center gap-x-2 gap-y-1 hover:underline">
-                    <TeamChip league={r.league} team={r.team} className="max-sm:hidden" />
-                    <span className="font-extrabold text-lp-text">{r.player}</span>
-                    {r.free && <span className="rounded bg-lp-accent/15 px-1.5 py-0.5 text-[10px] font-black uppercase text-lp-accent">Free</span>}
-                  </Link>
-                  <div className="mt-0.5 pl-1 text-[11px] text-lp-muted"><span className="font-semibold text-lp-text sm:hidden">{r.market_label} · </span>{LEAGUE_LABEL[r.league]} · {r.matchup}<span className="hidden sm:inline"> · {r.provider.replace(' (via RotoWire)', '')}</span></div>
-                </td>
-                <td className="hidden px-3 py-3 text-lp-text sm:table-cell">{r.market_label}</td>
-                <td className="px-1.5 py-3 text-right font-extrabold tabular-nums text-lp-text sm:px-3">{num(r.line)}</td>
-                <Cell row={r} n={5} /><Cell row={r} n={10} /><Cell row={r} n={20} />
-              </tr>
-            ))}
+            {order && !q.trim() && league === 'all'
+              ? groupResearchRows(rows, order).flatMap((g) => [
+                <tr key={`group:${g.key}`} className="border-b border-lp-line">
+                  <th colSpan={6} scope="colgroup" className="px-2 pb-1 pt-4 text-left text-xs font-black uppercase tracking-wider text-lp-muted sm:px-3">
+                    {LEAGUE_LABEL[g.rows[0].league] || g.rows[0].league} · {g.label}
+                  </th>
+                </tr>,
+                ...g.rows.map(row)])
+              : rows.map(row)}
             {!rows.length && (
               <tr><td colSpan={6} className="px-3 py-6 text-center text-lp-muted">
                 {state === 'error' ? 'Search is unavailable right now.' : 'No pregame lines match that search.'}

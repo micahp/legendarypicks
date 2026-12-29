@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SlateGame } from './types'
 import { LEAGUE_LABEL, clockCT, num } from './format'
+import { flagLabel, flagOf } from './gameFeed'
 import { teamColor } from '../../lib/teamColors'
 import TeamLogo from '../TeamLogo'
 
@@ -18,7 +19,10 @@ function TeamLine({ league, abbrev, score, show, won }: { league: string; abbrev
 }
 
 function status(g: SlateGame) {
-  if (g.state === 'pre') return <span className="text-xs text-lp-muted">{clockCT(g.start_time)}</span>
+  // A schedule exception is named; a cancellation is never shown as Final.
+  const flag = flagOf(g)
+  if (flag && flag !== 'delayed') return <span className="text-xs font-semibold text-lp-muted">{flagLabel(flag)}</span>
+  if (g.state === 'pre') return <span className="text-xs text-lp-muted">{flag ? `${flagLabel(flag)} · ` : ''}{clockCT(g.start_time)}</span>
   if (g.state === 'in') {
     return <span className="text-xs font-semibold text-lp-live">{g.status_detail || 'Live'}</span>
   }
@@ -64,9 +68,10 @@ export default function ScoreStrip({ games }: { games: SlateGame[] }) {
         </div>
         <div ref={rail} onScroll={measure} className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {games.map((g) => {
-            const show = g.state !== 'pre'
-            const homeWon = g.state === 'post' && (g.home.score ?? 0) > (g.away.score ?? 0)
-            const awayWon = g.state === 'post' && (g.away.score ?? 0) > (g.home.score ?? 0)
+            const flag = flagOf(g)
+            const show = g.state !== 'pre' && flag !== 'canceled' && flag !== 'postponed'
+            const homeWon = show && g.state === 'post' && (g.home.score ?? 0) > (g.away.score ?? 0)
+            const awayWon = show && g.state === 'post' && (g.away.score ?? 0) > (g.home.score ?? 0)
             return (
               <Link key={`${g.league}:${g.game_id}`} href={g.link}
                 className="min-w-[150px] shrink-0 border-l border-lp-line px-4 py-2.5 hover:bg-lp-sunk first:border-l-0 sm:first:border-l">

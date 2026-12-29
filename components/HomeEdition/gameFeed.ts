@@ -183,14 +183,16 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
     (pin[a.key]?.index ?? Infinity) - (pin[b.key]?.index ?? Infinity)) : list
   const phases = { live: pinned(live), upcoming: pinned(upcoming), past: pinned(past) }
 
-  // The carousel keeps its editorial slides; they are ordered by phase so a frozen pregame
-  // hero never outranks a live game. Slides for games out of the phases (canceled,
-  // postponed) are left out: their props are not actionable.
-  const phaseBy = new Map(items.map((i) => [i.key, i.phase]))
-  const rank = (l: Lead) => PHASES.indexOf(phaseBy.get(keyOf(l)) as Phase)
-  const slides = Array.from(leadBy.values()).map((x) => x.lead).filter((l) => phaseBy.has(keyOf(l)))
-    .sort((a, b) => rank(a) - rank(b))
-  const carouselPhase = slides[0] ? phaseBy.get(keyOf(slides[0])) || null : null
+  // The carousel keeps every editorial slide; they are ordered by phase so a frozen pregame
+  // hero never outranks a live game. A slide whose game is on the slate but out of the phases
+  // (canceled, postponed, suspended) is left out: its prop is not actionable. A slide whose
+  // game is not on the slate keeps the state its lead was served with.
+  const phaseBy = new Map(items.map((i) => [i.key, i.phase] as [string, Phase]))
+  const LEAD_PHASE: Record<string, Phase> = { in: 'live', pre: 'upcoming', post: 'past' }
+  const slidePhase = (l: Lead): Phase | null => phaseBy.get(keyOf(l)) || (games.has(keyOf(l)) ? null : LEAD_PHASE[l.state] || null)
+  const slides = Array.from(leadBy.values()).map((x) => x.lead).filter((l) => slidePhase(l))
+    .sort((a, b) => PHASES.indexOf(slidePhase(a) as Phase) - PHASES.indexOf(slidePhase(b) as Phase))
+  const carouselPhase = slides[0] ? slidePhase(slides[0]) : null
 
   const placed = new Set(items.map((i) => i.key))
   return {

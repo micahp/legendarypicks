@@ -79,11 +79,13 @@ describe('homepage game feed', () => {
   it('leads the carousel with the highest active phase, never a frozen pregame hero over a live game', () => {
     const live = { ...edition, discoveries: [...edition.discoveries, lead('L1', { frozen: true, state: 'in' })] }
     const f = buildGameFeed({ edition: live })
-    expect(f.slides.map((l) => l.game_id)).toEqual(['L1', 'U1', 'U2', 'P1'])
+    expect(f.slides.map((l) => l.game_id)).toEqual(['L1', 'U1', 'U2', 'ZZ', 'P1'])
     expect(f.carouselPhase).toBe('live')
     expect(f.featuredKey).toBe('nfl:L1')
     // Without a live slide the carousel belongs to Upcoming and Live leads on its own.
     expect(buildGameFeed({ edition }).carouselPhase).toBe('upcoming')
+    // Every existing slide stays reachable, including one for a game off today's slate.
+    expect(buildGameFeed({ edition }).slides.map((l) => l.game_id)).toEqual(['U1', 'U2', 'ZZ', 'P1'])
   })
 
   it('keeps every phase empty but useful when nothing is on', () => {
