@@ -42,3 +42,24 @@ Use the existing Inter typography and theme tokens. Keep player and fan images d
 2. Exercise filter changes, returning from game detail, direct Community links and normal game tabs. Verify the score strip, carousel swipe, research and story links still work. Check the browser console.
 3. Check a real picked game, a zero-count game, failed crowd loading, missing media and a signed-out visitor. Verify private activity stays private. Report which scorer, sharing and award paths remain unavailable separately from the layout checks.
 4. Record the tested commit, screenshots, data sources and observed results. The attached PNG is design evidence only.
+
+## As built on `feat/home-for-you-v3` (December 29, 2026)
+
+Code: `components/HomeEdition/ForYou.tsx` (drawing), `forYouFeed.ts` (what shows, pure and tested),
+`useForYou.ts` (reads and saves), `components/Collectibles/MiniCard.tsx` (the overlaid card) and
+`.lp-for-you-band` in `styles/globals.css`. Proof steps: `docs/proof/home-for-you/server-commands.md`.
+
+- **Earned moment** is the visitor's own newest called-it card from the last 3 days
+  (`/api/collectibles/me`). It is private to that device or account. No public sharing feed exists,
+  so no other fan's moment is shown. The count line is LP picks graded against the same goal (or the
+  same game, for a winner card), never a local audience.
+- **Filters** are All plus leagues. LP has no neighborhood or team-community data, so Houston-style
+  pills are unavailable. Personalize keeps a league list on the device.
+- **Scorer picks** are offered only as "Who scores next?" during a live NHL game, through the existing
+  next-goal pick (`/api/sports/live-picks`). The server takes no pregame scorer pick, so upcoming games
+  ask "Who wins?" through the existing winner pick (`/api/sports/picks`), never a team pick in a scorer's place.
+- **Game community** goes to the game page's Community tab (`#community`, commit aea28bdc), or to game
+  details for leagues without it.
+- **Photos**: the inset photo is the game's library story photo, else the card's library photo, else
+  the team colors. Skater portraits come from the library through `/api/sports/live-picks/options`
+  (`photo`, top two skaters per team and the fan's picks), else the team logo.
