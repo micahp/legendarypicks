@@ -1,6 +1,6 @@
-import Script from 'next/script'
 import { useEffect, useId, useRef, useState } from 'react'
 import { hockeyDate, type GoalVideo } from '../../lib/nhlGoals'
+import { bcFactory, loadBrightcove, playerElement, type BcPlayer } from '../../lib/brightcove'
 import { stopGameRadio } from '../Scores/GameRadioButton'
 import HorizontalScrollRail from '../HorizontalScrollRail'
 
@@ -73,89 +73,75 @@ export function GoalReplayButton({ video, compact, open, playerId, onToggle }: {
   )
 }
 
-const BRIGHTCOVE_ACCOUNT = '6415718365001'
-const BRIGHTCOVE_PLAYER = 'D3UCGynRWU'
-const PLAYER_ROOT = `https://players.brightcove.net/${BRIGHTCOVE_ACCOUNT}/${BRIGHTCOVE_PLAYER}_default`
-
-type ReplayPlayer = {
-  ready: (callback: () => void) => void
-  on: (event: 'ended', callback: () => void) => void
-  dispose: () => void
-  catalog: {
-    getVideo: (id: string, callback: (error: unknown, media?: object) => void) => void
-    load: (media: object) => void
-  }
-}
-type ReplayWindow = Window & {
-  bc?: (element: HTMLElement, options: { autoplay: boolean; playsinline: boolean }) => ReplayPlayer
-}
-
+// The player is built in an effect and disposed in its cleanup (lib/brightcove.ts). React's
+// development double mount (strict mode) used to leave a disposed player behind: the element
+// stayed black and the queue stopped.
 export function GoalReplayPlayer({ queue, id }: { queue: GoalVideo[]; id: string }) {
   const mount = useRef<HTMLDivElement>(null)
-  const player = useRef<ReplayPlayer | undefined>(undefined)
   const latestQueue = useRef(queue)
+  const firstId = queue[0].id
   const [current, setCurrent] = useState(queue[0])
   const [unavailable, setUnavailable] = useState(false)
   useEffect(() => { latestQueue.current = queue }, [queue])
-  useEffect(() => () => {
-    player.current?.dispose()
-    player.current = undefined
-  }, [])
 
-  const start = () => {
-    const bc = (window as ReplayWindow).bc
-    if (player.current || !mount.current) return
-    if (!bc) { setUnavailable(true); return }
-
-    const element = document.createElement('video-js')
-    element.className = 'h-full w-full'
-    element.setAttribute('controls', '')
-    element.setAttribute('data-account', BRIGHTCOVE_ACCOUNT)
-    element.setAttribute('data-player', BRIGHTCOVE_PLAYER)
-    element.setAttribute('data-embed', 'default')
-    element.setAttribute('data-video-id', queue[0].id)
-    mount.current.appendChild(element)
-
-    try {
-      const instance = bc(element, { autoplay: true, playsinline: true })
-      player.current = instance
-      let activeId = queue[0].id
-      let advancing = false
-      instance.ready(() => {
-        if (player.current !== instance) return
-        instance.on('ended', () => {
-          if (player.current !== instance || advancing) return
-          const clips = latestQueue.current
-          const position = clips.findIndex(clip => clip.id === activeId)
-          const next = position >= 0 ? clips[position + 1] : undefined
-          if (!next) return
-          advancing = true
-          instance.catalog.getVideo(next.id, (error, media) => {
-            if (player.current !== instance) return
-            advancing = false
-            if (error || !media) {
-              setUnavailable(true)
-              return
-            }
-            activeId = next.id
-            instance.catalog.load(media)
-            setCurrent(next)
-            setUnavailable(false)
+  useEffect(() => {
+    let cancelled = false
+    let instance: BcPlayer | undefined
+    let element: HTMLElement | undefined
+    const build = () => {
+      const bc = bcFactory()
+      if (cancelled || !mount.current) return
+      if (!bc) { setUnavailable(true); return }
+      element = playerElement(firstId)
+      mount.current.appendChild(element)
+      try {
+        const player = bc(element, { autoplay: true, playsinline: true })
+        instance = player
+        let activeId = firstId
+        let advancing = false
+        player.ready(() => {
+          if (cancelled) return
+          player.on('ended', () => {
+            if (cancelled || advancing || !player.catalog) return
+            const clips = latestQueue.current
+            const position = clips.findIndex(clip => clip.id === activeId)
+            const next = position >= 0 ? clips[position + 1] : undefined
+            if (!next) return
+            advancing = true
+            player.catalog.getVideo(next.id, (error, media) => {
+              if (cancelled) return
+              advancing = false
+              if (error || !media) {
+                setUnavailable(true)
+                return
+              }
+              activeId = next.id
+              player.catalog!.load(media)
+              setCurrent(next)
+              setUnavailable(false)
+            })
           })
         })
-      })
-    } catch {
-      element.remove()
-      setUnavailable(true)
+      } catch {
+        element.remove()
+        setUnavailable(true)
+      }
     }
-  }
+    const loading = loadBrightcove()
+    if (loading) loading.then(build, () => { if (!cancelled) setUnavailable(true) })
+    else build()
+    return () => {
+      cancelled = true
+      try { instance?.dispose() } catch { /* already gone */ }
+      element?.remove()
+    }
+  }, [firstId])
 
   return (
     <div id={id} role="region" aria-label="NHL goal replay" className="space-y-2">
       <p aria-live="polite" className="text-xs text-zinc-400">{current.scorer} · {goalLabel(current)}</p>
       <div ref={mount} className="aspect-video w-full overflow-hidden rounded-lg bg-black" />
       {unavailable && <p role="status" className="text-sm text-zinc-400">Replay playback could not continue.</p>}
-      <Script src={PLAYER_ROOT + '/index.min.js'} onReady={start} onError={() => setUnavailable(true)} />
     </div>
   )
 }

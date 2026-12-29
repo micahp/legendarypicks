@@ -22,6 +22,8 @@ test('only unambiguous games and published clip IDs', () => {
   expect(videosForGame([game], day, 'PHI', 'CHI')).toEqual([])
   expect(videosForGame([{ ...game, goals: [{ ...goal, highlightClip: undefined }] }], day, 'CHI', 'PHI')).toEqual([])
   expect(hockeyDate('2026-12-28T00:00Z')).toBe(day)
+  // A finished day's scoreboard row carries the date alone: that is the date, not the evening before.
+  expect(hockeyDate('2026-12-27')).toBe(day)
 })
 
 test('team aliases and leading zeroes in clocks', () => {

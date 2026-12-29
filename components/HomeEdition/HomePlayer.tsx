@@ -3,6 +3,7 @@ import { stopGameRadio } from '../Scores/GameRadioButton'
 import { selections } from '../Game/XHighlights'
 import { clipKey } from './gameFeed'
 import type { HomeClip } from './types'
+import { bcFactory, loadBrightcove, playerElement, type BcPlayer } from '../../lib/brightcove'
 
 // Inline highlight playback for the homepage (HOMEPAGE-LIVE-UPCOMING-PAST.md, Inline video and
 // Watch all). One player for the whole page: starting a clip stops the previous one and any
@@ -269,37 +270,10 @@ export function WatchAll({ queue, describe }: {
 
 // ---------------------------------------------------------------------------- players
 
-const BRIGHTCOVE_ACCOUNT = '6415718365001'
-const BRIGHTCOVE_PLAYER = 'D3UCGynRWU'
-const PLAYER_ROOT = `https://players.brightcove.net/${BRIGHTCOVE_ACCOUNT}/${BRIGHTCOVE_PLAYER}_default`
-type BcPlayer = {
-  ready: (cb: () => void) => void
-  on: (event: 'ended' | 'error', cb: () => void) => void
-  play: () => Promise<void> | undefined
-  dispose: () => void
-}
-type BcWindow = Window & { bc?: (el: HTMLElement, o: { autoplay: boolean; playsinline: boolean }) => BcPlayer }
-
-// The NHL goal player (development only, as on the game page). The player is built in an
-// effect and torn down in its cleanup, so React's development double mount (strict mode)
-// ends with exactly one live player instead of a disposed one. If the browser blocks
-// playback, one tap resumes it.
-let bcScript: Promise<void> | null = null
-function loadBrightcove(): Promise<void> {
-  if ((window as BcWindow).bc) return Promise.resolve()
-  if (!bcScript) {
-    bcScript = new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = PLAYER_ROOT + '/index.min.js'
-      script.async = true
-      script.onload = () => resolve()
-      script.onerror = () => { script.remove(); bcScript = null; reject(new Error('player script failed')) }
-      document.head.append(script)
-    })
-  }
-  return bcScript
-}
-
+// The NHL goal player (development only, as on the game page). It is built in an effect and
+// torn down in its cleanup, so React's development double mount (strict mode) ends with
+// exactly one live player instead of a disposed one. If the browser blocks playback, one tap
+// resumes it.
 function BrightcovePlayer({ videoId, onEnded, onFailed }: { videoId: string; onEnded?: () => void; onFailed: () => void }) {
   const mount = useRef<HTMLDivElement>(null)
   const player = useRef<BcPlayer | undefined>(undefined)
@@ -310,18 +284,11 @@ function BrightcovePlayer({ videoId, onEnded, onFailed }: { videoId: string; onE
     let cancelled = false
     let instance: BcPlayer | undefined
     let el: HTMLElement | undefined
-    loadBrightcove().then(() => {
-      const bc = (window as BcWindow).bc
+    const build = () => {
+      const bc = bcFactory()
       if (cancelled || !mount.current) return
       if (!bc) { handlers.current.onFailed(); return }
-      el = document.createElement('video-js')
-      el.className = 'h-full w-full'
-      el.setAttribute('controls', '')
-      el.setAttribute('playsinline', '')
-      el.setAttribute('data-account', BRIGHTCOVE_ACCOUNT)
-      el.setAttribute('data-player', BRIGHTCOVE_PLAYER)
-      el.setAttribute('data-embed', 'default')
-      el.setAttribute('data-video-id', videoId)
+      el = playerElement(videoId)
       mount.current.appendChild(el)
       const p = bc(el, { autoplay: false, playsinline: true })
       instance = p
@@ -330,10 +297,13 @@ function BrightcovePlayer({ videoId, onEnded, onFailed }: { videoId: string; onE
         if (cancelled) return
         p.on('ended', () => { if (!cancelled) handlers.current.onEnded?.() })
         p.on('error', () => { if (!cancelled) handlers.current.onFailed() })
-        const attempt = p.play()
+        const attempt = p.play?.()
         if (attempt && typeof attempt.catch === 'function') attempt.catch(() => { if (!cancelled) setBlocked(true) })
       })
-    }).catch(() => { if (!cancelled) handlers.current.onFailed() })
+    }
+    const loading = loadBrightcove()
+    if (loading) loading.then(build, () => { if (!cancelled) handlers.current.onFailed() })
+    else build()
     return () => {
       cancelled = true
       try { instance?.dispose() } catch { /* already gone */ }
@@ -345,7 +315,7 @@ function BrightcovePlayer({ videoId, onEnded, onFailed }: { videoId: string; onE
     <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
       <div ref={mount} className="h-full w-full" />
       {blocked && (
-        <button type="button" onClick={() => { setBlocked(false); player.current?.play()?.catch(() => setBlocked(true)) }}
+        <button type="button" onClick={() => { setBlocked(false); player.current?.play?.()?.catch(() => setBlocked(true)) }}
           className="absolute inset-0 flex items-center justify-center bg-black/60 text-sm font-extrabold text-white">
           <span className="rounded-full bg-lp-accent px-4 py-2 text-lp-on-accent">Tap to resume</span>
         </button>
