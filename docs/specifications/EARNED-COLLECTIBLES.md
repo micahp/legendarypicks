@@ -92,8 +92,8 @@ Live reads use `espn_client.summary` (shared 20-second cache).
 
 ## Jobs
 
-- `legendarypicks-collectibles.timer` (dev): every minute; `collectibles.py settle --has-open` skips
-  the minute with no request when no game has an open pick or a final to re-check. Runs under the
+- `legendarypicks-collectibles.timer` (dev): every 30 minutes at :14 and :44; `collectibles.py settle --has-open`
+  skips the run with no request when no game has an open pick or a final to re-check. Runs under the
   ESPN host lock.
 - `legendarypicks-collectibles-prod.timer` (prod): every 30 minutes at :12 and :42, the same cadence
   as `settle_sports_picks.py`. A fan can wait up to 30 minutes for the result, and cannot make a new
