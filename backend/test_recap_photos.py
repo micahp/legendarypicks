@@ -171,6 +171,28 @@ class Selection(unittest.TestCase):
         self.assertEqual(self.pick(self.files(camp), team="LAC", opp="MIA", subject="502")["image"]["archive_caption"],
                          "Practice photo · Jul 30, 2025")
 
+    def test_a_file_photo_names_a_team_only_when_the_file_says_the_player_was_on_it(self):
+        """Real Commons descriptions. The other side is named as often as the player's own."""
+        for name, text, team in (
+                ("Tage Thompson", "St. Louis Blues forward Tage Thompson during a game against the Pittsburgh Penguins, "
+                 "October 4, 2017", "STL"),
+                ("Karel Vejmelka", "Karel Vejmelka playing with the Coyotes vs Maple Leafs. Karel Vejmelka, goaltender with "
+                 "the Arizona Coyotes prior to a game against the Toronto Maple Leafs", None),
+                ("Eeli Tolvanen", "Eeli Tolvanen, forward with the Seattle Kraken chases the puck", "SEA"),
+                ("Karel Vejmelka", "NHL game between the Arizona Coyotes and Seattle Kraken on April 6, 2023.", None),
+                ("Zach Bogosian", "Zach Bogosian of the Winnepeg Jets during a game against the Pittsburgh Penguins", None),
+                ("Olli Maatta", "Former Pittsburgh Penguins defenseman Olli Maatta", None),
+                ("Jordan Eberle", "Edmonton Oilers forward Jordan Eberle. Jordan Eberle of the Seattle Kraken", None)):
+            self.assertEqual(rp.own_team(text, name, "nhl"), team, text)
+
+    def test_the_opponent_is_never_captioned_as_the_players_team(self):
+        ev = evidence("commons:9", "77", teams=("PIT", "STL"), date="2017-10-04")
+        story = {"league": "nhl", "team": "BUF"}
+        ev.update(name="Tage Thompson", title="File:Tage Thompson.jpg", description="")
+        self.assertEqual(rp._caption(ev, 3, story), "File photo · Oct 4, 2017")
+        ev["description"] = "St. Louis Blues forward Tage Thompson during a game against the Pittsburgh Penguins"
+        self.assertEqual(rp._caption(ev, 3, story), "File photo · with the St. Louis Blues · Oct 4, 2017")
+
     def test_lawrence_earlier_action_against_the_same_opponent_still_gets_an_archive_caption(self):
         old = evidence("commons:4", "503", teams=("JAX", "DAL"), date="2022-12-18")
         out = self.pick(self.files(old), team="JAX", opp="DAL", subject="503")

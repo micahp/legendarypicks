@@ -8,7 +8,7 @@ The same subject and slot always produce the same choice, whichever route asks.
 Tiers, first eligible wins per slot (player headlines):
   1 the named player in action in this game          (event verified by date, team and opponent)
   2 the same player in NFL game action for this team (file photo, labeled with its date or season)
-  3 the same player in game action for another NFL team or in college (team and period named)
+  3 the same player in game action for another NFL team or in college (period named, team only when the file says the player was on it)
   4 the same player in practice, warmups or a real portrait (setting named, never called game action)
   5 a verified scene of the team or its stadium
   6 LP's own score graphic (no photo; always available from the verified final)
@@ -290,6 +290,28 @@ def teams_named(text: str, league: str = "nfl") -> List[str]:
     return [code for code, name in league_teams(league).items() if f" {fold(name)} " in hay]
 
 
+ROLE = (r"(?:forward|center|centre|(?:left |right )?wing(?:er)?|defen[cs]e ?m[ae]n|goalie|goaltender|captain|"
+        r"(?:point |shooting |small |power )?(?:guard|forward)|quarterback|running back|fullback|wide receiver|"
+        r"tight end|(?:inside |outside )?linebacker|cornerback|safety|(?:defensive |offensive )?(?:end|tackle|lineman)|"
+        r"kicker|punter|pitcher|catcher|(?:first|second|third) baseman|shortstop|(?:left |right )?(?:out)?fielder|"
+        r"midfielder|defender|striker|player|rookie)")
+
+
+def own_team(text: str, name: Optional[str], league: str = "nfl") -> Optional[str]:
+    """The one team this text says the athlete was on, or None. A game photo names both sides, and
+    often only the other one ("Karel Vejmelka vs Maple Leafs"), so a team named near the name is not
+    enough: it takes "<name>, forward with the <team>" or "<team> forward <name>"."""
+    hay, found = f" {fold(text)} ", set()
+    for who in {fold(v) for v in name_variants(name or "")}:
+        for code, full in league_teams(league).items():
+            team = re.escape(fold(full))
+            if (re.search(rf" {re.escape(who)} (?:(?:an? |the |ice hockey |basketball |football |baseball |soccer )*{ROLE} )?"
+                          rf"(?:as a member |playing )?(?:of|with|for) the {team} ", hay)
+                    or re.search(rf"(?<! former)(?<! ex) {team} (?:{ROLE} ){{1,2}}{re.escape(who)} ", hay)):
+                found.add(code)
+    return found.pop() if len(found) == 1 else None
+
+
 DAY_WORDS = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|"
                        r"may|june|july|august|september|october|november|december|night|week|wild|card|"
                        r"divisional|conference|championship|street|avenue|road|north|south|east|west)\b", re.I)
@@ -439,7 +461,7 @@ def tier_of(ev: Dict[str, Any], story: Dict[str, Any]) -> Tuple[Optional[int], s
             if day and date == day:
                 return None, "same day but the opponent does not match this game"
             return 2, "NFL game action for this team"
-        return 3, f"NFL game action for {teams[0]}"
+        return 3, "game action that does not name this team"
     if scene in ("practice", "warmup", "portrait"):
         return 4, f"{scene} photo"
     return None, f"scene {scene}: cannot claim game action or a clear portrait"
@@ -457,7 +479,8 @@ def _caption(ev: Dict[str, Any], tier: int, story: Dict[str, Any]) -> Optional[s
     if tier == 3:
         if who.get("college") and not teams:
             return f"File photo · college · {when}"
-        return f"File photo · with the {names.get(teams[0], teams[0])} · {when}"
+        own = own_team(f"{ev.get('title') or ''}\n{ev.get('description') or ''}", ev.get("name"), story.get("league") or "nfl")
+        return f"File photo · with the {names[own]} · {when}" if own else f"File photo · {when}"
     if tier == 4:
         return f"{who.get('scene', 'Photo').capitalize()} photo · {when}"
     if tier == 5:
