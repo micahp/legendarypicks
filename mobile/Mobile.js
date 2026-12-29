@@ -40,6 +40,7 @@ import {
   History,
 } from "./Details";
 import NativeHome from "./NativeHome";
+import CometsStory from "./CometsStory";
 import NativeScores from "./NativeScores";
 import { Leagues, League, LeadersTable, Roster } from "./NativeLeagues";
 import NativeProps from "./NativeProps";
@@ -362,7 +363,7 @@ function Screen({ screen, ...props }) {
   const { open, navigate, openExternal } = props;
   switch (screen.type) {
     case "Home":
-      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => navigate("/predict")} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
+      return <NativeHome localStory={<CometsStory {...props} />} navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => navigate("/predict")} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
         people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })}
         openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":

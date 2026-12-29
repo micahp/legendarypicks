@@ -108,7 +108,7 @@ function PicksCard({ picks, onPicks, navigate }) {
   );
 }
 
-export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, active, onPicks, openDfs, children }) {
+export default function NativeHome({ localStory, navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, active, onPicks, openDfs, children }) {
   const s = useStyles();
   const myPicks = usePickRecord();
   useReloadWhenActive(active);
@@ -211,6 +211,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 
       {feed && <FeaturedGames slides={feed.featuredGames} fallbackCard={feed.freeCards[0]} navigate={navigate} />}
       <LeadCard lead={lead} onPicks={onPicks} navigate={navigate} openDfs={openDfs} />
+      {localStory}
 
       {feed && (
         <View style={s.edition}>
