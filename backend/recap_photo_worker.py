@@ -27,6 +27,7 @@ Add --record DIR to save every source response, or --replay DIR to run on saved 
 """
 from __future__ import annotations
 
+import card_image_audit
 import argparse
 import base64
 import datetime as dt
@@ -183,6 +184,7 @@ def paged(t, con, base, params, subject_key, query_key, list_key, max_pages=MAX_
                 (league, subject_key, query_key, state, json.dumps(cursor) if state == "incomplete" else None, pages, len(items),
                  error, dt.datetime.now(dt.timezone.utc).isoformat()))
     con.commit()
+    card_image_audit.followup(con, league, subject_key, query=query_key, state=state, results=len(items), error=error)
     return items, state
 
 
@@ -551,6 +553,8 @@ def _save(con, subject_key, ev, status, reason, league="nfl"):
                 (league, subject_key, ev["source_id"], ev.get("provider", "commons"), rp.POLICY, status, reason, ev.get("sha1"),
                  ev.get("file"), json.dumps(ev, default=str), ev["evidence_at"]))
     con.commit()  # never hold the write lock through the next download: live picks share this database
+    if status == "rejected":
+        card_image_audit.followup(con, league, subject_key, source=ev.get("source_id"), reason=reason, team=ev.get("team"))
 
 
 def prior_evidence(con, lp_id: Optional[str], sha1: Optional[str]) -> Optional[Dict[str, Any]]:

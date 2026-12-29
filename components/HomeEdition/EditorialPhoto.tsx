@@ -1,3 +1,4 @@
+import { imageFailure } from '../../lib/imageFailure'
 import type { EditorialImage } from './types'
 
 // An approved library image, placed at its reviewed focal point (object-position), with the
@@ -13,7 +14,7 @@ export default function EditorialPhoto({ image, className = '', overlay = false 
   return (
     <figure className={`absolute inset-0 m-0 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.url} alt="" loading="lazy" decoding="async"
+      <img src={image.url} onError={() => imageFailure('EditorialPhoto', image.url)} alt="" loading="lazy" decoding="async"
         className="h-full w-full object-cover" style={{ objectPosition: `${image.focal.x}% ${image.focal.y}%` }} />
       {overlay && <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />}
       {label && (

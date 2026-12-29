@@ -14,6 +14,7 @@ Use specifications to determine intended behavior and acceptance tests. Current 
 | Mobile releases | [Release scope, source pins and verification evidence](../../mobile/RELEASES.md) |
 | Game highlights (proposed) | [Official-source discovery and play matching](GAME-HIGHLIGHTS.md) |
 | NFL recap photos (proposed) | [Free photo discovery, ranking and fallbacks](NFL-RECAP-PHOTO-FALLBACKS.md) |
+| Card image audit (in progress) | [What picture each card got, and why](CARD-IMAGE-AUDIT.md) |
 | NBA daily fantasy (DraftKings-style classic) | [Rules, API and screens](NBA-DAILY-FANTASY.md) |
 | NBA weekly fantasy lineups | [Rules and persistence integration contract](NBA-WEEKLY-LINEUPS.md) |
 | Bracket Challenge | [CFP competition and scouting contract](BRACKET-CHALLENGE.md) |

@@ -22,6 +22,7 @@ so a newly published image shows without rebuilding the frontend.
 """
 from __future__ import annotations
 
+import card_image_capture as audit
 import datetime as dt
 import json
 import logging
@@ -171,21 +172,33 @@ def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
                          AND opponent IN (?, '*') AND status='usable'
                          ORDER BY opponent='*', created_at DESC""",
                  (request["league"], str(request["player"]), request["team"], request["opponent"]))
-    if kinds:
-        rows = [r for r in rows if r.get("kind") in kinds]
+    refused = []
+
+    def record(item=None):
+        audit.note(league=request["league"], player=request["player"], team=request["team"],
+                   opponent=request["opponent"], slot=request["slot"], refused=refused,
+                   selected=item and item["id"], image_player=item and item["player_id"],
+                   scene=item and _validation(item).get("scene"), provider=item and item.get("provider"))
+
     rows.sort(key=lambda r: _rank(r, request["opponent"]))
     for item in rows:
         slots = _validation(item).get("slots")
-        if isinstance(slots, dict) and slots.get(request["slot"]) is False:
-            continue
-        if item["test_only"] and not allow:
-            continue
-        if _expired(item.get("expires_at"), now):
-            continue
-        if not (item.get("file") and safe_file(item["file"]) and (media / item["file"]).is_file()):
+        if kinds and item.get("kind") not in kinds:
+            reason = "wrong image kind"
+        elif isinstance(slots, dict) and slots.get(request["slot"]) is False:
+            reason = "crop rejected"
+        elif item["test_only"] and not allow:
+            reason = "test only"
+        elif _expired(item.get("expires_at"), now):
+            reason = "expired"
+        elif not (item.get("file") and safe_file(item["file"]) and (media / item["file"]).is_file()):
             log.error("library image %s is usable but its file %s is missing", item["id"], item.get("file"))
-            continue
-        return {"action": "reuse", "usable": True, "selected": item["id"], "item": item}
+            reason = "file unavailable"
+        else:
+            record(item)
+            return {"action": "reuse", "usable": True, "selected": item["id"], "item": item}
+        refused.append({"id": item["id"], "reason": reason})
+    record()
     return {"action": "queued", "usable": False, "selected": None, "item": None}
 
 
@@ -286,6 +299,9 @@ def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
                           "priority": request.get("priority") or 5}, now)
         except sqlite3.Error as exc:
             log.error("could not queue an image job: %s", exc)
+    if not result["usable"]:
+        audit.note(league=request["league"], player=request["player"], team=request["team"],
+                   slot=request["slot"], pending=True)
     log_lookup(con, request, result, now)
     return {"request": {k: request.get(k) for k in KEYS}, "action": result["action"],
             "selected": result["selected"], "image": image_for(result, request["slot"])}

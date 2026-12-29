@@ -3,6 +3,7 @@
 No publisher traffic and no generated text. The headline is the scoring play that put the
 winner ahead for good. The photo comes from the athlete image library (editorial_images.py).
 """
+import card_image_capture as audit
 import logging
 import re
 import sqlite3
@@ -157,6 +158,7 @@ def _hero(con, summary):
     return hero, mobile, rp.score_graphic("nfl", game, None, colors)
 
 
+@audit.capture("recap")
 def recap(con, summary):
     sides = summary["header"]["competitions"][0]["competitors"]
     won = [s for s in sides if s.get("winner")]
@@ -174,6 +176,8 @@ def recap(con, summary):
         else:
             image = _image(con, summary, names, winner["team"], loser["team"])
     except (editorial_images.LibraryUnavailable, sqlite3.Error):
+        for slot in ("hero", "mobile"):
+            audit.note(league="nfl", game_id=summary["header"].get("id"), slot=slot, error="Image library unavailable")
         LOG.error("Recap photo skipped: image library unavailable", exc_info=True)
         image = None
     color = winner["team"].get("color") or ""

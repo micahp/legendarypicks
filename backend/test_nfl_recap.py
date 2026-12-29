@@ -86,6 +86,7 @@ class Recap(unittest.TestCase):
         self.assertIsNone(recap.recap(self.con, final([], "24", "24")))
 
     def test_photo_is_looked_up_by_espn_id_and_queues_no_paid_job(self):
+        editorial_images.init(self.con)
         self.assertIsNone(recap.recap(self.con, GAME)["image"])
         (self.media / "lawrence.jpg").write_bytes(b"x")
         self.con.execute("""INSERT INTO athlete_images(id, league, player_id, team, status, kind, file, attribution, created_at)

@@ -20,6 +20,7 @@ control for them. Inline playback comes only from sources the page can actually 
 """
 from __future__ import annotations
 
+import card_image_capture as audit
 import datetime as dt
 import logging
 import re
@@ -126,6 +127,7 @@ def clips_for(con, slate: list, L: Dict[str, Callable], absent: dict) -> list:
     return out
 
 
+@audit.capture("live")
 def live(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None) -> Dict[str, Any]:
     L = {**home_edition.LOADERS, **LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)

@@ -30,6 +30,7 @@ A piece that cannot be computed is empty and `absent` names it with a reason.
 """
 from __future__ import annotations
 
+import card_image_capture as audit
 import datetime as dt
 import json
 from contextlib import closing
@@ -287,6 +288,7 @@ def _image(con, L, league: str, player_id, team: Optional[str], opponent: Option
                                "opponent": opponent, "slot": slot, "name": name,
                                "team_name": team_name, "priority": priority}, now)
     except Exception as exc:
+        audit.note(league=league, player=player_id, team=team, slot=slot, error=str(exc) or type(exc).__name__)
         # Named in absent so the payload shows why the page fell back to logos, e.g.
         # "image library unavailable: media folder missing at /app/data/editorial-media".
         absent["images"] = f"image library unavailable: {exc or type(exc).__name__}"
@@ -477,6 +479,7 @@ def load_slate(con, now: dt.datetime, L: Dict[str, Callable], absent: dict) -> t
 
 # --------------------------------------------------------------------------- the edition
 
+@audit.capture("home")
 def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
           research_board: Optional[list] = None) -> dict:
     L = {**LOADERS, **(loaders or {})}

@@ -1,3 +1,4 @@
+import { imageFailure } from '../../lib/imageFailure'
 import { useEffect, useState } from 'react'
 import { leagueLabel, relativeTime } from './newsLabels'
 
@@ -57,7 +58,7 @@ function StoryImage({ story, lead }: { story: EditorialStory; lead?: boolean }) 
   if (!story.image_url || failed) return null
   return (
     <img src={story.image_url} alt="" loading={lead ? 'eager' : 'lazy'}
-      onError={() => setFailed(true)} referrerPolicy="no-referrer"
+      onError={() => { imageFailure('StoryImage', story.image_url); setFailed(true) }} referrerPolicy="no-referrer"
       className={lead
         ? 'aspect-[16/9] w-full bg-zinc-800 object-cover'
         : 'h-20 w-28 shrink-0 rounded-md bg-zinc-800 object-cover sm:h-24 sm:w-32'} />

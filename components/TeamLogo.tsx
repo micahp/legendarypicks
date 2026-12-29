@@ -1,3 +1,4 @@
+import { imageFailure } from '../lib/imageFailure'
 import { useState } from 'react'
 import { logoSrc, remoteTeamLogo, resolveTeamLogo, useLogoIndex, type LogoTeam } from '../lib/teamLogos'
 
@@ -17,7 +18,7 @@ export default function TeamLogo({ league, team, size = 20, className = '', fall
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt={alt} aria-hidden={!alt || undefined} width={size} height={size} loading="lazy"
       decoding="async" referrerPolicy="no-referrer"
-      data-contrast={asset ? index?.lowContrast[asset] : undefined} data-surface={onDark ? 'dark' : undefined} onError={() => setFailed(src)}
+      data-contrast={asset ? index?.lowContrast[asset] : undefined} data-surface={onDark ? 'dark' : undefined} onError={() => { imageFailure('TeamLogo', src); setFailed(src) }}
       className={`lp-team-logo inline-block shrink-0 object-contain ${className}`} />
   )
 }

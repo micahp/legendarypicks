@@ -31,6 +31,7 @@ routes live in ``routers/collectibles.py`` and the scheduled job is ``main()`` b
 """
 from __future__ import annotations
 
+import card_image_capture as audit
 import datetime as dt
 import json
 import logging
@@ -355,11 +356,14 @@ def card_photo(con: sqlite3.Connection, league: str, espn_athlete_id: Optional[s
                                        "reason": "pack card"})
         result = editorial_images.lookup(con, request, kinds=editorial_images.REAL_PHOTOS)
     except Exception:
+        audit.note(league=league, player=player_id, team=team, slot="mobile", error="Card photo lookup failed")
         log.warning("card photo lookup failed for %s %s", league, espn_athlete_id, exc_info=True)
         return None
     item = result.get("item") or {}
     if not result.get("usable") or not item.get("attribution"):
         import athlete_photo_worker
+        audit.note(league=league, player=player_id, team=team, slot="mobile", pending=True,
+                   refused=[{"reason": "missing attribution"}] if item else [])
         athlete_photo_worker.try_enqueue(con, {"league": league, "player_id": player_id, "team": team,
                                                "player": player, "priority": 1, "reason": "collectible card"})
         return None
@@ -829,6 +833,7 @@ def rarity(count: Optional[int], total: Optional[int]) -> Optional[Dict[str, Any
     return {"count": count, "total": total, "percent": pct, "text": text}
 
 
+@audit.capture("collectibles")
 def card_view(con: sqlite3.Connection, row: Dict[str, Any], clips: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     opponent = row["home_abbrev"] if row["team_abbrev"] == row["away_abbrev"] else row["away_abbrev"]
     photo = card_photo(con, row["league"], row["athlete_id"], row["team_abbrev"], opponent,
