@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { hockeyDate } from '../../lib/nhlGoals'
-import { mergeLive, nhlClips, type NhlDay } from './gameFeed'
+import { editionFeed, fillFailed, markUnread, mergeLive, needsRefresh, nhlClips, type NhlDay } from './gameFeed'
 import type { Edition, HomeClip, LiveFeed } from './types'
 
 const LIVE_MS = 60000
@@ -16,15 +16,38 @@ export function useHomeLive(edition: Edition | null): { live: LiveFeed | null; c
   const current = useRef<Edition | null>(edition)
   current.current = edition
   const ready = !!edition
+  const day = edition?.day
+  const revision = edition?.generated_at
+  const resume = useRef<(() => void) | null>(null)
+  // A correction or added game may arrive after the last final stopped polling.
+  useEffect(() => {
+    let prev = latest.current
+    if (!prev || !edition || edition.day !== prev.day) return
+    const filled = fillFailed(prev, edition)
+    if (filled !== prev) {
+      latest.current = prev = filled
+      setLive(filled)
+    }
+    if (needsRefresh(prev)) return
+    const seed = editionFeed(edition)
+    if (!needsRefresh(seed)) return
+    latest.current = mergeLive(prev, { ...seed, clips: prev.clips })
+    setLive(latest.current)
+    resume.current?.()
+  }, [revision])
 
-  // Started once the edition is on screen; a later edition re-read does not restart it.
+  // A new day starts a new slate. Same-day edition refreshes keep the live timer.
   useEffect(() => {
     if (!ready) return
     const ctl = new AbortController()
     let busy = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    const active = (feed: LiveFeed | null) => (feed?.scoreboard || current.current?.scoreboard || [])
-      .some((g) => g.state === 'in' || g.state === 'pre')
+    // A new edition can restart a completed slate, including across Central midnight.
+    if (!latest.current || latest.current.day !== day) {
+      latest.current = editionFeed(current.current!)
+      setLive(null)
+      setNhl([])
+    }
 
     async function refresh() {
       if (busy || document.hidden) return
@@ -34,16 +57,24 @@ export function useHomeLive(edition: Edition | null): { live: LiveFeed | null; c
         if (!r.ok) throw new Error(String(r.status))
         const next: LiveFeed = await r.json()
         if (!Array.isArray(next?.scoreboard) || !Array.isArray(next?.clips)) throw new Error('bad live payload')
+        if (ctl.signal.aborted) return
         latest.current = mergeLive(latest.current, next)
         setLive(latest.current)
         if (process.env.NODE_ENV === 'development') await refreshNhl(latest.current)
       } catch (e: any) {
         // Keep the last good data on screen; the next tick tries again.
-        if (e?.name !== 'AbortError') console.warn('Home live refresh failed', e)
+        if (e?.name !== 'AbortError') {
+          console.warn('Home live refresh failed', e)
+          const unread = markUnread(latest.current!)
+          if (unread !== latest.current) {
+            latest.current = unread
+            setLive(unread)
+          }
+        }
       } finally {
         busy = false
         clearTimeout(timer)
-        if (!ctl.signal.aborted && active(latest.current)) timer = setTimeout(refresh, LIVE_MS)
+        if (!ctl.signal.aborted && latest.current && needsRefresh(latest.current)) timer = setTimeout(refresh, LIVE_MS)
       }
     }
 
@@ -65,10 +96,11 @@ export function useHomeLive(edition: Edition | null): { live: LiveFeed | null; c
     }
 
     const onVisible = () => { if (!document.hidden) refresh() }
+    resume.current = onVisible
     refresh()
     document.addEventListener('visibilitychange', onVisible)
-    return () => { ctl.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
-  }, [ready])
+    return () => { resume.current = null; ctl.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
+  }, [ready, day])
 
   const games = live?.scoreboard || edition?.scoreboard || []
   return { live, clips: [...(live?.clips || []), ...nhlClips(nhl, games)] }

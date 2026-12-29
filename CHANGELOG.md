@@ -1,3 +1,10 @@
+## v10.5.3
+
+### Today’s Edition
+
+- Home serves the last published edition while the next daily edition builds in the background. Scores refresh separately.
+- The production API uses the Home changes isolated in `f5262a4f` on the production backend baseline. The scheduled publisher runs on the host from `3017dee9`. This release leaves NFL settlement and the web frontend unchanged.
+
 ## v10.5.2
 
 ### Game Info

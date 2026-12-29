@@ -1,0 +1,9 @@
+[Unit]
+Description=Recheck upcoming game leads (%i)
+
+[Timer]
+OnCalendar=*-*-* *:05/10:00
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

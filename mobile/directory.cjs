@@ -235,11 +235,13 @@ function preferences(saved = {}) {
     follows: [],
     hidden: [],
     known: [],
-    theme: "System",
+    theme: "Dark",
     homeState: "",
     hometown: "",
     ...saved,
   };
+  // Older versions saved "System" for everyone. Keep it only when the person picked it.
+  if (p.theme === "System" && !p.themeChosen) p.theme = "Dark";
   if (p.sports) return p;
   p.sports = [
     ...new Set(

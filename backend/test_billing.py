@@ -239,9 +239,12 @@ class Gate(unittest.TestCase):
         self.assertFalse(entitlements.is_free(self.con, 15007, "receiving_yards", "nfl", now=self.now))
         self.assertFalse(entitlements.is_free(self.con, 15008, "rushing_yards", "nfl", now=self.now))
 
-    def test_free_cards_belong_to_their_day(self):
+    def test_free_cards_last_until_the_next_edition(self):
         import datetime as dt
         tomorrow = self.now + dt.timedelta(days=1)
+        self.assertTrue(entitlements.is_free(self.con, 15007, "rushing_yards", "nfl", now=tomorrow))
+        entitlements.record_free_cards(self.con, [{"league": "nfl", "player_id": 15008, "market": "receptions"}], tomorrow)
+        self.assertTrue(entitlements.is_free(self.con, 15008, "receptions", "nfl", now=tomorrow))
         self.assertFalse(entitlements.is_free(self.con, 15007, "rushing_yards", "nfl", now=tomorrow))
 
     def test_gate_off_lets_everything_through(self):

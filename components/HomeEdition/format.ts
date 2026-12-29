@@ -37,7 +37,8 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
 }
 
 // "Los Angeles Rams at Seattle Seahawks · Fri, Dec 25 · 7:15 pm CT" -> parts the lead kicker uses
-export function kickerTime(lead: { start_time: string; frozen: boolean; state: string }): string {
+export function kickerTime(lead: { start_time: string; frozen: boolean; state: string; unconfirmed?: boolean }): string {
+  if (lead.unconfirmed) return 'BEFORE THE GAME'
   if (lead.frozen) return lead.state === 'post' ? 'FINAL · BEFORE THE GAME' : 'LIVE · BEFORE THE GAME'
   return `PREGAME · ${clockCT(lead.start_time)} CT`
 }

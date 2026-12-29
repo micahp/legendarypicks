@@ -45,7 +45,7 @@ from contextlib import closing
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Header, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from _core import _db
 import check_nfl_schedule_scores as cs
@@ -400,25 +400,21 @@ def home_featured():
 
 # ── the homepage edition: pregame stories and prop research (home_edition.py) ─────────────
 
-EDITION_CACHE_SECONDS = 60
-_edition_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
-
-
-def _edition(con) -> Dict[str, Any]:
-    import time
-    import home_edition
-    if _edition_cache["payload"] is None or time.monotonic() - _edition_cache["at"] > EDITION_CACHE_SECONDS:
-        _edition_cache["payload"] = home_edition.build(con)
-        _edition_cache["at"] = time.monotonic()
-    return _edition_cache["payload"]
+def _published_edition(*, include_research: bool = False):
+    from _core import DB
+    import home_edition_store
+    result = home_edition_store.read(DB, include_research=include_research)
+    if result is None:
+        raise HTTPException(status_code=503, detail="No edition has been published",
+                            headers={"Retry-After": "30", "Cache-Control": "no-store"})
+    return result
 
 
 @router.get("/api/home/edition")
 def home_edition_payload():
-    with closing(_db()) as con:
-        con.row_factory = sqlite3.Row
-        payload = _edition(con)
-    return JSONResponse(payload, headers={"X-LP-Data-Source": "db"})
+    body, _, _ = _published_edition()
+    return Response(body, media_type="application/json", headers={"X-LP-Data-Source": "published",
+                                                                   "Cache-Control": "no-store"})
 
 
 LIVE_CACHE_SECONDS = 30
@@ -428,7 +424,7 @@ _live_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
 @router.get("/api/home/live")
 def home_live_payload():
     """The homepage's once-a-minute refresh: scoreboard rows and stored clip metadata, read in
-    bulk (home_live.py). Research, leads and stories stay on the 60-second edition."""
+    bulk (home_live.py). Research, leads and stories stay on the published edition."""
     import time
     import home_live
     if _live_cache["payload"] is None or time.monotonic() - _live_cache["at"] > LIVE_CACHE_SECONDS:
@@ -461,13 +457,13 @@ def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 2
     row's windows; everyone else gets them on the free cards only."""
     import entitlements
     import home_edition
+    now = dt.datetime.now(dt.timezone.utc)
+    _, edition, rows = _published_edition(include_research=True)
     pro = entitlements.account_is_pro(authorization)
     limit = max(1, min(int(limit), 50))
     offset = max(0, int(offset))
-    with closing(_db()) as con:
-        con.row_factory = sqlite3.Row
-        return home_edition.research(con, q=q[:80], league=league[:10], offset=offset, limit=limit,
-                                     edition=_edition(con), pro=pro)
+    return home_edition.research(None, q=q[:80], league=league[:10], offset=offset, limit=limit,
+                                 now=now, edition=edition, pro=pro, published_rows=rows)
 
 
 @router.post("/api/home/research-open")

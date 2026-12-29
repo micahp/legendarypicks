@@ -57,6 +57,9 @@ backend/venv/
 # Same root cause as the .dockerignore miss that baked 7.45GB into an image.
 backend/data/picks.db*
 backend/data/picks.dev.db*
+backend/data/*.home-edition.jsonl
+backend/data/*.home-edition.lock
+backend/data/*.prop-provider-exclusions.json
 backend/data/nhl-model.dev.sqlite3*
 backend/data/tennis_v2_research.sqlite3*
 # Paid athlete images (docs/research/editorial-images). Ignored so git clean leaves them alone.

@@ -5,7 +5,7 @@ import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
 import GameFeedView from '../components/HomeEdition/GameFeed'
 import { HomePlayerProvider, usePlayer, xClips } from '../components/HomeEdition/HomePlayer'
-import { buildGameFeed, pinOf, type Pin } from '../components/HomeEdition/gameFeed'
+import { buildGameFeed, pinOf, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
 import { useHomeLive } from '../components/HomeEdition/useHomeLive'
 import ForYou from '../components/HomeEdition/ForYou'
 import { useForYou } from '../components/HomeEdition/useForYou'
@@ -18,8 +18,8 @@ import type { Edition, Load } from '../components/HomeEdition/types'
 // pregame storytelling for acquisition and historical prop research for Legendary Pro. Every
 // number comes from GET /api/home/edition; a piece that cannot be read is left out, never
 // replaced by a placeholder figure.
-// Stories, leads and research change slowly: the edition is read again every few minutes
-// while the tab is visible (scores and clips refresh separately, useHomeLive). A failed
+// Stories, leads and research are published once a day: the edition is read again every few
+// minutes while the tab is visible, to pick up the next one (scores and clips refresh separately, useHomeLive). A failed
 // re-read keeps the edition on screen.
 const EDITION_MS = 5 * 60000
 function useEdition(): Load<Edition> {
@@ -91,18 +91,23 @@ export default function Home() {
 // Game content runs Live → Upcoming → Past on phone and desktop from one ordering
 // (components/HomeEdition/gameFeed.ts, docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md).
 // One tree serves both layouts, so no hidden copy fetches, plays or polls a second time.
-function EditionView({ e }: { e: Edition }) {
-  const { live, clips } = useHomeLive(e)
+function EditionView({ e: edition }: { e: Edition }) {
+  const { live, clips } = useHomeLive(edition)
+  const scoreboard = live?.scoreboard || edition.scoreboard
+  const e = useMemo(() => reconcileEdition(edition, scoreboard, Date.now(), live?.withdrawn), [edition, scoreboard, live?.withdrawn])
   const player = usePlayer()
   const all = useMemo(() => [...clips, ...xClips()], [clips])
-  const scoreboard = live?.scoreboard || e.scoreboard
   const unpinned = useMemo(() => buildGameFeed({ edition: e, scoreboard, clips: all }), [e, scoreboard, all])
   // While a clip plays, games hold their place: a refresh updates badges, never the layout.
   const pin = useRef<Pin | null>(null)
   const s = player?.session
-  const playing = !!s && !(s.mode === 'all' && s.done)
-  if (playing && !pin.current) pin.current = pinOf(unpinned)
-  if (!playing) pin.current = null
+  const playing = s && !s.done ? (s.mode === 'single' ? s.key : 'all') : null
+  const previous = useRef<string | null>(null)
+  if (previous.current !== playing) {
+    const visible = pin.current ? buildGameFeed({ edition: e, scoreboard, clips: all, pin: pin.current }) : unpinned
+    pin.current = playing ? pinOf(visible, s?.mode === 'single' ? s.key : undefined) : null
+    previous.current = playing
+  }
   const feed = pin.current ? buildGameFeed({ edition: e, scoreboard, clips: all, pin: pin.current }) : unpinned
   // For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md) sits below the game feed and its
   // carousel, mounted once for both layouts. Your Picks shares its picks read and leaves out the
@@ -136,7 +141,7 @@ function EditionView({ e }: { e: Edition }) {
           <YourPicks shared={picks} hide={hide} />
         </aside>
       </div>
-      <div className="mt-10"><ResearchSection research={e.research} order={feed.order} /></div>
+      <div className="mt-10"><ResearchSection research={e.research} order={feed.order} games={scoreboard} withdrawn={live?.withdrawn} /></div>
     </>
   )
 }

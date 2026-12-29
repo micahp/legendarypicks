@@ -34,11 +34,15 @@ import card_image_capture as audit
 import datetime as dt
 import json
 from contextlib import closing
+import logging
 import re
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional
 
 import story_lead
+from prop_provider_health import ProviderHealthUnavailable
+
+LOG = logging.getLogger(__name__)
 
 try:
     from zoneinfo import ZoneInfo
@@ -150,12 +154,10 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict:
 
 
 def load_image(con, request: dict, now: dt.datetime) -> dict:
-    """The library photo for one slot (editorial_images.py): real photographs only, never an
-    illustration or a generative edit (Micah, 2026-12-28: "the homepage previews should always
-    show a real photo using the free pipeline"). Never generates; a miss queues the athlete on
-    the free photo queue (athlete_photo_worker.py), which spends nothing."""
+    """The library's real photo for this slot. The edition publisher records misses."""
     import editorial_images
-    return editorial_images.resolve(con, request, now=now, kinds=editorial_images.REAL_PHOTOS, queue="free")
+    result = editorial_images.lookup(con, request, now=now, kinds=editorial_images.REAL_PHOTOS)
+    return {"image": editorial_images.image_for(result, request["slot"])}
 
 
 def load_team_image(con, league: str, teams: list, slot: str, now: dt.datetime) -> Optional[dict]:
@@ -165,7 +167,8 @@ def load_team_image(con, league: str, teams: list, slot: str, now: dt.datetime) 
 
 
 def load_trending(con, day: str) -> list:
-    _ensure_opens(con)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='research_opens'").fetchone():
+        return []
     names = ("pl.name", "pl.team", "LEFT JOIN players pl ON pl.id = o.player_id")
     if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='players'").fetchone():
         names = ("NULL", "NULL", "")
@@ -311,7 +314,8 @@ def _research_card(lead: dict, frozen: bool) -> dict:
         "league": lead.get("league"), "game_id": lead.get("game_id"), "header": lead.get("header"),
         "player_id": f.get("player_id"), "player": f.get("player"), "team": f.get("team"),
         "market": f.get("market"), "market_label": f.get("market_label"), "line": f.get("line"),
-        "provider": f.get("provider"), "captured_at": f.get("captured_at"),
+        "provider": f.get("provider"), "provider_source": f.get("provider_source"),
+        "captured_at": f.get("captured_at"),
         "windows": f.get("windows") or [], "chart": f.get("chart") or [],
         "last_five": f.get("last_five") or [], "history": (lead.get("links") or {}).get("history"),
         "frozen": frozen,
@@ -319,10 +323,11 @@ def _research_card(lead: dict, frozen: bool) -> dict:
 
 
 def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
-                  free: Dict[tuple, dict]) -> list:
+                  free: Dict[tuple, dict], absent: Dict[str, str]) -> list:
     """Every pregame main line on today's board for the lead leagues, one per player and
     market, chosen by the audit's rule. Free cards carry their windows; the rest do not."""
     rows = []
+    exclusions: dict[str, set[str] | None] = {}
     for g in slate:
         if g["league"] not in LEAD_LEAGUES or g["state"] != "pre":
             continue
@@ -330,9 +335,18 @@ def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
         if start is None or start <= now:
             continue
         lg = g["league"]
+        if lg not in exclusions:
+            try:
+                exclusions[lg] = story_lead.unusable_providers(L["provider_health"](con, lg, now))
+            except ProviderHealthUnavailable as exc:
+                LOG.warning("Withholding pregame research: %s", exc)
+                absent[f"research_{lg}"] = str(exc)
+                exclusions[lg] = None
+        unusable = exclusions[lg]
+        if unusable is None:
+            continue
         teams = {g["home"]["abbrev"], g["away"]["abbrev"]} - {None}
         props = L["board_props"](con, lg, g["game_id"], start)
-        unusable = story_lead.unusable_providers(L["provider_health"](con, lg, now))
         markets = {}
         for p in props:
             key = (p.get("market") or "").split("___")[0].lower()
@@ -349,6 +363,7 @@ def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
                 "player_id": line["player_id"], "player": line["player_name"], "team": line["player_team"],
                 "market": line["market"], "market_label": market_label(line["market"]),
                 "line": float(line["line"]), "provider": story_lead.provider_label(line["source"]),
+                "provider_source": line["source"],
                 "captured_at": story_lead._iso(line["captured"]),
                 "free": bool(card), "windows": card["windows"] if card else None,
                 "history": (f"/player/{line['player_id']}?league={lg}&market={line['market']}"
@@ -407,6 +422,7 @@ def trending(raw: list, rows: list, free: Dict[tuple, dict]) -> list:
         out.append({"league": t["league"], "player_id": t["player_id"],
                     "player": t.get("player") or (on_board or {}).get("player"),
                     "team": t.get("team") or (on_board or {}).get("team"), "market": t["market"], "market_label": market_label(t["market"]),
+                    "game_id": on_board["game_id"] if on_board else None,
                     "line": on_board["line"] if on_board else None, "opens": t["opens"],
                     "free": key in free,
                     "history": on_board["history"] if on_board else
@@ -464,7 +480,8 @@ def load_slate(con, now: dt.datetime, L: Dict[str, Callable], absent: dict) -> t
 # --------------------------------------------------------------------------- the edition
 
 @audit.capture("home")
-def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None) -> dict:
+def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
+          research_board: Optional[list] = None) -> dict:
     L = {**LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)
     day = ct_day(now)
@@ -483,6 +500,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             continue
         lead = out.get("lead")
         if not lead:
+            if out.get("status") == "provider_health_unavailable":
+                absent[f"lead_{g['league']}"] = "provider health unavailable"
             continue
         frozen = bool(out.get("frozen"))
         current = out.get("current")
@@ -516,8 +535,10 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             l["images"] = {slot: _team_image(con, L, l["league"], game, f["team"], slot, now, absent) for slot in slots}
     lead = leads[0] if leads else None
     if lead is None:
-        absent["lead"] = ("no game today has a verified featured prop" if slate
-                          else "no games on today’s slate")
+        absent["lead"] = (
+            "provider health unavailable" if "provider health unavailable" in absent.values()
+            else "no game today has a verified featured prop" if slate else "no games on today’s slate"
+        )
     discoveries = leads[1:1 + DISCOVERIES]
 
     free_cards = [_research_card(l, l["frozen"]) for l in leads[:FREE_CARDS]]
@@ -559,8 +580,10 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     if not around and "around" not in absent:
         absent["around"] = "no injury, trade or staff news in the last 48 hours"
 
-    rows = research_rows(con, now, slate, L, free)
-    if not rows:
+    rows = research_rows(con, now, slate, L, free, absent)
+    if research_board is not None:
+        research_board.extend(rows)
+    if not rows and not any(key.startswith("research_") for key in absent):
         absent["research"] = "no pregame lines on today's board"
     counts: Dict[str, int] = {}
     for r in rows:
@@ -600,17 +623,24 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
 
 def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 25,
              now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
-             edition: Optional[dict] = None, pro: bool = False) -> dict:
+             edition: Optional[dict] = None, pro: bool = False, published_rows: Optional[list] = None) -> dict:
     """Search today's board. The free cards come from the edition, so a search never unlocks
     a row the homepage keeps locked."""
     L = {**LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)
     edition = edition or build(con, now=now, loaders=L)
     free = {(c["league"], c["player_id"], c["market"]): c for c in edition.get("free_research") or []}
-    rows = research_rows(con, now, edition.get("scoreboard") or [], L, free)
+    absent: Dict[str, str] = {}
+    if published_rows is None:
+        rows = research_rows(con, now, edition.get("scoreboard") or [], L, free, absent)
+    else:
+        rows = [row for row in published_rows if (start := _parse(row.get("start_time"))) and start > now]
+        absent = {key: reason for key, reason in edition.get("absent", {}).items() if key.startswith("research_")}
     out = search_rows(rows, q=q, league=league, offset=offset, limit=limit)
     if pro:
         out["rows"] = [with_windows(r, L) for r in out["rows"]]
+    if absent:
+        out["absent"] = absent
     return {**out, "q": q, "league": league or "all"}
 
 

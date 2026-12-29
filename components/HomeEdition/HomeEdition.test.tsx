@@ -18,6 +18,9 @@ function respond(url: string) {
 beforeEach(() => { (global as any).fetch = jest.fn((url: string) => respond(url)) })
 
 describe('homepage edition', () => {
+  // The fixture's day: its games have not all been played yet.
+  beforeEach(() => { jest.spyOn(Date, 'now').mockReturnValue(Date.parse(edition.generated_at)) })
+  afterEach(() => { jest.restoreAllMocks() })
   it('leads with the story lead and its free research card', async () => {
     await act(async () => { render(<Home />) })
     await waitFor(() => expect(screen.getAllByText(edition.lead!.headline).length).toBeGreaterThan(0))

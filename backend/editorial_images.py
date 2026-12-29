@@ -163,9 +163,10 @@ def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
     for key in KEYS:
         if not request.get(key):
             raise ValueError(f"Specify {key}")
-    init(con)
     now = _now(now)
     media = _media(media)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='athlete_images'").fetchone():
+        return {"action": "queued", "usable": False, "selected": None, "item": None}
     allow = ALLOW_TEST_ONLY if allow_test_only is None else allow_test_only
     rows = _rows(con, """SELECT * FROM athlete_images WHERE league=? AND player_id=? AND team=?
                          AND opponent IN (?, '*') AND status='usable'
@@ -226,7 +227,8 @@ def team_photo(con, league: str, teams, slot: str, now: Optional[dt.datetime] = 
     """For a story about a game, not a player: the best real photo of an active player on one of
     these teams, first team first at equal tier. The caption names him, so nobody has to guess who
     is shown. None when neither team has one; the page then draws its team graphic."""
-    init(con)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='athlete_images'").fetchone():
+        return None
     found = []
     for order, team in enumerate(t for t in teams if t):
         for (pid,) in con.execute("""SELECT DISTINCT i.player_id FROM athlete_images i JOIN players p
@@ -271,14 +273,16 @@ def log_lookup(con, request: Dict[str, str], result: Dict[str, Any], now: dt.dat
                      request["opponent"], request["slot"], result["action"], result["selected"]))
         con.commit()
     except sqlite3.Error:
-        pass  # logging never blocks the page
+        log.exception("could not record editorial image lookup")
 
 
 def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
-            kinds: Optional[tuple] = None, queue: str = "paid") -> Dict[str, Any]:
-    """Serve a usable asset, or queue the athlete (opponent-neutral) and serve nothing. queue
+            kinds: Optional[tuple] = None, queue: str = "paid", *, schema_ready: bool = False) -> Dict[str, Any]:
+    """Resolve an asset and record demand in a publisher or operator command. queue
     "free" puts a miss on the free photo queue (athlete_photo_worker.py), which never spends;
     "paid" keeps the original behaviour (editorial_pipeline.py's image_jobs)."""
+    if not schema_ready:
+        init(con)
     now = _now(now)
     result = lookup(con, request, now=now, kinds=kinds)
     if not result["usable"] and queue == "free":

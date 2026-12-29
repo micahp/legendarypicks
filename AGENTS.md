@@ -168,6 +168,14 @@ No LP live forecast/lock/grading updates, production writes, shared engine chang
 - Latest state: the newest `docs/CONTEXT-*.md` and any `docs/HANDOFF-*.md` for your area.
 
 ## Repo and servers (11, 12)
+- **There is one mobile app, and it reads prod** (`https://legendarypicks.xyz/api`, the default in
+  `mobile/apiClient.cjs`). Dev (:3096, :8096, `picks.dev.db`) feeds only the dev website, unless a
+  build sets `EXPO_PUBLIC_LP_API_BASE`. A backend fix, job or timer on dev changes nothing in the
+  app: it needs a prod backend release, with the owner's go. Never report a dev change as fixed on
+  mobile, or ask the owner to test it in the app.
+- **`@dev` and `@prod` timers belong to a server and its database, not to an app version.** Before
+  adding a pair, say what reads each side. Prod feeds the app and the live website. Add a dev timer
+  only if the dev website needs that data to stay fresh; otherwise run the job by hand when testing.
 - `/root/legendarypicks` is the managed `dev` checkout serving :3096 and :8096. Work in your own
   worktree unless the change is small: `git worktree add /root/lp-<task> -b feat/<task> dev`. A small
   change may go directly on `dev` in this checkout. Never `git switch`; never

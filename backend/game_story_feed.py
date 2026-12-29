@@ -232,14 +232,17 @@ def _photos(con, items):
     return out
 
 
-def enrich(con, cards):
+def enrich(con, cards, *, now=None):
     """The one enrichment shared by the News list, the News detail and Home: final angle for
     recaps, NFL recap photo or score graphic, and the stored lead for previews. A failure to load
     preview leads never stops the recap enrichment."""
-    leads = {}
+    preview_leads, recap_leads = {}, {}
     try:
         import story_lead
-        leads = story_lead.stored_headlines(con, [(c["league"], c["game_id"]) for c in cards])
+        preview_keys = {(c["league"], c["game_id"]) for c in cards if c["kind"] == "preview"}
+        recap_keys = [(c["league"], c["game_id"]) for c in cards if c["kind"] == "recap"]
+        preview_leads = story_lead.stored_headlines(con, list(preview_keys), preview_keys=preview_keys, now=now)
+        recap_leads = story_lead.stored_headlines(con, recap_keys)
     except Exception:
         LOG.exception("story lead lookup failed")
     items = []
@@ -247,7 +250,7 @@ def enrich(con, cards):
         game = angle = None
         if card["kind"] == "recap":
             try:
-                card, game, angle = _final(con, card, leads.get((card["league"], card["game_id"])))
+                card, game, angle = _final(con, card, recap_leads.get((card["league"], card["game_id"])))
             except Exception:
                 LOG.exception("final angle failed for %s:%s", card["league"], card["game_id"])
         items.append((card, game, angle))
@@ -263,7 +266,7 @@ def enrich(con, cards):
         cards = [c for c, _, _ in items]
     out = []
     for card in cards:
-        lead = leads.get((card["league"], card["game_id"])) if card["kind"] == "preview" else None
+        lead = preview_leads.get((card["league"], card["game_id"])) if card["kind"] == "preview" else None
         if lead and lead.get("headline"):
             card = {**card, "title": lead["headline"], "lead": lead,
                     "link": f"/game/{card['league']}/{card['game_id']}?story=lead"}
@@ -273,8 +276,8 @@ def enrich(con, cards):
     return out
 
 
-def _with_leads(con, cards):
-    return enrich(con, cards)
+def _with_leads(con, cards, *, now=None):
+    return enrich(con, cards, now=now)
 
 
 @audit.capture("news_detail")
@@ -289,6 +292,6 @@ def detail(con, league, game_id, kind):
 @audit.capture("news")
 def list_cards(con, *, limit=20, league=None, now=None):
     cards = game_story_feed(con, now=now, league=league)
-    shown = _with_leads(con, cards[:limit])
+    shown = _with_leads(con, cards[:limit], now=now)
     return {"stories": [{k: v for k, v in c.items() if k != "body"} for c in shown],
             "leagues": sorted({c["league"] for c in cards})}

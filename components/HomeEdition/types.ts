@@ -24,6 +24,8 @@ export interface HomeClip {
 export interface LiveFeed {
   contract: string; generated_at: string; day: string
   scoreboard: SlateGame[]; clips: HomeClip[]; failed: string[]; absent?: Record<string, string>
+  // Set by the page (gameFeed.ts mergeLive): games seen called off that have left the slate.
+  withdrawn?: string[]
 }
 // An approved image from the library (backend/editorial_images.py). Null means none is
 // approved for that player, team, opponent and slot: the card keeps its team color.
@@ -46,6 +48,7 @@ export interface Lead {
   league: string; game_id: string; header: string; headline: string; body: string
   window_title: string; window_text: string; caveat: string; stakes: string[]
   start_time: string; updated_at?: string; frozen: boolean; state: string
+  unconfirmed?: boolean // the game left the slate and no final was read (gameFeed.ts reconcileEdition)
   images?: Record<string, EditorialImage | null>
   featured: {
     player_id: number; player: string; team: string; market: string; market_label: string
@@ -74,9 +77,11 @@ export interface StoryCard {
 }
 export interface AroundItem { league: string; headline: string; url: string; source: string; published: string; layer: string }
 export interface TrendingItem {
+  game_id?: string | null
   league: string; player_id: number; player: string | null; team: string | null; market: string
   market_label: string; line: number | null; opens: number; free: boolean; history: string
 }
+// `research.trimmed`: the page left out rows whose game has started, so the counts are old.
 export interface Edition {
   contract: string; generated_at: string; day: string
   scoreboard: SlateGame[]
@@ -86,7 +91,7 @@ export interface Edition {
   free_research: ResearchCard[]
   stories: StoryCard[]
   around: AroundItem[]
-  research: { leagues: { league: string; label: string; count: number }[]; total: number; free: number; rows: ResearchRow[] }
+  research: { leagues: { league: string; label: string; count: number }[]; total: number; free: number; rows: ResearchRow[]; trimmed?: boolean }
   trending: TrendingItem[]
   absent: Record<string, string>
 }

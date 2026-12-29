@@ -12,7 +12,7 @@ The athlete snapshot uses [Sleeper player records](https://docs.sleeper.com/#pla
 
 Home, Scores and Props are tabs. Play links to UFC picks and lineups, the Bracket Challenge and Predict. More opens a sheet with Leagues, News, Predict, Esports, the Bracket Challenge and UFC picks (`MORE` in `nativeRoutes.cjs`). These screens use the existing Legendary Picks API. Their deeper routes link into the native app where supported.
 
-The native request client uses `https://legendarypicks.xyz/api` by default. An optional `EXPO_PUBLIC_LP_API_BASE` may point to another authorized HTTPS `/api` host. `EXPO_PUBLIC_LP_WEB_ORIGIN` configures first-party web links separately. Neither setting is a secret.
+The native request client uses `https://legendarypicks.xyz/api` by default. An optional `EXPO_PUBLIC_LP_API_BASE` may point to another authorized HTTPS `/api` host. `EXPO_PUBLIC_LP_WEB_ORIGIN` configures first-party web links separately. There is no separate dev app: by default, backend changes on dev do not reach it until prod is released. Neither setting is a secret.
 
 The app stores guest preferences and follows in Expo SQLite, local competition identifiers in AsyncStorage and the shared sign-in session in SecureStore. CFP entries are account-owned. Expo Audio powers game radio, and the UFC optimizer can import a lineup file through the document picker.
 

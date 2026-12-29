@@ -29,6 +29,8 @@ runners). Whether rows arrive is the only honest instrument.
 """
 from typing import Dict, List, Optional
 
+from prop_provider_health import MAX_AGE_HOURS as PROP_PROVIDER_HEALTH_STALE_HOURS
+
 from mls_resolution import cutover_enabled
 
 
@@ -47,6 +49,20 @@ def _published_roster_step() -> List[str]:
 # is the failure mode that took all three ESPN hosts down on 2026-08-18. See
 # `.claude/skills/espn-request-budget`.
 JOBS: List[Dict[str, object]] = [
+    {
+        "id": "prop_provider_health",
+        "cadence_min": 30,
+        "timeout_sec": 120,
+        "host_lock": "prop_provider_health",
+        "steps": [["prop_provider_health.py"]],
+        "needs_api_base": False,
+        "freshness": [{
+            "table": "prop_provider_health",
+            "date_column": "calculated_at",
+            "stale_hours": PROP_PROVIDER_HEALTH_STALE_HOURS,
+            "label": "pregame prop provider audit",
+        }],
+    },
     {
         "id": "soccer_logs",
         "cadence_min": 60,

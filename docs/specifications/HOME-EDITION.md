@@ -24,7 +24,25 @@ there writes a sentence or computes a comparison of its own.
 | `research` | Every pregame main line on today's board (`story_lead._main_lines`, the audit rule below). The line is always shown; L5/L10/L20 only on the free cards. `GET /api/home/research?q=&league=` searches it |
 | `trending` | Players and markets whose prop chart was opened most today (`research_opens`, counted by `POST /api/home/research-open` when a chart opens on the player page). Empty until someone opens one |
 
-A piece that cannot be computed is empty and `absent` names it. The response is cached 60 seconds.
+A piece that cannot be computed is empty and `absent` names it. `publish_home_edition.py` evaluates
+the leads, ranks the research board, and records image demand and free-card access in the background.
+It replaces the edition and research board together after a successful build. There is one edition
+a Central day. The API serves the last published edition until the next one replaces it, so Home
+never waits for a build. A provider excluded during the day takes down only the leads, cards,
+stories and rows that quote it. `/api/home/live` refreshes scores and clips every minute, and the
+page marks a lead as started or finished from those scores.
+
+Seed the provider-health job and publish the first edition for each target database before switching
+its API to the published response. The API returns 503 with Retry-After only when no edition was ever
+published. The `legendarypicks-home-edition@dev` and `@prod` timers run the publisher at 4 AM
+America/Chicago, after the last West Coast games. A failed build retries at five-minute intervals up
+to three times, reports through the systemd alert service, and is tried again every hour. A run that
+finds today's edition does nothing; `--force` rebuilds it. A missed run catches up after boot.
+Opening or refreshing Home never starts a build.
+The separate `legendarypicks-game-leads@` timer checks upcoming games every ten minutes for News
+and game detail within the 15-minute freshness window. It never publishes an edition or processes photos.
+Editorial content, including recaps, injury items, research and trending, reflects the daily
+publication time.
 
 **Line rule (prop history audit).** Each provider is judged alone. Its main line comes from its
 last pregame capture: the only line, or the two-sided line closest to even money. A provider

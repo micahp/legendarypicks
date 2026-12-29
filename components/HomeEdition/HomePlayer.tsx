@@ -12,7 +12,7 @@ import { bcFactory, loadBrightcove, playerElement, type BcPlayer } from '../../l
 // a Play control; a publisher page link is shown as a labeled link.
 
 type Session =
-  | { mode: 'single'; key: string }
+  | { mode: 'single'; key: string; done?: 'end' }
   | { mode: 'all'; queue: HomeClip[]; index: number; failures: number; done?: 'end' | 'failed' }
 
 interface PlayerApi {
@@ -52,6 +52,7 @@ export function HomePlayerProvider({ children }: { children: React.ReactNode }) 
     stop: () => setSession(null),
     // A standalone clip ends in place. Watch all moves on, and stops after the last clip.
     ended: (clip) => setSession((s) => {
+      if (s?.mode === 'single') return s.key === clipKey(clip) ? { ...s, done: 'end' } : s
       if (!s || s.mode !== 'all' || clipKey(s.queue[s.index]) !== clipKey(clip)) return s
       return s.index + 1 < s.queue.length ? { ...s, index: s.index + 1, failures: 0 } : { ...s, done: 'end' }
     }),
@@ -119,7 +120,8 @@ function SourceLink({ clip, className = '' }: { clip: HomeClip; className?: stri
 // never jumps; the score, headline and the card's Game link stay where they are.
 export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?: boolean }) {
   const player = usePlayer()
-  const active = player?.session?.mode === 'single' && player.session.key === clipKey(clip)
+  // After the end the poster returns: the card may move then, and a remounted player would start again.
+  const active = player?.session?.mode === 'single' && !player.session.done && player.session.key === clipKey(clip)
   const time = duration(clip.duration)
   if (!embeddable(clip)) {
     // A publisher page link: no Play control, because LP cannot play it here.
@@ -146,7 +148,7 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
   if (active) {
     return (
       <div className="space-y-1.5">
-        <ClipPlayer clip={clip} />
+        <ClipPlayer clip={clip} onEnded={() => player?.ended(clip)} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold text-lp-text">{clip.headline}</span>
           <span className="flex items-center gap-3">

@@ -88,19 +88,22 @@ def test_fail_closed(monkeypatch):
     assert error.value.status_code == 403
 
 
-def test_cache_hit_adds_nothing_and_does_not_touch_schema(tmp_path, monkeypatch):
-    import home_edition
+def test_published_reads_add_nothing_and_do_not_touch_schema(tmp_path, monkeypatch):
+    import _core
+    import home_edition_store
     from routers import home
-    from test_home_edition import world
-    monkeypatch.setattr(capture, "destination", lambda con: tmp_path)
+    from test_home_edition import world, build
+    path = str(tmp_path / "picks.db")
+    folder = audit.directory(path)
+    monkeypatch.setattr(_core, "DB", path)
+    monkeypatch.setattr(capture, "destination", lambda con: folder)
     w = world()
-    original = home_edition.build
-    monkeypatch.setattr(home_edition, "build", lambda con: original(con, loaders=w["loaders"]))
-    monkeypatch.setattr(home, "_edition_cache", {"payload": None, "at": 0})
-    first = home._edition(w["con"])
-    file, = tmp_path.iterdir()
+    first = build(w)
+    home_edition_store.publish(path, first, [])
+    file, = folder.iterdir()
     before = file.read_bytes()
-    assert home._edition(w["con"]) is first
+    for _ in range(2):
+        assert json.loads(home.home_edition_payload().body) == first
     assert file.read_bytes() == before
     assert not w["con"].execute("SELECT name FROM sqlite_master WHERE name LIKE 'card_image_%'").fetchall()
 

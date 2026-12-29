@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish the daily Legendary Picks Home edition (%i)
+
+[Timer]
+# 4 AM: the last West Coast games are over, so their recaps make the edition. The later runs do
+# nothing unless that build failed.
+OnCalendar=*-*-* 04..23:00:00 America/Chicago
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
