@@ -52,7 +52,7 @@ import NativeNews, { GameStoryDetail, ConversationDetail } from "./NativeNews";
 import NativeScoreDetail from "./NativeScoreDetail";
 import Collection from "./Collection";
 import { classifyUrl } from "./navigation.cjs";
-import { MORE, nativePathFor, screenFor } from "./nativeRoutes.cjs";
+import { MORE, nativePathFor, predictPath, screenFor } from "./nativeRoutes.cjs";
 import { AuthProvider, AccountPanel } from "./AuthContext";
 import { PickRecordProvider, usePickRecord, useReloadWhenActive } from "./PickRecord";
 import { recordText, streakText, recordByLeague } from "./pickRecord.cjs";
@@ -362,7 +362,7 @@ function Screen({ screen, ...props }) {
   const { open, navigate, openExternal } = props;
   switch (screen.type) {
     case "Home":
-      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={() => navigate("/predict")} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
+      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={(league) => navigate(predictPath(league))} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
         people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })}
         openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":

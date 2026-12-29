@@ -70,7 +70,10 @@ function CrowdSkeleton() {
 function LeadCard({ lead, onPicks, navigate, openDfs }) {
   const s = useStyles();
   if (!lead) return null;
-  const go = lead.action === 'dfs' ? openDfs : lead.action === 'play' || lead.action === 'record' ? onPicks : () => navigate('/scores');
+  // Picks buttons open Predict on the card's own league, never a default one.
+  const go = lead.action === 'dfs' ? openDfs
+    : (lead.action === 'play' || lead.action === 'record') && onPicks ? () => onPicks(lead.league)
+    : () => navigate('/scores');
   return (
     <View style={[s.panel, s.leadPanel]}>
       <Text style={s.kicker}>{lead.kicker}</Text>
@@ -102,7 +105,7 @@ function PicksCard({ picks, onPicks, navigate }) {
       <Text style={s.kicker}>YOUR PICKS</Text>
       <Text style={s.cardTitle}>{graded ? 'Record ' + recordText(picks.record) : 'Your picks are in'}</Text>
       <Text style={s.muted}>{line || 'Nothing open right now.'}</Text>
-      <Action label="See your record" onPress={onPicks || (() => {})} />
+      <Action label="See your record" onPress={onPicks ? () => onPicks() : () => {}} />
       <Action secondary label="Pick a game" onPress={() => navigate('/scores')} />
     </View>
   );

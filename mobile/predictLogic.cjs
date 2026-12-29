@@ -25,6 +25,18 @@ function predictSportGroups() {
   return sportGroups(PREDICTION_COMPETITIONS);
 }
 
+// The league Predict opens on: the one asked for, else the league of the pick you made most
+// recently, else null (esports). Pick records carry createdAt and lockAt, not startTime; sorting
+// on a missing field left the list in its stored order, furthest lock first, which is the next
+// UFC card days away, so every Predict opened without a league landed on UFC.
+function predictStartLeague(initialLeague, picks = []) {
+  const offered = league => PREDICTION_COMPETITIONS.some(c => c.league === league);
+  if (offered(initialLeague)) return initialLeague;
+  const made = (picks || []).filter(p => p && offered(p.league) && Number.isFinite(p.createdAt));
+  const latest = made.sort((a, b) => b.createdAt - a.createdAt)[0];
+  return latest ? latest.league : null;
+}
+
 // Formats a time in the display zone, so days and times read as they do on the web.
 function fmt(time, options, locale) {
   try {
@@ -182,7 +194,7 @@ function leagueQuery(leagues) {
 }
 
 module.exports = {
-  DISPLAY_TIME_ZONE, EMPTY_RECORD, PREDICTION_COMPETITIONS, predictSportGroups,
+  DISPLAY_TIME_ZONE, EMPTY_RECORD, PREDICTION_COMPETITIONS, predictSportGroups, predictStartLeague,
   dayKey, dayLabel, timeLabel, groupMatchesByDay, isLocked, recordForTitle, adaptUfcSlate,
   normalizeUfcPicks, normalizeUfcCrowd, pickSideName, pickTeams, crowdFavorite, settledPicks, leagueQuery,
 };
