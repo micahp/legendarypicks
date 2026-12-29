@@ -31,6 +31,7 @@ import {
   horizontal,
   content,
 } from "./ui";
+import SportIcon from "./SportIcon";
 
 const steps = ["Places", "Schools", "Interests"];
 const questions = [
@@ -346,6 +347,7 @@ export default function Onboarding({ p, save, editing, done }) {
                   key={s}
                   label={s}
                   selected={yes}
+                  leading={(ink) => <SportIcon sport={s} size={18} color={ink} />}
                   style={{ minHeight: 52 }}
                   onPress={() =>
                     save({

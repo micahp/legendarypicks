@@ -41,13 +41,19 @@ export function Leagues({ navigate }) {
   );
 }
 export function League({ id, open, navigate }) {
+  const c = useContext(Theme);
   const tabs = leagueTabs(id);
   const [tab, setTab] = useState(tabs[0]);
+  const league = leagueById(id);
   return (
     <>
-      <T size={34} bold>
-        {leagueById(id).label}
-      </T>
+      {/* The web league page's heading: the sport icon beside the name (24px by a 30px title there). */}
+      <View style={[horizontal, { gap: 10 }]}>
+        <SportIcon sport={league?.sport} size={28} color={c.fg} />
+        <T size={34} bold style={{ flexShrink: 1 }}>
+          {league?.label}
+        </T>
+      </View>
       {tabs.length > 1 && <Segments options={tabs} value={tab} choose={setTab} />}
       {tab === "Standings" ? (
         <Standings id={id} open={open} />

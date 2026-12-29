@@ -180,7 +180,7 @@ export default function NativePredict({ navigate, initialLeague }) {
           return (
             <Pressable key={g.key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, expanded: active && menuOpen }}
               onPress={() => chooseSport(g)} style={[styles.sportChip, active && styles.sportChipOn]}>
-              <SportIcon sport={g.key} size={16} color={tint(active ? '#6ee7b7' : '#a1a1aa')} />
+              <SportIcon sport={active && competition ? competition : g.key} size={16} color={tint(active ? '#6ee7b7' : '#a1a1aa')} />
               <Text style={[styles.sportChipText, active && styles.sportChipTextOn]}>{label}</Text>
               {hasMenu && active ? <Text style={styles.caret}>▾</Text> : null}
             </Pressable>
@@ -305,7 +305,10 @@ export default function NativePredict({ navigate, initialLeague }) {
               return (
                 <Pressable key={league || 'all'} accessibilityRole="menuitem" accessibilityState={{ selected: on }}
                   onPress={() => { setCompetition(league); setTitle(undefined); setMenuOpen(false); }} style={styles.menuItem}>
-                  <Text style={[styles.menuText, on && styles.menuTextOn]}>{league ? league.toUpperCase() : `All ${group.label}`}</Text>
+                  <View style={styles.menuRow}>
+                    <SportIcon sport={league ?? group.key} size={16} color={tint(on ? '#6ee7b7' : '#d4d4d8')} />
+                    <Text style={[styles.menuText, on && styles.menuTextOn]}>{league ? league.toUpperCase() : `All ${group.label}`}</Text>
+                  </View>
                 </Pressable>
               );
             })}
@@ -413,6 +416,8 @@ const useStyles = themedSheet({
   menu: { backgroundColor: '#18181b', borderRadius: 14, padding: 8 },
   menuTitle: { color: '#71717a', fontSize: 11, fontWeight: '700', padding: 10, textTransform: 'uppercase' },
   menuItem: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10 },
+  // Menu row: the web competition menu's sport icon before the name.
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   menuText: { color: '#d4d4d8', fontSize: 15, fontWeight: '600' },
   menuTextOn: { color: '#6ee7b7' },
 });
