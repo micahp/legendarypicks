@@ -211,7 +211,7 @@ export function CardFront({ card, width }) {
   const photo = !broken && photoFor(card);
   const names = nameLines(card);
   const big = card.subject === 'team' ? (card.team || '') : (card.jersey ? String(card.jersey) : '');
-  const ribbonColor = card.kind === 'game_night' ? '#dfe6f2' : (pal.accent === LIME ? LIME : pal.accent);
+  const ribbonColor = card.kind === 'game_night' || card.kind === 'welcome' ? '#dfe6f2' : (pal.accent === LIME ? LIME : pal.accent);
   return (
     <View style={{ width, height, borderRadius: width * 0.06, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 12 }, elevation: 14 }}>
       <HoloFrame width={width} height={height} id={id} />
@@ -314,7 +314,7 @@ export function CardBack({ card, width }) {
               {!!rare.big && <Text style={[st.rareBig, { fontSize: innerW * 0.2 }]}>{rare.big}</Text>}
               <Text style={[st.rareText, { fontSize: innerW * (rare.big ? 0.055 : 0.07) }]}>{rare.text}</Text>
             </View>
-          ) : <Text style={[st.rareText, { fontSize: innerW * 0.055 }]}>{card.kind === 'game_night' ? 'From your game pack' : 'Earned on Legendary Picks'}</Text>}
+          ) : <Text style={[st.rareText, { fontSize: innerW * 0.055 }]}>{card.kind === 'game_night' ? 'From your game pack' : card.kind === 'welcome' ? 'From your free welcome pack' : 'Earned on Legendary Picks'}</Text>}
           <Divider />
           <Text numberOfLines={1} adjustsFontSizeToFit style={[st.signature, { fontSize: innerW * 0.11 }]}>@{String(card.signature || 'LP fan').replace(/\s+/g, '').toLowerCase()}</Text>
           {!!card.photo?.credit && <Text numberOfLines={1} adjustsFontSizeToFit style={st.credit}>Photo: {card.photo.credit}</Text>}

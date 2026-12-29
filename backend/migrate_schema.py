@@ -453,6 +453,22 @@ MIGRATIONS: tuple[Migration, ...] = (
         create_sql=collectibles_schema.SCHEMA_FINALS,
         objects=(SchemaObject("table", "collectible_finals", collectibles_schema.SCHEMA_FINALS),),
     ),
+    # Free welcome pack (Micah, 2026-12-28): every user may claim one pack from a recent game.
+    # Its own table, so collectible_packs is never altered; one per device and per account.
+    Migration(
+        migration_id="20261228_005_collectible_welcome",
+        table="collectible_welcome",
+        additions=(),
+        required_columns=(
+            ColumnContract("device_id", "TEXT", primary_key=1),
+            ColumnContract("pack_id", "INTEGER", not_null=True),
+            ColumnContract("account_id", "TEXT"),
+            ColumnContract("created_at", "INTEGER", not_null=True),
+        ),
+        create_sql=collectibles_schema.SCHEMA_WELCOME,
+        objects=(SchemaObject("table", "collectible_welcome", collectibles_schema.SCHEMA_WELCOME),)
+        + tuple(SchemaObject("index", name, sql) for name, sql in collectibles_schema.WELCOME_INDEXES),
+    ),
 )
 
 REGISTRY_CONTRACT = (
