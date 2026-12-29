@@ -4,7 +4,7 @@ There were 39 worktrees, plus the main folder `/root/legendarypicks`. This file 
 
 The check compared each worktree with `dev` at `a5a48328`, on 2026-12-29 at about 17:25 CST. Paths are under `/root/`.
 
-**Update, same day:** the 6 folders in group 1 were removed. 33 worktrees are left.
+**Update, same day:** the 6 folders in group 1 and 5 of the 7 folders in group 2 were removed. 28 worktrees are left.
 
 | Group | Folders |
 |---|---:|
@@ -30,16 +30,16 @@ All their commits are on `dev`. No process, service, container or script on the 
 
 ## 2. Research on GitHub, not on `dev`
 
-The folder can be removed when the research is finished. The branch keeps the work.
+Five folders were removed on 2026-12-29. Their branches are on GitHub. `lp-goalie-research` and `lp-nfl-lock-by-version` were kept. Files that were not in Git are now in `/root/lp-data/research-worktree-files-2026-12-29/`.
 
 | Folder | Size | Last commit | Branch or commit | Commits | Notes |
 |---|---:|---|---|---|---|
 | `lp-goalie-research` | 550M | 2026-10-18 | `research/nhl-goalie-adjustment-2026-10-18` | 3 not on `dev` | NHL goalie adjustment test. The new model was rejected |
-| `lp-finalized-rosters` | 543M | 2026-11-14 | `research/finalized-rosters-weeks2-9-2026` | 33 not on `dev` | NFL rosters and injuries, weeks 2 to 9. 50 MB of result files are not in Git |
-| `lp-p0p4` | 507M | 2026-11-30 | `research/p0-p4-profiling-2026-11-30` | 1 not on `dev` | Speed profile of the V1.5 pack |
-| `lp-fbs-props` | 141M | 2026-10-20 | `research/fbs-direct-props-2026-10-20` | 62 not on `dev` | College football props: test plan |
-| `lp-nhl-audit` | 131M | 2026-10-14 | `docs/nhl-kalshi-audit` | 1 not on `dev` | NHL and Kalshi audit. A 14 MB cache is not in Git |
-| `lp-player-proj` | 50M | 2026-10-19 | `feat/nfl-success-rate-and-distributions` | 4 not on `dev` | NFL success rate and player projection tests |
+| `lp-finalized-rosters` | 543M | 2026-11-14 | `research/finalized-rosters-weeks2-9-2026` | 33 not on `dev` | **Removed.** NFL rosters and injuries, weeks 2 to 9. 50 MB of result files are not in Git |
+| `lp-p0p4` | 507M | 2026-11-30 | `research/p0-p4-profiling-2026-11-30` | 1 not on `dev` | **Removed.** Speed profile of the V1.5 pack |
+| `lp-fbs-props` | 141M | 2026-10-20 | `research/fbs-direct-props-2026-10-20` | 62 not on `dev` | **Removed.** College football props: test plan |
+| `lp-nhl-audit` | 131M | 2026-10-14 | `docs/nhl-kalshi-audit` | 1 not on `dev` | **Removed.** NHL and Kalshi audit. A 14 MB cache is not in Git |
+| `lp-player-proj` | 50M | 2026-10-19 | `feat/nfl-success-rate-and-distributions` | 4 not on `dev` | **Removed.** NFL success rate and player projection tests |
 | `lp-nfl-lock-by-version` | 44M | 2026-10-12 | `feat/nfl-model-foundation` | 20 not on `dev` | October NFL model work and context notes |
 
 ## 3. Has unsaved files
