@@ -26,10 +26,15 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import logging
 import os
 import sqlite3
 from contextlib import closing
 from typing import Any, Callable
+
+from prop_provider_health import (
+    ProviderHealthUnavailable, load_provider_health, provider_family, unusable_providers,
+)
 
 try:  # Python 3.9+
     from zoneinfo import ZoneInfo
@@ -38,6 +43,7 @@ except Exception:  # pragma: no cover - zoneinfo is in the runtime
     _CT = dt.timezone(dt.timedelta(hours=-6))
 
 RECHECK_SECONDS = int(os.environ.get("LP_STORY_LEAD_RECHECK_SECONDS", "900"))
+LOG = logging.getLogger(__name__)
 WINDOWS = (5, 10, 20)
 MIN_GAMES = 10
 
@@ -235,67 +241,11 @@ def load_stakes(lg: str, a: str, b: str, season: int | None) -> list[str]:
         return []
 
 
-# The prop history audit (backend/audit_prop_history.py, report under
-# docs/evaluation/prop-history-audit/) found that some providers keep a board up after the
-# start: in December 85% of Bovada's NBA rows and 44% of its NFL rows were last seen after
-# tip, while RotoWire's books had none. A provider whose recent rows for this league were
-# last seen after the start this often is not used for a featured line.
-LATE_SHARE_LIMIT = 0.20
-HEALTH_DAYS = 14
-_health_cache: dict[str, tuple[dt.datetime, dict]] = {}
-
-
-def provider_family(source: str | None) -> str:
-    return (source or "").split(":")[0].lower()
-
-
-def load_provider_health(con, lg: str, now: dt.datetime) -> dict[str, dict]:
-    """{provider family: {rows, late, share}} over recent started games of this league.
-
-    The audit's contamination measure, read from the same props and prop_games rows: the
-    share of a provider's rows whose last sighting (captured_at) is after the game's start.
-    Computed at most hourly per league; a missing table answers {} (nothing is excluded)."""
-    hit = _health_cache.get(lg)
-    if hit and 0 <= (now - hit[0]).total_seconds() < 3600:
-        return hit[1]
-    since = _iso(now - dt.timedelta(days=HEALTH_DAYS))
-    try:
-        rows = con.execute(
-            """SELECT p.source, COUNT(*) AS n,
-                      SUM(CASE WHEN SUBSTR(REPLACE(p.captured_at, ' ', 'T'), 1, 19)
-                                    > SUBSTR(REPLACE(pg.start_time, ' ', 'T'), 1, 19)
-                               THEN 1 ELSE 0 END) AS late
-                 FROM props p JOIN prop_games pg ON pg.id = p.game_id
-                WHERE LOWER(pg.league) = ? AND pg.start_time IS NOT NULL
-                  AND SUBSTR(pg.start_time, 1, 19) >= SUBSTR(?, 1, 19)
-                  AND SUBSTR(pg.start_time, 1, 19) < SUBSTR(?, 1, 19)
-                GROUP BY p.source""", (lg, since, _iso(now))).fetchall()
-    except sqlite3.Error:
-        return {}
-    out: dict[str, dict] = {}
-    for r in rows:
-        fam = provider_family(r[0])
-        cell = out.setdefault(fam, {"rows": 0, "late": 0})
-        cell["rows"] += int(r[1] or 0)
-        cell["late"] += int(r[2] or 0)
-    for cell in out.values():
-        cell["share"] = round(cell["late"] / cell["rows"], 3) if cell["rows"] else 0.0
-    _health_cache[lg] = (now, out)
-    return out
-
-
 LOADERS: dict[str, Callable] = {
     "game": load_game, "props": load_pregame_props, "history": load_history,
     "team_logs_through": load_team_logs_through, "last_final": load_last_final,
     "strength": load_strength, "stakes": load_stakes, "provider_health": load_provider_health,
 }
-
-
-def unusable_providers(health: dict[str, dict]) -> set[str]:
-    """Provider families the audit's rule leaves out for this league right now."""
-    return {fam for fam, cell in (health or {}).items()
-            if cell.get("rows", 0) >= 50 and cell.get("share", 0.0) > LATE_SHARE_LIMIT}
-
 
 # --------------------------------------------------------------------------- selection
 
@@ -445,7 +395,11 @@ def build(con, lg: str, game_id: str, now: dt.datetime | None = None,
         if last_final and (not through or str(through)[:10] < last_final):
             stale_teams[team] = {"last_final": last_final, "logs_through": through}
 
-    unusable = unusable_providers(L["provider_health"](con, lg, now))
+    try:
+        unusable = unusable_providers(L["provider_health"](con, lg, now))
+    except ProviderHealthUnavailable as exc:
+        LOG.warning("Withholding pregame prop lead %s:%s: %s", lg, game_id, exc)
+        return {"lead": None, "status": "provider_health_unavailable"}
     candidates = []
     for prop in _main_lines(L["props"](con, lg, game_id, start), lg, teams, unusable):
         if prop["player_team"] in stale_teams or prop["captured"] > now:
@@ -675,22 +629,30 @@ def get_lead(con, lg: str, game_id: str, now: dt.datetime | None = None,
             return {"lead": lead, "frozen": True, "state": state or "in", "current": current}
         return {"lead": None, "status": "no_pregame_lead", "state": state or "in", "current": current}
 
+    if lg not in FEATURE_MARKETS:
+        return {"lead": None, "status": "league_not_supported", "frozen": False}
+    try:
+        exclusions = sorted(unusable_providers(L["provider_health"](con, lg, now)))
+    except ProviderHealthUnavailable as exc:
+        LOG.warning("Withholding pregame prop lead %s:%s: %s", lg, game_id, exc)
+        return {"lead": None, "status": "provider_health_unavailable", "frozen": False}
+
     if stored and stored["checked_at"]:
         checked = _parse(stored["checked_at"])
         if checked and (now - checked).total_seconds() < RECHECK_SECONDS:
-            if stored["withheld"]:
-                return {"lead": None, "status": "withheld_stale", "frozen": False}
             lead = json.loads(stored["payload"])
-            # Refresh single-card snapshots while the game is still pregame.
-            if "alternatives" in lead:
-                lead["updated_at"] = stored["built_at"]
-                return {"lead": lead, "frozen": False}
+            if lead.get("excluded_providers") == exclusions:
+                if stored["withheld"]:
+                    return {"lead": None, "status": "withheld_stale", "frozen": False}
+                if "alternatives" in lead:
+                    lead["updated_at"] = stored["built_at"]
+                    return {"lead": lead, "frozen": False}
 
     built = build(con, lg, game_id, now=now, loaders=L)
     lead = built.get("lead")
     stamp = _iso(now)
     if not lead:
-        if stored:
+        if stored and built.get("status") != "provider_health_unavailable":
             # The evidence no longer supports the stored lead (its team's box scores lag a
             # final, or the line is gone). It is withheld, not served stale.
             con.execute("UPDATE game_story_lead SET checked_at=?, withheld=1 WHERE league=? AND game_id=?",
@@ -713,8 +675,13 @@ def get_lead(con, lg: str, game_id: str, now: dt.datetime | None = None,
     return {"lead": lead, "frozen": False}
 
 
-def stored_headlines(con, keys: list[tuple[str, str]]) -> dict[tuple[str, str], dict]:
-    """{(league, game_id): {headline, featured summary}} for stored leads; read-only."""
+def stored_headlines(con, keys: list[tuple[str, str]], *,
+                     preview_keys: set[tuple[str, str]] | None = None,
+                     now: dt.datetime | None = None) -> dict[tuple[str, str], dict]:
+    """Read stored summaries. Upcoming previews require today's provider exclusions.
+
+    Started games retain their frozen pregame evidence for historical recaps.
+    """
     try:
         exists = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
                              "AND name='game_story_lead'").fetchone()
@@ -723,6 +690,8 @@ def stored_headlines(con, keys: list[tuple[str, str]]) -> dict[tuple[str, str], 
     if not exists or not keys:
         return {}
     out = {}
+    preview_exclusions = {}
+    now = now or dt.datetime.now(dt.timezone.utc)
     for lg, gid in keys:
         row = con.execute("SELECT payload, built_at FROM game_story_lead WHERE league=? AND game_id=? "
                           "AND COALESCE(withheld, 0)=0", (lg, str(gid))).fetchone()
@@ -732,6 +701,16 @@ def stored_headlines(con, keys: list[tuple[str, str]]) -> dict[tuple[str, str], 
             lead = json.loads(row["payload"] if isinstance(row, sqlite3.Row) else row[0])
         except (TypeError, ValueError):
             continue
+        if preview_keys and (lg, gid) in preview_keys:
+            if lg not in preview_exclusions:
+                try:
+                    preview_exclusions[lg] = sorted(unusable_providers(load_provider_health(con, lg, now)))
+                except ProviderHealthUnavailable as exc:
+                    LOG.warning("Withholding stored preview prop leads: %s", exc)
+                    preview_exclusions[lg] = None
+            exclusions = preview_exclusions[lg]
+            if exclusions is None or lead.get("excluded_providers") != exclusions:
+                continue
         f = lead.get("featured") or {}
         out[(lg, str(gid))] = {
             "headline": lead.get("headline"), "body": lead.get("body"),

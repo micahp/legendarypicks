@@ -9,6 +9,7 @@ import sqlite3
 
 import pytest
 
+import prop_provider_health
 import story_lead
 
 NOW = dt.datetime(2026, 12, 25, 18, 0, tzinfo=dt.timezone.utc)
@@ -234,11 +235,44 @@ def test_provider_health_reads_the_late_share_from_the_rows():
     rows += [("rotowire:draftkings-sb", "2026-12-23T23:40:00+00:00")] * 80
     con.executemany("INSERT INTO props(game_id, player_id, market, line, side, source, captured_at) "
                     "VALUES (1, 1, 'points', 20.5, 'over', ?, ?)", rows)
-    story_lead._health_cache.clear()
+    con.commit()
+    prop_provider_health.publish(con, ("nba", "mlb"), NOW)
     health = story_lead.load_provider_health(con, "nba", NOW)
     assert health["bovada"] == {"rows": 100, "late": 60, "share": 0.6}
     assert health["rotowire"]["share"] == 0.0
     assert story_lead.unusable_providers(health) == {"bovada"}
+    assert story_lead.load_provider_health(con, "mlb", NOW) == {}
+    with pytest.raises(prop_provider_health.ProviderHealthUnavailable, match="missing or expired"):
+        story_lead.load_provider_health(con, "nba", NOW + dt.timedelta(hours=2))
+
+    # The failed recomputation cannot replace the last successful publication.
+    con.execute("DROP TABLE props")
+    with pytest.raises(sqlite3.OperationalError):
+        prop_provider_health.publish(con, ("nba", "mlb"), NOW + dt.timedelta(minutes=30))
+    assert prop_provider_health.revision(con, NOW) == story_lead._iso(NOW)
+    assert story_lead.load_provider_health(con, "nba", NOW) == health
+
+
+def test_publication_rechecks_cached_game_leads_and_news_previews(world):
+    con = world["con"]
+    con.executescript("""
+        CREATE TABLE prop_games(id INTEGER, league TEXT, start_time TEXT);
+        CREATE TABLE props(game_id INTEGER, source TEXT, captured_at TEXT);
+        INSERT INTO prop_games VALUES (1, 'nfl', '2026-12-24T00:00:00Z');
+    """)
+    world["loaders"]["provider_health"] = story_lead.load_provider_health
+    keys = {("nfl", "401873143")}
+    assert lead_of(world)["status"] == "provider_health_unavailable"
+    prop_provider_health.publish(con, ("nfl",), NOW)
+    assert lead_of(world)["lead"]["featured"]["provider_source"] == "prizepicks"
+    assert story_lead.stored_headlines(con, list(keys), preview_keys=keys, now=NOW)
+
+    con.executemany("INSERT INTO props VALUES(1, 'prizepicks', '2026-12-24T01:00:00Z')", [()] * 50)
+    con.commit()
+    updated = NOW + dt.timedelta(minutes=1)
+    prop_provider_health.publish(con, ("nfl",), updated)
+    assert story_lead.stored_headlines(con, list(keys), preview_keys=keys, now=updated) == {}
+    assert lead_of(world, now=updated)["status"] == "no_verified_featured_prop"
 
 
 def test_a_cold_streak_is_written_as_one(world):

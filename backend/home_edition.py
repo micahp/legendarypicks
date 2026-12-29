@@ -33,11 +33,15 @@ from __future__ import annotations
 import datetime as dt
 import json
 from contextlib import closing
+import logging
 import re
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional
 
 import story_lead
+from prop_provider_health import ProviderHealthUnavailable
+
+LOG = logging.getLogger(__name__)
 
 try:
     from zoneinfo import ZoneInfo
@@ -317,10 +321,11 @@ def _research_card(lead: dict, frozen: bool) -> dict:
 
 
 def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
-                  free: Dict[tuple, dict]) -> list:
+                  free: Dict[tuple, dict], absent: Dict[str, str]) -> list:
     """Every pregame main line on today's board for the lead leagues, one per player and
     market, chosen by the audit's rule. Free cards carry their windows; the rest do not."""
     rows = []
+    exclusions: dict[str, set[str] | None] = {}
     for g in slate:
         if g["league"] not in LEAD_LEAGUES or g["state"] != "pre":
             continue
@@ -328,9 +333,18 @@ def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
         if start is None or start <= now:
             continue
         lg = g["league"]
+        if lg not in exclusions:
+            try:
+                exclusions[lg] = story_lead.unusable_providers(L["provider_health"](con, lg, now))
+            except ProviderHealthUnavailable as exc:
+                LOG.warning("Withholding pregame research: %s", exc)
+                absent[f"research_{lg}"] = str(exc)
+                exclusions[lg] = None
+        unusable = exclusions[lg]
+        if unusable is None:
+            continue
         teams = {g["home"]["abbrev"], g["away"]["abbrev"]} - {None}
         props = L["board_props"](con, lg, g["game_id"], start)
-        unusable = story_lead.unusable_providers(L["provider_health"](con, lg, now))
         markets = {}
         for p in props:
             key = (p.get("market") or "").split("___")[0].lower()
@@ -480,6 +494,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             continue
         lead = out.get("lead")
         if not lead:
+            if out.get("status") == "provider_health_unavailable":
+                absent[f"lead_{g['league']}"] = "provider health unavailable"
             continue
         frozen = bool(out.get("frozen"))
         current = out.get("current")
@@ -513,8 +529,10 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             l["images"] = {slot: _team_image(con, L, l["league"], game, f["team"], slot, now, absent) for slot in slots}
     lead = leads[0] if leads else None
     if lead is None:
-        absent["lead"] = ("no game today has a verified featured prop" if slate
-                          else "no games on today’s slate")
+        absent["lead"] = (
+            "provider health unavailable" if "provider health unavailable" in absent.values()
+            else "no game today has a verified featured prop" if slate else "no games on today’s slate"
+        )
     discoveries = leads[1:1 + DISCOVERIES]
 
     free_cards = [_research_card(l, l["frozen"]) for l in leads[:FREE_CARDS]]
@@ -556,8 +574,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     if not around and "around" not in absent:
         absent["around"] = "no injury, trade or staff news in the last 48 hours"
 
-    rows = research_rows(con, now, slate, L, free)
-    if not rows:
+    rows = research_rows(con, now, slate, L, free, absent)
+    if not rows and not any(key.startswith("research_") for key in absent):
         absent["research"] = "no pregame lines on today's board"
     counts: Dict[str, int] = {}
     for r in rows:
@@ -604,10 +622,13 @@ def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 2
     now = now or dt.datetime.now(dt.timezone.utc)
     edition = edition or build(con, now=now, loaders=L)
     free = {(c["league"], c["player_id"], c["market"]): c for c in edition.get("free_research") or []}
-    rows = research_rows(con, now, edition.get("scoreboard") or [], L, free)
+    absent: Dict[str, str] = {}
+    rows = research_rows(con, now, edition.get("scoreboard") or [], L, free, absent)
     out = search_rows(rows, q=q, league=league, offset=offset, limit=limit)
     if pro:
         out["rows"] = [with_windows(r, L) for r in out["rows"]]
+    if absent:
+        out["absent"] = absent
     return {**out, "q": q, "league": league or "all"}
 
 

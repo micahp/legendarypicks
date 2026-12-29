@@ -401,16 +401,24 @@ def home_featured():
 # ── the homepage edition: pregame stories and prop research (home_edition.py) ─────────────
 
 EDITION_CACHE_SECONDS = 60
-_edition_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
+_edition_cache: Dict[str, Any] = {"at": 0.0, "payload": None, "health_revision": None}
 
 
 def _edition(con) -> Dict[str, Any]:
+    global _edition_cache
     import time
     import home_edition
-    if _edition_cache["payload"] is None or time.monotonic() - _edition_cache["at"] > EDITION_CACHE_SECONDS:
-        _edition_cache["payload"] = home_edition.build(con)
-        _edition_cache["at"] = time.monotonic()
-    return _edition_cache["payload"]
+    import prop_provider_health
+    now = dt.datetime.now(dt.timezone.utc)
+    revision = prop_provider_health.revision(con, now)
+    cached = _edition_cache
+    if (cached["payload"] is not None and cached["health_revision"] == revision
+            and time.monotonic() - cached["at"] <= EDITION_CACHE_SECONDS):
+        return cached["payload"]
+    payload = home_edition.build(con, now=now)
+    # Store the response and its revision together even when another request rebuilds it.
+    _edition_cache = {"payload": payload, "at": time.monotonic(), "health_revision": revision}
+    return payload
 
 
 @router.get("/api/home/edition")
