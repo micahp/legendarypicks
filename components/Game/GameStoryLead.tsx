@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { windowResult } from '../HomeEdition/format'
+import type { Window } from '../HomeEdition/types'
 import { FeaturedControls, useCardSwipe } from '../FeaturedCarousel'
 
 // The pregame story lead (docs/STRATEGY-pregame-stories.md): one verified comparison beside
@@ -8,7 +10,6 @@ import { FeaturedControls, useCardSwipe } from '../FeaturedCarousel'
 // It only renders on the game page, so it repeats neither the matchup line nor the
 // update/capture stamps, and the featured prop sits flat in the story card, not in a card of its own.
 
-interface Window { games: number; cleared: number; pct: number }
 interface Row { date: string; opponent: string; value: number; diff: number }
 interface Bar { date: string; opponent: string; value: number; cleared: boolean }
 type RankedCard = Omit<StoryLead, 'alternatives' | 'stakes' | 'updated_at'>
@@ -190,13 +191,14 @@ export default function GameStoryLead({ league, gameId, focus, state, tick, onCo
             <p className="text-[11px] text-zinc-500 whitespace-nowrap">{f.provider}</p>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            {f.windows.map(w => (
-              <div key={w.games} className="rounded-md bg-zinc-800/60 py-2">
+            {f.windows.map(w => {
+              const { percent, graded, pushes } = windowResult(w, card.league)
+              return <div key={w.games} className="rounded-md bg-zinc-800/60 py-2">
                 <p className="text-[10px] uppercase tracking-wider text-zinc-500">Last {w.games}</p>
-                <p className="text-sm font-bold text-zinc-100 tabular-nums">{w.cleared}/{w.games}</p>
-                <p className="text-[11px] text-zinc-400 tabular-nums">{w.pct}%</p>
+                <p className="text-sm font-bold text-zinc-100 tabular-nums">{w.cleared}/{graded}{pushes > 0 && ` · ${pushes} ${pushes === 1 ? "push" : "pushes"}`}</p>
+                <p className="text-[11px] text-zinc-400 tabular-nums">{percent}</p>
               </div>
-            ))}
+            })}
           </div>
         </section>
         <FeaturedChart bars={f.chart} line={f.line} label={f.market_label} />

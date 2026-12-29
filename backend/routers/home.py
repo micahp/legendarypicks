@@ -142,6 +142,7 @@ def featured_prop(con, now: dt.datetime) -> Dict[str, Any]:
         "matchup": ({"home": game[0], "away": game[1], "date": game[2], "start_time": game[3]}
                     if game else None),
         "hit_rate": h["hit_rate"], "hit_rate_n": h["hit_rate_n"],
+        **({"hit_rate_pushes": h["hit_rate_pushes"]} if "hit_rate_pushes" in h else {}),
         "games": [{"date": g["date"], "opponent": g["opponent"], "home": g["home"],
                    "value": g["value"], "hit": g["hit"]} for g in recent],
         "sources": n_sources,

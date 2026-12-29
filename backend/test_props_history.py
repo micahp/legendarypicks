@@ -1079,10 +1079,10 @@ class TheNflMapNamesKeysTheNflLogsActuallyHold(unittest.TestCase):
         # The real nflverse_weekly vocabulary, not the map's names.
         rows = [
             (1, "nfl", 2026, json.dumps({"rec_yds": 92, "rec": 7, "rec_td": 1,
-                                         "rush_yds": 8, "rush_td": 0}),
+                                         "rush_yds": 8, "rush_td": 0, "st_td": 0, "def_td": 0, "fum_rec_td": 0}),
              "2026-09-14", "LV", "home", 2, "REG", "nflverse_weekly"),
             (1, "nfl", 2026, json.dumps({"rec_yds": 41, "rec": 3, "rec_td": 0,
-                                         "rush_yds": 2, "rush_td": 1}),
+                                         "rush_yds": 2, "rush_td": 1, "st_td": 0, "def_td": 0, "fum_rec_td": 0}),
              "2026-09-07", "DEN", "away", 1, "REG", "nflverse_weekly"),
             (19602, "nfl", 2026, json.dumps({"fg_made": 0, "pat_made": 3}),
              "2026-12-20", "CLE", None, 15, "REG", "nflverse_weekly"),

@@ -28,6 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 # market -> why it cannot chart or settle. The reason must be about the statistic.
 UNSUPPORTED = {}
+EMPTY_SCOPE = "no NFL props in range: nothing was checked"
 
 
 def _bare(name):
@@ -36,7 +37,7 @@ def _bare(name):
     return " ".join(w for w in words if w not in ("jr", "sr", "ii", "iii", "iv"))
 
 
-def measure(db, since=None, event=None):
+def measure(db, since=None, event=None, *, allow_empty_offseason=False):
     os.environ["LP_DB_PATH"] = db
     import routers.props as reader
     from core_markets import _MARKET_STAT_KEY, _base_market
@@ -135,7 +136,14 @@ def measure(db, since=None, event=None):
         if not m["settles"]:
             problems.append("{}: no settlement field ({} lines)".format(name, m["lines"]))
     if not markets:
-        problems.append("no NFL props in range: nothing was checked")
+        # Only the scheduled recent-window check can accept expected offseason
+        # silence. An explicit event or an empty historical audit still fails.
+        date = dt.date.fromisoformat(today)
+        start = dt.date.fromisoformat(since) if since and allow_empty_offseason else None
+        offseason = (start is not None and not event and start.year == date.year
+                     and 3 <= start.month <= date.month <= 7)
+        if not offseason:
+            problems.append(EMPTY_SCOPE)
     return dict(db=db, markets=sorted(markets.values(), key=lambda m: -m["lines"]), pairs=detail,
                 problems=sorted(problems))
 
@@ -167,11 +175,14 @@ def main(argv=None):
     ap.add_argument("--pairs", action="store_true", help="list every pair with no history")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--check", action="store_true", help="exit 1 if anything is wrong")
+    ap.add_argument("--allow-empty-offseason", action="store_true",
+                    help="accept an empty recent window inside the March–July offseason")
     args = ap.parse_args(argv)
     if not os.path.isfile(args.db):
         print("no database at {}".format(args.db), file=sys.stderr)
         return 2
-    result = measure(os.path.abspath(args.db), args.since, args.event)
+    result = measure(os.path.abspath(args.db), args.since, args.event,
+                     allow_empty_offseason=args.allow_empty_offseason)
     if args.json:
         print(json.dumps(result, indent=1))
     else:

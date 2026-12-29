@@ -5,6 +5,7 @@ from typing import Optional
 from _core import *
 from prop_game_merge import fold_prop_game
 from settlement.boxscore_extract import _find_player_stat
+from nfl_prop_actuals import actual_from_log, inactive_games, snap_zero_games
 import league_membership
 import json
 import logging
@@ -479,37 +480,6 @@ def _nhl_summary_history(con, player, market):
     return history[:100]
 
 
-def _nfl_with_snap_zeros(con, player_id, market, rows):
-    """Add the games this player was on the field for and has no stat row in, as zeros.
-
-    nflverse publishes no weekly row for a player with an empty line. A snap count is the
-    evidence he played; with none the game stays out, because absent is not zero.
-    """
-    snaps = NFL_ZERO_EVIDENCE.get(market)
-    if not snaps or not con.execute(
-            "SELECT 1 FROM sqlite_master WHERE name='nfl_snap_counts'").fetchone():
-        return rows
-    zeros = con.execute(
-        f"""SELECT g.game_id, g.gameday AS game_date,
-                   CASE WHEN g.home_team=s.team THEN g.away_team ELSE g.home_team END AS opponent,
-                   NULL AS home_away, 0 AS val, s.season, s.week
-              FROM nfl_snap_counts s
-              JOIN nfl_schedule g ON g.season=s.season AND g.week=s.week
-                                 AND s.team IN (g.home_team, g.away_team)
-             WHERE s.player_id=? AND s.{snaps} > 0
-               -- Snap counts can land before that week's stats. Until the game has stat rows,
-               -- a missing one says nothing.
-               AND EXISTS (SELECT 1 FROM player_game_logs a
-                            WHERE a.league='nfl' AND a.season=s.season AND a.game_id=g.game_id)
-               AND NOT EXISTS (SELECT 1 FROM player_game_logs l
-                                WHERE l.player_id=s.player_id AND l.league='nfl'
-                                  AND l.season=s.season AND CAST(l.game_no AS INTEGER)=s.week)""",
-        (player_id,)).fetchall()
-    if not zeros:
-        return rows
-    return sorted([*rows, *zeros], key=lambda r: (r["season"], r["week"]), reverse=True)
-
-
 def _history_value(raw, league, market):
     """Convert a published game-log cell to the market's numeric unit."""
     if raw is None:
@@ -653,9 +623,6 @@ def prop_history(player_id: int = Query(...),
         keys = None
         val_expr = _val(stat_key)
         where_clause = _present(stat_key)
-    if is_nfl and canonical_market in NFL_ZERO_EVIDENCE and stat_key not in tuple(NFL_WITHHOLDS):
-        val_expr = f"COALESCE({val_expr}, 0)"
-        where_clause = f"({where_clause} OR {_val(NFL_ZERO_EVIDENCE[canonical_market])} > 0)"
 
     with closing(_db()) as con:
         con.row_factory = sqlite3.Row
@@ -737,22 +704,31 @@ def prop_history(player_id: int = Query(...),
                 # game_id but no game_date. Resolve the date from nflverse's
                 # published schedule, then sort by season/week so undated rows
                 # cannot fall behind older dated seasons.
-                rows = con.execute(
-                    f"""SELECT p.game_id,
-                                COALESCE(NULLIF(p.game_date, ''), s.gameday) AS game_date,
-                                p.opponent, p.home_away, {val_expr} AS val,
-                                p.season, CAST(p.game_no AS INTEGER) AS week
-                           FROM player_game_logs_all p
-                           LEFT JOIN nfl_schedule s
-                             ON s.game_id = p.game_id AND s.season = p.season
-                          WHERE p.player_id=? AND p.league IN ({league_placeholders})
-                            AND {where_clause}{_PLAYED}
-                          ORDER BY p.season DESC, CAST(p.game_no AS INTEGER) DESC,
-                                   COALESCE(NULLIF(p.game_date, ''), s.gameday) DESC
-                          {'' if filtering else 'LIMIT 100'}""",
-                    (player_id, *log_leagues)
-                ).fetchall()
-                rows = _nfl_with_snap_zeros(con, player_id, canonical_market, rows)
+                published = con.execute(
+                    """SELECT p.game_id,
+                              COALESCE(NULLIF(p.game_date, ''), s.gameday) AS game_date,
+                              p.opponent, p.home_away, p.stats, p.season,
+                              CAST(p.game_no AS INTEGER) AS week
+                         FROM player_game_logs p
+                         LEFT JOIN nfl_schedule s
+                           ON s.game_id=p.game_id AND s.season=p.season
+                        WHERE p.player_id=? AND p.league='nfl'""",
+                    (player_id,),
+                )
+                rows = []
+                for row in published:
+                    stats = json.loads(row["stats"])
+                    if stats.get("minutes") in (0, "0") or stats.get("appearances") in (0, "0"):
+                        continue
+                    value = actual_from_log(stats, canonical_market)
+                    if value is not None:
+                        rows.append({**dict(row), "val": value})
+                rows.extend(snap_zero_games(con, player_id, canonical_market))
+                if rows:
+                    inactive = inactive_games(con, player_id)
+                    rows = [row for row in rows if row["game_id"] not in inactive]
+                rows.sort(key=lambda r: (r["season"], r["week"] or 0, r["game_date"] or ""),
+                          reverse=True)
                 rows = rows if filtering else rows[:100]
             else:
                 rows = con.execute(
@@ -789,6 +765,7 @@ def prop_history(player_id: int = Query(...),
             "hit_rate": ({"l5": None, "l10": None, "l20": None, "season": None}
                          if pushes else {"l5": 0, "l10": 0, "l20": 0, "season": 0}),
             "hit_rate_n": {"l5": 0, "l10": 0, "l20": 0, "season": 0},
+            **({"hit_rate_pushes": dict.fromkeys(("l5", "l10", "l20", "season"), 0)} if is_nfl else {}),
             "games": [],
             **({"season": target_season} if pushes else {}),
             **_filter_fields(filtering, without_ids, with_ids, 0, filter_counts if filtering else None),
@@ -844,13 +821,6 @@ def prop_history(player_id: int = Query(...),
             })
         games.append(game)
 
-    def _rate(games_subset, ln):
-        sample = ([g for g in games_subset if g["hit"] is not None]
-                  if pushes else games_subset)
-        if not sample: return None if pushes else 0.0
-        hits = sum(1 for g in sample if g["hit"] is True)
-        return round(hits / len(sample), 3)
-
     # Projection: recency-weighted EV from the shared projections module (games is recent-first).
     # A conditional sample is not the player's projection: with a filter, none is published.
     played_games = [g for g in games if g["value"] is not None
@@ -868,6 +838,17 @@ def prop_history(player_id: int = Query(...),
     if is_nba:
         games = [g for g in games if g["status"] != "dnp"]
 
+    windows = {"l5": rate_games[:5], "l10": rate_games[:10],
+               "l20": rate_games[:20], "season": season_games}
+    graded = {name: [g for g in window if g["hit"] is not None]
+              for name, window in windows.items()} if pushes else windows
+    sizes = {name: len(window) for name, window in (graded if is_nfl else windows).items()}
+    rates = {
+        name: round(sum(g["hit"] is True for g in window) / len(window), 3)
+        if window else (None if pushes else 0)
+        for name, window in graded.items()
+    }
+
     return {
         "player_id": player_id,
         "player": player["name"],
@@ -878,24 +859,10 @@ def prop_history(player_id: int = Query(...),
         "side": side,
         "projection": projection,
         **({"season": target_season} if pushes else {}),
-        # The SAMPLE behind each window, because a window's NAME is not its
-        # size. `games[:20]` on a player with three matches is three matches,
-        # so L5, L10 and L20 all report the same number and it reads as a
-        # twenty-game record. Surfaced on Liga MX first only because those
-        # players have three games where an MLS player has forty; the
-        # arithmetic was always this.
-        "hit_rate_n": {
-            "l5": len(rate_games[:5]),
-            "l10": len(rate_games[:10]),
-            "l20": len(rate_games[:20]),
-            "season": len(season_games),
-        },
-        "hit_rate": {
-            "l5": _rate(rate_games[:5], line) if rate_games else (None if is_nba else 0),
-            "l10": _rate(rate_games[:10], line) if rate_games else (None if is_nba else 0),
-            "l20": _rate(rate_games[:20], line) if rate_games else (None if is_nba else 0),
-            "season": _rate(season_games, line) if season_games else (None if pushes else 0),
-        },
+        "hit_rate_n": sizes,
+        "hit_rate": rates,
+        **({"hit_rate_pushes": {name: len(window) - sizes[name] for name, window in windows.items()}}
+           if is_nfl else {}),
         "games": games,
         **_filter_fields(filtering, without_ids, with_ids, len(games), filter_counts if filtering else None),
     }

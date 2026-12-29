@@ -63,12 +63,16 @@ _NFL_KICKING_POINTS = ["fg_made", "fg_made", "fg_made", "pat_made"]
 NFL_ZERO_EVIDENCE = {
     **dict.fromkeys(("sacks", "tackles", "tackles_assists", "solo_tackles", "assisted_tackles"),
                     "def_snaps"),
-    **dict.fromkeys(("longest_reception", "longest_rushing_attempt", "total_longest_rushing_attempt_o/u",
-                     "receptions", "targets", "receiving_yards", "receiving_tds",
+    **dict.fromkeys(("passing_yards", "passing_tds", "passing_touchdowns", "total_passing_touchdowns",
+                     "pass_attempts", "total_passing_attempts", "pass_completions", "total_completions",
+                     "interceptions", "interceptions_thrown", "total_interceptions_thrown",
+                     "passing_rushing_yards", "receptions", "targets", "receiving_yards", "receiving_tds",
                      "rushing_yards", "rushing_tds", "rushing_touchdowns",
                      "rush_attempts", "total_rush_attempts", "total_rushing_attempts", "carries",
-                     "rushing_receiving_yards", "rushing_receiving_touchdowns",
-                     "total_touchdowns", "fumbles_lost"), "off_snaps"),
+                     "rushing_receiving_yards", "rushing_receiving_touchdowns"), "off_snaps"),
+    **dict.fromkeys(("field_goals_made", "extra_points_made", "kicking_points", "total_kicking_points"),
+                    "st_snaps"),
+    **dict.fromkeys(("total_touchdowns", "fumbles_lost"), "any"),
 }
 # The longest-play ingest leaves its key out when a player's plays do not add up. In a game
 # that has a stat row, that missing key means withheld, so it must not be read as zero.

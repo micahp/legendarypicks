@@ -122,6 +122,15 @@ class WithoutFilter(unittest.TestCase):
         self.assertEqual({"l5": 2, "l10": 2, "l20": 2, "season": 2}, res["hit_rate_n"])
         self.assertIsNone(res["projection"])
 
+    def test_teammate_filtered_push_does_not_count_as_a_graded_game(self):
+        res = props.prop_history(player_id=1, market="receiving_yards", line=70, side="under",
+                                 league="nfl", season=2025, without="2")
+        self.assertEqual([gid(4), gid(2)], [g["game_id"] for g in res["games"]])
+        self.assertEqual([None, False], [g["hit"] for g in res["games"]])
+        self.assertEqual(0, res["hit_rate"]["season"])
+        self.assertEqual(1, res["hit_rate_n"]["season"])
+        self.assertEqual(1, res["hit_rate_pushes"]["season"])
+
     def test_with_returns_the_weeks_x_played(self):
         res = props.prop_history(player_id=1, market="receiving_yards", line=40.5, side="over",
                                  league="nfl", season=2025, without=None, with_="2")

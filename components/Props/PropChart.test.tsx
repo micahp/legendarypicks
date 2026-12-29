@@ -237,6 +237,18 @@ describe('NFL pushes and season', () => {
     expect(container.textContent).toContain('100%')
   })
 
+  it('keeps five bars when a push leaves four graded games', () => {
+    const sample = [21, 20, 22, 18, 23, 17].map((value, index) => ({
+      date: `2026-12-${20 - index}`, value, opponent: `T${index}`,
+      home: null, hit: value === 20 ? null : value > 20, season: 2026,
+    }))
+    const { container } = render(<PropChart data={nfl(sample)} window="l5" />)
+    expect(container.textContent).toContain('75%')
+    expect(container.textContent).toContain('4 graded · 1 push')
+    expect(container.querySelectorAll('[data-game-labels] > *')).toHaveLength(5)
+    expect(container.querySelector('[data-game-labels]')?.textContent).not.toContain('T5')
+  })
+
   it('counts only this season in the season window', () => {
     const { container } = render(<PropChart data={nfl(games)} window="season" />)
     expect(container.querySelector('[data-game-labels]')?.textContent).not.toContain('CHI')

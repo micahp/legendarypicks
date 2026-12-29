@@ -87,7 +87,7 @@ for env_name in DEV PROD; do
   fi
   # Every NFL prop market a book offered this week has a chart field and a settlement field.
   # Fails the step, and so the job, on a market nobody has mapped.
-  run_step 300 audit_nfl_prop_markets.py --since "$(date -d '-7 days' +%F)" --check
+  run_step 300 audit_nfl_prop_markets.py --since "$(date -d '-7 days' +%F)" --check --allow-empty-offseason
   log "--- $env_name: $(( STEP_FAILURES - before )) step(s) failed"
 done
 

@@ -27,11 +27,10 @@ export interface PropHistory {
   side: 'over' | 'under'
   projection: number | null
   hit_rate: { l5: number | null; l10: number | null; l20: number | null; season: number | null }
-  // How many games are actually behind each window. A window's NAME is not
-  // its size: `games[:20]` on a player with three matches is three matches,
-  // and L5/L10/L20 then all print the same number, which reads as a
-  // twenty-game record. Optional so an older payload still renders.
+  // Graded games for NFL. Add its push count to get the chronological window size.
+  // Older payloads and other leagues may supply only the window size.
   hit_rate_n?: { l5: number; l10: number; l20: number; season: number }
+  hit_rate_pushes?: PropHistory["hit_rate_n"]
   season?: number
   games: GameLog[]
   // Present only on a response filtered by teammate availability (?without=).
@@ -237,6 +236,9 @@ export default function PropChart({ data: base, window: initialWindow = 'l10' }:
     return hits / measured.length
   }, [displayGames, win, data.league])
 
+  const nflPushes = data.league === 'nfl'
+    ? displayGames.filter(g => g.value !== null && g.hit === null).length : 0
+
   // "2.8 avg last 5" in the reference: the mean of what is actually drawn, so
   // it moves with the window and the venue filters rather than describing a
   // different set of games than the bars above it.
@@ -300,6 +302,9 @@ export default function PropChart({ data: base, window: initialWindow = 'l10' }:
             </span>
           )}
           <span className="text-zinc-600"> ({win === 'season' ? 'season' : win.toUpperCase()})</span>
+          {data.league === 'nfl' && <span className="text-zinc-400">
+            {' · '}{displayGames.length - nflPushes} graded · {nflPushes} {nflPushes === 1 ? 'push' : 'pushes'}
+          </span>}
         </span>
       </div>
 

@@ -169,3 +169,35 @@ def test_requested_nfl_markets_settle_from_stored_boxscore():
         "longest_rushing_attempt": 20.0,
         "rushing_receiving_yards": 75.0,
     }
+
+
+def test_published_log_zero_inactive_withheld_and_half_sack_are_distinct():
+    con = _database()
+    con.executescript("""
+        DELETE FROM props;
+        DELETE FROM game_summaries;
+        CREATE TABLE nfl_schedule(game_id TEXT, season INT, week INT, gameday TEXT,
+                                  home_team TEXT, away_team TEXT, espn TEXT);
+        CREATE TABLE player_game_logs(league TEXT, player_id INT, season INT, game_no TEXT,
+                                      game_id TEXT, team TEXT, stats TEXT, source TEXT);
+        CREATE TABLE nfl_snap_counts(player_id INT, season INT, week INT, team TEXT,
+                                     off_snaps INT, def_snaps INT, st_snaps INT);
+        CREATE TABLE player_game_availability(league TEXT, player_id INT, game_id TEXT, played INT);
+        INSERT INTO nfl_schedule VALUES('week-1',2026,1,'2026-08-20','LV','HOU','401873286');
+        INSERT INTO nfl_snap_counts VALUES(10,2026,1,'LV',0,10,0);
+        INSERT INTO player_game_availability VALUES('nfl',12,'week-1',0);
+        INSERT INTO player_game_logs VALUES
+          ('nfl',13,2026,'1','week-1','HOU','{"def_sacks":0.5}','nflverse_weekly'),
+          ('nfl',14,2026,'1','week-1','LV','{"rec":1,"rec_yds":9}','nflverse_weekly');
+        INSERT INTO props VALUES
+          (1,1,'assisted_tackles',0.5,'under',10),
+          (2,1,'receptions',0.5,'under',12),
+          (3,1,'sacks',0.25,'over',13),
+          (4,1,'longest_reception',8.5,'over',14),
+          (5,1,'kicking_points',6.5,'over',11);
+    """)
+    result = settlement.settle_game(con, 1)
+    assert result == {"settled": 2, "void": 1, "unmappable": 0, "pending": 2, "errors": 0}
+    assert list(map(tuple, con.execute(
+        "SELECT prop_id, actual_value, hit FROM prop_results ORDER BY prop_id"
+    ))) == [(1, 0.0, 1), (2, None, None), (3, 0.5, 1)]

@@ -570,5 +570,4 @@ def with_windows(row: dict, L: Dict[str, Callable]) -> dict:
     games = story_lead._history_games(history or {}, story_lead._game_day(start)) if start else []
     values = [float(g["value"]) for g in games]
     win = story_lead._windows(values, float(row["line"]))
-    return {**row, "windows": [{"games": n, "cleared": win[n]["cleared"], "pushes": win[n]["pushes"],
-                                "pct": round(100 * win[n]["cleared"] / n)} for n in sorted(win)]}
+    return {**row, "windows": story_lead.display_windows(win, row["league"])}

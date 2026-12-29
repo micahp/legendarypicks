@@ -5,6 +5,9 @@ import json
 import re
 import sqlite3
 
+from core_markets import NFL_WITHHOLDS, _MARKET_STAT_KEY
+from nfl_prop_actuals import actual_from_log, inactive_games, snap_zero_games
+
 from settlement.market_mapping import (
     NFL_LOG_MARKETS, normalize_market, resolve_compound_market, resolve_market)
 from settlement.boxscore_extract import (
@@ -134,13 +137,25 @@ def _publisher_cancellation_reason(result: dict):
     return None
 
 
-def _nfl_log_value(con: sqlite3.Connection, event_id, player_id, stat_key: str):
-    """The player's stat in this event from the published game log, or None if not there yet."""
-    row = con.execute(
-        "SELECT json_extract(l.stats, ?) FROM nfl_schedule s JOIN player_game_logs l "
-        "ON l.league='nfl' AND l.game_id=s.game_id AND l.player_id=? WHERE s.espn=?",
-        ("$." + stat_key, player_id, str(event_id))).fetchone()
-    return None if row is None or row[0] is None else float(row[0])
+def _nfl_game_logs(con, event_id):
+    tables = {row[0] for row in con.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ('nfl_schedule', 'player_game_logs')")}
+    if len(tables) != 2:
+        return None, {}
+    game_ids = con.execute("SELECT game_id FROM nfl_schedule WHERE espn=?", (str(event_id),)).fetchall()
+    if len(game_ids) != 1:
+        return None, {}
+    game_id = game_ids[0][0]
+    logs = {}
+    for player_id, raw in con.execute(
+        "SELECT player_id, stats FROM player_game_logs WHERE league='nfl' AND game_id=?",
+        (game_id,),
+    ):
+        if player_id in logs:
+            logs[player_id] = {}  # Contradictory rows cannot establish a value.
+        else:
+            logs[player_id] = json.loads(raw)
+    return game_id, logs
 
 
 def _nfl_return_touchdowns_counted_twice(box, prop) -> float:
@@ -415,7 +430,7 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
             return sourced
 
     box = stored_summary.boxscore(con, league, espn_event_id)
-    if not box:
+    if not box and league != "nfl":
         return _pending_result(
             con, game_id, msg=f"game {game_id}: no_stored_summary")
 
@@ -436,10 +451,15 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
     errors = 0
     now = dt.datetime.now(dt.timezone.utc).isoformat()
 
+    nfl_game_id, nfl_logs = _nfl_game_logs(con, espn_event_id) if league == "nfl" else (None, {})
+    nfl_zeros = {}
+    nfl_inactive = {}
     for prop in props:
-        log_key = NFL_LOG_MARKETS.get(normalize_market(prop["market"])) if league == "nfl" else None
-        mapping = ("log", log_key) if log_key else resolve_market(league, prop["market"])
-        if mapping is None:
+        market = normalize_market(prop["market"])
+        log_key = NFL_LOG_MARKETS.get(market) if league == "nfl" else None
+        nfl_field = _MARKET_STAT_KEY["nfl"].get(market) if league == "nfl" else None
+        mapping = resolve_market(league, prop["market"])
+        if mapping is None and not nfl_field:
             unmappable += 1
             continue
 
@@ -450,16 +470,40 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
             pending += 1
             continue
 
-        category, stat_key = mapping
-
-        # Handle compound stats
-        if log_key:
-            # Published a day or so after the game; until then the prop stays pending.
-            actual = _nfl_log_value(con, espn_event_id, prop["player_id"], log_key)
-            if actual is None:
+        category, stat_key = mapping or (None, None)
+        stats = nfl_logs.get(prop["player_id"])
+        logged = actual_from_log(stats, market) if stats is not None and nfl_field else None
+        if stats and (stats.get("minutes") in (0, "0") or stats.get("appearances") in (0, "0")):
+            logged = None
+        zero = False
+        if nfl_game_id and stats is None and nfl_field:
+            key = (prop["player_id"], market)
+            if key not in nfl_zeros:
+                nfl_zeros[key] = bool(snap_zero_games(con, *key, game_id=nfl_game_id))
+            zero = nfl_zeros[key]
+        if nfl_game_id and prop["player_id"] not in nfl_inactive:
+            nfl_inactive[prop["player_id"]] = bool(inactive_games(
+                con, prop["player_id"], game_id=nfl_game_id))
+        if league == "nfl" and (
+            nfl_inactive.get(prop["player_id"]) or _player_did_not_play(
+                box, prop["player_name"], "", espn_id=prop["espn_id"], league=league)
+        ):
+            if logged is not None or zero:
                 pending += 1
                 continue
-        elif category is None:
+            con.execute(
+                "INSERT INTO prop_results(prop_id, actual_value, hit, settled_at) VALUES (?,NULL,NULL,?)",
+                (prop["id"], now),
+            )
+            void += 1
+            continue
+
+        if logged is not None:
+            actual = logged
+        elif (log_key or (stats is not None and nfl_field)
+              or (nfl_game_id and isinstance(nfl_field, str) and nfl_field in NFL_WITHHOLDS)):
+            actual = None
+        elif box and category is None and mapping is not None:
             components = resolve_compound_market(league, prop["market"])
             if not components:
                 unmappable += 1
@@ -472,17 +516,21 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
                 missing_as_zero=league in ("ncaaf", "nfl"), league=league)
             if actual and league == "nfl" and stat_key == "total_touchdowns":
                 actual -= _nfl_return_touchdowns_counted_twice(box, prop)
-        else:
+        elif box and mapping is not None:
             actual = _find_player_stat(
                 box, prop["player_name"], prop["player_team"],
                 category, stat_key, espn_id=prop["espn_id"], league=league)
+        else:
+            actual = None
+        if zero:
+            actual = 0.0 if actual is None or actual == 0 else None
 
         # ESPN omits a player from a category when his result there is zero.
         # Grade that omission as zero only when another boxscore category
         # independently proves the same stable athlete appeared. A player
         # absent from the whole boxscore remains pending instead of turning a
         # possible DNP into a losing over/winning under.
-        if (actual is None and league in ("ncaaf", "nfl")
+        if (actual is None and league == "ncaaf"
                 and _player_appeared(
                     box, prop["player_name"], prop["player_team"],
                     espn_id=prop["espn_id"], league=league)):

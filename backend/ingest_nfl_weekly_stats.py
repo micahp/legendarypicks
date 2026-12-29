@@ -160,6 +160,10 @@ _RECV_KEYS = ("targets", "rec", "rec_yds", "rec_td", "rec_air_yds")
 _DEF_KEYS = ("def_sacks", "def_tkl_solo", "def_tkl_with_ast", "def_tkl_ast", "def_int", "def_td")
 _DEF_GROUPS = ("DL", "LB", "DB")
 
+# Compound market components must retain the publisher's numeric zero even
+# when a role group is omitted. Missing source cells remain absent.
+_PROP_COMPONENTS = ("pass_yds", "rush_yds", "rec_yds", "rush_td", "rec_td", "def_td")
+
 # target_share is deliberately outside the gate above.  The gate asks "did this
 # player have this role *this week*" and uses week volume as the proxy -- fine
 # for counting stats, wrong for a share: a receiver who drew no targets in a
@@ -200,7 +204,7 @@ _KICK_KEYS = (
 # Replace both the canonical keys and the legacy nflverse names written by
 # ingest_nfl_logs.py.  The 2024 DEV rows still carry those legacy aliases; they
 # are box-score data, not snap/NGS enrichment, and must not survive the swap.
-_OWNED = set(_MAP) | set(_MAP.values()) | {"dropbacks", "interceptions"} | set(_KICK_KEYS)
+_OWNED = set(_MAP) | set(_MAP.values()) | {"dropbacks", "interceptions", "prop_components"} | set(_KICK_KEYS)
 
 _NEEDED = sorted(set(_MAP.values()) | {
     "player_id", "player_display_name", "position", "position_group", "season", "week",
@@ -349,6 +353,10 @@ def build_rows(path: str, all_positions: bool = False):
                 stats[k] = v
         if not stats:
             continue
+        if all_positions:
+            stats["prop_components"] = {
+                k: v for k in _PROP_COMPONENTS if (v := _num(row[_MAP[k]])) is not None
+            }
         out.append({
             "gsis": row["player_id"],
             "week": week,

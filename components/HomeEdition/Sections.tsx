@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { AroundItem, Lead, ResearchCard, SlateGame, StoryCard, TrendingItem } from './types'
-import { LEAGUE_LABEL, ago, clockCT, num } from './format'
+import { LEAGUE_LABEL, ago, clockCT, num, windowResult } from './format'
 import { LineBars } from './ResearchChart'
 import TeamChip from './TeamChip'
 import MatchupBand, { storyTeams } from './MatchupBand'
@@ -106,7 +106,7 @@ export function Discoveries({ leads, games = [] }: { leads: Lead[]; games?: Slat
               <div className="mt-2"><LineBars bars={f.chart} line={f.line} height={130} /></div>
               <div className="mt-1 flex items-center justify-between text-xs text-lp-muted">
                 <span><Chip league={l.league} team={f.team} /> {f.market_label} · {f.provider}</span>
-                {w5 && wl && <span className="font-bold tabular-nums text-lp-text">L5 {w5.pct}% · L{wl.games} {wl.pct}%</span>}
+                {w5 && wl && <span className="font-bold tabular-nums text-lp-text">L5 {windowResult(w5, l.league).percent} · L{wl.games} {windowResult(wl, l.league).percent}</span>}
               </div>
               <Link href={f.player_id ? l.links.history : l.links.share}
                 className="mt-3 text-sm font-extrabold text-lp-accent hover:underline">Explore {f.player.split(' ').slice(-1)[0]}&apos;s history <span aria-hidden>→</span></Link>
@@ -193,8 +193,8 @@ export function FreeResearchToday({ cards }: { cards: ResearchCard[] }) {
                 </span>
                 {w5 && wl && (
                   <span className="text-right">
-                    <span className="block text-sm font-black tabular-nums text-lp-text">{w5.pct}%</span>
-                    <span className="block text-[10px] tabular-nums text-lp-muted">L5 · L{wl.games} {wl.pct}%</span>
+                    <span className="block text-sm font-black tabular-nums text-lp-text">{windowResult(w5, c.league).percent}</span>
+                    <span className="block text-[10px] tabular-nums text-lp-muted">L5 · L{wl.games} {windowResult(wl, c.league).percent}</span>
                   </span>
                 )}
               </Link>

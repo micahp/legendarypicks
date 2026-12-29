@@ -16,7 +16,7 @@ export interface EditorialImage {
   alt?: string | null; scene?: string | null; tier?: number; archive_caption?: string | null
   license_name?: string | null; share_alike?: boolean; participant_caption?: string | null
 }
-export interface Window { games: number; cleared: number; pushes?: number; pct: number }
+export interface Window { games: number; cleared: number; pushes?: number; pct: number | null }
 export interface Bar { date: string; opponent: string; value: number; cleared: boolean }
 export interface Lead {
   current?: { phase: 'final' | 'live'; team?: string | null; headline: string }
