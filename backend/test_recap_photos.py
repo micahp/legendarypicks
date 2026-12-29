@@ -115,6 +115,29 @@ class Identity(unittest.TestCase):
                 "categories": ["Category:Ladd McConkey"], "date": "2025-07-30"}
         self.assertEqual(rp.classify(camp, {"name": "Ladd McConkey", "categories": ["Category:Ladd McConkey"]})["scene"], "practice")
 
+    def test_a_trophy_event_is_never_game_action(self):
+        # Commons metadata as served for File:P20231113AS-0587.jpg and File:MarkStone2023.jpg.
+        stone = {"name": "Mark Stone", "qid": "Q473524", "categories": ["Category:Mark Stone"], "humans": {"Q473524"}}
+        event = {"title": "File:P20231113AS-0587.jpg", "date": "2023-11-13", "depicts": ["Q473524"],
+                 "description": "President Joe Biden and Vegas Golden Knights team captain Mark Stone walk through the Cross "
+                                "Hall of the White House, Monday, November 13, 2023, to an East Room event celebrating the "
+                                "team's 2023 Stanley Cup victory. (Official White House Photo by Adam Schultz)",
+                 "categories": ["Category:Mark Stone", "Category:People with the Stanley Cup"]}
+        who = rp.classify(event, stone, league="nhl")
+        self.assertEqual(who["scene"], "portrait")
+        self.assertFalse(who["verified"])
+        self.assertIn("Joe Biden", who["identity_reason"])
+        alone = {**event, "description": "Mark Stone at a press conference. (Photo by Adam Schultz)"}
+        self.assertTrue(rp.classify(alone, stone, league="nhl")["verified"])
+        warmup = {"title": "File:MarkStone2023.jpg", "depicts": ["Q473524"], "date": "2023-11-14", "categories": [],
+                  "description": "Vegas Golden Knights captain Mark Stone, during warmups prior to a game against the "
+                                 "Washington Capitals on November 14, 2023."}
+        who = rp.classify(warmup, stone, league="nhl")
+        self.assertEqual((who["scene"], who["verified"]), ("warmup", True))
+
+    def test_the_client_name_carries_a_contact_address(self):
+        self.assertIn("https://legendarypicks.xyz", worker.UA)
+
 
 class Selection(unittest.TestCase):
     def setUp(self):

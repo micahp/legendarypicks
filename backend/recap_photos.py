@@ -199,6 +199,9 @@ PRACTICE = re.compile(r"practice|training camp|minicamp|\bota\b|organized team a
 WARMUP = re.compile(r"warm ?-?ups?\b|pregame|pre-game", re.I)
 PORTRAIT = re.compile(r"portrait|headshot|head shot|media day|press conference|interview|white house|"
                       r"award|gala|ceremony|visit|draft day|red carpet|autograph|signing|meets? ", re.I)
+# Off the field for certain, whatever trophy or game the caption also mentions.
+EVENT = re.compile(r"white house|press conference|red carpet|media day", re.I)
+PHOTO_CREDIT = re.compile(r"\([^()]*\bphoto(graph)?\b[^()]*\)|\bphoto(graph)? by .*", re.I)
 GAME = re.compile(r"\bvs\.?\b|\bversus\b|\bgame\b|touchdown|\brush(es|ing)?\b|\bcarr(y|ies)\b|"
                   r"\btackle|\breception|\bcatch(es)?\b|scrimmage|kickoff|kick return|quarterback sack|"
                   r"\bseason games\b|\bin action\b|\bbowl\b|playoff", re.I)
@@ -340,6 +343,8 @@ def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]], humans: Op
         out["scene"] = "practice"
     elif WARMUP.search(text):
         out["scene"] = "warmup"
+    elif EVENT.search(text):
+        out["scene"] = "portrait"
     elif game_re(league).search(text):
         out["scene"] = "game"
     elif PORTRAIT.search(text):
@@ -374,6 +379,8 @@ def classify(file: Dict[str, Any], athlete: Optional[Dict[str, Any]], humans: Op
             out["identity_reason"] = "could not check who else it depicts"
         elif [d for d in rest if d in known] and not (in_personal and named and not crowd):
             out["identity_reason"] = "depicts other people and his own category and caption do not single him out"
+        elif EVENT.search(text) and (guests := people_named(PHOTO_CREDIT.sub("", desc), athlete["name"], league)):
+            out["identity_reason"] = f"event photo also shows {guests[0]}"
         else:
             out.update(verified=True, method="depicts")
     elif in_personal and named and not crowd:

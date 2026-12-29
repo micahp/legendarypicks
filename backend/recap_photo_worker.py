@@ -52,7 +52,8 @@ import recap_photos as rp
 LOG = logging.getLogger("recap_photo_worker")
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
-UA = "LegendaryPicks-recap-photos/1.0 (free sports photo library)"
+# Wikimedia's user-agent policy asks for a contact address. Without one it answers 429 at a very low rate.
+UA = "LegendaryPicks-recap-photos/1.0 (https://legendarypicks.xyz; free sports photo library)"
 PAGE = 50              # Commons' per-request maximum for anonymous clients
 MAX_PAGES = 20         # per query per run; more is saved as a cursor and resumed next run
 CATEGORY_DEPTH = 3
@@ -70,7 +71,7 @@ class Refused(RuntimeError):
 class FreeTransport:
     """GET only. There is deliberately no chat() or POST here: a paid call cannot be made."""
 
-    def __init__(self, record: Optional[Path] = None, replay: Optional[Path] = None, pause: float = 0.2):
+    def __init__(self, record: Optional[Path] = None, replay: Optional[Path] = None, pause: float = 0.5):
         self.record, self.replay, self.pause = record, replay, pause
         self.requests = 0
 
