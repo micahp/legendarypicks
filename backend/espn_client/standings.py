@@ -31,6 +31,17 @@ def _team_strength_rows(d):
             t = ent.get("team", {})
             wp = s.get("winPercent")
             w, l = espn_client._int(s.get("wins")), espn_client._int(s.get("losses"))
+            if l is None:
+                # College football publishes no `losses` stat: its record is the
+                # `overall` displayValue ("8-4"), the same field
+                # ncaaf_conference_standings reads. Its bare `wins` stat is not
+                # the season record (CLEM and OKST read wins=1 while both were
+                # 8-4, Dec 29 2026), and pairing it with the missing losses put
+                # "1-null" under both teams on the bowl game page. When the
+                # publisher gives a W-L record, copy both halves from it.
+                ow, ol = espn_client._parse_record(disp.get("overall"))
+                if ow is not None and ol is not None:
+                    w, l = ow, ol
             if wp is None and w is not None:
                 # NHL (and any league) exposes no winPercent stat — derive it.
                 # Prefer games played (includes OT losses) so it isn't overstated.

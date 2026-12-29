@@ -30,6 +30,7 @@ import BoothFeed from '../../../components/Game/BoothFeed'
 import ListenLive, { LCUP_PAGE } from '../../../components/ListenLive'
 import { RADIO_LABELS, radioForMatchup } from '../../../lib/radio'
 import { SHOW_BOOTH } from '../../../lib/featureFlags'
+import { teamRecord } from '../../../lib/teamRecord'
 
 const TAB_DEFS: { key: Tab; label: string }[] = [
   { key: 'props', label: 'Props' },
@@ -408,8 +409,8 @@ export default function GameDetailPage() {
   const radioMatch = isSoccer(lg) ? radioForMatchup(ctx?.home_team, ctx?.away_team) : null
   const sHome = detail?.strength ? detail.strength[ctx?.home_team || ''] : undefined
   const sAway = detail?.strength ? detail.strength[ctx?.away_team || ''] : undefined
-  const homeRecord = sHome ? `${sHome.wins}-${sHome.losses}` : ''
-  const awayRecord = sAway ? `${sAway.wins}-${sAway.losses}` : ''
+  const homeRecord = teamRecord(sHome)
+  const awayRecord = teamRecord(sAway)
   const nhlFinal = isNHL(lg) && detail?.game_id === gameId && ctx && detail.final_score && isFinalState(phase)
     ? detail : null
 

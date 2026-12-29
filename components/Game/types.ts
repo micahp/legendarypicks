@@ -24,7 +24,7 @@ export interface GameContext {
   officials: string[]; home_team: string; away_team: string
 }
 export interface StrengthRow {
-  abbrev: string; name: string; wins: number; losses: number
+  abbrev: string; name: string; wins: number | null; losses: number | null
   win_pct: number; differential: string; streak: string
 }
 export interface GameDetail {

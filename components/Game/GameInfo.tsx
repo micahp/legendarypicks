@@ -1,4 +1,5 @@
 import { GameContext, StrengthRow, GameInfoData } from './types'
+import { teamRecord } from '../../lib/teamRecord'
 
 // ── game info tab ──
 export default function GameInfo({
@@ -162,7 +163,7 @@ export default function GameInfo({
             <div key={i} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
               <div className="text-[10px] text-zinc-600 uppercase tracking-widest mb-1">{i === 0 ? 'Away' : 'Home'}</div>
               <div className="font-bold text-sm">{s.name} ({s.abbrev})</div>
-              <div className="text-sm text-zinc-400 mt-1">{s.wins}-{s.losses}</div>
+              {teamRecord(s) && <div className="text-sm text-zinc-400 mt-1">{teamRecord(s)}</div>}
               <div className="text-xs text-zinc-500 mt-0.5">Win%: {(s.win_pct * 100).toFixed(1)}% · Streak: {s.streak}</div>
             </div>
           ) : null)}
