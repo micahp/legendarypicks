@@ -9,7 +9,9 @@ GET /api/home/edition returns every piece the page draws. Nothing here writes a 
 computes a comparison of its own:
 
   scoreboard     today's games for leagues with chartable prop histories, as
-                 /api/{league}/games serves them;
+                 /api/{league}/games serves them, plus yesterday's games that have not
+                 ended (`carried`). Each row names an explicit schedule exception in `flag`;
+  recent_finals  yesterday's finals that a recap story on the page still names;
   lead           the highest-scoring story lead (story_lead.get_lead) among today's games that
                  have not started. When every game has started, the best frozen pregame lead,
                  marked frozen;
@@ -31,11 +33,15 @@ from __future__ import annotations
 import datetime as dt
 import json
 from contextlib import closing
+import logging
 import re
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional
 
 import story_lead
+from prop_provider_health import ProviderHealthUnavailable
+
+LOG = logging.getLogger(__name__)
 
 try:
     from zoneinfo import ZoneInfo
@@ -147,12 +153,10 @@ def load_provider_health(con, lg: str, now: dt.datetime) -> dict:
 
 
 def load_image(con, request: dict, now: dt.datetime) -> dict:
-    """The library photo for one slot (editorial_images.py): real photographs only, never an
-    illustration or a generative edit (Micah, 2026-12-28: "the homepage previews should always
-    show a real photo using the free pipeline"). Never generates; a miss queues the athlete on
-    the free photo queue (athlete_photo_worker.py), which spends nothing."""
+    """The library's real photo for this slot. The edition publisher records misses."""
     import editorial_images
-    return editorial_images.resolve(con, request, now=now, kinds=editorial_images.REAL_PHOTOS, queue="free")
+    result = editorial_images.lookup(con, request, now=now, kinds=editorial_images.REAL_PHOTOS)
+    return {"image": editorial_images.image_for(result, request["slot"])}
 
 
 def load_team_image(con, league: str, teams: list, slot: str, now: dt.datetime) -> Optional[dict]:
@@ -220,6 +224,19 @@ def _team(side: dict) -> dict:
             "winner": side.get("winner")}
 
 
+# Explicit schedule exceptions, checked before the normal state (HOMEPAGE-LIVE-UPCOMING-PAST.md,
+# Ordering and state 2). A canceled game is never Final and a postponed one is never live.
+STATUS_FLAGS = (("canceled", re.compile(r"cancel|abandon|forfeit|no contest", re.I)),
+                ("postponed", re.compile(r"postpon", re.I)),
+                ("suspended", re.compile(r"suspend", re.I)),
+                ("delayed", re.compile(r"delay", re.I)))
+
+
+def status_flag(g: dict) -> Optional[str]:
+    text = " ".join(str(g.get(k) or "") for k in ("status", "status_detail"))
+    return next((flag for flag, pattern in STATUS_FLAGS if pattern.search(text)), None)
+
+
 def scoreboard(games_by_league: Dict[str, list]) -> list:
     rank = {"in": 0, "pre": 1, "post": 2}
     out = []
@@ -234,6 +251,7 @@ def scoreboard(games_by_league: Dict[str, list]) -> list:
                 "start_time": g.get("date"), "period": g.get("period"), "clock": g.get("clock"),
                 "home": _team(g.get("home")), "away": _team(g.get("away")),
                 "link": f"/game/{lg}/{g['game_id']}",
+                "flag": status_flag(g), "carried": bool(g.get("_carried")),
             })
     out.sort(key=lambda r: (rank.get(r["state"], 3), r["start_time"] or "", r["league"], r["game_id"]))
     return out
@@ -293,7 +311,8 @@ def _research_card(lead: dict, frozen: bool) -> dict:
         "league": lead.get("league"), "game_id": lead.get("game_id"), "header": lead.get("header"),
         "player_id": f.get("player_id"), "player": f.get("player"), "team": f.get("team"),
         "market": f.get("market"), "market_label": f.get("market_label"), "line": f.get("line"),
-        "provider": f.get("provider"), "captured_at": f.get("captured_at"),
+        "provider": f.get("provider"), "provider_source": f.get("provider_source"),
+        "captured_at": f.get("captured_at"),
         "windows": f.get("windows") or [], "chart": f.get("chart") or [],
         "last_five": f.get("last_five") or [], "history": (lead.get("links") or {}).get("history"),
         "frozen": frozen,
@@ -301,10 +320,11 @@ def _research_card(lead: dict, frozen: bool) -> dict:
 
 
 def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
-                  free: Dict[tuple, dict]) -> list:
+                  free: Dict[tuple, dict], absent: Dict[str, str]) -> list:
     """Every pregame main line on today's board for the lead leagues, one per player and
     market, chosen by the audit's rule. Free cards carry their windows; the rest do not."""
     rows = []
+    exclusions: dict[str, set[str] | None] = {}
     for g in slate:
         if g["league"] not in LEAD_LEAGUES or g["state"] != "pre":
             continue
@@ -312,9 +332,18 @@ def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
         if start is None or start <= now:
             continue
         lg = g["league"]
+        if lg not in exclusions:
+            try:
+                exclusions[lg] = story_lead.unusable_providers(L["provider_health"](con, lg, now))
+            except ProviderHealthUnavailable as exc:
+                LOG.warning("Withholding pregame research: %s", exc)
+                absent[f"research_{lg}"] = str(exc)
+                exclusions[lg] = None
+        unusable = exclusions[lg]
+        if unusable is None:
+            continue
         teams = {g["home"]["abbrev"], g["away"]["abbrev"]} - {None}
         props = L["board_props"](con, lg, g["game_id"], start)
-        unusable = story_lead.unusable_providers(L["provider_health"](con, lg, now))
         markets = {}
         for p in props:
             key = (p.get("market") or "").split("___")[0].lower()
@@ -331,6 +360,7 @@ def research_rows(con, now: dt.datetime, slate: list, L: Dict[str, Callable],
                 "player_id": line["player_id"], "player": line["player_name"], "team": line["player_team"],
                 "market": line["market"], "market_label": market_label(line["market"]),
                 "line": float(line["line"]), "provider": story_lead.provider_label(line["source"]),
+                "provider_source": line["source"],
                 "captured_at": story_lead._iso(line["captured"]),
                 "free": bool(card), "windows": card["windows"] if card else None,
                 "history": (f"/player/{line['player_id']}?league={lg}&market={line['market']}"
@@ -398,26 +428,61 @@ def trending(raw: list, rows: list, free: Dict[tuple, dict]) -> list:
     return out
 
 
+# --------------------------------------------------------------------------- the slate
+
+def _detail_ids(con, L, lg: str, games: list) -> list:
+    for g in games:
+        espn_id = g.get("detail_game_id") or L["espn_game_id"](con, lg, str(g.get("game_id")))
+        if espn_id:
+            g["game_id"] = espn_id
+    return games
+
+
+def load_slate(con, now: dt.datetime, L: Dict[str, Callable], absent: dict) -> tuple:
+    """Today's scoreboard, plus yesterday's games that are not resolved yet.
+
+    A game that started before Central midnight stays on the page until it ends
+    (HOMEPAGE-LIVE-UPCOMING-PAST.md, Ordering and state 2): yesterday's games still in
+    progress, delayed or suspended join today's slate marked `carried`. Yesterday's finals
+    come back separately so the edition can keep the ones a recap story still names."""
+    day = ct_day(now)
+    yesterday = (now.astimezone(_CT).date() - dt.timedelta(days=1)).isoformat()
+    games_by_league: Dict[str, list] = {}
+    earlier: Dict[str, list] = {}
+    for lg in SLATE_LEAGUES:
+        try:
+            games_by_league[lg] = _detail_ids(con, L, lg, list(L["games"](lg, day) or []))
+        except Exception as exc:  # one league's outage never blanks the page
+            games_by_league[lg] = []
+            absent[f"scoreboard_{lg}"] = f"scoreboard read failed: {type(exc).__name__}"
+            continue
+        try:
+            prev = _detail_ids(con, L, lg, list(L["games"](lg, yesterday) or []))
+        except Exception as exc:
+            absent[f"scoreboard_{lg}_yesterday"] = f"scoreboard read failed: {type(exc).__name__}"
+            prev = []
+        today = {str(g.get("game_id")) for g in games_by_league[lg]}
+        for g in prev:
+            if str(g.get("game_id")) in today:
+                continue
+            state = (g.get("state") or "").lower()
+            if state == "in" or (state == "pre" and status_flag(g) in ("delayed", "suspended")):
+                games_by_league[lg].append({**g, "_carried": True})
+            elif state == "post":
+                earlier.setdefault(lg, []).append(g)
+    return scoreboard(games_by_league), scoreboard(earlier)
+
+
 # --------------------------------------------------------------------------- the edition
 
-def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None) -> dict:
+def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
+          research_board: Optional[list] = None) -> dict:
     L = {**LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)
     day = ct_day(now)
     absent: Dict[str, str] = {}
 
-    games_by_league = {}
-    for lg in SLATE_LEAGUES:
-        try:
-            games_by_league[lg] = L["games"](lg, day) or []
-            for g in games_by_league[lg]:
-                espn_id = g.get("detail_game_id") or L["espn_game_id"](con, lg, str(g.get("game_id")))
-                if espn_id:
-                    g["game_id"] = espn_id
-        except Exception as exc:  # one league's outage never blanks the page
-            games_by_league[lg] = []
-            absent[f"scoreboard_{lg}"] = f"scoreboard read failed: {type(exc).__name__}"
-    slate = scoreboard(games_by_league)
+    slate, earlier = load_slate(con, now, L, absent)
 
     leads = []
     for g in slate:
@@ -430,6 +495,8 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             continue
         lead = out.get("lead")
         if not lead:
+            if out.get("status") == "provider_health_unavailable":
+                absent[f"lead_{g['league']}"] = "provider health unavailable"
             continue
         frozen = bool(out.get("frozen"))
         current = out.get("current")
@@ -463,8 +530,10 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
             l["images"] = {slot: _team_image(con, L, l["league"], game, f["team"], slot, now, absent) for slot in slots}
     lead = leads[0] if leads else None
     if lead is None:
-        absent["lead"] = ("no game today has a verified featured prop" if slate
-                          else "no games on today’s slate")
+        absent["lead"] = (
+            "provider health unavailable" if "provider health unavailable" in absent.values()
+            else "no game today has a verified featured prop" if slate else "no games on today’s slate"
+        )
     discoveries = leads[1:1 + DISCOVERIES]
 
     free_cards = [_research_card(l, l["frozen"]) for l in leads[:FREE_CARDS]]
@@ -506,8 +575,10 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     if not around and "around" not in absent:
         absent["around"] = "no injury, trade or staff news in the last 48 hours"
 
-    rows = research_rows(con, now, slate, L, free)
-    if not rows:
+    rows = research_rows(con, now, slate, L, free, absent)
+    if research_board is not None:
+        research_board.extend(rows)
+    if not rows and not any(key.startswith("research_") for key in absent):
         absent["research"] = "no pregame lines on today's board"
     counts: Dict[str, int] = {}
     for r in rows:
@@ -521,12 +592,17 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     if not trend and "trending" not in absent:
         absent["trending"] = "no research opened yet today"
 
+    # Yesterday's finals that a recap story on the page still names, so Past keeps them.
+    recapped = {(st.get("league"), str(st.get("game_id"))) for st in stories if st.get("kind") == "recap"}
+    recent_finals = [g for g in earlier if (g["league"], g["game_id"]) in recapped]
+
     def strip(l):
         return {k: v for k, v in l.items() if k not in ("rank_score", "alternatives")}
 
     return {
         "contract": "home-edition-v1", "generated_at": story_lead._iso(now), "day": day,
         "scoreboard": slate,
+        "recent_finals": recent_finals,
         "lead": strip(lead) if lead else None,
         "discoveries": [strip(d) for d in discoveries],
         "free_research": free_cards,
@@ -542,17 +618,24 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
 
 def research(con, q: str = "", league: str = "", offset: int = 0, limit: int = 25,
              now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None,
-             edition: Optional[dict] = None, pro: bool = False) -> dict:
+             edition: Optional[dict] = None, pro: bool = False, published_rows: Optional[list] = None) -> dict:
     """Search today's board. The free cards come from the edition, so a search never unlocks
     a row the homepage keeps locked."""
     L = {**LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)
     edition = edition or build(con, now=now, loaders=L)
     free = {(c["league"], c["player_id"], c["market"]): c for c in edition.get("free_research") or []}
-    rows = research_rows(con, now, edition.get("scoreboard") or [], L, free)
+    absent: Dict[str, str] = {}
+    if published_rows is None:
+        rows = research_rows(con, now, edition.get("scoreboard") or [], L, free, absent)
+    else:
+        rows = [row for row in published_rows if (start := _parse(row.get("start_time"))) and start > now]
+        absent = {key: reason for key, reason in edition.get("absent", {}).items() if key.startswith("research_")}
     out = search_rows(rows, q=q, league=league, offset=offset, limit=limit)
     if pro:
         out["rows"] = [with_windows(r, L) for r in out["rows"]]
+    if absent:
+        out["absent"] = absent
     return {**out, "q": q, "league": league or "all"}
 
 
@@ -570,5 +653,4 @@ def with_windows(row: dict, L: Dict[str, Callable]) -> dict:
     games = story_lead._history_games(history or {}, story_lead._game_day(start)) if start else []
     values = [float(g["value"]) for g in games]
     win = story_lead._windows(values, float(row["line"]))
-    return {**row, "windows": [{"games": n, "cleared": win[n]["cleared"], "pushes": win[n]["pushes"],
-                                "pct": round(100 * win[n]["cleared"] / n)} for n in sorted(win)]}
+    return {**row, "windows": story_lead.display_windows(win, row["league"])}

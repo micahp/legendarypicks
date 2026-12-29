@@ -110,7 +110,7 @@ def catalog(html, slug, event):
                 if (not thumbnail and preview_base and re.fullmatch(r"[a-z0-9]+", image)
                         and item["thumbnail"] == "https://static.www.nfl.com/image/upload/{formatInstructions}/league/" + image):
                     thumbnail = f"{preview_base}/{image}"
-                clips[key] = dict(id=key, title=video["title"], url=url, playId=play,
+                clips[key] = dict(id=key, title=video["title"], url=url, playId=play, type=video["clipType"],
                                   thumbnail=thumbnail, duration=video.get("duration"),
                                   published=video.get("publishDate"), updated=video.get("lastUpdated"))
     if not found or len(game_ids) > 1 or (nonempty and not game_ids):

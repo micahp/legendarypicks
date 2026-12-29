@@ -132,6 +132,24 @@ def test_the_board_leaves_out_a_provider_the_audit_rule_excludes():
     assert "LeBron James" not in {r["player"] for r in rows}
 
 
+def test_missing_provider_health_withholds_only_the_affected_leagues_research():
+    w = world()
+
+    def health(con, league, now):
+        if league == "nba":
+            raise home_edition.ProviderHealthUnavailable("NBA provider health unavailable")
+        return {}
+
+    w["loaders"]["provider_health"] = health
+    edition = build(w)
+    assert {game["league"] for game in edition["scoreboard"]} == {"nba", "nfl"}
+    assert {row["league"] for row in edition["research"]["rows"]} == {"nfl"}
+    assert "research_nba" in edition["absent"]
+    research = home_edition.research(w["con"], league="nba", now=NOW, loaders=w["loaders"], edition=edition)
+    assert research["rows"] == []
+    assert research["absent"]["research_nba"] == "NBA provider health unavailable"
+
+
 def test_a_started_game_has_no_rows_on_the_research_board():
     rows = home_edition.research(world()["con"], now=NOW, loaders=world()["loaders"])["rows"]
     assert all(r["game_id"] != "401873141" for r in rows)

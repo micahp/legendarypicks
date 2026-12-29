@@ -11,7 +11,7 @@ Selection rules
              start time is excluded). A finished game's line is never featured. For each
              player take the line offered by the most distinct sources (ties: the most recently
              captured line, then the higher line). Keep players whose line has at least 8 distinct
-             sources and at least 20 settled games of history (hit_rate_n.season, from
+             sources and at least 20 games of history (the chart, all seasons, from
              routers/props.py prop_history, called as is so hit rates and games equal the prop board
              chart). Pick the highest line; ties by more sources, then lowest player id. If nobody
              qualifies, relax once to at least 5 sources; if still nobody, the prop is null and
@@ -45,7 +45,7 @@ from contextlib import closing
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Header, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from _core import _db
 import check_nfl_schedule_scores as cs
@@ -123,7 +123,7 @@ def featured_prop(con, now: dt.datetime) -> Dict[str, Any]:
         for _, neg_src, player_id, r in order:
             h = props_router.prop_history(player_id=player_id, market=PROP_MARKET, line=float(r[3]),
                                           side="over", league=PROP_LEAGUE)
-            if h.get("error") or not h.get("games") or h["hit_rate_n"]["season"] < PROP_MIN_GAMES:
+            if h.get("error") or not h.get("games") or len(h["games"]) < PROP_MIN_GAMES:
                 continue
             best = (r, h, -neg_src)
             break
@@ -142,6 +142,7 @@ def featured_prop(con, now: dt.datetime) -> Dict[str, Any]:
         "matchup": ({"home": game[0], "away": game[1], "date": game[2], "start_time": game[3]}
                     if game else None),
         "hit_rate": h["hit_rate"], "hit_rate_n": h["hit_rate_n"],
+        **({"hit_rate_pushes": h["hit_rate_pushes"]} if "hit_rate_pushes" in h else {}),
         "games": [{"date": g["date"], "opponent": g["opponent"], "home": g["home"],
                    "value": g["value"], "hit": g["hit"]} for g in recent],
         "sources": n_sources,
@@ -321,7 +322,7 @@ def featured_payload(
     if prop is not None and fp["history"].get("projection") is not None:
         player_chain = {"player": prop["player"], "market": prop["market"], "line": prop["line"],
                         "matchup": prop["matchup"], "projection": fp["history"]["projection"],
-                        "games": prop["hit_rate_n"]["season"], "source": {
+                        "games": len(fp["history"]["games"]), "source": {
                             "projection": "recency-weighted mean of the player's game log "
                                           "(analytics/projections.py)", "as_of": prop["source"]["as_of"]}}
     if player_chain is None:
@@ -399,25 +400,39 @@ def home_featured():
 
 # ── the homepage edition: pregame stories and prop research (home_edition.py) ─────────────
 
-EDITION_CACHE_SECONDS = 60
-_edition_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
-
-
-def _edition(con) -> Dict[str, Any]:
-    import time
-    import home_edition
-    if _edition_cache["payload"] is None or time.monotonic() - _edition_cache["at"] > EDITION_CACHE_SECONDS:
-        _edition_cache["payload"] = home_edition.build(con)
-        _edition_cache["at"] = time.monotonic()
-    return _edition_cache["payload"]
+def _published_edition(*, include_research: bool = False):
+    from _core import DB
+    import home_edition_store
+    result = home_edition_store.read(DB, include_research=include_research)
+    if result is None:
+        raise HTTPException(status_code=503, detail="No edition has been published",
+                            headers={"Retry-After": "30", "Cache-Control": "no-store"})
+    return result
 
 
 @router.get("/api/home/edition")
 def home_edition_payload():
-    with closing(_db()) as con:
-        con.row_factory = sqlite3.Row
-        payload = _edition(con)
-    return JSONResponse(payload, headers={"X-LP-Data-Source": "db"})
+    body, _, _ = _published_edition()
+    return Response(body, media_type="application/json", headers={"X-LP-Data-Source": "published",
+                                                                   "Cache-Control": "no-store"})
+
+
+LIVE_CACHE_SECONDS = 30
+_live_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
+
+
+@router.get("/api/home/live")
+def home_live_payload():
+    """The homepage's once-a-minute refresh: scoreboard rows and stored clip metadata, read in
+    bulk (home_live.py). Research, leads and stories stay on the published edition."""
+    import time
+    import home_live
+    if _live_cache["payload"] is None or time.monotonic() - _live_cache["at"] > LIVE_CACHE_SECONDS:
+        with closing(_db()) as con:
+            con.row_factory = sqlite3.Row
+            _live_cache["payload"] = home_live.live(con)
+        _live_cache["at"] = time.monotonic()
+    return JSONResponse(_live_cache["payload"], headers={"X-LP-Data-Source": "db", "Cache-Control": "no-store"})
 
 
 @router.get("/api/editorial/{name}")
@@ -442,13 +457,13 @@ def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 2
     row's windows; everyone else gets them on the free cards only."""
     import entitlements
     import home_edition
+    now = dt.datetime.now(dt.timezone.utc)
+    _, edition, rows = _published_edition(include_research=True)
     pro = entitlements.account_is_pro(authorization)
     limit = max(1, min(int(limit), 50))
     offset = max(0, int(offset))
-    with closing(_db()) as con:
-        con.row_factory = sqlite3.Row
-        return home_edition.research(con, q=q[:80], league=league[:10], offset=offset, limit=limit,
-                                     edition=_edition(con), pro=pro)
+    return home_edition.research(None, q=q[:80], league=league[:10], offset=offset, limit=limit,
+                                 now=now, edition=edition, pro=pro, published_rows=rows)
 
 
 @router.post("/api/home/research-open")

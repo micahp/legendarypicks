@@ -421,7 +421,7 @@ def _split_frozen(rows):
     return [g for g in rows if g not in frozen], frozen
 
 
-def _completed_day_slate(league: str, game_date: str):
+def _completed_day_slate(league: str, game_date: str, *, allow_upstream: bool = True):
     """``(games, source, snapshot_age, missing)`` for a day that is over.
 
     ``team_game_results`` and ``scoreboard_snapshots`` are filled by different
@@ -471,7 +471,7 @@ def _completed_day_slate(league: str, game_date: str):
         age = None
 
     nothing_held = snapshot is None and not games and not missing
-    if league not in _LOCAL_ONLY_LEAGUES and (
+    if allow_upstream and league not in _LOCAL_ONLY_LEAGUES and (
             nothing_held or (missing and _may_ask_about_gap(league, game_date))):
         try:
             published = espn.games(league, game_date)

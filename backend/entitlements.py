@@ -66,7 +66,9 @@ def is_free(con, player_id: int, market: str, league: Optional[str] = None,
             now: Optional[dt.datetime] = None) -> bool:
     try:
         _ensure(con)
-        sql = "SELECT 1 FROM free_research_cards WHERE day=? AND player_id=? AND market=?"
+        # The last published day: yesterday's cards stay open until today's edition replaces them.
+        sql = ("SELECT 1 FROM free_research_cards WHERE day=(SELECT MAX(day) FROM free_research_cards "
+               "WHERE day<=?) AND player_id=? AND market=?")
         args = [ct_day(now), int(player_id), _base(market)]
         if league:
             sql += " AND league=?"
