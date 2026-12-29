@@ -2,27 +2,29 @@
 
 There were 39 worktrees, plus the main folder `/root/legendarypicks`. This file says what each one has, and if it can be removed.
 
-The check compared each worktree with `dev` at `a5a48328`, on 2026-12-29 at about 17:25 CST. Nothing was removed or changed by the check. Paths are under `/root/`.
+The check compared each worktree with `dev` at `a5a48328`, on 2026-12-29 at about 17:25 CST. Paths are under `/root/`.
+
+**Update, same day:** the 6 folders in group 1 were removed. 33 worktrees are left.
 
 | Group | Folders |
 |---|---:|
-| 1. Can be removed now | 6 |
+| 1. Removed on 2026-12-29 | 6 |
 | 2. Research on GitHub, not on `dev` | 7 |
 | 3. Has unsaved files | 8 |
 | 4. Has a commit that is only on this server | 1 |
 | 5. Keep | 17 |
 | **Total** | **39** |
 
-## 1. Can be removed now
+## 1. Removed on 2026-12-29
 
-All their commits are on `dev`. No process, service, container or script uses them. Their branches stay in Git. `lp-mls-cutover` has three test logs that are not in Git, so copy them first.
+All their commits are on `dev`. No process, service, container or script on the server used them. Their branches and commits stay in Git. Three test logs from `lp-mls-cutover` were not in Git. They are now in `/root/lp-data/mls-identity-closure-logs-2026-10-27/`.
 
 | Folder | Size | Last commit | Branch or commit | Commits | Notes |
 |---|---:|---|---|---|---|
 | `lp-image-audit` | 583M | 2026-12-29 | `feat/card-image-audit` | On `dev` | Card image audit, merged on 2026-12-29 |
 | `lp-shared-auth` | 556M | 2026-12-22 | `feat/mobile-shared-auth` | On `dev` | One account session for the mobile app |
 | `lp-recap-photos` | 578M | 2026-12-28 | `89fdcc54` | On `dev` | Recap photos. The one untracked item is a link to the shared Python environment |
-| `lp-mls-cutover` | 272M | 2026-10-28 | `feat/mls-cutover-2026-10-28` | On `dev` | MLS player identity work. Copy the logs in `docs/incidents/2026-10-27-mls-identity-closure-evidence/` first |
+| `lp-mls-cutover` | 272M | 2026-10-28 | `feat/mls-cutover-2026-10-28` | On `dev` | MLS player identity work. Three logs were saved first |
 | `lp-mls-integrate` | 274M | 2026-10-30 | `integrate/mls-cutover-on-dev` | On `dev` | MLS cutover, merged onto `dev` |
 | `lp-watch-registry` | 45M | 2026-10-13 | `feat/watch-stream-registry` | On `dev` | Watch stream registry. The branch is only on this server, but the same change is on `dev` |
 
