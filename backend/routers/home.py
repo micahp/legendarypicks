@@ -400,20 +400,19 @@ def home_featured():
 
 # ── the homepage edition: pregame stories and prop research (home_edition.py) ─────────────
 
-def _published_edition(now: dt.datetime, *, include_research: bool = False):
+def _published_edition(*, include_research: bool = False):
     from _core import DB
-    import home_edition
     import home_edition_store
-    result = home_edition_store.read(DB, home_edition.ct_day(now), include_research=include_research)
+    result = home_edition_store.read(DB, include_research=include_research)
     if result is None:
-        raise HTTPException(status_code=503, detail="Today's edition has not been published",
+        raise HTTPException(status_code=503, detail="No edition has been published",
                             headers={"Retry-After": "30", "Cache-Control": "no-store"})
     return result
 
 
 @router.get("/api/home/edition")
 def home_edition_payload():
-    body, _, _ = _published_edition(dt.datetime.now(dt.timezone.utc))
+    body, _, _ = _published_edition()
     return Response(body, media_type="application/json", headers={"X-LP-Data-Source": "published",
                                                                    "Cache-Control": "no-store"})
 
@@ -459,7 +458,7 @@ def home_research(q: str = "", league: str = "", offset: int = 0, limit: int = 2
     import entitlements
     import home_edition
     now = dt.datetime.now(dt.timezone.utc)
-    _, edition, rows = _published_edition(now, include_research=True)
+    _, edition, rows = _published_edition(include_research=True)
     pro = entitlements.account_is_pro(authorization)
     limit = max(1, min(int(limit), 50))
     offset = max(0, int(offset))

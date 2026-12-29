@@ -82,12 +82,27 @@ function featuredGames(edition, freeCards) {
 
 const RESEARCH_ROWS = 8;
 
-function withLiveScores(edition, live) {
-  if (!edition || !live?.day || live.day !== edition.day || !Array.isArray(live.scoreboard)) return edition;
+// The edition is built once a day. Yesterday's stays up until the next one, with today's scores,
+// and a lead's state follows its game.
+function withLiveScores(edition, live, now = Date.now()) {
+  if (!edition || !live?.day || live.day < edition.day || !Array.isArray(live.scoreboard)) return edition;
   const failed = new Set(list(live.failed));
   const scoreboard = live.scoreboard.filter(g => g && !failed.has(g.league))
     .concat(list(edition.scoreboard).filter(g => g && failed.has(g.league)));
-  return { ...edition, scoreboard };
+  const states = new Map(scoreboard.map(g => [g.league + '/' + g.game_id, g.state]));
+  const begun = iso => Date.parse(iso) <= now;
+  const update = l => {
+    if (!l || l.state === 'post') return l;
+    const state = states.get(l.league + '/' + l.game_id) || (begun(l.start_time) ? 'post' : l.state);
+    return state === l.state ? l : { ...l, state, frozen: l.frozen || state !== 'pre' };
+  };
+  const out = { ...edition, scoreboard };
+  if (edition.lead) out.lead = update(edition.lead);
+  if (edition.discoveries) out.discoveries = list(edition.discoveries).map(update);
+  if (edition.stories) out.stories = list(edition.stories).filter(s => s && (s.kind !== 'preview' ||
+    states.has(s.league + '/' + s.game_id) || !begun(s.start_time)));
+  if (edition.research) out.research = { ...edition.research, rows: list(edition.research.rows).filter(r => !begun(r.start_time)) };
+  return out;
 }
 
 function editionFeed(e, { rows = RESEARCH_ROWS } = {}) {

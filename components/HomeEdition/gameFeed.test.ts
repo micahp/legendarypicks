@@ -1,6 +1,6 @@
 import {
   buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, mergeLive, nhlClips, orderMoments,
-  phaseOf, pinOf, witchingHour,
+  phaseOf, pinOf, witchingHour, withGameState,
 } from './gameFeed'
 import type { HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
 
@@ -225,5 +225,28 @@ describe('NHL goal player and research groups', () => {
     const groups = groupResearchRows([row('U2', 'a'), row('U1', 'b'), row('X', 'c'), row('U2', 'd')], ['nfl:U1', 'nfl:U2'])
     expect(groups.map((g) => [g.key, g.rows.map((r) => r.player)])).toEqual([
       ['nfl:U1', ['b']], ['nfl:U2', ['a', 'd']], ['nfl:X', ['c']]])
+  })
+})
+
+describe('a daily edition against the live scoreboard', () => {
+  const now = Date.parse('2026-12-28T23:00:00Z')
+  const row = (id: string, start_time: string) => ({ game_id: id, start_time } as ResearchRow)
+  const daily = {
+    ...edition,
+    discoveries: [lead('L1'), lead('U2', { start_time: '2026-12-29T01:20:00Z' }), lead('GONE')],
+    stories: [...edition.stories, story('GONE', 'preview', { start_time: '2026-12-28T18:00:00Z' })],
+    free_research: ['L1', 'U1'].map((game_id) => ({ league: 'nfl', game_id, frozen: false } as ResearchCard)),
+    research: { total: 2, free: 0, leagues: [], rows: [row('L1', '2026-12-28T18:00:00Z'), row('U2', '2026-12-29T01:20:00Z')] },
+  }
+  const e = withGameState(daily, slate, now)
+  it('marks started games and games that left the slate', () => {
+    expect(e.lead).toBe(daily.lead)
+    expect(e.discoveries.map((l) => [l.game_id, l.state, l.frozen])).toEqual(
+      [['L1', 'in', true], ['U2', 'pre', false], ['GONE', 'post', true]])
+    expect(e.free_research.map((c) => c.frozen)).toEqual([true, false])
+  })
+  it('drops previews and lines for games already played', () => {
+    expect(e.stories.map((s) => s.id)).toEqual(edition.stories.map((s) => s.id))
+    expect(e.research.rows.map((r) => r.game_id)).toEqual(['U2'])
   })
 })

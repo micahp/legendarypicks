@@ -212,6 +212,32 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   }
 }
 
+// The edition is built once a day, so its game states age. The live scoreboard says which games
+// have started; a game no longer on it is over once its start time has passed.
+type DailyPieces = Pick<Edition, 'lead' | 'discoveries' | 'free_research' | 'stories' | 'research'>
+export function withGameState<E extends DailyPieces>(edition: E, scoreboard: SlateGame[], now: number): E {
+  const states = new Map(scoreboard.map((g) => [keyOf(g), g.state]))
+  const leads = edition.lead ? [edition.lead, ...edition.discoveries] : edition.discoveries
+  const starts = new Map(leads.map((l) => [keyOf(l), l.start_time]))
+  const begun = (iso: string | null | undefined) => { const t = ms(iso); return t !== null && t <= now }
+  const stateOf = (g: { league: string; game_id: string }, start?: string | null) =>
+    states.get(keyOf(g)) || (begun(start) ? 'post' : 'pre')
+  const update = (l: Lead): Lead => {
+    if (l.state === 'post') return l
+    const state = stateOf(l, l.start_time)
+    return state === l.state ? l : { ...l, state, frozen: l.frozen || state !== 'pre' }
+  }
+  return {
+    ...edition,
+    lead: edition.lead && update(edition.lead),
+    discoveries: edition.discoveries.map(update),
+    free_research: edition.free_research.map((c) => (
+      c.frozen || stateOf(c, starts.get(keyOf(c))) === 'pre' ? c : { ...c, frozen: true })),
+    stories: edition.stories.filter((s) => s.kind !== 'preview' || states.has(keyOf(s)) || !begun(s.start_time)),
+    research: edition.research && { ...edition.research, rows: edition.research.rows.filter((r) => !begun(r.start_time)) },
+  }
+}
+
 export function pinOf(feed: GameFeed): Pin {
   const pin: Pin = {}
   for (const p of PHASES) feed[p].forEach((i, index) => { pin[i.key] = { phase: p, index } })

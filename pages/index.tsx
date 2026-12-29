@@ -5,7 +5,7 @@ import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
 import GameFeedView from '../components/HomeEdition/GameFeed'
 import { HomePlayerProvider, usePlayer, xClips } from '../components/HomeEdition/HomePlayer'
-import { buildGameFeed, pinOf, type Pin } from '../components/HomeEdition/gameFeed'
+import { buildGameFeed, pinOf, withGameState, type Pin } from '../components/HomeEdition/gameFeed'
 import { useHomeLive } from '../components/HomeEdition/useHomeLive'
 import ForYou from '../components/HomeEdition/ForYou'
 import { useForYou } from '../components/HomeEdition/useForYou'
@@ -18,8 +18,8 @@ import type { Edition, Load } from '../components/HomeEdition/types'
 // pregame storytelling for acquisition and historical prop research for Legendary Pro. Every
 // number comes from GET /api/home/edition; a piece that cannot be read is left out, never
 // replaced by a placeholder figure.
-// Stories, leads and research change slowly: the edition is read again every few minutes
-// while the tab is visible (scores and clips refresh separately, useHomeLive). A failed
+// Stories, leads and research are published once a day: the edition is read again every few
+// minutes while the tab is visible, to pick up the next one (scores and clips refresh separately, useHomeLive). A failed
 // re-read keeps the edition on screen.
 const EDITION_MS = 5 * 60000
 function useEdition(): Load<Edition> {
@@ -91,11 +91,12 @@ export default function Home() {
 // Game content runs Live → Upcoming → Past on phone and desktop from one ordering
 // (components/HomeEdition/gameFeed.ts, docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md).
 // One tree serves both layouts, so no hidden copy fetches, plays or polls a second time.
-function EditionView({ e }: { e: Edition }) {
-  const { live, clips } = useHomeLive(e)
+function EditionView({ e: daily }: { e: Edition }) {
+  const { live, clips } = useHomeLive(daily)
   const player = usePlayer()
   const all = useMemo(() => [...clips, ...xClips()], [clips])
-  const scoreboard = live?.scoreboard || e.scoreboard
+  const scoreboard = live?.scoreboard || daily.scoreboard
+  const e = useMemo(() => withGameState(daily, scoreboard, Date.now()), [daily, scoreboard])
   const unpinned = useMemo(() => buildGameFeed({ edition: e, scoreboard, clips: all }), [e, scoreboard, all])
   // While a clip plays, games hold their place: a refresh updates badges, never the layout.
   const pin = useRef<Pin | null>(null)

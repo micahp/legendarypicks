@@ -81,8 +81,19 @@ test('live scores preserve daily content and the last scores for unavailable lea
   const live = { day: daily.day, scoreboard: [{ league: 'nba', state: 'in' }], failed: ['nhl'] };
   const updated = e.withLiveScores(daily, live);
   assert.deepEqual(updated.scoreboard, [live.scoreboard[0], daily.scoreboard[1]]);
-  assert.equal(updated.lead, daily.lead);
   assert.equal(e.withLiveScores(updated, { ...live, day: '2026-12-27' }), updated);
   assert.equal(e.withLiveScores(updated, null), updated);
   assert.equal(daily.scoreboard[0].state, undefined);
+});
+
+test('yesterday\'s edition shows today\'s scores and started leads until the next one', () => {
+  const now = Date.parse('2026-12-29T07:00:00Z');
+  const lead = (game_id, start_time) => ({ league: 'nba', game_id, start_time, state: 'pre', frozen: false });
+  const daily = { day: '2026-12-28', scoreboard: [], lead: lead('1', '2026-12-29T01:00:00Z'),
+    discoveries: [lead('2', '2026-12-29T03:30:00Z'), lead('3', '2026-12-30T01:00:00Z')] };
+  const live = { day: '2026-12-29', scoreboard: [{ league: 'nba', game_id: '2', state: 'in' }] };
+  const updated = e.withLiveScores(daily, live, now);
+  assert.deepEqual(updated.scoreboard, live.scoreboard);
+  assert.equal(updated.lead.state, 'post');
+  assert.deepEqual(updated.discoveries.map(l => l.state), ['in', 'pre']);
 });

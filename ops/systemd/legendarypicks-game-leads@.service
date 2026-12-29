@@ -5,7 +5,6 @@ OnFailure=legendarypicks-ops-alert@%N.service
 [Service]
 Type=oneshot
 WorkingDirectory=/root/legendarypicks/backend
-Environment=LP_EDITORIAL_MEDIA=/root/legendarypicks/backend/data/editorial-media
 ExecStart=/root/envs/lp-py312/bin/python /root/legendarypicks/backend/publish_home_edition.py --environment %i --leads-only
 Nice=10
 TimeoutStartSec=360

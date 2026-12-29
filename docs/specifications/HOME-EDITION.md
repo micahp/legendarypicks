@@ -26,19 +26,23 @@ there writes a sentence or computes a comparison of its own.
 
 A piece that cannot be computed is empty and `absent` names it. `publish_home_edition.py` evaluates
 the leads, ranks the research board, and records image demand and free-card access in the background.
-It replaces the edition and research board together after a successful build. The API reads the
-published file for the current Central day while a refresh runs or fails. A new provider exclusion
-can make an older edition ineligible. `/api/home/live` refreshes scores and clips independently.
+It replaces the edition and research board together after a successful build. There is one edition
+a Central day. The API serves the last published edition until the next one replaces it, so Home
+never waits for a build. A provider excluded during the day takes down only the leads, cards,
+stories and rows that quote it. `/api/home/live` refreshes scores and clips every minute, and the
+page marks a lead as started or finished from those scores.
 
 Seed the provider-health job and publish the first edition for each target database before switching
-its API to the published response. The `legendarypicks-home-edition@dev` and `@prod` timers run the
-publisher at midnight America/Chicago. A missed run catches up after boot. The worker skips a valid
-same-day edition under the publication lock. A failed build retries at five-minute intervals up to
-three times and reports through the systemd alert service. Until today's first successful publish,
-the API returns 503 with Retry-After. Opening or refreshing Home never starts a build.
+its API to the published response. The API returns 503 with Retry-After only when no edition was ever
+published. The `legendarypicks-home-edition@dev` and `@prod` timers run the publisher at 4 AM
+America/Chicago, after the last West Coast games. A failed build retries at five-minute intervals up
+to three times, reports through the systemd alert service, and is tried again every hour. A run that
+finds today's edition does nothing; `--force` rebuilds it. A missed run catches up after boot.
+Opening or refreshing Home never starts a build.
 The separate `legendarypicks-game-leads@` timer checks upcoming games every ten minutes for News
 and game detail within the 15-minute freshness window. It never publishes an edition or processes photos.
-Editorial content, including research and trending, reflects the daily publication time.
+Editorial content, including recaps, injury items, research and trending, reflects the daily
+publication time.
 
 **Line rule (prop history audit).** Each provider is judged alone. Its main line comes from its
 last pregame capture: the only line, or the two-sided line closest to even money. A provider

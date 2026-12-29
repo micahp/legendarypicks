@@ -1,7 +1,7 @@
 [Unit]
 Description=Publish the Legendary Picks Home edition (%i)
 OnFailure=legendarypicks-ops-alert@%N.service
-StartLimitIntervalSec=1h
+StartLimitIntervalSec=50min
 StartLimitBurst=4
 
 [Service]

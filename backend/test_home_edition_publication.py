@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
@@ -63,7 +64,7 @@ def test_failed_refresh_keeps_the_previous_bytes(tmp_path, monkeypatch):
     now = dt.datetime.now(dt.timezone.utc)
     edition = _edition(now)
     home_edition_store.publish(path, edition, [])
-    original = home_edition_store.read(path, edition["day"])[0]
+    original = home_edition_store.read(path)[0]
     with sqlite3.connect(path) as con:
         con.executescript("""
             CREATE TABLE prop_games(id INTEGER, league TEXT, start_time TEXT);
@@ -77,20 +78,51 @@ def test_failed_refresh_keeps_the_previous_bytes(tmp_path, monkeypatch):
         monkeypatch.setattr(home_edition, "build", incomplete)
         with pytest.raises(RuntimeError, match="scoreboard_nhl"):
             publish_home_edition.refresh(con, path, now=now, loaders={"lead": object()})
-    assert home_edition_store.read(path, edition["day"])[0] == original
-    assert home_edition_store.read(path, home_edition.ct_day(now + dt.timedelta(days=1))) is None
+    assert home_edition_store.read(path)[0] == original
 
 
-def test_new_provider_exclusions_withhold_an_older_edition(tmp_path):
+def test_yesterdays_edition_serves_until_the_next_one(tmp_path, monkeypatch):
     path = str(tmp_path / "picks.db")
-    edition = _edition(dt.datetime.now(dt.timezone.utc))
-    home_edition_store.publish(path, edition, [{"league": "nfl"}], exclusions={"nfl": {"bovada"}})
+    old = _edition(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1))
+    home_edition_store.publish(path, old, [])
+    monkeypatch.setattr(_core, "DB", path)
+    with _client() as client:
+        response = client.get("/api/home/edition")
+    assert response.status_code == 200 and response.json() == old
+    assert home_edition_store.published_day(path) == old["day"]
+
+
+def test_new_provider_exclusion_removes_only_the_pieces_quoting_it(tmp_path):
+    path = str(tmp_path / "picks.db")
+    def lead(gid, source, **extra):
+        return {"league": "nfl", "game_id": gid, "frozen": False, "featured": {"provider_source": source}, **extra}
+    def row(pid, source):
+        return {"league": "nfl", "player_id": pid, "market": "receptions", "provider_source": source}
+    board = [row(1, "rotowire:sleeper"), row(2, "prizepicks")]
+    edition = {
+        **_edition(dt.datetime.now(dt.timezone.utc)),
+        "lead": lead("1", "rotowire:sleeper"),
+        "discoveries": [lead("2", "prizepicks"), lead("3", "rotowire:sleeper", frozen=True)],
+        "free_research": [{**row(1, "rotowire:sleeper"), "frozen": False}, {**row(2, "prizepicks"), "frozen": False}],
+        "stories": [{"id": "a", "league": "nfl", "kind": "preview", "lead": lead("1", "rotowire:sleeper")},
+                    {"id": "b", "league": "nfl", "kind": "recap"}],
+        "research": {"total": 2, "free": 2, "leagues": [{"league": "nfl", "count": 2}], "rows": board},
+        "trending": [{"league": "nfl", "player_id": pid, "market": "receptions", "line": 4.5} for pid in (1, 2)],
+    }
+    home_edition_store.publish(path, edition, board, exclusions={"nfl": {"bovada"}})
     home_edition_store.publish_exclusions(path, {"nfl": {"bovada"}})
-    assert home_edition_store.read(path, edition["day"], include_research=True)[1] == edition
+    assert home_edition_store.read(path)[1] == edition
+
     home_edition_store.publish_exclusions(path, {"nfl": {"bovada", "rotowire"}})
-    assert home_edition_store.read(path, edition["day"]) is None
-    home_edition_store.publish(path, edition, [{"league": "nfl"}], exclusions={"nfl": {"bovada", "rotowire"}})
-    assert home_edition_store.read(path, edition["day"])[1] == edition
+    body, served, rows = home_edition_store.read(path)
+    assert json.loads(body) == served
+    assert served["lead"]["game_id"] == "2"
+    assert [item["game_id"] for item in served["discoveries"]] == ["3"]
+    assert [card["player_id"] for card in served["free_research"]] == [2]
+    assert [story["id"] for story in served["stories"]] == ["b"]
+    assert rows == [board[1]] and served["research"] == {
+        "total": 1, "free": 1, "leagues": [{"league": "nfl", "count": 1}], "rows": [board[1]]}
+    assert [item["line"] for item in served["trending"]] == [None, 4.5]
 
 
 def test_player_history_is_reused_across_lines_and_rebuilt_on_a_stat_correction(monkeypatch):
@@ -148,6 +180,9 @@ def test_daily_worker_skips_duplicate_and_lead_job_never_publishes(tmp_path, mon
     monkeypatch.setattr("sys.argv", ["publish_home_edition.py", "--leads-only"])
     publish_home_edition.main()
     assert calls == ["edition", "123"]
+    monkeypatch.setattr("sys.argv", ["publish_home_edition.py", "--force"])
+    publish_home_edition.main()
+    assert calls == ["edition", "123", "edition"]
 
 
 def test_missing_daily_edition_never_starts_build(tmp_path, monkeypatch):
