@@ -8,6 +8,7 @@ import MatchupBand, { storyTeams } from './MatchupBand'
 import EditorialPhoto from './EditorialPhoto'
 import { PhotoCredit, RecapPhoto, ScoreGraphic, useRecapImage } from '../News/RecapMedia'
 import { getDeviceId } from '../../lib/deviceId'
+import { flagLabel, flagOf } from './gameFeed'
 
 export function SectionTitle({ children, href, more = 'View all' }: { children: React.ReactNode; href?: string; more?: string }) {
   return (
@@ -142,6 +143,9 @@ export function AroundTheLeagues({ items }: { items: AroundItem[] }) {
   )
 }
 
+// A canceled, postponed or suspended game shows that status, never a score or "Final".
+const blocked = (g: SlateGame) => ['canceled', 'postponed', 'suspended'].includes(flagOf(g) || '')
+
 // Sidebar: Today's games.
 export function TodaysGames({ games }: { games: SlateGame[] }) {
   if (!games.length) return null
@@ -158,12 +162,12 @@ export function TodaysGames({ games }: { games: SlateGame[] }) {
                   <span key={t.abbrev} className="flex items-center gap-2 text-sm">
                     <Chip league={g.league} team={t.abbrev} />
                     <span className="truncate font-semibold text-lp-text">{t.nickname || t.name}</span>
-                    {g.state !== 'pre' && t.score !== null && <span className="ml-auto tabular-nums font-bold text-lp-text">{num(t.score)}</span>}
+                    {g.state !== 'pre' && !blocked(g) && t.score !== null && <span className="ml-auto tabular-nums font-bold text-lp-text">{num(t.score)}</span>}
                   </span>
                 ))}
               </span>
-              <span className={`w-20 text-right text-xs ${g.state === 'in' ? 'font-bold text-lp-live' : 'text-lp-muted'}`}>
-                {g.state === 'pre' ? `${clockCT(g.start_time)}` : g.state === 'in' ? (g.status_detail || 'Live') : 'Final'}
+              <span className={`w-20 text-right text-xs ${g.state === 'in' && !blocked(g) ? 'font-bold text-lp-live' : 'text-lp-muted'}`}>
+                {blocked(g) ? flagLabel(flagOf(g)) : g.state === 'pre' ? `${flagOf(g) === 'delayed' ? 'Delayed · ' : ''}${clockCT(g.start_time)}` : g.state === 'in' ? (g.status_detail || 'Live') : 'Final'}
               </span>
             </Link>
           </li>
@@ -231,19 +235,23 @@ export function TrendingResearch({ items }: { items: TrendingItem[] }) {
 }
 
 // Sidebar: this device's open predictions on Predict (no web accounts yet).
-interface Pick { league: string; matchKey: string; side: string; teamA?: string; teamB?: string; lockAt?: string; result?: string | null }
-export function YourPicks() {
-  const [picks, setPicks] = useState<Pick[] | null>(null)
+interface Pick { league: string; matchKey: string; side: string; teamA?: string; teamB?: string; lockAt?: string | number | null; result?: string | null }
+// Home passes the picks For You already read (one request for both) and the picks For You shows,
+// which this list then leaves out so the same pick is not shown twice. Alone, it reads them itself.
+export function YourPicks({ shared, hide = [] }: { shared?: Pick[] | null | undefined; hide?: string[] } = {}) {
+  const [own, setPicks] = useState<Pick[] | null>(null)
   useEffect(() => {
+    if (shared !== undefined) return
     let live = true
     fetch('/api/sports/picks/me?leagues=nfl,nba,nhl,ncaaf', { headers: { 'X-Device-Id': getDeviceId() } })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => { if (live) setPicks(Array.isArray(d?.picks) ? d.picks : []) })
       .catch(() => { if (live) setPicks(null) })
     return () => { live = false }
-  }, [])
-  if (picks === null) return null
-  const open = picks.filter((p) => !p.result)
+  }, [shared])
+  const picks = shared !== undefined ? shared : own
+  if (!picks) return null
+  const open = picks.filter((p) => !p.result && !hide.includes(p.matchKey))
   return (
     <section>
       <SectionTitle href="/compete" more="Compete">Your picks</SectionTitle>
@@ -253,10 +261,12 @@ export function YourPicks() {
             {open.slice(0, 4).map((p) => (
               <li key={p.matchKey} className="flex justify-between text-sm">
                 <span className="font-semibold text-lp-text">{p.side === 'A' ? p.teamA : p.teamB}</span>
-                <span className="text-lp-muted">{LEAGUE_LABEL[p.league] || p.league} · {clockCT(p.lockAt)}</span>
+                <span className="text-lp-muted">{LEAGUE_LABEL[p.league] || p.league} · {clockCT(typeof p.lockAt === 'number' ? new Date(p.lockAt).toISOString() : p.lockAt)}</span>
               </li>
             ))}
           </ul>
+        ) : picks.some((p) => !p.result && hide.includes(p.matchKey)) ? (
+          <p className="text-sm text-lp-muted">Your open picks are in For You. <Link href="/predict" className="font-bold text-lp-accent">Pick more games →</Link></p>
         ) : (
           <p className="text-sm text-lp-muted">No open picks on this device. <Link href="/predict" className="font-bold text-lp-accent">Pick today&apos;s games →</Link></p>
         )}

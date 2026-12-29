@@ -70,6 +70,32 @@ def test_options_list_both_rosters_and_goals(db):
     assert all(s["athleteId"] for t in out["teams"] for s in t["skaters"])
 
 
+def test_options_carry_library_photos_for_top_skaters_and_my_pick(db):
+    calls = []
+
+    def fake_photo(con, league, athlete_id, team, opponent, **_):
+        calls.append((athlete_id, team, opponent))
+        return {"url": "/media/%s.jpg" % athlete_id, "credit": "Test credit"}
+
+    with patch.object(api, "_summary", lambda *_: live_until(FOLIGNO_1ST)):
+        asyncio.run(api.post_live_pick(FakeRequest({"league": "nhl", "gameId": GAME, "athleteId": "5080224"}), "d1", None))
+        with patch.object(core, "card_photo", fake_photo):
+            out = body(api.live_pick_options(league="nhl", gameId=GAME, x_device_id="d1", authorization=None))
+    for team in out["teams"]:
+        shown = team["skaters"][:api.PHOTO_SKATERS]
+        assert all(s["photo"]["url"] == "/media/%s.jpg" % s["athleteId"] for s in shown)
+        assert all("photo" not in s for s in team["skaters"][api.PHOTO_SKATERS:])
+    assert out["picks"][0]["photo"]["url"] == "/media/5080224.jpg"
+    # Each photo is looked up against the other team, the way a card's photo is.
+    assert all(opponent and opponent != team for _, team, opponent in calls)
+
+
+def test_options_photo_is_null_without_a_library_row(db):
+    with patch.object(api, "_summary", lambda *_: live_until(FOLIGNO_1ST)):
+        out = body(api.live_pick_options(league="nhl", gameId=GAME, x_device_id=None, authorization=None))
+    assert all(s["photo"] is None for t in out["teams"] for s in t["skaters"][:api.PHOTO_SKATERS])
+
+
 def test_upstream_refusal_keeps_live_picks_closed(db):
     failure = HTTPError("https://site.web.api.espn.com", 403, "Forbidden", None, None)
     with patch.object(api, "_summary", side_effect=failure):
@@ -94,6 +120,23 @@ def test_options_reuse_completed_summary(db):
     assert result.status_code == 200
     assert body(result)["state"] == "post"
     assert body(result)["open"] is False
+
+
+def test_next_goal_crowd_matches_the_card_count(db):
+    # Two fans pick before Lorenz's goal, one names him: his card says 1 of 2, and so does the crowd.
+    with closing(sqlite3.connect(db)) as con:
+        con.row_factory = sqlite3.Row
+        core.place_next_goal_pick(con, "nhl", GAME, "d1", None, "5080224", live_until(FOLIGNO_1ST), at_ms=FOLIGNO_1ST + 60000)
+        core.place_next_goal_pick(con, "nhl", GAME, "d2", None, "5545", live_until(FOLIGNO_1ST), at_ms=FOLIGNO_1ST + 61000)
+        core.settle_game_live_picks(con, "nhl", GAME, live_until(LORENZ_2ND), LORENZ_2ND + core.STAND_MS)
+        core.place_next_goal_pick(con, "nhl", GAME, "d3", None, "5545", live_until(LORENZ_2ND), at_ms=LORENZ_2ND + 60000)
+    card = body(api.my_collectibles(league="nhl", gameId=GAME, x_device_id="d1", authorization=None))["cards"][0]
+    crowd = body(api.live_pick_crowd(league="nhl", gameId=GAME))
+    goal = next(g for g in crowd["goals"] if g["scorer"] == "Rieger Lorenz")
+    assert (goal["picked"], goal["total"]) == (card["rarity"]["count"], card["rarity"]["total"]) == (1, 2)
+    assert crowd["openTotal"] == 1 and crowd["open"][0]["athleteId"] == "5545"
+    assert "device" not in json.dumps(crowd) and "d1" not in json.dumps(crowd)
+    assert api.live_pick_crowd(league="nba", gameId=GAME).status_code == 404
 
 
 def test_pick_locks_then_refuses_a_second(db):

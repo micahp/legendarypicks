@@ -11,6 +11,7 @@ import GameRadioButton, { stopGameRadio } from '../../../components/Scores/GameR
 import { audioForGame } from '../../../lib/gameAudio'
 import { useRadioBlackout } from '../../../lib/useRadioBlackouts'
 import ScoreStrip from '../../../components/Game/ScoreStrip'
+import Community, { supportsCrowd } from '../../../components/Game/Community'
 import TabBar from '../../../components/Game/TabBar'
 import { NBABoxScore, NHLBoxScore, MLBBoxScore, NFLBoxScore } from '../../../components/Game/BoxScore'
 import SoccerBoxScore from '../../../components/Game/SoccerBoxScore'
@@ -269,7 +270,10 @@ export default function GameDetailPage() {
   const [tab, setTab] = useState<Tab>('props')
 
   useEffect(() => {
-    setTab('props')
+    const sync = () => setTab(window.location.hash === '#community' && supportsCrowd((league || '').toLowerCase()) ? 'community' : 'props')
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
   }, [league, gameId])
 
   const lg = (league || '').toLowerCase()
@@ -282,9 +286,12 @@ export default function GameDetailPage() {
   const feed = useHighlights(lg === 'nfl' && (recap || tab === 'highlights' || tab === 'playbyplay') ? gameId : undefined,
     detail?.state === 'in')
   const clipCount = (feed?.clips.length || 0) + (selections[gameId]?.length || 0)
-  const tabDefs = lg === 'nfl'
+  const baseTabs = lg === 'nfl'
     ? [...TAB_DEFS.slice(0, 3), { key: 'highlights' as Tab, label: clipCount ? `Highlights (${clipCount})` : 'Highlights' }, ...TAB_DEFS.slice(3)]
     : showBooth ? [...TAB_DEFS, { key: 'booth' as Tab, label: 'From the Booth' }] : TAB_DEFS
+  const tabDefs = supportsCrowd(lg)
+    ? [baseTabs[0], { key: 'community' as Tab, label: 'Community' }, ...baseTabs.slice(1)]
+    : baseTabs
   const usesDetail = usesDetailEndpoint(lg)
   const usesPerTab = usesPerTabEndpoints(lg)
 
@@ -337,7 +344,7 @@ export default function GameDetailPage() {
 
   // Lazy-fetch tab data on first open for per-tab leagues
   useEffect(() => {
-    if (usesPerTab && showTabs) {
+    if (usesPerTab && showTabs && tab !== 'community') {
       tabData.fetchTab(tab)
     }
   }, [tab, usesPerTab, showTabs, tabData.fetchTab])
@@ -356,7 +363,7 @@ export default function GameDetailPage() {
   const goals = isNHL(lg) && process.env.NODE_ENV !== 'development' ? detail?.goal_clips : undefined
 
   useEffect(() => {
-    if (loading || !detail || window.location.hash !== '#props') return
+    if (loading || !detail || !['#props', '#community'].includes(window.location.hash)) return
     const target = document.getElementById('props')
     if (!target) return
     const scroll = () => target.scrollIntoView({ block: 'start' })
@@ -497,6 +504,10 @@ export default function GameDetailPage() {
           {/* Tab content card */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-6">
             {lg === 'nfl' && tab === 'highlights' && <Highlights feed={feed} />}
+            {tab === 'community' && gameId && supportsCrowd(lg) && (
+              <Community key={lg+':'+gameId} league={lg} gameId={gameId}
+                away={sAway?.name || ctx?.away_team || 'Away'} home={sHome?.name || ctx?.home_team || 'Home'} />
+            )}
             {tab === 'boxscore' && (
               usesDetail ? (
                 // NBA/NHL: existing detail path

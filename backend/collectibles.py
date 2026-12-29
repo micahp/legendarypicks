@@ -933,6 +933,32 @@ def public_card(con: sqlite3.Connection, code: str) -> Optional[Dict[str, Any]]:
     return card_view(con, dict(row), goal_clips(con, row["league"], row["game_id"]))
 
 
+def next_goal_crowd(con: sqlite3.Connection, league: str, game_id: str) -> Dict[str, Any]:
+    """Anonymous next-goal pick counts for one game, for the game page's Community tab.
+
+    Graded goals use the same numbers a called-it card stores: every pick graded against that goal
+    is the total, and those that named its scorer are the count. Open picks are those still
+    waiting for the next goal. No device, account or name of a fan is returned."""
+    rows = con.execute(
+        "SELECT athlete_id, athlete_name, result, goal_play_id, goal_wallclock_ms, goal_scorer_name, settled_at"
+        " FROM live_picks WHERE league=? AND game_id=? AND pick_type='next_goal'", (league, str(game_id))).fetchall()
+    goals: Dict[str, Dict[str, Any]] = {}
+    waiting: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        if r[6] is None:
+            w = waiting.setdefault(r[0], {"athleteId": r[0], "name": r[1], "count": 0})
+            w["count"] += 1
+        elif r[2] in ("win", "loss") and r[3]:
+            g = goals.setdefault(r[3], {"playId": r[3], "at": r[4], "scorer": r[5], "picked": 0, "total": 0})
+            g["total"] += 1
+            if r[2] == "win":
+                g["picked"] += 1
+    return {"league": league, "gameId": str(game_id),
+            "goals": sorted(goals.values(), key=lambda g: g["at"] or 0),
+            "open": sorted(waiting.values(), key=lambda w: (-w["count"], w["name"] or "")),
+            "openTotal": sum(w["count"] for w in waiting.values())}
+
+
 def my_live_picks(con: sqlite3.Connection, device_id: str, account_id: Optional[str], league: str, game_id: str) -> List[Dict[str, Any]]:
     where, params = _owner_clause(device_id, account_id)
     rows = con.execute("SELECT * FROM live_picks WHERE " + where + " AND league=? AND game_id=? ORDER BY locked_at_ms",

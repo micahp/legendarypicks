@@ -28,7 +28,7 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips, videos }
     const video = videos && videoForPlay(videos, play)
     return video ? [video] : []
   }))
-  const { playerId, selectedId, queue, toggle } = useGoalReplayQueue(replays)
+  const { playerId, selectedId, playingId, queue, toggle, onPlaying } = useGoalReplayQueue(replays)
 
   return (
     <div>
@@ -74,9 +74,9 @@ export function LegacyPlayByPlay({ allPlays, homeTeam, awayTeam, clips, videos }
                     {p.play_text}
                     {video && (
                       <>
-                        <GoalReplayButton video={video} compact open={video.id === selectedId} playerId={playerId}
-                          onToggle={() => toggle(video.id)} />
-                        {video.id === selectedId && <GoalReplayPlayer key={video.id} queue={queue} id={playerId} />}
+                        <GoalReplayButton video={video} compact open={video.id === selectedId} playing={video.id === playingId}
+                          playerId={playerId} onToggle={() => toggle(video.id)} />
+                        {video.id === selectedId && <GoalReplayPlayer key={video.id} queue={queue} id={playerId} onPlaying={onPlaying} />}
                       </>
                     )}
                     {clip && <a className="block py-1 text-xs font-semibold text-emerald-400"

@@ -53,9 +53,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (process.env.NODE_ENV !== 'development') return res.status(404).end()
   if (req.method !== 'GET') return res.status(405).end()
   const { day, home, away } = req.query
+  // With home and away: one game's goal videos. With the day alone: every game of that day,
+  // so the homepage reads one response per slate instead of one per game.
+  const allGames = home === undefined && away === undefined
   if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day))
-      || typeof home !== 'string' || !/^[A-Z]{2,4}$/.test(home)
-      || typeof away !== 'string' || !/^[A-Z]{2,4}$/.test(away)) return res.status(400).end()
+      || (!allGames && (typeof home !== 'string' || !/^[A-Z]{2,4}$/.test(home)
+      || typeof away !== 'string' || !/^[A-Z]{2,4}$/.test(away)))) return res.status(400).end()
   let entry = days.get(day)
   if (!entry || entry.until <= Date.now()) {
     if (days.size >= 8) days.delete(days.keys().next().value)
@@ -64,8 +67,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   try {
     const games = await entry.request
-    const videos = videosForGame(games, day, home, away)
-    const gameId = videos.length ? findScoreGame(games, day, home, away)?.id : undefined
+    if (allGames) {
+      res.setHeader('Cache-Control', 'private, max-age=20')
+      const out = []
+      for (const g of games) {
+        if (g.gameDate !== day) continue
+        const h = g.homeTeam?.abbrev, a = g.awayTeam?.abbrev
+        if (typeof h !== 'string' || typeof a !== 'string') continue
+        const videos = videosForGame(games, day, h, a)
+        const images = videos.length && g.id ? await gameThumbnails(g.id) : new Map<string, string>()
+        out.push({ home: h, away: a, videos: videos.map(video => ({ ...video, thumbnail: images.get(video.id) })) })
+      }
+      return res.json({ day, games: out })
+    }
+    const videos = videosForGame(games, day, home as string, away as string)
+    const gameId = videos.length ? findScoreGame(games, day, home as string, away as string)?.id : undefined
     res.setHeader('Cache-Control', 'private, max-age=20')
     if (!gameId) return res.json(videos)
     const images = await gameThumbnails(gameId)

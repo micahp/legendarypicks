@@ -70,6 +70,27 @@ def _unavailable(con):
     return None
 
 
+# Home's For You shows a portrait beside the skaters it offers (the top PHOTO_SKATERS per team) and
+# beside the fan's own picks (docs/specifications/HOME-FOR-YOU-COMMUNITY.md). Each comes from the
+# shared athlete library through core.card_photo: a free real photo or None, never generated, and
+# a miss only queues the athlete. Every other skater is listed without one to bound the lookups.
+PHOTO_SKATERS = 2
+
+
+def _add_photos(con, league, teams, picks):
+    abbrevs = [t.get("abbrev") for t in teams]
+
+    def photo(athlete_id, team):
+        opponent = next((a for a in abbrevs if a and a != team), None)
+        return core.card_photo(con, league, athlete_id, team, opponent)
+
+    for team in teams:
+        for skater in team["skaters"][:PHOTO_SKATERS]:
+            skater["photo"] = photo(skater["athleteId"], team.get("abbrev"))
+    for pick in picks:
+        pick["photo"] = photo(pick.get("athleteId"), pick.get("team"))
+
+
 @router.get("/api/sports/live-picks/options")
 def live_pick_options(league: str = Query(...), gameId: str = Query(...),
                       x_device_id: Optional[str] = Header(None),
@@ -96,10 +117,10 @@ def live_pick_options(league: str = Query(...), gameId: str = Query(...),
                                   for p in players]})
     mine = []
     device = _device(x_device_id)
-    if device:
-        with closing(_con()) as con:
-            if core.tables_ready(con):
-                mine = core.my_live_picks(con, device, _account(authorization), lg, gameId)
+    with closing(_con()) as con:
+        if device and core.tables_ready(con):
+            mine = core.my_live_picks(con, device, _account(authorization), lg, gameId)
+        _add_photos(con, lg, teams, mine)
     goals = [{"playId": g["play_id"], "at": g["wallclock_ms"], "period": g["period"], "clock": g["clock"],
               "scorer": g["scorer_name"], "scorerId": g["scorer_id"], "team": g["team_abbrev"]}
              for g in core.goals(summary)]
@@ -107,6 +128,20 @@ def live_pick_options(league: str = Query(...), gameId: str = Query(...),
     return _json({"league": lg, "gameId": gameId, "state": info["state"], "detail": info["detail"],
                   "open": info["state"] == "in" and open_pick is None, "teams": teams, "goals": goals,
                   "picks": mine, "standMinutes": core.STAND_MS // 60000})
+
+
+@router.get("/api/sports/live-picks/crowd")
+def live_pick_crowd(league: str = Query(...), gameId: str = Query(...)):
+    """How many fans picked each goal's scorer, and who is picked to score next. Reads the store
+    only (no publisher request); the game page's Community tab shows it beside the winner picks."""
+    lg = league.lower()
+    if lg not in core.LIVE_PICK_LEAGUES:
+        return _json({"error": "next-goal picks are for NHL games"}, 404)
+    with closing(_con()) as con:
+        missing = _unavailable(con)
+        if missing:
+            return missing
+        return _json(core.next_goal_crowd(con, lg, gameId))
 
 
 @router.post("/api/sports/live-picks")

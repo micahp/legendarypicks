@@ -28,7 +28,8 @@ describe('homepage edition', () => {
   it('shows every board line but unlocks the windows only on free rows', async () => {
     await act(async () => { render(<Home />) })
     const table = (await screen.findAllByRole('table'))[0]
-    const rows = within(table).getAllByRole('row').slice(1)
+    // Player rows only: the default view adds one heading row per game.
+    const rows = within(table).getAllByRole('row').slice(1).filter((r) => within(r).queryAllByRole('cell').length)
     const free = rows.filter((r) => within(r).queryByText('Free'))
     const locked = rows.filter((r) => !within(r).queryByText('Free'))
     expect(free.length).toBe(edition.research.rows.filter((r) => r.free).length)
@@ -45,7 +46,7 @@ describe('homepage edition', () => {
   it('shows team logos on the lead, the scoreboard and the chips, never the abbreviation as a picture', async () => {
     const { container } = await act(async () => render(<Home />))
     await waitFor(() => expect(container.querySelector('article img.lp-team-logo')).toBeTruthy())
-    const lead = container.querySelector('article')!
+    const lead = screen.getByLabelText('Featured games').querySelector('article')!
     const leadTeam = edition.lead!.featured.team
     expect(lead.querySelector('img.lp-team-logo')!.getAttribute('src')).toMatch(/^\/team-logos\/nfl\/\d+\.webp$/)
     expect(within(lead as HTMLElement).queryByText(leadTeam)).toBeNull()
@@ -55,6 +56,37 @@ describe('homepage edition', () => {
         expect(cell.querySelector('img.lp-team-logo')).toBeTruthy()
       }
     }
+  })
+
+  it('runs Live, then Upcoming, in page and keyboard order, with the carousel in its phase', async () => {
+    const { container } = await act(async () => render(<Home />))
+    await screen.findByRole('heading', { name: 'Live' })
+    const headings = Array.from(container.querySelectorAll('h2[id^="phase-"]')).map((h) => h.id)
+    expect(headings).toEqual(['phase-live', 'phase-upcoming'])
+    // The lead's game is upcoming, so the carousel opens the Upcoming section, after Live.
+    const upcoming = container.querySelector('section[aria-labelledby="phase-upcoming"]')!
+    expect(upcoming.querySelector('[aria-label="Featured games"]')).toBeTruthy()
+  })
+
+  it('renders one tree: device picks are read once and no player loads before Play', async () => {
+    await act(async () => { render(<Home />) })
+    await screen.findAllByRole('table')
+    const calls = (global.fetch as jest.Mock).mock.calls.map((c) => String(c[0]))
+    expect(calls.filter((u) => u.startsWith('/api/sports/picks/me'))).toHaveLength(1)
+    expect(calls.filter((u) => u === '/api/home/edition')).toHaveLength(1)
+    expect(calls.filter((u) => u === '/api/home/live')).toHaveLength(1)
+    expect(document.querySelector('script[src*="platform.twitter.com"], script[src*="brightcove"], iframe, video')).toBeNull()
+  })
+
+  it('never shows a canceled game as Final or with a score', async () => {
+    const canceled = { ...edition.scoreboard[0], state: 'post', status: 'STATUS_CANCELED', status_detail: 'Canceled' }
+    ;(global as any).fetch = jest.fn((url: string) => url === '/api/home/edition'
+      ? Promise.resolve({ ok: true, json: () => Promise.resolve({ ...edition, scoreboard: [canceled, ...edition.scoreboard.slice(1)] }) })
+      : respond(url))
+    await act(async () => { render(<Home />) })
+    const strip = await screen.findByLabelText("Today's games")
+    expect(within(strip).getAllByText('Canceled').length).toBeGreaterThan(0)
+    expect(within(strip.querySelector(`a[href="${canceled.link}"]`) as HTMLElement).queryByText('Final')).toBeNull()
   })
 
   it('says the edition could not load instead of drawing numbers', async () => {
