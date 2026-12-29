@@ -1,0 +1,22 @@
+[Unit]
+# Free athlete photos for every league (backend/athlete_photo_worker.py,
+# docs/specifications/ATHLETE-PHOTO-LIBRARY.md): queue everyone on the rosters of yesterday's,
+# today's and tomorrow's games, then search Wikimedia Commons and publish photos that pass the
+# rights, identity and crop gates into athlete_images. GET only: no model calls, nothing spent.
+# DEV database.
+Description=Free athlete photo search, every league (dev DB)
+After=network-online.target
+Wants=network-online.target
+OnFailure=legendarypicks-ops-alert@%N.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks/backend
+Environment=LP_DB_PATH=/root/legendarypicks/backend/data/picks.dev.db
+Environment=LP_EDITORIAL_MEDIA=/root/legendarypicks/backend/data/editorial-media-dev
+Environment=LP_ATHLETE_PHOTOS_API_BASE=http://127.0.0.1:8096/api
+Nice=10
+ExecStart=/bin/sh -c '\
+  /root/legendarypicks/backend/venv/bin/python athlete_photo_worker.py --db /root/legendarypicks/backend/data/picks.dev.db warm --days 2 --back 1 && \
+  /root/legendarypicks/backend/venv/bin/python athlete_photo_worker.py --db /root/legendarypicks/backend/data/picks.dev.db work --max-jobs 120'
+TimeoutStartSec=5400

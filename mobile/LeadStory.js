@@ -38,8 +38,8 @@ export default function LeadStory({ lead, onPress }) {
             contentPosition={{ left: `${image.focal.x}%`, top: `${image.focal.y}%` }}
             onError={() => setBroken(image.uri)} accessible={false} style={StyleSheet.absoluteFill} />
           <Shade id="leadPhoto" stops={{ list: [['0', '#000', 0.05], ['0.45', '#000', 0.25], ['1', '#000', 0.85]] }} />
-          {(image.testOnly || image.disclosure) && (
-            <Text style={[s.badge, image.testOnly && s.badgeTest]}>{[image.testOnly ? 'Test only' : null, image.disclosure].filter(Boolean).join(' · ')}</Text>
+          {(image.testOnly || image.disclosure || image.caption) && (
+            <Text style={[s.badge, image.testOnly && s.badgeTest]}>{[image.testOnly ? 'Test only' : null, image.disclosure, image.caption].filter(Boolean).join(' · ')}</Text>
           )}
         </>
       ) : (

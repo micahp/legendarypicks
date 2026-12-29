@@ -1,0 +1,12 @@
+[Unit]
+Description=Free athlete photo search every two hours
+
+[Timer]
+# Every two hours on the half hour. Saved search cursors make repeat runs cheap; a complete
+# player is not searched again until his job is due (a week for "none found").
+OnCalendar=*-*-* 0/2:30:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

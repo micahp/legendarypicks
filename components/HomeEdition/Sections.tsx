@@ -6,6 +6,7 @@ import { LineBars } from './ResearchChart'
 import TeamChip from './TeamChip'
 import MatchupBand, { storyTeams } from './MatchupBand'
 import EditorialPhoto from './EditorialPhoto'
+import { PhotoCredit, RecapPhoto, ScoreGraphic, useRecapImage } from '../News/RecapMedia'
 import { getDeviceId } from '../../lib/deviceId'
 
 export function SectionTitle({ children, href, more = 'View all' }: { children: React.ReactNode; href?: string; more?: string }) {
@@ -30,7 +31,8 @@ function Lock() {
 }
 export { Lock }
 
-// Today's stories: the News game stories, titled by their lead where one exists.
+// Today's stories: the News game stories, titled by their lead where one exists. An NFL recap
+// carries the free photo chosen for its headline, or LP's score graphic (components/News/RecapMedia).
 export function TodayStories({ stories, games = [], title = "Today's stories" }: { stories: StoryCard[]; games?: SlateGame[]; title?: string }) {
   if (!stories.length) return null
   const [first, ...rest] = stories
@@ -38,31 +40,44 @@ export function TodayStories({ stories, games = [], title = "Today's stories" }:
     <section>
       <SectionTitle href="/news">{title}</SectionTitle>
       <div className="grid gap-4 sm:grid-cols-2">
-        {[first, ...rest.slice(0, 3)].map((s, i) => {
-          const teams = s.title.split(/ vs\. | defeats | at /)
-          return (
-            <Link key={s.id} href={s.link || `/game/${s.league}/${s.game_id}`}
-              className={`group overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4 hover:border-lp-accent/50 ${i === 0 ? 'sm:col-span-2' : ''}`}>
-              {s.image
-                ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={s.image} /></div>
-                : <MatchupBand league={s.league} game={gameOf(games, s.league, s.game_id)} names={storyTeams(s)} className="-mx-4 -mt-4 mb-3" />}
-              <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
-                <span>{LEAGUE_LABEL[s.league] || s.league}</span><span>·</span>
-                <span>{s.kind === 'recap' ? 'Recap' : 'Preview'}</span>
-                {s.story_time && <><span>·</span><span className="normal-case tracking-normal">{ago(s.story_time)}</span></>}
-              </div>
-              <h3 className={`font-black leading-tight tracking-tight text-lp-text group-hover:underline ${i === 0 ? 'text-2xl' : 'text-lg'}`}>{s.title}</h3>
-              {s.excerpt && <p className="mt-2 line-clamp-3 text-sm text-lp-muted">{s.excerpt}</p>}
-              <div className="mt-3 text-xs font-semibold text-lp-muted">
-                {s.lead?.featured?.player
-                  ? <>Featured prop · {s.lead.featured.player} · {s.lead.featured.market_label} {s.lead.featured.line !== undefined ? num(s.lead.featured.line) : ''}</>
-                  : teams.length > 1 ? 'Game story · Matchup · Related props' : 'Game story'}
-              </div>
-            </Link>
-          )
-        })}
+        {[first, ...rest.slice(0, 3)].map((s, i) => <StoryTile key={s.id} s={s} wide={i === 0} games={games} />)}
       </div>
     </section>
+  )
+}
+
+function StoryTile({ s, wide, games }: { s: StoryCard; wide: boolean; games: SlateGame[] }) {
+  const teams = s.title.split(/ vs\. | defeats | at /)
+  const recap = useRecapImage(s.kind === 'recap' && s.fallback !== undefined ? s.image : null)
+  const picture = s.kind === 'recap' && s.fallback !== undefined
+    ? (recap.shown
+      ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><RecapPhoto image={recap.shown} onError={recap.fail} /></div>
+      : s.fallback
+        ? <div className="-mx-4 -mt-4 mb-3 aspect-video"><ScoreGraphic fallback={s.fallback} /></div>
+        : <MatchupBand league={s.league} game={gameOf(games, s.league, s.game_id)} names={storyTeams(s)} className="-mx-4 -mt-4 mb-3" />)
+    : s.image
+      ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={s.image} /></div>
+      : <MatchupBand league={s.league} game={gameOf(games, s.league, s.game_id)} names={storyTeams(s)} className="-mx-4 -mt-4 mb-3" />
+  return (
+    <div className={wide ? 'sm:col-span-2' : ''}>
+      <Link href={s.link || `/game/${s.league}/${s.game_id}`}
+        className="group block overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4 hover:border-lp-accent/50">
+        {picture}
+        <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-lp-muted">
+          <span>{LEAGUE_LABEL[s.league] || s.league}</span><span>·</span>
+          <span>{s.kind === 'recap' ? 'Recap' : 'Preview'}</span>
+          {s.story_time && <><span>·</span><span className="normal-case tracking-normal">{ago(s.story_time)}</span></>}
+        </div>
+        <h3 className={`font-black leading-tight tracking-tight text-lp-text group-hover:underline ${wide ? 'text-2xl' : 'text-lg'}`}>{s.title}</h3>
+        {s.excerpt && <p className="mt-2 line-clamp-3 text-sm text-lp-muted">{s.excerpt}</p>}
+        <div className="mt-3 text-xs font-semibold text-lp-muted">
+          {s.lead?.featured?.player
+            ? <>Featured prop · {s.lead.featured.player} · {s.lead.featured.market_label} {s.lead.featured.line !== undefined ? num(s.lead.featured.line) : ''}</>
+            : teams.length > 1 ? 'Game story · Matchup · Related props' : 'Game story'}
+        </div>
+      </Link>
+      {recap.shown && <PhotoCredit image={recap.shown} className="mt-1 px-1" />}
+    </div>
   )
 }
 

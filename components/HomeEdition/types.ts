@@ -12,6 +12,9 @@ export interface EditorialImage {
   id: string; url: string; focal: { x: number; y: number }; width?: number | null; height?: number | null
   credit: string | null; license?: string | null; source?: string | null; kind: string
   changes?: string | null; disclosure: string | null; test_only: boolean
+  // NFL recap photos (docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md)
+  alt?: string | null; scene?: string | null; tier?: number; archive_caption?: string | null
+  license_name?: string | null; share_alike?: boolean; participant_caption?: string | null
 }
 export interface Window { games: number; cleared: number; pushes?: number; pct: number }
 export interface Bar { date: string; opponent: string; value: number; cleared: boolean }
@@ -43,6 +46,7 @@ export interface StoryCard {
   id: string; league: string; game_id: string; kind: string; title: string; excerpt?: string
   story_time?: string; start_time?: string; link?: string
   image?: EditorialImage | null
+  fallback?: import('../News/RecapMedia').ScoreFallback | null
   lead?: { headline: string; featured?: { player?: string; market_label?: string; line?: number; provider?: string; windows?: Window[] } }
 }
 export interface AroundItem { league: string; headline: string; url: string; source: string; published: string; layer: string }
