@@ -1,6 +1,6 @@
 # For You on Home: build, test and screenshot (server agent)
 
-Branch `feat/home-for-you-v3` (micahp/legendarypicks), off dev 6b420728. Spec
+Branch `feat/home-for-you-v3` (micahp/legendarypicks), with dev merged in. Spec
 `docs/specifications/HOME-FOR-YOU-COMMUNITY.md`, mockup `docs/design/for-you/For-You-Mobile-v3.png`.
 No PR. Commit as micahp with no attribution lines. Prod untouched: everything below reads and writes
 the **dev** backend (:8096, `picks.dev.db`) only.
@@ -40,6 +40,9 @@ sleep 8; curl -fsS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3197/
 The dev backend still runs dev's code, so the skater photos added on this branch
 (`/api/sports/live-picks/options` `photo`) show only after the merge; until then the live rows fall
 back to team logos, as the spec allows.
+The same holds for the Community tab's "Next goal picks" (`/api/sports/live-picks/crowd`, new on this
+branch): against dev's backend it reads "Next-goal picks unavailable." until the merge. Its numbers are
+covered by `test_next_goal_crowd_matches_the_card_count`; check them in the browser after the merge.
 
 ## 3. Shots and checks
 
@@ -75,8 +78,10 @@ async function open(browser, { device, theme, view, routes = {} }) {
   return { ctx, page, errors }
 }
 
-async function measure(page) {
-  return page.evaluate((src) => {
+// `width` is the viewport we asked for. A page wider than its phone screen stretches innerWidth to
+// fit (347 at 320 on 59e24262), so every check compares with the asked width, never innerWidth.
+async function measure(page, width) {
+  return page.evaluate(([src, width]) => {
     const overflowers = eval(src)
     const s = document.querySelector('section[aria-label="For You"]')
     if (!s) return { forYou: false }
@@ -86,21 +91,21 @@ async function measure(page) {
     const row = s.querySelector('[role="group"][aria-label="Show in For You"]')
     const nav = document.querySelector('nav[aria-label="Main"]')
     return {
-      forYou: true, viewport: innerWidth, pageScrollsSideways: document.scrollingElement.scrollWidth > innerWidth,
+      forYou: true, viewport: width, laidOutAt: innerWidth, pageWidth: document.scrollingElement.scrollWidth, pageScrollsSideways: document.scrollingElement.scrollWidth > width,
       bands, pills, outlinedElements: outlined, filterRowScrolls: row ? row.scrollWidth > row.clientWidth : null,
       heading: getComputedStyle(s.querySelector('h2')).fontSize + ' ' + getComputedStyle(s.querySelector('h2')).fontWeight,
       groups: s.innerText.split('\n').filter(Boolean).slice(0, 40).join(' | '),
       bottomNav: nav ? getComputedStyle(nav).display : 'none',
-      overflowers: overflowers(),
+      overflowers: overflowers(width),
     }
-  }, overflowers)
+  }, [overflowers, width])
 }
 
 // What pokes past the right edge (the 320px page measured 347px wide on 727c94a8): every element
 // whose right edge is past the viewport and that is not inside a sideways-scrolling row.
-const overflowers = `() => [...document.querySelectorAll('body *')].filter((el) => {
+const overflowers = `(width) => [...document.querySelectorAll('body *')].filter((el) => {
   const r = el.getBoundingClientRect()
-  if (r.width === 0 || r.right <= innerWidth + 1) return false
+  if (r.width === 0 || r.right <= width + 1) return false
   for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return false }
   return true
 }).slice(0, 8).map((el) => ({ tag: el.tagName, cls: String(el.className).slice(0, 80), right: Math.round(el.getBoundingClientRect().right), text: (el.innerText || '').slice(0, 40), inForYou: !!el.closest('section[aria-label="For You"]') }))`
@@ -117,7 +122,7 @@ const overflowers = `() => [...document.querySelectorAll('body *')].filter((el) 
         await fy.screenshot({ path: `${OUT}/${tag}-for-you.png` })
       }
       if (view === '390') await page.screenshot({ path: `${OUT}/${tag}-whole-page.png`, fullPage: true })
-      log(tag, JSON.stringify(await measure(page)), 'errors:', JSON.stringify(errors))
+      log(tag, JSON.stringify(await measure(page, views[view].width)), 'errors:', JSON.stringify(errors))
       await ctx.close()
     }
   }
@@ -127,7 +132,7 @@ const overflowers = `() => [...document.querySelectorAll('body *')].filter((el) 
     const ctx = await browser.newContext({ viewport: views['320'], deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: 'America/Chicago' })
     const page = await ctx.newPage()
     await page.goto('http://127.0.0.1:3096/', { waitUntil: 'networkidle', timeout: 90000 }); await page.waitForTimeout(2500)
-    log('dev-320', JSON.stringify(await page.evaluate((src) => ({ width: document.scrollingElement.scrollWidth, overflowers: eval(src)() }), overflowers)))
+    log('dev-320', JSON.stringify(await page.evaluate(([src, w]) => ({ pageWidth: document.scrollingElement.scrollWidth, overflowers: eval(src)(w) }), [overflowers, 320])))
     await ctx.close()
   }
 
@@ -192,7 +197,7 @@ const overflowers = `() => [...document.querySelectorAll('body *')].filter((el) 
     if (status) await ctx.route('**/api/sports/crowd*', (r) => r.fulfill({ status, body: '{}' }))
     const page = await ctx.newPage()
     await page.goto(BASE + '/game/nhl/401893018#community', { waitUntil: 'networkidle', timeout: 90000 }); await page.waitForTimeout(3000)
-    log(label, '#community on LA at VAN:', (await page.locator('text=Community picks').locator('..').innerText().catch(() => 'no Community section')).replace(/\n/g, ' | '))
+    log(label, '#community on LA at VAN (winner and next-goal picks):', (await page.locator('text=Community picks').locator('..').innerText().catch(() => 'no Community section')).replace(/\n/g, ' | '))
     await page.screenshot({ path: `${OUT}/community-${status ? 'failed' : 'real'}.png` })
     await page.getByRole('button', { name: /Box Score/i }).first().click().catch(() => {})
     await ctx.close()
@@ -215,7 +220,10 @@ cd /root/legendarypicks && git worktree remove --force /root/lp-for-you
 Send back: the tested commit, the jest/tsc/pytest tails, `checks.txt`, both side-by-side PNGs and the
 per-view For You PNGs. What to look for in `checks.txt`:
 
-- `overflowers` is empty at every width (and `dev-320` shows whether any overflow was already on dev).
+- `overflowers` lists only the header's Go Pro button at 320, the same on `dev-320` (it is on dev today and is
+  left for its own fix); nothing inside For You. `pageWidth` equals `viewport` at 390, 430 and desktop.
+- After the merge into dev: on the proof device, the earned card's count line and its game's Community
+  tab "Next goal picks" give the same numbers for that goal.
 - Every band `h` is 10, `left` 0 and `right` equals the viewport; `bg` is `rgb(0, 0, 0)` in dark and
   `rgb(245, 246, 248)` in light. `pageScrollsSideways` is false at every width.
 - Pills: `radius` fully round, `border` 0px, exactly one `pressed: "true"`. `outlinedElements` 0.

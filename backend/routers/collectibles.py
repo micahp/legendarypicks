@@ -130,6 +130,20 @@ def live_pick_options(league: str = Query(...), gameId: str = Query(...),
                   "picks": mine, "standMinutes": core.STAND_MS // 60000})
 
 
+@router.get("/api/sports/live-picks/crowd")
+def live_pick_crowd(league: str = Query(...), gameId: str = Query(...)):
+    """How many fans picked each goal's scorer, and who is picked to score next. Reads the store
+    only (no publisher request); the game page's Community tab shows it beside the winner picks."""
+    lg = league.lower()
+    if lg not in core.LIVE_PICK_LEAGUES:
+        return _json({"error": "next-goal picks are for NHL games"}, 404)
+    with closing(_con()) as con:
+        missing = _unavailable(con)
+        if missing:
+            return missing
+        return _json(core.next_goal_crowd(con, lg, gameId))
+
+
 @router.post("/api/sports/live-picks")
 async def post_live_pick(request: Request, x_device_id: Optional[str] = Header(None),
                          authorization: Optional[str] = Header(None)):
