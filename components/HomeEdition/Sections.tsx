@@ -8,6 +8,7 @@ import MatchupBand, { storyTeams } from './MatchupBand'
 import EditorialPhoto from './EditorialPhoto'
 import { PhotoCredit, RecapPhoto, ScoreGraphic, useRecapImage } from '../News/RecapMedia'
 import { getDeviceId } from '../../lib/deviceId'
+import { flagLabel, flagOf } from './gameFeed'
 
 export function SectionTitle({ children, href, more = 'View all' }: { children: React.ReactNode; href?: string; more?: string }) {
   return (
@@ -142,6 +143,9 @@ export function AroundTheLeagues({ items }: { items: AroundItem[] }) {
   )
 }
 
+// A canceled, postponed or suspended game shows that status, never a score or "Final".
+const blocked = (g: SlateGame) => ['canceled', 'postponed', 'suspended'].includes(flagOf(g) || '')
+
 // Sidebar: Today's games.
 export function TodaysGames({ games }: { games: SlateGame[] }) {
   if (!games.length) return null
@@ -158,12 +162,12 @@ export function TodaysGames({ games }: { games: SlateGame[] }) {
                   <span key={t.abbrev} className="flex items-center gap-2 text-sm">
                     <Chip league={g.league} team={t.abbrev} />
                     <span className="truncate font-semibold text-lp-text">{t.nickname || t.name}</span>
-                    {g.state !== 'pre' && t.score !== null && <span className="ml-auto tabular-nums font-bold text-lp-text">{num(t.score)}</span>}
+                    {g.state !== 'pre' && !blocked(g) && t.score !== null && <span className="ml-auto tabular-nums font-bold text-lp-text">{num(t.score)}</span>}
                   </span>
                 ))}
               </span>
-              <span className={`w-20 text-right text-xs ${g.state === 'in' ? 'font-bold text-lp-live' : 'text-lp-muted'}`}>
-                {g.state === 'pre' ? `${clockCT(g.start_time)}` : g.state === 'in' ? (g.status_detail || 'Live') : 'Final'}
+              <span className={`w-20 text-right text-xs ${g.state === 'in' && !blocked(g) ? 'font-bold text-lp-live' : 'text-lp-muted'}`}>
+                {blocked(g) ? flagLabel(flagOf(g)) : g.state === 'pre' ? `${flagOf(g) === 'delayed' ? 'Delayed · ' : ''}${clockCT(g.start_time)}` : g.state === 'in' ? (g.status_detail || 'Live') : 'Final'}
               </span>
             </Link>
           </li>

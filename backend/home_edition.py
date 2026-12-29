@@ -9,7 +9,9 @@ GET /api/home/edition returns every piece the page draws. Nothing here writes a 
 computes a comparison of its own:
 
   scoreboard     today's games for leagues with chartable prop histories, as
-                 /api/{league}/games serves them;
+                 /api/{league}/games serves them, plus yesterday's games that have not
+                 ended (`carried`). Each row names an explicit schedule exception in `flag`;
+  recent_finals  yesterday's finals that a recap story on the page still names;
   lead           the highest-scoring story lead (story_lead.get_lead) among today's games that
                  have not started. When every game has started, the best frozen pregame lead,
                  marked frozen;
@@ -220,6 +222,19 @@ def _team(side: dict) -> dict:
             "winner": side.get("winner")}
 
 
+# Explicit schedule exceptions, checked before the normal state (HOMEPAGE-LIVE-UPCOMING-PAST.md,
+# Ordering and state 2). A canceled game is never Final and a postponed one is never live.
+STATUS_FLAGS = (("canceled", re.compile(r"cancel|abandon|forfeit|no contest", re.I)),
+                ("postponed", re.compile(r"postpon", re.I)),
+                ("suspended", re.compile(r"suspend", re.I)),
+                ("delayed", re.compile(r"delay", re.I)))
+
+
+def status_flag(g: dict) -> Optional[str]:
+    text = " ".join(str(g.get(k) or "") for k in ("status", "status_detail"))
+    return next((flag for flag, pattern in STATUS_FLAGS if pattern.search(text)), None)
+
+
 def scoreboard(games_by_league: Dict[str, list]) -> list:
     rank = {"in": 0, "pre": 1, "post": 2}
     out = []
@@ -234,6 +249,7 @@ def scoreboard(games_by_league: Dict[str, list]) -> list:
                 "start_time": g.get("date"), "period": g.get("period"), "clock": g.get("clock"),
                 "home": _team(g.get("home")), "away": _team(g.get("away")),
                 "link": f"/game/{lg}/{g['game_id']}",
+                "flag": status_flag(g), "carried": bool(g.get("_carried")),
             })
     out.sort(key=lambda r: (rank.get(r["state"], 3), r["start_time"] or "", r["league"], r["game_id"]))
     return out
@@ -398,6 +414,51 @@ def trending(raw: list, rows: list, free: Dict[tuple, dict]) -> list:
     return out
 
 
+# --------------------------------------------------------------------------- the slate
+
+def _detail_ids(con, L, lg: str, games: list) -> list:
+    for g in games:
+        espn_id = g.get("detail_game_id") or L["espn_game_id"](con, lg, str(g.get("game_id")))
+        if espn_id:
+            g["game_id"] = espn_id
+    return games
+
+
+def load_slate(con, now: dt.datetime, L: Dict[str, Callable], absent: dict) -> tuple:
+    """Today's scoreboard, plus yesterday's games that are not resolved yet.
+
+    A game that started before Central midnight stays on the page until it ends
+    (HOMEPAGE-LIVE-UPCOMING-PAST.md, Ordering and state 2): yesterday's games still in
+    progress, delayed or suspended join today's slate marked `carried`. Yesterday's finals
+    come back separately so the edition can keep the ones a recap story still names."""
+    day = ct_day(now)
+    yesterday = (now.astimezone(_CT).date() - dt.timedelta(days=1)).isoformat()
+    games_by_league: Dict[str, list] = {}
+    earlier: Dict[str, list] = {}
+    for lg in SLATE_LEAGUES:
+        try:
+            games_by_league[lg] = _detail_ids(con, L, lg, list(L["games"](lg, day) or []))
+        except Exception as exc:  # one league's outage never blanks the page
+            games_by_league[lg] = []
+            absent[f"scoreboard_{lg}"] = f"scoreboard read failed: {type(exc).__name__}"
+            continue
+        try:
+            prev = _detail_ids(con, L, lg, list(L["games"](lg, yesterday) or []))
+        except Exception as exc:
+            absent[f"scoreboard_{lg}_yesterday"] = f"scoreboard read failed: {type(exc).__name__}"
+            prev = []
+        today = {str(g.get("game_id")) for g in games_by_league[lg]}
+        for g in prev:
+            if str(g.get("game_id")) in today:
+                continue
+            state = (g.get("state") or "").lower()
+            if state == "in" or (state == "pre" and status_flag(g) in ("delayed", "suspended")):
+                games_by_league[lg].append({**g, "_carried": True})
+            elif state == "post":
+                earlier.setdefault(lg, []).append(g)
+    return scoreboard(games_by_league), scoreboard(earlier)
+
+
 # --------------------------------------------------------------------------- the edition
 
 def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None) -> dict:
@@ -406,18 +467,7 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     day = ct_day(now)
     absent: Dict[str, str] = {}
 
-    games_by_league = {}
-    for lg in SLATE_LEAGUES:
-        try:
-            games_by_league[lg] = L["games"](lg, day) or []
-            for g in games_by_league[lg]:
-                espn_id = g.get("detail_game_id") or L["espn_game_id"](con, lg, str(g.get("game_id")))
-                if espn_id:
-                    g["game_id"] = espn_id
-        except Exception as exc:  # one league's outage never blanks the page
-            games_by_league[lg] = []
-            absent[f"scoreboard_{lg}"] = f"scoreboard read failed: {type(exc).__name__}"
-    slate = scoreboard(games_by_league)
+    slate, earlier = load_slate(con, now, L, absent)
 
     leads = []
     for g in slate:
@@ -521,12 +571,17 @@ def build(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Ca
     if not trend and "trending" not in absent:
         absent["trending"] = "no research opened yet today"
 
+    # Yesterday's finals that a recap story on the page still names, so Past keeps them.
+    recapped = {(st.get("league"), str(st.get("game_id"))) for st in stories if st.get("kind") == "recap"}
+    recent_finals = [g for g in earlier if (g["league"], g["game_id"]) in recapped]
+
     def strip(l):
         return {k: v for k, v in l.items() if k not in ("rank_score", "alternatives")}
 
     return {
         "contract": "home-edition-v1", "generated_at": story_lead._iso(now), "day": day,
         "scoreboard": slate,
+        "recent_finals": recent_finals,
         "lead": strip(lead) if lead else None,
         "discoveries": [strip(d) for d in discoveries],
         "free_research": free_cards,

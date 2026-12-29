@@ -421,6 +421,24 @@ def home_edition_payload():
     return JSONResponse(payload, headers={"X-LP-Data-Source": "db"})
 
 
+LIVE_CACHE_SECONDS = 30
+_live_cache: Dict[str, Any] = {"at": 0.0, "payload": None}
+
+
+@router.get("/api/home/live")
+def home_live_payload():
+    """The homepage's once-a-minute refresh: scoreboard rows and stored clip metadata, read in
+    bulk (home_live.py). Research, leads and stories stay on the 60-second edition."""
+    import time
+    import home_live
+    if _live_cache["payload"] is None or time.monotonic() - _live_cache["at"] > LIVE_CACHE_SECONDS:
+        with closing(_db()) as con:
+            con.row_factory = sqlite3.Row
+            _live_cache["payload"] = home_live.live(con)
+        _live_cache["at"] = time.monotonic()
+    return JSONResponse(_live_cache["payload"], headers={"X-LP-Data-Source": "db", "Cache-Control": "no-store"})
+
+
 @router.get("/api/editorial/{name}")
 def editorial_file(name: str):
     """A published library image (editorial_images.py). Served by the backend from the writable

@@ -1,8 +1,12 @@
 import Head from 'next/head'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ScoreStrip from '../components/HomeEdition/ScoreStrip'
 import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
+import GameFeedView from '../components/HomeEdition/GameFeed'
+import { HomePlayerProvider, usePlayer, xClips } from '../components/HomeEdition/HomePlayer'
+import { buildGameFeed, pinOf, type Pin } from '../components/HomeEdition/gameFeed'
+import { useHomeLive } from '../components/HomeEdition/useHomeLive'
 import ForYou from '../components/HomeEdition/ForYou'
 import { useForYou } from '../components/HomeEdition/useForYou'
 import {
@@ -14,15 +18,25 @@ import type { Edition, Load } from '../components/HomeEdition/types'
 // pregame storytelling for acquisition and historical prop research for Legendary Pro. Every
 // number comes from GET /api/home/edition; a piece that cannot be read is left out, never
 // replaced by a placeholder figure.
+// Stories, leads and research change slowly: the edition is read again every few minutes
+// while the tab is visible (scores and clips refresh separately, useHomeLive). A failed
+// re-read keeps the edition on screen.
+const EDITION_MS = 5 * 60000
 function useEdition(): Load<Edition> {
   const [state, setState] = useState<Load<Edition>>({ status: 'loading' })
   useEffect(() => {
     const ctl = new AbortController()
-    fetch('/api/home/edition', { signal: ctl.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: Edition) => setState({ status: 'ready', data }))
-      .catch((e) => { if (e?.name !== 'AbortError') setState({ status: 'error' }) })
-    return () => ctl.abort()
+    let loaded = false
+    const load = () => {
+      if (loaded && document.hidden) return
+      fetch('/api/home/edition', { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((data: Edition) => { loaded = true; setState({ status: 'ready', data }) })
+        .catch((e) => { if (e?.name !== 'AbortError' && !loaded) setState({ status: 'error' }) })
+    }
+    load()
+    const timer = setInterval(load, EDITION_MS)
+    return () => { ctl.abort(); clearInterval(timer) }
   }, [])
   return state
 }
@@ -69,61 +83,60 @@ export default function Home() {
           Today&apos;s edition could not be loaded. Scores and props are still on their own pages.
         </p>
       )}
-      {ed.status === 'ready' && <EditionView e={ed.data} />}
+      {ed.status === 'ready' && <HomePlayerProvider><EditionView e={ed.data} /></HomePlayerProvider>}
     </>
   )
 }
 
+// Game content runs Live → Upcoming → Past on phone and desktop from one ordering
+// (components/HomeEdition/gameFeed.ts, docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md).
+// One tree serves both layouts, so no hidden copy fetches, plays or polls a second time.
 function EditionView({ e }: { e: Edition }) {
-  const previews = e.stories.filter((s) => s.kind !== 'recap')
-  const recaps = e.stories.filter((s) => s.kind === 'recap')
-  const live = e.scoreboard.filter((g) => g.state !== 'post')
-  // For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md) sits below the carousel, mounted once for
-  // both layouts. Your Picks shares its picks read and leaves out the picks For You shows.
-  const forYou = useForYou(e.scoreboard, e.stories)
+  const { live, clips } = useHomeLive(e)
+  const player = usePlayer()
+  const all = useMemo(() => [...clips, ...xClips()], [clips])
+  const scoreboard = live?.scoreboard || e.scoreboard
+  const unpinned = useMemo(() => buildGameFeed({ edition: e, scoreboard, clips: all }), [e, scoreboard, all])
+  // While a clip plays, games hold their place: a refresh updates badges, never the layout.
+  const pin = useRef<Pin | null>(null)
+  const s = player?.session
+  const playing = !!s && !(s.mode === 'all' && s.done)
+  if (playing && !pin.current) pin.current = pinOf(unpinned)
+  if (!playing) pin.current = null
+  const feed = pin.current ? buildGameFeed({ edition: e, scoreboard, clips: all, pin: pin.current }) : unpinned
+  // For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md) sits below the game feed and its
+  // carousel, mounted once for both layouts. Your Picks shares its picks read and leaves out the
+  // picks For You shows.
+  const forYou = useForYou(scoreboard, e.stories)
   const picks = Array.isArray(forYou.picks.picks) ? forYou.picks.picks : null
   const hide = forYou.feed.shownPicks
   return (
     <>
-      <ScoreStrip games={e.scoreboard} />
+      <ScoreStrip games={scoreboard} />
 
-      <FeaturedGames edition={e} />
-
+      <div className="mt-6">
+        <GameFeedView feed={feed} carousel={<FeaturedGames edition={e} ordered={feed.slides} />} />
+      </div>
       {(forYou.leagues.length > 0 || forYou.feed.failed.length > 0) && (
         <div className="mb-10 md:grid md:grid-cols-[65fr_35fr] md:gap-8">
           <div className="min-w-0"><ForYou state={forYou} /></div>
         </div>
       )}
 
-      <div className="hidden space-y-10 md:block">
-        <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
-          <div className="min-w-0 space-y-10">
-            <TodayStories stories={e.stories} games={e.scoreboard} />
-            <Discoveries leads={e.discoveries} games={e.scoreboard} />
-            <AroundTheLeagues items={e.around} />
-          </div>
-          <aside className="min-w-0 space-y-8">
-            <TodaysGames games={e.scoreboard} />
-            <FreeResearchToday cards={e.free_research} />
-            <TrendingResearch items={e.trending} />
-            <YourPicks shared={picks} hide={hide} />
-          </aside>
+      <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
+        <div className="min-w-0 space-y-10">
+          <TodayStories stories={feed.unmatched.stories} games={scoreboard} />
+          <Discoveries leads={feed.unmatched.discoveries} games={scoreboard} />
+          <AroundTheLeagues items={e.around} />
         </div>
-        <ResearchSection research={e.research} />
+        <aside className="min-w-0 space-y-8">
+          <TodaysGames games={scoreboard} />
+          <FreeResearchToday cards={feed.unmatched.free} />
+          <TrendingResearch items={e.trending} />
+          <YourPicks shared={picks} hide={hide} />
+        </aside>
       </div>
-
-      {/* Phone: one editorial feed, in the spec's order. */}
-      <div className="space-y-8 md:hidden">
-        <FreeResearchToday cards={e.free_research} />
-        <ResearchSection research={e.research} />
-        <TodayStories stories={previews} games={e.scoreboard} />
-        <Discoveries leads={e.discoveries} games={e.scoreboard} />
-        <TrendingResearch items={e.trending} />
-        <TodaysGames games={live} />
-        <AroundTheLeagues items={e.around} />
-        <TodayStories stories={recaps} games={e.scoreboard} title="Final scores" />
-        <YourPicks shared={picks} hide={hide} />
-      </div>
+      <div className="mt-10"><ResearchSection research={e.research} order={feed.order} /></div>
     </>
   )
 }
