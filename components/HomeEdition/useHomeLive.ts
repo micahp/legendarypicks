@@ -13,13 +13,17 @@ export function useHomeLive(edition: Edition | null): { live: LiveFeed | null; c
   const [live, setLive] = useState<LiveFeed | null>(null)
   const [nhl, setNhl] = useState<NhlDay[]>([])
   const latest = useRef<LiveFeed | null>(null)
+  const current = useRef<Edition | null>(edition)
+  current.current = edition
+  const ready = !!edition
 
+  // Started once the edition is on screen; a later edition re-read does not restart it.
   useEffect(() => {
-    if (!edition) return
+    if (!ready) return
     const ctl = new AbortController()
     let busy = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    const active = (feed: LiveFeed | null) => (feed?.scoreboard || edition.scoreboard)
+    const active = (feed: LiveFeed | null) => (feed?.scoreboard || current.current?.scoreboard || [])
       .some((g) => g.state === 'in' || g.state === 'pre')
 
     async function refresh() {
@@ -64,7 +68,7 @@ export function useHomeLive(edition: Edition | null): { live: LiveFeed | null; c
     refresh()
     document.addEventListener('visibilitychange', onVisible)
     return () => { ctl.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
-  }, [edition])
+  }, [ready])
 
   const games = live?.scoreboard || edition?.scoreboard || []
   return { live, clips: [...(live?.clips || []), ...nhlClips(nhl, games)] }

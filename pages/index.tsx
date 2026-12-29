@@ -16,15 +16,25 @@ import type { Edition, Load } from '../components/HomeEdition/types'
 // pregame storytelling for acquisition and historical prop research for Legendary Pro. Every
 // number comes from GET /api/home/edition; a piece that cannot be read is left out, never
 // replaced by a placeholder figure.
+// Stories, leads and research change slowly: the edition is read again every few minutes
+// while the tab is visible (scores and clips refresh separately, useHomeLive). A failed
+// re-read keeps the edition on screen.
+const EDITION_MS = 5 * 60000
 function useEdition(): Load<Edition> {
   const [state, setState] = useState<Load<Edition>>({ status: 'loading' })
   useEffect(() => {
     const ctl = new AbortController()
-    fetch('/api/home/edition', { signal: ctl.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: Edition) => setState({ status: 'ready', data }))
-      .catch((e) => { if (e?.name !== 'AbortError') setState({ status: 'error' }) })
-    return () => ctl.abort()
+    let loaded = false
+    const load = () => {
+      if (loaded && document.hidden) return
+      fetch('/api/home/edition', { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((data: Edition) => { loaded = true; setState({ status: 'ready', data }) })
+        .catch((e) => { if (e?.name !== 'AbortError' && !loaded) setState({ status: 'error' }) })
+    }
+    load()
+    const timer = setInterval(load, EDITION_MS)
+    return () => { ctl.abort(); clearInterval(timer) }
   }, [])
   return state
 }
@@ -87,8 +97,10 @@ function EditionView({ e }: { e: Edition }) {
   const unpinned = useMemo(() => buildGameFeed({ edition: e, scoreboard, clips: all }), [e, scoreboard, all])
   // While a clip plays, games hold their place: a refresh updates badges, never the layout.
   const pin = useRef<Pin | null>(null)
-  if (player?.session && !pin.current) pin.current = pinOf(unpinned)
-  if (!player?.session) pin.current = null
+  const s = player?.session
+  const playing = !!s && !(s.mode === 'all' && s.done)
+  if (playing && !pin.current) pin.current = pinOf(unpinned)
+  if (!playing) pin.current = null
   const feed = pin.current ? buildGameFeed({ edition: e, scoreboard, clips: all, pin: pin.current }) : unpinned
   return (
     <>
