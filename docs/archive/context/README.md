@@ -2,6 +2,12 @@
 
 [Archive home](../README.md) · [Handbook](../../README.md)
 
+## Daily development handoffs
+
+[December 2026](2026-12/README.md) covers football research, product changes, data repairs and verification.
+
+## Original migration
+
 These 102 session documents are byte-for-byte copies from the pre-migration repository. Their former paths contain forwarding notices. Treat them as historical evidence, not authoritative current instructions. Relative links in archived originals retain their original wording: use the pinned original snapshot for the original path context. No underlying research artifacts or source contracts were moved.
 
 | Historical document | Archived copy | Original snapshot |
