@@ -8,7 +8,6 @@ many fans on one game cost one publisher request per 20 seconds. Nothing here se
 scheduled job (collectibles.py settle, legendarypicks-collectibles.timer) owns all writes
 except placing a pick and opening a pack.
 """
-import os
 import sqlite3
 import time
 from contextlib import closing
@@ -193,12 +192,27 @@ def claim(x_device_id: Optional[str] = Header(None), authorization: Optional[str
         return _json({"claimed": core.claim(con, device, account)})
 
 
-@router.post("/api/collectibles/preview-pack")
-async def preview_pack(request: Request, x_device_id: Optional[str] = Header(None)):
-    """Dev only (LP_COLLECTIBLES_PREVIEW=1): a pack labeled "Preview, not earned" from a real final,
-    so the rip and reveal can be recorded before a fan earns one. 404 everywhere else."""
-    if os.environ.get("LP_COLLECTIBLES_PREVIEW") != "1":
-        return _json({"error": "not found"}, 404)
+@router.get("/api/collectibles/welcome")
+def welcome(x_device_id: Optional[str] = Header(None), authorization: Optional[str] = Header(None)):
+    """The free welcome pack: whether this fan has it, and the recent NHL finals to pick it from.
+    Listing reads the stored scoreboard only."""
+    device = _device(x_device_id)
+    if not device:
+        return _json({"error": "device id required"}, 400)
+    with closing(_con()) as con:
+        missing = _unavailable(con)
+        if missing:
+            return missing
+        pack = core.welcome_pack(con, device, _account(authorization))
+        games = [] if pack else core.welcome_games(con)
+    return _json({"claimed": pack is not None, "pack": pack, "games": games, "days": core.WELCOME_DAYS})
+
+
+@router.post("/api/collectibles/welcome")
+async def claim_welcome(request: Request, x_device_id: Optional[str] = Header(None),
+                        authorization: Optional[str] = Header(None)):
+    """Claim the one free welcome pack from a chosen recent NHL final. Enforced in the database:
+    one per device and one per signed-in account."""
     device = _device(x_device_id)
     if not device:
         return _json({"error": "device id required"}, 400)
@@ -206,20 +220,28 @@ async def preview_pack(request: Request, x_device_id: Optional[str] = Header(Non
         data = await request.json()
     except Exception:
         data = {}
-    league = str(data.get("league") or "").lower()
     game_id = str(data.get("gameId") or "").strip()
-    if league not in core.LIVE_PICK_LEAGUES or not game_id:
-        return _json({"error": "an NHL league and gameId are required"}, 400)
-    try:
-        summary = _summary(league, game_id)
-    except Exception as exc:
-        return _json({"error": "game unavailable: %s" % type(exc).__name__}, 502)
+    if not game_id:
+        return _json({"error": "gameId required"}, 400)
+    account = _account(authorization)
     with closing(_con()) as con:
         missing = _unavailable(con)
         if missing:
             return missing
-        pack_id = core.preview_pack(con, league, game_id, device, summary)
-        if not pack_id:
-            return _json({"error": "needs a completed game with three point-getters, once per device"}, 409)
-        row = con.execute("SELECT * FROM collectible_packs WHERE id=?", (pack_id,)).fetchone()
-    return _json(core.pack_view(dict(row)))
+        if core.welcome_pack(con, device, account):
+            return _json({"error": "you already have your welcome pack"}, 409)
+        if game_id not in {g["gameId"] for g in core.welcome_games(con)}:
+            return _json({"error": "pick an NHL game from the last week"}, 400)
+    with closing(_con()) as con:
+        summary = core._stored_summary(con, "nhl", game_id)
+    if not summary or core.game_info(summary)["state"] != "post":
+        try:
+            summary = _summary("nhl", game_id)
+        except Exception as exc:
+            return _json({"error": "game unavailable: %s" % type(exc).__name__}, 502)
+    with closing(_con()) as con:
+        try:
+            pack = core.claim_welcome_pack(con, "nhl", game_id, device, account, summary)
+        except core.PickError as err:
+            return _json({"error": err.message}, err.status)
+    return _json(pack)

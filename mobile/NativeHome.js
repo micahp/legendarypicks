@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
-import { feedKey, gameStories, gameStoryLabel, homeFeed } from './gameStoryFeed.cjs';
+import { feedKey, gameStories, gameStoryLabel, homeFeed, recapPicture } from './gameStoryFeed.cjs';
+import RecapPicture from './RecapPicture';
 import { HOME_PATHS, PREVIEW_LEAGUES, bracketAction, conversations, dayBuckets, editionLead, eligibleFights, featuredProp, gamesForToday, readJson } from './homeData.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
 import { SAMPLE_DISCOVER } from './previewContent.cjs';
@@ -329,6 +330,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         {!news.length && !failed.news && <Text style={s.muted}>{feedBusy ? 'Loading news…' : 'No stories available.'}</Text>}
         {news.map(c => (
           <Pressable accessibilityRole="button" key={feedKey(c)} style={s.story} onPress={() => navigate('/news', c)}>
+            {c.kind === 'recap' && <RecapPicture picture={recapPicture(c)} height={170} muted={s.muted} />}
             <Text style={s.kicker}>{String(c.league || 'Sports').toUpperCase()} · {c.kind ? gameStoryLabel(c) + ' · ' : ''}{new Date(c.story_time).toLocaleDateString()}</Text>
             <Text style={s.body}>{c.title}</Text>
             {typeof (c.excerpt || c.paragraph) === 'string' && <Text numberOfLines={3} style={s.muted}>{c.excerpt || c.paragraph}</Text>}

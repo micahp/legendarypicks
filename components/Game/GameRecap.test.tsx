@@ -57,3 +57,20 @@ it('draws no photo without an approved image, and credits one that has it', asyn
   expect(screen.getByText(/Test only\. File photo\./)).toBeTruthy()
   await screen.findByText('Furthest from its line')
 })
+
+it('credits the desktop and phone photos separately, each at its own breakpoint', async () => {
+  serve({ lead: null })
+  const photo = (id: string, credit: string) => ({ id, url: `/api/editorial/recap-nfl-${id}.jpg`, focal: { x: 50, y: 30 },
+    credit, license: 'https://creativecommons.org/licenses/by/2.0', license_name: 'CC BY 2.0', source: `https://commons.wikimedia.org/wiki/File:${id}.jpg`,
+    kind: 'photo', disclosure: null, test_only: false, alt: 'Justice Hill', tier: 2, archive_caption: 'File photo · Nov 7, 2024' })
+  const fallback = { kind: 'score' as const, league: 'nfl', winner: 'home' as const, stat: null,
+    away: { abbrev: 'CLE', name: 'Browns', score: 20 }, home: { abbrev: 'BAL', name: 'Ravens', score: 23 } }
+  show({ recap: { ...recap, image: photo('d1', 'Desktop Photographer'), image_mobile: photo('m1', 'Phone Photographer'), fallback } })
+  expect(screen.getByTestId('credit-desktop').textContent).toContain('Desktop Photographer')
+  expect(screen.getByTestId('credit-desktop').textContent).not.toContain('Phone Photographer')
+  expect(screen.getByTestId('credit-phone').textContent).toContain('Phone Photographer')
+  expect(screen.getByTestId('credit-phone').textContent).not.toContain('Desktop Photographer')
+  show({ recap: { ...recap, image: photo('d2', 'Desktop Only'), image_mobile: null, fallback } })
+  expect(screen.getAllByTestId('credit-phone').length).toBe(1)  // only the first render's phone credit
+  await screen.findAllByText('Furthest from its line')
+})

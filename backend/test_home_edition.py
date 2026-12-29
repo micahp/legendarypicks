@@ -225,6 +225,24 @@ def test_games_come_out_of_the_scoreboard_route_response(monkeypatch):
     assert [g["game_id"] for g in home_edition.load_games("nba", day)] == ["1"]
 
 
+def test_a_recap_story_keeps_the_photo_chosen_for_its_headline_and_queues_nothing():
+    """NFL recap photos (docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md): Home passes the
+    recap's own image and score graphic through unchanged and asks the library for nothing."""
+    w = world()
+    seen = []
+    w["loaders"]["image"] = lambda con, request, now: seen.append(request) or {"image": None}
+    photo = {"id": "commons:9000", "tier": 2, "archive_caption": "File photo · Nov 7, 2024"}
+    graphic = {"kind": "score", "away": {"abbrev": "CLE", "score": 20}, "home": {"abbrev": "BAL", "score": 23}}
+    w["loaders"]["stories"] = lambda con, now: [{"id": "game:nfl:401873149:recap", "kind": "recap", "league": "nfl",
+                                                "game_id": "401873149", "title": "Justice Hill runs for 102 yards",
+                                                "image": photo, "fallback": graphic,
+                                                "lead": {"featured": {"player_id": 1, "team": "BAL"}}}]
+    ed = build(w)
+    story, = ed["stories"]
+    assert story["image"] is photo and story["fallback"] is graphic
+    assert not [r for r in seen if r["team"] == "BAL"]
+
+
 def test_home_only_sends_one_ranked_card_per_game():
     w = world()
     for result in w["leads"].values():
@@ -234,3 +252,49 @@ def test_home_only_sends_one_ranked_card_per_game():
     assert all("alternatives" not in slide for slide in slides)
     assert [(s["league"], s["game_id"]) for s in slides] == [
         (c["league"], c["game_id"]) for c in ed["free_research"]]
+
+
+def _asks(w):
+    asked = {"player": [], "team": []}
+    w["loaders"]["image"] = lambda con, r, now: asked["player"].append((r["player"], r["team"], r["slot"])) or {"image": None}
+    w["loaders"]["team_image"] = lambda con, lg, teams, slot, now: asked["team"].append((lg, teams, slot)) or {"id": "t"}
+    return asked
+
+
+def _finish(w, subject):
+    w["games"]["nfl"] = w["games"]["nfl"][:0] + [g for g in w["games"]["nfl"] if g["game_id"] == "401873143"]
+    w["games"]["nba"] = []
+    lead = w["leads"][("nfl", "401873143")]
+    w["leads"][("nfl", "401873143")] = {**lead, "frozen": True, "current": {
+        "phase": "final", "headline": "Final", "team": "SEA", "rank": 50, "resolution": None, "subject": subject}}
+
+
+def test_a_finished_lead_shows_the_player_in_its_headline_not_the_pregame_player():
+    w = world()
+    asked = _asks(w)
+    _finish(w, {"kind": "player", "lp_id": "77", "team": "SEA", "name": "Kenneth Walker III"})
+    ed = build(w)
+    assert asked["player"] == [("77", "SEA", "hero"), ("77", "SEA", "mobile")]
+    assert ed["lead"]["images"] == {"hero": None, "mobile": None}  # no other player under his headline
+    assert not asked["team"]
+
+
+def test_a_finished_team_headline_shows_a_player_of_the_winner_first():
+    w = world()
+    asked = _asks(w)
+    _finish(w, {"kind": "team", "lp_id": None, "team": "SEA"})
+    ed = build(w)
+    assert ed["lead"]["images"] == {"hero": {"id": "t"}, "mobile": {"id": "t"}}
+    assert [t[1][0] for t in asked["team"]] == ["SEA", "SEA"] and not asked["player"]
+
+
+def test_previews_for_tomorrow_get_a_photo_too():
+    w = world()
+    asked = _asks(w)
+    w["loaders"]["game"] = lambda con, lg, gid: {"home": {"abbrev": "CHA"}, "away": {"abbrev": "ORL"}}
+    preview = {"kind": "preview", "league": "nba", "game_id": "401910212", "title": "What to watch"}
+    w["loaders"]["stories"] = lambda con, now: [
+        dict(preview), {**preview, "lead": {"featured": {"player_id": 5, "team": "ORL", "player": "Paolo Banchero"}}}]
+    team, player = build(w)["stories"]
+    assert team["image"] == {"id": "t"} and asked["team"] == [("nba", ["CHA", "ORL"], "story")]
+    assert player["image"] is None and ("5", "ORL", "story") in asked["player"]

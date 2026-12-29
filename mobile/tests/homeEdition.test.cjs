@@ -20,7 +20,10 @@ test('the lead reads the edition and has no picture when the library approved no
 
 test('an approved phone image becomes a full address on the API origin with its focal point',()=>{
   const l=h.editionLead(lead({mobile:{url:'/editorial/corum-hero.png',focal:{x:60,y:20},credit:'AI illustration',test_only:true,disclosure:'AI illustration'}}),API);
-  assert.deepEqual(l.image,{uri:'https://legendarypicks.xyz/editorial/corum-hero.png',focal:{x:60,y:20},credit:'AI illustration',testOnly:true,disclosure:'AI illustration'});
+  assert.deepEqual(l.image,{uri:'https://legendarypicks.xyz/editorial/corum-hero.png',focal:{x:60,y:20},credit:'AI illustration',testOnly:true,disclosure:'AI illustration',caption:null});
+  // A file photo from an older team carries its caption to the phone card.
+  assert.equal(h.editionLead(lead({mobile:{url:'/api/editorial/recap-nhl-ab.jpg',archive_caption:'File photo · with the Minnesota Wild · Nov 7, 2024'}}),API).image.caption,
+    'File photo · with the Minnesota Wild · Nov 7, 2024');
   assert.equal(h.editionLead(lead({mobile:{url:'/editorial/a.jpg'}}),'https://dev.example.com/api').image.uri,'https://dev.example.com/editorial/a.jpg');
   assert.equal(h.editionLead(lead({mobile:{url:'/api/editorial/nba-25160-abc.jpg',focal:{x:70,y:30},disclosure:'AI illustration'}}),API).image.uri,'https://legendarypicks.xyz/api/editorial/nba-25160-abc.jpg');
   assert.deepEqual(h.editionLead(lead({mobile:{url:'/editorial/a.jpg',focal:{x:140}}}),API).image.focal,{x:100,y:35});

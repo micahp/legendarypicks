@@ -6,7 +6,9 @@ import type { EditorialImage } from './types'
 export default function EditorialPhoto({ image, className = '', overlay = false }: {
   image: EditorialImage; className?: string; overlay?: boolean
 }) {
-  const label = [image.test_only ? 'Test only' : null, image.disclosure, image.credit && image.credit !== image.disclosure ? image.credit : null]
+  // An older or other-team file photo says so ("File photo · with the Wild · 2024").
+  const label = [image.test_only ? 'Test only' : null, image.disclosure, image.archive_caption,
+    image.credit && image.credit !== image.disclosure ? image.credit : null]
     .filter(Boolean).join(' · ')
   return (
     <figure className={`absolute inset-0 m-0 ${className}`}>

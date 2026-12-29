@@ -44,6 +44,11 @@ SLOTS = ("hero", "mobile", "story")
 # Card shapes in CSS px (width, height): desktop lead, phone lead (short and long headline), story.
 SLOT_BOXES = {"hero": [(780, 420)], "mobile": [(358, 340), (358, 460)], "story": [(340, 191), (358, 201)]}
 KEYS = ("league", "player", "team", "opponent", "slot")
+# Real photographs: unchanged or plainly cropped (no generated or generatively extended pixels).
+# Home previews and called-it cards ask for these only.
+REAL_PHOTOS = ("photo", "crop")
+# Paid collectible artwork made for pack cards (card_art.py), served only where asked for.
+CARD_ART = ("card_art",)
 SAFE_FILE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,120}\.(?:jpg|jpeg|png|webp)$")
 
 log = logging.getLogger("editorial_images")
@@ -130,11 +135,30 @@ def _rows(con, sql: str, args=()) -> List[Dict[str, Any]]:
     return [dict(zip(cols, r)) for r in cur.fetchall()]
 
 
+def _validation(item: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        return json.loads(item.get("validation_json") or "{}") or {}
+    except ValueError:
+        return {}
+
+
+def _rank(item: Dict[str, Any], opponent: str) -> tuple:
+    """Opponent-specific first, then the free photo tier for this team (1 this game, 2 this team
+    in game action, 3 another team or college, 4 practice, warmup or portrait; untiered rows sit
+    with tier 2), then the newest."""
+    v = _validation(item)
+    tier = v.get("tier") if isinstance(v.get("tier"), int) else 2
+    return (0 if item.get("opponent") == opponent else 1, tier,
+            "".join(chr(0x10FFFF - ord(c)) for c in str(item.get("created_at") or "")))
+
+
 def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
-           media: Optional[Path] = None, allow_test_only: Optional[bool] = None) -> Dict[str, Any]:
+           media: Optional[Path] = None, allow_test_only: Optional[bool] = None,
+           kinds: Optional[tuple] = None) -> Dict[str, Any]:
     """The usable asset for this request, preferring one made for this opponent, then an
-    opponent-neutral one. Rows that expired, lost their file or are test-only (outside the
-    sandbox) are skipped."""
+    opponent-neutral one, then the best free photo tier. Rows that expired, lost their file, are
+    test-only (outside the sandbox), are not one of `kinds` (when given) or failed this slot's
+    crop check are skipped."""
     for key in KEYS:
         if not request.get(key):
             raise ValueError(f"Specify {key}")
@@ -146,7 +170,13 @@ def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
                          AND opponent IN (?, '*') AND status='usable'
                          ORDER BY opponent='*', created_at DESC""",
                  (request["league"], str(request["player"]), request["team"], request["opponent"]))
+    if kinds:
+        rows = [r for r in rows if r.get("kind") in kinds]
+    rows.sort(key=lambda r: _rank(r, request["opponent"]))
     for item in rows:
+        slots = _validation(item).get("slots")
+        if isinstance(slots, dict) and slots.get(request["slot"]) is False:
+            continue
         if item["test_only"] and not allow:
             continue
         if _expired(item.get("expires_at"), now):
@@ -165,14 +195,41 @@ def image_for(result: Dict[str, Any], slot: str) -> Optional[Dict[str, Any]]:
         return None
     focal = (json.loads(item.get("focal_json") or "{}") or {}).get(slot) or {"x": 50, "y": 35}
     illustration = item.get("kind") == "illustration"
+    v = _validation(item)
+    disclosure = "AI illustration" if illustration else ("AI artwork" if item.get("kind") == "card_art" else None)
     return {
         "id": item["id"], "url": URL_PREFIX + item["file"], "focal": focal,
         "width": item.get("width"), "height": item.get("height"),
         "credit": item.get("attribution"), "license": item.get("license_url"),
         "source": item.get("source_url"), "kind": item.get("kind"),
-        "disclosure": "AI illustration" if illustration else None,
+        "disclosure": disclosure,
         "test_only": bool(item.get("test_only")),
+        "caption": v.get("caption"), "archive_caption": v.get("caption"), "tier": v.get("tier"),
     }
+
+
+def team_photo(con, league: str, teams, slot: str, now: Optional[dt.datetime] = None,
+               media: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """For a story about a game, not a player: the best real photo of an active player on one of
+    these teams, first team first at equal tier. The caption names him, so nobody has to guess who
+    is shown. None when neither team has one; the page then draws its team graphic."""
+    init(con)
+    found = []
+    for order, team in enumerate(t for t in teams if t):
+        for (pid,) in con.execute("""SELECT DISTINCT i.player_id FROM athlete_images i JOIN players p
+                ON p.id = CAST(i.player_id AS INTEGER) AND p.league = i.league
+                WHERE i.league=? AND i.team=? AND i.status='usable' AND i.kind='photo'
+                AND p.team = i.team AND COALESCE(p.active, 1) = 1""", (league, team)):
+            res = lookup(con, {"league": league, "player": pid, "team": team, "opponent": "*", "slot": slot},
+                         now=now, media=media, kinds=REAL_PHOTOS)
+            if res["usable"]:
+                found.append(((_rank(res["item"], "*")[1], order, int(pid)), res))
+    if not found:
+        return None
+    res = min(found, key=lambda f: f[0])[1]
+    image, name = image_for(res, slot), res["item"].get("player")
+    image["caption"] = image["archive_caption"] = " · ".join(x for x in (name, image.get("caption")) if x)
+    return image
 
 
 def enqueue(con, job: Dict[str, Any], now: Optional[dt.datetime] = None) -> None:
@@ -204,11 +261,20 @@ def log_lookup(con, request: Dict[str, str], result: Dict[str, Any], now: dt.dat
         pass  # logging never blocks the page
 
 
-def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None) -> Dict[str, Any]:
-    """Serve a usable asset, or queue the athlete (opponent-neutral) and serve nothing."""
+def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
+            kinds: Optional[tuple] = None, queue: str = "paid") -> Dict[str, Any]:
+    """Serve a usable asset, or queue the athlete (opponent-neutral) and serve nothing. queue
+    "free" puts a miss on the free photo queue (athlete_photo_worker.py), which never spends;
+    "paid" keeps the original behaviour (editorial_pipeline.py's image_jobs)."""
     now = _now(now)
-    result = lookup(con, request, now=now)
-    if not result["usable"]:
+    result = lookup(con, request, now=now, kinds=kinds)
+    if not result["usable"] and queue == "free":
+        import athlete_photo_worker
+        athlete_photo_worker.try_enqueue(con, {
+            "league": request["league"], "player_id": request["player"], "team": request["team"],
+            "player": request.get("name"), "priority": request.get("priority") or 5,
+            "reason": f"{request.get('slot')} slot miss"})
+    elif not result["usable"]:
         try:
             enqueue(con, {"league": request["league"], "player_id": request["player"],
                           "player": request.get("name"), "team": request["team"],

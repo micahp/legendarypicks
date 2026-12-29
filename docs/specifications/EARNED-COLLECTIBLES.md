@@ -43,9 +43,22 @@ So cards are **earned, free, off-chain and never tradable**. The legacy Flow/Cad
   waits and logs an error; packs are never padded with players who did nothing.
 - Title: a factual rivalry name when one exists (`RIVALRIES`, for example Battle of Alberta), else
   "Game Night".
-- **Preview packs** exist only for recording the rip on dev (`LP_COLLECTIBLES_PREVIEW=1`,
-  `POST /api/collectibles/preview-pack`): real cards from a real final, recorded as 0 of 0 picks and
-  labeled "Preview, not earned" on the pack and every card. Never enabled in production.
+
+## Free welcome pack
+
+Micah, 2026-12-28: "all users can pick one pack as a consolation prize for using our app".
+
+- Every fan may claim **one** free pack. They pick the game: any NHL game that finished in the last
+  `WELCOME_DAYS` (7) days, newest first, up to `WELCOME_GAMES` (20), listed from the stored scoreboard
+  with no publisher request. The pack holds that game's real top performers, the same rule as earned packs.
+- **Enforced by the database:** `collectible_welcome` has the device id as its primary key and a unique
+  index on the account id, so a second claim fails even when two requests race. On sign-in, an account
+  that already has a welcome pack keeps only that one; a second device's welcome pack stays on that device.
+- **Labeled, never counted as earned:** the pack reads "Your welcome pack" / "Free welcome pack"; its
+  cards' ribbon is "Welcome pack" and their back says "From your free welcome pack". It records 0 of 0
+  picks and never counts toward anything earned.
+- Routes: `GET /api/collectibles/welcome` (claimed? and the games to choose from),
+  `POST /api/collectibles/welcome {gameId}`. The app offers it in More > Your collection.
 
 ## Art and rights
 
@@ -58,10 +71,10 @@ So cards are **earned, free, off-chain and never tradable**. The legacy Flow/Cad
 - **Open question for the owner:** a Commons license covers the photographer's copyright, not the
   player's right of publicity, which trading-card makers license through the NHLPA.
 
-## Data model (migrations `20261228_001`–`004`)
+## Data model (migrations `20261228_001`–`005`)
 
 `live_picks`, `collectible_cards` (unique `code` for links, unique `source` so issuing is idempotent),
-`collectible_packs` (one per device per game), `collectible_finals`. Owners are the device id plus an
+`collectible_packs` (one per device per game), `collectible_finals`, `collectible_welcome` (one free pack per device and per account). Owners are the device id plus an
 optional account id; `POST /api/collectibles/claim` attaches a device's rows after sign-in.
 
 ## API

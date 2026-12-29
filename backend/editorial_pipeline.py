@@ -349,10 +349,11 @@ def ask_json(t: Transport, budget: Budget, model: str, kind: str, prompt: str, i
     return _json_reply(resp), cost
 
 
-def make_image(t: Transport, budget: Budget, prompt: str, images: List[str]) -> Tuple[bytes, float]:
+def make_image(t: Transport, budget: Budget, prompt: str, images: List[str],
+               aspect_ratio: str = "16:9") -> Tuple[bytes, float]:
     budget.check("image")
     resp = t.chat({"model": IMAGE_MODEL, "modalities": ["image", "text"],
-                   "image_config": {"aspect_ratio": "16:9"},
+                   "image_config": {"aspect_ratio": aspect_ratio},
                    "messages": [{"role": "user", "content": _content(prompt, images)}],
                    "usage": {"include": True}})
     cost = _cost(resp, "image")

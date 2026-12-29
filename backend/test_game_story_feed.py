@@ -106,3 +106,27 @@ class FeedTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FinalEnrichmentTests(unittest.TestCase):
+    """docs/specifications/NFL-RECAP-PHOTO-FALLBACKS.md: list and detail share one enrichment."""
+
+    def setUp(self):
+        import test_recap_photos as fx
+        self.con = sqlite3.connect(":memory:")
+        self.con.row_factory = sqlite3.Row
+        self.addCleanup(self.con.close)
+        fx.schema(self.con)
+
+    def test_a_preview_lead_failure_still_titles_the_recap_by_its_final(self):
+        from unittest.mock import patch
+        import game_story_feed as feed
+        import story_lead
+        now = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
+        with patch.object(story_lead, "stored_headlines", side_effect=RuntimeError("lead store down")):
+            card, = feed.list_cards(self.con, now=now, league="nfl")["stories"]
+            detail = feed.detail(self.con, "nfl", "401873149", "recap")
+        self.assertTrue(card["title"].startswith("Justice Hill runs for 102 yards"))
+        self.assertEqual(detail["title"], card["title"])
+        self.assertIn("body", detail)
+        self.assertNotIn("lead", card)
