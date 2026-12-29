@@ -150,7 +150,7 @@ export function forYouFeed(input: FeedInput): Feed {
         name: pickedName(p, game), team: p.side === 'A' ? game.away.abbrev : p.side === 'B' ? game.home.abbrev : null, photo: null,
         progress: ['Your pick to win', state].filter(Boolean).join(' · ') })
     }
-    if (ready && ready.open && !open && NEXT_GOAL_LEAGUES.includes(game.league) && !questions.length) {
+    if (!game.stale && ready && ready.open && !open && NEXT_GOAL_LEAGUES.includes(game.league) && !questions.length) {
       const teams = ready.teams.map((t) => ({ ...t, skaters: t.skaters.slice(0, QUESTION_SKATERS) })).filter((t) => t.skaters.length)
       if (teams.length) questions.push({ kind: 'live_question', key: `ask:${game.league}:${game.game_id}`, league: game.league, game, teams })
     }
@@ -161,7 +161,7 @@ export function forYouFeed(input: FeedInput): Feed {
 
   // 3. Upcoming: the next game the fan has not picked, else their next picked one.
   const upcoming = games
-    .filter((g) => g.state === 'pre' && PICK_LEAGUES.includes(g.league) && !UNPLAYABLE.test(`${g.status || ''} ${g.status_detail || ''}`))
+    .filter((g) => !g.stale && g.state === 'pre' && PICK_LEAGUES.includes(g.league) && !UNPLAYABLE.test(`${g.status || ''} ${g.status_detail || ''}`))
     .filter((g) => { const t = startMs(g); return t !== null && t > now })
     .sort((a, b) => (startMs(a)! - startMs(b)!) || String(a.game_id).localeCompare(String(b.game_id)))
   // A pick the fan just saved stays in place, with its confirmation, until they move on.

@@ -11,7 +11,7 @@ import { bcFactory, loadBrightcove, playerElement, type BcPlayer } from '../../l
 // a Play control; a publisher page link is shown as a labeled link.
 
 type Session =
-  | { mode: 'single'; key: string }
+  | { mode: 'single'; key: string; done?: 'end' }
   | { mode: 'all'; queue: HomeClip[]; index: number; failures: number; done?: 'end' | 'failed' }
 
 interface PlayerApi {
@@ -51,6 +51,7 @@ export function HomePlayerProvider({ children }: { children: React.ReactNode }) 
     stop: () => setSession(null),
     // A standalone clip ends in place. Watch all moves on, and stops after the last clip.
     ended: (clip) => setSession((s) => {
+      if (s?.mode === 'single') return s.key === clipKey(clip) ? { ...s, done: 'end' } : s
       if (!s || s.mode !== 'all' || clipKey(s.queue[s.index]) !== clipKey(clip)) return s
       return s.index + 1 < s.queue.length ? { ...s, index: s.index + 1, failures: 0 } : { ...s, done: 'end' }
     }),
@@ -145,7 +146,7 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
   if (active) {
     return (
       <div className="space-y-1.5">
-        <ClipPlayer clip={clip} />
+        <ClipPlayer clip={clip} onEnded={() => player?.ended(clip)} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold text-lp-text">{clip.headline}</span>
           <span className="flex items-center gap-3">

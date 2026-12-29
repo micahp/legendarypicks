@@ -74,6 +74,7 @@ export interface StoryCard {
 }
 export interface AroundItem { league: string; headline: string; url: string; source: string; published: string; layer: string }
 export interface TrendingItem {
+  game_id?: string | null
   league: string; player_id: number; player: string | null; team: string | null; market: string
   market_label: string; line: number | null; opens: number; free: boolean; history: string
 }

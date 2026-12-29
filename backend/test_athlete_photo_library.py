@@ -349,6 +349,37 @@ class HomeShowsOnlyRealPhotos(Base):
         self.con.execute("UPDATE players SET team='CHI' WHERE id=?", (BOLDY,))  # traded: the MIN row no longer serves
         self.assertIsNone(lib.team_photo(self.con, "nhl", ["CHI", "MIN"], "story", now=NOW))
 
+    def test_home_hits_and_misses_do_not_wait_for_the_ingest_writer(self):
+        import home_edition
+        from contextlib import closing
+        path = self.media / "photos.db"
+        with closing(sqlite3.connect(path, timeout=1)) as reader, closing(sqlite3.connect(path)) as writer:
+            reader.execute("PRAGMA journal_mode=WAL")
+            lib.init(reader)
+            (self.media / "hit.jpg").touch()
+            reader.execute("""INSERT INTO athlete_images
+                (id,league,player_id,team,status,kind,file,created_at)
+                VALUES ('hit','nhl','1','MIN','usable','photo','hit.jpg',?)""", (NOW.isoformat(),))
+            reader.commit()
+            writes = []
+            reader.set_trace_callback(writes.append)
+            writer.execute("BEGIN IMMEDIATE")
+            try:
+                req = dict(league="nhl", team="MIN", opponent="CHI", slot="hero", priority=1)
+                hit = home_edition.load_image(reader, dict(req, player="1"), NOW)
+                miss = home_edition.load_image(reader, dict(req, player="2"), NOW)
+                self.assertEqual(hit["selected"], "hit")
+                self.assertIsNone(miss["image"])
+                self.assertFalse(any(sql.strip().upper().startswith(("BEGIN", "INSERT", "CREATE", "UPDATE"))
+                                     for sql in writes), writes)
+            finally:
+                writer.rollback()
+                lib._photo_writer.submit(lambda: None).result(timeout=5)
+            self.assertEqual(reader.execute("SELECT player, selected FROM editorial_image_lookups ORDER BY player").fetchall(),
+                             [("1", "hit"), ("2", None)])
+            self.assertEqual(reader.execute("SELECT player_id, priority FROM athlete_photo_jobs").fetchall(), [("2", 1)])
+            self.assertEqual(reader.execute("SELECT COUNT(*) FROM image_jobs").fetchone()[0], 0)
+
     def test_home_asks_for_real_photos_on_the_free_queue(self):
         import home_edition
         seen = {}

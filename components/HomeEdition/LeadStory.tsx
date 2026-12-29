@@ -52,7 +52,7 @@ export default function LeadStory({ lead }: { lead: Lead }) {
         </Link>
         <p className="max-w-2xl text-sm text-white/85 sm:text-base">{matchup}. {lead.body}</p>
         <div className="flex items-center justify-between gap-4 pt-1">
-          <Link href={lead.links.share} className="text-sm font-extrabold hover:underline">{lead.current ? 'View game' : 'Read game preview'} <span aria-hidden>→</span></Link>
+          <Link href={lead.links.share} className="text-sm font-extrabold hover:underline">{lead.current || lead.frozen ? 'View game' : 'Read game preview'} <span aria-hidden>→</span></Link>
           <ShareButton path={lead.links.share} title={lead.headline} className="text-white/90 hover:text-white" />
         </div>
       </div>

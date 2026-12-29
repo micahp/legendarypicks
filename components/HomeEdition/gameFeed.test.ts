@@ -1,6 +1,6 @@
 import {
   buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, mergeLive, nhlClips, orderMoments,
-  phaseOf, pinOf, witchingHour,
+  phaseOf, pinOf, witchingHour, editionFeed, needsRefresh, reconcileEdition, clipKey,
 } from './gameFeed'
 import type { HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
 
@@ -225,5 +225,40 @@ describe('NHL goal player and research groups', () => {
     const groups = groupResearchRows([row('U2', 'a'), row('U1', 'b'), row('X', 'c'), row('U2', 'd')], ['nfl:U1', 'nfl:U2'])
     expect(groups.map((g) => [g.key, g.rows.map((r) => r.player)])).toEqual([
       ['nfl:U1', ['b']], ['nfl:U2', ['a', 'd']], ['nfl:X', ['c']]])
+  })
+})
+
+describe('transitions between edition refreshes', () => {
+  it('keeps the first scoreboard during an outage and retries until recovery', () => {
+    const before = editionFeed({ day: '2026-12-28', generated_at: '2026-12-28T20:00:00Z', scoreboard: slate })
+    const failed = mergeLive(before, { ...before, scoreboard: [], failed: ['nfl'] })
+    expect(failed.scoreboard.map(g => g.game_id)).toEqual(slate.map(g => g.game_id))
+    expect(failed.scoreboard.every(g => g.stale)).toBe(true)
+    expect(needsRefresh(failed)).toBe(true)
+    expect(needsRefresh({ ...failed, scoreboard: [] })).toBe(true)
+    expect(mergeLive(failed, before).scoreboard).toEqual(slate)
+    expect(needsRefresh({ ...before, scoreboard: [game('final', 'post')] })).toBe(false)
+  })
+
+  it('freezes the lead and its chart before the next edition arrives', () => {
+    const input = { ...edition, trending: [{ league: 'nfl', game_id: 'U1', line: 60.5, player_id: 1, market: 'rushing_yards' }] }
+    const next = reconcileEdition(input as unknown as import('./types').Edition, [game('U1', 'in')])
+    expect(next.trending[0].line).toBeNull()
+    expect(next.lead?.state).toBe('in')
+    expect(next.lead?.frozen).toBe(true)
+    expect(next.lead?.links.share).toBe('/game/nfl/U1')
+    expect(next.free_research[0].frozen).toBe(true)
+    expect(edition.lead.frozen).toBe(false)
+  })
+
+  it('keeps the standalone slot even when its clip drops off the latest response', () => {
+    const active = clip('old', { playback: { kind: 'brightcove', id: 'old' } })
+    const pin = pinOf(buildGameFeed({ edition, clips: [active] }), clipKey(active))
+    const clips = ['a', 'b', 'c'].map(id => clip(id))
+    const scoreboard = [game('L2', 'post'), game('U1', 'in')]
+    const held = buildGameFeed({ edition, clips, scoreboard, pin })
+    expect(held.live.find(i => i.game.game_id === 'L2')?.clips[0]).toEqual(active)
+    expect(held.live.some(i => i.game.game_id === 'U1')).toBe(true)
+    expect(buildGameFeed({ edition, clips, scoreboard }).past[0].clips).toEqual(clips)
   })
 })

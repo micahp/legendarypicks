@@ -1,8 +1,9 @@
 // The reads behind Home's For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md). Each is one
 // request on page load: the fan's winner picks (shared with Your Picks so the page asks once), their
-// cards, and the next-goal market of at most MAX_MARKETS live NHL games. No polling and nothing per
-// card. A failed read is kept as 'error' so the page never shows it as "nothing yet".
-import { useCallback, useEffect, useState } from 'react'
+// cards, and up to MAX_MARKETS NHL games. Recheck pending markets on scoreboard
+// updates: a goal may stand for several minutes before settlement.
+// A failed read stays distinct from an empty result.
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getDeviceId } from '../../lib/deviceId'
 import type { SlateGame, StoryCard } from './types'
 import { NEXT_GOAL_LEAGUES, forYouFeed, keyOf } from './forYouFeed'
@@ -65,24 +66,41 @@ export function marketGames(games: SlateGame[], picks: Remote<PickRow[]>): Slate
 
 export function useLiveMarkets(games: SlateGame[], picks: Remote<PickRow[]>) {
   const [live, setLive] = useState<Record<string, Remote<LiveOptions>>>({})
-  const ids = picks === undefined ? null : marketGames(games, picks).map((g) => `${g.league}:${g.game_id}`).join(',')
+  const versions = useRef<Record<string, number>>({})
+  const latest = useRef(live)
+  latest.current = live
+  const scores = useRef<Record<string, string>>({})
   const read = useCallback(async (league: string, gameId: string) => {
+    const version = (versions.current[gameId] || 0) + 1
+    versions.current[gameId] = version
     try {
       const q = new URLSearchParams({ league, gameId })
       const r = await fetch(`/api/sports/live-picks/options?${q}`, { headers: device() })
       if (!r.ok) throw new Error(String(r.status))
       const d: LiveOptions = await r.json()
-      setLive((m) => ({ ...m, [gameId]: d }))
+      if (!Array.isArray(d?.picks) || !Array.isArray(d?.teams)) throw new Error('bad market response')
+      if (versions.current[gameId] === version) setLive((m) => ({ ...m, [gameId]: d }))
       return d
     } catch {
-      setLive((m) => ({ ...m, [gameId]: 'error' }))
+      if (versions.current[gameId] === version) setLive((m) => ({ ...m, [gameId]: 'error' }))
       return null
     }
   }, [])
   useEffect(() => {
-    if (!ids) return
-    ids.split(',').forEach((k) => { const [league, gameId] = k.split(':'); read(league, gameId) })
-  }, [ids, read])
+    if (picks === undefined) return
+    const next: Record<string, string> = {}
+    for (const game of marketGames(games, picks)) {
+      const id = String(game.game_id)
+      const score = JSON.stringify([game.away.score, game.home.score])
+      const market = latest.current[id]
+      if (scores.current[id] !== score || market === 'error' ||
+          (market && market.picks.some(p => p.settledAt == null))) {
+        void read(game.league, id)
+      }
+      next[id] = score
+    }
+    scores.current = next
+  }, [games, picks, read])
   return { live, read }
 }
 

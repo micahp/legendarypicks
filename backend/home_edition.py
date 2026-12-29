@@ -164,7 +164,8 @@ def load_team_image(con, league: str, teams: list, slot: str, now: dt.datetime) 
 
 
 def load_trending(con, day: str) -> list:
-    _ensure_opens(con)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='research_opens'").fetchone():
+        return []
     names = ("pl.name", "pl.team", "LEFT JOIN players pl ON pl.id = o.player_id")
     if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='players'").fetchone():
         names = ("NULL", "NULL", "")
@@ -405,6 +406,7 @@ def trending(raw: list, rows: list, free: Dict[tuple, dict]) -> list:
         out.append({"league": t["league"], "player_id": t["player_id"],
                     "player": t.get("player") or (on_board or {}).get("player"),
                     "team": t.get("team") or (on_board or {}).get("team"), "market": t["market"], "market_label": market_label(t["market"]),
+                    "game_id": on_board["game_id"] if on_board else None,
                     "line": on_board["line"] if on_board else None, "opens": t["opens"],
                     "free": key in free,
                     "history": on_board["history"] if on_board else

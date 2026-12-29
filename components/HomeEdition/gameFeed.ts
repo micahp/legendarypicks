@@ -122,7 +122,7 @@ export interface GameFeed {
 }
 // While a clip plays, games keep the phase and position they had when it started, so a
 // refresh never moves or replaces the playing node; badges still read the fresh game.
-export type Pin = Record<string, { phase: Phase; index: number }>
+export type Pin = Record<string, { phase: Phase; index: number; held?: GameItem; playing?: GameItem }>
 
 export interface FeedInput {
   edition: Pick<Edition, 'scoreboard' | 'lead' | 'discoveries' | 'stories' | 'free_research' | 'recent_finals'>
@@ -131,10 +131,41 @@ export interface FeedInput {
   pin?: Pin | null
 }
 
+export function reconcileEdition(e: Edition, scoreboard: SlateGame[]): Edition {
+  const games = new Map(scoreboard.map(g => [keyOf(g), g] as const))
+  const available = (item: Lead | ResearchCard) => {
+    const game = games.get(keyOf(item))
+    return !game || (phaseOf(game) !== null && !(game.stale && game.state === 'pre'))
+  }
+  const freeze = (lead: Lead): Lead => {
+    const game = games.get(keyOf(lead))
+    if (!game || game.state === 'pre' || (game.state === lead.state && lead.frozen)) return lead
+    return { ...lead, state: game.state, frozen: true, current: undefined,
+      links: { ...lead.links, share: game.link } }
+  }
+  return { ...e, scoreboard,
+    trending: e.trending.map(t => {
+      const game = t.game_id && games.get(gameKey(t.league, t.game_id))
+      if (!game || (!game.stale && phaseOf(game) === 'upcoming')) return t
+      return { ...t, line: null, history: `/player/${t.player_id}?league=${t.league}&market=${t.market}` }
+    }),
+    lead: e.lead && available(e.lead) ? freeze(e.lead) : null,
+    discoveries: e.discoveries.filter(available).map(freeze),
+    free_research: e.free_research.filter(available).map(card => {
+      const game = games.get(keyOf(card))
+      return game && game.state !== 'pre' ? { ...card, frozen: true } : card
+    }),
+  }
+}
+
 export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInput): GameFeed {
   const games = new Map<string, SlateGame>()
   for (const g of [...(scoreboard || edition.scoreboard), ...(edition.recent_finals || [])]) {
     if (!games.has(keyOf(g))) games.set(keyOf(g), g)
+  }
+  for (const entry of Object.values(pin || {})) {
+    const held = entry.held
+    if (held && !games.has(held.key)) games.set(held.key, { ...held.game, stale: true })
   }
   const leads = (edition.lead ? [edition.lead, ...edition.discoveries] : edition.discoveries)
   const leadBy = new Map<string, { lead: Lead; rank: number }>()
@@ -154,12 +185,12 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
 
   const items: GameItem[] = []
   for (const [key, game] of Array.from(games.entries())) {
-    const phase = pin?.[key]?.phase || phaseOf(game)
+    const phase = pin?.[key]?.held ? pin[key].phase : phaseOf(game)
     if (!phase) continue
     const flag = flagOf(game)
     const l = leadBy.get(key)
     const stories = storiesBy.get(key) || []
-    const ordered = orderMoments(clipsBy.get(key) || [])
+    const ordered = pin?.[key]?.playing?.clips || orderMoments(clipsBy.get(key) || [])
     items.push({
       key, phase, game, flag, lead: l?.lead || null, editorialRank: l ? l.rank : null,
       preview: stories.find((s) => s.kind !== 'recap') || null,
@@ -212,9 +243,12 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   }
 }
 
-export function pinOf(feed: GameFeed): Pin {
+export function pinOf(feed: GameFeed, singleKey?: string): Pin {
   const pin: Pin = {}
-  for (const p of PHASES) feed[p].forEach((i, index) => { pin[i.key] = { phase: p, index } })
+  for (const p of PHASES) feed[p].forEach((i, index) => {
+    const playing = singleKey && i.clips.some(c => clipKey(c) === singleKey) ? i : undefined
+    pin[i.key] = { phase: p, index, playing, held: !singleKey && p === 'live' ? i : playing }
+  })
   return pin
 }
 
@@ -222,9 +256,19 @@ export function pinOf(feed: GameFeed): Pin {
 
 const STATE_RANK: Record<string, number> = { pre: 0, in: 1, post: 2 }
 
-// Merge a refresh into the rows on screen. An older response is ignored. A league the
-// refresh could not read keeps its previous rows, marked stale. A game never moves back
-// from a confirmed final, or from live to pregame; a corrected final score is accepted.
+// The edition is already visible when the first live response arrives.
+export function editionFeed(e: Pick<Edition, 'generated_at' | 'day' | 'scoreboard'> & Partial<Pick<Edition, 'absent'>>): LiveFeed {
+  const failed = Object.keys(e.absent || {}).filter(k => /^scoreboard_[^_]+$/.test(k)).map(k => k.slice('scoreboard_'.length))
+  return { contract: 'home-live-v1', generated_at: e.generated_at, day: e.day,
+    scoreboard: e.scoreboard, clips: [], failed }
+}
+
+export function needsRefresh(feed: LiveFeed): boolean {
+  return !!feed.failed?.length || feed.scoreboard.some(g => g.stale || g.state === 'in' || g.state === 'pre')
+}
+
+// Failed leagues keep their last rows. Reject older snapshots and state
+// reversals, but allow corrections to a final score.
 export function mergeLive(prev: LiveFeed | null, next: LiveFeed): LiveFeed {
   if (!prev) return next
   if ((ms(next.generated_at) ?? 0) < (ms(prev.generated_at) ?? 0)) return prev
@@ -238,7 +282,7 @@ export function mergeLive(prev: LiveFeed | null, next: LiveFeed): LiveFeed {
     return regress ? { ...old, stale: true } : g
   })
   const present = new Set(rows.map(keyOf))
-  const kept = prev.scoreboard.filter((g) => failed.has(g.league) && !present.has(keyOf(g)))
+  const kept = prev.scoreboard.filter((g) => failed.has(g.league) && !present.has(keyOf(g)) && (prev.day === next.day || g.state === 'in'))
     .map((g) => ({ ...g, stale: true }))
   // Clips: a refresh that failed to read a league keeps that league's previous clips.
   const clipLeagues = new Set(next.clips.map((c) => c.league))

@@ -22,6 +22,9 @@ so a newly published image shows without rebuilding the frontend.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from threading import BoundedSemaphore
 import datetime as dt
 import json
 import logging
@@ -154,7 +157,7 @@ def _rank(item: Dict[str, Any], opponent: str) -> tuple:
 
 def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
            media: Optional[Path] = None, allow_test_only: Optional[bool] = None,
-           kinds: Optional[tuple] = None) -> Dict[str, Any]:
+           kinds: Optional[tuple] = None, read_only: bool = False) -> Dict[str, Any]:
     """The usable asset for this request, preferring one made for this opponent, then an
     opponent-neutral one, then the best free photo tier. Rows that expired, lost their file, are
     test-only (outside the sandbox), are not one of `kinds` (when given) or failed this slot's
@@ -162,7 +165,12 @@ def lookup(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
     for key in KEYS:
         if not request.get(key):
             raise ValueError(f"Specify {key}")
-    init(con)
+    # Keep schema creation off the Home request, even on a cold library.
+    if not read_only:
+        init(con)
+    elif not con.execute("SELECT 1 FROM sqlite_master WHERE name='athlete_images'").fetchone():
+        _media(media)
+        return {"action": "queued", "usable": False, "selected": None, "item": None}
     now = _now(now)
     media = _media(media)
     allow = ALLOW_TEST_ONLY if allow_test_only is None else allow_test_only
@@ -213,7 +221,8 @@ def team_photo(con, league: str, teams, slot: str, now: Optional[dt.datetime] = 
     """For a story about a game, not a player: the best real photo of an active player on one of
     these teams, first team first at equal tier. The caption names him, so nobody has to guess who
     is shown. None when neither team has one; the page then draws its team graphic."""
-    init(con)
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='athlete_images'").fetchone():
+        return None
     found = []
     for order, team in enumerate(t for t in teams if t):
         for (pid,) in con.execute("""SELECT DISTINCT i.player_id FROM athlete_images i JOIN players p
@@ -221,7 +230,7 @@ def team_photo(con, league: str, teams, slot: str, now: Optional[dt.datetime] = 
                 WHERE i.league=? AND i.team=? AND i.status='usable' AND i.kind='photo'
                 AND p.team = i.team AND COALESCE(p.active, 1) = 1""", (league, team)):
             res = lookup(con, {"league": league, "player": pid, "team": team, "opponent": "*", "slot": slot},
-                         now=now, media=media, kinds=REAL_PHOTOS)
+                         now=now, media=media, kinds=REAL_PHOTOS, read_only=True)
             if res["usable"]:
                 found.append(((_rank(res["item"], "*")[1], order, int(pid)), res))
     if not found:
@@ -258,7 +267,51 @@ def log_lookup(con, request: Dict[str, str], result: Dict[str, Any], now: dt.dat
                      request["opponent"], request["slot"], result["action"], result["selected"]))
         con.commit()
     except sqlite3.Error:
-        pass  # logging never blocks the page
+        log.exception("could not record editorial image lookup")
+
+
+# Bound outstanding work during an ingest. Never pass the request connection
+# across threads or let one busy database spawn a writer per slot.
+_photo_writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="home-photos")
+_photo_slots = BoundedSemaphore(256)
+
+
+def _record_free(con, request, result, now):
+    if not result["usable"]:
+        import athlete_photo_worker
+        athlete_photo_worker.try_enqueue(con, {
+            "league": request["league"], "player_id": request["player"], "team": request["team"],
+            "player": request.get("name"), "priority": request.get("priority") or 5,
+            "reason": f"{request.get('slot')} slot miss"})
+    log_lookup(con, request, result, now)
+
+
+def _write_free(path, request, result, now):
+    try:
+        # mode=rw prevents recreating a database removed during deployment.
+        with closing(sqlite3.connect(Path(path).as_uri() + "?mode=rw", uri=True, timeout=30)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='editorial_image_lookups'").fetchone():
+                init(db)
+            _record_free(db, request, result, now)
+    except Exception:
+        log.exception("free photo write failed for %s/%s", request["league"], request["player"])
+    finally:
+        _photo_slots.release()
+
+
+def _defer_free(con, request, result, now):
+    path = next((row[2] for row in con.execute("PRAGMA database_list") if row[1] == "main"), None)
+    if not path:  # In-memory databases cannot be reopened by the worker.
+        init(con)
+        _record_free(con, request, result, now)
+    elif _photo_slots.acquire(blocking=False):
+        try:
+            _photo_writer.submit(_write_free, path, dict(request), dict(result), now)
+        except RuntimeError:
+            _photo_slots.release()
+            log.exception("free photo writer unavailable")
+    else:
+        log.error("free photo queue full for %s/%s", request["league"], request["player"])
 
 
 def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
@@ -267,13 +320,9 @@ def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
     "free" puts a miss on the free photo queue (athlete_photo_worker.py), which never spends;
     "paid" keeps the original behaviour (editorial_pipeline.py's image_jobs)."""
     now = _now(now)
-    result = lookup(con, request, now=now, kinds=kinds)
-    if not result["usable"] and queue == "free":
-        import athlete_photo_worker
-        athlete_photo_worker.try_enqueue(con, {
-            "league": request["league"], "player_id": request["player"], "team": request["team"],
-            "player": request.get("name"), "priority": request.get("priority") or 5,
-            "reason": f"{request.get('slot')} slot miss"})
+    result = lookup(con, request, now=now, kinds=kinds, read_only=queue == "free")
+    if queue == "free":
+        _defer_free(con, request, result, now)
     elif not result["usable"]:
         try:
             enqueue(con, {"league": request["league"], "player_id": request["player"],
@@ -282,7 +331,8 @@ def resolve(con, request: Dict[str, str], now: Optional[dt.datetime] = None,
                           "priority": request.get("priority") or 5}, now)
         except sqlite3.Error as exc:
             log.error("could not queue an image job: %s", exc)
-    log_lookup(con, request, result, now)
+    if queue != "free":
+        log_lookup(con, request, result, now)
     return {"request": {k: request.get(k) for k in KEYS}, "action": result["action"],
             "selected": result["selected"], "image": image_for(result, request["slot"])}
 
