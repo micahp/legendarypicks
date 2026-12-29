@@ -183,7 +183,7 @@ def rows_from_api_day(data: Dict) -> List[Dict]:
     starts = {}
     for game in data.get("slate") or []:
         for gid in game.get("game_ids") or [game.get("game_id")]:
-            starts[gid] = game.get("actual_start") or game.get("start_time")
+            starts[gid] = game.get("history_cutoff") or game.get("start_time")
     out = []
     for r in data.get("rows") or []:
         out.append({

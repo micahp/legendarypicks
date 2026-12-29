@@ -267,6 +267,17 @@ def _ufc_direct_ingest(all_props: list, today: str) -> int:
                 game_id = con.execute(
                     "INSERT INTO prop_games(league,date,home,away,espn_event_id,start_time) VALUES(?,?,?,?,?,?)",
                     ("ufc", batch["date"], batch["home"], batch["away"], "", game_start)).lastrowid
+            # A bout ESPN has shown live or final is under way even if Bovada has not
+            # flagged it; its lines are not pregame lines (actual_starts.under_way).
+            if row:
+                try:
+                    from actual_starts import under_way
+                    started, why = under_way(con, game_id, dt.datetime.now(dt.timezone.utc))
+                except sqlite3.Error:
+                    started, why = None, ""
+                if started:
+                    print(f"  {batch['away']} vs {batch['home']}: skipped, {why}")
+                    continue
             print(f"  {batch['away']} vs {batch['home']}: {len(batch['props'])} props")
             for p, player_id in resolved_props:
                 line_val = p.get("line") or 0

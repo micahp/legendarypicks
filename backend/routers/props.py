@@ -978,7 +978,7 @@ def props_slate(league: Optional[str] = Query(None),
         # in one endpoint -- count the distinct questions, as the expanded
         # path does when it dedupes on (market, line, side) per player.
         gsql = ("SELECT pg.id AS game_id, pg.espn_event_id, pg.home, pg.away, "
-                "pg.date AS game_date, pg.start_time, {ACTUAL} AS actual_start, "
+                "pg.date AS game_date, pg.start_time, {ACTUAL} AS history_cutoff, "
                 "pg.league, COUNT(DISTINCT p.player_id || '|' || p.market || '|' || "
                 "p.line || '|' || p.side) AS prop_count "
                 "FROM prop_games pg JOIN props p ON p.game_id = pg.id WHERE 1=1" + filters)
@@ -1006,9 +1006,9 @@ def props_slate(league: Optional[str] = Query(None),
                          GROUP BY game_id, market
                          ORDER BY game_id, market"""
         with closing(_db()) as con:
-            # The real start of a fight or match, once seen (actual_starts); None before.
-            gsql = gsql.replace("{ACTUAL}", "pg.actual_start"
-                                if actual_starts.has_column(con) else "NULL")
+            # The cutoff a game's lines are judged against (actual_starts): for UFC and
+            # tennis the latest moment it was proven not started, else start_time.
+            gsql = gsql.replace("{ACTUAL}", actual_starts.start_expr(con, "pg"))
             grows = con.execute(gsql, filter_params).fetchall()
             market_rows = con.execute(market_sql, filter_params).fetchall()
             ncaaf_display = _ncaaf_slate_display(
@@ -1057,7 +1057,7 @@ def props_slate(league: Optional[str] = Query(None),
                     "away_rank": display.get("away_rank"),
                     "date": display_row["game_date"],
                     "start_time": display_row["start_time"],
-                    "actual_start": display_row["actual_start"],
+                    "history_cutoff": display_row["history_cutoff"],
                     "league": display_row["league"],
                     "prop_count": prop_count,
                     "markets": game_markets,
@@ -1410,7 +1410,7 @@ def ingest_props(batch: PropIngest):
     now = now_dt.isoformat()
     # For UFC and tennis the provider's start is the scheduled time, and the fight or
     # match usually begins later; refusing on it threw away real pregame lines. Those
-    # leagues are judged below by the start the scoreboard actually saw (actual_starts).
+    # leagues are judged below by what the scoreboard saw (actual_starts.under_way).
     estimated = str(batch.league or "").lower() in actual_starts.LEAGUES
     if not estimated and _game_has_started(batch.start_time, now_dt):
         return _refused_started(batch)
@@ -1592,7 +1592,15 @@ def ingest_props(batch: PropIngest):
         # date-only placeholders (UFC cards and tennis days at 00:00Z), and checking
         # them regardless would refuse a fight's pregame props all through fight day.
         if estimated:
-            if _game_has_started(actual_starts.known_start(con, game_id), now_dt):
+            # Confirmed live or final refuses, start time or not. Only a game the
+            # scoreboard has just seen not started gets past its scheduled slot; one we
+            # cannot watch falls back to the scheduled time (actual_starts.under_way).
+            answer, _why = actual_starts.under_way(con, game_id, now_dt)
+            if answer is None:
+                scheduled = batch.start_time or (con.execute(
+                    "SELECT start_time FROM prop_games WHERE id=?", (game_id,)).fetchone() or [None])[0]
+                answer = _game_has_started(scheduled, now_dt)
+            if answer:
                 con.commit()
                 return _refused_started(batch, game_id, link_outcome)
         else:
