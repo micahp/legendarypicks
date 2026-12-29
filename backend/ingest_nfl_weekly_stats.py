@@ -160,9 +160,11 @@ _RECV_KEYS = ("targets", "rec", "rec_yds", "rec_td", "rec_air_yds")
 _DEF_KEYS = ("def_sacks", "def_tkl_solo", "def_tkl_with_ast", "def_tkl_ast", "def_int", "def_td")
 _DEF_GROUPS = ("DL", "LB", "DB")
 
-# Compound market components must retain the publisher's numeric zero even
-# when a role group is omitted. Missing source cells remain absent.
-_PROP_COMPONENTS = ("pass_yds", "rush_yds", "rec_yds", "rush_td", "rec_td", "def_td")
+# Preserve the publisher's numeric prop fields when a role group is omitted.
+# In particular, a QB who only ran can have zero passing attempts. Keep these
+# values separate so the profile's role-specific fields stay sparse.
+_PROP_COMPONENTS = ("att", "cmp", "pass_td", "intc", "pass_yds",
+                    "rush_yds", "rec_yds", "rush_td", "rec_td", "def_td")
 
 # target_share is deliberately outside the gate above.  The gate asks "did this
 # player have this role *this week*" and uses week volume as the proxy -- fine
@@ -539,7 +541,11 @@ def add_missing_keys(con: sqlite3.Connection, year: int, rows) -> tuple:
         old = json.loads(hit[1])
         merged = dict(row["stats"])
         merged.update(old)
-        if len(merged) != len(old):
+        components = row["stats"].get("prop_components")
+        existing_components = old.get("prop_components")
+        if isinstance(components, dict) and isinstance(existing_components, dict):
+            merged["prop_components"] = {**components, **existing_components}
+        if merged != old:
             updates.append((json.dumps(merged), hit[0]))
     with con:
         con.executemany("UPDATE player_game_logs SET stats=? WHERE id=?", updates)

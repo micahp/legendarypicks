@@ -128,6 +128,18 @@ class BuildRowsTests(unittest.TestCase):
         self.assertNotIn("rec_yds", stats)
         self.assertEqual(0, stats["carries"])
 
+    def test_a_rushing_only_quarterback_keeps_published_passing_zeros_for_props(self):
+        from nfl_prop_actuals import actual_from_log
+
+        _write_artifact(self.path, [_artifact_row(
+            attempts=0, completions=0, sacks_suffered=0, passing_yards=0,
+            passing_tds=0, passing_interceptions=0, carries=2, rushing_yards=5,
+        )])
+        stats = mod.build_rows(self.path, all_positions=True)[0]["stats"]
+        self.assertNotIn("att", stats)
+        for market in ("pass_attempts", "pass_completions", "passing_touchdowns", "interceptions_thrown"):
+            self.assertEqual(actual_from_log(stats, market), 0, market)
+
     def test_a_defender_keeps_half_sacks_and_a_real_zero(self):
         _write_artifact(self.path, [
             _artifact_row(player_id="00-1", position="OLB", position_group="LB", attempts=0,
