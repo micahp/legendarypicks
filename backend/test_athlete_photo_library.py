@@ -281,6 +281,73 @@ class OtherTeamGame(unittest.TestCase):
             self.assertFalse(self.ok(**who), who)
 
 
+
+class BackfillRecentBoard(Base):
+    def setUp(self):
+        super().setUp()
+        self.con.executescript("""
+          CREATE TABLE prop_games(id INTEGER PRIMARY KEY, league TEXT, date TEXT);
+          CREATE TABLE props(id INTEGER PRIMARY KEY, game_id INTEGER, player_id INTEGER);
+          INSERT INTO prop_games VALUES (1, 'nhl', '2026-12-28'), (2, 'nhl', '2026-12-22'),
+                                    (3, 'nhl', '2026-12-21'), (4, 'nba', '2026-12-28');
+          INSERT INTO props VALUES (1, 1, 9101), (2, 1, 9101), (3, 2, 9101),
+                                  (4, 1, 9102), (5, 3, 9102), (6, 4, 9101), (7, 1, 9999);
+        """)
+
+    def test_dry_run_and_apply_preserve_identity_and_retries(self):
+        apw.enqueue(self.con, {"league": "nhl", "player_id": BOLDY, "team": "MIN", "priority": 1}, NOW)
+        due = (NOW + dt.timedelta(hours=10)).isoformat()
+        self.con.execute("UPDATE athlete_photo_jobs SET status='incomplete', next_attempt_at=? WHERE player_id=?", (due, str(BOLDY)))
+        self.con.commit()
+        before = self.con.total_changes
+        plan = apw.backfill(self.con, now=NOW, media=self.media)
+        self.assertEqual(self.con.total_changes, before)
+        self.assertEqual(plan["by_league"]["nhl"]["players"], 3)
+        self.assertEqual(plan["by_league"]["nhl"]["new"], 1)
+        self.assertEqual(plan["by_league"]["nba"]["unresolved"], 1)
+        self.assertEqual(plan["by_league"]["nhl"]["unresolved"], 1)
+        self.assertEqual(plan["missing"][0]["board_days"], 2)
+        self.assertEqual(plan["missing"][0]["prop_rows"], 3)
+        self.assertEqual(apw.backfill(self.con, now=NOW, media=self.media, apply=True)["enqueued_or_reprioritized"], 1)
+        self.assertEqual(self.con.execute("SELECT priority,status,next_attempt_at FROM athlete_photo_jobs WHERE player_id=?", (str(BOLDY),)).fetchone()[:], (1, "incomplete", due))
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM athlete_photo_jobs").fetchone()[0], 2)
+        plan = apw.backfill(self.con, now=NOW, media=self.media, apply=True)
+        self.assertEqual(plan["by_league"]["nhl"]["new"], 0)
+        self.assertEqual(plan["enqueued_or_reprioritized"], 0)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM athlete_photo_jobs").fetchone()[0], 2)
+
+    def test_already_covered_player_not_seeded_again(self):
+        self.fill()
+        plan = apw.backfill(self.con, now=NOW, media=self.media)
+        self.assertEqual(plan["by_league"]["nhl"]["covered"], 1)
+        self.assertNotIn(BOLDY, [r["player_id"] for r in plan["missing"]])
+
+    def test_disk_reserve_leaves_queued_jobs_untouched(self):
+        apw.backfill(self.con, now=NOW, media=self.media, apply=True)
+        transport = FakeCommons()
+        result = apw.work(self.con, t=transport, media=self.media, now=NOW, min_free_bytes=10**30)
+        self.assertEqual(result, [])
+        self.assertEqual(transport.calls, [])
+        self.assertEqual(self.con.execute("SELECT SUM(attempts) FROM athlete_photo_jobs").fetchone()[0], 0)
+
+    def test_direct_wikidata_image_is_discovered_during_search_outage(self):
+        class Direct(FakeCommons):
+            def get_json(self, url):
+                reply = super().get_json(url)
+                q = self.calls[-1]
+                if "wikidata" in url and "claims" in q.get("props", ""):
+                    reply["entities"]["Q7"]["claims"]["P18"] = [
+                        {"mainsnak": {"datavalue": {"value": "Matt Boldy Wild vs Blackhawks.jpg"}}}]
+                if q.get("list") == "categorymembers":
+                    return {"query": {"categorymembers": []}}
+                if q.get("list") == "search":
+                    return {"error": {"code": rw.SEARCH_BUSY}}
+                return reply
+        out = self.fill(Direct())
+        self.assertGreater(out[0]["photos"], 0)
+        self.assertIsNotNone(apw.has_photo(self.con, "nhl", str(BOLDY), "MIN", "hero", self.media))
+
+
 class BusySource(Base):
     class Busy(FakeCommons):
         def get_json(self, url):
@@ -296,11 +363,22 @@ class BusySource(Base):
         self.assertEqual(apw.due_jobs(self.con, NOW + dt.timedelta(hours=11), 10), [])
         self.assertEqual(len(apw.due_jobs(self.con, NOW + dt.timedelta(hours=13), 10)), 1)
 
-    def test_a_retry_never_goes_before_a_player_not_yet_searched(self):
+    def test_due_featured_retry_goes_before_not_yet_searched_roster(self):
         self.fill(self.Busy())
         apw.enqueue(self.con, {"league": "nhl", "player_id": 9102, "team": "CHI", "priority": 9}, NOW)
         due = apw.due_jobs(self.con, NOW + dt.timedelta(days=1), 10)
-        self.assertEqual([j["player_id"] for j in due], ["9102", str(BOLDY)])
+        self.assertEqual([j["player_id"] for j in due], [str(BOLDY), "9102"])
+
+    def test_busy_search_missing_featured_slot_retries_early(self):
+        apw.enqueue(self.con, {"league": "nhl", "player_id": BOLDY, "team": "MIN", "priority": 1}, NOW)
+        job = apw.due_jobs(self.con, NOW, 1)[0]
+        detail = {"problems": [apw.SEARCH_UNFINISHED], "athlete": {}}
+        for rows in ([], [{"slots": {"hero": True, "mobile": False}}]):
+            with patch.object(apw, "search_athlete", return_value=detail), patch.object(apw, "publish", return_value=rows):
+                apw.work_job(self.con, None, self.media, job, NOW)
+            self.assertEqual(apw.due_jobs(self.con, NOW + dt.timedelta(hours=1), 10), [])
+            self.assertEqual(len(apw.due_jobs(self.con, NOW + dt.timedelta(hours=3), 10)), 1)
+
 
     def test_query_service_lag_does_not_stop_a_read_but_database_lag_waits(self):
         class Lagged:
