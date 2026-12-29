@@ -5,7 +5,7 @@ import json
 import re
 import sqlite3
 
-from core_markets import NFL_WITHHOLDS, _MARKET_STAT_KEY
+from core_markets import NFL_ZERO_EVIDENCE, NFL_WITHHOLDS, _MARKET_STAT_KEY
 from nfl_prop_actuals import actual_from_log, inactive_games, snap_zero_games
 
 from settlement.market_mapping import (
@@ -435,14 +435,20 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
             con, game_id, msg=f"game {game_id}: no_stored_summary")
 
     # Find unsettled props for this game
-    props = con.execute("""
+    # A late capture may be a live line. Keep it pending even if the game
+    # is subsequently linked or the player is corrected.
+    timing = "0"
+    if league == "nfl" and game["start_time"] and any(
+            col[1] == "captured_at" for col in con.execute("PRAGMA table_info(props)")):
+        timing = "coalesce(julianday(p.captured_at) >= julianday(:kickoff), 1)"
+    props = con.execute(f"""
         SELECT p.id, p.market, p.line, p.side, p.player_id, pl.name as player_name, pl.team as player_team,
-               pl.espn_id as espn_id
+               pl.espn_id as espn_id, {timing} as possible_live
         FROM props p
         JOIN players pl ON pl.id = p.player_id
         LEFT JOIN prop_results pr ON pr.prop_id = p.id
-        WHERE p.game_id = ? AND pr.prop_id IS NULL
-    """, (game_id,)).fetchall()
+        WHERE p.game_id = :game AND pr.prop_id IS NULL
+    """, {"game": game_id, "kickoff": game["start_time"]}).fetchall()
 
     settled = 0
     void = 0
@@ -452,10 +458,21 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
     now = dt.datetime.now(dt.timezone.utc).isoformat()
 
     nfl_game_id, nfl_logs = _nfl_game_logs(con, espn_event_id) if league == "nfl" else (None, {})
+    special_only = set()
+    if nfl_game_id and {"off_snaps", "def_snaps", "st_snaps"} <= {
+            col[1] for col in con.execute("PRAGMA table_info(player_game_availability)")}:
+        special_only = {r[0] for r in con.execute(
+            """SELECT player_id FROM player_game_availability
+               WHERE league='nfl' AND game_id=? AND st_snaps>0 AND off_snaps=0 AND def_snaps=0""",
+            (nfl_game_id,))}
     nfl_zeros = {}
     nfl_inactive = {}
     for prop in props:
         market = normalize_market(prop["market"])
+        if prop["possible_live"] or (prop["player_id"] in special_only and
+                                      NFL_ZERO_EVIDENCE.get(market) == "off_snaps"):
+            pending += 1
+            continue
         log_key = NFL_LOG_MARKETS.get(market) if league == "nfl" else None
         nfl_field = _MARKET_STAT_KEY["nfl"].get(market) if league == "nfl" else None
         mapping = resolve_market(league, prop["market"])
@@ -501,7 +518,7 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
         if logged is not None:
             actual = logged
         elif (log_key or (stats is not None and nfl_field)
-              or (nfl_game_id and isinstance(nfl_field, str) and nfl_field in NFL_WITHHOLDS)):
+              or (isinstance(nfl_field, str) and nfl_field in NFL_WITHHOLDS)):
             actual = None
         elif box and category is None and mapping is not None:
             components = resolve_compound_market(league, prop["market"])

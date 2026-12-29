@@ -23,7 +23,7 @@ and reported every run, never silently dropped, and they want their own table.
 
 An Underdog-style crosswalk, for the same reason: a name is not a key. RotoWire publishes
 its own player id inside `link` (`.../matthew-stafford-5971`), so a player is resolved
-once and bound in `player_source_ids`, and every later run is an id lookup. First
+once and bound in `player_source_ids`. NFL rechecks roster and fixture on every board. First
 resolution is by exact name, then by name plus team, then by a suffix-stripped name plus
 team, because RotoWire drops generational suffixes: it says "Chris Godwin", our spine says
 "Chris Godwin Jr.". Measured on the 2026-08-19 board, that ladder resolves 172 of 172.
@@ -491,6 +491,21 @@ def resolve_player(con: sqlite3.Connection, league: str, row: Dict, now: str,
     """
     if league in ("mls", "lcup") and mls_resolution.cutover_enabled():
         return _resolve_membership_gated(con, league, row, now, team_code)
+    if league == "nfl":
+        from nfl_prop_identity import candidates as nfl_candidates
+        clubs = {row["home"], row["away"]}
+        matches = nfl_candidates(con, row["player_name"], team_code, clubs) if team_code else []
+        pid = matches[0] if len(matches) == 1 else None
+        key = row.get("source_player_key")
+        if pid is None:
+            queue_unresolved(con, league, row, now, "ambiguous" if matches else "not_in_spine")
+        elif key:
+            con.execute("""INSERT INTO player_source_ids
+                (source,league,source_player_key,player_id,first_seen,last_seen)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(source,league,source_player_key)
+                DO UPDATE SET player_id=excluded.player_id,last_seen=excluded.last_seen""",
+                (SOURCE, league, key, pid, now, now))
+        return pid
     roster_league = roster_league or league
     # NCAAF resolves under the strict rule (step 2 of the 2026-10-02 repair order):
     # source team = roster team = one fixture team. Everywhere else the historical
@@ -752,6 +767,25 @@ def resolve_game(con: sqlite3.Connection, league: str, row: Dict, now: str,
     later, better-informed run cannot undo: a wrong game row collects props, and every one
     of them is then filed under the wrong league.
     """
+    if league == "nfl":
+        import nfl_prop_identity as nfl
+        scheduled = nfl.fixture(con, row["date"], row["home"], row["away"])
+        captured = dt.datetime.fromisoformat(now.replace("Z", "+00:00"))
+        if not scheduled or not captured.tzinfo or captured >= dt.datetime.fromisoformat(scheduled["start_time"]):
+            return None
+        existing = nfl.game_row(con, scheduled)
+        mapped = con.execute("""SELECT game_id FROM prop_game_source_ids
+            WHERE source=? AND league=? AND source_game_key=?""",
+            (SOURCE, league, row["source_game_key"])).fetchone()
+        if (mapped and (not existing or mapped[0] != existing["id"])) or (not existing and not allow_new):
+            return None
+        game_id = nfl.ensure_game(con, scheduled, existing)
+        con.execute("""INSERT INTO prop_game_source_ids
+            (source,league,source_game_key,game_id,first_seen,last_seen)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(source,league,source_game_key)
+            DO UPDATE SET last_seen=excluded.last_seen""",
+            (SOURCE, league, row["source_game_key"], game_id, now, now))
+        return game_id
     if not allow_new and not con.execute(
             "SELECT 1 FROM prop_game_source_ids WHERE source=? AND league=? "
             "AND source_game_key=?", (SOURCE, league, row["source_game_key"])).fetchone():
@@ -921,11 +955,37 @@ def ingest(rows: List[Dict], league: str, dry_run: bool = False,
 
     vocabulary = team_vocabulary(con, league)
     try:
+        if league == "nfl":
+            con.execute("BEGIN IMMEDIATE")
         for row in rows:
             if vocabulary is not None and not _fixture_is_known(league, row, vocabulary):
                 summary["unknown_team"] += 1
                 continue
             player_key = row.get("source_player_key") or row["player_name"]
+            if league == "nfl":
+                import nfl_prop_identity as nfl
+                fixture_key = (row["source_game_key"], row["date"], row["home"], row["away"])
+                club = nfl.team(row["team"])
+                if not vocabulary or not club or club not in (nfl.team(row["home"]), nfl.team(row["away"])):
+                    summary["unverifiable_fixture"] += 1
+                    continue
+                if fixture_key not in games:
+                    try:
+                        games[fixture_key] = resolve_game(con, league, row, now, vocabulary)
+                    except ValueError:
+                        games[fixture_key] = None
+                game_id = games[fixture_key]
+                if not game_id:
+                    summary["unverifiable_fixture"] += 1
+                    continue
+                player_key = (player_key, club, row["player_name"])
+                if player_key not in players:
+                    players[player_key] = resolve_player(con, league, row, now, club)
+                if not players[player_key]:
+                    summary["unresolved_player_rows"] += 1
+                    continue
+                summary[upsert_prop(con, game_id, players[player_key], row, now)] += 1
+                continue
             if player_key not in players:
                 players[player_key] = resolve_player(
                     con, league, row, now, resolve_team(vocabulary, row["team"]),

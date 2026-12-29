@@ -10,6 +10,7 @@ snap row for that team-week resolved.
 """
 
 import argparse
+import csv
 from datetime import datetime, timezone
 import os
 import sqlite3
@@ -107,7 +108,53 @@ def _where_season(alias, season):
     return f" WHERE {alias}.season=?", (season,)
 
 
-def build(connection, season=None):
+def _roster_evidence(connection, team_games, season, weekly, gamebooks, inactives):
+    """Use weekly membership for identity only. Only official game records establish DNP."""
+    if not any((weekly, gamebooks, inactives)):
+        return {}
+    if not season:
+        raise ValueError("Roster evidence requires a season")
+    from nfl_prop_identity import team
+    ids = dict(connection.execute("""SELECT nfl_gsis_id,min(id) FROM players
+        WHERE league='nfl' AND nullif(nfl_gsis_id,'') IS NOT NULL
+        GROUP BY nfl_gsis_id HAVING count(*)=1"""))
+    evidence = {}
+    for path, source in ((weekly, "weekly_roster"), (gamebooks, "nfl_gamebook"),
+                         (inactives, "nfl_inactives")):
+        if not path:
+            continue
+        with open(path, newline="") as stream:
+            for row in csv.DictReader(stream):
+                if source == "weekly_roster" and (
+                        int(row["season"]) != season or row["game_type"] != "REG"):
+                    continue
+                pid = ids.get(row["gsis_id"])
+                club = team(row["team"])
+                key = (season, int(row["week"]), club, pid)
+                game = team_games.get(key[:3])
+                if not pid or not game or not game["final"]:
+                    continue
+                if source != "weekly_roster" and row["game_id"] != game["game_id"]:
+                    raise ValueError(f"Roster game mismatch: {key}")
+                if source == "nfl_gamebook":
+                    played = {"starter": 1, "substitute": 1, "not_active": 0,
+                              "did_not_play": 0}[row["gamebook_roster_role"]]
+                elif source == "nfl_inactives":
+                    if row["evidence_class"] not in ("retrospective_official_inactives",
+                                                    "official_article_updated_before_cutoff"):
+                        raise ValueError("Unverified inactive record")
+                    played = 0
+                else:
+                    played = None
+                prior = evidence.get(key)
+                if prior and prior[0] is not None and prior[0] != played:
+                    evidence[key] = (None, "conflicting_official_records")
+                    continue
+                evidence[key] = (played, source)
+    return evidence
+
+
+def build(connection, season=None, *, weekly=None, gamebooks=None, inactives=None):
     """Exact-refresh NFL availability rows and return reconciliation counts."""
     _require_inputs(connection)
     migrate(connection)
@@ -220,7 +267,8 @@ def build(connection, season=None):
             if key not in known and (row_season, week, team) in team_games:
                 bracketed.add(key)
 
-    candidates = sorted(known | bracketed)
+    evidence = _roster_evidence(connection, team_games, season, weekly, gamebooks, inactives)
+    candidates = sorted(known | bracketed | set(evidence))
     missing_games = sorted(
         {key[:3] for key in candidates if key[:3] not in team_games}
     )
@@ -291,6 +339,20 @@ def build(connection, season=None):
             source = SOURCE_BRACKET
         else:
             source = SOURCE_LOGS
+        if key in evidence:
+            official, origin = evidence[key]
+            if origin == "conflicting_official_records":
+                played, reason, source = None, "unknown", origin
+            if key not in known and key not in bracketed:
+                source = origin
+            elif official is not None:
+                source += "+" + origin
+            if official is not None:
+                if not official and (any_snap or key in logs):
+                    played, reason = None, "unknown"
+                else:
+                    played = official
+                    reason = "played" if played else "inactive_no_report"
         values = snap if snap is not None else (None, None, None, None, None)
         output.append((
             "nfl", row_season, week, game["game_id"], team, player_id,
@@ -337,6 +399,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", action="store_true")
     parser.add_argument("--season", type=int)
+    parser.add_argument("--weekly-roster", default=os.getenv("LP_NFL_WEEKLY_ROSTER_CSV"))
+    parser.add_argument("--gamebooks", default=os.getenv("LP_NFL_GAMEBOOK_ROSTERS_CSV"))
+    parser.add_argument("--inactives", default=os.getenv("LP_NFL_INACTIVES_CSV"))
     args = parser.parse_args()
     db_path = os.environ.get("LP_DB_PATH")
     if not db_path:
@@ -347,7 +412,8 @@ def main():
             migrate(connection)
         print(f"OK migrated {TABLE}")
         if args.build:
-            result = build(connection, season=args.season)
+            result = build(connection, season=args.season, weekly=args.weekly_roster,
+                           gamebooks=args.gamebooks, inactives=args.inactives)
             print(
                 f"OK built {result['stored']} rows from {result['candidates']} "
                 f"candidates; {result['complete_games']} games have both snap teams; "

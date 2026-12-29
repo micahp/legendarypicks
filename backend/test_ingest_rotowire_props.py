@@ -41,7 +41,7 @@ def create_schema(path):
             );
             CREATE TABLE nfl_schedule(
               game_id TEXT, season INTEGER, week INTEGER, gameday TEXT,
-              away_team TEXT, home_team TEXT
+              away_team TEXT, home_team TEXT, gametime TEXT DEFAULT '13:00', espn TEXT
             );
             CREATE TABLE unresolved_players(
               id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL,
@@ -55,8 +55,9 @@ def create_schema(path):
         con.executemany(
             "INSERT INTO nfl_schedule(game_id,season,week,gameday,away_team,home_team) "
             "VALUES(?,2026,1,'2026-09-13',?,?)",
-            [("2026_01_SF_LA", "SF", "LAR"), ("2026_01_WAS_PHI", "WSH", "PHI"),
+            [("2026_01_SF_LA", "SF", "LAR"), ("2026_01_PHI_WAS", "PHI", "WSH"),
              ("2026_01_ATL_TB", "ATL", "TB"), ("2026_01_NYJ_NE", "NYJ", "NE")])
+        con.execute("UPDATE nfl_schedule SET espn=game_id")
 
 
 # 2026-09-13 13:00 ET kickoff, published as a UTC instant the way the relay does.
@@ -202,7 +203,7 @@ class RotowirePropsTests(unittest.TestCase):
         stafford = self.player("Matthew Stafford", "LAR")
         rows, _ = rw.parse(payload(), "nfl")
 
-        summary = rw.ingest(rows, "nfl")
+        summary = rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         self.assertEqual(summary["new"], 4)  # two books x over/under
         written = self.con.execute(
@@ -221,8 +222,8 @@ class RotowirePropsTests(unittest.TestCase):
         self.player("Matthew Stafford", "LAR")
         rows, _ = rw.parse(payload(), "nfl")
 
-        rw.ingest(rows, "nfl")
-        summary = rw.ingest(rows, "nfl")
+        rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
+        summary = rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         self.assertEqual((summary["new"], summary["refreshed"]), (0, 4))
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM props"), 4)
@@ -264,7 +265,7 @@ class RotowirePropsTests(unittest.TestCase):
         rows, _ = rw.parse(payload(player_name="Jayden Daniels", team="WAS",
                                    home="WAS", away="PHI"), "nfl")
 
-        rw.ingest(rows, "nfl")
+        rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         game = self.con.execute("SELECT home, away, date FROM prop_games").fetchone()
         self.assertEqual((game["home"], game["away"]), ("WSH", "PHI"))
@@ -277,7 +278,7 @@ class RotowirePropsTests(unittest.TestCase):
             player_name="Chris Godwin", team="TB", home="TB", away="ATL",
             link="https://www.rotowire.com/football/player/chris-godwin-11718"), "nfl")
 
-        rw.ingest(rows, "nfl")
+        rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         self.assertEqual(self.scalar("SELECT DISTINCT player_id FROM props"), godwin)
         bound = self.con.execute(
@@ -291,7 +292,7 @@ class RotowirePropsTests(unittest.TestCase):
         rows, _ = rw.parse(payload(player_name="Chris Godwin", team="TB",
                                    home="TB", away="ATL"), "nfl")
 
-        summary = rw.ingest(rows, "nfl")
+        summary = rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         self.assertEqual(summary["new"], 0)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM props"), 0)
@@ -305,7 +306,7 @@ class RotowirePropsTests(unittest.TestCase):
         live = self.player("Matthew Stafford", "LAR", active=1)
         rows, _ = rw.parse(payload(), "nfl")
 
-        rw.ingest(rows, "nfl")
+        rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         self.assertEqual(self.scalar("SELECT DISTINCT player_id FROM props"), live)
 
@@ -314,26 +315,37 @@ class RotowirePropsTests(unittest.TestCase):
         self.player("Matthew Stafford", "LAR", active=1)
         rows, _ = rw.parse(payload(), "nfl")
 
-        summary = rw.ingest(rows, "nfl")
+        summary = rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         self.assertEqual(summary["new"], 0)
         self.assertEqual(self.scalar("SELECT reason FROM unresolved_players"), "ambiguous")
 
-    def test_a_bound_source_id_wins_over_the_display_name(self):
-        """The point of the crosswalk: a renamed player still lands on the same row."""
-        stafford = self.player("Matthew Stafford", "LAR")
-        rw.ingest(rw.parse(payload(), "nfl")[0], "nfl")
-        self.con.execute("UPDATE players SET name='Matt Stafford' WHERE id=?", (stafford,))
+    def test_cached_nfl_id_is_revalidated_against_active_roster(self):
+        stale = self.player("Ted Hurst", "TB", active=0)
+        live = self.player("Ted Hurst III", "TB")
+        rw.ensure_schema(self.con)
+        rw.bind_player_source_key(self.con, "nfl", "5971", stale, "2026-09-01")
         self.con.commit()
+        rows, _ = rw.parse(payload(player_name="Ted Hurst", team="TB", home="TB", away="ATL"), "nfl")
+        self.assertEqual(rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")["new"], 4)
+        self.assertEqual(self.scalar("SELECT player_id FROM player_source_ids"), live)
+        self.assertEqual(self.scalar("SELECT DISTINCT player_id FROM props"), live)
+        for row in rows:
+            row["home"], row["away"] = "LAR", "SF"
+        self.assertEqual(rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")["new"], 0)
 
-        summary = rw.ingest(rw.parse(payload(), "nfl")[0], "nfl")
-
-        self.assertEqual((summary["new"], summary["refreshed"]), (0, 4))
-        self.assertEqual(self.scalar("SELECT DISTINCT player_id FROM props"), stafford)
+    def test_scheduled_start_overrides_a_later_book_time(self):
+        self.player("Matthew Stafford", "LAR")
+        rows, _ = rw.parse(payload(), "nfl")
+        for row in rows:
+            row["start_time"] = "2026-09-13T17:15Z"
+        summary = rw.ingest(rows, "nfl", captured_at="2026-09-13T17:01Z")
+        self.assertEqual(summary["unverifiable_fixture"], 4)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM player_source_ids"), 0)
 
     def test_a_source_id_that_moves_to_another_player_raises(self):
         self.player("Matthew Stafford", "LAR")
-        rw.ingest(rw.parse(payload(), "nfl")[0], "nfl")
+        rw.ingest(rw.parse(payload(), "nfl")[0], "nfl", captured_at="2026-09-12T00:00Z")
         other = self.player("Puka Nacua", "LAR")
         now = "2026-08-19T00:00:00+00:00"
 
@@ -344,7 +356,7 @@ class RotowirePropsTests(unittest.TestCase):
         self.player("Matthew Stafford", "LAR")
         rows, _ = rw.parse(payload(team="XXX", home="XXX", away="SF"), "nfl")
 
-        summary = rw.ingest(rows, "nfl")
+        summary = rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")
 
         self.assertEqual(summary["unknown_team"], 4)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM prop_games"), 0)
@@ -371,7 +383,7 @@ class RotowirePropsTests(unittest.TestCase):
         self.player("Matthew Stafford", "LAR")
         rows, _ = rw.parse(payload(), "nfl")
 
-        rw.ingest(rows, "nfl", dry_run=True)
+        rw.ingest(rows, "nfl", dry_run=True, captured_at="2026-09-12T00:00Z")
 
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM props"), 0)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM prop_games"), 0)

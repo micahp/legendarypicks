@@ -1153,6 +1153,12 @@ def _resolve_player_for_ingest_legacy(con, player_name: str, team: str, league: 
     nname = _normalize_name(player_name)
     nteam = team.strip().upper() if team else ""
     game_teams = _game_team_abbrevs(con, game_id, league)
+    if league == "nfl" and (game_id or source == "bovada"):
+        from nfl_prop_identity import candidates
+        matches = candidates(con, player_name, nteam, game_teams)
+        if len(matches) == 1 and (not game_id or len(game_teams) == 2):
+            return matches[0], "high"
+        return _queue_unmatched_player(con, player_name, league, source, nteam, now)
     # NCAAF resolves under the strict rule (step 2 of the 2026-10-02 repair order):
     # source team = roster team = one fixture team. Everywhere else the historical
     # behavior stands untouched.
@@ -1238,6 +1244,10 @@ def _resolve_player_for_ingest_legacy(con, player_name: str, team: str, league: 
     if published_player_id is not None:
         return (published_player_id, "high")
 
+    return _queue_unmatched_player(con, player_name, league, source, nteam, now)
+
+
+def _queue_unmatched_player(con, player_name, league, source, nteam, now):
     # 5. No match anywhere — log to unresolved_players (review queue, never silently drop)
     existing = con.execute(
         "SELECT id, count FROM unresolved_players WHERE raw_name=? AND league=? AND source=?",

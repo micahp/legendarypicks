@@ -279,3 +279,20 @@ class PlayerGameAvailabilityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_roster_alone_is_unknown_and_conflicts_are_held(tmp_path):
+    con = sqlite3.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE players(id,league,nfl_gsis_id);
+        INSERT INTO players VALUES(1,'nfl','A'),(2,'nfl','B'),(3,'nfl','C');
+    """)
+    weekly, books, inactive = [tmp_path / name for name in ("weekly","books","inactive")]
+    weekly.write_text("season,game_type,week,team,gsis_id\n2026,REG,1,WAS,A\n")
+    books.write_text("game_id,week,team,gsis_id,gamebook_roster_role\ng,1,WSH,B,starter\n")
+    inactive.write_text("game_id,week,team,gsis_id,evidence_class\n"
+                        "g,1,WAS,B,retrospective_official_inactives\n"
+                        "g,1,WAS,C,retrospective_official_inactives\n")
+    games = {(2026,1,"WSH"): {"game_id": "g", "final": True}}
+    evidence = mod._roster_evidence(con, games, 2026, weekly, books, inactive)
+    assert [evidence[2026,1,"WSH",i][0] for i in (1,2,3)] == [None, None, 0]

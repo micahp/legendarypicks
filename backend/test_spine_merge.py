@@ -158,7 +158,7 @@ class ColumnDiscoveryTests(unittest.TestCase):
         # in worktrees they ran against a placeholder picks.db with 5 columns, so the
         # failure read as "environment". A count says the schema changed; a set says
         # which column, and that is the question this test exists to force.
-        # dev-only: nfl_player_birth_dates and nfl_published_fantasy_points.
+        # Rechecked both installed schemas for the Desrosiers merge (2026-12-29).
         # The NBA migration creates the provider-owned SportsDataverse table on both
         # databases, empty on prod until the separately approved promotion.
         shared = {
@@ -172,11 +172,18 @@ class ColumnDiscoveryTests(unittest.TestCase):
             "player_team_shares", "props", "published_roster", "roster_memberships",
             "roster_snap", "tennis_atp_players", "tennis_ranking_snapshots",
             "tennis_wta_players",
+            "athlete_images", "athlete_photo_jobs", "free_research_cards",
+            "home_story_histories", "image_jobs", "image_references",
+            "nba_dfs_slate_players", "nba_espn_positions", "nba_injury_report_entries",
+            "nba_weekly_player_game_stats", "nba_weekly_stat_corrections",
+            "nfl_fantasy_projections", "player_forward_platt", "research_opens",
         }
         expected = {
             "picks.db": shared,
             "picks.dev.db": shared | {
                 "nfl_player_birth_dates", "nfl_published_fantasy_points",
+                "card_art_jobs", "nba_player_movement", "nfl_player_news_updates",
+                "nfl_rotowire_id_decisions",
             },
         }
         checked = 0
@@ -743,3 +750,11 @@ class LeaguesCupBorrowsItsOwner(unittest.TestCase):
         plan = sm.build_plan(self.con)
         self.assertEqual(plan.binds, [])
         self.assertTrue(any("not bound across leagues" in why for _, _, why in plan.refused))
+
+
+def test_reviewed_nfl_pair_cannot_override_a_publisher_conflict():
+    pair = [{"espn_id": "4691889"}, {"nfl_gsis_id": "00-0041376"}]
+    assert sm._nfl_pair_conflict(pair, ({}, set())) is None
+    assert sm._nfl_pair_conflict(pair, ({"4691889": "other"}, set()))
+    assert sm._nfl_pair_conflict(pair, ({"other": "00-0041376"}, set()))
+    assert sm._nfl_pair_conflict(pair, ({}, {"4691889"}))

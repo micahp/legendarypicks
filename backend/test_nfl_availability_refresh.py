@@ -39,7 +39,7 @@ def run_refresh(fail_step=None):
         with open(fake_py, "w") as f:
             f.write("#!/bin/sh\ncat >/dev/null\necho 2026\n")
         os.chmod(fake_py, 0o755)
-        src = src.replace("PY=/root/legendarypicks/backend/venv/bin/python", "PY=" + fake_py)
+        src = src.replace("PY=/usr/local/bin/lp-python", "PY=" + fake_py)
         script = os.path.join(d, "refresh.sh")
         with open(script, "w") as f:
             f.write(src)
@@ -61,9 +61,11 @@ class RefreshRebuild(unittest.TestCase):
         dev = [step for env, step in run_refresh(fail_step="ingest_nfl_snap_counts.py") if env == "DEV"]
         self.assertNotIn("migrate_player_game_availability.py", dev)
 
-    def test_prod_is_never_rebuilt(self):
+    def test_prod_rebuild_requires_success(self):
         prod = [step for env, step in run_refresh() if env == "PROD"]
         self.assertIn("ingest_nfl_snap_counts.py", prod)
+        self.assertEqual(prod[-1], "migrate_player_game_availability.py")
+        prod = [step for env, step in run_refresh("ingest_nfl_injuries.py") if env == "PROD"]
         self.assertNotIn("migrate_player_game_availability.py", prod)
 
 

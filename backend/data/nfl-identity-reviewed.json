@@ -6,6 +6,12 @@
   "register": "nflverse players.parquet, https://github.com/nflverse/nflverse-data/releases/download/players/players.parquet, read 2026-12-28",
   "first_handled": "aa32fbee (2026-12-12): the opportunity slate skipped ESPN id 2548591 by id"
  },
+ "verified_spine_pairs": {
+  "4691889": {
+   "gsis_id": "00-0041376",
+   "evidence": "ESPN NYG roster 2026-12-02 and nflverse 2026 week 13 roster both identify Desrosiers, born 2001-03-27, Memphis RB, NYG number 30. ESPN event 401873095 shows Greg Desrosiers Jr. wearing 30. The weekly register lists Gregory Desrosiers without an ESPN ID."
+  }
+ },
  "espn_not_current": {
   "2548591": {
    "name": "Billy Kilmer",

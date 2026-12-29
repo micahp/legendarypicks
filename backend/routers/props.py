@@ -1418,6 +1418,23 @@ def ingest_props(batch: PropIngest):
     # link" is distinguishable from "the link failed" by the caller, not just in a log.
     link_outcome = "already_linked"
     with closing(_db()) as con:
+        if batch.league == "nfl":
+            import nfl_prop_identity as nfl
+            con.execute("BEGIN IMMEDIATE")
+            scheduled = nfl.fixture(con, batch.date, batch.home, batch.away)
+            if (not scheduled or not scheduled["start_time"] or
+                    (batch.espn_event_id and batch.espn_event_id != scheduled["event"])):
+                raise HTTPException(status_code=422, detail="Unverified NFL fixture")
+            try:
+                existing = nfl.game_row(con, scheduled)
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            if _game_has_started(scheduled["start_time"], now_dt):
+                return _refused_started(batch)
+            nfl.ensure_game(con, scheduled, existing)
+            batch.espn_event_id = scheduled["event"]
+            batch.start_time = scheduled["start_time"]
+            batch.home, batch.away = scheduled["home"], scheduled["away"]
         ncaaf_fixture = None
         ncaaf_schedule_available = False
         ncaaf_fixture_status = "unavailable"
@@ -1677,13 +1694,15 @@ def capture_odds(batch: CaptureOddsIn):
     with closing(_db()) as con:
         # Build a map of existing props: (player_id, market, line, side) -> prop_id + existing odds_opp
         existing = {}
-        for r in con.execute(
-            "SELECT p.id, p.player_id, p.market, p.line, p.side, p.odds "
-            "FROM props p JOIN players pl ON pl.id=p.player_id WHERE pl.league=?",
-            (batch.league,)
-        ).fetchall():
-            key = (r["player_id"], r["market"], round(r["line"], 1), r["side"])
-            existing[key] = {"prop_id": r["id"], "odds": r["odds"]}
+        nfl_games = {}
+        if batch.league != "nfl":
+            for r in con.execute(
+                "SELECT p.id, p.player_id, p.market, p.line, p.side, p.odds "
+                "FROM props p JOIN players pl ON pl.id=p.player_id WHERE pl.league=?",
+                (batch.league,)
+            ).fetchall():
+                key = (r["player_id"], r["market"], round(r["line"], 1), r["side"])
+                existing[key] = {"prop_id": r["id"], "odds": r["odds"]}
 
         # Group scraped props by (player_name, market, line) so we can pair over/under
         by_market = {}
@@ -1702,20 +1721,40 @@ def capture_odds(batch: CaptureOddsIn):
             if odds_int is None:
                 continue
 
-            # Resolve player_id
+            game_id = None
+            if batch.league == "nfl":
+                import nfl_prop_identity as nfl
+                from bovada_scraper.direct import _event_start_iso
+                from espn_client.scoreboard import _slate_day
+                start = _event_start_iso(p)
+                key = (_slate_day("nfl", start), p.get("home_team"), p.get("away_team"))
+                if key not in nfl_games:
+                    scheduled = nfl.fixture(con, *key)
+                    game = None
+                    if (scheduled and scheduled["start_time"] and
+                            scheduled["start_time"] > now and start > now):
+                        try:
+                            game = nfl.game_row(con, scheduled)
+                        except ValueError:
+                            logger.warning("Ambiguous NFL odds fixture %s", key)
+                    nfl_games[key] = game["id"] if game else None
+                game_id = nfl_games[key]
+                if not game_id:
+                    unmatched += 1
+                    continue
             player_id, confidence = _resolve_player_for_ingest(
-                con, pname, p.get("team", ""), batch.league, source="bovada")
+                con, pname, p.get("team", ""), batch.league, source="bovada", game_id=game_id)
             if player_id is None:
                 continue
 
-            mkey = (player_id, mkt, line)
+            mkey = (game_id, player_id, mkt, line)
             if mkey not in by_market:
                 by_market[mkey] = {}
             by_market[mkey][side] = {"player_id": player_id, "odds": odds_int}
 
         # Write snapshots
         for mkey, sides in by_market.items():
-            player_id, mkt, line = mkey
+            game_id, player_id, mkt, line = mkey
             over_data = sides.get("over")
             under_data = sides.get("under")
 
@@ -1723,7 +1762,14 @@ def capture_odds(batch: CaptureOddsIn):
                 if sdata is None:
                     continue
                 prop_key = (player_id, mkt, line, s)
-                prop_info = existing.get(prop_key)
+                if game_id:
+                    matches = con.execute(
+                        "SELECT id AS prop_id FROM props WHERE game_id=? AND player_id=? "
+                        "AND market=? AND line=? AND side=? AND source='bovada'",
+                        (game_id, *prop_key)).fetchall()
+                    prop_info = matches[0] if len(matches) == 1 else None
+                else:
+                    prop_info = existing.get(prop_key)
 
                 if prop_info is None:
                     # Try to find with looser line matching (line changed)

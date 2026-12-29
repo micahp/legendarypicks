@@ -155,7 +155,7 @@ def test_requested_nfl_markets_settle_from_stored_boxscore():
         "INSERT INTO props VALUES (?,1,?,?,'over',?)", rows)
 
     assert settlement.settle_game(con, 1) == {
-        "settled": 18, "void": 0, "unmappable": 0, "pending": 0, "errors": 0,
+        "settled": 16, "void": 0, "unmappable": 0, "pending": 2, "errors": 0,
     }
     actual = dict(con.execute(
         "SELECT p.market,r.actual_value FROM props p JOIN prop_results r "
@@ -167,7 +167,6 @@ def test_requested_nfl_markets_settle_from_stored_boxscore():
         "pass_attempts": 15.0,
         "pass_completions": 8.0,
         "passing_touchdowns": 2.0,
-        "longest_reception": 30.0,
         "kicking_points": 9.0,
         "interceptions_thrown": 1.0,
         "targets": 8.0,
@@ -176,7 +175,6 @@ def test_requested_nfl_markets_settle_from_stored_boxscore():
         "total_passing_attempts": 15.0,
         "total_touchdowns": 1.0,
         "total_kicking_points": 9.0,
-        "longest_rushing_attempt": 20.0,
         "rushing_receiving_yards": 75.0,
     }
 
@@ -221,3 +219,27 @@ def test_incomplete_nfl_boxscore_does_not_supply_zero_compound_components():
     assert result["pending"] == 1
     assert result["settled"] == 0
     assert con.execute("SELECT COUNT(*) FROM prop_results").fetchone()[0] == 0
+
+
+def test_post_kickoff_line_cannot_settle_as_pregame():
+    con = _database()
+    con.execute("ALTER TABLE props ADD COLUMN captured_at TEXT")
+    con.execute("UPDATE props SET captured_at='2026-08-20T19:01:00-04:00'")
+    assert settlement.settle_game(con, 1)["pending"] == 2
+    assert not con.execute("SELECT * FROM prop_results").fetchall()
+
+
+def test_special_teams_snaps_do_not_qualify_offensive_props():
+    con = _database()
+    con.executescript("""
+        CREATE TABLE nfl_schedule(game_id TEXT, espn TEXT);
+        INSERT INTO nfl_schedule VALUES ('week-1','401873286');
+        CREATE TABLE player_game_logs(league,player_id,game_id,stats);
+        INSERT INTO player_game_logs VALUES ('nfl',14,'week-1','{"carries":0}');
+        CREATE TABLE player_game_availability(league,game_id,player_id,off_snaps,def_snaps,st_snaps);
+        INSERT INTO player_game_availability VALUES ('nfl','week-1',14,0,0,3);
+        DELETE FROM props;
+        INSERT INTO props VALUES (1,1,'rushing_yards',7.5,'over',14);
+    """)
+    assert settlement.settle_game(con, 1)["pending"] == 1
+    assert not con.execute("SELECT * FROM prop_results").fetchall()

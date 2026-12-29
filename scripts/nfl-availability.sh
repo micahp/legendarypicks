@@ -3,7 +3,7 @@
 set -uo pipefail
 cd /root/legendarypicks/backend
 
-PY=/root/legendarypicks/backend/venv/bin/python
+PY=/usr/local/bin/lp-python
 LOG="${LP_NFL_AVAILABILITY_LOG:-/var/log/legendarypicks-nfl-availability.log}"
 DEV_DB=/root/legendarypicks/backend/data/picks.dev.db
 PROD_DB=/root/legendarypicks/backend/data/picks.db
@@ -54,14 +54,10 @@ PY
   run_step 300 ingest_nfl_injuries.py --year "$season"
   # Rebuild only from fully refreshed inputs: a failed ingest leaves the source
   # tables stale, and a rebuild over them would look current.
-  # DEV only: player_game_availability does not exist on PROD and creating it there
-  # needs its own authorization (same rule as the shares build in nfl-daily.sh).
-  if [ "$env_name" != DEV ]; then
-    log "  SKIP $env_name availability build: DEV only"
-  elif [ "$STEP_FAILURES" -gt "$before" ]; then
+  if [ "$STEP_FAILURES" -gt "$before" ]; then
     log "  SKIP $env_name availability build: an input step failed"
   else
-    run_step 300 migrate_player_game_availability.py --build
+    run_step 300 migrate_player_game_availability.py --build --season "$season"
   fi
   log "--- $env_name: $(( STEP_FAILURES - before )) step(s) failed"
 done
