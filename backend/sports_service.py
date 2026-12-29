@@ -140,7 +140,9 @@ app.include_router(billing_router.router)
 from routers import participation as participation_router  # noqa: E402
 app.include_router(participation_router.router)
 from routers import collectibles as collectibles_router  # noqa: E402
+from routers import image_audit
 app.include_router(collectibles_router.router)
+app.include_router(image_audit.router)
 # League news engine router registered above (news) — see routers/news.py.
 
 

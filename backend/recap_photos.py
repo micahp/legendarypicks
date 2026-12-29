@@ -19,6 +19,7 @@ stores candidates, readers serve nothing new. on: readers serve the selection.
 """
 from __future__ import annotations
 
+import card_image_capture as audit
 import datetime as dt
 import json
 import logging
@@ -534,9 +535,17 @@ def select(league: str, game_id: str, event_date: Optional[str], team: str, oppo
         considered.append({"source_id": ev.get("source_id"), "tier": tier, "reason": reason or why, "eligible": not reason})
         if not reason:
             eligible.append((tier, ev, story, slot))
+    def record(winner=None):
+        audit.note(league=league, game_id=game_id, player=subject_id, team=team, slot=slot,
+                   selected=winner and winner.get("source_id"), image_player=winner and winner.get("lp_id"),
+                   provider=winner and winner.get("provider"),
+                   refused=[c for c in considered if not c["eligible"]])
+
     if not eligible:
+        record()
         return {"image": None, "tier": 6, "winner": None, "considered": considered}
     tier, ev, _, _ = min(eligible, key=_order)
+    record(ev)
     lic, who, crop = ev["license"], ev.get("classification") or {}, ev["crops"][slot]
     changed = bool(crop.get("cropped"))
     image = {

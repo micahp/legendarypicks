@@ -1,3 +1,4 @@
+import { imageFailure } from '../../lib/imageFailure'
 // Home's For You, drawn to the approved mobile mockup v3 (docs/design/for-you/For-You-Mobile-v3.png,
 // spec docs/specifications/HOME-FOR-YOU-COMMUNITY.md). One continuous surface inside the shell's
 // gutters: no panels, outlines, rules or shadows. Groups are set apart only by a 10px band that runs
@@ -140,7 +141,7 @@ function InsetPhoto({ image, slot }: { image: CardPhoto | EditorialImage; slot: 
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.url} alt="" loading="lazy" decoding="async" onLoad={place} className="absolute inset-0 h-full w-full object-cover"
+      <img src={image.url} onError={() => imageFailure('InsetPhoto', image.url)} alt="" loading="lazy" decoding="async" onLoad={place} className="absolute inset-0 h-full w-full object-cover"
         style={{ objectPosition: pos ? `${pos.x}% ${pos.y}%` : `${image.focal?.x ?? 50}% 20%`, opacity: pos ? 1 : 0, transition: 'opacity .2s' }} />
       {credit && (
         <span className="absolute bottom-1.5 left-1.5 max-w-[60%] rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white/90">{credit}</span>

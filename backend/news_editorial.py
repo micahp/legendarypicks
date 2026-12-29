@@ -1,5 +1,6 @@
 """Publisher-first editorial feed. No model calls or publisher I/O on reads."""
 from datetime import datetime, timedelta, timezone
+import card_image_capture as audit
 import re
 from urllib.parse import urlsplit
 
@@ -244,6 +245,7 @@ def rank_editorial(rows, now=None):
     return {"featured": featured, "latest": latest}
 
 
+@audit.capture("publisher")
 def editorial_feed(con, league=None, now=None):
     now = now or datetime.now(timezone.utc)
     cutoff = (now - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")

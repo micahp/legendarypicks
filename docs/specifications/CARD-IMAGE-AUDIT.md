@@ -7,28 +7,19 @@ that record unchanged for 90 days. Read it at `/admin/image-audit`.
 
 ## Storage
 
-The audit has its own SQLite file, `card_image_audit.db`, beside the served database
-(`picks.db` gives `picks.card-image-audit.db`; dev and prod never share one). Reasons:
+Each environment appends UTF-8 JSON Lines to `<picks file>.image-audit/YYYY-MM-DD.jsonl`
+by UTC date. For example, `picks.dev.db.image-audit/` holds development logs. There is no
+schema migration or audit database. Set `LP_IMAGE_AUDIT_ADMIN_IDS` to the comma-separated
+account IDs allowed to read history. An empty list denies access. Set `LP_CARD_IMAGE_AUDIT=0`
+to disable writes.
 
-- `ingest_props` holds the served database's write lock for minutes. An audit write there would
-  bring back the Home stall this work must not cause.
-- Nothing in the served schema changes, so there is no migration to order before a release.
-
-| Table | One row per | Changes later |
-|---|---|---|
-| `card_builds` | real rebuild of a surface | never |
-| `card_contents` | distinct card (sha256 of its fields and JSON) | never |
-| `card_image_audit` | card in a build: build, position, content | never |
-| `card_image_followups` | later worker search, query or rejection for a player or team | never |
-| `card_image_client_failures` | browser report that a picture did not load | never |
-
-The view `card_image_audit_rows` joins the first three and has every requested column: `built_at,
-build_id, card_type, surface, league, game_id, matchup, game_start_at, player_id, player_name, team,
-headline, body, image_query, image_url, source_url, image_provider, image_player_id, image_type,
-fallback_level, failure_reason, card_json`. Text is stored once per distinct card because Home may
-rebuild every minute and the server disk is nearly full.
-
-Triggers refuse every UPDATE, and every DELETE of a row younger than 90 days.
+Each line has an `event` of `card`, `worker`, or `client`. Card fields include `built_at,
+build_id, position, card_type, surface, league, game_id, matchup, game_start_at, player_id,
+player_name, team, headline, body, image_query, image_url, source_url, image_provider,
+image_player_id, image_type, fallback_level, failure_reason, card_json`. One card has one
+line. For carousel and recap cards, `slots` keeps desktop and mobile decisions separately.
+The default summary uses desktop when both slots exist. A slot filter counts only cards
+with that slot, including cards whose selected URL is null.
 
 ## Outcomes (`image_type`)
 
@@ -37,10 +28,12 @@ Triggers refuse every UPDATE, and every DELETE of a row younger than 90 days.
 | `action`, `portrait`, `headshot` | A photo of the card's player |
 | `college_or_old_team` | The right player in another uniform |
 | `team_photo` | A photo chosen for the team, not the card's player |
+| `publisher`, `clip_poster` | Publisher picture or video thumbnail |
 | `logo`, `score_graphic` | Drawn by the page; no photo was chosen |
 | `missing_identity` | The card names no player, team or opponent the lookup can use |
 | `none_eligible` | Candidates were searched and all were refused; reasons are listed |
 | `pending` | The player's photo search has not finished |
+| `unknown` | Saved edition has no URL and no historical reason |
 | `pipeline_error` | The lookup failed |
 
 `fallback_level`: 0 the card's player in this game or uniform, 1 the player elsewhere, 2 team photo,
@@ -49,19 +42,19 @@ A mismatch is a photo whose `image_player_id` differs from the card's `player_id
 
 ## Write path
 
-1. A builder collects its cards in memory and, once per build, writes one file into the spool
-   directory (temporary name, then rename). No database write, commit or network call happens
-   during assembly. A failed write is counted and logged, and the page is served.
-2. A drainer holds a file lock, inserts many files in one transaction, commits, then removes them.
-   Keys make a repeat harmless, so a crash loses nothing and duplicates nothing. An unreadable file
-   moves to `bad/` and is counted.
-3. Only real rebuilds are recorded. Payloads served from a cache write nothing.
+A rebuild appends its rows in one locked batch. Cache hits add nothing. Worker searches and
+browser failures append separately. A failed append is logged and counted in the writing
+process. Readers skip malformed lines and report their count. The first successful write each
+UTC day removes whole files older than 90 days. The application never rewrites retained lines.
+`card_image_capture.reconstruct_home` accepts a saved Home edition and writes the snapshot
+with origin `reconstructed`. The default view excludes these rows.
+Filesystem administrators can still edit files.
 
 ## Checklist
 
 ### 1. Record
-- [ ] All requested columns, in the view
-- [ ] UPDATE refused, early DELETE refused, by triggers and by test
+- [ ] All requested fields in JSONL
+- [ ] Append-only writes and whole-day expiry tested
 - [ ] Regenerating an edition leaves earlier rows byte-identical
 
 ### 2. Coverage and outcomes
@@ -90,9 +83,9 @@ A mismatch is a photo whose `image_player_id` differs from the card's `player_id
 
 ### 5. Operation
 - [ ] No per-card commit; no outside request during assembly
-- [ ] Indexes on build time, game, player, outcome
+- [ ] Read only files in the selected build date range
 - [ ] 90-day retention
-- [ ] Health: failed writes, spool backlog, oldest waiting file, last drain
+- [ ] Health shows API process write failures and unreadable lines in range
 
 ### 6. Proof, on copies of the dev and prod databases
 - [ ] Rows equal cards; misses recorded

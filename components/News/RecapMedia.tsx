@@ -1,3 +1,4 @@
+import { imageFailure } from '../../lib/imageFailure'
 import { useState } from 'react'
 import type { EditorialImage } from '../HomeEdition/types'
 import { teamColor } from '../../lib/teamColors'
@@ -43,7 +44,7 @@ export function RecapPhoto({ image, onError, className = '' }: {
   return (
     <figure className={`relative m-0 h-full w-full ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.url} alt={image.alt || ''} loading="lazy" decoding="async" onError={onError}
+      <img src={image.url} alt={image.alt || ''} loading="lazy" decoding="async" onError={() => { imageFailure('RecapPhoto', image.url); onError() }}
         className="h-full w-full object-cover" style={{ objectPosition: `${image.focal.x}% ${image.focal.y}%` }} />
       {label && (
         <figcaption className="absolute left-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">

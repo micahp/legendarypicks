@@ -1,3 +1,4 @@
+import { imageFailure } from '../../lib/imageFailure'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { stopGameRadio } from '../Scores/GameRadioButton'
 import { selections } from '../Game/XHighlights'
@@ -99,7 +100,7 @@ function Poster({ clip }: { clip: HomeClip }) {
   const [broken, setBroken] = useState(false)
   return clip.poster && !broken
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={clip.poster} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)}
+    ? <img src={clip.poster} alt="" loading="lazy" decoding="async" onError={() => { imageFailure('ClipPoster', clip.poster); setBroken(true) }}
       className="absolute inset-0 h-full w-full object-cover" />
     : <div aria-hidden className="absolute inset-0 bg-lp-sunk" />
 }

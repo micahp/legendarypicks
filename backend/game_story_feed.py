@@ -1,5 +1,6 @@
 """Read-only feed projection of saved game previews and recaps."""
 from datetime import datetime, timedelta, timezone
+import card_image_capture as audit
 import json
 import logging
 import re
@@ -255,6 +256,10 @@ def enrich(con, cards):
         cards = _photos(con, items) if recap_photos.serving() else [c for c, _, _ in items]
     except Exception:
         LOG.exception("recap photo selection failed")
+        for item, _, _ in items:
+            if item.get("kind") == "recap":
+                audit.note(league=item.get("league"), game_id=item.get("game_id"), slot="story",
+                           error="Recap photo selection failed")
         cards = [c for c, _, _ in items]
     out = []
     for card in cards:
@@ -272,6 +277,7 @@ def _with_leads(con, cards):
     return enrich(con, cards)
 
 
+@audit.capture("news_detail")
 def detail(con, league, game_id, kind):
     """One story with its body, enriched exactly as the list is."""
     for story in game_story_feed(con, league=league, game_id=game_id):
@@ -280,6 +286,7 @@ def detail(con, league, game_id, kind):
     return None
 
 
+@audit.capture("news")
 def list_cards(con, *, limit=20, league=None, now=None):
     cards = game_story_feed(con, now=now, league=league)
     shown = _with_leads(con, cards[:limit])

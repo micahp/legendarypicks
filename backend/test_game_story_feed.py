@@ -125,7 +125,9 @@ class FinalEnrichmentTests(unittest.TestCase):
         now = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
         with patch.object(story_lead, "stored_headlines", side_effect=RuntimeError("lead store down")):
             card, = feed.list_cards(self.con, now=now, league="nfl")["stories"]
-            detail = feed.detail(self.con, "nfl", "401873149", "recap")
+            with patch.object(feed, "datetime", wraps=datetime) as clock:
+                clock.now.return_value = now
+                detail = feed.detail(self.con, "nfl", "401873149", "recap")
         self.assertTrue(card["title"].startswith("Justice Hill runs for 102 yards"))
         self.assertEqual(detail["title"], card["title"])
         self.assertIn("body", detail)
