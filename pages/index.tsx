@@ -4,8 +4,8 @@ import ScoreStrip from '../components/HomeEdition/ScoreStrip'
 import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
 import GameFeedView from '../components/HomeEdition/GameFeed'
-import { HomePlayerProvider, usePlayer, xClips } from '../components/HomeEdition/HomePlayer'
-import { buildGameFeed, pinOf, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
+import { HomePlayerProvider, advances, usePlayer, xClips } from '../components/HomeEdition/HomePlayer'
+import { buildGameFeed, pinOf, recapQueue, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
 import { useHomeLive } from '../components/HomeEdition/useHomeLive'
 import ForYou from '../components/HomeEdition/ForYou'
 import { useForYou } from '../components/HomeEdition/useForYou'
@@ -109,6 +109,11 @@ function EditionView({ e: edition }: { e: Edition }) {
     previous.current = playing
   }
   const feed = pin.current ? buildGameFeed({ edition: e, scoreboard, clips: all, pin: pin.current }) : unpinned
+  const recap = recapQueue(feed, live?.day === edition.day ? live : null).filter(advances)
+  // Discard a playlist if a correction reopens the slate or the edition rolls over.
+  useEffect(() => {
+    if (s?.mode === 'all' && !recap.length) player?.stop()
+  }, [s, player, recap.length])
   // For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md) sits below the game feed and its
   // carousel, mounted once for both layouts. Your Picks shares its picks read and leaves out the
   // picks For You shows.
@@ -120,7 +125,8 @@ function EditionView({ e: edition }: { e: Edition }) {
       <ScoreStrip games={scoreboard} />
 
       <div className="mt-6">
-        <GameFeedView feed={feed} carousel={<FeaturedGames edition={e} ordered={feed.slides} />} />
+        <FeaturedGames edition={e} ordered={feed.slides} />
+        <GameFeedView feed={feed} recap={recap} />
       </div>
       {(forYou.leagues.length > 0 || forYou.feed.failed.length > 0) && (
         <div className="mb-10 md:grid md:grid-cols-[65fr_35fr] md:gap-8">
