@@ -1,73 +1,87 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
-// One live game at a time, including a stream that is still connecting.
-let current: { audio: HTMLAudioElement; stop: () => void } | null = null
-
-export function stopGameRadio() {
-  current?.stop()
+type Station = { src: string; team: string; station: string; blackout?: boolean }
+type Session = Station & { audio: HTMLAudioElement; state: 'loading' | 'playing' | 'error' }
+let current: Session | null = null
+const listeners = new Set<() => void>()
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+function publish(session: Session | null) {
+  current = session
+  listeners.forEach(listener => listener())
+}
+function useRadio() {
+  return useSyncExternalStore(subscribe, () => current, () => null)
 }
 
-function releaseStream(audio: HTMLAudioElement) {
-  if (current?.audio === audio) current = null
-  if (!audio.hasAttribute('src')) return
+function release(audio: HTMLAudioElement) {
+  audio.onplaying = audio.onwaiting = audio.onerror = audio.onpause = audio.onended = null
   audio.pause()
   audio.removeAttribute('src')
   audio.load()
 }
 
-type State = 'idle' | 'loading' | 'playing' | 'error'
+export function stopGameRadio() {
+  if (!current) return
+  if (current.state !== 'error') release(current.audio)
+  publish(null)
+}
 
-/**
- * Play button for a game's live radio, the same idea as the World Cup / MLS
- * ListenLive player: the browser plays the publisher's own stream directly and
- * nothing is relayed through LP. preload="none", so nothing loads until tapped.
- * A stream that fails says so instead of sitting silent.
- */
-export default function GameRadioButton({ src, team, station, live = true, blackout = false }: {
-  src: string; team: string; station: string; live?: boolean; blackout?: boolean
-}) {
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const [state, setState] = useState<State>('idle')
+// Start within the tap gesture. Isolate late events from the previous station.
+function start(station: Station) {
+  stopGameRadio()
+  const audio = new Audio()
+  function update(state: Session['state']) {
+    if (current?.audio !== audio || current.state === 'error') return
+    if (state === 'error') release(audio)
+    publish({ ...current, state })
+  }
+  audio.onplaying = () => update('playing')
+  audio.onwaiting = () => update('loading')
+  audio.onpause = audio.onended = () => {
+    if (current?.audio === audio) stopGameRadio()
+  }
+  audio.onerror = () => update('error')
+  publish({ ...station, audio, state: 'loading' })
+  audio.src = station.src
+  audio.play().catch(() => update('error'))
+}
 
+export function GameRadioBar() {
+  const session = useRadio()
   useEffect(() => {
-    const audio = audioRef.current
-    setState('idle')
-    if (!audio) return
-    const leavePage = () => {
-      releaseStream(audio)
-      setState('idle')
-    }
-    window.addEventListener('pagehide', leavePage)
+    window.addEventListener('pagehide', stopGameRadio)
     return () => {
-      window.removeEventListener('pagehide', leavePage)
-      releaseStream(audio)
+      window.removeEventListener('pagehide', stopGameRadio)
+      stopGameRadio()
     }
-  }, [live, src])
+  }, [])
+  if (!session) return null
+  const failed = session.state === 'error'
+  return (
+    <section aria-label="Game radio" className="flex items-center gap-3 border-b border-lp-line bg-lp-card px-4 py-1 text-sm text-lp-text">
+      <div className="min-w-0 flex-1" role="status">
+        <div className="truncate font-bold">{session.station}</div>
+        <div className="text-xs text-lp-muted">
+          {failed ? 'Radio unavailable' : session.state === 'loading' ? 'Connecting…' : session.blackout ? 'Blackout' : 'Live radio'}
+        </div>
+      </div>
+      <button type="button" className="h-11 px-3 font-bold text-lp-accent" onClick={stopGameRadio}>
+        {failed ? 'Close' : 'Stop'}
+      </button>
+    </section>
+  )
+}
 
+export default function GameRadioButton({ src, team, station, live = true, blackout = false }: Station & { live?: boolean }) {
+  const session = useRadio()
+  const state = session?.src === src ? session.state : 'idle'
   const toggle = (event: React.MouseEvent) => {
     event.stopPropagation()
-    const a = audioRef.current
-    if (!a) return
-    if (current?.audio === a) {
-      stopGameRadio()
-      return
-    }
-    stopGameRadio()
-    const session = {
-      audio: a,
-      stop: () => {
-        releaseStream(a)
-        setState('idle')
-      },
-    }
-    current = session
-    a.src = src
-    setState('loading')
-    a.play().catch(() => {
-      if (current !== session) return
-      releaseStream(a)
-      setState('error')
-    })
+    if (state === 'playing' || state === 'loading') stopGameRadio()
+    else start({ src, team, station, blackout })
   }
 
   const label = state === 'playing' || state === 'loading' ? 'Stop live radio' : 'Play live radio'
@@ -101,17 +115,6 @@ export default function GameRadioButton({ src, team, station, live = true, black
           : state === 'loading' ? 'Connecting…'
           : station}
       </span>
-      <audio
-        ref={audioRef}
-        preload="none"
-        onPlaying={event => {
-          if (current?.audio === event.currentTarget) setState('playing')
-        }}
-        onPause={event => {
-          if (current?.audio === event.currentTarget) stopGameRadio()
-        }}
-        onError={() => setState((s) => (s === 'idle' ? s : 'error'))}
-      />
     </div>
   )
 }

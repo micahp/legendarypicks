@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useContext } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Theme } from './ui';
+import NativeRadioButton, { gameRadio } from './NativeRadioButton';
 import TeamLogo from './TeamLogo';
 import { getJson } from './apiClient.cjs';
 import { list, scalar, present, tabsFor, tabPaths, header, snapshotStats, collapseProps, SNAPSHOT } from './gameDetail.cjs';
@@ -140,6 +141,8 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
     return ()=>clearInterval(timer);
   },[h.state,active]);
   const teams=cod&&Array.isArray(detail?.teams)?detail.teams:h.teams;
+  const radio=!cod && h.played && ['in','Live'].includes(h.state) && gameRadio(league,teams[1],teams[0],detail?.strength);
+  const blackout=useGameResource(radio && ['nba','mlb'].includes(league)?'/radio/blackouts':null,revision,active);
   const played=cod?detail?.live||detail?.finished:h.played;
   const subtitle=h.subtitle||scalar(infoRes.data?.subtitle)||scalar(detail?.event?.tournament);
   const status=h.status||scalar(detail?.status)|| (notStarted?'Scheduled':h.state==='in'?'Live':h.state==='post'?'Final':'');
@@ -163,6 +166,8 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
         {played&&<Text style={s.score}>{value(team.score)}</Text>}
       </View>)}
     </View>
+    {radio&&<NativeRadioButton live stream={radio.stream} station={radio.display}
+      blackout={!!blackout.data?.games?.[id]?.blackout}/>}
     {!cod&&<GamePick game={pickGame}/>}
     {!cod&&<GameCollectibles league={league} gameId={decodeURIComponent(id||'')} state={h.state} active={active}/>}
     {detailRes.error&&retry('Unable to refresh matchup details')}

@@ -2,8 +2,7 @@
 import { ActivityIndicator, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { getJson } from './apiClient.cjs';
 import { dayBuckets, dayKey } from './homeData.cjs';
-import stations from './radio-listen.json';
-import NativeRadioButton from './NativeRadioButton';
+import NativeRadioButton, { gameRadio } from './NativeRadioButton';
 import SportIcon from './SportIcon';
 import TeamLogo from './TeamLogo';
 import { themedSheet, useTint } from './themed';
@@ -31,17 +30,6 @@ function teamLabel(team, tennis) {
     || team.label || team.name || team.abbrev || 'Participant unavailable';
   const display = tennis ? name : team.nickname ? [team.abbrev, team.nickname].filter(Boolean).join(' ') : team.abbrev || name;
   return tennis && Number.isInteger(team.seed) && team.seed > 0 ? '(' + team.seed + ') ' + display : display;
-}
-
-function gameRadio(league, home, away) {
-  const key = String(league || '').toLowerCase();
-  const aliases = { nhl: { UTAH: 'UTA' }, nba: { UTA: 'UTAH' } };
-  for (const team of [home, away]) {
-    const code = aliases[key]?.[team?.abbrev] || team?.abbrev;
-    const station = stations[key]?.[code];
-    if (station?.stream) return { ...station, display: key === 'nhl' ? station.label.replace(/ audio$/, ' radio') : station.label };
-  }
-  return null;
 }
 
 function tennisSets(game) {

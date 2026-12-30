@@ -1,5 +1,6 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { stopGameRadio } from './GameRadioButton'
 import GameCard from './GameCard'
 import listen from '../../data/radio-listen.json'
 import { audioForGame, teamAudio } from '../../lib/gameAudio'
@@ -97,7 +98,7 @@ describe('GameCard radio button', () => {
     jest.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     jest.spyOn(window.HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
   })
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => { act(stopGameRadio); jest.restoreAllMocks() })
 
   it('before the game: the station name and no button', () => {
     render(<GameCard {...nhl} status="SCHEDULED" />)
@@ -106,26 +107,26 @@ describe('GameCard radio button', () => {
   })
 
   it('live: one play button beside the station, plays the home team stream without opening the game', () => {
-    const { container } = render(<GameCard {...nhl} status="LIVE" />)
+    render(<GameCard {...nhl} status="LIVE" />)
     const buttons = screen.getAllByRole('button', { name: /play live radio/i })
     expect(buttons).toHaveLength(1)
     expect(screen.getByText('Ducks radio')).toBeTruthy()
     expect(screen.queryByRole('link', { name: /listen/i })).toBeNull()
     fireEvent.click(buttons[0])
     expect(play).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(table.nhl.ANA.stream)
+    expect(play.mock.instances[0].getAttribute('src')).toBe(table.nhl.ANA.stream)
     expect(push).not.toHaveBeenCalled()
   })
 
   it('MLS radio uses the same play button and plays the mapped stream', () => {
-    const { container } = render(
+    render(
       <GameCard gameId="mls-1" league="MLS" status="LIVE" startTime="2026-10-08T00:00:00Z"
         homeTeam={{ teamId: 'CLT', name: 'Charlotte FC' }} awayTeam={{ teamId: 'ATL', name: 'Atlanta United' }} />,
     )
     const button = screen.getByRole('button', { name: /play live radio \(CLT\)/i })
     fireEvent.click(button)
     expect(play).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(table.mls.CLT.stream)
+    expect(play.mock.instances[0].getAttribute('src')).toBe(table.mls.CLT.stream)
   })
 
   it('MLS stations render no plain links', () => {
@@ -137,34 +138,34 @@ describe('GameCard radio button', () => {
   })
 
   it('plays the configured Varsity feed for a live NCAAF game', () => {
-    const { container } = render(
+    render(
       <GameCard gameId="ncaaf-1" league="NCAAF" status="LIVE" startTime="2026-10-10T00:00:00Z"
         homeTeam={{ teamId: 'ISU', name: 'Iowa State Cyclones' }}
         awayTeam={{ teamId: 'BYU', name: 'BYU Cougars' }} />,
     )
     fireEvent.click(screen.getByRole('button', { name: /play live radio/i }))
     expect(play).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(table.ncaaf.ISU.stream)
+    expect(play.mock.instances[0].getAttribute('src')).toBe(table.ncaaf.ISU.stream)
   })
 
   it('falls back to the away team when the home club has no stream', () => {
-    const { container } = render(
+    render(
       <GameCard gameId="1" league="MLB" status="LIVE" startTime="2026-10-08T00:00:00Z"
         homeTeam={{ teamId: 'BAL', name: 'Baltimore Orioles' }} awayTeam={{ teamId: 'NYY', name: 'New York Yankees' }} />,
     )
     fireEvent.click(screen.getByRole('button', { name: /play live radio/i }))
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(table.mlb.NYY.stream)
+    expect(play.mock.instances[0].getAttribute('src')).toBe(table.mlb.NYY.stream)
   })
 
   it('plays a Varsity Network stream for a live NCAAF game', () => {
-    const { container } = render(
+    render(
       <GameCard gameId="ncaaf-1" league="NCAAF" status="LIVE" startTime="2026-10-10T00:00:00Z"
         homeTeam={{ teamId: 'ISU', name: 'Iowa State Cyclones' }}
         awayTeam={{ teamId: 'BYU', name: 'BYU Cougars' }} />,
     )
     fireEvent.click(screen.getByRole('button', { name: /play live radio/i }))
     expect(play).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe(table.ncaaf.ISU.stream)
+    expect(play.mock.instances[0].getAttribute('src')).toBe(table.ncaaf.ISU.stream)
   })
 
   it('labels a live MLB card Blackout when the check says so', async () => {
