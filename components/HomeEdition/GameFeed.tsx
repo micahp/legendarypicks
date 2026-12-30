@@ -1,65 +1,89 @@
 import Link from 'next/link'
 import { useState } from 'react'
-import type { GameFeed, GameItem, Phase } from './gameFeed'
-import { flagLabel, isBigPlay, keyOf } from './gameFeed'
+import type { ReactElement, ReactNode } from 'react'
+import type { GameFeed, GameItem } from './gameFeed'
+import { flagLabel, keyOf } from './gameFeed'
+import { crowdLine, orderResultClips, pickResult } from './homeOrder'
+import type { Counts } from './homeOrder'
+import type { ForYouState } from './useForYou'
+import { WinnerPick } from './ForYou'
+import { PICK_LEAGUES } from './forYouFeed'
+import { supportsCrowd } from '../Game/Community'
 import type { HomeClip, SlateGame } from './types'
 import { LEAGUE_LABEL, ago, clockCT, num, stampCT } from './format'
 import TeamChip from './TeamChip'
-import MatchupBand, { storyTeams } from './MatchupBand'
 import EditorialPhoto from './EditorialPhoto'
 import { InlineClip, WatchAll, playable } from './HomePlayer'
 import { PhotoCredit, RecapPhoto, ScoreGraphic, useRecapImage } from '../News/RecapMedia'
 
-// Live → Upcoming → Past (docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md). One tree for
-// phone and desktop, so nothing here starts a second fetch or a second player. Each phase
-// shows a short set first and the rest behind Show more; an empty phase has no heading.
+// Upcoming and Completed Games (docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md, December 30
+// order). Live games are the strip at the top and their plays are For You's live moments, so there
+// is no Live section here. One tree for phone and desktop, so nothing starts a second fetch or
+// player. Each section shows a short set first and the rest behind Show more; an empty one has no
+// heading. Flat on the page surface: no panels, item outlines or rules.
 
 const FIRST = 3
-const TITLE: Record<Phase, string> = { live: 'Live', upcoming: 'Upcoming', past: 'Final scores' }
+const TITLE: Record<'upcoming' | 'past', string> = { upcoming: 'Upcoming', past: 'Completed Games' }
 
-export default function GameFeedView({ feed, recap = [] }: { feed: GameFeed; recap?: HomeClip[] }) {
+export interface FeedExtras {
+  forYou?: ForYouState | null            // the fan's picks and cards, and the winner question
+  crowd?: Record<string, Counts>         // other fans' winner picks, by league:gameId
+}
+
+export default function GameFeedView({ feed, recap = [], forYou = null, crowd = {} }: { feed: GameFeed; recap?: HomeClip[] } & FeedExtras) {
   const gameCount = new Set(recap.map(keyOf)).size
+  const sections = [
+    feed.upcoming.length > 0 && <PhaseSection key="upcoming" phase="upcoming" feed={feed} forYou={forYou} crowd={crowd} />,
+    (feed.past.length > 0 || recap.length > 0) && (
+      <div key="past">
+        {feed.past.length > 0 && <PhaseSection phase="past" feed={feed} forYou={forYou} crowd={crowd} />}
+        {recap.length > 0 && (
+          <section aria-labelledby="day-recap" className="mt-8 space-y-3">
+            <h3 id="day-recap" className="text-xl font-black tracking-tight text-lp-text">Watch all</h3>
+            <p className="text-sm text-lp-muted">
+              {Array.from(new Set(recap.map(c => LEAGUE_LABEL[c.league] || c.league))).join(' · ')}
+              {' · '}{gameCount === 1 ? '1 game' : `${gameCount} games`}
+            </p>
+            <WatchAll queue={recap} describe={c => describe(c, feed.past.find(i => i.key === keyOf(c))?.game)} />
+          </section>
+        )}
+      </div>
+    ),
+  ].filter(Boolean) as ReactElement[]
   return (
     <>
-      {feed.live.length > 0 && <PhaseSection phase="live" feed={feed} />}
-      {feed.live.some(i => i.clips.length > 0) && <LiveHighlights items={feed.live.filter(i => i.clips.length)} />}
-      {feed.upcoming.length > 0 && <PhaseSection phase="upcoming" feed={feed} />}
-      {feed.past.length > 0 && <PhaseSection phase="past" feed={feed} />}
-      {recap.length > 0 && (
-        <section aria-labelledby="day-recap" className="mb-10 space-y-3">
-          <h2 id="day-recap" className="text-2xl font-black tracking-tight text-lp-text">End-of-day highlights</h2>
-          <p className="text-sm text-lp-muted">
-            {Array.from(new Set(recap.map(c => LEAGUE_LABEL[c.league] || c.league))).join(' · ')}
-            {' · '}{gameCount === 1 ? '1 game' : `${gameCount} games`}
-          </p>
-          <WatchAll queue={recap} describe={c => describe(c, feed.past.find(i => i.key === keyOf(c))?.game)} />
-        </section>
-      )}
+      {sections.map((section, i) => (
+        <div key={section.key ?? i}>
+          {i > 0 && <Band />}
+          {section}
+        </div>
+      ))}
     </>
   )
 }
 
-function PhaseSection({ phase, feed }: { phase: Phase; feed: GameFeed }) {
+// The 10 px section break, edge to edge on a phone (.lp-for-you-band in styles/globals.css).
+export function Band() {
+  return <div aria-hidden data-testid="home-band" className="lp-for-you-band -mx-4 my-4 h-[10px] md:mx-0" />
+}
+
+function PhaseSection({ phase, feed, forYou, crowd }: { phase: 'upcoming' | 'past'; feed: GameFeed } & FeedExtras) {
   const [open, setOpen] = useState(false)
   const items = feed[phase]
   const shown = open ? items : items.slice(0, FIRST)
+  const first = items[0]?.game.start_time
   return (
-    <section aria-labelledby={`phase-${phase}`} className="mb-10">
-      <div className="mb-3">
-        <h2 id={`phase-${phase}`} className="flex items-center gap-2 text-2xl font-black tracking-tight text-lp-text">
-          {phase === 'live' && <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-lp-live" />}
-          {TITLE[phase]}
-        </h2>
-        {phase === 'live' && feed.witching && (
-          <p className="text-sm font-extrabold uppercase tracking-wider text-lp-live">The Witching Hour</p>
-        )}
+    <section aria-labelledby={`phase-${phase}`} className="text-lp-text">
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 id={`phase-${phase}`} className="text-[30px] font-black leading-tight tracking-[-0.03em]">{TITLE[phase]}</h2>
+        {phase === 'upcoming' && first && <span className="text-[15px] font-bold text-lp-muted">{clockCT(first)} CT</span>}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((item) => <GameCard key={item.key} item={item} featured={item.key === feed.featuredKey} />)}
+      <div className="space-y-10">
+        {shown.map((item, i) => <GameCard key={item.key} item={item} featured={item.key === feed.featuredKey} first={i === 0} forYou={forYou} crowd={crowd} />)}
       </div>
       {items.length > FIRST && (
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-          className="mt-3 text-sm font-extrabold text-lp-accent hover:underline">
+          className="mt-5 text-sm font-extrabold text-lp-accent hover:underline">
           {open ? 'Show fewer' : `Show ${items.length - FIRST} more`}
         </button>
       )}
@@ -94,151 +118,74 @@ function Kicker({ item }: { item: GameItem }) {
   )
 }
 
-function Scores({ g }: { g: SlateGame }) {
-  const final = g.state === 'post'
-  const lead = (t: SlateGame['home'], o: SlateGame['home']) => final && (t.score ?? 0) > (o.score ?? 0)
+// LAC 112   FINAL   106 IND, or CHI   AT   ATL: logos, abbreviations and scores on one row.
+function ScoreRow({ g, big = false }: { g: SlateGame; big?: boolean }) {
+  const show = g.state !== 'pre' && g.away.score !== null && g.home.score !== null
+  const flag = flagLabel(g.flag || null)
+  const middle = g.state === 'pre' ? 'at' : flag || statusText(g)
+  const side = (t: SlateGame['home'], right: boolean) => (
+    <span className={`flex min-w-0 items-center gap-2 ${right ? 'flex-row-reverse' : ''}`}>
+      <TeamChip league={g.league} team={t.abbrev} size={big ? 30 : 26} className="text-[17px]" />
+      {show && <span className={`${big ? 'text-[30px]' : 'text-2xl'} font-black tabular-nums`}>{num(t.score as number)}</span>}
+    </span>
+  )
   return (
-    <div className="space-y-1">
-      {[[g.away, g.home], [g.home, g.away]].map(([t, o]) => (
-        <div key={t.abbrev} className="flex items-center gap-2">
-          <TeamChip league={g.league} team={t.abbrev} />
-          <span className={`truncate text-base ${lead(t, o) || !final ? 'font-extrabold text-lp-text' : 'font-semibold text-lp-muted'}`}>{t.nickname || t.name}</span>
-          {t.record && <span className="shrink-0 text-xs tabular-nums text-lp-muted">{t.record}</span>}
-          {g.state !== 'pre' && t.score !== null && (
-            <span className={`ml-auto text-xl tabular-nums ${lead(t, o) || !final ? 'font-black text-lp-text' : 'font-bold text-lp-muted'}`}>{num(t.score)}</span>
-          )}
-        </div>
-      ))}
+    <div className="flex items-center justify-between gap-3 text-lp-text"
+      aria-label={`${g.away.name || g.away.abbrev} ${show ? num(g.away.score as number) : ''} at ${g.home.name || g.home.abbrev} ${show ? num(g.home.score as number) : ''}, ${middle}`}>
+      {side(g.away, false)}
+      <span className={`shrink text-center text-[13px] font-extrabold uppercase ${g.state === 'in' ? 'text-lp-live' : 'text-lp-muted'}`}>{middle}</span>
+      {side(g.home, true)}
     </div>
   )
 }
 
-function Card({ children }: { children: React.ReactNode }) {
-  return <article className="flex flex-col overflow-hidden rounded-2xl border border-lp-line bg-lp-card p-4">{children}</article>
+function Card({ children }: { children: ReactNode }) {
+  return <article className="flex flex-col">{children}</article>
 }
 
-function GameLink({ g, label = 'Game' }: { g: SlateGame; label?: string }) {
-  return <Link href={g.link} className="text-sm font-extrabold text-lp-accent hover:underline">{label} <span aria-hidden>→</span></Link>
+function Arrow({ href, children }: { href: string; children: ReactNode }) {
+  return <Link href={href} className="text-[15px] font-extrabold text-lp-accent hover:underline">{children} <span aria-hidden>→</span></Link>
 }
 
-export function GameCard({ item, featured }: { item: GameItem; featured: boolean }) {
-  if (item.phase === 'live') return <LiveCard item={item} featured={featured} />
-  if (item.phase === 'upcoming') return <UpcomingCard item={item} featured={featured} />
-  return <PastCard item={item} featured={featured} />
+const communityHref = (g: SlateGame) => (supportsCrowd(g.league) ? `/game/${g.league}/${g.game_id}#community` : g.link)
+
+export function GameCard({ item, featured, first = true, forYou = null, crowd = {} }: { item: GameItem; featured: boolean; first?: boolean } & FeedExtras) {
+  if (item.phase === 'upcoming') return <UpcomingCard item={item} featured={featured} first={first} forYou={forYou} />
+  if (item.phase === 'past') return <PastCard item={item} featured={featured} forYou={forYou} crowd={crowd} />
+  return null
 }
 
-// Scores stay compact even when one game has many clips. Highlight visibility is
-// independent of how many scores the reader has expanded.
-function LiveHighlights({ items }: { items: GameItem[] }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <section aria-labelledby="live-highlights" className="mb-10">
-      <h2 id="live-highlights" className="mb-3 text-xl font-black tracking-tight text-lp-text">Live highlights</h2>
-      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(open ? items : items.slice(0, FIRST)).map(({ key, game, clips }) => {
-          const info = describe(clips[0], game)
-          return (
-            <article key={key} className="min-w-0 space-y-2">
-              <Link href={game.link} className="text-xs font-bold text-lp-text hover:underline">
-                {info.matchup} · {info.score} · {info.status}{game.stale ? ' · Score not refreshed' : ''}
-              </Link>
-              {clips.slice(0, 3).map(c => (
-                <div key={`${c.provider}:${c.clip_id}`}>
-                  <InlineClip clip={c} compact />
-                  {c.play_score && (
-                    <p className="text-xs text-lp-muted">
-                      At the play: P{c.play_score.period} {c.play_score.clock} · {game.away.abbrev} {c.play_score.away}–{c.play_score.home} {game.home.abbrev}
-                      {isBigPlay(game.league, c.play_score) ? ' · Changed the game' : ''}
-                    </p>
-                  )}
-                </div>
-              ))}
-              {clips.length > 3 && <Link href={`${game.link}#highlights`} className="text-xs font-bold text-lp-accent hover:underline">More highlights →</Link>}
-            </article>
-          )
-        })}
-      </div>
-      {items.length > FIRST && (
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-          className="mt-3 text-sm font-extrabold text-lp-accent hover:underline">
-          {open ? 'Show fewer highlights' : 'Show more highlights'}
-        </button>
-      )}
-    </section>
-  )
-}
-
-function LiveCard({ item, featured }: { item: GameItem; featured: boolean }) {
-  const g = item.game
-  const f = item.lead?.featured
-  const headline = (!featured && item.lead?.current?.headline) || null
-  return (
-    <Card>
-      <Kicker item={item} />
-      <Scores g={g} />
-      {headline && <h3 className="mt-3 text-lg font-black leading-tight tracking-tight text-lp-text">{headline}</h3>}
-      {f && (
-        <p className="mt-3 text-xs text-lp-muted">
-          Pregame line · <span className="font-semibold text-lp-text">{f.player} · {f.market_label} {num(f.line)}</span>
-          {' · '}{f.provider.replace(' (via RotoWire)', '')}{f.captured_at ? ` · captured ${stampCT(f.captured_at)}` : ''}
-        </p>
-      )}
-      {item.stories.length > 0 && (
-        <ul className="mt-2 space-y-1 text-sm">
-          {item.stories.slice(0, 2).map((s) => (
-            <li key={s.id}><Link href={s.link || g.link} className="font-semibold text-lp-text hover:underline">{s.title}</Link></li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-auto pt-3"><GameLink g={g} /></div>
-    </Card>
-  )
-}
-
-// Upcoming: start time, matchup, the pregame lead and summary, the featured prop with its
-// line, provider and history, and the preview and research links.
-function UpcomingCard({ item, featured }: { item: GameItem; featured: boolean }) {
+// Upcoming: matchup and local start time, the pregame lead or preview and its summary, the featured
+// prop with its line, provider and history, the winner question, and the preview and props links.
+function UpcomingCard({ item, featured, first, forYou }: { item: GameItem; featured: boolean; first: boolean; forYou: ForYouState | null }) {
   const g = item.game
   const l = item.lead
   const f = l?.featured
-  const photo = l?.images?.story || l?.images?.hero || item.preview?.image || null
   const windows = item.card?.windows?.length ? item.card.windows : f?.windows || []
+  const headline = (!featured && l?.headline) || item.preview?.title || null
+  const body = (!featured && l?.body) || item.preview?.excerpt || null
+  const previewHref = l?.links.share || item.preview?.link || g.link
+  const picks = forYou && Array.isArray(forYou.picks.picks) ? forYou.picks.picks : []
+  const pick = picks.find((p) => p.matchKey === keyOf(g)) || null
+  const start = Date.parse(g.start_time || '')
+  const canPick = !!forYou && PICK_LEAGUES.includes(g.league) && !g.stale && !item.flag && Number.isFinite(start) && start > Date.now()
   return (
     <Card>
-      {!featured && (photo
-        ? <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={photo} /></div>
-        : <MatchupBand league={g.league} game={g} className="-mx-4 -mt-4 mb-3" />)}
-      <Kicker item={item} />
-      <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-lp-text">
-        <TeamChip league={g.league} team={g.away.abbrev} /><span className="text-lp-muted">at</span><TeamChip league={g.league} team={g.home.abbrev} />
-      </div>
-      {l && !featured && (
-        <>
-          <Link href={l.links.share}><h3 className="mt-2 text-lg font-black leading-tight tracking-tight text-lp-text hover:underline">{l.headline}</h3></Link>
-          <p className="mt-1 line-clamp-2 text-sm text-lp-muted">{l.body}</p>
-        </>
-      )}
-      {item.preview && item.preview.title !== l?.headline && (
-        <Link href={item.preview.link || g.link}><h3 className="mt-2 text-lg font-black leading-tight tracking-tight text-lp-text hover:underline">{item.preview.title}</h3></Link>
-      )}
+      {!first && <Kicker item={item} />}
+      <ScoreRow g={g} />
+      {headline && <Link href={previewHref}><h3 className="mt-3 text-[20px] font-black leading-tight tracking-tight text-lp-text hover:underline">{headline}</h3></Link>}
+      {body && <p className="mt-1.5 line-clamp-3 text-[16px] leading-snug text-lp-muted">{body}</p>}
       {f && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-lp-sunk px-3 py-2 text-sm">
-          <span className="min-w-0">
-            <span className="block truncate font-extrabold text-lp-text">{f.player} · {f.market_label} {num(f.line)}</span>
-            <span className="block text-xs text-lp-muted">{f.provider.replace(' (via RotoWire)', '')}{f.captured_at ? ` · ${stampCT(f.captured_at)}` : ''}</span>
-          </span>
-          {windows.length > 0 && (
-            <span className="shrink-0 text-right text-xs tabular-nums text-lp-muted">
-              {windows.map((w) => <span key={w.games} className="ml-2"><span className="font-black text-lp-text">{w.pct}%</span> L{w.games}</span>)}
-            </span>
-          )}
-        </div>
+        <p className="mt-3 text-sm text-lp-muted">
+          <span className="font-extrabold text-lp-text">{f.player} · {f.market_label} {num(f.line)}</span>
+          {' · '}{f.provider.replace(' (via RotoWire)', '')}{f.captured_at ? ` · ${stampCT(f.captured_at)}` : ''}
+          {windows.map((w) => <span key={w.games} className="tabular-nums"> · <span className="font-black text-lp-text">{w.pct}%</span> L{w.games}</span>)}
+        </p>
       )}
-      <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-3">
-        {l && <Link href={l.links.share} className="text-sm font-extrabold text-lp-accent hover:underline">Preview <span aria-hidden>→</span></Link>}
-        {!l && item.preview && <Link href={item.preview.link || g.link} className="text-sm font-extrabold text-lp-accent hover:underline">Preview <span aria-hidden>→</span></Link>}
-        {f && <Link href={f.player_id ? l!.links.history : l!.links.props} className="text-sm font-extrabold text-lp-accent hover:underline">Prop history <span aria-hidden>→</span></Link>}
-        <GameLink g={g} />
+      {canPick && forYou && <div className="mt-3"><WinnerPick game={g} pick={pick} state={forYou} compact /></div>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <Arrow href={previewHref}>{l || item.preview ? 'Read game preview' : 'Game'}</Arrow>
+        {f && <Arrow href={f.player_id ? l!.links.history : l!.links.props}>View props</Arrow>}
       </div>
     </Card>
   )
@@ -251,52 +198,73 @@ function RecapPicture({ item }: { item: GameItem }) {
     if (recap.shown) {
       return (
         <>
-          <div className="relative -mx-4 -mt-4 mb-1 aspect-video"><RecapPhoto image={recap.shown} onError={recap.fail} /></div>
-          <PhotoCredit image={recap.shown} className="mb-2" />
+          <div className="relative mt-3 aspect-video overflow-hidden rounded-xl"><RecapPhoto image={recap.shown} onError={recap.fail} /></div>
+          <PhotoCredit image={recap.shown} className="mt-1" />
         </>
       )
     }
-    if (s.fallback) return <div className="-mx-4 -mt-4 mb-3 aspect-video"><ScoreGraphic fallback={s.fallback} /></div>
+    if (s.fallback) return <div className="mt-3 aspect-video overflow-hidden rounded-xl"><ScoreGraphic fallback={s.fallback} /></div>
   }
-  if (s?.image) return <div className="relative -mx-4 -mt-4 mb-3 aspect-video"><EditorialPhoto image={s.image} /></div>
-  return <MatchupBand league={item.game.league} game={item.game} names={s ? storyTeams(s) : null} className="-mx-4 -mt-4 mb-3" />
+  if (s?.image) return <div className="relative mt-3 aspect-video overflow-hidden rounded-xl"><EditorialPhoto image={s.image} /></div>
+  return null
 }
 
-// Past: final score with any OT detail, the postgame headline and recap, decisive plays or
-// recap video, the featured prop's verified result, and a link to the full game.
-function PastCard({ item, featured }: { item: GameItem; featured: boolean }) {
+// Completed: the final score with any OT detail and the best clip together, then the recap,
+// further decisive plays, box score and community, the featured prop's graded result, the fan's
+// pick with what other fans picked, and a card the fan earned on it. A result shows at once, with
+// or without video; late clips and recaps join the same game.
+function PastCard({ item, featured, forYou, crowd }: { item: GameItem; featured: boolean; forYou: ForYouState | null; crowd: Record<string, Counts> }) {
   const g = item.game
   const l = item.lead
   const result = l?.current?.resolution
   const headline = item.recap?.title || (!featured && l?.current?.headline) || null
-  const plays = [...item.clips.filter((c) => c.kind === 'play'), ...item.clips.filter((c) => c.kind === 'compilation')]
-  const lead = plays.find(playable)
-  const others = plays.filter((c) => c !== lead).slice(0, 3)
+  const ordered = orderResultClips(item.clips, playable)
+  const lead = ordered[0] || null
+  const others = ordered.slice(1, 4)
+  const picks = forYou && Array.isArray(forYou.picks.picks) ? forYou.picks.picks : []
+  const pick = picks.find((p) => p.matchKey === keyOf(g)) || null
+  const cards = forYou && Array.isArray(forYou.cards) ? forYou.cards : []
+  const card = cards.find((c) => c.league === g.league && String(c.gameId) === String(g.game_id) && c.status !== 'void') || null
+  const graded = pickResult(pick)
+  const line = crowdLine(pick, crowd[keyOf(g)], g)
   return (
     <Card>
-      {!featured && !lead && <RecapPicture item={item} />}
-      <Kicker item={item} />
-      <Scores g={g} />
-      {headline && <h3 className="mt-3 text-lg font-black leading-tight tracking-tight text-lp-text">{headline}</h3>}
-      {item.recap?.excerpt && <p className="mt-1 line-clamp-3 text-sm text-lp-muted">{item.recap.excerpt}</p>}
-      {lead && <div className="mt-3"><InlineClip clip={lead} /></div>}
+      <ScoreRow g={g} big />
+      {lead ? <div className="mt-3"><InlineClip clip={lead} /></div> : !featured && <RecapPicture item={item} />}
+      {headline && <h3 className="mt-3 text-[22px] font-black leading-tight tracking-tight text-lp-text">{headline}</h3>}
+      {item.recap?.excerpt && <p className="mt-1.5 line-clamp-3 text-[16px] leading-snug text-lp-muted">{item.recap.excerpt}</p>}
+      <p className="mt-2 text-[13px] text-lp-muted">
+        {[LEAGUE_LABEL[g.league] || g.league, lead ? (lead.kind === 'compilation' ? 'Game highlights' : 'Play') : null,
+          item.recap?.story_time ? ago(item.recap.story_time) : null].filter(Boolean).join('  ·  ')}
+      </p>
       {others.length > 0 && (
-        <div className="mt-2 divide-y divide-lp-line">
+        <div className="mt-2 space-y-2">
           {others.map((c) => <InlineClip key={`${c.provider}:${c.clip_id}`} clip={c} compact />)}
         </div>
       )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <Arrow href={g.link}>Box score</Arrow>
+        <Arrow href={communityHref(g)}>{supportsCrowd(g.league) ? 'Game community' : 'Full game'}</Arrow>
+      </div>
       {l?.featured && (
-        <p className="mt-3 text-xs text-lp-muted">
+        <p className="mt-3 text-sm text-lp-muted">
           Pregame prop · {result
             ? <span className="font-semibold text-lp-text">{result.text}</span>
             : <><span className="font-semibold text-lp-text">{l.featured.player} · {l.featured.market_label} {num(l.featured.line)}</span> · Result pending</>}
         </p>
       )}
-      <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-3">
-        {item.recap && <Link href={item.recap.link || g.link} className="text-sm font-extrabold text-lp-accent hover:underline">Recap <span aria-hidden>→</span></Link>}
-        <GameLink g={g} label="Full game" />
-        {item.recap?.story_time && <span className="text-xs text-lp-muted">{ago(item.recap.story_time)}</span>}
-      </div>
+      {pick && (
+        <div className="mt-5">
+          <p className={`text-[13px] font-black uppercase tracking-wider ${graded === 'Lost' ? 'text-lp-muted' : 'text-lp-accent'}`}>
+            Your pick <span aria-hidden className="mx-2">·</span> {graded || 'Waiting for the grade'}
+          </p>
+          <p className="mt-1 text-[20px] font-black text-lp-text">{pick.side === 'A' ? pick.teamA || g.away.name : pick.side === 'B' ? pick.teamB || g.home.name : 'Draw'} to win</p>
+          {line && <p className="mt-1 text-[15px] text-lp-muted">{line}</p>}
+          <div className="mt-2"><Arrow href="/compete">View your picks</Arrow></div>
+        </div>
+      )}
+      {card && <div className="mt-3"><Arrow href="/collection">You earned a card{card.ribbon ? ` · ${card.ribbon}` : ''}</Arrow></div>}
+      {item.recap && <div className="mt-2"><Arrow href={item.recap.link || g.link}>Recap</Arrow></div>}
     </Card>
   )
 }

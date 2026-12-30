@@ -61,18 +61,22 @@ describe('homepage edition', () => {
     }
   })
 
-  it('runs Live, then Upcoming, in page and keyboard order, below the independent prop carousel', async () => {
+  it('runs the live strip, the prop carousel, then Upcoming, in page and keyboard order (December 30 order)', async () => {
     const { container } = await act(async () => render(<Home />))
-    await screen.findByRole('heading', { name: 'Live' })
+    await screen.findByRole('heading', { name: 'Upcoming' })
+    // Live games are the strip at the top, not a section below the props.
+    expect(screen.queryByRole('heading', { name: 'Live' })).toBeNull()
     const headings = Array.from(container.querySelectorAll('h2[id^="phase-"]')).map((h) => h.id)
-    expect(headings).toEqual(['phase-live', 'phase-upcoming'])
+    expect(headings).toEqual(['phase-upcoming'])
+    const strip = screen.getByLabelText("Today's games")
+    expect(strip.querySelectorAll('a').length).toBe(edition.scoreboard.filter((g) => g.state === 'in').length)
     const hero = screen.getByLabelText('Featured games')
-    expect(hero.closest('section[aria-labelledby^="phase-"]')).toBeNull()
-    expect(hero.compareDocumentPosition(container.querySelector('#phase-live')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(strip.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(hero.compareDocumentPosition(container.querySelector('#phase-upcoming')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(hero).getByText('Explore prop history')).toBeTruthy()
   })
 
-  it.each(['in', 'pre', 'post'])('places playable clips below props and gates Watch all with last game %s', async state => {
+  it.each(['in', 'pre', 'post'])("puts a live play in For You and a final's play in Completed Games, gating Watch all with last game %s", async state => {
     const game = { ...edition.scoreboard[0], league: 'nhl', game_id: 'G1', state: state === 'pre' ? 'post' : state }
     const scoreboard = state === 'pre' ? [game, { ...edition.scoreboard[1], state }] : [game]
     const clip = { league: game.league, game_id: game.game_id, provider: 'nhl', clip_id: 'goal',
@@ -80,15 +84,11 @@ describe('homepage edition', () => {
     const data = { day: edition.day, generated_at: edition.generated_at, scoreboard, clips: [clip], failed: [] }
     global.fetch = jest.fn((url: string) => url === '/api/home/live'
       ? Promise.resolve({ ok: true, json: async () => data }) : respond(url)) as any
-    const { container } = await act(async () => render(<Home />))
-    const play = await screen.findByLabelText('Play: Johnson scores')
+    await act(async () => render(<Home />))
+    const play = (await screen.findAllByLabelText('Play: Johnson scores'))[0]
     expect(screen.getByLabelText('Featured games').compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    if (state === 'in') {
-      const scores = container.querySelector('section[aria-labelledby="phase-live"]')!
-      expect(scores.contains(play)).toBe(false)
-      expect(scores.compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(play.closest('section')?.getAttribute('aria-labelledby')).toBe('live-highlights')
-    }
+    if (state === 'in') expect(play.closest('section')?.getAttribute('aria-label')).toBe('For You')
+    else expect(play.closest('section[aria-labelledby="phase-past"]')).toBeTruthy()
     const watch = screen.queryByRole('button', { name: /Watch all/ })
     if (state === 'post') expect(watch?.closest('section')?.getAttribute('aria-labelledby')).toBe('day-recap')
     else expect(watch).toBeNull()
@@ -101,6 +101,7 @@ describe('homepage edition', () => {
     expect(calls.filter((u) => u.startsWith('/api/sports/picks/me'))).toHaveLength(1)
     expect(calls.filter((u) => u === '/api/home/edition')).toHaveLength(1)
     expect(calls.filter((u) => u === '/api/home/live')).toHaveLength(1)
+    expect(calls.filter((u) => u.startsWith('/api/news/editorial'))).toHaveLength(1)
     expect(document.querySelector('script[src*="platform.twitter.com"], script[src*="brightcove"], iframe, video')).toBeNull()
   })
 
@@ -110,9 +111,11 @@ describe('homepage edition', () => {
       ? Promise.resolve({ ok: true, json: () => Promise.resolve({ ...edition, scoreboard: [canceled, ...edition.scoreboard.slice(1)] }) })
       : respond(url))
     await act(async () => { render(<Home />) })
-    const strip = await screen.findByLabelText("Today's games")
-    expect(within(strip).getAllByText('Canceled').length).toBeGreaterThan(0)
-    expect(within(strip.querySelector(`a[href="${canceled.link}"]`) as HTMLElement).queryByText('Final')).toBeNull()
+    // A called-off game is never in the live strip; the schedule (Today's games) names its status.
+    const schedule = (await screen.findByRole('heading', { name: "Today's games" })).closest('section') as HTMLElement
+    expect(within(schedule).getAllByText('Canceled').length).toBeGreaterThan(0)
+    expect(within(schedule.querySelector(`a[href="${canceled.link}"]`) as HTMLElement).queryByText('Final')).toBeNull()
+    expect(screen.getByLabelText("Today's games").querySelector(`a[href="${canceled.link}"]`)).toBeNull()
   })
 
   it('says the edition could not load instead of drawing numbers', async () => {

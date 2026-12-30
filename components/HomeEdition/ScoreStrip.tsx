@@ -6,7 +6,8 @@ import { flagLabel, flagOf } from './gameFeed'
 import { teamColor } from '../../lib/teamColors'
 import TeamLogo from '../TeamLogo'
 
-// The horizontal scoreboard under the header (ESPN/Real style). One cell per game today.
+// The horizontal scoreboard under the header (ESPN/Real style). Home passes the live games only
+// (homeOrder.ts stripGames); a row the latest refresh could not read says so.
 function TeamLine({ league, abbrev, score, show, won }: { league: string; abbrev: string; score: number | null; show: boolean; won: boolean }) {
   return (
     <div className="flex items-center gap-2">
@@ -81,6 +82,7 @@ export default function ScoreStrip({ games }: { games: SlateGame[] }) {
                 </div>
                 <TeamLine league={g.league} abbrev={g.away.abbrev} score={g.away.score} show={show} won={awayWon} />
                 <TeamLine league={g.league} abbrev={g.home.abbrev} score={g.home.score} show={show} won={homeWon} />
+                {g.stale && <span className="mt-0.5 block text-[10px] text-lp-muted">Score not refreshed</span>}
               </Link>
             )
           })}

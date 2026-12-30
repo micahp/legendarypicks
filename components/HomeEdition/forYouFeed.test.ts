@@ -124,3 +124,27 @@ describe('a saved pick stays put', () => {
     expect(up.kind === 'upcoming' && [up.game.game_id, up.pick?.side]).toEqual([nextPre.game_id, 'B'])
   })
 })
+
+describe('December 30 Home: live moments in For You, the winner question in Upcoming', () => {
+  const clip = (g: SlateGame, id: string, kind: 'play' | 'compilation' = 'play') => ({
+    league: g.league, game_id: String(g.game_id), clip_id: id, provider: 'x', play_id: null, headline: `Play ${id}`, poster: null,
+    duration: null, occurred_at: null, published_at: null, kind, playback: { kind: 'x_post' as const, id, author: 'NFL' },
+    source_url: `https://x.com/NFL/status/${id}`, play_score: null,
+  })
+  it('turns a live game\'s stored play into a moment and folds the fan\'s winner pick into it', () => {
+    const key = `nfl:${nflLive.game_id}`
+    const picks: PickRow[] = [{ matchKey: key, league: 'nfl', side: 'B', teamA: 'New York Giants', teamB: 'Detroit Lions', result: null }]
+    const feed = forYouFeed({ games, stories, picks, cards: [], live: {}, now: NOW, moments: { [key]: [clip(nflLive, '1')] }, upcoming: false })
+    const flat = feed.groups.flat()
+    expect(flat.map((i) => i.kind)).toEqual(['live_moment'])
+    const m = flat[0]
+    expect(m.kind === 'live_moment' && m.progress).toMatch(/^Your pick · Detroit Lions to win/)
+    expect(feed.shownPicks).toEqual([key])
+  })
+  it('never makes a moment from a compilation or a game that is not under way', () => {
+    const feed = forYouFeed({ games, stories, picks: [], cards: [], live: {}, now: NOW, upcoming: false,
+      moments: { [`nfl:${nflLive.game_id}`]: [clip(nflLive, '2', 'compilation')], [`${nextPre.league}:${nextPre.game_id}`]: [clip(nextPre, '3')] } })
+    expect(feed.groups.flat().some((i) => i.kind === 'live_moment')).toBe(false)
+    expect(feed.groups.flat().some((i) => i.kind === 'upcoming')).toBe(false)
+  })
+})

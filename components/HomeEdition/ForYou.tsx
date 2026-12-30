@@ -13,6 +13,8 @@ import PhotoInfo from './PhotoInfo'
 import { supportsCrowd } from '../Game/Community'
 import type { EditorialImage, SlateGame } from './types'
 import type { ForYouState } from './useForYou'
+import type { Counts } from './homeOrder'
+import { InlineClip } from './HomePlayer'
 import { postNextGoalPick, postWinnerPick, useFinalScore } from './useForYou'
 import {
   DRAW_LEAGUES, SLOT_BOX, anchor, earnedCrowd, earnedHeadline, keyOf, leagueLabel, parseStatLine, shortAgo, startLabel,
@@ -35,7 +37,7 @@ export function liveClock(g: Pick<SlateGame, 'status_detail' | 'clock'>): string
 const communityHref = (league: string, gameId: string, link?: string) =>
   supportsCrowd(league) ? `/game/${league}/${gameId}#community` : (link || `/game/${league}/${gameId}`)
 
-export default function ForYou({ state }: { state: ForYouState }) {
+export default function ForYou({ state, crowd = {} }: { state: ForYouState; crowd?: Record<string, Counts> }) {
   const { feed, filter, setFilter, chosen, setChosen, leagues } = state
   const [editing, setEditing] = useState(false)
   if (!leagues.length && !feed.failed.length) return null
@@ -80,7 +82,7 @@ export default function ForYou({ state }: { state: ForYouState }) {
           <div key={group[0].key}>
             {i > 0 && <div aria-hidden data-testid="for-you-band" className="lp-for-you-band -mx-4 my-4 h-[10px]" />}
             <div className="space-y-6">
-              {group.map((item) => <ItemView key={item.key} item={item} state={state} />)}
+              {group.map((item) => <ItemView key={item.key} item={item} state={state} crowd={crowd} />)}
             </div>
           </div>
         ))}
@@ -110,8 +112,9 @@ function Personalize({ leagues, chosen, save }: { leagues: string[]; chosen: str
   )
 }
 
-function ItemView({ item, state }: { item: Item; state: ForYouState }) {
+function ItemView({ item, state, crowd }: { item: Item; state: ForYouState; crowd: Record<string, Counts> }) {
   switch (item.kind) {
+    case 'live_moment': return <LiveMoment item={item} counts={crowd[keyOf(item.game.league, String(item.game.game_id))]} />
     case 'earned': return <Earned item={item} />
     case 'live_pick': return <LivePickRow item={item} saved={item.pick === 'next_goal' && state.savedGoal === String(item.game.game_id)} />
     case 'live_question': return <LiveQuestion item={item} state={state} />
@@ -226,6 +229,27 @@ function Portrait({ photo, league, team, size }: { photo: CardPhoto | null | und
   )
 }
 
+// A play from a game under way: the current score, the clip in place (playable sources only; a
+// publisher link otherwise), the fan's pick in that game, and the game's community.
+function LiveMoment({ item, counts }: { item: Of<'live_moment'>; counts?: Counts }) {
+  const { game, clip } = item
+  const picks = counts && counts.total > 0 ? `${counts.total.toLocaleString('en-US')} ${counts.total === 1 ? 'pick' : 'picks'}` : null
+  return (
+    <div>
+      <LiveHeader game={game} />
+      <div className="mt-3"><InlineClip clip={clip} /></div>
+      <h3 className="mt-3 text-[22px] font-black leading-tight tracking-[-0.02em]">{clip.headline}</h3>
+      {item.progress && <p className="mt-1 text-[15px] text-lp-muted">{item.progress}</p>}
+      <div className="mt-3 flex items-baseline justify-between gap-3">
+        <Link href={communityHref(game.league, String(game.game_id), game.link)} className="text-[15px] font-bold text-lp-accent">
+          {supportsCrowd(game.league) ? 'Game community' : 'Game details'} <span aria-hidden>→</span>
+        </Link>
+        {picks && <span className="text-[14px] font-bold text-lp-muted">{picks}</span>}
+      </div>
+    </div>
+  )
+}
+
 function LivePickRow({ item, saved }: { item: Of<'live_pick'>; saved: boolean }) {
   const { game } = item
   return (
@@ -279,7 +303,13 @@ function LiveQuestion({ item, state }: { item: Of<'live_question'>; state: ForYo
 }
 
 function Upcoming({ item, state }: { item: Of<'upcoming'>; state: ForYouState }) {
-  const { game } = item
+  return <WinnerPick game={item.game} pick={item.pick} state={state} />
+}
+
+// The winner question for an upcoming game, saved through the existing winner pick and read back.
+// For You used to ask it; on Home it now sits on the game in Upcoming.
+export function WinnerPick({ game, pick, state, compact = false }: { game: SlateGame; pick: { side: string } | null; state: ForYouState; compact?: boolean }) {
+  const item = { pick }
   const key = keyOf(game.league, String(game.game_id))
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -306,10 +336,12 @@ function Upcoming({ item, state }: { item: Of<'upcoming'>; state: ForYouState })
   const lock = new Date(Date.parse(game.start_time || '')).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' })
   return (
     <div>
-      <p className="text-[13px] font-bold uppercase tracking-wide text-lp-muted">
-        {game.away.abbrev} at {game.home.abbrev}{when && <><span aria-hidden className="mx-3">·</span>{when}</>}
-      </p>
-      <h3 className="mt-2 text-[26px] font-black leading-tight tracking-[-0.02em]">{question}</h3>
+      {!compact && (
+        <p className="text-[13px] font-bold uppercase tracking-wide text-lp-muted">
+          {game.away.abbrev} at {game.home.abbrev}{when && <><span aria-hidden className="mx-3">·</span>{when}</>}
+        </p>
+      )}
+      <h3 className={compact ? 'text-[17px] font-extrabold text-lp-text' : 'mt-2 text-[26px] font-black leading-tight tracking-[-0.02em]'}>{question}</h3>
       <div role="group" aria-label={question} className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
         {sides.map((s) => {
           const mine = picked === s.side
@@ -327,7 +359,7 @@ function Upcoming({ item, state }: { item: Of<'upcoming'>; state: ForYouState })
       <p aria-live="polite" className={`mt-2 text-sm ${error ? 'text-lp-neg' : justSaved ? 'font-bold text-lp-accent' : 'text-lp-muted'}`}>
         {error || (justSaved ? `Saved: ${pickedName} to win. It locks at ${lock} CT.` : picked ? `Your pick is saved. It locks at ${lock} CT.` : '')}
       </p>
-      {justSaved && (
+      {justSaved && !compact && (
         <button type="button" onClick={() => state.setHeld(null)} className="mt-2 text-[15px] font-bold text-lp-accent">
           Next game <span aria-hidden>→</span>
         </button>

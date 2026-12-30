@@ -4,7 +4,7 @@
 // (/api/collectibles/me), their winner picks (/api/sports/picks/me), the next-goal market of a live
 // NHL game (/api/sports/live-picks/options) and the edition's scoreboard. Nothing is labeled local:
 // LP has no neighborhood or team-community data, so the filters are leagues.
-import type { EditorialImage, SlateGame, StoryCard } from './types'
+import type { EditorialImage, HomeClip, SlateGame, StoryCard } from './types'
 
 export type Side = 'A' | 'B' | 'D'
 export interface PickRow {
@@ -50,6 +50,8 @@ export type Item =
   | { kind: 'live_pick'; key: string; league: string; game: SlateGame; pick: 'next_goal' | 'winner'; name: string; team: string | null; photo: CardPhoto | null; progress: string }
   | { kind: 'live_question'; key: string; league: string; game: SlateGame; teams: LiveTeam[] }
   | { kind: 'upcoming'; key: string; league: string; game: SlateGame; pick: PickRow | null }
+  // A play from a game under way, with the current score and the fan's pick in that game if any.
+  | { kind: 'live_moment'; key: string; league: string; game: SlateGame; clip: HomeClip; progress: string | null }
 
 export interface Feed {
   filters: string[]                // 'All' then league codes, in the order they first appear
@@ -66,7 +68,12 @@ export interface FeedInput {
   filter?: string                             // 'All' or a league code
   hold?: string | null                        // match key of a winner pick just saved: keep it showing
   now?: number
+  // Home (December 30 order): the newest stored plays of live games, by game key in feed order,
+  // become live moments; and the winner question moves to the Upcoming section (upcoming: false).
+  moments?: Record<string, HomeClip[]>
+  upcoming?: boolean
 }
+export const MAX_MOMENTS = 3
 
 const lastName = (name: string) => {
   const parts = name.trim().split(/\s+/)
@@ -157,7 +164,20 @@ export function forYouFeed(input: FeedInput): Feed {
   }
   // Newest first by start: a fan's newest-started game is the one they are most likely watching.
   livePicks.sort((a, b) => (startMs((b as { game: SlateGame }).game) || 0) - (startMs((a as { game: SlateGame }).game) || 0))
-  const liveGroup = [...livePicks.slice(0, MAX_LIVE_PICKS), ...questions]
+  // Live moments: a stored play in a game under way. The fan's winner pick in that game rides on
+  // the moment instead of showing twice; moments with the fan's pick come first.
+  const moments: Item[] = []
+  for (const [key, clips] of Object.entries(input.moments || {})) {
+    const game = games.find((g) => keyOf(g.league, String(g.game_id)) === key && g.state === 'in')
+    const clip = clips.find((c) => c.kind === 'play')
+    if (!game || !clip) continue
+    const winner = livePicks.find((it) => it.kind === 'live_pick' && it.pick === 'winner' && keyOf(it.game.league, String(it.game.game_id)) === key)
+    moments.push({ kind: 'live_moment', key: `moment:${key}`, league: game.league, game, clip,
+      progress: winner && winner.kind === 'live_pick' ? `Your pick · ${winner.name} to win${/·/.test(winner.progress) ? ` · ${winner.progress.split(' · ').pop()}` : ''}` : null })
+    if (winner) livePicks.splice(livePicks.indexOf(winner), 1)
+  }
+  moments.sort((a, b) => Number(!!(b as { progress: string | null }).progress) - Number(!!(a as { progress: string | null }).progress))
+  const liveGroup = [...moments.slice(0, MAX_MOMENTS), ...livePicks.slice(0, MAX_LIVE_PICKS), ...questions]
 
   // 3. Upcoming: the next game the fan has not picked, else their next picked one.
   const upcoming = games
@@ -167,7 +187,7 @@ export function forYouFeed(input: FeedInput): Feed {
   // A pick the fan just saved stays in place, with its confirmation, until they move on.
   const held = input.hold ? upcoming.find((g) => keyOf(g.league, g.game_id) === input.hold) : undefined
   const next = held || upcoming.find((g) => !mine.has(keyOf(g.league, g.game_id))) || upcoming[0]
-  const upcomingGroup: Item[] = next
+  const upcomingGroup: Item[] = next && input.upcoming !== false
     ? [{ kind: 'upcoming', key: `next:${next.league}:${next.game_id}`, league: next.league, game: next, pick: mine.get(keyOf(next.league, next.game_id)) || null }]
     : []
 
@@ -181,6 +201,7 @@ export function forYouFeed(input: FeedInput): Feed {
   const groups = kept.map((g) => g.filter((it) => filter === 'All' || it.league === filter)).filter((g) => g.length)
   const shownPicks = groups.flat().flatMap((it) =>
     it.kind === 'live_pick' && it.pick === 'winner' ? [keyOf(it.game.league, it.game.game_id)]
+      : it.kind === 'live_moment' && it.progress ? [keyOf(it.game.league, it.game.game_id)]
       : it.kind === 'upcoming' && it.pick ? [it.pick.matchKey] : [])
   const failed: Feed['failed'] = []
   if (input.picks === 'error') failed.push('picks')

@@ -5,7 +5,7 @@
 // A failed read stays distinct from an empty result.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getDeviceId } from '../../lib/deviceId'
-import type { SlateGame, StoryCard } from './types'
+import type { HomeClip, SlateGame, StoryCard } from './types'
 import { NEXT_GOAL_LEAGUES, forYouFeed, keyOf } from './forYouFeed'
 import type { EarnedCard, Feed, LiveOptions, PickRow, Remote } from './forYouFeed'
 
@@ -186,9 +186,14 @@ export interface ForYouState {
   // fan moves on) and the game of a next-goal pick (its row says it was saved).
   held: string | null; setHeld: (key: string | null) => void
   savedGoal: string | null; setSavedGoal: (gameId: string | null) => void
+  cards: Remote<EarnedCard[]>   // the fan's cards, also shown with their game in Completed Games
 }
 
-export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState {
+// Home (December 30 order) passes the live games' stored plays, which become live moments, and
+// moves the winner question to the Upcoming section (upcoming: false).
+export interface ForYouOptions { moments?: Record<string, HomeClip[]>; upcoming?: boolean }
+
+export function useForYou(games: SlateGame[], stories: StoryCard[], options: ForYouOptions = {}): ForYouState {
   const picks = useMyPicks()
   const cards = useMyCards()
   const { live, read } = useLiveMarkets(games, picks.picks)
@@ -199,12 +204,12 @@ export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState
   const [savedGoal, setSavedGoal] = useState<string | null>(null)
   // Only the markets still being read: another game's last answer may be old.
   const markets = Object.fromEntries(marketGames(games, picks.picks, live).map((g) => [String(g.game_id), live[String(g.game_id)]]))
-  const base = { games, stories, picks: picks.picks, cards, live: markets }
+  const base = { games, stories, picks: picks.picks, cards, live: markets, moments: options.moments, upcoming: options.upcoming }
   const feed = forYouFeed({ ...base, chosen, filter, hold: held })
   const leagues = forYouFeed(base).filters.slice(1)
   const loading = picks.picks === undefined || cards === undefined
   return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
-    held, setHeld, savedGoal, setSavedGoal }
+    held, setHeld, savedGoal, setSavedGoal, cards }
 }
 
 // The final score of a card's game when it is no longer on today's scoreboard: one read of that
