@@ -500,11 +500,11 @@ def resolve_player(con: sqlite3.Connection, league: str, row: Dict, now: str,
         if pid is None:
             queue_unresolved(con, league, row, now, "ambiguous" if matches else "not_in_spine")
         elif key:
-            con.execute("""INSERT INTO player_source_ids
-                (source,league,source_player_key,player_id,first_seen,last_seen)
-                VALUES(?,?,?,?,?,?) ON CONFLICT(source,league,source_player_key)
-                DO UPDATE SET player_id=excluded.player_id,last_seen=excluded.last_seen""",
-                (SOURCE, league, key, pid, now, now))
+            try:
+                bind_player_source_key(con, league, key, pid, now)
+            except SourceIdentityConflict:
+                queue_unresolved(con, league, row, now, "source_identity_conflict")
+                return None
         return pid
     roster_league = roster_league or league
     # NCAAF resolves under the strict rule (step 2 of the 2026-10-02 repair order):
@@ -743,9 +743,16 @@ class TeamVocabularyError(RuntimeError):
 
 def queue_unresolved(con: sqlite3.Connection, league: str, row: Dict, now: str,
                      reason: str) -> None:
-    existing = con.execute(
-        "SELECT id, count FROM unresolved_players WHERE source=? AND league=? AND raw_name=?",
-        (SOURCE, league, row["player_name"])).fetchone()
+    if league == "nfl":
+        existing = con.execute("""SELECT id,count FROM unresolved_players
+            WHERE source=? AND league=? AND raw_name=? AND source_player_key IS ?
+              AND team IS ? AND reason=?""",
+            (SOURCE, league, row["player_name"], row.get("source_player_key"), row["team"], reason)
+        ).fetchone()
+    else:
+        existing = con.execute(
+            "SELECT id, count FROM unresolved_players WHERE source=? AND league=? AND raw_name=?",
+            (SOURCE, league, row["player_name"])).fetchone()
     if existing:
         con.execute("UPDATE unresolved_players SET count=? WHERE id=?",
                     ((existing["count"] or 0) + 1, existing["id"]))
@@ -911,7 +918,7 @@ def _game_exists(con: sqlite3.Connection, game_id: int) -> bool:
 
 
 def upsert_prop(con: sqlite3.Connection, game_id: int, player_id: int, row: Dict,
-                now: str) -> str:
+                now: str, written=None) -> str:
     source = "{}:{}".format(SOURCE, row["book"])
     existing = con.execute(
         "SELECT id,captured_at FROM props WHERE game_id=? AND player_id=? AND market=? AND line=? "
@@ -929,12 +936,18 @@ def upsert_prop(con: sqlite3.Connection, game_id: int, player_id: int, row: Dict
         con.execute("UPDATE props SET captured_at=?, odds=?, odds_captured_at=? WHERE id=?",
                     (now, row["odds"], now if row["odds"] is not None else None,
                      existing["id"]))
+        if written is not None:
+            written.append((existing["id"], game_id, player_id, source, row.get("source_player_key"),
+                            row["player_name"], row["team"]))
         return "refreshed"
-    con.execute(
+    inserted = con.execute(
         "INSERT INTO props(game_id,player_id,market,line,side,source,captured_at,odds,"
         "odds_captured_at) VALUES(?,?,?,?,?,?,?,?,?)",
         (game_id, player_id, row["market"], row["line"], row["side"], source, now,
          row["odds"], now if row["odds"] is not None else None))
+    if written is not None:
+        written.append((inserted.lastrowid, game_id, player_id, source, row.get("source_player_key"),
+                        row["player_name"], row["team"]))
     return "new"
 
 
@@ -951,6 +964,7 @@ def ingest(rows: List[Dict], league: str, dry_run: bool = False,
     summary = collections.Counter()
     summary["board_rows"] = len(rows)
     games, players = {}, {}
+    written = []
     player_teams = {}
 
     vocabulary = team_vocabulary(con, league)
@@ -984,7 +998,7 @@ def ingest(rows: List[Dict], league: str, dry_run: bool = False,
                 if not players[player_key]:
                     summary["unresolved_player_rows"] += 1
                     continue
-                summary[upsert_prop(con, game_id, players[player_key], row, now)] += 1
+                summary[upsert_prop(con, game_id, players[player_key], row, now, written)] += 1
                 continue
             if player_key not in players:
                 players[player_key] = resolve_player(
@@ -1022,6 +1036,8 @@ def ingest(rows: List[Dict], league: str, dry_run: bool = False,
                     queue_unresolved(con, league, row, now, "wrong_team")
                     continue
             summary[upsert_prop(con, games[row["source_game_key"]], player_id, row, now)] += 1
+        if written:
+            nfl.audit_batch(con, written)
         if dry_run:
             con.rollback()
         else:

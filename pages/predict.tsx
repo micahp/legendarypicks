@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
+import PickDigest, { type Digest } from '../components/PickDigest'
 import Head from 'next/head'
 import { getDeviceId } from '../lib/deviceId'
 import { trackPickMade } from '../lib/analytics'
@@ -11,7 +12,7 @@ import { esportsLogoLeague } from '../lib/teamLogos'
 
 type Side = 'A' | 'B' | 'D'
 
-interface Match { matchKey: string; teamA: string; teamB: string; title: string; league: string; startTime: number | null; logoA: string | null; logoB: string | null; seedA?: number | null; seedB?: number | null; live: boolean; finished: boolean; allowDraw?: boolean; favorite?: { name: string; pct: number } | null }
+interface Match { digest?: Digest; matchKey: string; teamA: string; teamB: string; title: string; league: string; startTime: number | null; logoA: string | null; logoB: string | null; seedA?: number | null; seedB?: number | null; live: boolean; finished: boolean; allowDraw?: boolean; favorite?: { name: string; pct: number } | null }
 interface TitleOption { slug: string; label: string; match_count: number; live_count: number; result_count: number; next_start: number | null }
 interface PredictSlate { schema_version: string; selected_title: { slug: string; label: string }; titles: TitleOption[]; matches: Match[]; match_count: number; has_more: boolean; building: boolean; error: string | null; source: string | null }
 interface MyPick { matchKey: string; side: Side; teamA?: string; teamB?: string; league?: string; createdAt: number; lockAt: number | null; settledAt: number | null; result: 'win' | 'loss' | 'void' | null; points: number | null }
@@ -233,6 +234,7 @@ export default function PredictPage() {
         return <div key={match.matchKey} className="mb-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
           <div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">{match.live ? <span className="text-[#ff3d71]">LIVE</span> : timeLabel(match.startTime)}{allEsports && <span className="ml-2 text-zinc-400">{match.title}</span>}</div><a href={isEsports ? '/esports' : '/scores'} className="shrink-0 text-[11px] font-medium uppercase tracking-wider text-zinc-500 hover:text-zinc-200">{isEsports ? 'Watch' : 'Scores'} ↗</a></div>
           <div className="flex items-center justify-between gap-3"><TeamLine league={isEsports ? esportsLogoLeague(match.title) : match.league} name={match.teamA} logo={match.logoA} seed={match.seedA} /><span className="text-xs text-zinc-600">vs</span><TeamLine league={isEsports ? esportsLogoLeague(match.title) : match.league} name={match.teamB} logo={match.logoB} seed={match.seedB} /></div>
+          {!locked && match.digest && match.startTime && <PickDigest digest={match.digest} start={match.startTime} />}
           <div className="mt-3">{existing ? <><div className="text-sm"><span className="text-zinc-500">You picked </span><span className="font-semibold text-zinc-50">{existing.side === 'D' ? 'Draw' : existing.side === 'A' ? match.teamA : match.teamB}</span></div><CrowdReveal match={match} crowd={crowd[match.matchKey]} /></> : locked ? <p className="text-sm text-zinc-500">{match.live ? 'Picks closed — game in progress.' : 'Picks closed.'}</p> : <div className={`grid gap-3 ${match.allowDraw ? 'grid-cols-3' : 'grid-cols-2'}`}><PickButton disabled={submittingKey === match.matchKey} onClick={() => makePick(match, 'A')}>Pick {match.teamA}</PickButton>{match.allowDraw && <PickButton disabled={submittingKey === match.matchKey} onClick={() => makePick(match, 'D')}>Pick Draw</PickButton>}<PickButton disabled={submittingKey === match.matchKey} onClick={() => makePick(match, 'B')}>Pick {match.teamB}</PickButton></div>}</div>
         </div>
       })}</section>) : null}

@@ -172,7 +172,7 @@ def _nfl_return_touchdowns_counted_twice(box, prop) -> float:
     return min(returns, max(cell("defensive") - cell("interceptions"), 0.0))
 
 
-def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
+def settle_game(con: sqlite3.Connection, game_id: int, *, repair_ids=None) -> dict:
     """Settle all unsettled props for one prop_games row."""
     game_columns = {row[1] for row in con.execute("PRAGMA table_info(prop_games)")}
     cancellation = ("cancelled_at, cancel_reason, cancel_source"
@@ -186,6 +186,12 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
     if not game:
         return {"settled": 0, "void": 0, "unmappable": 0, "errors": 1, "error_msg": "game not found"}
 
+    # Repairs own their transaction. Never enter a finality or cancellation branch
+    # that commits independently or writes outcomes outside the reviewed set.
+    if repair_ids is not None and (not con.in_transaction or game["league"] != "nfl"
+            or game["cancelled_at"] or not game["espn_event_id"]
+            or game["final_home"] is None or game["final_away"] is None):
+        raise ValueError("NFL repair requires a final linked game and an open transaction")
     if game["cancelled_at"] and game["cancel_source"]:
         return _void_cancelled_game(con, game_id)
 
@@ -458,6 +464,14 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
     now = dt.datetime.now(dt.timezone.utc).isoformat()
 
     nfl_game_id, nfl_logs = _nfl_game_logs(con, espn_event_id) if league == "nfl" else (None, {})
+    holds = {}
+    if league == "nfl":
+        from nfl_prop_identity import identity_holds
+        if repair_ids is not None:
+            props = [p for p in props if p["id"] in repair_ids]
+            if {p["id"] for p in props} != repair_ids:
+                raise ValueError("NFL repair scope changed")
+        holds = identity_holds(con, game, nfl_game_id, props, box)
     special_only = set()
     if nfl_game_id and {"off_snaps", "def_snaps", "st_snaps"} <= {
             col[1] for col in con.execute("PRAGMA table_info(player_game_availability)")}:
@@ -469,7 +483,7 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
     nfl_inactive = {}
     for prop in props:
         market = normalize_market(prop["market"])
-        if prop["possible_live"] or (prop["player_id"] in special_only and
+        if prop["id"] in holds or prop["possible_live"] or (prop["player_id"] in special_only and
                                       NFL_ZERO_EVIDENCE.get(market) == "off_snaps"):
             pending += 1
             continue
@@ -590,6 +604,7 @@ def settle_game(con: sqlite3.Connection, game_id: int) -> dict:
         except Exception as e:
             errors += 1
 
-    con.commit()
+    if repair_ids is None:
+        con.commit()
     return {"settled": settled, "void": void, "unmappable": unmappable,
-            "pending": pending, "errors": errors}
+            "pending": pending, "errors": errors, **({"identity_holds": holds} if holds else {})}

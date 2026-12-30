@@ -404,6 +404,11 @@ def sports_predict_slate(
         if match_source:
             selected_sources.add(match_source)
     selected.sort(key=lambda match: (match["startTime"], match["matchKey"]))
+    # Enrich only the requested games, never the league counts or pick submission.
+    if selected:
+        from pick_digest import attach
+        with closing(_db()) as con:
+            attach(con, selected)
     source = next(iter(selected_sources)) if len(selected_sources) == 1 else ("mixed" if selected_sources else None)
     options = []
     for slug, label in _SPORTS:

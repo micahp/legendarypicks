@@ -2,18 +2,18 @@
 
 [Specifications](README.md) · [Project overview](../../README.md)
 
-**Product direction · December 9, 2026 · Revised December 11, 2026 · Phase 1 design direction agreed; implementation not yet verified**  
+**Phase 1 build brief · Revised December 30, 2026 · Implementation and outcomes unverified**
 This document describes the intended consumer experience. It does not establish that any screen, integration, partnership or retention result exists.
 
 ## Delivery order — owner decision, December 11
 
 | Phase | Scope |
 |---|---|
-| 1 — Onboarding and daily sports feed | Personal inputs, verified athlete discovery, explicit follows, guest continuity, personalized return feed, and access to existing scores, athlete pages and research. |
+| 1 — Onboarding and daily sports feed | Personal inputs, verified athlete, team and league discovery, explicit follows, guest continuity, personalized return feed, and access to existing scores, athlete pages and research. |
 | 2 — Fantasy | Begin after Phase 1 onboarding and feed work is complete. Alumni and other personalized lineups, competitions and fantasy participation; detailed mechanics require their own specification. |
 | 3 — Beyond the Game | Defer watch parties, community, history/culture as a standalone destination, local event discovery and related integrations. Preserve the longer-term direction below, but do not implement these as Phase 1 features. |
 
-The mobile front door is an athlete-centered sports experience, not a betting dashboard. This is not authorization to remove or redesign existing web tools, change the existing prediction pipeline, ship fantasy placeholders, or deploy production changes. The original six-panel product concept covers all three phases; the onboarding board and daily-feed comparison from December 11 guide Phase 1 only. Mockups are visual references, not verified rosters, player images, current news, or final implementation screenshots. Where their sample data or labels conflict with this specification, the specification controls.
+This revision replaces the December 11 six-screen concept. Preserve guest access, both themes and the existing sports tools. No production deployment, prediction changes or fantasy work is included.
 
 ## Visual system — owner decision, December 11
 
@@ -48,15 +48,15 @@ That is the opening demo. Ask where someone grew up, introduce a person they mig
 
 | Earlier assumption | Mobile decision |
 |---|---|
-| Start with a league, game or prop board | Open on people and stories chosen for this fan. Keep scores and research easy to reach. |
-| Ask fans to tell us everyone they follow | Let them start with a place, school, era, team or person they remember. Help them discover the rest. |
+| Require a favorite team to personalize Home | Start with one league or sport. Offer a connection worth following. |
+| Ask fans to name every favorite | Use optional hometown and school ties to introduce athletes, teams and leagues. |
 | Fantasy must create the daily habit | Test whether following a newly discovered person brings fans back on its own. Fantasy adds a way to participate. |
 | A season or roster defines the relationship | Preserve connections through transfers, retirement, coaching, team moves and changes of sport. |
 | Success starts with a pick | A fan can discover, follow, return, share and meet other fans without ever betting. |
 
 ## Principles
 
-**People matter more than organizations.** A Call of Duty fan may still care about a player after three roster changes and years away from watching tournaments. Following the player should survive all three moves. Keep the team and era that introduced them visible.
+**Follow each entity independently.** A Call of Duty fan may still care about a player after three roster changes and years away from watching tournaments. Following the player should survive all three moves. Keep the team and era that introduced them visible.
 
 **A place keeps its history.** Think of Oakland supporters after a relocation, or a Houstonian who grew up hearing about the Oilers, the Astrodome and AstroWorld. A fan can feel connected to an era they barely remember. Preserve the city, name, venue and dates that belonged to each chapter. Following a historic Oakland team should never silently enroll someone in updates for its successor city.
 
@@ -64,35 +64,29 @@ That is the opening demo. Ask where someone grew up, introduce a person they mig
 
 ## First minute on mobile
 
-Aim for a meaningful discovery within 60 seconds. These are logical steps. Show results as soon as there is a good match. Every question is optional, answers are editable, and a fan can skip directly to browsing.
+Aim for a meaningful discovery within 60 seconds. Use three screens, no separate welcome or account gate. The flow works without choosing a favorite team.
 
-| Step | What the fan sees | What the app does |
-|---|---|---|
-| 1. Welcome | **Sports are personal.** Discover athletes and stories connected to your story. **Find my people** / **Explore as a guest** | Start without registration. |
-| 2. Places | **Where’s home?** Where did you grow up? Where do you live now? Anywhere else you’ve called home? | Accept neighborhood, city or state. Keep Alief, Houston distinct from Buda today. No GPS required. Preserve current-city information for future local features; event discovery is deferred. Offer **Show me people** now. |
-| 3. Schools | **Which schools mean something to you?** High school, college, schools you support, optional years. | Distinguish attendance from support. For UT Austin, 2013–17, look for actual overlapping seasons. Let fans choose an era without claiming attendance. |
-| 4. Interests | **What do you watch now? What did you used to watch?** | Put football, basketball, soccer and MMA alongside Call of Duty, fighting games and other esports. Offer a past roster or year for a returning fan. |
-| 5. Familiar faces | **Who do you already root for?** | Suggest a few people, teams, clubs and organizations. Support search and skip. A recommendation is never an automatic follow. |
-| 6. Reveal | **Here’s who we found.** | Lead with the strongest unexpected connection. Show the person's story, the reason, a source and one useful action. Offer **Follow**, **Already knew them**, **Less like this** and **Why this?** |
-| 7. Save | **Keep these connections.** | After the first discovery, offer Apple, Google or email to sync. Preserve guest choices on this device and through sign-in. Ask about alerts only when someone requests updates. |
+![League selection, Las Vegas hometown fact and Vanguards discovery](../design/onboarding/LP-Vegas-Onboarding.png)
 
-If the fan skips everything, offer a public place, school or team page. If a neighborhood has no verified matches, ask before widening to the city. Label a Houston result as Houston. Never invent an Alief tie. Keep school years and home history private by default, including on shared cards.
+**Mockup correction:** the middle button always reads **Continue**, including when the example says “Meet the team.” The fact appears on the hometown and college screen. All imagery, logos and league availability in the [mockup](../design/onboarding/LP-Vegas-Onboarding.png) are illustrative. Use verified assets and current coverage.
 
 ### Screen flow and interaction contract
 
-The six core onboarding screens are Welcome, Places, Schools, Interests, Familiar faces and Reveal. Save is an optional post-reveal action, not a mandatory seventh questionnaire. After the reveal, the destination is Home / For You.
+1. **What do you follow?** Show all supported leagues and sports together on one page with recognizable icons, compact multi-select controls and visible checks. Require at least one, including for new guests. Disable Continue until selected. No Skip, minimum of three or forced sign-in. Store league IDs separately from parent sports. NHL suggests hockey interest without selecting PWHL.
+2. **Where are you from?** Combine optional hometown (city and state in one search) and optional college or university. Retain multiple schools and manual search. Confirm before using device location as hometown. Skip goes to discovery without adding defaults. Keep Continue available even with both fields empty.
+3. **Discover something new**. Lead with the best verified introduction and why it fits. Include an image when available, a short story, source/detail link and independent Follow control. Offer related athletes, teams and leagues under **More to follow**, plus search. Keep popular choices from selected leagues available. Skip or Go to Home finishes with zero or more follows. Preserve deliberate follows on either exit.
 
-| Screen | Required layout and interactions |
-|---|---|
-| Welcome | LP mark, strong “Sports are personal.” headline, editorial image, Find my people, Explore as a guest, returning-user sign-in entry. No location or notification prompt. |
-| Places | Search/add/remove places with distinct childhood, current and previous-home roles; allow neighborhood, city or state. Continue, Back, Skip and early Show me people when a verified match exists. |
-| Schools | Search/add schools; record attended vs supports vs remembered era, optional years; allow high school and university, multiple schools, editing, skipping. Years must be valid and are not proof of attendance by an athlete. |
-| Interests | Multi-select sports/esports with imagery and a visible selection check; offer current and past interests, more options and skip. Do not exclude unselected sports from all discoveries. |
-| Familiar faces | Search and suggestions for athletes, teams and clubs; show verified identity/affiliation and explicit add/remove follow controls. No preselected follows. |
-| Reveal | One high-quality connection at a time, with athlete name, meaningful story, reason, dated source, Follow and Read story; next discovery, Already knew them, Less like this, Why this?, and clear entry to Home. Use a sourced image or honest fallback. |
-| Save (optional) | Offer supported account sign-in after value is demonstrated; allow Not now. Preserve guest choices across successful sign-in and handle errors without clearing progress. |
+### Did you know?
 
-Use a consistent progress indicator on the questionnaire screens, not a mandatory fixed-length wizard. Back and resume preserve inputs; skips do not manufacture values. A returning guest with a completed setup opens Home rather than starting over. Profile provides the same editable inputs and follow management. If results are still loading, distinguish loading, no verified matches and request failure; offer retry and continue to public browsing. No fake recommendations, forced sign-up, or unrequested follows.
+- On screen 2, show one short sourced fact inline below the fields as soon as a confirmed place or school matches. Selecting either alone is sufficient. Re-rank after every addition, edit or removal. Prefer a shared connection when verified. Keep other relevant matches for screen 3.
+- Invalidate stale responses by input revision. Clear a fact immediately when its supporting input disappears. Never interrupt typing, steal focus, auto-advance or block Continue. Hide the fact gracefully on timeout, no match or offline. Keep a usable league-based discovery screen even if both fields are skipped.
+- Carry the displayed fact into the lead introduction on screen 3 when still valid. Label city, neighborhood, school, participation and era precisely. Never infer overlapping years without both dates. Ask before broadening a neighborhood. Keep personal inputs private on shared cards.
+
+**Vegas example.** NHL + Las Vegas → “Did you know? The Golden Knights share T-Mobile Arena with a new pro hockey team.” Reveal the [Vegas Vanguards](https://www.thepwhl.com/en/teams/vegas-vanguards/news/2026/november/10/pwhl-unveils-vegas-vanguards-in-expansion-team-identity-launch), then [Tessa Janecke](https://www.thepwhl.com/en/teams/vegas-vanguards/vegas-vanguards-first-round-draft-picks-are-already-leading-the-way) and the [PWHL](https://www.thepwhl.com/en/news/2026/may/13/professional-women-s-hockey-league-expands-to-las-vegas-and-hamilton-ontario-with-2026-27-season-debut). Verify arena, identity and date-sensitive copy before display. This is a coverage test, not a claim of live PWHL integration.
+
+Support discovery with a maintained profile and sourced updates even without props or full stats. Offer Follow only for a stable typed identity with a working destination, persistent follow state and a real update path to Home. Otherwise offer a verified story or another eligible introduction. Never show dead controls.
+
+Back, resume and Profile editing preserve answers. Migrate existing Places, Schools and Interests drafts by meaning. Completed users go straight to Home. Keep supported sign-in optional and merge guest choices without duplicates. Preserve independent athlete, team and league follows across devices for signed-in users.
 
 ## The reveal, using Alief and UT Austin
 
@@ -118,13 +112,13 @@ Home is a personalized, finite, useful daily edition of sports rather than a gen
 
 ### Home layout
 
-- Compact LP header, search and profile access; local date and a large **For You** heading.
-- Horizontally scrollable scopes: **Today** (default), selected schools/places (e.g. Texas, Houston), and **Following** (explicit follows only). Distinguish school from state and hometown from current city in identifiers and accessible labels. The scopes reflect actual chosen affiliations; do not hardcode Texas or Houston for everyone.
-- Lead with the most useful timely item: a featured athlete story, daily briefing, live game or recap. Use a large editorial image when available; text-only fallback is acceptable. A story headline is not a substitute for an actual event or update.
-- **Your people**: horizontal athlete shelf of explicit follows, with names and a See all link to follow management. Suggested people are labeled separately and require confirmation. Tap an athlete to open their profile.
-- **Discover someone new**: a distinct verified relationship with explanation and follow action; do not repeatedly surface a dismissed suggestion.
+- Preserve the existing mobile shell. Apply the [Home content hierarchy](HOMEPAGE-LIVE-UPCOMING-PAST.md) within the native experience. Keep live games first, then featured props, then news and discovery. Pair finals with available inline highlights. Personalization orders eligible items within each section, including the initial viewport.
+- Reflect saved choices on first Home even if the fan follows nobody. Keep explicit Following separate from recommendations.
+
+- **Following** includes athletes, teams and leagues with links to manage each follow.
+- **Discover something new** can recur with a fresh, sourced reason. Suppress stale introductions and already followed targets.
 - Compact update rows below, grouped by relevance/time rather than individually boxed. Display a finite catch-up state; pull to refresh or equivalent updates content without losing scope.
-- Phase 1 bottom navigation: **Home · Scores · Explore · Profile**. Add Fantasy only when Phase 2 is delivered. No Beyond the Game tab or empty future-feature tabs.
+- Retain existing navigation. No new tabs are required.
 
 ### Event-driven feed states
 
@@ -186,6 +180,32 @@ Store the organizer, source, city, event time, last verification and expiry. Rem
 
 ## How to choose recommendations
 
+### Learn from activity across the app
+
+The first ranking uses selected leagues, explicit follows, verified connections and timely content. Keep this deterministic baseline available when activity is empty, cleared, disabled or unavailable. Compare it with the same candidates ranked using recent activity. Start with simple rules.
+
+| Signal | Effect |
+|---|---|
+| Follow, unfollow, change interests | Persist the explicit choice immediately. Remove the follow boost on unfollow. Only a deliberate Follow creates membership. |
+| Open a game, player, team or article | One deliberate open is weak evidence. Repeated visits across sessions matter more. |
+| Watch a highlight or read a story | Count intentional playback progress or active reading when measurable. Exclude autoplay, preloading, background time and passive impressions. |
+| Research a prop or submit a pick | Infer interest in the matchup or athlete. Neither side of a pick establishes loyalty. Keep stakes and pick details out of recommendation events. |
+| Less like this, hide, mute | Reduce similar suggestions, suppress the dismissed item or exclude the muted entity respectively. Explicit exclusions win over activity. Offer undo. Skipping setup is neutral. |
+
+1. Instrument the actual open, reader, player, research, pick and follow handlers across screens. Record an idempotent event ID, scoped guest/account ID, timestamp, action, typed entity ID, surface and content ID where applicable. For recommendations attach introduction ID, reason, rank and ranking version to visible impressions and later actions. Deduplicate retries and repeated renders. Record an impression separately from engagement.
+2. Group by entity and session. Cap repeat signals within a session and decay older evidence. Keep inferred interest weaker than explicit preferences. Apply only a modest related-sport boost and retain space for unfamiliar subjects. Do not turn a team view into a follow of its entire league. Document initial weights and decay, with before/after examples.
+3. Recompute on the next refresh and subsequent visits. Keep the shared edition cache independent of private rankings. Show a plain-language reason such as “You’ve watched several hockey highlights.” Use verified facts for personal connections. Never infer hometown, school attendance or a declared favorite from clicks.
+4. Explain activity use in Profile. Allow disabling activity personalization and clearing history and derived scores while retaining explicit follows. Scope guest history to the device profile, isolate accounts on sign-out, and avoid raw locations, search text and school names in event logs. Document retention and deletion. A failed event write must never block browsing.
+
+### Server agent verification
+
+- Trace [onboarding](../../mobile/Onboarding.js), [navigation and follows](../../mobile/Mobile.js), [league choices](../../mobile/directory.cjs), [Home](../../mobile/NativeHome.js) and [local sections](../../mobile/Boards.js) through persistence, APIs and rendered results. Check current coverage before adding services. Confirm the API environment used by the mobile build.
+- Run the Vegas case above in the app. Change Las Vegas to Houston while the first request is pending, add and clear UT Austin, then go back and resume. Verify no stale fact, no forced permission, unchanged Continue, correct reveal and independent follows that survive restart. Test missing PWHL coverage and league-only setup.
+- Replay two identical profiles against a fixed slate. Only one intentionally watches and revisits hockey across sessions. Show actual events, persisted scores and changed recommendation order after refresh and relaunch. Neither profile should gain a follow. Confirm no effect from autoplay, duplicated requests or the other account. Verify mute, decay, reset and disabled mode against baseline.
+- Compare activity ranking against the baseline with the same content and a stable user assignment. Track first exposure → profile/story open → explicit follow → voluntary engagement with that entity on a different day within 7 and 30 days. Break down athlete, team, league and reason. Separate self-reported new discoveries from first observed interactions. Count each fan–entity pair once per window.
+- Report onboarding completion, time to Home, hides, recommendation diversity and seven-day return across **all starts**, including abandonment. Predefine sample size and meaningful lift before the trial. Keep the simpler baseline if activity fails to improve seven-day repeat engagement or harms guardrails. Report inconclusive samples honestly. Attach builds, fixtures, screenshots, event traces, counts and outstanding gaps separately from component tests.
+
+
 Start with curated records and simple rules. Reuse existing player identities where verified. Record each connection with its type, source, dates when known, and role. Keep birthplace, childhood home, high school, college and employment distinct. A player can transfer, coach or represent several organizations. Keep each period separately.
 
 1. For the reveal, favor specific, independently supported connections. A shared neighborhood plus a shared school is a strong candidate. Exact season overlap is stronger than school alone for a “while you were there” story.
@@ -222,7 +242,7 @@ If fans abandon the questions, reveal a match earlier. If they recognize everyon
 These are proposed implementation acceptance checks, not results. Before production implementation, inspect existing mobile/web entry points, navigation, authentication, APIs, identity mappings, data availability and deployment constraints; record the selected approach and gaps. Avoid rebuilding working components. Exact stack, endpoint contracts, content sourcing/rights and account merge details remain to be decided based on that inspection.
 
 - End-to-end first launch with the Houston/Alief/UT example: choose inputs, reveal a correctly sourced unexpected athlete, follow, arrive at a personalized feed, open a real destination, close/reopen and see the saved choice and a relevant update when available.
-- Exercise all-skip, partial-answer, multiple-school/place, back/resume, zero matches, invalid year, stale/missing data, no network, retry and guest-to-account cases. No invented values or duplicate/lost follows.
+- Exercise required selection and optional skips, partial-answer, multiple-school/place, back/resume, zero matches, invalid year, stale/missing data, no network, retry and guest-to-account cases. No invented values or duplicate/lost follows.
 - Exercise both full light and full dark flows at representative phone widths; verify color/contrast, large text, safe areas, keyboard/search, screen reader controls, theme persistence, and no layout overflow. Keep navigation and data identical.
 - Verify feed state transitions from actual or explicitly labeled test fixtures (scheduled → live → final, delayed/postponed and missing/stale data), simultaneous games, local-date boundary, story/event deduplication, following filters, unfollow and dismissal propagation.
 - Verify every visible action opens a working destination or an honest unavailable state, including returning from detail to the same feed context. Verify real data in the actual client, not only isolated mockups or unit tests.
@@ -234,4 +254,4 @@ Deliver in order: inventory and minimal data/identity contract; theme-aware scre
 
 Free discovery should stand on its own. Test paid historical research, comparisons and lineup tools separately with fans who already seek them. Sponsored competitions, ticket referrals and earned collectibles are later experiments. Disclose paid placements and keep them separate from personal relevance.
 
-The first pilot can run without wagering, a prediction market, tradable assets, a new social network, nationwide ingestion, a full fantasy season or finished game animations. Existing model research has its own evaluation criteria. The mobile decision depends on whether someone discovers a person worth following and comes back to see what happened to them.
+The first pilot can run without wagering, a prediction market, tradable assets, a new social network, nationwide ingestion, a full fantasy season or finished game animations. Existing model research has its own evaluation criteria. The mobile decision depends on whether someone discovers an athlete, team or league worth following and comes back to see what happened to them.
