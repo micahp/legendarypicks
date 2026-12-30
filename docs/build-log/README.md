@@ -26,9 +26,9 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [democrips/2026-12-18-texas-circuit-browser](democrips/2026-12-18-texas-circuit-browser/) | 4 | agent shared folder |
 | [democrips/2026-12-18-texas-circuit-review-dbdc891](democrips/2026-12-18-texas-circuit-review-dbdc891/) | 3 | agent shared folder |
 | [gridiron-physics/2026-12-13-kick-motion](gridiron-physics/2026-12-13-kick-motion/) | 2 | agent shared folder |
+| [gridiron-physics/2026-12-15-ball-ride](gridiron-physics/2026-12-15-ball-ride/) | 4 | agent shared folder |
 | [gridiron-physics/2026-12-15-ball-ride-v2-ball-stays-in-qb-hands](gridiron-physics/2026-12-15-ball-ride-v2-ball-stays-in-qb-hands/) | 4 | agent shared folder |
 | [gridiron-physics/2026-12-15-ball-ride-v3-qb-hands-on-ball](gridiron-physics/2026-12-15-ball-ride-v3-qb-hands-on-ball/) | 1 | agent shared folder |
-| [gridiron-physics/2026-12-15-ball-ride](gridiron-physics/2026-12-15-ball-ride/) | 4 | agent shared folder |
 | [gridiron-physics/2026-12-15-from-micah](gridiron-physics/2026-12-15-from-micah/) | 1 | Micah |
 | [gridiron-physics/2026-12-15-reference](gridiron-physics/2026-12-15-reference/) | 2 | agent shared folder |
 | [gridiron-physics/2026-12-16-browser-test-speed](gridiron-physics/2026-12-16-browser-test-speed/) | 4 | agent shared folder |
@@ -38,8 +38,12 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [gridiron-physics/2026-12-16-play-kickoff-fix](gridiron-physics/2026-12-16-play-kickoff-fix/) | 10 | agent shared folder |
 | [gridiron-physics/2026-12-16-playable-full-game](gridiron-physics/2026-12-16-playable-full-game/) | 10 | agent shared folder |
 | [legendary-picks/2026-11-01-pixel-nfl-hq](legendary-picks/2026-11-01-pixel-nfl-hq/) | 57 | branch feat/pixel-nfl-hq-design |
+| [legendary-picks/2026-12-09-mobile-concepts](legendary-picks/2026-12-09-mobile-concepts/) | 1 | Mobile concept boards, not release captures |
+| [legendary-picks/2026-12-11-mobile-concepts](legendary-picks/2026-12-11-mobile-concepts/) | 4 | Mobile concept boards, not release captures |
+| [legendary-picks/2026-12-12-mobile-concepts](legendary-picks/2026-12-12-mobile-concepts/) | 6 | Mobile concept boards, not release captures |
 | [legendary-picks/2026-12-13-cfp-bracket-browser](legendary-picks/2026-12-13-cfp-bracket-browser/) | 2 | agent shared folder |
 | [legendary-picks/2026-12-17-agent-terminal-on-phone](legendary-picks/2026-12-17-agent-terminal-on-phone/) | 5 | Micah |
+| [legendary-picks/2026-12-22-mobile-concepts](legendary-picks/2026-12-22-mobile-concepts/) | 1 | Mobile concept boards, not release captures |
 | [legendary-picks/2026-12-23-draftkings-research](legendary-picks/2026-12-23-draftkings-research/) | 2 | agent shared folder |
 | [legendary-picks/2026-12-23-from-micah](legendary-picks/2026-12-23-from-micah/) | 1 | Micah |
 | [legendary-picks/2026-12-23-nba-lineups](legendary-picks/2026-12-23-nba-lineups/) | 13 | agent shared folder |
@@ -56,6 +60,7 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [legendary-picks/2026-12-25-prop-history-audit](legendary-picks/2026-12-25-prop-history-audit/) | 1 | agent shared folder |
 | [legendary-picks/2026-12-25-props-performance-browser](legendary-picks/2026-12-25-props-performance-browser/) | 2 | agent shared folder |
 | [legendary-picks/2026-12-25-watch-mobile](legendary-picks/2026-12-25-watch-mobile/) | 4 | agent shared folder |
+| [legendary-picks/2026-12-26-mobile-concepts](legendary-picks/2026-12-26-mobile-concepts/) | 1 | Mobile concept boards, not release captures |
 | [legendary-picks/2026-12-26-pick-results-fold-into-predict](legendary-picks/2026-12-26-pick-results-fold-into-predict/) | 3 | agent shared folder |
 | [legendary-picks/2026-12-26-pick-results-graded-christmas](legendary-picks/2026-12-26-pick-results-graded-christmas/) | 5 | agent shared folder |
 | [legendary-picks/2026-12-27-editorial-image-library](legendary-picks/2026-12-27-editorial-image-library/) | 1 | branch feat/editorial-image-library |
@@ -66,14 +71,25 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [legendary-picks/2026-12-28-fantasy-lobby](legendary-picks/2026-12-28-fantasy-lobby/) | 10 | branch proof/fantasy-lobby-dec26 |
 | [legendary-picks/2026-12-28-from-micah](legendary-picks/2026-12-28-from-micah/) | 3 | Micah |
 | [legendary-picks/2026-12-28-game-story-flat](legendary-picks/2026-12-28-game-story-flat/) | 12 | dev docs/proof |
+| [legendary-picks/2026-12-28-mobile-design](legendary-picks/2026-12-28-mobile-design/) | 4 | Mobile design previews |
 | [legendary-picks/2026-12-28-mobile-home-edition](legendary-picks/2026-12-28-mobile-home-edition/) | 10 | branch proof/mobile-home-edition |
 | [legendary-picks/2026-12-28-playing-hurt-st-brown-card](legendary-picks/2026-12-28-playing-hurt-st-brown-card/) | 3 | branch feat/playing-hurt-st-brown |
 | [legendary-picks/2026-12-29-from-micah](legendary-picks/2026-12-29-from-micah/) | 1 | Micah |
 | [legendary-picks/2026-12-29-houston-comets](legendary-picks/2026-12-29-houston-comets/) | 1 | branch feat/houston-comets |
 | [legendary-picks/2026-12-30-from-micah](legendary-picks/2026-12-30-from-micah/) | 1 | Micah |
+| [legendary-picks/2026-12-30-mobile-design](legendary-picks/2026-12-30-mobile-design/) | 4 | Mobile design previews |
+| [legendary-picks/2026-12-30-mobile-reel](legendary-picks/2026-12-30-mobile-reel/) | 1 | December mobile recap, 26 seconds |
 | [legendary-picks/research-charts](legendary-picks/research-charts/) | 6 | branch feat/ceg-play-export-2026-12-01, branch feat/fbs-archive, branch feat/fbs-data-audit, branch research/nhl-multi-agent-movement-2026-10-23 |
 | [legendary-picks/undated-docs-screenshots](legendary-picks/undated-docs-screenshots/) | 3 | dev docs/screenshots |
 | [local-maps/2026-12-25-gps](local-maps/2026-12-25-gps/) | 7 | agent shared folder |
 | [local-maps/2026-12-25-mockups-and-type](local-maps/2026-12-25-mockups-and-type/) | 2 | agent shared folder |
 | [local-maps/2026-12-26-from-micah](local-maps/2026-12-26-from-micah/) | 1 | Micah |
 | [local-maps/2026-12-26-iphone-fixes](local-maps/2026-12-26-iphone-fixes/) | 9 | agent shared folder |
+
+## December mobile video sources
+
+The [December reel](legendary-picks/2026-12-30-mobile-reel/Legendary-Picks-December.mp4) mixes concepts, app captures and a card prototype. Dates refer to design or capture dates. The cursor, scrolling, chart reveal and ranking transition are editorial animations.
+
+- The early concepts show the first personalized feed and color studies. The December 28 [Home comparison](legendary-picks/2026-12-28-mobile-home-edition/), [props screens](legendary-picks/2026-12-28-app-score-strip/) and [fantasy flow](legendary-picks/2026-12-28-fantasy-lobby/) show the app in development.
+- Reuse the existing [For You design](../design/for-you/For-You-Mobile-v3.png) and [card rotation](legendary-picks/2026-12-28-collectibles-mobile-demo/McDavid-Card.mp4) for the prediction and reward sequence.
+- The latest [Home boards](../design/homepage/LP-Home-Mobile.png), [scrolling feed](../design/homepage/LP-Home-Scroll.png) and [onboarding concept](../design/onboarding/LP-Vegas-Onboarding.png) live in the design folders.
