@@ -1621,6 +1621,7 @@ def ingest_props(batch: PropIngest):
         ingested = 0
         refreshed = 0
         unresolved = 0
+        written = []
         for p in batch.props:
             # Resolve player via identity spine (NEVER silently create)
             roster_league = _roster_league_for_ingest(con, batch.league, p.get("team", ""))
@@ -1665,15 +1666,20 @@ def ingest_props(batch: PropIngest):
                         (now, odds_int, now, existing["id"]))
                 refreshed += 1
             elif odds_int is not None:
-                con.execute(
+                inserted = con.execute(
                     "INSERT INTO props(game_id,player_id,market,line,side,source,captured_at,odds,odds_captured_at) VALUES(?,?,?,?,?,?,?,?,?)",
                     (game_id, player_id, p["market"], p["line"], p["side"], source, now, odds_int, now))
                 ingested += 1
             else:
-                con.execute(
+                inserted = con.execute(
                     "INSERT INTO props(game_id,player_id,market,line,side,source,captured_at) VALUES(?,?,?,?,?,?,?)",
                     (game_id, player_id, p["market"], p["line"], p["side"], source, now))
                 ingested += 1
+            if batch.league == "nfl":
+                written.append((existing["id"] if existing else inserted.lastrowid,
+                                game_id, player_id, source, None, p["player_name"], p.get("team")))
+        if written:
+            nfl.audit_batch(con, written)
         con.commit()
     return {"status": "ok", "game_id": game_id, "ingested": ingested,
             "refreshed": refreshed, "unresolved": unresolved, "link": link_outcome}
@@ -1695,6 +1701,7 @@ def capture_odds(batch: CaptureOddsIn):
         # Build a map of existing props: (player_id, market, line, side) -> prop_id + existing odds_opp
         existing = {}
         nfl_games = {}
+        written = []
         if batch.league != "nfl":
             for r in con.execute(
                 "SELECT p.id, p.player_id, p.market, p.line, p.side, p.odds "
@@ -1727,6 +1734,9 @@ def capture_odds(batch: CaptureOddsIn):
                 from bovada_scraper.direct import _event_start_iso
                 from espn_client.scoreboard import _slate_day
                 start = _event_start_iso(p)
+                if not start or start <= now:
+                    unmatched += 1
+                    continue
                 key = (_slate_day("nfl", start), p.get("home_team"), p.get("away_team"))
                 if key not in nfl_games:
                     scheduled = nfl.fixture(con, *key)
@@ -1737,7 +1747,7 @@ def capture_odds(batch: CaptureOddsIn):
                             game = nfl.game_row(con, scheduled)
                         except ValueError:
                             logger.warning("Ambiguous NFL odds fixture %s", key)
-                    nfl_games[key] = game["id"] if game else None
+                    nfl_games[key] = game["id"] if game and game["espn_event_id"] else None
                 game_id = nfl_games[key]
                 if not game_id:
                     unmatched += 1
@@ -1750,7 +1760,7 @@ def capture_odds(batch: CaptureOddsIn):
             mkey = (game_id, player_id, mkt, line)
             if mkey not in by_market:
                 by_market[mkey] = {}
-            by_market[mkey][side] = {"player_id": player_id, "odds": odds_int}
+            by_market[mkey][side] = {"name": pname, "team": p.get("team"), "odds": odds_int}
 
         # Write snapshots
         for mkey, sides in by_market.items():
@@ -1791,12 +1801,17 @@ def capture_odds(batch: CaptureOddsIn):
                 con.execute(
                     "INSERT OR IGNORE INTO prop_odds_snapshots(prop_id, side, odds, odds_opp, captured_at, de_vig_status) VALUES(?,?,?,?,?,?)",
                     (prop_info["prop_id"], s, sdata["odds"], odds_opp, now, de_vig))
+                if batch.league == "nfl":
+                    written.append((prop_info["prop_id"], game_id, player_id, "bovada",
+                                    None, sdata["name"], sdata["team"]))
                 snapshots += 1
                 if de_vig == "paired":
                     paired += 1
                 else:
                     single += 1
 
+        if written:
+            nfl.audit_batch(con, written)
         con.commit()
 
     return {

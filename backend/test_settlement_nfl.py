@@ -190,10 +190,10 @@ def test_published_log_zero_inactive_withheld_and_half_sack_are_distinct():
                                       game_id TEXT, team TEXT, stats TEXT, source TEXT);
         CREATE TABLE nfl_snap_counts(player_id INT, season INT, week INT, team TEXT,
                                      off_snaps INT, def_snaps INT, st_snaps INT);
-        CREATE TABLE player_game_availability(league TEXT, player_id INT, game_id TEXT, played INT);
+        CREATE TABLE player_game_availability(league TEXT, player_id INT, game_id TEXT, played INT, team TEXT);
         INSERT INTO nfl_schedule VALUES('week-1',2026,1,'2026-08-20','LV','HOU','401873286');
         INSERT INTO nfl_snap_counts VALUES(10,2026,1,'LV',0,10,0);
-        INSERT INTO player_game_availability VALUES('nfl',12,'week-1',0);
+        INSERT INTO player_game_availability VALUES('nfl',12,'week-1',0,'LV');
         INSERT INTO player_game_logs VALUES
           ('nfl',13,2026,'1','week-1','HOU','{"def_sacks":0.5}','nflverse_weekly'),
           ('nfl',14,2026,'1','week-1','LV','{"rec":1,"rec_yds":9}','nflverse_weekly');
@@ -205,6 +205,7 @@ def test_published_log_zero_inactive_withheld_and_half_sack_are_distinct():
           (5,1,'kicking_points',6.5,'over',11);
     """)
     result = settlement.settle_game(con, 1)
+    assert result.pop("identity_holds") == {5: "no_game_evidence"}
     assert result == {"settled": 2, "void": 1, "unmappable": 0, "pending": 2, "errors": 0}
     assert list(map(tuple, con.execute(
         "SELECT prop_id, actual_value, hit FROM prop_results ORDER BY prop_id"

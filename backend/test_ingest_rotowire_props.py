@@ -327,9 +327,10 @@ class RotowirePropsTests(unittest.TestCase):
         rw.bind_player_source_key(self.con, "nfl", "5971", stale, "2026-09-01")
         self.con.commit()
         rows, _ = rw.parse(payload(player_name="Ted Hurst", team="TB", home="TB", away="ATL"), "nfl")
-        self.assertEqual(rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")["new"], 4)
-        self.assertEqual(self.scalar("SELECT player_id FROM player_source_ids"), live)
-        self.assertEqual(self.scalar("SELECT DISTINCT player_id FROM props"), live)
+        self.assertEqual(rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")["new"], 0)
+        self.assertEqual(self.scalar("SELECT player_id FROM player_source_ids"), stale)
+        self.assertEqual(self.scalar("SELECT count(*) FROM props"), 0)
+        self.assertEqual(self.scalar("SELECT reason FROM unresolved_players"), "source_identity_conflict")
         for row in rows:
             row["home"], row["away"] = "LAR", "SF"
         self.assertEqual(rw.ingest(rows, "nfl", captured_at="2026-09-12T00:00Z")["new"], 0)

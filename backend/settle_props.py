@@ -213,6 +213,8 @@ def _main(dry_run: bool = False, league: str = "", through: str = "",
         print(f"    settled={result.get('settled',0)} void={result.get('void',0)} "
               f"unmappable={result.get('unmappable',0)} pending={result.get('pending',0)} "
               f"errors={result.get('errors',0)}")
+        if result.get("identity_holds"):
+            print(f"    NFL identity holds (prop ID -> reason): {result['identity_holds']}")
         if result.get("msg"):
             print(f"    {result['msg']}")
         if result.get("error_msg"):
