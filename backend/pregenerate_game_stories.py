@@ -20,7 +20,7 @@ Usage:
    default --days 2 = today + tomorrow, and --days 2 with --finals =
    today + yesterday)
 """
-import sys, datetime as dt
+import os, sys, datetime as dt
 import espn_client as espn
 from _core import generate_game_story
 from league_offering import offered_leagues
@@ -106,6 +106,11 @@ def main():
         print(f"[{lg}] {len(games)} {kind} discovered, {new} stories written")
     label = "recaps" if finals else "stories"
     print(f"DONE: {total_seen} games seen, {total_new} {label} cached")
+
+    # Finish all existing previews first. A digest failure cannot prevent publication.
+    if not finals and os.environ.get("LP_PICK_DIGEST_AI") == "1":
+        from pick_digest import warm
+        warm(leagues)
 
 
 if __name__ == "__main__":

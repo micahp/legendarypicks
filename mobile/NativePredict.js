@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { requestJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
+import PickDigest from './PickDigest';
 import SportIcon from './SportIcon';
 import TeamLogo from './TeamLogo';
 import {
@@ -240,6 +241,7 @@ export default function NativePredict({ navigate, initialLeague }) {
                     <TeamLine league={isEsports ? (match.title === 'Call of Duty' ? 'cod' : 'esports') : match.league}
                       name={match.teamB} logo={match.logoB} seed={match.seedB} align="right" />
                   </View>
+                  {!locked && match.digest ? <PickDigest match={match} /> : null}
                   <View style={styles.actions}>
                     {existing ? (
                       <>
