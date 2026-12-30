@@ -70,7 +70,13 @@ def roster_check(con, r, old, new):
                        (game["start_time"], f["start_time"])).fetchone()[0]:
         return "kickoff_conflict", None
     evidence = nfl.game_teams(con, f["game_id"])
-    if old in evidence:
+    # Snap counts are weekly, so they also list players from the week's other games. A
+    # stored player seen only on a third club that week was not in this game. Any row for
+    # this game itself, or a snap for one of its two clubs, still holds the prop.
+    in_game = any(con.execute(f"SELECT 1 FROM {table} WHERE league='nfl' AND game_id=? AND player_id=?",
+                              (f["game_id"], old)).fetchone()
+                  for table in ("player_game_logs", "player_game_availability"))
+    if in_game or evidence[old] & {f["home"], f["away"]}:
         return "old_player_present", None
     clubs = evidence[new]
     if len(clubs) != 1 or not clubs <= {f["home"], f["away"]}:

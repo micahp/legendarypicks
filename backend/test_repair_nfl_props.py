@@ -180,3 +180,17 @@ def test_conflicting_active_namesake_and_refresh(tmp_path, monkeypatch):
         rw.ingest(rows, "nfl", captured_at="2026-09-12T01:00Z")
     assert con.execute("SELECT DISTINCT captured_at FROM props").fetchone()[0] == now
     con.close()
+
+
+def test_stored_player_on_another_club_that_week_does_not_block_the_move(replay):
+    # Snap counts are weekly. Byron Murphy (MIN cornerback) playing for Minnesota in
+    # another game of the same week shows the Seattle prop is not his, so the move stands.
+    con, pairs, scope = replay
+    con.execute("INSERT INTO nfl_snap_counts VALUES(2026,1,16129,'MIN',60,0,0)")
+    con.commit()
+    plan = repair.run(con, {16129:pairs[16129]}, {915839:scope[915839]})
+    assert plan["held"] == {} and 915839 in plan["changes"]
+    # Snaps for a club in this game still hold the prop for review.
+    con.execute("UPDATE nfl_snap_counts SET team='SEA' WHERE player_id=16129")
+    con.commit()
+    assert repair.run(con, {16129:pairs[16129]}, {915839:scope[915839]})["held"][915839] == "old_player_present"
