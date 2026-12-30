@@ -6,8 +6,7 @@ import type { Edition, Lead } from './types'
 
 const gameKey = (lead: Lead) => `${lead.league}/${lead.game_id}`
 
-// `ordered`: the slides in phase order from the homepage feed (gameFeed.ts), so the first slide
-// matches the highest active phase. Editorial selection and free cards are unchanged.
+// Home puts upcoming props first while retaining access to frozen research.
 export default function FeaturedGames({ edition, ordered }: { edition: Pick<Edition, 'lead' | 'discoveries' | 'free_research'>; ordered?: Lead[] }) {
   const { lead, discoveries, free_research } = edition
   const games = ordered || (lead ? [lead, ...discoveries] : discoveries)
@@ -27,7 +26,7 @@ export default function FeaturedGames({ edition, ordered }: { edition: Pick<Edit
   return (
     <section aria-label="Featured games" className="mb-8 mt-3 space-y-2 md:mb-10"
       {...(slides.length > 1 ? swipe : {})}>
-      <FeaturedControls item="game" index={index} choose={choose}
+      <FeaturedControls item="prop" index={index} choose={choose}
         cards={slides.map(g => ({ key: gameKey(g), label: g.header }))} />
       <div key={gameKey(game)} aria-live="polite" className={`grid items-stretch gap-5 ${chart ? 'md:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]' : ''}`}>
         <LeadStory lead={game} />

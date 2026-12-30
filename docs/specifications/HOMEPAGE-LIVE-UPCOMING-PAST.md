@@ -5,17 +5,19 @@ Repository [micahp/legendarypicks](https://github.com/micahp/legendarypicks) · 
 
 ## Product decision
 
-Keep the homepage. Order its game-related content **Live → Upcoming → Past** on phone and desktop. A fan should see what just happened, what to look for next, then how games ended. A play tap starts the video exactly where its thumbnail was. No modal, separate Watch page, new tab, or navigation for playback.
+December 29 revision. On phone and desktop, show **Score strip → Featured props → Live scores → Live highlights → Upcoming → Final scores → End-of-day highlights**. Omit empty sections. Keep participation and prop research above video. A play tap starts the video exactly where its thumbnail was. No modal, separate Watch page, new tab, or navigation for playback.
 
 The [interactive prototype](https://lp-witching-hour.sunnypath128.chatgpt.site) illustrates clip cards and continuous viewing. Its dialog, standalone header, browser polling of ESPN, and dated replay fallback are prototype shortcuts. Do not port them. This brief supersedes earlier homepage ordering and the prototype's player behavior. Keep existing LP styling, capabilities and access rules. The scope is the web homepage. No native app rewrite, new rewards system, or changes to production.
 
 ## What the fan sees
 
-Keep the existing navigation and compact Score Strip. Below the strip, the first game feature belongs to the first nonempty phase. Render one scrollable page. Fans should never have to switch tabs to see the next phase.
+Keep the existing navigation and compact Score Strip. The prop carousel follows the strip and sits outside all game phases. Render one scrollable page. Fans should never have to switch tabs to see the next phase.
 
 | Section | First thing visible | Additional content |
 | --- | --- | --- |
-| Live | Matchup, score, period, clock, play headline and inline video | Other live moments, game link, verified prop progress and current game stories |
+| Featured props | Editorial prop headline and research chart when available | Carousel controls and research link |
+| Live | Matchup, score, period and clock | Game link, verified prop progress and current game stories |
+| Live highlights | Compact clip cards beneath the scores | Matchup, live score, play context and individual inline playback |
 | Upcoming | Next start time, matchup, pregame lead and summary | Featured prop, line, provider, existing projection and history where available, preview and research links |
 | Past | Final score, OT or other result detail, postgame headline and recap | Inline decisive plays or recap video, verified results of featured props and a link to the full game |
 
@@ -23,7 +25,7 @@ Keep the existing navigation and compact Score Strip. Below the strip, the first
 
 ### Fit this into the current page
 
-- Keep Score Strip as quick navigation. Keep Featured Games and its controls. Make its first slide match the highest active phase and let the carousel serve as that phase's featured slot. When Live has no eligible editorial slide, lead with a live score or moment and place the existing carousel in its applicable phase. Never let a frozen pregame hero outrank a live game. Preserve access to all existing slides. Don't repeat an identical hero immediately below it.
+- Preserve carousel controls, artwork, chart access and free-card eligibility. Open with upcoming props in editorial order, then frozen live and final research. Keep the Live heading below the carousel. Never put video or a playlist control in a phase heading.
 - Keep Today’s Stories, Discoveries, Free Research Today and Trending Research. Place game-specific entries with their game. Preserve full lists, charts, links, disclosures and controls. Keep general trending, discovery and research entry points accessible even on an empty slate. Use shared grouping for game-bound rows in the default research view. Preserve user-selected research filters, searches, sorts and pagination.
 - Keep Today’s Games, Around the Leagues, Your Picks and the full Research Section. Preserve the desktop sidebar and existing phone equivalents. Retain unrelated news and tools in their existing relative order as far as possible. Do not push them behind an unbounded stream of clips. Use a compact initial set plus “Show more” inside each phase. Do not duplicate cards solely to preserve a section name.
 - Preserve existing theme tokens, light and dark modes, spacing, focus treatment and mobile score readability. Use one shared game ordering function and one mounted player across responsive layouts. CSS-hidden duplicate trees must not start extra fetches, audio or video.
@@ -40,7 +42,7 @@ Keep the existing navigation and compact Score Strip. Below the strip, the first
 ## Inline video and Watch all
 
 - Reserve the media area using the poster aspect ratio. Show duration and source when known. Clicking the poster or keyboard-activating Play mounts the player **in the same card** with native or provider controls, captions where supplied, volume, seek and optional user-initiated fullscreen. Use playsInline. Keep the score, headline and separate Game link visible. Do not make the whole card a navigation target.
-- Only one clip plays at a time. Starting another stops the previous player and any conflicting LP game radio. No unrequested autoplay on page load. Standalone playback ends in place. **Watch all** starts at the first playable highlight in the selected section and advances in the same inline player, updating the matchup, score, headline, timestamp and link with each clip. Provide Previous, Next and Stop. End after the last clip. Do not loop or scroll the user down the page.
+- Only one clip plays at a time. Starting another stops the previous player and any conflicting LP game radio. No unrequested autoplay on page load. Standalone playback ends in place. **Watch all** appears only below Final scores in End-of-day highlights after the current scoreboard confirms all non-canceled, non-postponed games are final. Hide it for an empty or incomplete slate, stale scores, missing scoreboards or no eligible clips. Exclude historical finals outside the current slate. It starts with the first eligible play and advances in the same inline player, updating the matchup, score, headline, timestamp and link with each clip. Provide Previous, Next and Stop. End after the last clip. Do not loop or scroll the user down the page.
 - Snapshot the ordered queue on start. New arrivals show a count or refresh affordance without interrupting playback. Never replace a playing DOM node or reset the viewer's position on a routine score refresh. If the game ends during playback, update the badge to Final immediately, preserve playback in place, then reconcile placement on stop or completion. Remove dead entries, avoid duplicate playback, and stop cleanly after bounded failures. If the browser blocks advancement, offer one-tap resume.
 - Use only supported playable sources. A publisher page URL does not establish embed capability. For a link-only source, show a clearly labeled publisher link and no false Play control. If a supported embed fails, keep the score and story, show Retry and source link, and let continuous mode skip the unavailable clip. Never substitute unrelated footage. Do not download or rehost video. No raw HTML from provider data.
 
@@ -64,9 +66,9 @@ No per-card polling or upstream requests triggered by scrolling. Do not fetch pl
 
 Record the current desktop and phone section inventory before editing. Use a mixed slate containing a live game without video, a late scoring play, two upcoming starts, a final with recap and one awaiting recap. Compare the same fixture before and after.
 
-- [ ] Both layouts show Live → Upcoming → Past in visual and keyboard order. All prior homepage functions remain reachable. Test live-only, upcoming-only, finals-only and empty slates.
+- [ ] Both layouts show featured props above live scores, compact highlights below scores, then Upcoming and Final scores in visual and keyboard order. All prior homepage functions remain reachable. Test live-only, upcoming-only, finals-only and empty slates.
 - [ ] Replay pre → in → post without reloading. Verify delayed clip, delayed recap, overtime, midnight crossover, corrected score, partial response and a postponed game. No duplicates, lost items or false live labels.
-- [ ] Test on mobile and desktop with real supported footage. Confirm playback time advances inline, route stays unchanged, no dialog opens, and only one audio source plays. Let Watch all finish at least three clips across two games without manual Next. Verify end, blocked playback, failed source and refresh during playback.
+- [ ] Test on mobile and desktop with real supported footage. Confirm playback time advances inline, route stays unchanged, no dialog opens, and only one audio source plays. Check that Watch all is absent with any live or upcoming game. On a completed slate let Watch all finish at least three clips across two games without manual Next. Verify end, blocked playback, failed source and refresh during playback.
 - [ ] Verify pregame lines freeze correctly, pending results stay pending, and guest, Free and Pro views preserve access rules. Check research search, chart opens, news, carousel, picks and game links.
 - [ ] Run applicable homepage, highlights, NHL goals and story tests plus frontend type checks and build. Check network traces for zero video streams before Play, no duplicate desktop/mobile requests and no request count proportional to card count. Confirm a new cached clip appears by the next successful visible refresh.
 - [ ] Return branch and SHA, desktop and phone screenshots, playback recording, provider-by-provider results, before/after request counts and unresolved gaps. Distinguish fixture results from real server and browser evidence. A source link alone fails inline playback acceptance for that provider. Leave merge and deployment for separate approval.

@@ -1,7 +1,7 @@
 import {
   buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, mergeLive, nhlClips, orderMoments,
   phaseOf, pinOf, witchingHour, editionFeed, needsRefresh, reconcileEdition, clipKey, fillFailed,
-  markUnread,
+  markUnread, recapQueue,
 } from './gameFeed'
 import { kickerTime } from './format'
 import type { HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
@@ -82,26 +82,11 @@ describe('homepage game feed', () => {
     expect(buildGameFeed({ edition, scoreboard: ended }).unmatched.free.map((c) => c.game_id)).toEqual(['U1'])
   })
 
-  it('leads the carousel with the highest active phase, never a frozen pregame hero over a live game', () => {
-    // A live slide with its own live headline leads Live.
-    const current = { phase: 'live' as const, headline: 'Chicago leads Green Bay 7–0' }
-    const live = { ...edition, discoveries: [...edition.discoveries, lead('L1', { frozen: true, state: 'in', current })] }
+  it('keeps actionable props first even when a frozen live prop was the editorial lead', () => {
+    const live = { ...edition, lead: lead('L1', { frozen: true, state: 'in' }), discoveries: [edition.lead, ...edition.discoveries] }
     const f = buildGameFeed({ edition: live })
-    expect(f.slides.map((l) => l.game_id)).toEqual(['L1', 'U1', 'U2', 'ZZ', 'P1'])
-    expect(f.carouselPhase).toBe('live')
-    expect(f.featuredKey).toBe('nfl:L1')
-    // A pregame story whose game has started is not a live slide: its line is off the board.
-    // While an upcoming game has a story, that story leads and Live leads with its scores.
-    const frozen = { ...edition, discoveries: [...edition.discoveries, lead('L1', { frozen: true, state: 'in' })] }
-    const g = buildGameFeed({ edition: frozen })
-    expect(g.slides.map((l) => l.game_id)).toEqual(['U1', 'U2', 'ZZ', 'L1', 'P1'])
-    expect(g.carouselPhase).toBe('upcoming')
-    expect(g.featuredKey).toBe('nfl:U1')
-    // Once every story's game has started, the started stories still show, live before final.
-    const started = { ...edition, lead: lead('L1', { frozen: true, state: 'in' }), discoveries: [lead('P1', { frozen: true, state: 'post' })] }
-    expect(buildGameFeed({ edition: started }).slides.map((l) => l.game_id)).toEqual(['L1', 'P1'])
-    // Without a live slide the carousel belongs to Upcoming and Live leads on its own.
-    expect(buildGameFeed({ edition }).carouselPhase).toBe('upcoming')
+    expect(f.slides.map(l => l.game_id)).toEqual(['U1', 'U2', 'ZZ', 'L1', 'P1'])
+    expect(f.featuredKey).toBe('nfl:U1')
     // Every existing slide stays reachable, including one for a game off today's slate.
     expect(buildGameFeed({ edition }).slides.map((l) => l.game_id)).toEqual(['U1', 'U2', 'ZZ', 'P1'])
   })
@@ -109,7 +94,7 @@ describe('homepage game feed', () => {
   it('keeps every phase empty but useful when nothing is on', () => {
     const f = buildGameFeed({ edition: { scoreboard: [], lead: null, discoveries: [], stories: [], free_research: [] } })
     expect([f.live, f.upcoming, f.past].every((p) => p.length === 0)).toBe(true)
-    expect(f.carouselPhase).toBeNull()
+    expect(f.slides).toEqual([])
   })
 
   it('respects schedule exceptions before the normal state and never calls a cancellation Final', () => {
@@ -389,4 +374,27 @@ describe('transitions between edition refreshes', () => {
     expect(held.live.some(i => i.game.game_id === 'U1')).toBe(true)
     expect(buildGameFeed({ edition, clips, scoreboard }).past[0].clips).toEqual(clips)
   })
+})
+
+it('restricts the recap to a verified completed slate and excludes historical games', () => {
+  const final = game('P1', 'post')
+  const feed = buildGameFeed({ edition, scoreboard: [final, game('P2', 'post')],
+    clips: [clip('today', { game_id: 'P1' }), clip('old', { game_id: 'P2' })] })
+  const live = editionFeed({ scoreboard: [final], day: '2026-12-28', generated_at: '' })
+  expect(recapQueue(feed, live).map(c => c.clip_id)).toEqual(['today'])
+  expect(recapQueue(feed, null)).toEqual([])
+  for (const extra of [game('x', 'in'), game('x', 'pre'), game('x', 'post', { stale: true }),
+    game('x', 'in', { flag: 'suspended' }), game('x', 'pre', { flag: 'delayed' })]) {
+    expect(recapQueue(feed, { ...live, scoreboard: [final, extra] })).toEqual([])
+  }
+  expect(recapQueue(feed, { ...live, scoreboard: [] })).toEqual([])
+  expect(recapQueue(feed, { ...live, failed: ['nba'] })).toEqual([])
+  expect(recapQueue(feed, { ...live, absent: { scoreboard_nba_yesterday: 'missing' } })).toEqual([])
+  expect(recapQueue(feed, { ...live, scoreboard: [final, game('x', 'pre', { flag: 'postponed' })] })).toHaveLength(1)
+})
+
+it('orders untimed NHL goals by score within the same game', () => {
+  const goal = (id: string, away: number, home: number) => clip(id, { league: 'nhl', published_at: null,
+    play_score: { away, home, period: 2 } })
+  expect(orderMoments([goal('a', 1, 0), goal('z', 3, 1)])[0].clip_id).toBe('z')
 })
