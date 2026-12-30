@@ -22,7 +22,7 @@ describe('leagues list', () => {
   it.each([
     ['Soccer', '/leagues/soccer?tab=scores'],
     ['MLB', '/leagues/mlb?tab=schedule'],
-    ['NBA', '/leagues/nba?tab=model'],
+    ['NBA', '/leagues/nba?tab=for-you'],
     ['NCAAF', '/leagues/ncaaf?tab=model'],
     ['Esports', '/leagues/esports?tab=live'],
   ])('lists %s with a card linking to its league destination', async (name, href) => {

@@ -33,7 +33,7 @@ type Forecast = {
 }
 
 type Model = { id: string; label: string; version: string; projects_scores: boolean; note: string }
-type Game = {
+export type Game = {
   game_id: string
   scheduled_start_utc: string
   home_team: string
@@ -53,7 +53,7 @@ type RecordSummary = {
   winner_log_loss: number | null
   unlocked?: { previewed: number; graded: number; winner_brier: number | null }
 }
-type Payload = {
+export type Payload = {
   season: number
   state: string
   default_model: string

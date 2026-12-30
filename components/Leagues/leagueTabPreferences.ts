@@ -6,9 +6,10 @@ export const LEAGUE_TAB_PREFERENCES_CHANGED = 'lp:league-tab-preferences-changed
 
 export type LeagueDestinationTab = HubTab | 'scores' | 'live'
 
-const ACTIVE_MODEL_LEAGUES = new Set(['nba', 'ncaaf', 'nfl', 'nhl', 'tennis'])
+const ACTIVE_MODEL_LEAGUES = new Set(['ncaaf', 'nfl', 'nhl', 'tennis'])
 
 export function defaultLeagueTab(league: string): LeagueDestinationTab {
+  if (league === 'nba') return 'for-you'
   if (ACTIVE_MODEL_LEAGUES.has(league)) return 'model'
   if (league === 'soccer') return 'scores'
   if (league === 'esports') return 'live'
@@ -16,6 +17,7 @@ export function defaultLeagueTab(league: string): LeagueDestinationTab {
 }
 
 const knownTabs = new Set<HubTab>([
+  'for-you',
   'camp',
   'standings',
   'stats',

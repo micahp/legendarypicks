@@ -13,7 +13,7 @@ const article = { id: 1, league: 'mls', headline: 'CAS to hear appeal',
   url: 'https://y.example', source: 'ESPN', published: '2026-08-17T12:00:00Z',
   summary: '', image_url: null, source_count: 1, sources: [] }
 const editorial = (featured: typeof article[] = [], latest: typeof article[] = []) =>
-  ({ data: { featured, latest, leagues: ['mls', 'tennis'] }, loading: false, retry: jest.fn() })
+  ({ data: { featured, latest, leagues: ['mls', 'tennis'] }, loading: false, error: null, retry: jest.fn() })
 
 beforeEach(() => mockFeed.mockReturnValue(editorial([article])))
 

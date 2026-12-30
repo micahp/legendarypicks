@@ -111,7 +111,7 @@ function ProButton() {
   return <Link href="/pro" className="whitespace-nowrap rounded-lg bg-lp-accent px-3 py-1.5 text-sm font-extrabold text-lp-on-accent hover:opacity-90">Go Pro</Link>
 }
 
-const TAB_ICONS: Record<string, JSX.Element> = {
+const TAB_ICONS: Record<string, React.ReactElement> = {
   Home: <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" />,
   Scores: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14M3 12h18" /></>,
   Props: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
@@ -183,6 +183,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </footer>
       <BottomNav pathname={pathname} themed={themed} />
       <style jsx global>{`
+        @media (max-width: 359px) {
+          .lp-global-header-inner { gap: 4px; padding-inline: 10px; }
+          .lp-global-header-inner > a > span:last-child { font-size: 14px; }
+        }
+
         .lp-global-footer:has(+ .lp-bottom-nav section) {
           padding-bottom: calc(9rem + env(safe-area-inset-bottom));
         }

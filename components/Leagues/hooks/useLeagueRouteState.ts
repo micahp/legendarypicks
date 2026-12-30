@@ -48,7 +48,9 @@ export function useLeagueRouteState() {
           ? ['standings', 'stats', 'schedule', 'model', 'news']
         : league === 'ncaaf'
           ? ['standings', 'stats', 'schedule', 'model', 'playoff-tracker', 'cfb-playoff', 'news']
-        : league === 'mlb' || league === 'nba'
+        : league === 'nba'
+          ? ['for-you', 'model', 'standings', 'stats', 'schedule', 'news']
+        : league === 'mlb'
           ? ['standings', 'stats', 'schedule', 'model', 'news']
           : ['standings', 'stats', 'schedule', 'news']
 
