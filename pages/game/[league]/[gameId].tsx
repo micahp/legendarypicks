@@ -448,6 +448,7 @@ export default function GameDetailPage() {
       {radio && (
         <div id="game-radio" className="flex justify-center">
           <GameRadioButton key={gameId + ':' + radio.stream} src={radio.stream} team={radio.team}
+            league={lg} away={teamCode(ctx?.away_team)} home={teamCode(ctx?.home_team)}
             station={radio.display} live={phase === 'in'} blackout={blackout} />
         </div>
       )}

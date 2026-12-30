@@ -258,7 +258,8 @@ export default function GameCard(g: GameProps) {
           Either one alone sits on the left. */}
       {(g.isPreseason || radio) && (
         <div className="mt-2 flex items-center justify-between gap-2">
-          {radio && <GameRadioButton src={radio.stream} team={radio.team} station={radio.display} live={g.status === 'LIVE'} blackout={blackout} />}
+          {radio && <GameRadioButton src={radio.stream} team={radio.team} station={radio.display}
+            league={g.league} away={g.awayTeam?.teamId} home={g.homeTeam?.teamId} live={g.status === 'LIVE'} blackout={blackout} />}
           {g.isPreseason && <div className="text-xs text-zinc-500">Preseason</div>}
         </div>
       )}

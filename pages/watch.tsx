@@ -1,5 +1,5 @@
 import Head from 'next/head'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 type BroadcastStatus = 'live' | 'upcoming' | 'ended'
 
@@ -23,13 +23,7 @@ type BroadcastPayload = {
 const STATUS_COPY: Record<BroadcastStatus, string> = {
   live: 'Live now',
   upcoming: 'Upcoming',
-  ended: 'Broadcast ended · replay',
-}
-
-function statusClass(status: BroadcastStatus) {
-  if (status === 'live') return 'border-red-500/30 bg-red-500/10 text-red-400'
-  if (status === 'upcoming') return 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-  return 'border-zinc-700 bg-zinc-800/70 text-zinc-400'
+  ended: 'Replay',
 }
 
 function startLabel(startsAt: string) {
@@ -42,9 +36,9 @@ function YouTubePlayer({ broadcast }: { broadcast: WatchBroadcast }) {
   const suffix = origin ? `?rel=0&origin=${encodeURIComponent(origin)}` : '?rel=0'
 
   return (
-    <div className="aspect-video overflow-hidden rounded-xl border border-zinc-800 bg-black">
+    <div className="aspect-video bg-black">
       <iframe
-        className="h-full w-full"
+        className="block h-full w-full border-0"
         src={`https://www.youtube.com/embed/${broadcast.videoId}${suffix}`}
         title={`${broadcast.title}, ${broadcast.competition}`}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -55,63 +49,89 @@ function YouTubePlayer({ broadcast }: { broadcast: WatchBroadcast }) {
 }
 
 export default function WatchPage() {
+  const player = useRef<HTMLElement>(null)
+  const [selected, select] = useState<string>()
+  const [attempt, retry] = useState(0)
   const [data, setData] = useState<BroadcastPayload | null>(null)
   const [error, setError] = useState(false)
 
   useEffect(() => {
+    setError(false)
     let active = true
     fetch('/api/watch/broadcasts', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error('watch broadcasts unavailable')))
       .then((payload: BroadcastPayload) => { if (active) setData(payload) })
       .catch(() => { if (active) setError(true) })
     return () => { active = false }
-  }, [])
+  }, [attempt])
 
   const broadcasts = data?.broadcasts ?? []
-  const live = broadcasts.filter((broadcast) => broadcast.status === 'live')
-  const upcoming = broadcasts.filter((broadcast) => broadcast.status === 'upcoming')
+  const current = broadcasts.find(row => row.id === selected) ?? broadcasts[0]
 
   return (
     <>
       <Head><title>Watch | Legendary Picks</title></Head>
-      <div className="space-y-8">
-        <header className="flex items-start justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-emerald-400">Official broadcasts</p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-zinc-50">Watch</h1>
-            <p className="mt-2 max-w-2xl text-sm text-zinc-400">Free official broadcasts verified to play here. No link-outs and no guessed streams.</p>
-          </div>
-          {live.length > 0 ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-red-400"><span className="h-1.5 w-1.5 rounded-full bg-red-400" />Live</span> : null}
-        </header>
-
+      <div className={broadcasts.length > 1 ? '' : 'mx-auto max-w-4xl'}>
+        <h1 className="mb-4 text-3xl font-black tracking-tight">Watch</h1>
         {error ? (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">Verified broadcasts are unavailable right now. Nothing has been substituted.</div>
+          <div role="alert" className="rounded-xl bg-lp-card p-5">
+            Broadcasts couldn’t load.
+            <button className="ml-3 font-bold text-lp-accent" onClick={() => retry(attempt + 1)}>Retry</button>
+          </div>
         ) : !data ? (
-          <div className="space-y-3 animate-pulse"><div className="h-5 w-32 rounded bg-zinc-800" /><div className="aspect-video rounded-xl bg-zinc-800" /></div>
-        ) : broadcasts.length === 0 ? (
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5 text-sm text-zinc-400">No verified embeddable broadcasts are on the board right now.</div>
+          <div role="status" className="aspect-video animate-pulse rounded-xl bg-lp-sunk"><span className="sr-only">Loading broadcasts</span></div>
+        ) : !current ? (
+          <p className="rounded-xl bg-lp-card p-5 text-lp-muted">No broadcasts available right now.</p>
         ) : (
-          <section className="space-y-4">
-            {live.length === 0 ? <p className="text-sm text-zinc-400">{upcoming.length > 0 ? 'No verified broadcast is live right now. The next ones are below.' : 'No verified embeddable broadcast is live right now. Verified completed broadcasts remain available below.'}</p> : null}
-            <div className="grid gap-5 lg:grid-cols-2">
-              {broadcasts.map((broadcast) => (
-                <article key={broadcast.id} className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-                  <div className="mb-3 flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">{broadcast.competition}</p>
-                      <h2 className="mt-1 text-lg font-bold text-zinc-100">{broadcast.title}</h2>
-                      {broadcast.status === 'upcoming' && broadcast.startsAt ? <p className="mt-1 text-sm text-amber-300">Starts {startLabel(broadcast.startsAt)}</p> : null}
-                    </div>
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${statusClass(broadcast.status)}`}>{STATUS_COPY[broadcast.status]}</span>
-                  </div>
-                  <YouTubePlayer broadcast={broadcast} />
-                  <p className="mt-3 text-xs text-zinc-500">Last verified {new Date(broadcast.checkedAt).toLocaleString()} · Official {broadcast.publisher ?? 'FIBA'} YouTube</p>
-                </article>
-              ))}
-            </div>
-          </section>
+          <div className={broadcasts.length > 1 ? 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]' : ''}>
+            <article ref={player} className="min-w-0 overflow-hidden rounded-xl bg-lp-card">
+              <YouTubePlayer broadcast={current} />
+              <div className="break-words p-4 sm:p-5" aria-live="polite">
+                <BroadcastLine row={current} />
+                <h2 className="mt-1 text-xl font-black tracking-tight sm:text-3xl">{current.title}</h2>
+                <p className="mt-2 text-xs text-lp-muted">
+                  {current.publisher || (current.sourceId === 'fiba-youtube' ? 'FIBA' : 'YouTube')}
+                  {' · Last verified '}<time dateTime={current.checkedAt}>{new Date(current.checkedAt).toLocaleString()}</time>
+                </p>
+              </div>
+            </article>
+            {broadcasts.length > 1 && (
+              <section className="min-w-0 rounded-xl bg-lp-card p-4">
+                <h2 className="mb-2 text-lg font-black tracking-tight">Broadcasts</h2>
+                <div className="max-h-[65vh] overflow-y-auto">
+                  {broadcasts.map(row => (
+                    <button key={row.id} aria-pressed={row.id === current.id}
+                      className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-lp-sunk focus-visible:outline-offset-[-2px] aria-pressed:bg-lp-sunk"
+                      onClick={() => {
+                        select(row.id)
+                        player.current?.scrollIntoView({ block: 'nearest' })
+                      }}>
+                      <img loading="lazy" alt="" className="aspect-video w-24 shrink-0 rounded-md bg-black object-cover"
+                        src={`https://i.ytimg.com/vi/${row.videoId}/mqdefault.jpg`} />
+                      <span className="min-w-0 break-words">
+                        <BroadcastLine row={row} />
+                        <span className="mt-1 block text-sm font-bold leading-snug">{row.title}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
         )}
       </div>
     </>
+  )
+}
+
+function BroadcastLine({ row }: { row: WatchBroadcast }) {
+  return (
+    <span className="block text-xs font-medium text-lp-muted">
+      <strong className={row.status === 'live' ? 'text-lp-live' : 'text-lp-brand'}>
+        {row.status === 'live' && '● '}{STATUS_COPY[row.status]}
+      </strong>
+      {row.status === 'upcoming' && row.startsAt && ' · ' + startLabel(row.startsAt)}
+      {row.competition && ' · ' + row.competition}
+    </span>
   )
 }

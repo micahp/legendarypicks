@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { requestJson } from './apiClient.cjs';
 import { PLAYER_ORIGIN, columnsFor, embedSrc, playerDocument, sourceLabel, statusLabel, verifiedLabel, watchView } from './watchLogic.cjs';
@@ -14,6 +14,8 @@ export default function NativeWatch() {
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const scroll = useRef(null);
+  const [selected, setSelected] = useState(null);
   const controllerRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -39,24 +41,18 @@ export default function NativeWatch() {
 
   const refresh = () => { setRefreshing(true); load(); };
   const view = watchView({ payload, error });
-  const columns = columnsFor(width);
+  const rows = view.kind === 'list' ? view.broadcasts : [];
+  const current = rows.find(row => row.id === selected) || rows[0];
+  const multiple = rows.length > 1;
+  const wide = multiple && columnsFor(width) > 1;
 
   return (
-    <ScrollView
+    <ScrollView ref={scroll}
       contentContainerStyle={styles.pad}
       refreshControl={Platform.OS === 'web' ? undefined : <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={tint('#22c55e')} />}
     >
       <View style={styles.page}>
-        <View style={styles.header}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.kicker}>Official broadcasts</Text>
-            <Text style={styles.title} accessibilityRole="header">Watch</Text>
-            <Text style={styles.lede}>Free official broadcasts verified to play here. No link-outs and no guessed streams.</Text>
-          </View>
-          {view.kind === 'list' && view.live > 0 ? (
-            <View style={styles.liveBadge}><Text style={styles.liveBadgeText}>● Live</Text></View>
-          ) : null}
-        </View>
+        <Text style={styles.title} accessibilityRole="header">Watch</Text>
 
         {view.kind === 'loading' ? <ActivityIndicator color={tint('#22c55e')} style={styles.spinner} /> : null}
 
@@ -73,30 +69,51 @@ export default function NativeWatch() {
           </View>
         ) : null}
 
-        {view.kind === 'list' ? (
-          <View style={styles.list}>
-            {view.noneLive ? (
-              <Text style={styles.muted}>No verified embeddable broadcast is live right now. Verified completed broadcasts remain available below.</Text>
-            ) : null}
-            <View style={[styles.grid, columns > 1 && styles.gridWide]}>
-              {view.broadcasts.map(broadcast => (
-                <View key={broadcast.id} style={[styles.card, columns > 1 && styles.cardWide]}>
-                  <View style={styles.cardTop}>
-                    <View style={styles.cardCopy}>
-                      <Text style={styles.competition}>{broadcast.competition}</Text>
-                      <Text style={styles.cardTitle}>{broadcast.title}</Text>
-                    </View>
-                    <Text style={[styles.status, styles[`status_${broadcast.status}`]]}>{statusLabel(broadcast.status)}</Text>
-                  </View>
-                  <Player broadcast={broadcast} styles={styles} />
-                  <Text style={styles.footnote}>{verifiedLabel(broadcast.checkedAt)} · {sourceLabel(broadcast.sourceId)}</Text>
-                </View>
-              ))}
+        {current && (
+          <View style={[styles.list, wide && styles.wide]}>
+            <View style={[styles.card, wide ? styles.main : styles.center]}>
+              <Player key={current.videoId} broadcast={current} styles={styles} />
+              <View style={styles.details}>
+                <BroadcastLine row={current} styles={styles} />
+                <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.cardTitle}>{current.title}</Text>
+                <Text style={styles.footnote}>{current.publisher || sourceLabel(current.sourceId)} · {verifiedLabel(current.checkedAt)}</Text>
+              </View>
             </View>
+            {multiple && (
+              <View style={[styles.queue, wide && styles.side]}>
+                <Text accessibilityRole="header" style={styles.heading}>Broadcasts</Text>
+                {rows.map(row => (
+                  <Pressable key={row.id} accessibilityRole="button" accessibilityState={{ selected: current.id === row.id }}
+                    style={[styles.row, current.id === row.id && styles.selected]}
+                    onPress={() => {
+                      setSelected(row.id);
+                      scroll.current?.scrollTo({ y: 0, animated: true });
+                    }}>
+                    <Image style={styles.thumb} source={{ uri: `https://i.ytimg.com/vi/${row.videoId}/mqdefault.jpg` }} />
+                    <View style={styles.copy}>
+                      <BroadcastLine row={row} styles={styles} />
+                      <Text style={styles.rowTitle}>{row.title}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
-        ) : null}
+        )}
       </View>
     </ScrollView>
+  );
+}
+
+function BroadcastLine({ row, styles }) {
+  const start = row.status === 'upcoming' && row.startsAt ? new Date(row.startsAt).toLocaleString() : '';
+  return (
+    <Text style={styles.footnote}>
+      <Text style={row.status === 'live' ? styles.live : styles.status}>
+        {row.status === 'ended' ? 'Replay' : statusLabel(row.status)}
+      </Text>
+      {start ? ' · ' + start : ''}{row.competition ? ' · ' + row.competition : ''}
+    </Text>
   );
 }
 
@@ -140,33 +157,31 @@ function Player({ broadcast, styles }) {
 const useStyles = themedSheet({
   pad: { padding: 16, paddingBottom: 32 },
   page: { width: '100%', maxWidth: 1200, alignSelf: 'center', gap: 18 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  headerCopy: { flex: 1, gap: 4 },
-  kicker: { color: '#34d399', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 2 },
-  title: { color: '#fafafa', fontSize: 30, fontWeight: '800' },
-  lede: { color: '#a1a1aa', fontSize: 14, lineHeight: 20, maxWidth: 640 },
-  liveBadge: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.1)', paddingHorizontal: 10, paddingVertical: 4 },
-  liveBadgeText: { color: '#f87171', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  title: { color: '#fafafa', fontSize: 30, fontWeight: '900' },
   spinner: { marginVertical: 32 },
   errorBox: { gap: 10, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(245,158,11,0.3)', backgroundColor: 'rgba(245,158,11,0.1)', padding: 14 },
   errorText: { color: '#fcd34d', fontSize: 14, lineHeight: 20 },
   retry: { color: '#fcd34d', fontWeight: '700' },
   empty: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: '#27272a', backgroundColor: 'rgba(24,24,27,0.6)', padding: 18 },
   muted: { color: '#a1a1aa', fontSize: 14, lineHeight: 20 },
-  list: { gap: 14 },
-  grid: { gap: 18 },
-  gridWide: { flexDirection: 'row', flexWrap: 'wrap', gap: 20 },
-  card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: '#27272a', backgroundColor: 'rgba(24,24,27,0.7)', padding: 14, gap: 12 },
-  cardWide: { flexBasis: 0, flexGrow: 1, minWidth: 420, maxWidth: '49%', padding: 18 },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  cardCopy: { flex: 1, gap: 4 },
-  competition: { color: '#71717a', fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1.6 },
-  cardTitle: { color: '#f4f4f5', fontSize: 18, fontWeight: '700' },
-  status: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8, paddingVertical: 2, fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, overflow: 'hidden' },
-  status_live: { color: '#f87171', borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.1)' },
-  status_upcoming: { color: '#fcd34d', borderColor: 'rgba(245,158,11,0.3)', backgroundColor: 'rgba(245,158,11,0.1)' },
-  status_ended: { color: '#a1a1aa', borderColor: '#3f3f46', backgroundColor: 'rgba(39,39,42,0.7)' },
-  player: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: '#27272a', overflow: 'hidden' },
+  list: { gap: 16 },
+  wide: { flexDirection: 'row', alignItems: 'flex-start' },
+  main: { flex: 1 },
+  center: { alignSelf: 'center' },
+  card: { width: '100%', maxWidth: 896, alignSelf: 'flex-start', borderRadius: 12, overflow: 'hidden', backgroundColor: '#18181b' },
+  details: { padding: 16, gap: 6 },
+  cardTitle: { color: '#fafafa', fontSize: 22, fontWeight: '900' },
+  status: { color: '#34d399', fontWeight: '700' },
+  live: { color: '#f87171', fontWeight: '700' },
+  queue: { padding: 10, borderRadius: 12, backgroundColor: '#18181b' },
+  side: { width: 330 },
+  heading: { color: '#fafafa', fontSize: 18, fontWeight: '900', margin: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 8 },
+  selected: { backgroundColor: '#27272a' },
+  thumb: { width: 96, aspectRatio: 16 / 9, borderRadius: 6, backgroundColor: '#000' },
+  copy: { flex: 1, gap: 4 },
+  rowTitle: { color: '#fafafa', fontSize: 14, fontWeight: '700' },
+  player: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000' },
   webview: { flex: 1, backgroundColor: '#000' },
-  footnote: { color: '#71717a', fontSize: 12 },
+  footnote: { color: '#a1a1aa', fontSize: 12 },
 });

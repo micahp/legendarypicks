@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
+import Constants from "expo-constants";
 import Storage from "expo-sqlite/kv-store";
 import { preferences, states } from "./directory.cjs";
 import { games, stories } from "./pilot.cjs";
@@ -40,6 +41,7 @@ import {
   History,
 } from "./Details";
 import NativeHome from "./NativeHome";
+import { RadioProvider, RadioBar } from "./NativeRadioButton";
 import NativeScores from "./NativeScores";
 import { Leagues, League, LeadersTable, Roster } from "./NativeLeagues";
 import NativeProps from "./NativeProps";
@@ -122,7 +124,9 @@ export default function Mobile() {
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar barStyle={colors.dark ? "light-content" : "dark-content"} />
         <AuthProvider>
-          <Experience {...{ p, save }} />
+          <RadioProvider>
+            <Experience {...{ p, save }} />
+          </RadioProvider>
         </AuthProvider>
       </SafeAreaView>
     </Theme.Provider>
@@ -202,7 +206,7 @@ function Experience({ p, save }) {
     return () => sub.remove();
   });
   if (p.step !== "Home")
-    return <Onboarding {...{ p, save, done }} editing={p.editing} />;
+    return <><Onboarding {...{ p, save, done }} editing={p.editing} /><RadioBar key="radio" /></>;
   const follow = (id, name, person) => {
     const yes = p.follows.includes(id);
     return (
@@ -226,58 +230,61 @@ function Experience({ p, save }) {
   };
   const shared = { p, save, follow, open, jump, edit, navigate, openExternal, homeRefresh, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
   return (
-    <PickRecordProvider phonePicks={p.picks} dfsEnabled={NBA_PREVIEW_ENABLED}>
-      <View
-        style={[
-          horizontal,
-          {
-            justifyContent: "space-between",
-            paddingHorizontal: 20,
-            minHeight: 58,
-          },
-        ]}
-      >
-        {stack.length ? (
-          <Button icon="back" plain label="Back" onPress={close} />
-        ) : (
-          <T bold size={17} color={c.action}>
-            LEGENDARY PICKS
-          </T>
-        )}
-        {stack.length ? (
-          <T bold numberOfLines={1}>{screenTitles[stack.at(-1).type] || stack.at(-1).type}</T>
-        ) : (
-          <Button
-            label="Search"
-            icon="search"
-            plain
-            onPress={() => open({ type: "Explore" })}
-          />
-        )}
-      </View>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        {[
-          ...visited.map((type) => ({ screen: { type }, key: type, active: type === tab && !stack.length })),
-          ...stack.map((screen, i) => ({ screen, key: i + screen.type, active: i === stack.length - 1 })),
-        ].map(({ screen, key, active }) => (fullHeightScreens.has(screen.type) || (screen.type === NBA_PREVIEW_ROUTE && screen.stage === "draft")) ? (
-          <View key={key} style={{ flex: 1, display: active ? "flex" : "none" }}>
-            <Screen screen={screen} {...shared} active={active} />
-          </View>
-        ) : (
-          <ScrollView
-            key={key}
-            style={{ display: active ? "flex" : "none" }}
-            scrollsToTop={active}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={content}
-          >
-            <Screen screen={screen} {...shared} active={active} />
-          </ScrollView>
-        ))}
-      </KeyboardAvoidingView>
+    <>
+      <PickRecordProvider phonePicks={p.picks} dfsEnabled={NBA_PREVIEW_ENABLED}>
+        <View
+          style={[
+            horizontal,
+            {
+              justifyContent: "space-between",
+              paddingHorizontal: 20,
+              minHeight: 58,
+            },
+          ]}
+        >
+          {stack.length ? (
+            <Button icon="back" plain label="Back" onPress={close} />
+          ) : (
+            <T bold size={17} color={c.action}>
+              LEGENDARY PICKS
+            </T>
+          )}
+          {stack.length ? (
+            <T bold numberOfLines={1}>{screenTitles[stack.at(-1).type] || stack.at(-1).type}</T>
+          ) : (
+            <Button
+              label="Search"
+              icon="search"
+              plain
+              onPress={() => open({ type: "Explore" })}
+            />
+          )}
+        </View>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          {[
+            ...visited.map((type) => ({ screen: { type }, key: type, active: type === tab && !stack.length })),
+            ...stack.map((screen, i) => ({ screen, key: i + screen.type, active: i === stack.length - 1 })),
+          ].map(({ screen, key, active }) => (fullHeightScreens.has(screen.type) || (screen.type === NBA_PREVIEW_ROUTE && screen.stage === "draft")) ? (
+            <View key={key} style={{ flex: 1, display: active ? "flex" : "none" }}>
+              <Screen screen={screen} {...shared} active={active} />
+            </View>
+          ) : (
+            <ScrollView
+              key={key}
+              style={{ display: active ? "flex" : "none" }}
+              scrollsToTop={active}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={content}
+            >
+              <Screen screen={screen} {...shared} active={active} />
+            </ScrollView>
+          ))}
+        </KeyboardAvoidingView>
+      </PickRecordProvider>
+      <RadioBar key="radio" />
       <View
         style={{
           flexDirection: "row",
@@ -318,7 +325,7 @@ function Experience({ p, save }) {
         })}
       </View>
       <MoreSheet visible={moreOpen} close={() => setMoreOpen(false)} choose={openMore} />
-    </PickRecordProvider>
+    </>
   );
 }
 function MoreSheet({ visible, close, choose }) {
@@ -458,6 +465,8 @@ function Reminders() {
   );
 }
 
+// From app.json, plus the commit app.config.js adds.
+const appVersion = ["Legendary Picks " + Constants.expoConfig?.version, Constants.expoConfig?.extra?.commit].filter(Boolean).join(" · ");
 function Profile({ p, save, edit, follow, open, jump, active }) {
   const c = useContext(Theme);
   const picks = usePickRecord();
@@ -566,6 +575,7 @@ function Profile({ p, save, edit, follow, open, jump, active }) {
           }
         />
       ))}
+      <T size={13} color={c.muted}>{appVersion}</T>
     </>
   );
 }

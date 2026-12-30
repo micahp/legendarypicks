@@ -1,3 +1,4 @@
+import { GameRadioBar } from './Scores/GameRadioButton'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
@@ -119,23 +120,26 @@ const TAB_ICONS: Record<string, JSX.Element> = {
 
 function BottomNav({ pathname, themed }: { pathname: string; themed: boolean }) {
   return (
-    <nav aria-label="Main" className="lp-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-lp-line bg-lp-bg/95 backdrop-blur md:hidden">
-      <div className="mx-auto grid max-w-md grid-cols-5 px-2 pb-[env(safe-area-inset-bottom)]">
-        {PRIMARY.filter((p) => p.label !== 'News').map((p) => {
-          const active = isActive(pathname, p.href) || (p.href === '/' && pathname === '/news')
-          return (
-            <Link key={p.href} href={p.href} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-bold ${active ? 'text-lp-accent' : 'text-lp-muted'}`}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{TAB_ICONS[p.label]}</svg>
-              {p.label}
-            </Link>
-          )
-        })}
-        <div className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-bold text-lp-muted">
-          <ProfileMenu themed={themed} up />
-          <span className="sr-only">Profile</span>
+    <div className="lp-bottom-nav fixed inset-x-0 bottom-0 z-40 md:left-auto md:w-80">
+      <GameRadioBar />
+      <nav aria-label="Main" className="border-t border-lp-line bg-lp-bg/95 backdrop-blur md:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-5 px-2 pb-[env(safe-area-inset-bottom)]">
+          {PRIMARY.filter((p) => p.label !== 'News').map((p) => {
+            const active = isActive(pathname, p.href) || (p.href === '/' && pathname === '/news')
+            return (
+              <Link key={p.href} href={p.href} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-bold ${active ? 'text-lp-accent' : 'text-lp-muted'}`}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{TAB_ICONS[p.label]}</svg>
+                {p.label}
+              </Link>
+            )
+          })}
+          <div className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-bold text-lp-muted">
+            <ProfileMenu themed={themed} up />
+            <span className="sr-only">Profile</span>
+          </div>
         </div>
-      </div>
-    </nav>
+      </nav>
+    </div>
   )
 }
 
@@ -179,6 +183,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </footer>
       <BottomNav pathname={pathname} themed={themed} />
       <style jsx global>{`
+        .lp-global-footer:has(+ .lp-bottom-nav section) {
+          padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+        }
         html[data-lp-shell="native"] .lp-global-header {
           border-bottom: 0;
           background: #0f0f11;
