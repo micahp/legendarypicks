@@ -136,3 +136,7 @@ npx eas-cli@latest build --platform ios --profile preview
 An Apple Developer account and registered devices are needed for ad hoc iOS
 distribution. The existing 512px web icon is reused for this preview; verify
 generated assets and supply store-quality artwork before submission.
+
+## iOS TestFlight
+
+Use [the TestFlight setup](TESTFLIGHT.md) for signed iPhone betas. The preview instructions above are for ad hoc builds.
