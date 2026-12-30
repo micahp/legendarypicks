@@ -36,10 +36,12 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
   return h < 24 ? `${h} hr ago` : `${Math.round(h / 24)} d ago`
 }
 
-// "Los Angeles Rams at Seattle Seahawks · Fri, Dec 25 · 7:15 pm CT" -> parts the lead kicker uses
+// "Los Angeles Rams at Seattle Seahawks · Fri, Dec 25 · 7:15 pm CT" -> parts the lead kicker uses.
+// A started game's card is the story published before it: say that first, then where the game is,
+// so the label never reads as live and pregame at once.
 export function kickerTime(lead: { start_time: string; frozen: boolean; state: string; unconfirmed?: boolean }): string {
-  if (lead.unconfirmed) return 'BEFORE THE GAME'
-  if (lead.frozen) return lead.state === 'post' ? 'FINAL · BEFORE THE GAME' : 'LIVE · BEFORE THE GAME'
+  if (lead.unconfirmed) return 'PREGAME STORY'
+  if (lead.frozen) return lead.state === 'post' ? 'PREGAME STORY · GAME FINAL' : 'PREGAME STORY · GAME UNDER WAY'
   return `PREGAME · ${clockCT(lead.start_time)} CT`
 }
 

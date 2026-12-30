@@ -55,6 +55,8 @@ export interface ChartCardProps {
   league: string; player_id: number; player: string; team: string; market: string; market_label: string
   line: number; provider: string; captured_at: string | null; windows: Window[]; chart: Bar[]; history: string
   kicker?: string
+  // The game has started: the line was the pregame one and is no longer on offer.
+  frozen?: boolean
 }
 
 // The FREE RESEARCH card beside the lead: the whole research view a subscriber gets, unlocked.
@@ -76,7 +78,7 @@ export default function ResearchChartCard(p: ChartCardProps) {
       <div className="mt-3"><LineBars bars={p.chart} line={p.line} /></div>
       <div className="mt-2 border-t border-lp-line pt-3"><Windows windows={p.windows} league={p.league} /></div>
       <p className="mt-2 text-[11px] leading-snug text-lp-muted">
-        Every past game read against today&apos;s {num(p.line)}. Line captured {stampCT(p.captured_at)}.
+        Every past game read against {p.frozen ? 'the pregame line of' : <>today&apos;s</>} {num(p.line)}. Line captured {stampCT(p.captured_at)}.
       </p>
       <Link href={p.history}
         className="mt-auto flex items-center justify-center gap-2 rounded-xl bg-lp-accent px-4 py-3 text-sm font-extrabold text-lp-on-accent hover:opacity-90 [margin-top:1rem]">

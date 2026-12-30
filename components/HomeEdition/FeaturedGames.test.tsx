@@ -45,3 +45,16 @@ it('hides controls for a single game and never substitutes another line or match
   view.rerender(<FeaturedGames edition={{ lead: null, discoveries: [], free_research: [] }} />)
   expect(view.container.innerHTML).toBe('')
 })
+
+it('labels a started game as its pregame story and never offers its line as today\u2019s', () => {
+  const chart = edition.free_research.find(c => c.game_id === first.game_id && c.player_id === first.featured.player_id)!
+  const started = { lead: { ...first, frozen: true, state: 'in' }, discoveries: [], free_research: [{ ...chart, frozen: true }] }
+  const view = render(<FeaturedGames edition={started} />)
+  expect(screen.getByText(/PREGAME STORY · GAME UNDER WAY/)).toBeTruthy()
+  expect(view.container.textContent).not.toMatch(/LIVE · BEFORE THE GAME/)
+  expect(screen.getByText(/against the pregame line of/)).toBeTruthy()
+  expect(view.container.textContent).not.toMatch(/against today/)
+  // Before the start the same card still reads against today's line.
+  view.rerender(<FeaturedGames edition={{ lead: first, discoveries: [], free_research: [chart] }} />)
+  expect(screen.getByText(/against today/)).toBeTruthy()
+})

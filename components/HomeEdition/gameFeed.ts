@@ -238,15 +238,25 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   const pinned = (list: GameItem[]) => pin ? [...list].sort((a, b) => place(a) - place(b)) : list
   const phases = { live: pinned(live), upcoming: pinned(upcoming), past: pinned(past) }
 
-  // The carousel keeps every editorial slide; they are ordered by phase so a frozen pregame
-  // hero never outranks a live game. A slide whose game is on the slate but out of the phases
-  // (canceled, postponed, suspended) is left out: its prop is not actionable. A slide whose
+  // The carousel keeps every editorial slide. A slide whose game is on the slate but out of the
+  // phases (canceled, postponed, suspended) is left out: its prop is not actionable. A slide whose
   // game is not on the slate keeps the state its lead was served with.
+  // Order: a live slide with its own live headline (lead.current), then upcoming games, then
+  // pregame stories whose game has already started. At puck drop a pregame story's line is no
+  // longer on offer (HOMEPAGE-LIVE-UPCOMING-PAST.md rule 6), so it never leads Live while a game
+  // that has not started has a story: Live then leads with its scores, and the carousel opens
+  // Upcoming. Started stories stay reachable, last, under their pregame label.
   const phaseBy = new Map(items.map((i) => [i.key, i.phase] as [string, Phase]))
   const LEAD_PHASE: Record<string, Phase> = { in: 'live', pre: 'upcoming', post: 'past' }
   const slidePhase = (l: Lead): Phase | null => phaseBy.get(keyOf(l)) || (games.has(keyOf(l)) ? null : LEAD_PHASE[l.state] || null)
+  const slideRank = (l: Lead) => {
+    const p = slidePhase(l) as Phase
+    if (p === 'upcoming') return 1
+    if (p === 'live') return l.current ? 0 : 2
+    return 3
+  }
   const slides = Array.from(leadBy.values()).map((x) => x.lead).filter((l) => slidePhase(l))
-    .sort((a, b) => PHASES.indexOf(slidePhase(a) as Phase) - PHASES.indexOf(slidePhase(b) as Phase))
+    .sort((a, b) => slideRank(a) - slideRank(b))
   const carouselPhase = slides[0] ? slidePhase(slides[0]) : null
 
   const placed = new Set(items.map((i) => i.key))

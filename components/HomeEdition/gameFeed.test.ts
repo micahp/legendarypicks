@@ -83,11 +83,23 @@ describe('homepage game feed', () => {
   })
 
   it('leads the carousel with the highest active phase, never a frozen pregame hero over a live game', () => {
-    const live = { ...edition, discoveries: [...edition.discoveries, lead('L1', { frozen: true, state: 'in' })] }
+    // A live slide with its own live headline leads Live.
+    const current = { phase: 'live' as const, headline: 'Chicago leads Green Bay 7–0' }
+    const live = { ...edition, discoveries: [...edition.discoveries, lead('L1', { frozen: true, state: 'in', current })] }
     const f = buildGameFeed({ edition: live })
     expect(f.slides.map((l) => l.game_id)).toEqual(['L1', 'U1', 'U2', 'ZZ', 'P1'])
     expect(f.carouselPhase).toBe('live')
     expect(f.featuredKey).toBe('nfl:L1')
+    // A pregame story whose game has started is not a live slide: its line is off the board.
+    // While an upcoming game has a story, that story leads and Live leads with its scores.
+    const frozen = { ...edition, discoveries: [...edition.discoveries, lead('L1', { frozen: true, state: 'in' })] }
+    const g = buildGameFeed({ edition: frozen })
+    expect(g.slides.map((l) => l.game_id)).toEqual(['U1', 'U2', 'ZZ', 'L1', 'P1'])
+    expect(g.carouselPhase).toBe('upcoming')
+    expect(g.featuredKey).toBe('nfl:U1')
+    // Once every story's game has started, the started stories still show, live before final.
+    const started = { ...edition, lead: lead('L1', { frozen: true, state: 'in' }), discoveries: [lead('P1', { frozen: true, state: 'post' })] }
+    expect(buildGameFeed({ edition: started }).slides.map((l) => l.game_id)).toEqual(['L1', 'P1'])
     // Without a live slide the carousel belongs to Upcoming and Live leads on its own.
     expect(buildGameFeed({ edition }).carouselPhase).toBe('upcoming')
     // Every existing slide stays reachable, including one for a game off today's slate.
@@ -314,8 +326,12 @@ describe('transitions between edition refreshes', () => {
     expect(mergeLive(next, feed('2026-12-29', [game('U1', 'pre')], '06:03')).withdrawn).toEqual([])
     // Only gone: shown as a pregame piece, without a final nobody confirmed.
     const gone = reconcileEdition(input, [], now)
-    expect(kickerTime(gone.lead!)).toBe('BEFORE THE GAME')
-    expect(kickerTime(reconcileEdition(input, [game('U1', 'post')], now).lead!)).toBe('FINAL · BEFORE THE GAME')
+    expect(kickerTime(gone.lead!)).toBe('PREGAME STORY')
+    expect(kickerTime(reconcileEdition(input, [game('U1', 'post')], now).lead!)).toBe('PREGAME STORY · GAME FINAL')
+    // Started, not finished: the label says it is the pregame story, never live and before at once.
+    const underway = kickerTime(reconcileEdition(input, [game('U1', 'in')], now).lead!)
+    expect(underway).toBe('PREGAME STORY · GAME UNDER WAY')
+    expect(underway).not.toMatch(/LIVE.*BEFORE THE GAME/)
   })
 
   it('takes the featured prop off a preview whose game is called off or unread', () => {
