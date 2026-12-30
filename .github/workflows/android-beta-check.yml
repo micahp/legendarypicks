@@ -1,0 +1,62 @@
+name: Verify Android beta install
+on:
+  push:
+    branches: [verify/android-beta-b9a1c86]
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download exact public APK and verify checksum
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/android-beta-b9a1c86"
+          curl -fsSL --retry 3 "$base/LegendaryPicks-b9a1c86.apk" -o LegendaryPicks-b9a1c86.apk
+          curl -fsSL --retry 3 "$base/LegendaryPicks-b9a1c86.apk.sha256" -o digest
+          sha256sum -c digest
+          sha256sum LegendaryPicks-b9a1c86.apk
+      - name: Start a clean Android 15 virtual phone
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chown "$USER" /dev/kvm
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          echo no | avdmanager create avd -n beta -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          nohup emulator -avd beta -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics >emulator.log 2>&1 </dev/null &
+          trap 'tail -60 emulator.log' ERR
+          timeout 150 adb wait-for-device
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+      - name: Install, launch, and open the state picker without Metro
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb install LegendaryPicks-b9a1c86.apk
+          adb logcat -c
+          trap 'adb logcat -d -s AndroidRuntime:E ReactNativeJS:E | tail -80; cat screen.xml || true' ERR
+          adb shell am start -W -n xyz.legendarypicks.mobile/.MainActivity
+          wait_for_text() {
+            for i in {1..12}; do
+              adb shell uiautomator dump /sdcard/screen.xml >/dev/null || true
+              adb exec-out cat /sdcard/screen.xml > screen.xml || true
+              if grep -Fiq "$1" screen.xml; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          wait_for_text 'content-desc="Home state"'
+          adb exec-out screencap -p > onboarding.png
+          python3 - <<'PY'
+          import re, subprocess, xml.etree.ElementTree as ET
+          node = next(n for n in ET.parse('screen.xml').iter() if n.get('content-desc') == 'Home state')
+          x,y,r,b = map(int, re.findall(r'\d+', node.attrib['bounds']))
+          subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)],check=True)
+          PY
+          wait_for_text "Alabama"
+          adb exec-out screencap -p > picker.png
+          adb shell pidof xyz.legendarypicks.mobile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-launch
+          path: '*.png'
+          retention-days: 3
