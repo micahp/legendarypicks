@@ -1,7 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
-type Station = { src: string; team: string; station: string; blackout?: boolean }
-type Session = Station & { audio: HTMLAudioElement; state: 'loading' | 'playing' | 'error' }
+import { loadLogoIndex, resolveTeamLogo } from '../../lib/teamLogos'
+
+type Station = { league?: string; away?: string; home?: string; src: string; team: string; station: string; blackout?: boolean }
+type Session = Station & { unbind?: () => void; resume: () => void; audio: HTMLAudioElement; state: 'loading' | 'playing' | 'paused' | 'error' }
 let current: Session | null = null
 const listeners = new Set<() => void>()
 function subscribe(listener: () => void) {
@@ -16,7 +18,50 @@ function useRadio() {
   return useSyncExternalStore(subscribe, () => current, () => null)
 }
 
+function matchup(station: Station) {
+  return station.away && station.home ? station.away + ' at ' + station.home : station.team + ' radio'
+}
+
+// Media Session support varies by browser. Unsupported controls must never block audio.
+function bindControls(audio: HTMLAudioElement, station: Station, resume: () => void) {
+  const media = navigator.mediaSession
+  if (!media) return
+  const actions: MediaSessionAction[] = []
+  for (const action of ['play', 'pause', 'stop'] as const) {
+    try {
+      media.setActionHandler(action, () => {
+        if (current?.audio !== audio || current.state === 'error') return
+        if (action === 'play') resume()
+        else if (action === 'pause') audio.pause()
+        else stopGameRadio()
+      })
+      actions.push(action)
+    } catch { /* Some mobile browsers only support play and pause. */ }
+  }
+  const setMetadata = (src?: string) => {
+    if (current?.audio !== audio || current.state === 'error' || typeof MediaMetadata === 'undefined') return
+    media.metadata = new MediaMetadata({
+      title: matchup(station), artist: station.station, album: 'Legendary Picks',
+      artwork: src ? [{ src }] : [],
+    })
+  }
+  setMetadata()
+  if (station.league) void loadLogoIndex().then(index => {
+    if (!index) return
+    const asset = resolveTeamLogo(index, station.league, station.team)
+    const src = asset && Object.keys(index.urls || {}).find(url =>
+      url.startsWith('https://') && index.urls?.[url] === asset)
+    if (src) setMetadata(src)
+  })
+  return () => {
+    actions.forEach(action => media.setActionHandler(action, null))
+    media.metadata = null
+    media.playbackState = 'none'
+  }
+}
+
 function release(audio: HTMLAudioElement) {
+  if (current?.audio === audio) current.unbind?.()
   audio.onplaying = audio.onwaiting = audio.onerror = audio.onpause = audio.onended = null
   audio.pause()
   audio.removeAttribute('src')
@@ -36,17 +81,29 @@ function start(station: Station) {
   function update(state: Session['state']) {
     if (current?.audio !== audio || current.state === 'error') return
     if (state === 'error') release(audio)
+    if (navigator.mediaSession && (state === 'playing' || state === 'paused')) {
+      navigator.mediaSession.playbackState = state
+    }
     publish({ ...current, state })
   }
   audio.onplaying = () => update('playing')
   audio.onwaiting = () => update('loading')
-  audio.onpause = audio.onended = () => {
+  audio.onpause = () => update('paused')
+  audio.onended = () => {
     if (current?.audio === audio) stopGameRadio()
   }
   audio.onerror = () => update('error')
-  publish({ ...station, audio, state: 'loading' })
+  const resume = () => {
+    update('loading')
+    audio.play().catch(error => {
+      if (error?.name !== 'AbortError' || !audio.paused) update('error')
+    })
+  }
+  const session: Session = { ...station, audio, resume, state: 'loading' }
+  publish(session)
+  session.unbind = bindControls(audio, station, resume)
   audio.src = station.src
-  audio.play().catch(() => update('error'))
+  resume()
 }
 
 export function GameRadioBar() {
@@ -65,9 +122,11 @@ export function GameRadioBar() {
       <div className="min-w-0 flex-1" role="status">
         <div className="truncate font-bold">{session.station}</div>
         <div className="text-xs text-lp-muted">
-          {failed ? 'Radio unavailable' : session.state === 'loading' ? 'Connecting…' : session.blackout ? 'Blackout' : 'Live radio'}
+          {failed ? 'Radio unavailable' : session.state === 'loading' ? 'Connecting…' : session.state === 'paused' ? 'Paused' : session.blackout ? 'Blackout' : 'Live radio'}
         </div>
       </div>
+      {session.state === 'paused' && <button type="button" className="h-11 font-bold text-lp-accent"
+        onClick={session.resume}>Resume</button>}
       <button type="button" className="h-11 px-3 font-bold text-lp-accent" onClick={stopGameRadio}>
         {failed ? 'Close' : 'Stop'}
       </button>
@@ -75,13 +134,14 @@ export function GameRadioBar() {
   )
 }
 
-export default function GameRadioButton({ src, team, station, live = true, blackout = false }: Station & { live?: boolean }) {
+export default function GameRadioButton({ src, team, station, league, home, away, live = true, blackout = false }: Station & { live?: boolean }) {
   const session = useRadio()
   const state = session?.src === src ? session.state : 'idle'
   const toggle = (event: React.MouseEvent) => {
     event.stopPropagation()
     if (state === 'playing' || state === 'loading') stopGameRadio()
-    else start({ src, team, station, blackout })
+    else if (state === 'paused' && session) session.resume()
+    else start({ src, team, station, league, home, away, blackout })
   }
 
   const label = state === 'playing' || state === 'loading' ? 'Stop live radio' : 'Play live radio'

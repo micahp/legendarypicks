@@ -84,3 +84,38 @@ it('cancels a connecting radio stream when a highlight opens and ignores its can
   expect(screen.getByRole('button', { name: /Play live radio/ })).toBeTruthy()
   expect(screen.queryByText('Radio unavailable in this browser')).toBeNull()
 })
+
+it('keeps media controls on pause, resumes the same stream and removes handlers on stop', async () => {
+  const handlers: Record<string, (() => void) | null> = {}
+  const media = {
+    metadata: null as MediaMetadata | null,
+    playbackState: 'none',
+    setActionHandler: (name: string, fn: () => void) => { handlers[name] = fn },
+  }
+  Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: media })
+  Object.defineProperty(window, 'MediaMetadata', { configurable: true,
+    value: class { constructor(data: object) { Object.assign(this, data) } } })
+  try {
+    const { rerender } = render(<><GameRadioBar /><GameRadioButton {...props} away="CHI" home="ANA" /></>)
+    fireEvent.click(screen.getByRole('button', { name: /Play live radio/ }))
+    const audio = lastAudio()
+    fireEvent.playing(audio)
+    rerender(<><GameRadioBar /><main>Props</main></>)
+    expect(media.metadata).toMatchObject({ title: 'CHI at ANA', artist: props.station })
+    act(() => handlers.pause!())
+    expect(audio.pause).toHaveBeenCalledTimes(1)
+    fireEvent.pause(audio)
+    expect(media.playbackState).toBe('paused')
+    expect(audio.getAttribute('src')).toBe(props.src)
+    act(() => handlers.play!())
+    fireEvent.playing(audio)
+    expect(lastAudio()).toBe(audio)
+    expect(media.playbackState).toBe('playing')
+    act(() => handlers.stop!())
+    expect(media.metadata).toBeNull()
+    expect(handlers).toEqual({ play: null, pause: null, stop: null })
+  } finally {
+    Reflect.deleteProperty(navigator, 'mediaSession')
+    Reflect.deleteProperty(window, 'MediaMetadata')
+  }
+})

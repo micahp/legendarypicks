@@ -112,7 +112,7 @@ function GameRow({ item, section, index, openGame, blackouts }) {
       })}
       {!!finish && !winner && <Text style={s.meta}>{finish}</Text>}
       {preseason && <Text style={s.meta}>Preseason</Text>}
-      {radio && <NativeRadioButton stream={radio.stream} station={radio.display}
+      {radio && <NativeRadioButton radio={radio}
         live={status === 'LIVE'} blackout={blackout} />}
     </Row>
   );

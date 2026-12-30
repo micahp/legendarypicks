@@ -166,7 +166,7 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
         {played&&<Text style={s.score}>{value(team.score)}</Text>}
       </View>)}
     </View>
-    {radio&&<NativeRadioButton live stream={radio.stream} station={radio.display}
+    {radio&&<NativeRadioButton live radio={radio}
       blackout={!!blackout.data?.games?.[id]?.blackout}/>}
     {!cod&&<GamePick game={pickGame}/>}
     {!cod&&<GameCollectibles league={league} gameId={decodeURIComponent(id||'')} state={h.state} active={active}/>}
