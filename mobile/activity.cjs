@@ -13,6 +13,11 @@ const THING = { open: "games and players", read: "stories", watch: "highlights",
 const SPORT_WORD = { football: "football", basketball: "basketball", hockey: "hockey", mma: "MMA", baseball: "baseball",
   soccer: "soccer", tennis: "tennis", esports: "esports" };
 
+// A league feed's sport family, for pages that do not load mobile/discovery.cjs.
+const LEAGUE_SPORT = { nfl: "football", ncaaf: "football", nba: "basketball", nhl: "hockey", pwhl: "hockey", mlb: "baseball",
+  mls: "soccer", ligamx: "soccer", ufc: "mma", atp: "tennis", wta: "tennis", tennis: "tennis", esports: "esports" };
+const sportOfLeague = (league) => LEAGUE_SPORT[String(league || "").toLowerCase()] || null;
+
 let counter = 0;
 function eventId(now = Date.now()) {
   counter = (counter + 1) % 1e6;
@@ -77,4 +82,4 @@ function dayOf(ms) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-module.exports = { WEIGHTS, SESSION_GAP_MS, HALF_LIFE_DAYS, MAX_EVENTS, makeEvent, record, scores, sessions, eventId, dayOf };
+module.exports = { sportOfLeague, WEIGHTS, SESSION_GAP_MS, HALF_LIFE_DAYS, MAX_EVENTS, makeEvent, record, scores, sessions, eventId, dayOf };

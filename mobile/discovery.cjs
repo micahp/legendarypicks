@@ -107,6 +107,26 @@ function destination(e) {
   }
   return null;
 }
+// The website's page for a follow (pages/player, pages/leagues, pages/pwhl). Null means no page,
+// and then the website offers no Follow for it.
+function webPath(e) {
+  if (!e) return null;
+  if (e.type === "athlete") {
+    if (e.league === "pwhl") return e.teamId ? "/pwhl?team=" + encodeURIComponent(e.teamId) : null;
+    return ["nfl", "nba", "mlb", "nhl"].includes(e.league) ? "/player/" + encodeURIComponent(e.id) + "?league=" + e.league : null;
+  }
+  if (e.type === "team") {
+    if (e.league === "pwhl") return "/pwhl?team=" + encodeURIComponent(e.id);
+    return ["nfl", "ncaaf", "nba", "mlb", "nhl", "mls"].includes(e.league) ? "/leagues/" + e.league : null;
+  }
+  if (e.type === "league") {
+    if (e.id === "esports") return "/esports";
+    if (e.id === "ligamx") return "/scores";
+    if (e.id === "pwhl") return "/pwhl";
+    return ["nfl", "ncaaf", "nba", "mlb", "nhl", "mls", "ufc", "tennis"].includes(e.id) ? "/leagues/" + e.id : null;
+  }
+  return null;
+}
 function leagueEntity(id) {
   const c = choiceById[id];
   return c ? { type: "league", league: id, id, name: c.label } : null;
@@ -520,7 +540,7 @@ function mergeRemote(p, remote) {
 
 module.exports = {
   LEAGUE_CHOICES, STEPS, RANKING, FACTS, INTROS, choiceById, sportsOf, sportLabels, leagueOfFeed, sportOfCompetition,
-  keyOf, followed, isFollowing, legacyEntity, setFollow, toggle, onIds, destination, leagueEntity, upgrade, nextStep, previousStep,
+  keyOf, followed, isFollowing, legacyEntity, setFollow, toggle, onIds, destination, webPath, leagueEntity, upgrade, nextStep, previousStep,
   searchHometown, hometownLabel, factFor, checksFor, verifyPwhl, armFor, rankIntros, moreToFollow, searchFollowable,
   personalizeFeed, syncPayload, mergeRemote, mergeSets, athletes,
 };
