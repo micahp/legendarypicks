@@ -1,13 +1,13 @@
 # Build log
 
-Every screenshot, GIF and video taken while building Legendary Picks and the other Innovative Hype projects, in one place for build-in-public posts.
+Every screenshot, GIF and video taken while building Legendary Picks, in one place for build-in-public posts.
 
-Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is the day the capture was made (or the branch's commit date). File names keep the agent's own description; `before-`/`after-` and `phone`/`desktop` say what each one is.
+Layout: `docs/build-log/legendary-picks/<YYYY-MM-DD>-<feature>/<file>`. The date is the day the capture was made (or the branch's commit date). File names keep the agent's own description; `before-`/`after-` and `phone`/`desktop` say what each one is.
 
 ## Adding more (server and desktop agents)
 
 1. `git fetch origin dev && git checkout dev && git pull` in your clone.
-2. Copy each capture you made that is not already in the repo into `docs/build-log/legendary-picks/<YYYY-MM-DD>-<feature>/` (date = the day you took it, feature = the branch or task in a few words, kebab-case). Keep your file names. Other projects go under `gridiron-physics/`, `democrips/` or `local-maps/`.
+2. Copy each capture you made that is not already in the repo into `docs/build-log/legendary-picks/<YYYY-MM-DD>-<feature>/` (date = the day you took it, feature = the branch or task in a few words, kebab-case). Keep your file names. Other projects go in their own repos, under `docs/build-log/`: [gridiron-physics](https://github.com/micahp/gridiron-physics/tree/main/docs/build-log), [democrips-and-rebloodicans](https://github.com/micahp/democrips-and-rebloodicans/tree/main/docs/build-log) and [local-maps](https://github.com/micahp/local-maps/tree/main/docs/build-log).
 3. Skip anything already committed anywhere in the repo: `git hash-object <file>` and `git log --all --find-object=<hash> -1` prints nothing for new files.
 4. Add one row per new folder to the table below.
 5. Commit as micahp with a plain message (no Co-Authored-By or agent lines), `git pull --rebase origin dev`, `git push origin dev`. No PR.
@@ -16,44 +16,6 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 
 | Folder | Files | From |
 |---|---|---|
-| [democrips/2026-12-16-character-kit](democrips/2026-12-16-character-kit/) | 8 | agent shared folder |
-| [democrips/2026-12-17-character-kit-compare](democrips/2026-12-17-character-kit-compare/) | 6 | agent shared folder |
-| [democrips/2026-12-17-character-kit-v2-vice-city](democrips/2026-12-17-character-kit-v2-vice-city/) | 6 | agent shared folder |
-| [democrips/2026-12-17-from-micah](democrips/2026-12-17-from-micah/) | 1 | Micah |
-| [democrips/2026-12-18-texas-circuit-after-386412a](democrips/2026-12-18-texas-circuit-after-386412a/) | 11 | agent shared folder |
-| [democrips/2026-12-18-texas-circuit-after-841999a](democrips/2026-12-18-texas-circuit-after-841999a/) | 10 | agent shared folder |
-| [democrips/2026-12-18-texas-circuit-before](democrips/2026-12-18-texas-circuit-before/) | 6 | agent shared folder |
-| [democrips/2026-12-18-texas-circuit-browser](democrips/2026-12-18-texas-circuit-browser/) | 4 | agent shared folder |
-| [democrips/2026-12-18-texas-circuit-review-dbdc891](democrips/2026-12-18-texas-circuit-review-dbdc891/) | 3 | agent shared folder |
-| [gridiron-physics/2026-10-25-autonomous-playbook](gridiron-physics/2026-10-25-autonomous-playbook/) | 4 | server agent |
-| [gridiron-physics/2026-10-25-codex-full-game-viewer](gridiron-physics/2026-10-25-codex-full-game-viewer/) | 1 | Codex, server |
-| [gridiron-physics/2026-10-25-codex-inside-zone](gridiron-physics/2026-10-25-codex-inside-zone/) | 9 | Codex, server |
-| [gridiron-physics/2026-11-01-codex-full-game-viewer](gridiron-physics/2026-11-01-codex-full-game-viewer/) | 7 | Codex, server |
-| [gridiron-physics/2026-11-01-full-game-all-plays](gridiron-physics/2026-11-01-full-game-all-plays/) | 1 | server agent |
-| [gridiron-physics/2026-11-01-speed-curves](gridiron-physics/2026-11-01-speed-curves/) | 1 | server agent |
-| [gridiron-physics/2026-11-23-codex-retro-live-play](gridiron-physics/2026-11-23-codex-retro-live-play/) | 1 | Codex, server |
-| [gridiron-physics/2026-12-10-codex-playbook-movement](gridiron-physics/2026-12-10-codex-playbook-movement/) | 3 | Codex, server |
-| [gridiron-physics/2026-12-10-movement-audit](gridiron-physics/2026-12-10-movement-audit/) | 5 | server agent |
-| [gridiron-physics/2026-12-12-mobile-release](gridiron-physics/2026-12-12-mobile-release/) | 3 | server agent |
-| [gridiron-physics/2026-12-12-mobile-release-phone-idle](gridiron-physics/2026-12-12-mobile-release-phone-idle/) | 18 | server agent |
-| [gridiron-physics/2026-12-12-mobile-release-phone-loaded](gridiron-physics/2026-12-12-mobile-release-phone-loaded/) | 15 | server agent |
-| [gridiron-physics/2026-12-13-kick-motion](gridiron-physics/2026-12-13-kick-motion/) | 2 | agent shared folder |
-| [gridiron-physics/2026-12-13-playable-browser](gridiron-physics/2026-12-13-playable-browser/) | 5 | server agent |
-| [gridiron-physics/2026-12-13-saturday-hill-country](gridiron-physics/2026-12-13-saturday-hill-country/) | 10 | server agent |
-| [gridiron-physics/2026-12-15-ball-ride](gridiron-physics/2026-12-15-ball-ride/) | 4 | agent shared folder |
-| [gridiron-physics/2026-12-15-ball-ride-v2-ball-stays-in-qb-hands](gridiron-physics/2026-12-15-ball-ride-v2-ball-stays-in-qb-hands/) | 4 | agent shared folder |
-| [gridiron-physics/2026-12-15-ball-ride-v3-qb-hands-on-ball](gridiron-physics/2026-12-15-ball-ride-v3-qb-hands-on-ball/) | 1 | agent shared folder |
-| [gridiron-physics/2026-12-15-from-micah](gridiron-physics/2026-12-15-from-micah/) | 1 | Micah |
-| [gridiron-physics/2026-12-15-reference](gridiron-physics/2026-12-15-reference/) | 2 | agent shared folder |
-| [gridiron-physics/2026-12-15-saturday](gridiron-physics/2026-12-15-saturday/) | 16 | server agent |
-| [gridiron-physics/2026-12-15-saturday-snap](gridiron-physics/2026-12-15-saturday-snap/) | 1 | server agent |
-| [gridiron-physics/2026-12-16-browser-test-speed](gridiron-physics/2026-12-16-browser-test-speed/) | 4 | agent shared folder |
-| [gridiron-physics/2026-12-16-from-micah](gridiron-physics/2026-12-16-from-micah/) | 1 | Micah |
-| [gridiron-physics/2026-12-16-gridiron-play-browser](gridiron-physics/2026-12-16-gridiron-play-browser/) | 1 | agent shared folder |
-| [gridiron-physics/2026-12-16-play-action-lb-read](gridiron-physics/2026-12-16-play-action-lb-read/) | 1 | agent shared folder |
-| [gridiron-physics/2026-12-16-play-kickoff-fix](gridiron-physics/2026-12-16-play-kickoff-fix/) | 10 | agent shared folder |
-| [gridiron-physics/2026-12-16-playable-full-game](gridiron-physics/2026-12-16-playable-full-game/) | 10 | agent shared folder |
-| [gridiron-physics/2026-12-18-playable-browser](gridiron-physics/2026-12-18-playable-browser/) | 2 | server agent |
 | [legendary-picks/2026-06-15-first-props-page](legendary-picks/2026-06-15-first-props-page/) | 8 | server agent |
 | [legendary-picks/2026-07-09-codex-esports-page](legendary-picks/2026-07-09-codex-esports-page/) | 1 | Codex, server |
 | [legendary-picks/2026-07-12-codex-esports-page](legendary-picks/2026-07-12-codex-esports-page/) | 4 | Codex, server |
@@ -176,14 +138,10 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [legendary-picks/2026-12-30-home-order](legendary-picks/2026-12-30-home-order/) | 6 | server agent |
 | [legendary-picks/2026-12-30-mobile-design](legendary-picks/2026-12-30-mobile-design/) | 4 | Mobile design previews |
 | [legendary-picks/2026-12-30-mobile-reel](legendary-picks/2026-12-30-mobile-reel/) | 1 | December mobile recap, 26 seconds |
-| [legendary-picks/2026-12-30-onboarding-discovery](legendary-picks/2026-12-30-onboarding-discovery/) | 35 | desktop agent, branch feat/onboarding-discovery |
+| [legendary-picks/2026-12-30-onboarding-discovery](legendary-picks/2026-12-30-onboarding-discovery/) | 38 | desktop agent, branch feat/onboarding-discovery |
 | [legendary-picks/2026-12-30-web-onboarding](legendary-picks/2026-12-30-web-onboarding/) | 62 | server agent |
 | [legendary-picks/research-charts](legendary-picks/research-charts/) | 6 | branch feat/ceg-play-export-2026-12-01, branch feat/fbs-archive, branch feat/fbs-data-audit, branch research/nhl-multi-agent-movement-2026-10-23 |
 | [legendary-picks/undated-docs-screenshots](legendary-picks/undated-docs-screenshots/) | 3 | dev docs/screenshots |
-| [local-maps/2026-12-25-gps](local-maps/2026-12-25-gps/) | 7 | agent shared folder |
-| [local-maps/2026-12-25-mockups-and-type](local-maps/2026-12-25-mockups-and-type/) | 2 | agent shared folder |
-| [local-maps/2026-12-26-from-micah](local-maps/2026-12-26-from-micah/) | 1 | Micah |
-| [local-maps/2026-12-26-iphone-fixes](local-maps/2026-12-26-iphone-fixes/) | 9 | agent shared folder |
 
 ## December mobile video sources
 
