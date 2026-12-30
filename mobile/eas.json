@@ -8,6 +8,21 @@
     },
     "production": {
       "distribution": "store"
+    },
+    "testflight": {
+      "extends": "production",
+      "environment": "production",
+      "ios": {
+        "autoIncrement": true
+      }
+    }
+  },
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "submit": {
+    "testflight": {
+      "ios": {}
     }
   }
 }

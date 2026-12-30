@@ -1,0 +1,80 @@
+name: iOS TestFlight
+on:
+  push:
+    branches: [release/ios]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Build and upload to TestFlight after checks
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/release/ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: ${{ (github.event_name == 'push' || inputs.upload) && 'testflight' || 'ios-check' }}
+    env:
+      UPLOAD: ${{ github.event_name == 'push' || inputs.upload }}
+      EAS_NO_VCS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /mobile/
+            /assets/Legendary Picks Logo Icon.png
+            /components/SportIcon.tsx
+            /lib/teamColors.ts
+            /scripts/stage-testflight.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run mobile tests
+        working-directory: mobile
+        run: |
+          npm ci
+          npm test
+      - name: Stage committed mobile sources
+        env:
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+        run: |
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+          fi
+          export EAS_PROJECT_ROOT="$RUNNER_TEMP/lp-ios"
+          echo "EAS_PROJECT_ROOT=$EAS_PROJECT_ROOT" >> "$GITHUB_ENV"
+          mode=--check
+          if [[ "$UPLOAD" == true ]]; then mode=--release; fi
+          bash scripts/stage-testflight.sh "$EAS_PROJECT_ROOT" "$mode"
+      - name: Verify isolated iOS bundle
+        working-directory: ${{ env.EAS_PROJECT_ROOT }}
+        run: |
+          npm ci
+          npx expo export --platform ios --output-dir "$RUNNER_TEMP/export-ios"
+      - name: Install EAS CLI
+        if: env.UPLOAD == 'true'
+        run: npm install --prefix "$RUNNER_TEMP/tools" eas-cli@28.5.0
+      - name: Sign in Expo and upload this exact build to TestFlight
+        if: env.UPLOAD == 'true'
+        working-directory: ${{ env.EAS_PROJECT_ROOT }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          : "${EXPO_TOKEN:?Set EXPO_TOKEN in the testflight environment}"
+          eas="$RUNNER_TEMP/tools/node_modules/.bin/eas"
+          "$eas" build -p ios --profile testflight --freeze-credentials --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          id=$(jq -er 'if type == "array" then .[0] else . end | select(.status == "FINISHED") | .id | select(type == "string" and length > 0)' "$RUNNER_TEMP/build.json")
+          echo "Submitting build $id from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          "$eas" submit -p ios --profile testflight --id "$id" --non-interactive --wait
