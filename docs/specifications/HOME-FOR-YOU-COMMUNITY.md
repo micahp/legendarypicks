@@ -63,3 +63,18 @@ Code: `components/HomeEdition/ForYou.tsx` (drawing), `forYouFeed.ts` (what shows
 - **Photos**: the inset photo is the game's library story photo, else the card's library photo, else
   the team colors. Skater portraits come from the library through `/api/sports/live-picks/options`
   (`photo`, top two skaters per team and the fan's picks), else the team logo.
+
+## As built on `feat/home-dec30-mobile-web` (December 30, 2026)
+
+For You sits after Top Stories and before Upcoming on the app and the web.
+
+- **Live moments:** a stored play from a game under way (web: `forYouFeed` `moments`; app:
+  `homeFeed.cjs forYou`), with the current score, the fan's winner pick in that game folded in, and
+  Game community with the game's pick count. The app also shows a close game in one of the fan's
+  places. Up to three.
+- **The winner question** for an upcoming game moved to the Upcoming section (`upcoming: false`).
+- **App filters** are All plus the fan's hometown, home state and schools from onboarding, each
+  with the teams that belong to it (`mobile/coverage.cjs` region); a place with no team on any board
+  gets no pill. The app names an alumni connection from its directory ("Bijan Robinson played at
+  Texas", NFL and NBA athletes only). Web filters stay All plus leagues.
+- **Earned card** shows in For You unless its game is in Completed Games, which shows it there.

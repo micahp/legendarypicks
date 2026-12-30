@@ -92,3 +92,35 @@ Record the current desktop and phone section inventory before editing. Use a mix
 - [ ] Verify pregame lines freeze correctly, pending results stay pending, and guest, Free and Pro views preserve access rules. Check research search, chart opens, news, carousel, picks and game links.
 - [ ] Run applicable homepage, highlights, NHL goals and story tests plus frontend type checks and build. Check network traces for zero video streams before Play, no duplicate desktop/mobile requests and no request count proportional to card count. Confirm a new cached clip appears by the next successful visible refresh.
 - [ ] Return branch and SHA, desktop and phone screenshots, playback recording, provider-by-provider results, before/after request counts and unresolved gaps. Distinguish fixture results from real server and browser evidence. A source link alone fails inline playback acceptance for that provider. Leave merge and deployment for separate approval.
+
+## As built on `feat/home-dec30-mobile-web` (December 30, 2026)
+
+Mobile first: the app's Home (`mobile/NativeHome.js`, `mobile/HomeEdition/Feed.js`, logic in
+`mobile/homeFeed.cjs` with `mobile/tests/homeFeed.test.cjs`) and the web Home (`pages/index.tsx`,
+`components/HomeEdition/{homeOrder.ts,NewsFeed.tsx,useHomeNews.ts,GameFeed.tsx}`) follow the same
+order. Proof steps: `docs/proof/home-dec30/server-commands.md` (web) and `desktop-capture.md` (app).
+
+- **Live strip** shows live games only: the fan's open picks first, then (app) followed and local
+  teams, then close games (one possession, one goal, five points in basketball). With nothing live
+  there is no strip and Featured Props leads. The full schedule stays under Scores and, on the web,
+  Today's games in the sidebar. A row the refresh could not read says "Score not refreshed".
+- **No Live or Live highlights section.** Live plays are For You's live moments.
+- **Top Stories** is `GET /api/news/editorial?leagues=…` featured list (one representative per
+  cluster, `backend/news_editorial.py`), ranked over Home's four leagues plus the fan's (app: the
+  sports chosen at onboarding; web: leagues kept under Personalize), from the last 48 hours. No fixed
+  count. It loads after the edition, so news never holds up scores or props. The `leagues` parameter
+  is new (`editorial_feed(..., only=)`); an older server ignores it and the page filters by league.
+- **Around the Leagues** is the rest of that feed plus the edition's injury, trade and staff items,
+  newest first, minus anything Top Stories shows (by story or by any outlet's link to it).
+- **Upcoming** carries the preview or lead, the featured prop with its windows, the winner question
+  (moved here from For You, saved through the existing winner pick) and the preview and props links.
+- **Completed Games** keeps score, best clip, recap, other plays, Box score, Game community, the
+  prop's graded result, the fan's pick with "N of M other fans did too" (`/api/sports/crowd`, winner
+  picks for that game) and a card earned on it, with Watch all at the end. The clip order is the game
+  compilation first, then late decisive plays, newest first.
+- **Clips.** LP stores NFL.com and ESPN clips as publisher pages only (`backend/home_live.py`), and
+  no NBA or college clips at all, so there is no inline basketball reel: those show as a labeled
+  publisher link, never a Play control. Inline playback stays limited to the hand-selected X posts
+  and, on development, the NHL goal player.
+- **Not available:** reply counts (no comment system), injuries and implications in Upcoming, read
+  time in Around the Leagues, and on the web hometown, school and followed teams.
