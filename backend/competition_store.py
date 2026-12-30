@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS push_receipts(ticket TEXT PRIMARY KEY, token TEXT NOT
 CREATE INDEX IF NOT EXISTS push_receipts_pending ON push_receipts(accepted) WHERE outcome IS NULL;
 CREATE TABLE IF NOT EXISTS members(group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(group_id,user_id));
+CREATE TABLE IF NOT EXISTS preferences(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL, updated INTEGER NOT NULL);
 """
 
 

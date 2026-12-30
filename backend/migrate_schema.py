@@ -32,6 +32,15 @@ PARTICIPATION_EVENTS_SQL = (
     "id INTEGER PRIMARY KEY, device_hash TEXT NOT NULL, event TEXT NOT NULL, "
     "cohort TEXT, surface TEXT, competition_window TEXT, created_at INTEGER NOT NULL)"
 )
+DISCOVERY_EVENTS_SQL = (
+    "CREATE TABLE discovery_events ("
+    "id INTEGER PRIMARY KEY, event_id TEXT NOT NULL, owner_hash TEXT NOT NULL, event TEXT NOT NULL, "
+    "entity TEXT, sport TEXT, surface TEXT, content TEXT, intro TEXT, reason TEXT, rank INTEGER, "
+    "version TEXT, arm TEXT, detail TEXT, occurred_at INTEGER NOT NULL, created_at INTEGER NOT NULL)"
+)
+DISCOVERY_EVENTS_UNIQUE_SQL = (
+    "CREATE UNIQUE INDEX discovery_events_once ON discovery_events(owner_hash, event_id)"
+)
 REGISTRY_SQL = """
 CREATE TABLE IF NOT EXISTS app_schema_migrations (
     migration_id TEXT PRIMARY KEY,
@@ -468,6 +477,36 @@ MIGRATIONS: tuple[Migration, ...] = (
         create_sql=collectibles_schema.SCHEMA_WELCOME,
         objects=(SchemaObject("table", "collectible_welcome", collectibles_schema.SCHEMA_WELCOME),)
         + tuple(SchemaObject("index", name, sql) for name, sql in collectibles_schema.WELCOME_INDEXES),
+    ),
+    # Discovery measurement (docs/specifications/MOBILE-ONBOARDING.md): introductions shown and
+    # opened, follows, hides and engagement, against a one-way hash of the device or account.
+    Migration(
+        migration_id="20261230_001_discovery_events",
+        table="discovery_events",
+        additions=(),
+        required_columns=(
+            ColumnContract("id", "INTEGER", primary_key=1),
+            ColumnContract("event_id", "TEXT", not_null=True),
+            ColumnContract("owner_hash", "TEXT", not_null=True),
+            ColumnContract("event", "TEXT", not_null=True),
+            ColumnContract("entity", "TEXT"),
+            ColumnContract("sport", "TEXT"),
+            ColumnContract("surface", "TEXT"),
+            ColumnContract("content", "TEXT"),
+            ColumnContract("intro", "TEXT"),
+            ColumnContract("reason", "TEXT"),
+            ColumnContract("rank", "INTEGER"),
+            ColumnContract("version", "TEXT"),
+            ColumnContract("arm", "TEXT"),
+            ColumnContract("detail", "TEXT"),
+            ColumnContract("occurred_at", "INTEGER", not_null=True),
+            ColumnContract("created_at", "INTEGER", not_null=True),
+        ),
+        create_sql=DISCOVERY_EVENTS_SQL,
+        objects=(
+            SchemaObject("table", "discovery_events", DISCOVERY_EVENTS_SQL),
+            SchemaObject("index", "discovery_events_once", DISCOVERY_EVENTS_UNIQUE_SQL),
+        ),
     ),
 )
 
