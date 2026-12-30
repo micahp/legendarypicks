@@ -26,8 +26,13 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [democrips/2026-12-18-texas-circuit-browser](democrips/2026-12-18-texas-circuit-browser/) | 4 | agent shared folder |
 | [democrips/2026-12-18-texas-circuit-review-dbdc891](democrips/2026-12-18-texas-circuit-review-dbdc891/) | 3 | agent shared folder |
 | [gridiron-physics/2026-10-25-autonomous-playbook](gridiron-physics/2026-10-25-autonomous-playbook/) | 4 | server agent |
+| [gridiron-physics/2026-10-25-codex-full-game-viewer](gridiron-physics/2026-10-25-codex-full-game-viewer/) | 1 | Codex, server |
+| [gridiron-physics/2026-10-25-codex-inside-zone](gridiron-physics/2026-10-25-codex-inside-zone/) | 9 | Codex, server |
+| [gridiron-physics/2026-11-01-codex-full-game-viewer](gridiron-physics/2026-11-01-codex-full-game-viewer/) | 7 | Codex, server |
 | [gridiron-physics/2026-11-01-full-game-all-plays](gridiron-physics/2026-11-01-full-game-all-plays/) | 1 | server agent |
 | [gridiron-physics/2026-11-01-speed-curves](gridiron-physics/2026-11-01-speed-curves/) | 1 | server agent |
+| [gridiron-physics/2026-11-23-codex-retro-live-play](gridiron-physics/2026-11-23-codex-retro-live-play/) | 1 | Codex, server |
+| [gridiron-physics/2026-12-10-codex-playbook-movement](gridiron-physics/2026-12-10-codex-playbook-movement/) | 3 | Codex, server |
 | [gridiron-physics/2026-12-10-movement-audit](gridiron-physics/2026-12-10-movement-audit/) | 5 | server agent |
 | [gridiron-physics/2026-12-12-mobile-release](gridiron-physics/2026-12-12-mobile-release/) | 3 | server agent |
 | [gridiron-physics/2026-12-12-mobile-release-phone-idle](gridiron-physics/2026-12-12-mobile-release-phone-idle/) | 18 | server agent |
@@ -50,14 +55,54 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [gridiron-physics/2026-12-16-playable-full-game](gridiron-physics/2026-12-16-playable-full-game/) | 10 | agent shared folder |
 | [gridiron-physics/2026-12-18-playable-browser](gridiron-physics/2026-12-18-playable-browser/) | 2 | server agent |
 | [legendary-picks/2026-06-15-first-props-page](legendary-picks/2026-06-15-first-props-page/) | 8 | server agent |
+| [legendary-picks/2026-07-09-codex-esports-page](legendary-picks/2026-07-09-codex-esports-page/) | 1 | Codex, server |
+| [legendary-picks/2026-07-12-codex-esports-page](legendary-picks/2026-07-12-codex-esports-page/) | 4 | Codex, server |
+| [legendary-picks/2026-07-13-codex-ufc-page](legendary-picks/2026-07-13-codex-ufc-page/) | 1 | Codex, server |
+| [legendary-picks/2026-07-15-codex-world-cup-game-page](legendary-picks/2026-07-15-codex-world-cup-game-page/) | 8 | Codex, server |
+| [legendary-picks/2026-07-16-codex-call-of-duty-and-esports](legendary-picks/2026-07-16-codex-call-of-duty-and-esports/) | 8 | Codex, server |
+| [legendary-picks/2026-07-17-codex-props-and-ufc-pickem](legendary-picks/2026-07-17-codex-props-and-ufc-pickem/) | 2 | Codex, server |
+| [legendary-picks/2026-07-17-codex-props-concept](legendary-picks/2026-07-17-codex-props-concept/) | 2 | Codex, server |
 | [legendary-picks/2026-07-17-props-concept](legendary-picks/2026-07-17-props-concept/) | 1 | server agent |
+| [legendary-picks/2026-07-18-codex-props-and-ufc-pickem](legendary-picks/2026-07-18-codex-props-and-ufc-pickem/) | 4 | Codex, server |
+| [legendary-picks/2026-07-19-codex-plays-board](legendary-picks/2026-07-19-codex-plays-board/) | 2 | Codex, server |
+| [legendary-picks/2026-07-21-codex-world-cup-final-and-cs2](legendary-picks/2026-07-21-codex-world-cup-final-and-cs2/) | 6 | Codex, server |
 | [legendary-picks/2026-07-26-nfl-player-usage](legendary-picks/2026-07-26-nfl-player-usage/) | 26 | server agent |
+| [legendary-picks/2026-07-28-codex-mock-draft](legendary-picks/2026-07-28-codex-mock-draft/) | 1 | Codex, server |
+| [legendary-picks/2026-07-31-codex-nfl-player-card-and-mock-draft](legendary-picks/2026-07-31-codex-nfl-player-card-and-mock-draft/) | 5 | Codex, server |
+| [legendary-picks/2026-08-01-codex-nfl-player-card-and-mock-draft](legendary-picks/2026-08-01-codex-nfl-player-card-and-mock-draft/) | 12 | Codex, server |
+| [legendary-picks/2026-08-08-codex-esports-world-cup](legendary-picks/2026-08-08-codex-esports-world-cup/) | 1 | Codex, server |
+| [legendary-picks/2026-08-09-codex-esports-world-cup](legendary-picks/2026-08-09-codex-esports-world-cup/) | 6 | Codex, server |
+| [legendary-picks/2026-08-11-codex-scoreboard](legendary-picks/2026-08-11-codex-scoreboard/) | 1 | Codex, server |
+| [legendary-picks/2026-08-24-codex-soccer-and-ufc](legendary-picks/2026-08-24-codex-soccer-and-ufc/) | 3 | Codex, server |
+| [legendary-picks/2026-08-25-codex-props-board](legendary-picks/2026-08-25-codex-props-board/) | 1 | Codex, server |
+| [legendary-picks/2026-08-25-codex-soccer-and-ufc](legendary-picks/2026-08-25-codex-soccer-and-ufc/) | 5 | Codex, server |
+| [legendary-picks/2026-08-25-codex-ufc-lineup-optimizer](legendary-picks/2026-08-25-codex-ufc-lineup-optimizer/) | 6 | Codex, server |
+| [legendary-picks/2026-08-29-codex-props-board](legendary-picks/2026-08-29-codex-props-board/) | 10 | Codex, server |
 | [legendary-picks/2026-08-29-props-board](legendary-picks/2026-08-29-props-board/) | 1 | server agent |
+| [legendary-picks/2026-09-05-codex-props-line-picker](legendary-picks/2026-09-05-codex-props-line-picker/) | 1 | Codex, server |
+| [legendary-picks/2026-09-06-codex-props-line-picker](legendary-picks/2026-09-06-codex-props-line-picker/) | 2 | Codex, server |
+| [legendary-picks/2026-09-22-codex-nhl-pages](legendary-picks/2026-09-22-codex-nhl-pages/) | 1 | Codex, server |
+| [legendary-picks/2026-09-30-codex-nhl-pages](legendary-picks/2026-09-30-codex-nhl-pages/) | 3 | Codex, server |
+| [legendary-picks/2026-10-01-codex-nhl-and-props](legendary-picks/2026-10-01-codex-nhl-and-props/) | 1 | Codex, server |
+| [legendary-picks/2026-10-04-codex-nhl-and-props](legendary-picks/2026-10-04-codex-nhl-and-props/) | 2 | Codex, server |
+| [legendary-picks/2026-10-07-codex-scoreboard](legendary-picks/2026-10-07-codex-scoreboard/) | 2 | Codex, server |
+| [legendary-picks/2026-10-08-codex-scoreboard](legendary-picks/2026-10-08-codex-scoreboard/) | 1 | Codex, server |
+| [legendary-picks/2026-10-10-codex-scoreboard-and-props](legendary-picks/2026-10-10-codex-scoreboard-and-props/) | 5 | Codex, server |
+| [legendary-picks/2026-10-14-codex-model-cards](legendary-picks/2026-10-14-codex-model-cards/) | 4 | Codex, server |
+| [legendary-picks/2026-10-14-codex-model-pages](legendary-picks/2026-10-14-codex-model-pages/) | 5 | Codex, server |
+| [legendary-picks/2026-10-16-codex-live-tennis-court](legendary-picks/2026-10-16-codex-live-tennis-court/) | 4 | Codex, server |
+| [legendary-picks/2026-10-23-codex-hockey-movement-replay](legendary-picks/2026-10-23-codex-hockey-movement-replay/) | 8 | Codex, server |
+| [legendary-picks/2026-10-31-codex-model-records](legendary-picks/2026-10-31-codex-model-records/) | 6 | Codex, server |
+| [legendary-picks/2026-10-31-codex-pixel-nfl-hq](legendary-picks/2026-10-31-codex-pixel-nfl-hq/) | 9 | Codex, server |
+| [legendary-picks/2026-11-01-codex-pixel-nfl-hq](legendary-picks/2026-11-01-codex-pixel-nfl-hq/) | 33 | Codex, server |
 | [legendary-picks/2026-11-01-pixel-nfl-hq](legendary-picks/2026-11-01-pixel-nfl-hq/) | 57 | branch feat/pixel-nfl-hq-design |
+| [legendary-picks/2026-12-01-codex-nfl-rankings](legendary-picks/2026-12-01-codex-nfl-rankings/) | 2 | Codex, server |
 | [legendary-picks/2026-12-09-mobile-concepts](legendary-picks/2026-12-09-mobile-concepts/) | 1 | Mobile concept boards, not release captures |
 | [legendary-picks/2026-12-11-mobile-concepts](legendary-picks/2026-12-11-mobile-concepts/) | 4 | Mobile concept boards, not release captures |
+| [legendary-picks/2026-12-12-codex-landing-page](legendary-picks/2026-12-12-codex-landing-page/) | 3 | Codex, server |
 | [legendary-picks/2026-12-12-mobile-concepts](legendary-picks/2026-12-12-mobile-concepts/) | 6 | Mobile concept boards, not release captures |
 | [legendary-picks/2026-12-13-cfp-bracket-browser](legendary-picks/2026-12-13-cfp-bracket-browser/) | 2 | agent shared folder |
+| [legendary-picks/2026-12-13-codex-mobile-first-home](legendary-picks/2026-12-13-codex-mobile-first-home/) | 11 | Codex, server |
 | [legendary-picks/2026-12-17-agent-terminal-on-phone](legendary-picks/2026-12-17-agent-terminal-on-phone/) | 5 | Micah |
 | [legendary-picks/2026-12-22-app-dev-vs-onboarding](legendary-picks/2026-12-22-app-dev-vs-onboarding/) | 14 | server agent |
 | [legendary-picks/2026-12-22-app-screens-light-dark](legendary-picks/2026-12-22-app-screens-light-dark/) | 151 | server agent |
@@ -94,6 +139,8 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [legendary-picks/2026-12-27-game-page-after](legendary-picks/2026-12-27-game-page-after/) | 4 | server agent |
 | [legendary-picks/2026-12-27-image-pipeline](legendary-picks/2026-12-27-image-pipeline/) | 7 | agent shared folder |
 | [legendary-picks/2026-12-28-app-score-strip](legendary-picks/2026-12-28-app-score-strip/) | 20 | branch proof/app-score-strip |
+| [legendary-picks/2026-12-28-codex-nfl-game-props](legendary-picks/2026-12-28-codex-nfl-game-props/) | 1 | Codex, server |
+| [legendary-picks/2026-12-28-codex-wild-vegas-game-page](legendary-picks/2026-12-28-codex-wild-vegas-game-page/) | 4 | Codex, server |
 | [legendary-picks/2026-12-28-collectibles-mobile-demo](legendary-picks/2026-12-28-collectibles-mobile-demo/) | 12 | branch feat/collectibles-mobile-demo |
 | [legendary-picks/2026-12-28-earned-collectibles](legendary-picks/2026-12-28-earned-collectibles/) | 4 | branch proof/earned-collectibles |
 | [legendary-picks/2026-12-28-fantasy-lobby](legendary-picks/2026-12-28-fantasy-lobby/) | 10 | branch proof/fantasy-lobby-dec26 |
@@ -110,6 +157,8 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [legendary-picks/2026-12-28-sample-boldy-card](legendary-picks/2026-12-28-sample-boldy-card/) | 4 | desktop agent; sample card, made-up numbers |
 | [legendary-picks/2026-12-28-sport-icons](legendary-picks/2026-12-28-sport-icons/) | 58 | desktop agent, branch feat/mobile-sport-icons |
 | [legendary-picks/2026-12-29-app-version](legendary-picks/2026-12-29-app-version/) | 1 | desktop agent |
+| [legendary-picks/2026-12-29-codex-card-image-audit](legendary-picks/2026-12-29-codex-card-image-audit/) | 4 | Codex, server |
+| [legendary-picks/2026-12-29-codex-featured-slides](legendary-picks/2026-12-29-codex-featured-slides/) | 10 | Codex, server |
 | [legendary-picks/2026-12-29-for-you](legendary-picks/2026-12-29-for-you/) | 28 | server agent |
 | [legendary-picks/2026-12-29-for-you-first-pass](legendary-picks/2026-12-29-for-you-first-pass/) | 32 | server agent |
 | [legendary-picks/2026-12-29-from-micah](legendary-picks/2026-12-29-from-micah/) | 1 | Micah |
@@ -122,6 +171,7 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [legendary-picks/2026-12-29-round-logo-preview](legendary-picks/2026-12-29-round-logo-preview/) | 15 | server agent |
 | [legendary-picks/2026-12-29-top-stories-first-try](legendary-picks/2026-12-29-top-stories-first-try/) | 2 | server agent |
 | [legendary-picks/2026-12-29-watch-player](legendary-picks/2026-12-29-watch-player/) | 1 | desktop agent |
+| [legendary-picks/2026-12-30-codex-home-preview](legendary-picks/2026-12-30-codex-home-preview/) | 17 | Codex, server |
 | [legendary-picks/2026-12-30-from-micah](legendary-picks/2026-12-30-from-micah/) | 1 | Micah |
 | [legendary-picks/2026-12-30-home-order](legendary-picks/2026-12-30-home-order/) | 6 | server agent |
 | [legendary-picks/2026-12-30-mobile-design](legendary-picks/2026-12-30-mobile-design/) | 4 | Mobile design previews |
