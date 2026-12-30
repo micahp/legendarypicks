@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { GameFeed, GameItem, Phase } from './gameFeed'
-import { flagLabel, isBigPlay } from './gameFeed'
+import { flagLabel, isBigPlay, keyOf } from './gameFeed'
 import type { HomeClip, SlateGame } from './types'
 import { LEAGUE_LABEL, ago, clockCT, num, stampCT } from './format'
-import { SectionTitle } from './Sections'
 import TeamChip from './TeamChip'
 import MatchupBand, { storyTeams } from './MatchupBand'
 import EditorialPhoto from './EditorialPhoto'
@@ -18,43 +17,45 @@ import { PhotoCredit, RecapPhoto, ScoreGraphic, useRecapImage } from '../News/Re
 const FIRST = 3
 const TITLE: Record<Phase, string> = { live: 'Live', upcoming: 'Upcoming', past: 'Final scores' }
 
-export default function GameFeedView({ feed, carousel }: { feed: GameFeed; carousel?: React.ReactNode }) {
-  const phases = (['live', 'upcoming', 'past'] as Phase[]).filter((p) => feed[p].length || feed.carouselPhase === p)
+export default function GameFeedView({ feed, recap = [] }: { feed: GameFeed; recap?: HomeClip[] }) {
+  const gameCount = new Set(recap.map(keyOf)).size
   return (
     <>
-      {/* No phase has a game but the carousel still has something to show. */}
-      {!feed.carouselPhase && carousel}
-      {phases.map((p) => (
-        <PhaseSection key={p} phase={p} feed={feed}
-          carousel={feed.carouselPhase === p ? carousel : null} />
-      ))}
+      {feed.live.length > 0 && <PhaseSection phase="live" feed={feed} />}
+      {feed.live.some(i => i.clips.length > 0) && <LiveHighlights items={feed.live.filter(i => i.clips.length)} />}
+      {feed.upcoming.length > 0 && <PhaseSection phase="upcoming" feed={feed} />}
+      {feed.past.length > 0 && <PhaseSection phase="past" feed={feed} />}
+      {recap.length > 0 && (
+        <section aria-labelledby="day-recap" className="mb-10 space-y-3">
+          <h2 id="day-recap" className="text-2xl font-black tracking-tight text-lp-text">End-of-day highlights</h2>
+          <p className="text-sm text-lp-muted">
+            {Array.from(new Set(recap.map(c => LEAGUE_LABEL[c.league] || c.league))).join(' · ')}
+            {' · '}{gameCount === 1 ? '1 game' : `${gameCount} games`}
+          </p>
+          <WatchAll queue={recap} describe={c => describe(c, feed.past.find(i => i.key === keyOf(c))?.game)} />
+        </section>
+      )}
     </>
   )
 }
 
-function PhaseSection({ phase, feed, carousel }: { phase: Phase; feed: GameFeed; carousel: React.ReactNode }) {
+function PhaseSection({ phase, feed }: { phase: Phase; feed: GameFeed }) {
   const [open, setOpen] = useState(false)
   const items = feed[phase]
   const shown = open ? items : items.slice(0, FIRST)
-  const queue = phase === 'live' ? items.flatMap((i) => i.clips.filter((c) => c.kind === 'play')) : []
-  const games = new Map<string, SlateGame>(items.map((i) => [i.key, i.game] as [string, SlateGame]))
   return (
     <section aria-labelledby={`phase-${phase}`} className="mb-10">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id={`phase-${phase}`} className="flex items-center gap-2 text-2xl font-black tracking-tight text-lp-text">
-            {phase === 'live' && <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-lp-live" />}
-            {TITLE[phase]}
-          </h2>
-          {phase === 'live' && feed.witching && (
-            <p className="text-sm font-extrabold uppercase tracking-wider text-lp-live">The Witching Hour</p>
-          )}
-        </div>
-        {phase === 'live' && <WatchAll queue={queue} describe={(c) => describe(c, games.get(`${c.league}:${c.game_id}`))} />}
+      <div className="mb-3">
+        <h2 id={`phase-${phase}`} className="flex items-center gap-2 text-2xl font-black tracking-tight text-lp-text">
+          {phase === 'live' && <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-lp-live" />}
+          {TITLE[phase]}
+        </h2>
+        {phase === 'live' && feed.witching && (
+          <p className="text-sm font-extrabold uppercase tracking-wider text-lp-live">The Witching Hour</p>
+        )}
       </div>
-      {carousel}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((item) => <GameCard key={item.key} item={item} featured={item.key === feed.featuredKey && !!carousel} />)}
+        {shown.map((item) => <GameCard key={item.key} item={item} featured={item.key === feed.featuredKey} />)}
       </div>
       {items.length > FIRST && (
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
@@ -126,33 +127,56 @@ export function GameCard({ item, featured }: { item: GameItem; featured: boolean
   return <PastCard item={item} featured={featured} />
 }
 
-// Live: score, period and clock, the newest verified moment and its video, other moments,
-// the pregame line frozen at kickoff, and the game's stories.
+// Scores stay compact even when one game has many clips. Highlight visibility is
+// independent of how many scores the reader has expanded.
+function LiveHighlights({ items }: { items: GameItem[] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section aria-labelledby="live-highlights" className="mb-10">
+      <h2 id="live-highlights" className="mb-3 text-xl font-black tracking-tight text-lp-text">Live highlights</h2>
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {(open ? items : items.slice(0, FIRST)).map(({ key, game, clips }) => {
+          const info = describe(clips[0], game)
+          return (
+            <article key={key} className="min-w-0 space-y-2">
+              <Link href={game.link} className="text-xs font-bold text-lp-text hover:underline">
+                {info.matchup} · {info.score} · {info.status}{game.stale ? ' · Score not refreshed' : ''}
+              </Link>
+              {clips.slice(0, 3).map(c => (
+                <div key={`${c.provider}:${c.clip_id}`}>
+                  <InlineClip clip={c} compact />
+                  {c.play_score && (
+                    <p className="text-xs text-lp-muted">
+                      At the play: P{c.play_score.period} {c.play_score.clock} · {game.away.abbrev} {c.play_score.away}–{c.play_score.home} {game.home.abbrev}
+                      {isBigPlay(game.league, c.play_score) ? ' · Changed the game' : ''}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {clips.length > 3 && <Link href={`${game.link}#highlights`} className="text-xs font-bold text-lp-accent hover:underline">More highlights →</Link>}
+            </article>
+          )
+        })}
+      </div>
+      {items.length > FIRST && (
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+          className="mt-3 text-sm font-extrabold text-lp-accent hover:underline">
+          {open ? 'Show fewer highlights' : 'Show more highlights'}
+        </button>
+      )}
+    </section>
+  )
+}
+
 function LiveCard({ item, featured }: { item: GameItem; featured: boolean }) {
   const g = item.game
-  const plays = item.clips
-  const [top, ...rest] = plays
   const f = item.lead?.featured
-  const headline = top?.headline || (!featured && item.lead?.current?.headline) || null
+  const headline = (!featured && item.lead?.current?.headline) || null
   return (
     <Card>
       <Kicker item={item} />
       <Scores g={g} />
       {headline && <h3 className="mt-3 text-lg font-black leading-tight tracking-tight text-lp-text">{headline}</h3>}
-      {top?.play_score && (
-        <p className="mt-1 text-xs font-semibold text-lp-muted">
-          At the play: {top.play_score.clock ? `P${top.play_score.period} ${top.play_score.clock} · ` : ''}
-          <span className="tabular-nums">{g.away.abbrev} {top.play_score.away}–{top.play_score.home} {g.home.abbrev}</span>
-          {isBigPlay(g.league, top.play_score) ? ' · Changed the game' : ''}
-        </p>
-      )}
-      {top && <div className="mt-3"><InlineClip clip={top} /></div>}
-      {rest.length > 0 && (
-        <div className="mt-2 divide-y divide-lp-line">
-          {rest.slice(0, 2).map((c) => <InlineClip key={`${c.provider}:${c.clip_id}`} clip={c} compact />)}
-        </div>
-      )}
-      {rest.length > 2 && <Link href={`${g.link}#highlights`} className="mt-1 text-xs font-bold text-lp-accent hover:underline">{rest.length - 2} more highlights on the game page</Link>}
       {f && (
         <p className="mt-3 text-xs text-lp-muted">
           Pregame line · <span className="font-semibold text-lp-text">{f.player} · {f.market_label} {num(f.line)}</span>
@@ -194,7 +218,7 @@ function UpcomingCard({ item, featured }: { item: GameItem; featured: boolean })
           <p className="mt-1 line-clamp-2 text-sm text-lp-muted">{l.body}</p>
         </>
       )}
-      {!l && item.preview && (
+      {item.preview && item.preview.title !== l?.headline && (
         <Link href={item.preview.link || g.link}><h3 className="mt-2 text-lg font-black leading-tight tracking-tight text-lp-text hover:underline">{item.preview.title}</h3></Link>
       )}
       {f && (

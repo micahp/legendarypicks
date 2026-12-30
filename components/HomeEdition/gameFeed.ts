@@ -97,6 +97,13 @@ export function dedupeClips(clips: HomeClip[]): HomeClip[] {
   return Array.from(out.values())
 }
 
+// NHL goal clips lack wall times. Within one game each verified goal increases the
+// combined score, so a provider ID cannot put the opener ahead of the latest goal.
+function goalOrder(a: HomeClip, b: HomeClip) {
+  if (a.league !== 'nhl' || b.league !== 'nhl' || a.game_id !== b.game_id || !a.play_score || !b.play_score) return 0
+  return (b.play_score.away + b.play_score.home) - (a.play_score.away + a.play_score.home)
+}
+
 // Newest verified play first, late game-changing plays ahead of the rest; single plays before
 // game compilations; stable by key.
 export function orderMoments(clips: HomeClip[]): HomeClip[] {
@@ -104,6 +111,7 @@ export function orderMoments(clips: HomeClip[]): HomeClip[] {
     Number(isBigPlay(b.league, b.play_score)) - Number(isBigPlay(a.league, a.play_score))
     || Number(a.kind === 'compilation') - Number(b.kind === 'compilation')
     || (clipTime(b) ?? 0) - (clipTime(a) ?? 0)
+    || goalOrder(a, b)
     || cmp(clipKey(a), clipKey(b)))
 }
 
@@ -118,7 +126,7 @@ export interface GameItem {
 export interface GameFeed {
   live: GameItem[]; upcoming: GameItem[]; past: GameItem[]
   witching: boolean
-  slides: Lead[]; carouselPhase: Phase | null; featuredKey: string | null
+  slides: Lead[]; featuredKey: string | null
   // Pieces the game cards do not show: they stay in their existing sections.
   unmatched: { stories: StoryCard[]; discoveries: Lead[]; free: ResearchCard[] }
   order: string[] // every placed game, Live → Upcoming → Past
@@ -238,16 +246,17 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   const pinned = (list: GameItem[]) => pin ? [...list].sort((a, b) => place(a) - place(b)) : list
   const phases = { live: pinned(live), upcoming: pinned(upcoming), past: pinned(past) }
 
-  // The carousel keeps every editorial slide; they are ordered by phase so a frozen pregame
-  // hero never outranks a live game. A slide whose game is on the slate but out of the phases
-  // (canceled, postponed, suspended) is left out: its prop is not actionable. A slide whose
-  // game is not on the slate keeps the state its lead was served with.
-  const phaseBy = new Map(items.map((i) => [i.key, i.phase] as [string, Phase]))
-  const LEAD_PHASE: Record<string, Phase> = { in: 'live', pre: 'upcoming', post: 'past' }
-  const slidePhase = (l: Lead): Phase | null => phaseBy.get(keyOf(l)) || (games.has(keyOf(l)) ? null : LEAD_PHASE[l.state] || null)
-  const slides = Array.from(leadBy.values()).map((x) => x.lead).filter((l) => slidePhase(l))
-    .sort((a, b) => PHASES.indexOf(slidePhase(a) as Phase) - PHASES.indexOf(slidePhase(b) as Phase))
-  const carouselPhase = slides[0] ? slidePhase(slides[0]) : null
+  // Keep editorial order within each group. Research that can still inform a pick opens
+  // the carousel ahead of frozen lines, independently of the score and highlight ordering.
+  const rank = (l: Lead) => {
+    const g = games.get(keyOf(l))
+    const state = g?.state ?? l.state
+    if (state === 'pre' && !l.frozen && !g?.stale && !l.unconfirmed) return 0
+    return state === 'post' ? 2 : 1
+  }
+  const slides = Array.from(leadBy.values()).map(({ lead }) => lead)
+    .filter(l => !games.has(keyOf(l)) || !!phaseOf(games.get(keyOf(l))!))
+    .sort((a, b) => rank(a) - rank(b))
 
   const placed = new Set(items.map((i) => i.key))
   // Only an upcoming card shows the pregame research itself (headline, line, windows). Once a
@@ -257,7 +266,7 @@ export function buildGameFeed({ edition, scoreboard, clips = [], pin }: FeedInpu
   return {
     ...phases,
     witching: witchingHour(Array.from(games.values())),
-    slides, carouselPhase, featuredKey: slides[0] ? keyOf(slides[0]) : null,
+    slides, featuredKey: slides[0] ? keyOf(slides[0]) : null,
     unmatched: {
       stories: edition.stories.filter((s) => !placed.has(keyOf(s))),
       discoveries: edition.discoveries.filter((l) => !researchShown.has(keyOf(l))),
@@ -285,6 +294,17 @@ export function editionFeed(e: Pick<Edition, 'generated_at' | 'day' | 'scoreboar
   const failed = Object.keys(e.absent || {}).filter(k => /^scoreboard_[^_]+$/.test(k)).map(k => k.slice('scoreboard_'.length))
   return { contract: 'home-live-v1', generated_at: e.generated_at, day: e.day,
     scoreboard: e.scoreboard, clips: [], failed }
+}
+
+// Use the current slate only. Historical finals and an incomplete refresh cannot
+// unlock continuous playback while a game may still be scheduled or underway.
+export function recapQueue(feed: GameFeed, live: LiveFeed | null): HomeClip[] {
+  if (!live || live.failed?.length || feed.live.length || feed.upcoming.length ||
+      Object.keys(live.absent || {}).some(k => k.startsWith('scoreboard_'))) return []
+  const slate = live.scoreboard.filter(g => !isOff(g))
+  if (!slate.length || slate.some(g => g.stale || flagOf(g) || phaseOf(g) !== 'past')) return []
+  const keys = new Set(slate.map(keyOf))
+  return feed.past.filter(i => keys.has(i.key)).flatMap(i => i.clips.filter(c => c.kind === 'play'))
 }
 
 export function needsRefresh(feed: LiveFeed): boolean {
