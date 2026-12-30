@@ -40,12 +40,14 @@ import logging
 import os
 import sqlite3
 import shutil
+import time
 import sys
 import urllib.parse
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+import card_image_capture
 import editorial_images as lib
 import recap_photo_worker as rw
 import recap_photos as rp
@@ -281,7 +283,12 @@ def work_job(con, t, media: Path, job: Dict[str, Any], now: Optional[dt.datetime
                  else INCOMPLETE_RETRY_HOURS)
         status, retry = "incomplete", now + dt.timedelta(hours=hours)
     elif rows:
-        status, retry = "complete", None
+        if job.get("carousel_priority") and not all(any(r["slots"].get(slot) for r in rows)
+                                                   for slot in ("hero", "mobile")):
+            status, retry = "incomplete", now + dt.timedelta(days=NONE_FOUND_RETRY_DAYS)
+            detail["problems"] = ["eligible photos found, but no photo fits every carousel slot"]
+        else:
+            status, retry = "complete", None
     else:
         status, retry = "none_found", now + dt.timedelta(days=NONE_FOUND_RETRY_DAYS)
     err = "; ".join(detail["problems"]) or (None if rows else _why_none(con, job))
@@ -321,8 +328,139 @@ def due_jobs(con, now: dt.datetime, limit: int, league: Optional[str] = None) ->
     return lib._rows(con, sql, args)
 
 
+def load_carousel(api: str) -> Tuple[dict, dict]:
+    """Read the exact published Home response, not the warm/backfill queue."""
+    t = rw.FreeTransport(pause=0)
+    return (t.get_json(f"{api.rstrip('/')}/home/edition"),
+            t.get_json(f"{api.rstrip('/')}/home/live"))
+
+
+def _game_key(card):
+    return card["league"], str(card["game_id"])
+
+
+def _job_key(job):
+    return job["league"], str(job["player_id"]), job["team"]
+
+
+def carousel_missing(edition, live, media):
+    """Missing desktop OR mobile slot on any published, still-visible editorial slide."""
+    if (edition.get("contract") != "home-edition-v1" or live.get("contract") != "home-live-v1"
+            or not edition.get("day") or edition["day"] != live.get("day")
+            or "lead" not in edition or not isinstance(edition.get("discoveries"), list)
+            or not isinstance(edition.get("scoreboard"), list)
+            or not isinstance(live.get("scoreboard"), list)):
+        raise ValueError("Home edition/live response missing or incompatible")
+    original = {_game_key(g): g for g in edition["scoreboard"]}
+    games = {_game_key(g): g for g in [*live["scoreboard"], *edition.get("recent_finals", [])]}
+    live_games = {_game_key(g): g for g in live["scoreboard"]}
+    for card in ([edition["lead"]] if edition["lead"] else []) + edition["discoveries"]:
+        key = _game_key(card)
+        game = live_games.get(key) or games.get(key)
+        fallback = original.get(key) or {}
+        def off(g):
+            status = " ".join(str(g.get(k) or "") for k in ("flag", "status", "status_detail")).lower()
+            return any(x in status for x in ("cancel", "postpon", "suspend"))
+        if (game and (off(game) or (game.get("stale") and game.get("state") == "pre")
+                      or game.get("state") not in ("pre", "in", "post")
+                      or (game.get("state") == "post" and not all(
+                          isinstance((game.get(side) or {}).get("score"), (int, float))
+                          for side in ("home", "away"))))) or (not game and off(fallback)):
+            continue
+        missing = []
+        for slot in ("hero", "mobile"):
+            image = (card.get("images") or {}).get(slot) or {}
+            url = image.get("url") or ""
+            file = url[len(lib.URL_PREFIX):] if url.startswith(lib.URL_PREFIX) else ""
+            if (image.get("kind") not in lib.REAL_PHOTOS or image.get("test_only") or not lib.safe_file(file)
+                    or not (media / file).is_file()):
+                missing.append(slot)
+        if not missing:
+            continue
+        current = card.get("current") or {}
+        who = current.get("subject") or {} if current else card.get("featured") or {}
+        pid = who.get("lp_id") if current else who.get("player_id")
+        team = who.get("team") or current.get("team")
+        teams = game_teams(game or fallback)
+        opponent = next((code for code in teams if code != team), None) if team in teams else None
+        yield {"league": key[0], "game_id": key[1], "player_id": str(pid) if pid else None,
+               "player": who.get("name") if current else who.get("player"),
+               "team": team, "opponent": opponent, "slots": missing, "priority": 1,
+               "reason": "published Home carousel", "card": card}
+
+
+def _busy_until(con):
+    # Actual provider refusals, NOT locally skipped searches: a skip must not extend cooldown.
+    row = con.execute("SELECT MAX(updated_at) FROM recap_photo_searches "
+                      "WHERE query_key LIKE 'search:%' AND error LIKE ?",
+                      ("%refused: " + rw.SEARCH_BUSY,)).fetchone()
+    return (dt.datetime.fromisoformat(row[0]) + dt.timedelta(seconds=rw.SEARCH_PAUSE_SECONDS)
+            if row and row[0] else None)
+
+
+def _carousel_jobs(con, misses, now):
+    """Reserve current slide athletes. Reopen only text-search throttling delays, not genuine
+    exhausted searches or other provider failures. Never reset an active job."""
+    for miss in misses:
+        if not (miss["player_id"] and miss["team"] and miss["league"] in LEAGUES):
+            continue
+        key = _job_key(miss)
+        con.execute("""INSERT INTO athlete_photo_jobs(league,player_id,team,player,priority,reason,
+                       status,created_at,updated_at) VALUES (?,?,?,?,1,'published Home carousel','queued',?,?)
+                       ON CONFLICT(league,player_id,team) DO UPDATE SET priority=MIN(priority,1),
+                       player=COALESCE(athlete_photo_jobs.player,excluded.player)""",
+                    (*key, miss["player"], now.isoformat(), now.isoformat()))
+        # A background search marked complete can have only a story crop, or have lost its
+        # file. Give the newly visible miss one immediate recovery pass. If still exhausted,
+        # work_job records a bounded retry instead of marking that pass complete again.
+        con.execute("""UPDATE athlete_photo_jobs SET status='queued',next_attempt_at=NULL,
+                       last_error='published carousel slot missing after completed search'
+                       WHERE league=? AND player_id=? AND team=? AND status='complete'""", key)
+        # Only a known Commons busy failure is shortened. Other errors keep their retry date.
+        evidence = con.execute("""SELECT error FROM recap_photo_searches WHERE league=? AND subject_key=?
+                                  AND query_key LIKE 'search:%' AND state!='exhausted'""",
+                               (key[0], rp.player_key(key[1]))).fetchall()
+        if evidence and all(e[0] and rw.SEARCH_BUSY in e[0] for e in evidence):
+            until = _busy_until(con)
+            if until:
+                con.execute("""UPDATE athlete_photo_jobs SET next_attempt_at=MIN(next_attempt_at,?)
+                               WHERE league=? AND player_id=? AND team=? AND status='incomplete'
+                               AND last_error=?""", (until.isoformat(), *key, SEARCH_UNFINISHED))
+    con.commit()
+
+
+@card_image_capture.capture("home")
+def _audit_refreshed_carousel(con, edition):
+    return edition
+
+
+def _refresh_carousel(con, edition, misses, media, now):
+    """Reuse already-approved photos before any more Commons calls. The publisher snapshot
+    is changed only when it matches the API response and under its existing publisher lock."""
+    updates = {}
+    for m in misses:
+        if not (m["player_id"] and m["team"] and m["opponent"]):
+            continue
+        for slot in m["slots"]:
+            result = lib.lookup(con, {"league": m["league"], "player": m["player_id"],
+                                    "team": m["team"], "opponent": m["opponent"], "slot": slot},
+                                now, media, allow_test_only=False, kinds=lib.REAL_PHOTOS)
+            image = lib.image_for(result, slot)
+            if image:
+                updates.setdefault(_game_key(m["card"]), {})[slot] = image
+    if not updates:
+        return False
+    db_path = next((row[2] for row in con.execute("PRAGMA database_list") if row[1] == "main"), "")
+    if not db_path:
+        raise RuntimeError("carousel photo ready locally; no disk-backed Home snapshot to refresh")
+    import home_edition_store
+    if not home_edition_store.refresh_carousel_images(db_path, edition, updates):
+        raise RuntimeError("carousel photo ready locally; edition snapshot changed or publisher busy")
+    return True
+
+
 def work(con, max_jobs: int = 40, t=None, media: Optional[Path] = None, league: Optional[str] = None,
-         now: Optional[dt.datetime] = None, min_free_bytes: int = 0) -> List[Dict[str, Any]]:
+         now: Optional[dt.datetime] = None, min_free_bytes: int = 0, api: str = LP_API) -> List[Dict[str, Any]]:
     """Process due jobs in priority order. One worker at a time (a lock file in the media folder)."""
     init(con)
     media = Path(lib.MEDIA if media is None else media)
@@ -333,10 +471,61 @@ def work(con, max_jobs: int = 40, t=None, media: Optional[Path] = None, league: 
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         LOG.warning("another free photo worker is running; nothing done")
+        lock.close()
         return []
     out = []
+    attempted = set()
     try:
-        for job in due_jobs(con, _now(now), max_jobs, league):
+        # Reconcile before every player, including after the final job to publish its result.
+        while True:
+            stamp_now = _now(now)
+            try:
+                edition, live = load_carousel(api)
+                misses = list(carousel_missing(edition, live, media))
+                if _refresh_carousel(con, edition, misses, media, stamp_now):
+                    # Verify the actual published response, not just the local write.
+                    before_refresh = edition
+                    edition, live = load_carousel(api)
+                    if edition == before_refresh:
+                        raise RuntimeError("photo refresh not visible at the target API")
+                    misses = list(carousel_missing(edition, live, media))
+                    _audit_refreshed_carousel(con, edition)
+                _carousel_jobs(con, misses, stamp_now)
+            except Exception as exc:
+                raise RuntimeError("carousel unavailable or refresh failed; backfill paused") from exc
+            if len(out) >= max_jobs:
+                break
+            if misses:
+                keys = {_job_key(m) for m in misses if m["player_id"] and m["team"]}
+                # League filters apply only to lower-priority work. A visible miss in another
+                # league must never be skipped. Fetch all due rows before selecting only P0.
+                candidates = [j for j in due_jobs(con, stamp_now, -1) if _job_key(j) in keys]
+                candidates.sort(key=lambda j: next(i for i, m in enumerate(misses)
+                                                   if m["player_id"] and m["team"] and _job_key(m) == _job_key(j)))
+            else:
+                candidates = due_jobs(con, stamp_now, -1, league)
+            job = next((j for j in candidates if _job_key(j) not in attempted), None)
+            if not job:
+                if misses:
+                    blocked = []
+                    for m in misses:
+                        row = con.execute("SELECT status,next_attempt_at,last_error FROM athlete_photo_jobs "
+                                          "WHERE league=? AND player_id=? AND team=?", _job_key(m)).fetchone()
+                        blocked.append({"player": m["player"], "league": m["league"], "id": m["player_id"],
+                                        "slots": m["slots"], "job": list(row) if row else None})
+                    LOG.warning("backfill paused: published carousel still missing; no eligible priority job: %s",
+                                json.dumps(blocked))
+                break
+            # Provider cooldown survives consecutive CLI batches and process restarts. Local
+            # categories/direct files can still be tried; the shared text search remains closed.
+            until = _busy_until(con)
+            if until and until > stamp_now:
+                t.search_closed_until = max(getattr(t, "search_closed_until", 0),
+                                            time.monotonic() + (until - stamp_now).total_seconds())
+            attempted.add(_job_key(job))
+            job["carousel_priority"] = bool(misses)
+            LOG.info("%s photo job: %s %s %s", "carousel" if misses else "background",
+                     job["league"], job["player_id"], job["team"])
             if min_free_bytes and shutil.disk_usage(media).free < min_free_bytes:
                 LOG.warning("photo worker stopped before the next job: disk reserve reached")
                 break
@@ -639,7 +828,7 @@ def main(argv: List[str]) -> int:
     elif a.cmd == "warm":
         out = warm(con, a.days, [x for x in a.leagues.split(",") if x], api=a.api, back=a.back)
     elif a.cmd == "work":
-        out = {"results": work(con, a.max_jobs, t, media, a.league, min_free_bytes=int(a.min_free_gib * 1024**3)), "requests": t.requests, "paid_calls": 0,
+        out = {"results": work(con, a.max_jobs, t, media, a.league, min_free_bytes=int(a.min_free_gib * 1024**3), api=a.api), "requests": t.requests, "paid_calls": 0,
                "cost_usd": 0.0}
     elif a.cmd == "coverage":
         out = coverage(con, a.league, a.date, media, a.api)

@@ -131,7 +131,7 @@ rosters. Review the plan; after the owner approves dev queue writes:
 
 ```bash
 "$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" backfill --days 7 --apply
-"$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" work --max-jobs 20 --min-free-gib 5
+"$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" --api http://127.0.0.1:8096/api work --max-jobs 20 --min-free-gib 5
 "$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" backfill --days 7
 ```
 
@@ -154,7 +154,51 @@ incomplete, not a negative finding. Respect backoff and do not bypass rate limit
 Acceptance: freeze the target population; report valid photos in both slots, partial coverage,
 no eligible sources, provider failures, pending searches and unresolved identities separately.
 Compare the five featured slides against their actual media URLs on desktop and mobile web.
-Force a single dev edition rebuild with the existing publisher after valid media is acquired
-if needed (the daily snapshot does not automatically pick up every new file). Confirm the
-published edition matches the new library; new photos on disk alone are not success.
-Production/native rollout and automated image-only refresh are separate, not authorized here.
+### Carousel-first recovery (required before any further bulk batches)
+
+The worker reads the target server's actual `/api/home/edition` and `/api/home/live` before
+each athlete, including before the first job of every batch, and once more after the final job.
+The Home lead/discoveries' athlete identity and both hero/mobile slots are the priority source,
+not the speculative queue. An active result subject, when present, takes precedence over the
+pregame prop. Canceled/postponed/suspended games are not eligible. A missing visible slot
+reserves the queue even if no featured job is due: **zero background jobs may run** while that
+miss remains. An unavailable/mismatched API response fails closed. A league filter cannot
+exclude featured athletes from other leagues.
+
+When a text-search-only retry was deferred by Commons' actual busy response, its old bulk
+deadline is shortened to the end of the shared 10-minute provider cooldown, not reset on
+each poll. Persisted provider refusals also restore text-search cooldown across process
+restarts; skipped requests do not extend it. Other failures and fully exhausted searches
+keep their existing retry policies. The worker exits a blocked batch with named missing players,
+slots, queue statuses and retry dates in the log, rather than spinning or doing bulk work.
+Do not immediately loop empty blocked batches. Retry after the indicated deadline; the current
+two-hour timer may otherwise delay recovery, so supervise the dev test and arrange an approved
+retry schedule. Never force-reset the provider wait.
+
+Before more network requests, reuse valid local photos. For missing slots the worker can
+atomically refresh only the carousel image fields in the matching published Home snapshot
+under the publisher's lock, retaining the edition, text, research and provider exclusions.
+It re-reads the served API and records the refresh in the image audit; if the publisher
+changed concurrently, the snapshot is not overwritten. No change to production or native.
+
+Server verification before merging:
+1. Pause the old bulk loop and ensure no old worker holds the media lock. Confirm the branch
+   commit, canonical 3.12 `lp-python`, matching dev DB/media/API and disk reserve. The service
+   still names the legacy venv: do not restart it until the approved runtime path is verified
+   and the managed unit change is authorized.
+2. Fetch both live endpoints and list each current slide's athlete, game and hero/mobile URL.
+   Record baseline coverage on desktop and mobile. Run the offline photo tests on the approved
+   Python. On a copy, reproduce the delayed-featured-vs-due-background case and check the
+   snapshot compare-and-swap and failure cases.
+3. Run one explicit dev `work --max-jobs 20 --min-free-gib 5` batch using the API above.
+   Confirm each logged carousel job belongs to the actual missing slide list, regardless of
+   prior priority or league. Check job attempts and retry dates: if any missing slot is blocked,
+   no unrelated attempts may increase. If the carousel changes, the next job must reflect it.
+4. Fetch the edition again and GET each of the two image URLs per slide; verify HTTP success,
+   real player identity, correct crop, attribution and visible desktop/mobile cards on the
+   exact public dev tunnel. Report before/after coverage, unavailable sources, waiting jobs,
+   background attempts and provider requests separately. If no eligible licensed photo exists,
+   report it as unresolved, not a successful acquisition. Do not claim resolution from new
+   library rows alone. Only after no visible slots are missing can background jobs resume.
+
+No deploy, merge, timer installation or production operation is implied by this branch.

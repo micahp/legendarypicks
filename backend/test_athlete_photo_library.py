@@ -112,6 +112,12 @@ class Base(unittest.TestCase):
         net.start()
         self.addCleanup(net.stop)
         apw.init(self.con)
+        self.carousel = patch.object(apw, "load_carousel", return_value=(
+            {"contract": "home-edition-v1", "day": "2026-12-28", "lead": None,
+             "discoveries": [], "scoreboard": []},
+            {"contract": "home-live-v1", "day": "2026-12-28", "scoreboard": []}))
+        self.load_carousel = self.carousel.start()
+        self.addCleanup(self.carousel.stop)
 
     def fill(self, t=None):
         apw.enqueue(self.con, {"league": "nhl", "player_id": BOLDY, "team": "MIN", "priority": 1}, NOW)
@@ -394,6 +400,144 @@ class BusySource(Base):
         with patch.object(rw.time, "sleep") as wait, self.assertRaises(rw.Refused):
             rw.api(t, rw.WIKIDATA, {})
         self.assertEqual([c.args[0] for c in wait.call_args_list], list(rw.LAG_WAITS))
+
+
+class CarouselFirst(Base):
+    def payload(self, pid=BOLDY, team="MIN", league="nhl", images=None):
+        game = {"league": league, "game_id": "game1", "state": "in",
+                "home": {"abbrev": team, "score": 1}, "away": {"abbrev": "CHI", "score": 0}}
+        lead = {**game, "featured": {"player_id": pid, "player": "Featured player", "team": team},
+                "images": images or {"hero": None, "mobile": None}}
+        return ({"contract": "home-edition-v1", "day": "2026-12-28", "lead": lead,
+                 "discoveries": [], "scoreboard": [game]},
+                {"contract": "home-live-v1", "day": "2026-12-28", "scoreboard": [game]})
+
+    def queue(self, pid, team="MIN", league="nhl", priority=9):
+        apw.enqueue(self.con, {"league": league, "player_id": pid, "team": team, "priority": priority}, NOW)
+
+    def mark_busy(self, pid, actual_at):
+        self.con.execute("UPDATE athlete_photo_jobs SET status='incomplete', next_attempt_at=?, last_error=? "
+                         "WHERE player_id=?", ((NOW + dt.timedelta(hours=12)).isoformat(),
+                                               apw.SEARCH_UNFINISHED, str(pid)))
+        self.con.execute("""INSERT INTO recap_photo_searches(league,subject_key,query_key,state,error,updated_at)
+                            VALUES ('nhl',?,'search:name','failed',?,?)""",
+                         (rp.player_key(pid), "commons.wikimedia.org refused: " + rw.SEARCH_BUSY,
+                          actual_at.isoformat()))
+        self.con.commit()
+
+    def test_old_busy_retry_is_promoted_and_background_never_runs(self):
+        self.queue(BOLDY)
+        self.queue(9102, "CHI", priority=1)
+        self.mark_busy(BOLDY, NOW - dt.timedelta(minutes=11))
+        # Original worker would select the unrelated player because the visible one is not due.
+        self.assertEqual([j["player_id"] for j in apw.due_jobs(self.con, NOW, 5)], ["9102"])
+        self.load_carousel.return_value = self.payload()
+        with patch.object(apw, "work_job", return_value={}) as run:
+            apw.work(self.con, 5, FakeCommons(), self.media, now=NOW)
+        self.assertEqual([c.args[3]["player_id"] for c in run.call_args_list], [str(BOLDY)])
+        self.assertGreaterEqual(self.load_carousel.call_count, 2)
+
+    def test_active_cooldown_pauses_bulk_and_survives_new_batch(self):
+        self.queue(BOLDY)
+        self.queue(9102, "CHI")
+        self.mark_busy(BOLDY, NOW - dt.timedelta(minutes=2))
+        self.load_carousel.return_value = self.payload()
+        t = FakeCommons()
+        with patch.object(apw, "work_job") as run:
+            for _ in range(2):
+                self.assertEqual(apw.work(self.con, 20, t, self.media, now=NOW), [])
+            run.assert_not_called()
+        row = self.con.execute("SELECT next_attempt_at FROM athlete_photo_jobs WHERE player_id=?",
+                               (str(BOLDY),)).fetchone()
+        self.assertEqual(row[0], (NOW + dt.timedelta(minutes=8)).isoformat())
+
+    def test_new_missing_carousel_player_preempts_next_background_job_even_other_league(self):
+        empty = self.load_carousel.return_value
+        self.load_carousel.side_effect = [empty, self.payload(), self.payload()]
+        self.queue(44, "BOS", "nba")
+        self.queue(45, "BOS", "nba")
+        with patch.object(apw, "work_job", return_value={}) as run:
+            apw.work(self.con, 2, FakeCommons(), self.media, league="nba", now=NOW)
+        self.assertEqual([c.args[3]["player_id"] for c in run.call_args_list], ["44", str(BOLDY)])
+
+    def test_completed_background_job_with_missing_crop_gets_one_recovery_pass(self):
+        self.queue(BOLDY)
+        self.queue(9102, "CHI")
+        self.con.execute("UPDATE athlete_photo_jobs SET status='complete' WHERE player_id=?", (str(BOLDY),))
+        self.con.commit()
+        self.load_carousel.return_value = self.payload()
+        detail = {"problems": [], "athlete": {}}
+        rows = [{"slots": {"hero": True, "mobile": False}}]
+        with patch.object(apw, "search_athlete", return_value=detail) as search, patch.object(apw, "publish", return_value=rows):
+            apw.work(self.con, 20, FakeCommons(), self.media, now=NOW)
+            apw.work(self.con, 20, FakeCommons(), self.media, now=NOW)
+        self.assertEqual(search.call_count, 1)
+        self.assertEqual(self.con.execute("SELECT status FROM athlete_photo_jobs WHERE player_id=?",
+                                          ("9102",)).fetchone()[0], "queued")
+        self.assertEqual(self.con.execute("SELECT status FROM athlete_photo_jobs WHERE player_id=?",
+                                          (str(BOLDY),)).fetchone()[0], "incomplete")
+
+    def test_persisted_busy_cooldown_skips_text_for_new_visible_player(self):
+        self.queue(9102)
+        self.mark_busy(9102, NOW - dt.timedelta(minutes=2))
+        self.load_carousel.return_value = self.payload()
+        t = FakeCommons()
+        with patch.object(apw, "publish", return_value=[]):
+            apw.work(self.con, 1, t, self.media, now=NOW)
+        self.assertFalse(any(c.get("list") == "search" for c in t.calls))
+        self.assertTrue(any(c.get("list") == "categorymembers" for c in t.calls))
+
+    def test_api_failure_never_falls_through_to_bulk(self):
+        self.queue(9102)
+        self.load_carousel.side_effect = OSError("dev endpoint inaccessible")
+        with patch.object(apw, "work_job") as run, self.assertRaisesRegex(RuntimeError, "backfill paused"):
+            apw.work(self.con, 20, FakeCommons(), self.media, now=NOW)
+        run.assert_not_called()
+
+    def test_only_missing_mobile_current_result_and_excludes_canceled_games(self):
+        (self.media / "ok.jpg").write_bytes(b"photo")
+        image = {"url": lib.URL_PREFIX + "ok.jpg", "kind": "photo"}
+        edition, live = self.payload(images={"hero": image, "mobile": None})
+        edition["lead"]["current"] = {"subject": {"lp_id": 9102, "name": "Actual result", "team": "MIN"}}
+        misses = list(apw.carousel_missing(edition, live, self.media))
+        self.assertEqual((misses[0]["player_id"], misses[0]["slots"]), ("9102", ["mobile"]))
+        live["scoreboard"][0]["flag"] = "canceled"
+        self.assertEqual(list(apw.carousel_missing(edition, live, self.media)), [])
+
+    def test_disk_snapshot_publishes_photo_without_search_and_preserves_research(self):
+        import home_edition_store as store
+        self.fill()  # actual fake Commons search, rights/identity/crop gates and library publish
+        db = self.media / "copy.db"
+        with sqlite3.connect(db) as disk:
+            self.con.backup(disk)
+            edition, live = self.payload()
+            store.publish(str(db), edition, [{"untouched": "board"}])
+            before = store._path(str(db)).read_bytes().split(b"\n", 1)[1]
+            self.load_carousel.side_effect = lambda api: (store.read(str(db))[1], live)
+            self.load_carousel.return_value = None
+            # Make the recovered image available immediately without another provider query.
+            t = FakeCommons()
+            self.assertEqual(apw.work(disk, 1, t, self.media, now=NOW), [])
+            fresh = store.read(str(db))[1]
+            self.assertTrue(fresh["lead"]["images"]["hero"])
+            self.assertTrue(fresh["lead"]["images"]["mobile"])
+            self.assertEqual(t.calls, [])
+            self.assertEqual(store._path(str(db)).read_bytes().split(b"\n", 1)[1], before)
+            original = fresh["lead"].pop("images")
+            edition["lead"].pop("images")
+            self.assertEqual(fresh, edition)
+            self.assertTrue(original["hero"]["credit"])
+
+    def test_snapshot_compare_and_swap_rejects_changed_edition(self):
+        import home_edition_store as store
+        db = str(self.media / "copy.db")
+        edition, _ = self.payload()
+        store.publish(db, edition, [])
+        expected = json.loads(json.dumps(edition))
+        expected["lead"]["headline"] = "old"
+        before = store._path(db).read_bytes()
+        self.assertFalse(store.refresh_carousel_images(db, expected, {("nhl", "game1"): {"hero": {"url": "new"}}}))
+        self.assertEqual(store._path(db).read_bytes(), before)
 
 
 class HomeShowsOnlyRealPhotos(Base):

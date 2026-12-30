@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import fcntl
 import os
 import tempfile
 from collections import Counter
@@ -114,3 +115,37 @@ def read(db_path: str, *, include_research: bool = False):
             return body, edition, research
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         return None
+
+
+def refresh_carousel_images(db_path: str, expected: dict, updates: dict) -> bool:
+    """Photo-only compare-and-swap using the same lock as the edition publisher.
+    Preserve raw hidden slides, exclusions, research and all editorial text."""
+    path = _path(db_path)
+    with Path(db_path).with_suffix(".home-edition.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        current = read(db_path)
+        if not current or current[1] != expected:
+            return False
+        with path.open("rb") as snapshot:
+            raw = json.loads(snapshot.readline())
+            rest = snapshot.read()
+        changed = False
+        expected_cards = {(c["league"], str(c["game_id"])): c for c in
+                          [expected.get("lead"), *expected["discoveries"]] if c}
+        for card in [raw.get("lead"), *raw["discoveries"]]:
+            if not card:
+                continue
+            key = card["league"], str(card["game_id"])
+            if key not in updates or card != expected_cards.get(key):
+                continue
+            slots = card.setdefault("images", {})
+            for slot, image in updates[key].items():
+                if slot in ("hero", "mobile") and slots.get(slot) != image:
+                    slots[slot] = image
+                    changed = True
+        if changed:
+            _replace(path, _encode(raw) + b"\n" + rest)
+        return changed
