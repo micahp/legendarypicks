@@ -4,6 +4,7 @@
 // updates: a goal may stand for several minutes before settlement.
 // A failed read stays distinct from an empty result.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { belongs, usePlaces } from './Places'
 import { getDeviceId } from '../../lib/deviceId'
 import type { SlateGame, StoryCard } from './types'
 import { NEXT_GOAL_LEAGUES, forYouFeed, keyOf } from './forYouFeed'
@@ -19,38 +20,48 @@ export interface PicksState { picks: Remote<PickRow[]>; refresh: () => Promise<P
 
 export function useMyPicks(): PicksState {
   const [picks, setPicks] = useState<Remote<PickRow[]>>(undefined)
+  const request = useRef(0)
   const refresh = useCallback(async () => {
+    const ticket = ++request.current
     try {
       const r = await fetch(`/api/sports/picks/me?leagues=${PICK_READ_LEAGUES}`, { headers: device() })
       if (!r.ok) throw new Error(String(r.status))
       const d = await r.json()
       const rows: PickRow[] = Array.isArray(d?.picks) ? d.picks : []
+      if (ticket !== request.current) return null
       setPicks(rows)
       return rows
     } catch {
-      setPicks('error')
+      if (ticket === request.current) setPicks(prev => Array.isArray(prev) ? prev : 'error')
       return null
     }
   }, [])
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    let active = true
+    queueMicrotask(() => { if (active) refresh() })
+    return () => { active = false }
+  }, [refresh])
   return { picks, refresh }
 }
 
-export function useMyCards(): Remote<EarnedCard[]> {
+export function useMyCards(revision = 0): Remote<EarnedCard[]> {
   const [cards, setCards] = useState<Remote<EarnedCard[]>>(undefined)
   useEffect(() => {
     const ctl = new AbortController()
-    fetch('/api/collectibles/me', { headers: device(), signal: ctl.signal })
-      .then(async (r) => {
-        // 503 means collectibles are not set up on this server: there is nothing to show, not a failure.
-        if (r.status === 503) return setCards([])
-        if (!r.ok) throw new Error(String(r.status))
-        const d = await r.json()
-        setCards(Array.isArray(d?.cards) ? d.cards : [])
-      })
-      .catch((e) => { if (e?.name !== 'AbortError') setCards('error') })
+    queueMicrotask(() => {
+      if (ctl.signal.aborted) return
+      fetch('/api/collectibles/me', { headers: device(), signal: ctl.signal })
+        .then(async (r) => {
+          // 503 means collectibles are not set up on this server: there is nothing to show, not a failure.
+          if (r.status === 503) return setCards([])
+          if (!r.ok) throw new Error(String(r.status))
+          const d = await r.json()
+          setCards(Array.isArray(d?.cards) ? d.cards : [])
+        })
+        .catch((e) => { if (e?.name !== 'AbortError') setCards(prev => Array.isArray(prev) ? prev : 'error') })
+    })
     return () => ctl.abort()
-  }, [])
+  }, [revision])
   return cards
 }
 
@@ -122,22 +133,22 @@ export function useLiveMarkets(games: SlateGame[], picks: Remote<PickRow[]>) {
 }
 
 // The leagues the fan keeps in For You (Personalize), stored on this device. Null means all.
-export function useChosenLeagues(): [string[] | null, (next: string[] | null) => void] {
+export function useChosenLeagues(storageKey = CHOSEN_KEY): [string[] | null, (next: string[] | null) => void] {
   const [chosen, setChosen] = useState<string[] | null>(null)
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(CHOSEN_KEY)
+      const raw = localStorage.getItem(storageKey)
       const parsed = raw ? JSON.parse(raw) : null
       if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'string')) setChosen(parsed)
     } catch { /* unreadable storage: show every league */ }
-  }, [])
+  }, [storageKey])
   const save = useCallback((next: string[] | null) => {
     setChosen(next)
     try {
-      if (next && next.length) localStorage.setItem(CHOSEN_KEY, JSON.stringify(next))
-      else localStorage.removeItem(CHOSEN_KEY)
+      if (next && next.length) localStorage.setItem(storageKey, JSON.stringify(next))
+      else localStorage.removeItem(storageKey)
     } catch { /* the choice still applies until the page reloads */ }
-  }, [])
+  }, [storageKey])
   return [chosen, save]
 }
 
@@ -177,6 +188,9 @@ export async function postNextGoalPick(league: string, gameId: string, athleteId
 // picks read and leave out the picks For You already shows.
 
 export interface ForYouState {
+  location?: ReturnType<typeof usePlaces>
+  matches?: (g: SlateGame) => boolean
+  follows: string[]; setFollows: (next: string[]) => void; teams: [string, string][]
   feed: Feed; filter: string; setFilter: (f: string) => void
   chosen: string[] | null; setChosen: (next: string[] | null) => void
   leagues: string[]   // every league For You could show, before Personalize
@@ -188,22 +202,56 @@ export interface ForYouState {
   savedGoal: string | null; setSavedGoal: (gameId: string | null) => void
 }
 
-export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState {
+export function useForYou(games: SlateGame[], stories: StoryCard[], momentLeagues: string[] = [], revision?: string, moments: SlateGame[] = []): ForYouState {
   const picks = useMyPicks()
-  const cards = useMyCards()
+  const [cardRevision, refreshCards] = useState(0)
+  const cards = useMyCards(cardRevision)
+  const last = useRef<string | undefined>(undefined)
+  const phases = useRef(new Map(games.map(g => [keyOf(g.league, g.game_id), g.state])))
+  useEffect(() => {
+    if (!revision || revision === last.current) return
+    const finals = games.filter(g => g.state === 'post').map(g => keyOf(g.league, g.game_id))
+    const changed = finals.some(k => phases.current.get(k) !== 'post')
+    const pending = Array.isArray(picks.picks) && picks.picks.some(p => !p.result && finals.includes(p.matchKey))
+    if (changed || (last.current && pending)) {
+      void picks.refresh()
+      refreshCards(n => n + 1)
+    }
+    last.current = revision
+    phases.current = new Map(games.map(g => [keyOf(g.league, g.game_id), g.state]))
+  }, [revision, games, picks.picks, picks.refresh])
   const { live, read } = useLiveMarkets(games, picks.picks)
   const readLive = useCallback((league: string, gameId: string) => read(league, gameId, true), [read])
   const [chosen, setChosen] = useChosenLeagues()
+  const [savedTeams, setFollows] = useChosenLeagues('lp.forYou.teams')
+  const follows = savedTeams || []
+  const teams = Array.from(new Map(games.flatMap(g => [g.away, g.home].map(t =>
+    [keyOf(g.league, t.abbrev), t.name || t.abbrev] as [string, string]))).entries())
   const [filter, setFilter] = useState('All')
   const [held, setHeld] = useState<string | null>(null)
   const [savedGoal, setSavedGoal] = useState<string | null>(null)
   // Only the markets still being read: another game's last answer may be old.
   const markets = Object.fromEntries(marketGames(games, picks.picks, live).map((g) => [String(g.game_id), live[String(g.game_id)]]))
-  const base = { games, stories, picks: picks.picks, cards, live: markets }
-  const feed = forYouFeed({ ...base, chosen, filter, hold: held })
+  const base = { games, stories, momentLeagues, follows, picks: picks.picks, cards, live: markets }
+  const location = usePlaces()
+  const supply = forYouFeed({ ...base, chosen })
+  const available = location.places.filter(p => {
+    const local = games.filter(g => belongs(g, p))
+    const group = forYouFeed({ ...base, games: local, cards: [], momentLeagues: [], chosen })
+    return group.groups.length || moments.some(g => supply.filters.includes(g.league) && belongs(g, p))
+      || (Array.isArray(cards) && cards.some(c => p.teams.includes(c.teamName || '') && supply.filters.includes(c.league)))
+  })
+  const area = available.find(p => p.id === filter)
+  const matches = (g: SlateGame) => supply.filters.includes(g.league) && (area ? belongs(g, area)
+    : !supply.filters.includes(filter) || filter === 'All' || filter === g.league)
+  const feed = forYouFeed({ ...base, chosen, filter, hold: held,
+    games: area ? games.filter(matches) : games,
+    cards: area && Array.isArray(cards) ? cards.filter(c => area.teams.includes(c.teamName || '') ||
+      games.some(g => g.league === c.league && g.game_id === String(c.gameId) && matches(g))) : cards })
+  feed.filters = supply.filters.length ? ['All', ...available.map(p => p.id), ...supply.filters.slice(1)] : []
   const leagues = forYouFeed(base).filters.slice(1)
   const loading = picks.picks === undefined || cards === undefined
-  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
+  return { location, matches, follows, setFollows, teams, feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
     held, setHeld, savedGoal, setSavedGoal }
 }
 

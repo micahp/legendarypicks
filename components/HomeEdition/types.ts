@@ -13,8 +13,8 @@ export interface SlateGame {
 }
 // One stored clip (backend/home_live.py, or the development NHL goal feed). `playback` says
 // how the page can show it: a publisher link only, an X post widget, or the NHL goal player.
-export type Playback = { kind: 'link' } | { kind: 'x_post'; id: string; author: string } | { kind: 'brightcove'; id: string }
-export interface PlayScore { period: number; clock?: string | null; away: number; home: number; before?: { away: number; home: number } | null }
+export type Playback = { kind: 'link' } | { kind: 'x_post'; id: string; author: string } | { kind: 'brightcove'; id: string } | { kind: 'youtube'; id: string }
+export interface PlayScore { touchdown?: boolean; turnover?: boolean; period: number; clock?: string | null; away: number; home: number; before?: { away: number; home: number } | null }
 export interface HomeClip {
   league: string; game_id: string; clip_id: string; provider: string; play_id: string | null
   headline: string; poster: string | null; duration: number | null

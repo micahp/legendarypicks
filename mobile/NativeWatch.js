@@ -117,6 +117,11 @@ function BroadcastLine({ row, styles }) {
   );
 }
 
+export function HomeReel({ videoId, title }) {
+  const styles = useStyles();
+  return <Player broadcast={{ videoId, title, competition: "Game highlights" }} styles={styles} />;
+}
+
 function Player({ broadcast, styles }) {
   const title = `${broadcast.title} — ${broadcast.competition}`;
   if (Platform.OS === 'web') {

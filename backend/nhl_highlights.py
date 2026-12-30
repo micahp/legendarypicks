@@ -40,7 +40,10 @@ def goal_clips(summary, now=None):
         if len(ids) == 1:
             clip["playId"] = ids[0]
         result[clip["id"]] = clip
-    return list(result.values())
+    from home_play_context import attach
+    clips = list(result.values())
+    attach(summary.get("plays") or [], clips)
+    return clips
 
 
 def save(con, game_id, summary):

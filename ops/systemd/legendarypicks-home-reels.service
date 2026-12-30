@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh verified official game reels for Legendary Picks Home
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/legendarypicks/backend
+EnvironmentFile=/etc/legendarypicks/home-reels.env
+ExecStart=/usr/local/bin/lp-python home_reels.py --base ${LP_HOME_BASE}
+Nice=10
+TimeoutStartSec=240

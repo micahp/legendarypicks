@@ -5,10 +5,11 @@ export const nhlCode = (team: string) => aliases[team] || team
 
 export type GoalVideo = {
   id: string; team: string; scorer: string; period: number; clock: string
-  home: number; away: number; thumbnail?: string
+  home: number; away: number; thumbnail?: string; duration?: number
 }
 
 type ScoreGame = {
+  threeMinRecap?: string; condensedGame?: string
   id?: number; gameDate: string; homeTeam: { abbrev: string }; awayTeam: { abbrev: string }
   goals?: Array<{
     highlightClip?: number; teamAbbrev: string; period: number; timeInPeriod: string
@@ -48,4 +49,13 @@ export function videoForPlay(videos: GoalVideo[], p: ScoringPlay) {
     && v.home === p.home_score && v.away === p.away_score
     && v.clock.padStart(5, '0') === p.clock?.padStart(5, '0'))
   return matches.length === 1 ? matches[0] : undefined
+}
+
+export interface NhlRecap { id: string; path: string; thumbnail?: string; duration?: number }
+
+export function recapForGame(game: ScoreGame): NhlRecap | undefined {
+  for (const path of [game.threeMinRecap, game.condensedGame]) {
+    const match = /^\/video\/[a-z0-9-]+-(\d{10,16})$/.exec(path || '')
+    if (match && path) return { id: match[1], path }
+  }
 }

@@ -271,7 +271,8 @@ export default function GameDetailPage() {
   const [tab, setTab] = useState<Tab>('props')
 
   useEffect(() => {
-    const sync = () => setTab(window.location.hash === '#community' && supportsCrowd((league || '').toLowerCase()) ? 'community' : 'props')
+    const sync = () => setTab(window.location.hash === '#boxscore' ? 'boxscore'
+      : window.location.hash === '#community' && supportsCrowd((league || '').toLowerCase()) ? 'community' : 'props')
     sync()
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
@@ -364,7 +365,7 @@ export default function GameDetailPage() {
   const goals = isNHL(lg) && process.env.NODE_ENV !== 'development' ? detail?.goal_clips : undefined
 
   useEffect(() => {
-    if (loading || !detail || !['#props', '#community'].includes(window.location.hash)) return
+    if (loading || !detail || !['#props', '#community', '#boxscore'].includes(window.location.hash)) return
     const target = document.getElementById('props')
     if (!target) return
     const scroll = () => target.scrollIntoView({ block: 'start' })

@@ -2,8 +2,7 @@
 // (docs/specifications/HOME-FOR-YOU-COMMUNITY.md). Pure: no fetches, no React, so the page and the
 // tests share one selector. Every item rests on a real record: the fan's own cards
 // (/api/collectibles/me), their winner picks (/api/sports/picks/me), the next-goal market of a live
-// NHL game (/api/sports/live-picks/options) and the edition's scoreboard. Nothing is labeled local:
-// LP has no neighborhood or team-community data, so the filters are leagues.
+// NHL game (/api/sports/live-picks/options) and the edition's scoreboard. The caller narrows games by community before selection.
 import type { EditorialImage, SlateGame, StoryCard } from './types'
 
 export type Side = 'A' | 'B' | 'D'
@@ -62,6 +61,8 @@ export interface FeedInput {
   games: SlateGame[]; stories: StoryCard[]
   picks: Remote<PickRow[]>; cards: Remote<EarnedCard[]>
   live: Record<string, Remote<LiveOptions>>   // by game_id
+  follows?: string[]
+  momentLeagues?: string[]
   chosen?: string[] | null                    // leagues the fan kept under Personalize; null = all
   filter?: string                             // 'All' or a league code
   hold?: string | null                        // match key of a winner pick just saved: keep it showing
@@ -120,9 +121,9 @@ export function forYouFeed(input: FeedInput): Feed {
 
   // 1. Personal activity: the fan's newest card earned on a pick in the last three days.
   const earned: Item[] = []
-  const card = cards.find((c) => c.kind === 'called_it' && c.status !== 'void' &&
+  const recent = cards.filter((c) => c.kind === 'called_it' && c.status !== 'void' &&
     now - Number(c.createdAt || c.eventAt || 0) <= RECENT_CARD_MS)
-  if (card) {
+  for (const card of recent) {
     const story = stories.find((s) => s.league === card.league && String(s.game_id) === String(card.gameId) && s.image)
     earned.push({ kind: 'earned', key: `card:${card.code}`, league: card.league, card,
       // The story photo (library "story" slot) first: it is a game photo, not the card's portrait again.
@@ -157,28 +158,30 @@ export function forYouFeed(input: FeedInput): Feed {
   }
   // Newest first by start: a fan's newest-started game is the one they are most likely watching.
   livePicks.sort((a, b) => (startMs((b as { game: SlateGame }).game) || 0) - (startMs((a as { game: SlateGame }).game) || 0))
-  const liveGroup = [...livePicks.slice(0, MAX_LIVE_PICKS), ...questions]
+  const liveGroup = [...livePicks, ...questions]
 
   // 3. Upcoming: the next game the fan has not picked, else their next picked one.
   const upcoming = games
     .filter((g) => !g.stale && g.state === 'pre' && PICK_LEAGUES.includes(g.league) && !UNPLAYABLE.test(`${g.status || ''} ${g.status_detail || ''}`))
     .filter((g) => { const t = startMs(g); return t !== null && t > now })
     .sort((a, b) => (startMs(a)! - startMs(b)!) || String(a.game_id).localeCompare(String(b.game_id)))
-  // A pick the fan just saved stays in place, with its confirmation, until they move on.
-  const held = input.hold ? upcoming.find((g) => keyOf(g.league, g.game_id) === input.hold) : undefined
-  const next = held || upcoming.find((g) => !mine.has(keyOf(g.league, g.game_id))) || upcoming[0]
+  // Discover filters across the whole supply before choosing a card or a game.
+  const leagues = Array.from(new Set([...earned, ...liveGroup, ...upcoming]
+    .map(i => i.league).concat(input.momentLeagues || [])))
+    .filter(l => !input.chosen?.length || input.chosen.includes(l))
+  const filter = input.filter && leagues.includes(input.filter) ? input.filter : 'All'
+  const visible = (i: { league: string }) => leagues.includes(i.league) && (filter === 'All' || i.league === filter)
+  const candidates = upcoming.filter(visible)
+  const held = candidates.find(g => keyOf(g.league, g.game_id) === input.hold)
+  const unpicked = candidates.filter(g => !mine.has(keyOf(g.league, g.game_id)))
+  const followed = unpicked.find(g => [g.home, g.away].some(t => input.follows?.includes(keyOf(g.league, t.abbrev))))
+  const next = held || followed || unpicked[0] || candidates[0]
   const upcomingGroup: Item[] = next
     ? [{ kind: 'upcoming', key: `next:${next.league}:${next.game_id}`, league: next.league, game: next, pick: mine.get(keyOf(next.league, next.game_id)) || null }]
     : []
-
-  // Filters: All plus each league that has an item, kept to the leagues chosen under Personalize.
-  const all = [earned, liveGroup, upcomingGroup]
-  const chosen = input.chosen && input.chosen.length ? input.chosen : null
-  const kept = all.map((g) => g.filter((it) => !chosen || chosen.includes(it.league)))
-  const leagues: string[] = []
-  kept.flat().forEach((it) => { if (!leagues.includes(it.league)) leagues.push(it.league) })
-  const filter = input.filter && input.filter !== 'All' && leagues.includes(input.filter) ? input.filter : 'All'
-  const groups = kept.map((g) => g.filter((it) => filter === 'All' || it.league === filter)).filter((g) => g.length)
+  const groups = [earned.filter(visible).slice(0, 1),
+    [...livePicks.filter(visible).slice(0, MAX_LIVE_PICKS), ...questions.filter(visible)], upcomingGroup]
+    .filter(g => g.length)
   const shownPicks = groups.flat().flatMap((it) =>
     it.kind === 'live_pick' && it.pick === 'winner' ? [keyOf(it.game.league, it.game.game_id)]
       : it.kind === 'upcoming' && it.pick ? [it.pick.matchKey] : [])

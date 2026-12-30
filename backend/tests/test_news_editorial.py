@@ -87,6 +87,23 @@ class EditorialTest(unittest.TestCase):
         self.assertNotIn("esports", {r["league"] for r in editorial_feed(con, now=NOW)["featured"]})
         self.assertIn("tennis", editorial_feed(con, now=NOW)["leagues"])
 
+    def test_home_ranks_only_the_readers_leagues_together(self):
+        # Four leagues each with a strong story: ranked across all, another league can take one
+        # of the three featured places; ranked over the reader's leagues, it cannot.
+        con = sqlite3.connect(":memory:")
+        con.row_factory = sqlite3.Row
+        con.execute("""CREATE TABLE news_items(id INTEGER,league TEXT,layer TEXT,
+            headline TEXT,body TEXT,url TEXT,source TEXT,published TEXT,key_player TEXT,image_url TEXT)""")
+        for id, league in enumerate(["mls", "nba", "nfl", "ufc", "atp"], 1):
+            row = article(id, f"{league} board approves expansion record deal", league=league, source="espn-" + league)
+            cols = list(row)
+            con.execute(f"INSERT INTO news_items({','.join(cols)}) VALUES({','.join('?' for _ in cols)})",
+                        [row[c] for c in cols])
+        mine = editorial_feed(con, now=NOW, only=["nba", "nfl"])
+        self.assertEqual({r["league"] for r in mine["featured"] + mine["latest"]}, {"nba", "nfl"})
+        self.assertEqual({r["league"] for r in editorial_feed(con, now=NOW, only=["tennis"])["featured"]}, {"atp"})
+        self.assertIn("mls", editorial_feed(con, now=NOW)["leagues"])
+
     def test_publisher_images_and_ingestion_roundtrip(self):
         from ingest_league_news.fetch import espn_image, rss_image, parse_og_image
         from ingest_league_news.store import upsert

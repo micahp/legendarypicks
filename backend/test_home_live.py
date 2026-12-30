@@ -111,3 +111,57 @@ def test_the_edition_keeps_yesterdays_finals_only_when_a_recap_names_them():
     ed = home_edition.build(sqlite3.connect(":memory:"), now=NOW, loaders=L)
     assert [g["game_id"] for g in ed["recent_finals"]] == ["402"]
     assert [g["game_id"] for g in ed["scoreboard"]] == ["410"]
+
+
+def test_stored_basketball_cuts_are_link_only_and_scoped_to_league_and_game():
+    import json
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE game_summaries(league, espn_event_id, payload)")
+    video = {"id": 5, "headline": "Game highlights", "duration": 91,
+             "originalPublishDate": "2020-01-01T00:00:00Z",
+             "timeRestrictions": {"embargoDate": "2020-01-01T00:00:00Z", "expirationDate": "2099-01-01T00:00:00Z"},
+             "links": {"web": {"href": "https://www.espn.com/video/clip/_/id/5"}}}
+    for league, event in [("nba", "1"), ("nba", "2"), ("ncaaf", "1")]:
+        con.execute("INSERT INTO game_summaries VALUES(?,?,?)", (league, event, json.dumps({"videos": [video]})))
+    slate = [dict(_game("1", "post"), league="nba"), dict(_game("2", "pre"), league="nba")]
+    [clip] = home_live.clips_for(con, slate, {}, {})
+    assert (clip["league"], clip["game_id"], clip["kind"], clip["duration"]) == ("nba", "1", "compilation", 91)
+    assert clip["playback"] == {"kind": "link"}
+
+
+def test_nfl_context_uses_only_existing_summary_and_exact_event():
+    import espn_client
+    import time
+    from unittest.mock import patch
+    event = "401873154"
+    days = {("nfl", TODAY): [_game(event, "in")]}
+    clip = dict(id="abc", title="Late score", url="https://www.nfl.com/videos/abc", playId=event + "4114")
+    def get():
+        return run(days, catalog={event: {"clips": [clip]}})["clips"][0]
+    url = espn_client._SITE.format(path="football/nfl") + "/summary?event=" + event
+    summary = {"header": {"id": event}, "plays": [
+        dict(id=event+"4113", homeScore=21, awayScore=7, period={"number": 4}),
+        dict(id=event+"4114", homeScore=21, awayScore=13, period={"number": 4}, clock={"displayValue": "1:15"})]}
+    with patch.dict(espn_client._CACHE, {url: (time.time() + 10, summary)}), patch.object(espn_client, "summary") as upstream:
+        assert get()["play_score"]["before"] == {"away": 7, "home": 21}
+        summary["header"]["id"] = "wrong"
+        assert get()["play_score"] is None
+        upstream.assert_not_called()
+
+
+def test_reel_snapshot_reaches_home_only_for_that_final():
+    from unittest.mock import patch
+    import os
+    import json
+    import home_reels
+    import tempfile
+    event = "401"
+    days = {("nba", TODAY): [_game(event, "post", detail="Final", home="BOS", away="MIA", hs=99, as_=94)]}
+    with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"LP_HOME_REELS": root + "/reels.json"}):
+        row = dict(game_id=event, league="nba", provider="youtube", kind="compilation", headline="Game highlights",
+                   clip_id="abcdefghijk", verified=NOW.isoformat(), source_url="https://www.youtube.com/watch?v=abcdefghijk",
+                   playback={"kind": "youtube", "id": "abcdefghijk"})
+        home_reels.location().write_text(json.dumps([row]))
+        assert run(days)["clips"] == [row]
+        days[("nba", TODAY)][0]["state"] = "in"
+        assert not run(days)["clips"]

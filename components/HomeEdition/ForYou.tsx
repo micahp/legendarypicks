@@ -4,6 +4,7 @@ import { imageFailure } from '../../lib/imageFailure'
 // gutters: no panels, outlines, rules or shadows. Groups are set apart only by a 10px band that runs
 // edge to edge (.lp-for-you-band in styles/globals.css). Only the collectible has card styling.
 // What each item says comes from components/HomeEdition/forYouFeed.ts.
+import { PlaceEditor } from './Places'
 import Link from 'next/link'
 import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
@@ -35,7 +36,7 @@ export function liveClock(g: Pick<SlateGame, 'status_detail' | 'clock'>): string
 const communityHref = (league: string, gameId: string, link?: string) =>
   supportsCrowd(league) ? `/game/${league}/${gameId}#community` : (link || `/game/${league}/${gameId}`)
 
-export default function ForYou({ state }: { state: ForYouState }) {
+export default function ForYou({ state, children }: { state: ForYouState; children?: React.ReactNode }) {
   const { feed, filter, setFilter, chosen, setChosen, leagues } = state
   const [editing, setEditing] = useState(false)
   if (!leagues.length && !feed.failed.length) return null
@@ -51,6 +52,22 @@ export default function ForYou({ state }: { state: ForYouState }) {
 
       {editing && <Personalize leagues={leagues} chosen={chosen} save={setChosen} />}
 
+      {editing && state.location && <PlaceEditor {...state.location} />}
+      {editing && state.teams.length > 0 && (
+        <fieldset className="mt-4">
+          <legend className="text-sm text-lp-muted">Follow teams from today’s schedule on this device</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {state.teams.map(([id, name]) => (
+              <label key={id} className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={state.follows.includes(id)}
+                  onChange={e => state.setFollows(e.target.checked ? [...state.follows, id] : state.follows.filter(t => t !== id))} />
+                {name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       {feed.filters.length > 0 && (
         <div role="group" aria-label="Show in For You" className="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {feed.filters.map((f) => {
@@ -58,7 +75,7 @@ export default function ForYou({ state }: { state: ForYouState }) {
             return (
               <button key={f} type="button" aria-pressed={on} onClick={() => setFilter(f)}
                 className={`shrink-0 rounded-full px-3 py-2 text-[13px] font-bold ${on ? 'bg-lp-accent text-lp-on-accent' : 'bg-lp-sunk text-lp-text'}`}>
-                {f === 'All' ? 'All' : leagueLabel(f)}
+                {f === 'All' ? 'All' : state.location?.places.find(p => p.id === f)?.label || leagueLabel(f)}
               </button>
             )
           })}
@@ -71,7 +88,8 @@ export default function ForYou({ state }: { state: ForYouState }) {
         </p>
       )}
 
-      {feed.groups.length === 0 && leagues.length > 0 && (
+      {children}
+      {!children && feed.groups.length === 0 && leagues.length > 0 && (
         <p className="mt-5 text-sm text-lp-muted">Nothing from the leagues you chose right now.</p>
       )}
 

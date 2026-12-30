@@ -8,26 +8,28 @@ visible. This response is small and cached: it rebuilds no research, story or le
               carried across Central midnight;
   clips       one row per stored clip for live games and finals on the slate, read in bulk
               from what the collectors already saved: the NFL.com game-center catalog
-              (nfl_highlights.py), ESPN clip pages named by a stored NFL final, and NHL goal
+              (nfl_highlights.py), ESPN clip pages named by stored game summaries, and NHL goal
               clips (nhl_highlights.py). No publisher request happens here;
   failed      leagues whose scoreboard could not be read. The page keeps its previous rows
               for those leagues and marks them stale rather than dropping them.
 
-Every clip here is a publisher page link (`playback.kind == "link"`): LP has no permission
+Except for separately verified official reels, every clip here is a publisher page link (`playback.kind == "link"`): LP has no permission
 to embed or rehost NFL.com or ESPN video, so the page shows a labeled link and no Play
 control for them. Inline playback comes only from sources the page can actually play
-(the hand-selected X posts and, on development, the NHL goal player).
+(verified game reels and enabled NHL embeds). X posts are shown separately.
 """
 from __future__ import annotations
 
 import card_image_capture as audit
 import datetime as dt
+import json
 import logging
 import re
 import time
 from typing import Any, Callable, Dict, List, Optional
 
 import home_edition
+import home_reels
 import story_lead
 
 LOG = logging.getLogger(__name__)
@@ -55,11 +57,10 @@ def _clip(league: str, game_id: str, provider: str, raw: dict, kind: str) -> Opt
         "play_id": str(raw["playId"]) if raw.get("playId") else None,
         "headline": raw["title"], "poster": raw.get("thumbnail") or None,
         "duration": _num(raw.get("duration")),
-        # No source publishes the wall-clock time of the play itself, so it stays unknown.
-        "occurred_at": None,
+        "occurred_at": raw.get("occurredAt"),
         "published_at": raw.get("published") or None,
         "first_seen": raw.get("firstSeen") or None,
-        "kind": kind, "playback": {"kind": "link"}, "source_url": url, "play_score": None,
+        "kind": kind, "playback": {"kind": "link"}, "source_url": url, "play_score": raw.get("playScore"),
     }
 
 
@@ -107,13 +108,39 @@ def clips_for(con, slate: list, L: Dict[str, Callable], absent: dict) -> list:
             seen.add(key)
             out.append(row)
 
+    # Read only the video arrays for canonical ESPN events in the current slate.
+    # Publisher pages have no verified inline player. Respect their embargo and expiry.
+    from espn_clips import espn_clips
+    for league in ("nba", "ncaaf"):
+        ids = [str(g["game_id"]) for g in slate if g["league"] == league and
+               g["state"] in ("in", "post") and str(g["game_id"]).isdigit()]
+        if not ids:
+            continue
+        try:
+            rows = con.execute(
+                f"""SELECT espn_event_id, json_extract(payload, '$.videos') FROM game_summaries
+                    WHERE league=? AND espn_event_id IN ({','.join('?' for _ in ids)})
+                    AND json_valid(payload)""", (league, *ids))
+            for event, videos in rows:
+                for raw in espn_clips({"videos": json.loads(videos or "[]")}):
+                    kind = "compilation" if COMPILATION.search(raw["title"]) else "play"
+                    add(_clip(league, event, "espn", raw, kind))
+        except Exception as exc:
+            absent[f"clips_{league}"] = f"clip read failed: {type(exc).__name__}"
+
     for g in slate:
         if g["state"] not in ("in", "post"):
             continue
         lg, gid = g["league"], g["game_id"]
         try:
             if lg == "nfl" and str(gid).isdigit():
-                for raw in (L["nfl_catalog"](gid) or {}).get("clips") or []:
+                from home_play_context import attach_nfl
+                rows = [dict(c) for c in (L["nfl_catalog"](gid) or {}).get("clips") or []]
+                try:
+                    attach_nfl(con, str(gid), rows, g["state"] == "post")
+                except Exception as exc:
+                    absent[f"play_context_nfl_{gid}"] = type(exc).__name__
+                for raw in rows:
                     kind = "play" if raw.get("type", "In Game Highlight") == "In Game Highlight" else "compilation"
                     add(_clip(lg, gid, "nfl.com", raw, kind))
                 if g["state"] == "post":
@@ -136,5 +163,5 @@ def live(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Cal
     failed = sorted(k.split("_", 1)[1] for k in absent if k.startswith("scoreboard_") and k.count("_") == 1)
     return {
         "contract": "home-live-v1", "generated_at": story_lead._iso(now), "day": home_edition.ct_day(now),
-        "scoreboard": slate, "clips": clips_for(con, slate, L, absent), "failed": failed, "absent": absent,
+        "scoreboard": slate, "clips": clips_for(con, slate, L, absent) + home_reels.read(slate, now), "failed": failed, "absent": absent,
     }

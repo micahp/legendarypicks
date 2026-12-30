@@ -6,7 +6,7 @@ import HorizontalScrollRail from '../HorizontalScrollRail'
 
 export function useNhlGoals(start?: string, home?: string, away?: string, live = false) {
   const day = hockeyDate(start)
-  const url = process.env.NODE_ENV === 'development' && day && home && away
+  const url = (process.env.NODE_ENV === 'development' || process.env.NEXT_PUBLIC_LP_NHL_EMBEDS === '1') && day && home && away
     ? '/api/nhl-goals?' + new URLSearchParams({ day, home, away }) : ''
   const [result, setResult] = useState<{ url: string; videos: GoalVideo[] }>()
   useEffect(() => {

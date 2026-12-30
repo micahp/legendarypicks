@@ -1,4 +1,4 @@
-// The NHL's Brightcove goal player (development evaluation only; see pages/api/nhl-goals.ts).
+// The NHL's Brightcove goal player (deployment gate; see pages/api/nhl-goals.ts).
 // One script per page, loaded on the first Play. Players are built in an effect and disposed in
 // its cleanup (components/Game/NhlGoals.tsx, components/HomeEdition/HomePlayer.tsx), so React's
 // development double mount leaves exactly one live player.

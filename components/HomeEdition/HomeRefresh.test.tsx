@@ -233,3 +233,56 @@ it('withdraws a started game’s offer when the live read fails, and keeps a lat
   expect(screen.queryAllByText('Lead U2').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Score not refreshed')).toHaveLength(1)
 })
+
+it('refreshes a settled winner after a final, including late grading', async () => {
+  board = [game('G', 'in', '02:00')]
+  picks = [{ matchKey: 'nhl:G', league: 'nhl', side: 'B', result: null }]
+  await open()
+  replace(game('G', 'post', '02:00'))
+  await refresh()
+  expect(screen.getByText(/Your pick.*Result pending/)).toBeTruthy()
+  picks = [{ ...picks[0], result: 'won' }]
+  await refresh()
+  expect(screen.getByText(/Your pick.*won/)).toBeTruthy()
+})
+
+it('adds a delayed official NBA reel above the ESPN link, only loading it on Play', async () => {
+  board = [game('91', 'post', '02:00', { league: 'nba', link: '/game/nba/91' })]
+  const link = { ...goal('91', '5', '03:00'), league: 'nba', provider: 'espn', kind: 'compilation',
+    headline: 'Publisher cut', duration: 91, source_url: 'https://www.espn.com/video/clip/_/id/5', playback: { kind: 'link' } }
+  clips = [link]
+  await open()
+  expect(screen.getByText('Publisher cut').closest('a')?.target).toBe('_blank')
+  expect(screen.queryByLabelText(/Play:/)).toBeNull()
+  const id = 'abcdefghijk'
+  clips.push({ ...link, headline: 'Official reel', clip_id: id, provider: 'youtube', duration: null,
+    source_url: 'https://www.youtube.com/watch?v=' + id, playback: { kind: 'youtube', id } })
+  await refresh()
+  const mount = jest.fn().mockImplementation(() => ({ destroy: jest.fn() }))
+  ;(window as any).YT = { Player: mount }
+  try {
+    const button = screen.getByLabelText('Play: Official reel')
+    expect(mount).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Watch all/ })).toBeTruthy()
+    fireEvent.click(button)
+    await settle()
+    expect(mount.mock.calls[0][1].videoId).toBe(id)
+    await act(async () => mount.mock.calls[0][1].events.onError())
+    expect(screen.getByText('Retry')).toBeTruthy()
+    expect(screen.getByText('Publisher cut')).toBeTruthy()
+  } finally { delete (window as any).YT }
+})
+
+it('applies a saved hometown to live moments before the visible limit', async () => {
+  localStorage.setItem('lp.forYou.places', JSON.stringify({ state: 'TX', town: 'Alief', school: '' }))
+  try {
+    board = ['one', 'two', 'three', 'four', 'hou'].map(id => game(id, 'in', '02:00', {
+      league: 'nba', home: { ...row.home, name: id === 'hou' ? 'Houston Rockets' : 'Boston Celtics' },
+    }))
+    clips = board.map((g, i) => ({ ...goal(g.game_id, g.game_id, '02:0' + (5-i)), league: 'nba' }))
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Alief' }))
+    expect(screen.getByLabelText('Play: Goal hou')).toBeTruthy()
+    expect(screen.queryByLabelText('Play: Goal one')).toBeNull()
+  } finally { localStorage.removeItem('lp.forYou.places') }
+})
