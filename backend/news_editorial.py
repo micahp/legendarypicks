@@ -246,7 +246,9 @@ def rank_editorial(rows, now=None):
 
 
 @audit.capture("publisher")
-def editorial_feed(con, league=None, now=None):
+def editorial_feed(con, league=None, now=None, only=None):
+    """`only`: rank only these leagues together (Home's Top Stories ranks the leagues the
+    reader follows, so another league cannot take a featured place before ranking)."""
     now = now or datetime.now(timezone.utc)
     cutoff = (now - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     columns = {row[1] for row in con.execute("PRAGMA table_info(news_items)")}
@@ -277,7 +279,10 @@ def editorial_feed(con, league=None, now=None):
         if len(group) < 150:
             group.append(row)
     leagues = sorted({"tennis" if lg in ("atp", "wta") else lg for lg in groups})
-    if league == "tennis":
+    if only:
+        wanted = {lg for name in only for lg in (("atp", "wta") if name == "tennis" else (name,))}
+        candidates = [r for lg, group in groups.items() if lg in wanted for r in group]
+    elif league == "tennis":
         candidates = groups.get("atp", []) + groups.get("wta", [])
     elif league:
         candidates = groups.get(league, [])

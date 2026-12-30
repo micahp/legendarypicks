@@ -287,10 +287,12 @@ def news_game_story(league: str, game_id: str, kind: str):
 
 
 @router.get("/api/news/editorial")
-def news_editorial(league: Optional[str] = None):
+def news_editorial(league: Optional[str] = None,
+                   leagues: Optional[str] = Query(None, description="Comma-separated leagues ranked together, e.g. nfl,nba,nhl,ncaaf")):
     """Shared publisher-first Home/league/mobile feed, read-only and bounded."""
+    wanted = [x.strip().lower() for x in (leagues or "").split(",") if x.strip()][:12] or None
     with closing(_db()) as con:
-        return editorial_feed(con, league.strip().lower() if league else None)
+        return editorial_feed(con, league.strip().lower() if league else None, only=wanted)
 
 
 @router.get("/api/news/{league}")
