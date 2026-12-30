@@ -2,7 +2,7 @@
   "expo": {
     "name": "Legendary Picks",
     "slug": "legendary-picks",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

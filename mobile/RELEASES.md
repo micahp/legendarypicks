@@ -2,6 +2,8 @@
 
 Updated December 23, 2026. **V0 is a completed historical milestone; V0.2 is merged with unresolved functional requirements; V0.3 is an integrated release candidate with unresolved functional requirements; V0.4 is deferred.** Do not reopen V0 for every subsequent change. Use this ledger for release evidence, the [migration inventory](MIGRATION.md) for web-to-native route parity, and the action register below for outstanding work. Device acceptance uses the existing production API URL and published CFP rules unless explicitly labeled an isolated test environment.
 
+**App version: 0.4.0 (December 29, 2026).** Set it in `app.json`, and keep `package.json` and `package-lock.json` the same. It is separate from the website version in the root `package.json`. The bottom of Profile shows it with the commit the app is running. 0.4.0 is a version number for the app now on `dev`, which includes the NBA daily fantasy screens; it does not close any milestone below.
+
 ## V0.2 and V0.3 action register — close in dependency order
 
 The following is the actionable handoff, not a request to retest every V0 screen. P0 = critical functional blocker or essential acceptance proof. P1 = verification of other integrated capabilities; complete before declaring the corresponding version functionally done. Scope decisions clarify the owner-prioritized release rather than unilaterally expanding or shrinking it.
