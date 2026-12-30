@@ -4,6 +4,8 @@ import { WebView } from 'react-native-webview';
 import { requestJson } from './apiClient.cjs';
 import { PLAYER_ORIGIN, columnsFor, embedSrc, playerDocument, sourceLabel, statusLabel, verifiedLabel, watchView } from './watchLogic.cjs';
 import { themedSheet, useTint } from './themed';
+import { track } from './discoveryEvents';
+import { sportOfCompetition } from './discovery.cjs';
 
 // Native Watch, the app's copy of the website's /watch page: free official broadcasts verified to
 // play here. It shows only what /api/watch/broadcasts publishes; nothing is guessed or substituted.
@@ -86,6 +88,9 @@ export default function NativeWatch() {
                   <Pressable key={row.id} accessibilityRole="button" accessibilityState={{ selected: current.id === row.id }}
                     style={[styles.row, current.id === row.id && styles.selected]}
                     onPress={() => {
+                      // A deliberate tap on a broadcast is a watch start. The embedded player
+                      // reports no progress, so autoplay and background time never count.
+                      if (row.id !== selected) track({ action: 'watch', sport: sportOfCompetition(row.competition), surface: 'watch', content: String(row.id).slice(0, 80) });
                       setSelected(row.id);
                       scroll.current?.scrollTo({ y: 0, animated: true });
                     }}>

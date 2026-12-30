@@ -69,7 +69,7 @@ test('every sport the app switches between gets its own icon, not the trophy', (
 
   // Welcome-screen sport picker, also opened from Profile > Favorite sports (directory.cjs names).
   const directory = { NFL: 'Football', NBA: 'Basketball', UFC: 'MMA', 'College Football': 'Football',
-    MLB: 'Baseball', NHL: 'Hockey', MLS: 'Soccer', Tennis: 'Tennis' };
+    MLB: 'Baseball', NHL: 'Hockey', MLS: 'Soccer', Tennis: 'Tennis', 'Liga MX': 'Soccer', Esports: 'Esports', PWHL: 'Hockey' };
   assert.deepEqual(Object.keys(directorySports).sort(), Object.keys(directory).sort());
   for (const [name, glyph] of Object.entries(directory)) assert.equal(sportIconFor(name), glyph, name);
 });

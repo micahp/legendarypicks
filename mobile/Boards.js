@@ -306,7 +306,7 @@ export function HomeAreas({ p, open, edit, jump, active }) {
         <Section key={school.id} {...{ p, board, open }} area={schoolArea} />
       )}
       {!stateArea && (
-        <Button label="Choose your home state" onPress={() => edit("Places")} />
+        <Button label="Add your hometown" onPress={() => edit("From")} />
       )}
       {!!extras.length && (
           <View style={{ gap: 10 }}>

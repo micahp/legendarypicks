@@ -216,7 +216,10 @@ const sports = {
   MLB: ["mlb"],
   NHL: ["nhl"],
   MLS: ["mls"],
+  "Liga MX": ["ligamx"],
   Tennis: ["atp", "wta"],
+  Esports: [],
+  PWHL: ["pwhl"],
 };
 const legacy = {
   Football: ["NFL", "College Football"],
