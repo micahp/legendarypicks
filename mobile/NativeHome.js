@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
 import { HOME_PATHS, bracketAction, eligibleFights, readJson } from './homeData.cjs';
@@ -14,13 +14,18 @@ import { logOnce } from './participation';
 import ScoreStrip from './HomeEdition/ScoreStrip';
 import { fromEdition } from './HomeEdition/scoreStrip.cjs';
 import FeaturedGames from './HomeEdition/FeaturedGames';
-import { AroundTheLeagues, Discoveries, FreeResearchToday, ResearchToday, TodayStories, TodaysGames, TrendingResearch } from './HomeEdition/Sections';
+import { Discoveries, FreeResearchToday, ResearchToday, TodayStories, TrendingResearch } from './HomeEdition/Sections';
+import { AroundTheLeagues, Band, Completed, ForYou, TopStories, Upcoming } from './HomeEdition/Feed';
+import { aroundTheLeagues, areas, followedTeams, forYou, games, newsLeagues, stripGames, topStories } from './homeFeed.cjs';
+import { requestJson } from './apiClient.cjs';
+import { useLpHeaders } from './GameCollectibles';
 
-// Home: the website's homepage edition first, in the website's phone order (pages/index.tsx):
-// score strip, featured games, free research today, research today's props,
-// previews, discoveries, trending, today's games, around the leagues, final scores. Then the
-// app's own places to play: the competition cards, the main event pick, fighters, the reader's
-// places and schools (`children`) and their people.
+// Home, mobile first, in the December 30 order (docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md,
+// docs/design/homepage/LP-Home-Mobile.png, the logic in homeFeed.cjs): the live strip (live games
+// only), Featured Props, Top Stories, For You, Upcoming, Completed Games and Around the Leagues,
+// with a 10 px band between groups. Then the research and stories the edition also carries, and
+// the app's own places to play: the competition cards, the main event pick, fighters, the reader's
+// places and schools (`children`) and their people. The full schedule stays under Scores.
 const C = { bg: '#0f0f11', panel: '#18181b', line: '#27272a', text: '#e5e5e5', muted: '#9ca3af', faint: '#71717a', green: '#22c55e' };
 const lastName = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
 const kickerDay = (lockAt, now) => {
@@ -111,7 +116,7 @@ function PicksCard({ picks, onPicks, navigate }) {
   );
 }
 
-export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, active, onPicks, openDfs, children }) {
+export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, prefs, openPlayer, active, onPicks, openDfs, children }) {
   const s = useStyles();
   const myPicks = usePickRecord();
   useReloadWhenActive(active);
@@ -137,6 +142,12 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const [failed, setFailed] = useState({});
   const [feedBusy, setFeedBusy] = useState(true);
   const [clock, setClock] = useState(Date.now());
+  const [clips, setClips] = useState([]);
+  const [editorial, setEditorial] = useState(null);
+  const [cards, setCards] = useState([]);
+  const [gameCrowd, setGameCrowd] = useState({});
+  const [filter, setFilter] = useState('All');
+  const lpHeaders = useLpHeaders();
 
   useEffect(() => { const id = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(id); }, []);
 
@@ -179,11 +190,12 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       try {
         const live = await readJson(HOME_PATHS.live, fetch, signal);
         if (signal.aborted) return;
+        if (!signal.aborted && live?.day >= editionDay) setClips(Array.isArray(live?.clips) ? live.clips : []);
         if (live?.day > editionDay) {
           const edition = await readJson(HOME_PATHS.edition, fetch, signal);
           if (!signal.aborted) { setData({ edition: withLiveScores(edition, live) }); setFailed({}); }
         } else {
-          setData(prev => ({ edition: withLiveScores(prev.edition, live) }));
+          setData(prev => ({ ...prev, edition: withLiveScores(prev.edition, live) }));
         }
       } catch {
         // Keep the last scores if the live feed or the next daily edition is unavailable.
@@ -194,6 +206,62 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
     readScores();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [active, editionDay, refresh, refreshToken]);
+
+  // Top Stories and Around the Leagues: the editorial news, ranked over the fan's leagues. It
+  // loads on its own after the edition, so news never holds up scores or props.
+  const leagues = newsLeagues(prefs);
+  const leagueParam = leagues.join(',');
+  useEffect(() => {
+    const controller = new AbortController();
+    getJson('/news/editorial?leagues=' + encodeURIComponent(leagueParam), { signal: controller.signal })
+      .then(value => { if (!controller.signal.aborted) setEditorial(value); })
+      .catch(() => { if (!controller.signal.aborted) setEditorial(prev => prev || { featured: [], latest: [] }); });
+    return () => controller.abort();
+  }, [leagueParam, refresh, refreshToken]);
+
+  // The fan's earned cards, for For You and their games in Completed Games.
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    lpHeaders().then(h => requestJson('/collectibles/me', { headers: h }))
+      .then(value => { if (live) setCards(Array.isArray(value?.cards) ? value.cards : []); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [active, lpHeaders, refresh, refreshToken]);
+
+  const places = useMemo(() => areas(prefs), [prefs]);
+  const edition = data.edition;
+  const gameFeed = useMemo(() => (edition ? games(edition, clips) : null), [edition, clips]);
+  const picksList = useMemo(() => (myPicks.status === 'ready' ? myPicks.picks : []), [myPicks.status, myPicks.picks]);
+  const forYouState = useMemo(() => (gameFeed ? forYou({ feed: gameFeed, picks: picksList, cards, places, filter, now: clock }) : null),
+    [gameFeed, picksList, cards, places, filter, clock]);
+  const top = useMemo(() => topStories(editorial, { leagues, now: clock }), [editorial, leagueParam, clock]);
+  const around = useMemo(() => aroundTheLeagues(editorial, edition?.around, top, { now: clock }), [editorial, edition, top, clock]);
+  const strip = useMemo(() => stripGames(edition?.scoreboard, {
+    pickKeys: new Set(picksList.filter(p => !p.result).map(p => p.key)),
+    teams: new Set([...followedTeams(people), ...places.flatMap(a => a.teams)]),
+  }), [edition, picksList, people, places]);
+
+  // What other fans picked, for the games whose pick the fan sees: once per refresh, never per card.
+  const crowdKeys = useMemo(() => {
+    const keys = new Set(picksList.map(p => p.key));
+    const shown = [...(forYouState?.groups.flat() || []).filter(i => i.kind === 'live').map(i => `${i.game.league}:${i.game.game_id}`),
+      ...(gameFeed?.completed || []).slice(0, 6).map(i => i.key).filter(k => keys.has(k))];
+    return [...new Set(shown)].slice(0, 6).sort().join('|');
+  }, [forYouState, gameFeed, picksList]);
+  useEffect(() => {
+    if (!crowdKeys) return;
+    const controller = new AbortController();
+    Promise.allSettled(crowdKeys.split('|').map(key => {
+      const league = key.split(':')[0];
+      return getJson(`/sports/crowd?league=${encodeURIComponent(league)}&matchKey=${encodeURIComponent(key)}`, { signal: controller.signal })
+        .then(counts => [key, counts]);
+    })).then(results => {
+      if (controller.signal.aborted) return;
+      setGameCrowd(prev => ({ ...prev, ...Object.fromEntries(results.filter(r => r.status === 'fulfilled').map(r => r.value)) }));
+    });
+    return () => controller.abort();
+  }, [crowdKeys, refresh, refreshToken]);
 
   const hero = heroFight(card?.fights, clock);
   const myPick = hero ? card.picks.find(p => p.fightKey === hero.fightKey) : null;
@@ -237,23 +305,36 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       {failed.edition && <Text style={s.warning}>Today's edition could not be loaded. Pull to refresh.</Text>}
       {!feed && !failed.edition && feedBusy && <Text style={s.muted}>Loading today's edition…</Text>}
 
-      {feed && <ScoreStrip cells={feed.scoreboard.map(fromEdition)} inset={20} onPress={cell => { const path = appPath(cell.link); if (path) navigate(path); }} />}
+      {feed && strip.length > 0 && <ScoreStrip cells={strip.map(fromEdition)} inset={20} onPress={cell => { const path = appPath(cell.link); if (path) navigate(path); }} />}
 
       {feed && <FeaturedGames slides={feed.featuredGames} fallbackCard={feed.freeCards[0]} navigate={navigate} />}
-      <LeadCard lead={lead} onPicks={onPicks} navigate={navigate} openDfs={openDfs} />
+
+      {feed && gameFeed && (
+        <View>
+          {[
+            top.length > 0 && <TopStories key="top" stories={top} />,
+            forYouState && (forYouState.groups.length > 0 || forYouState.empty) && (
+              <ForYou key="for-you" state={forYouState} crowd={gameCrowd} onFilter={setFilter} onPersonalize={onPersonalize} navigate={navigate} />),
+            gameFeed.upcoming.length > 0 && (
+              <Upcoming key="upcoming" items={gameFeed.upcoming} picks={picksList} choose={myPicks.choose} navigate={navigate} now={clock} />),
+            gameFeed.completed.length > 0 && (
+              <Completed key="completed" items={gameFeed.completed} picks={picksList} cards={cards} crowd={gameCrowd} navigate={navigate} onPicks={onPicks} />),
+            around.length > 0 && <AroundTheLeagues key="around" items={around} navigate={navigate} />,
+          ].filter(Boolean).map((group, i) => <React.Fragment key={group.key}>{i > 0 && <Band />}{group}</React.Fragment>)}
+        </View>
+      )}
 
       {feed && (
         <View style={s.edition}>
+          <Band />
           <FreeResearchToday cards={feed.freeCards} navigate={navigate} onAll={() => navigate('/props')} />
           <ResearchToday research={feed.research} navigate={navigate} />
-          <TodayStories stories={feed.previews} games={feed.scoreboard} navigate={navigate} />
+          <TodayStories stories={gameFeed ? gameFeed.unmatched.filter(x => x.kind !== 'recap') : feed.previews} games={feed.scoreboard} navigate={navigate} />
           <Discoveries leads={feed.discoveries} games={feed.scoreboard} navigate={navigate} />
           <TrendingResearch items={feed.trending} navigate={navigate} />
-          <TodaysGames games={feed.live} navigate={navigate} />
-          <AroundTheLeagues items={feed.around} navigate={navigate} />
-          <TodayStories stories={feed.recaps} games={feed.scoreboard} navigate={navigate} title="Final scores" />
         </View>
       )}
+      <LeadCard lead={lead} onPicks={onPicks} navigate={navigate} openDfs={openDfs} />
 
       <Section title="Get in the game">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>

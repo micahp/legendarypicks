@@ -370,7 +370,7 @@ function Screen({ screen, ...props }) {
   switch (screen.type) {
     case "Home":
       return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={(league) => navigate(predictPath(league))} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
-        people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })}
+        people={followedAthletes(props.p)} prefs={props.p} openPlayer={person => open({ type: "Player", person })}
         openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
     case "Scores":
       return <NativeScores active={props.active} openGame={navigate} />;

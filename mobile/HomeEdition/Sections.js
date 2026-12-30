@@ -69,7 +69,7 @@ function storyTeams(story) {
   const parts = String(story.title || '').replace(/:.*$/, '').split(/ vs\. | defeats | at /);
   return parts.length === 2 ? [{ name: parts[0].trim() }, { name: parts[1].trim() }] : null;
 }
-function Picture({ image, league, game, names }) {
+export function Picture({ image, league, game, names }) {
   const { c } = useHome();
   const [broken, setBroken] = useState(false);
   const uri = image && editorialUri(image.url);
