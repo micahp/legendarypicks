@@ -61,14 +61,37 @@ describe('homepage edition', () => {
     }
   })
 
-  it('runs Live, then Upcoming, in page and keyboard order, with the carousel in its phase', async () => {
+  it('runs Live, then Upcoming, in page and keyboard order, below the independent prop carousel', async () => {
     const { container } = await act(async () => render(<Home />))
     await screen.findByRole('heading', { name: 'Live' })
     const headings = Array.from(container.querySelectorAll('h2[id^="phase-"]')).map((h) => h.id)
     expect(headings).toEqual(['phase-live', 'phase-upcoming'])
-    // The lead's game is upcoming, so the carousel opens the Upcoming section, after Live.
-    const upcoming = container.querySelector('section[aria-labelledby="phase-upcoming"]')!
-    expect(upcoming.querySelector('[aria-label="Featured games"]')).toBeTruthy()
+    const hero = screen.getByLabelText('Featured games')
+    expect(hero.closest('section[aria-labelledby^="phase-"]')).toBeNull()
+    expect(hero.compareDocumentPosition(container.querySelector('#phase-live')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(hero).getByText('Explore prop history')).toBeTruthy()
+  })
+
+  it.each(['in', 'pre', 'post'])('places playable clips below props and gates Watch all with last game %s', async state => {
+    const game = { ...edition.scoreboard[0], league: 'nhl', game_id: 'G1', state: state === 'pre' ? 'post' : state }
+    const scoreboard = state === 'pre' ? [game, { ...edition.scoreboard[1], state }] : [game]
+    const clip = { league: game.league, game_id: game.game_id, provider: 'nhl', clip_id: 'goal',
+      headline: 'Johnson scores', kind: 'play', playback: { kind: 'brightcove', id: 'goal' } }
+    const data = { day: edition.day, generated_at: edition.generated_at, scoreboard, clips: [clip], failed: [] }
+    global.fetch = jest.fn((url: string) => url === '/api/home/live'
+      ? Promise.resolve({ ok: true, json: async () => data }) : respond(url)) as any
+    const { container } = await act(async () => render(<Home />))
+    const play = await screen.findByLabelText('Play: Johnson scores')
+    expect(screen.getByLabelText('Featured games').compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    if (state === 'in') {
+      const scores = container.querySelector('section[aria-labelledby="phase-live"]')!
+      expect(scores.contains(play)).toBe(false)
+      expect(scores.compareDocumentPosition(play) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(play.closest('section')?.getAttribute('aria-labelledby')).toBe('live-highlights')
+    }
+    const watch = screen.queryByRole('button', { name: /Watch all/ })
+    if (state === 'post') expect(watch?.closest('section')?.getAttribute('aria-labelledby')).toBe('day-recap')
+    else expect(watch).toBeNull()
   })
 
   it('renders one tree: device picks are read once and no player loads before Play', async () => {
