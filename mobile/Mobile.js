@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
+import Constants from "expo-constants";
 import Storage from "expo-sqlite/kv-store";
 import { preferences, states } from "./directory.cjs";
 import { games, stories } from "./pilot.cjs";
@@ -458,6 +459,8 @@ function Reminders() {
   );
 }
 
+// From app.json, plus the commit app.config.js adds.
+const appVersion = ["Legendary Picks " + Constants.expoConfig?.version, Constants.expoConfig?.extra?.commit].filter(Boolean).join(" · ");
 function Profile({ p, save, edit, follow, open, jump, active }) {
   const c = useContext(Theme);
   const picks = usePickRecord();
@@ -566,6 +569,7 @@ function Profile({ p, save, edit, follow, open, jump, active }) {
           }
         />
       ))}
+      <T size={13} color={c.muted}>{appVersion}</T>
     </>
   );
 }
