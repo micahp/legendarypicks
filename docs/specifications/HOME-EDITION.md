@@ -108,6 +108,23 @@ cards and engine explanations (`components/Home/`).
 
 Card images come from the athlete image library (`backend/editorial_images.py`), filled by the background pipeline (`backend/editorial_pipeline.py`); see [the image library README](../research/editorial-images/README.md#automated-pipeline-built-december-27). Every featured game uses the `hero` slot on desktop and the `mobile` slot on phones. Discovery tiles and story cards use `story`. Each asset has a focal point per slot, computed from the face the validator finds. A miss shows the team logo and queues the athlete (lead first, then discoveries, free cards and stories). Nothing is generated during a request. The backend serves images at `/api/editorial/<file>` from `backend/data/editorial-media` (`/app/data/editorial-media` in Docker), so a new image shows without a frontend rebuild. A missing media folder is logged, named in the edition's `absent.images`, and turns `/api/health` to `degraded`; health also lists any usable image whose file is gone and the queue by status. Generated images show "AI illustration". The app's Home lead (`mobile/LeadStory.js`) draws the same image from the same edition.
 
+## Top stories (built December 29)
+
+One to three stories directly below the featured carousel and above the live feed, on the web. `GET /api/news/top` (`backend/top_stories.py`) ranks them from `news_items` and the stored scoreboard. No headline, athlete, team, league or day is named in the code, and no model is called.
+
+| Signal | How it is measured |
+|---|---|
+| Coverage | Independent outlets in the last 30 hours. A syndicated headline counts once. An outlet we rarely collect counts .6 |
+| Surprise | That coverage against the same name's normal coverage in the 10 days before |
+| Event size | Share of the outlets reporting a trade, title, injury, firing and so on. A quarterfinal or later round within 48 hours, as the scoreboard names it, counts as the largest event |
+| Freshness | Age of the middle report, 24-hour half-life |
+
+Names that appear together are one story. One story per league, at most three, and none below `MIN_SCORE`. The `layer` label is not used, because a completed trade is mostly filed as `speculation`.
+
+Benchmark on the real dev corpus, December 29, 10 PM CT: the Anthony Davis trade (12.8) and the College Football Playoff quarterfinals (11.6) cleared the 9.5 bar and nothing else did. The weights and the bar were adjusted while looking at this day, so it is not an independent test. A replay of the 24 days before, every three hours, showed the NBA's Las Vegas expansion vote, one earlier story on that expansion, one MLS coaching hire for part of December 29, and otherwise nothing. News collection grew about fourfold on December 26, so earlier days are a weaker test.
+
+Not built: ranking by what a reader follows, our own long articles, polls, and the section in the mobile app.
+
 ## Team logos
 
 Wherever the homepage names a team (scoreboard, chips, Today's games, research rows) it shows the team's logo from the mobile app's bundle (`mobile/assets/team-logos`, 1,229 files). `scripts/sync-team-logos.mjs` copies them to `public/team-logos` before `next dev` and `next build`, and `lib/teamLogos.ts` resolves a team the same way `mobile/teamLogos.cjs` does (a test checks every name). Where a card has no approved image, the lead shows the team logo on the team color, and story and discovery cards show both teams' logos. A team without a logo keeps its colored abbreviation chip; a card never shows a bare color block.

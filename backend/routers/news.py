@@ -6,9 +6,11 @@ this router never touches ESPN or any network — collection happens out-of-band
 Surface model (matches the News page):
   GET /api/news              catch-all, grouped per league (Home tab)
   GET /api/news/narratives   one narrative per league (must precede /{league})
+  GET /api/news/top          the one to three biggest stories in any league
   GET /api/news/{league}     single league
 """
 import json
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Query
@@ -17,6 +19,7 @@ from _core import *
 from news_quality import rank_items
 from news_editorial import editorial_feed
 from game_story_feed import game_story_feed, list_cards
+from top_stories import top_stories
 
 router = APIRouter()
 
@@ -291,6 +294,22 @@ def news_editorial(league: Optional[str] = None):
     """Shared publisher-first Home/league/mobile feed, read-only and bounded."""
     with closing(_db()) as con:
         return editorial_feed(con, league.strip().lower() if league else None)
+
+
+_TOP_TTL = 300
+_top = {"at": 0.0, "body": None}
+
+
+@router.get("/api/news/top")
+def news_top():
+    """Home's Top Stories (top_stories.py). Ranking reads ten days of rows in about a second, so
+    one answer serves every reader for five minutes; collection runs every two hours."""
+    if _top["body"] is None or time.monotonic() - _top["at"] > _TOP_TTL:
+        with closing(_db()) as con:
+            stories = top_stories(con)
+        _top.update(at=time.monotonic(), body={
+            "generated": datetime.now(timezone.utc).isoformat(), "stories": stories})
+    return _top["body"]
 
 
 @router.get("/api/news/{league}")

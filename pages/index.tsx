@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import ScoreStrip from '../components/HomeEdition/ScoreStrip'
 import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
+import TopStories from '../components/HomeEdition/TopStories'
 import GameFeedView from '../components/HomeEdition/GameFeed'
 import { HomePlayerProvider, advances, usePlayer, xClips } from '../components/HomeEdition/HomePlayer'
 import { buildGameFeed, pinOf, recapQueue, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
@@ -126,6 +127,7 @@ function EditionView({ e: edition }: { e: Edition }) {
 
       <div className="mt-6">
         <FeaturedGames edition={e} ordered={feed.slides} />
+        <TopStories />
         <GameFeedView feed={feed} recap={recap} />
       </div>
       {(forYou.leagues.length > 0 || forYou.feed.failed.length > 0) && (

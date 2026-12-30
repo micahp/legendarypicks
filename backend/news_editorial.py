@@ -67,7 +67,7 @@ PUBLISHER_NAMES = {
     "mlbcom": "MLB.com", "profootballtalk": "ProFootballTalk",
     "rotowire": "RotoWire", "pff": "PFF", "nytimes": "The New York Times",
     "thenewyorktimes": "The New York Times", "washingtonpost": "The Washington Post",
-    "sportingnews": "Sporting News",
+    "sportingnews": "Sporting News", "wsj": "The Wall Street Journal", "247sports": "247Sports",
 }
 _SMALL = {"a", "an", "and", "at", "for", "in", "of", "on", "the", "to"}
 
