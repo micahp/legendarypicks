@@ -8,9 +8,9 @@
 
 ## Which reference to use
 
-Use **v3** for presentation. It supersedes the boxed layout in `docs/design/for-you/index.html`, `components/HomeEdition/ForYouPreview.tsx` and the early branch UI. The old interactive demo illustrates actions only. Do not serve its sample content or use the screenshot as an application asset.
+Use the [December 30 homepage spec](HOMEPAGE-LIVE-UPCOMING-PAST.md) and [mobile scroll](../design/homepage/LP-Home-Scroll.png) for section order and game grouping. Use **v3** for detailed community interactions. It supersedes the boxed layout in `docs/design/for-you/index.html`, `components/HomeEdition/ForYouPreview.tsx` and the early branch UI. The old interactive demo illustrates actions only. Do not serve its sample content or use the screenshot as an application asset.
 
-Start from current `dev`. Apply this documentation commit independently. The earlier feature branch predates the featured carousel. Preserve the current Home layout, score strip, featured carousel, stories, research, picks and navigation. Keep the existing header and fixed bottom navigation from `components/Layout.tsx`. Place For You in the Home scroll below the featured carousel. Avoid a second copy of the same pick or game story.
+Start from current `dev`. Apply this documentation commit independently. The earlier feature branch predates the featured carousel. Preserve the current Home layout, score strip, featured carousel, stories, research, picks and navigation. Keep the existing header and fixed bottom navigation from `components/Layout.tsx`. Place For You after Featured Props and Top Stories, before Upcoming. Keep live scores first. Avoid a second copy of the same pick or game story.
 
 ## Visual contract
 
