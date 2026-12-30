@@ -73,12 +73,21 @@ Layout: `docs/build-log/<project>/<YYYY-MM-DD>-<feature>/<file>`. The date is th
 | [legendary-picks/2026-12-28-game-story-flat](legendary-picks/2026-12-28-game-story-flat/) | 12 | dev docs/proof |
 | [legendary-picks/2026-12-28-mobile-design](legendary-picks/2026-12-28-mobile-design/) | 4 | Mobile design previews |
 | [legendary-picks/2026-12-28-mobile-home-edition](legendary-picks/2026-12-28-mobile-home-edition/) | 10 | branch proof/mobile-home-edition |
+| [legendary-picks/2026-12-28-my-contests](legendary-picks/2026-12-28-my-contests/) | 5 | desktop agent |
 | [legendary-picks/2026-12-28-playing-hurt-st-brown-card](legendary-picks/2026-12-28-playing-hurt-st-brown-card/) | 3 | branch feat/playing-hurt-st-brown |
+| [legendary-picks/2026-12-28-sample-boldy-card](legendary-picks/2026-12-28-sample-boldy-card/) | 4 | desktop agent; sample card, made-up numbers |
+| [legendary-picks/2026-12-28-sport-icons](legendary-picks/2026-12-28-sport-icons/) | 58 | desktop agent, branch feat/mobile-sport-icons |
+| [legendary-picks/2026-12-29-app-version](legendary-picks/2026-12-29-app-version/) | 1 | desktop agent |
 | [legendary-picks/2026-12-29-from-micah](legendary-picks/2026-12-29-from-micah/) | 1 | Micah |
+| [legendary-picks/2026-12-29-home-saved-edition](legendary-picks/2026-12-29-home-saved-edition/) | 3 | desktop agent; prototype, not merged |
 | [legendary-picks/2026-12-29-houston-comets](legendary-picks/2026-12-29-houston-comets/) | 1 | branch feat/houston-comets |
+| [legendary-picks/2026-12-29-photo-credit](legendary-picks/2026-12-29-photo-credit/) | 5 | desktop agent |
+| [legendary-picks/2026-12-29-pick-card-fix](legendary-picks/2026-12-29-pick-card-fix/) | 3 | desktop agent |
+| [legendary-picks/2026-12-29-watch-player](legendary-picks/2026-12-29-watch-player/) | 1 | desktop agent |
 | [legendary-picks/2026-12-30-from-micah](legendary-picks/2026-12-30-from-micah/) | 1 | Micah |
 | [legendary-picks/2026-12-30-mobile-design](legendary-picks/2026-12-30-mobile-design/) | 4 | Mobile design previews |
 | [legendary-picks/2026-12-30-mobile-reel](legendary-picks/2026-12-30-mobile-reel/) | 1 | December mobile recap, 26 seconds |
+| [legendary-picks/2026-12-30-onboarding-discovery](legendary-picks/2026-12-30-onboarding-discovery/) | 35 | desktop agent, branch feat/onboarding-discovery |
 | [legendary-picks/research-charts](legendary-picks/research-charts/) | 6 | branch feat/ceg-play-export-2026-12-01, branch feat/fbs-archive, branch feat/fbs-data-audit, branch research/nhl-multi-agent-movement-2026-10-23 |
 | [legendary-picks/undated-docs-screenshots](legendary-picks/undated-docs-screenshots/) | 3 | dev docs/screenshots |
 | [local-maps/2026-12-25-gps](local-maps/2026-12-25-gps/) | 7 | agent shared folder |
