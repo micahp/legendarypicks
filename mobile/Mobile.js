@@ -298,8 +298,6 @@ function Experience({ p, save }) {
     });
     return () => sub.remove();
   });
-  if (p.step !== "Home")
-    return <><Onboarding {...{ p, save, done }} follow={setFollowing} editing={p.editing} /><RadioBar key="radio" /></>;
   // One follow state for onboarding, Home, Explore, Player, Story and Profile. Only a deliberate
   // Follow creates membership; activity never does.
   const setFollowing = (entity, on, { surface = "app", intro } = {}) => {
@@ -328,6 +326,8 @@ function Experience({ p, save }) {
       />
     );
   };
+  if (p.step !== "Home")
+    return <><Onboarding {...{ p, save, done }} follow={setFollowing} editing={p.editing} /><RadioBar key="radio" /></>;
   const shared = { p, save, follow, setFollowing, activity, open, jump, edit, navigate, openExternal, homeRefresh, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
   return (
     <>
