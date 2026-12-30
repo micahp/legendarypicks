@@ -237,7 +237,8 @@ export default function Onboarding({ p, save, editing, done, follow }) {
   const revision = [p.homeState, p.hometown, p.inputs.map((a) => a.id).join("|"), p.leagues.join("|")].join("/");
   const verified = useVerified(checksFor(p), revision);
   const fact = factFor(p, verified);
-  const ranked = useMemo(() => rankIntros(p, { verified, activity, arm, fact }), [p, verified, activity, arm, fact && fact.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [kept, keep] = useState([]); // followed during this visit: stay on screen 3 as Following
+  const ranked = useMemo(() => rankIntros(p, { verified, activity, arm, fact, keep: kept }), [p, verified, activity, arm, fact && fact.id, kept]); // eslint-disable-line react-hooks/exhaustive-deps
   const more = useMemo(() => moreToFollow(p, ranked[0], ranked), [p, ranked]);
   const lastFact = useRef(null);
   useEffect(() => {
@@ -260,7 +261,10 @@ export default function Onboarding({ p, save, editing, done, follow }) {
     if (kind === "hometown") save({ homeState: item.homeState, hometown: item.hometown });
     if (kind === "school" && !p.inputs.some((a) => a.schoolId === item.id)) save({ inputs: [...p.inputs, schoolFor(item.id)] });
   };
-  const onFollow = (entity, on, intro) => follow(entity, on, { surface: "onboarding", intro });
+  const onFollow = (entity, on, intro) => {
+    if (on) keep((keys) => [...new Set([...keys, keyOf(entity)])]);
+    follow(entity, on, { surface: "onboarding", intro });
+  };
 
   return (
     <ScrollView key={index} contentContainerStyle={[content, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">

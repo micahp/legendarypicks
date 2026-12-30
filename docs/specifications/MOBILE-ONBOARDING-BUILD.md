@@ -40,7 +40,7 @@ This records the selected approach the spec asks for ("record the selected appro
 
 Build `feat/onboarding-discovery`. The onboarding, live PWHL checks and Home work against prod (`https://legendarypicks.xyz/api`, the default). Until the backend is released, events wait in the app's outbox.
 
-1. `cd mobile && node --test tests/*.test.cjs` (220 tests).
+1. `cd mobile && node --test tests/*.test.cjs` (221 tests).
 2. Clear app data. Screen 1 in light and in dark: Continue is disabled, then choose NHL. Capture both.
 3. Screen 2: search "Las Vegas" and choose Las Vegas, NV. Capture the Did you know? fact.
 4. Throttle the network (for example `adb emu network delay gprs`) and clear app data again. Choose NHL, then Las Vegas, then change to Houston, TX before the fact appears. The Vegas fact must never appear. The Houston (Alief, Jordy Reyes) fact does. Add UT Austin, then remove it. Continue stays available and nothing steals focus. Record a GIF.

@@ -48,7 +48,7 @@ function Search({ label, placeholder, onPick, search }: { label: string; placeho
       <input aria-label={label} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder}
         className="w-full rounded-xl bg-lp-sunk px-4 py-3.5 text-lg text-lp-text placeholder:text-lp-muted focus:outline-none focus:ring-2 focus:ring-lp-accent" />
       {rows.length > 0 && (
-        <ul className="absolute z-10 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-lp-line bg-lp-card shadow-xl">
+        <ul className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-lp-line bg-lp-card shadow-xl">
           {rows.map((row) => (
             <li key={row.id}>
               <button type="button" onClick={() => { onPick(row); setQ('') }} className="block w-full px-4 py-2.5 text-left hover:bg-lp-sunk">
@@ -76,7 +76,8 @@ export default function Start() {
   const verified = useVerified(p ? d.checksFor(p) : [], d.verifyPwhl)
   const activity = useMemo(() => (p ? activityScores(!!p.activityOff) : null), [p])
   const fact = p ? d.factFor(p, verified) : null
-  const ranked = useMemo(() => (p ? d.rankIntros(p, { verified, activity, arm, fact }) : []), [p, verified, activity, arm, fact && fact.id, revision]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [kept, setKept] = useState<string[]>([]) // followed during this visit: stay on screen 3 as Following
+  const ranked = useMemo(() => (p ? d.rankIntros(p, { verified, activity, arm, fact, keep: kept }) : []), [p, verified, activity, arm, fact && fact.id, revision, kept]) // eslint-disable-line react-hooks/exhaustive-deps
   const more = useMemo(() => (p ? d.moreToFollow(p, ranked[0], ranked).filter((r: any) => d.webPath(r.entity)) : []), [p, ranked])
   const step = p && p.step !== 'Home' ? p.step : null
   const index = step ? d.STEPS.indexOf(step) : -1
@@ -85,6 +86,8 @@ export default function Start() {
     if (p && !p.startedAt && p.step !== 'Home') { save({ startedAt: Date.now() }); measure('onboarding_start', { surface: 'web_onboarding' }) }
   }, [!!p]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (step) measure('onboarding_screen', { screen: step, surface: 'web_onboarding' }) }, [step])
+  // Each screen opens at its top; the browser keeps the last screen's scroll position otherwise.
+  useEffect(() => { if (step) window.scrollTo(0, 0) }, [step])
   const lastFact = useRef<string | null>(null)
   useEffect(() => {
     if (fact && lastFact.current !== fact.id) measure('fact_shown', { fact: fact.id, surface: 'web_onboarding' })
@@ -97,6 +100,7 @@ export default function Start() {
 
   const onFollow = useCallback((entity: any, on: boolean, intro?: any) => {
     if (!p) return
+    if (on) setKept((keys) => [...keys, d.keyOf(entity)])
     save(d.setFollow(p, entity, on))
     track({ action: on ? 'follow' : 'unfollow', entity: d.keyOf(entity), sport: d.choiceById[entity.league]?.sport || null, surface: 'web_onboarding', intro }, p)
   }, [p, save])
@@ -230,12 +234,15 @@ export default function Start() {
         )}
 
         <div className="flex-1" />
-        <button type="button" disabled={index === 0 && !p.leagues.length}
-          onClick={() => (index === 2 ? finish('home') : go(d.STEPS[index + 1]))}
-          className="w-full rounded-full bg-lp-accent py-4 text-lg font-bold text-white disabled:opacity-40">
-          {index === 2 ? 'Go to Home' : 'Continue'}
-        </button>
-        {index === 0 && !p.leagues.length && <p className="text-center text-sm text-lp-muted">Choose at least one to continue.</p>}
+        {/* On phones the button stays above the fixed bottom menu (Layout BottomNav). */}
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] z-20 space-y-2 bg-lp-bg py-3 md:static">
+          <button type="button" disabled={index === 0 && !p.leagues.length}
+            onClick={() => (index === 2 ? finish('home') : go(d.STEPS[index + 1]))}
+            className="w-full rounded-full bg-lp-accent py-4 text-lg font-bold text-white disabled:opacity-40">
+            {index === 2 ? 'Go to Home' : 'Continue'}
+          </button>
+          {index === 0 && !p.leagues.length && <p className="text-center text-sm text-lp-muted">Choose at least one to continue.</p>}
+        </div>
       </div>
     </>
   )

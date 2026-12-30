@@ -373,21 +373,23 @@ function armFor(id) {
   for (const ch of String(id || "")) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   return h % 2 ? "activity" : "baseline";
 }
-function excluded(p, intro) {
+// `keep` holds keys followed on the screen being shown: those records stay in place, marked
+// Following, so the follow is visible and can be undone. Every later screen drops them.
+function excluded(p, intro, keep = []) {
   const key = keyOf(intro.entity);
   if ((p.hidden || []).includes(intro.id) || (p.known || []).includes(intro.id)) return true;
   if (intro.story) { if ((p.savedStories || []).includes(intro.story)) return true; }
-  else if (intro.entity && isFollowing(p, intro.entity)) return true;
+  else if (intro.entity && isFollowing(p, intro.entity) && !keep.includes(key)) return true;
   return !!(key && onIds(p.muteSet).includes(key));
 }
 // `activity` is activity.cjs scores(); the baseline ignores it.
-function rankIntros(p, { verified = {}, activity = null, arm = "baseline", now = Date.now(), fact = null } = {}) {
+function rankIntros(p, { verified = {}, activity = null, arm = "baseline", now = Date.now(), fact = null, keep = [] } = {}) {
   const useActivity = arm === "activity" && !p.activityOff && activity;
   const liked = sportsOf(p.leagues || []);
   const less = onIds(p.lessSet).map((id) => introById[id]).filter(Boolean);
   const rows = [];
   for (const intro of INTROS) {
-    if (!live(intro, verified, now) || excluded(p, intro)) continue;
+    if (!live(intro, verified, now) || excluded(p, intro, keep)) continue;
     const place = placeTie(intro, p), school = schoolTie(intro, p);
     const chosenLeague = intro.league && (p.leagues || []).includes(intro.league);
     const related = !chosenLeague && (intro.sports || []).some((s) => liked.includes(s));

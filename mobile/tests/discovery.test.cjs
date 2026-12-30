@@ -122,6 +122,19 @@ test("records past their date stop showing", () => {
   assert.equal(d.factFor(vegas(), VERIFIED, Date.parse("2027-07-02")), null);
 });
 
+test("a follow made on screen 3 stays in place until the screen is left", () => {
+  let p = vegas();
+  const opts = { verified: VERIFIED, fact: d.factFor(p, VERIFIED, NOW), now: NOW };
+  const ids = (rows) => rows.map((r) => r.id);
+  const before = d.rankIntros(p, opts);
+  p = { ...p, ...d.setFollow(p, before[0].entity, true, 1) };
+  assert.deepEqual(ids(d.rankIntros(p, { ...opts, keep: [d.keyOf(before[0].entity)] })), ids(before));
+  assert.ok(d.isFollowing(p, before[0].entity));
+  assert.ok(!ids(d.rankIntros(p, opts)).includes(before[0].id), "Home does not suggest it again");
+  const hidden = { ...p, hidden: [before[0].id] };
+  assert.ok(!ids(d.rankIntros(hidden, { ...opts, keep: [d.keyOf(before[0].entity)] })).includes(before[0].id), "Not for me still removes it");
+});
+
 test("follows are independent, persist, and a followed subject is not suggested again", () => {
   let p = vegas();
   const ranked = d.rankIntros(p, { verified: VERIFIED, now: NOW });
