@@ -1,0 +1,78 @@
+[
+  {
+    "width": 390,
+    "source": "https://www.youtube.com/watch?v=SOWZJ7esEbk",
+    "beforePlay": [],
+    "events": [
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 1
+      },
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 3
+      }
+    ]
+  },
+  {
+    "width": 1360,
+    "source": "https://www.youtube.com/watch?v=SOWZJ7esEbk",
+    "beforePlay": [],
+    "events": [
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 1
+      },
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 3
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "source": "https://www.youtube.com/watch?v=zU4W0A4xFEs",
+    "beforePlay": [],
+    "events": [
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 1
+      },
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 3
+      }
+    ]
+  },
+  {
+    "width": 1360,
+    "source": "https://www.youtube.com/watch?v=zU4W0A4xFEs",
+    "beforePlay": [],
+    "events": [
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 1
+      },
+      {
+        "event": "onError",
+        "info": 150,
+        "channel": "widget",
+        "id": 3
+      }
+    ]
+  }
+]
