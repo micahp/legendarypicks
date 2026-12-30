@@ -9,6 +9,7 @@ import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import MiniCard from '../Collectibles/MiniCard'
 import TeamLogo from '../TeamLogo'
+import PhotoInfo from './PhotoInfo'
 import { supportsCrowd } from '../Game/Community'
 import type { EditorialImage, SlateGame } from './types'
 import type { ForYouState } from './useForYou'
@@ -130,8 +131,8 @@ function Avatar({ name }: { name: string }) {
 function InsetPhoto({ image, slot }: { image: CardPhoto | EditorialImage; slot: { w: number; h: number } }) {
   const ed = image as EditorialImage
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
-  const credit = [ed.test_only ? 'Test only' : null, ed.disclosure, ed.archive_caption,
-    image.credit && image.credit !== ed.disclosure ? image.credit : null].filter(Boolean).join(' · ')
+  const label = [ed.test_only ? 'Test only' : null, ed.disclosure].filter(Boolean).join(' · ')
+  const credit = [ed.archive_caption, image.credit && image.credit !== ed.disclosure ? image.credit : null].filter(Boolean).join(' · ')
   const place = (e: SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget
     if (img.naturalWidth && img.clientWidth) {
@@ -143,9 +144,10 @@ function InsetPhoto({ image, slot }: { image: CardPhoto | EditorialImage; slot: 
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={image.url} onError={() => imageFailure('InsetPhoto', image.url)} alt="" loading="lazy" decoding="async" onLoad={place} className="absolute inset-0 h-full w-full object-cover"
         style={{ objectPosition: pos ? `${pos.x}% ${pos.y}%` : `${image.focal?.x ?? 50}% 20%`, opacity: pos ? 1 : 0, transition: 'opacity .2s' }} />
-      {credit && (
-        <span className="absolute bottom-1.5 left-1.5 max-w-[60%] rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white/90">{credit}</span>
+      {label && (
+        <span className="absolute left-1.5 top-1.5 max-w-[60%] rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-semibold leading-tight text-white/90">{label}</span>
       )}
+      <PhotoInfo key={image.url} text={credit} corner="bottom-1 left-1" />
     </>
   )
 }
