@@ -31,3 +31,12 @@ test('team aliases and leading zeroes in clocks', () => {
     goals: [{ ...goal, teamAbbrev: 'NJD', timeInPeriod: '01:21' }] }], day, 'NJ', 'PHI')
   expect(videoForPlay(videos, { ...play, team_abbrev: 'NJ', clock: '1:21', home_score: 2 })?.id).toBe('6410225357112')
 })
+
+test('takes only league video paths, preferring a recap to the longer cut', () => {
+  const { recapForGame } = require('./nhlGoals')
+  const condensedGame = '/video/cbj-at-mtl-condensed-game-6410299913112'
+  const threeMinRecap = '/video/cbj-at-mtl-recap-6410301283112'
+  expect(recapForGame({ ...game, condensedGame, threeMinRecap })).toEqual({ id: '6410301283112', path: threeMinRecap })
+  expect(recapForGame({ ...game, condensedGame }).id).toBe('6410299913112')
+  expect(recapForGame({ ...game, threeMinRecap: 'https://other.test' + threeMinRecap })).toBeUndefined()
+})

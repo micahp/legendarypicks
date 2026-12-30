@@ -196,7 +196,7 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
 function ClipPlayer({ clip, onEnded, onFailed }: { clip: HomeClip; onEnded?: () => void; onFailed?: () => void }) {
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
-  const fail = useCallback(() => { setFailed(true); onFailed?.() }, [onFailed])
+  const fail = useCallback(() => { if (onFailed) onFailed(); else setFailed(true) }, [onFailed])
   if (failed) {
     return (
       <div role="status" className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-lp-sunk p-4 text-center text-sm text-lp-muted">
@@ -249,7 +249,7 @@ export function WatchAll({ queue, describe }: {
           <button type="button" onClick={player.stop} className="font-bold text-lp-accent hover:underline">Close</button>
         </div>
       ) : (
-        <ClipPlayer key={clipKey(clip)} clip={clip} onEnded={() => player.ended(clip)} onFailed={() => player.failed(clip)} />
+        <ClipPlayer clip={clip} onEnded={() => player.ended(clip)} onFailed={() => player.failed(clip)} />
       )}
       <div aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
@@ -286,37 +286,64 @@ function BrightcovePlayer({ videoId, onEnded, onFailed }: { videoId: string; onE
   const handlers = useRef({ onEnded, onFailed })
   handlers.current = { onEnded, onFailed }
   const [blocked, setBlocked] = useState(false)
+  const requested = useRef(videoId)
+  const select = useRef<((id: string) => void) | undefined>(undefined)
+  useEffect(() => {
+    requested.current = videoId
+    select.current?.(videoId)
+  }, [videoId])
   useEffect(() => {
     let cancelled = false
-    let instance: BcPlayer | undefined
     let el: HTMLElement | undefined
+    let generation = 0
+    const fail = () => { if (!cancelled) handlers.current.onFailed() }
     const build = () => {
-      const bc = bcFactory()
       if (cancelled || !mount.current) return
-      if (!bc) { handlers.current.onFailed(); return }
-      el = playerElement(videoId)
+      const bc = bcFactory()
+      if (!bc) return fail()
+      let current = requested.current
+      el = playerElement(current)
       mount.current.appendChild(el)
       const p = bc(el, { autoplay: false, playsinline: true })
-      instance = p
       player.current = p
       p.ready(() => {
         if (cancelled) return
-        p.on('ended', () => { if (!cancelled) handlers.current.onEnded?.() })
-        p.on('error', () => { if (!cancelled) handlers.current.onFailed() })
-        const attempt = p.play?.()
-        if (attempt && typeof attempt.catch === 'function') attempt.catch(() => { if (!cancelled) setBlocked(true) })
+        const play = () => {
+          const revision = generation
+          setBlocked(false)
+          p.play?.()?.catch(() => { if (!cancelled && revision === generation) setBlocked(true) })
+        }
+        p.on('ended', () => {
+          if (!cancelled && requested.current === current) handlers.current.onEnded?.()
+        })
+        p.on('error', fail)
+        // Watch all changes the catalog entry in the same player. Ignore a slow
+        // Previous/Next response if the viewer has already selected another clip.
+        select.current = id => {
+          const revision = ++generation
+          if (id === current) return play()
+          if (!p.catalog) return fail()
+          p.catalog.getVideo(id, (error, media) => {
+            if (cancelled || revision !== generation) return
+            if (error || !media) return fail()
+            current = id
+            p.catalog!.load(media)
+            play()
+          })
+        }
+        select.current(requested.current)
       })
     }
-    const loading = loadBrightcove()
-    if (loading) loading.then(build, () => { if (!cancelled) handlers.current.onFailed() })
-    else build()
+    // The first Strict Mode mount is disposed before the provider touches the DOM.
+    Promise.resolve(loadBrightcove()).then(build).catch(fail)
     return () => {
       cancelled = true
-      try { instance?.dispose() } catch { /* already gone */ }
+      select.current = undefined
+      try { player.current?.dispose() } catch { /* already gone */ }
+      player.current = undefined
       el?.remove()
-      if (player.current === instance) player.current = undefined
     }
-  }, [videoId])
+  }, [])
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
       <div ref={mount} className="h-full w-full" />

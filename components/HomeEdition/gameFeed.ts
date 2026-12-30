@@ -3,7 +3,7 @@
 // live refresh and the clips, and returns Live → Upcoming → Past. It writes no sentence and
 // infers no game state; a piece it cannot join to a game stays in its existing section.
 import type { Edition, HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
-import { hockeyDate, nhlCode, type GoalVideo } from '../../lib/nhlGoals'
+import { hockeyDate, nhlCode, type GoalVideo, type NhlRecap } from '../../lib/nhlGoals'
 
 export type Phase = 'live' | 'upcoming' | 'past'
 export type Flag = 'canceled' | 'postponed' | 'suspended' | 'delayed'
@@ -44,6 +44,15 @@ export function phaseOf(g: SlateGame): Phase | null {
   if (g.state === 'pre') return 'upcoming'
   if (g.state === 'post') return hasScore(g) ? 'past' : null
   return null
+}
+
+export function liveStrip(games: SlateGame[], active: string[], follows: string[] = []) {
+  const picked = new Set(active)
+  const followed = (g: SlateGame) => [g.home, g.away].some(t => follows.includes(gameKey(g.league, t.abbrev)))
+  const margin = (g: SlateGame) => hasScore(g) ? Math.abs(g.home.score! - g.away.score!) : Infinity
+  return games.filter(g => phaseOf(g) === 'live').sort((a, b) =>
+    Number(picked.has(keyOf(b))) - Number(picked.has(keyOf(a))) ||
+    Number(followed(b)) - Number(followed(a)) || margin(a) - margin(b) || cmp(keyOf(a), keyOf(b)))
 }
 
 const ms = (iso: string | null | undefined) => {
@@ -354,7 +363,8 @@ export function mergeLive(prev: LiveFeed | null, next: LiveFeed): LiveFeed {
     .map((g) => ({ ...g, stale: true }))
   // Clips: a refresh that failed to read a league keeps that league's previous clips.
   const clipLeagues = new Set(next.clips.map((c) => c.league))
-  const keptClips = prev.clips.filter((c) => failed.has(c.league) && !clipLeagues.has(c.league))
+  const keptClips = prev.clips.filter(c => (failed.has(c.league) && !clipLeagues.has(c.league)) ||
+    (present.has(keyOf(c)) && (next.absent?.[`clips_${c.league}`] || next.absent?.[`clips_${c.league}_${c.game_id}`])))
   const scoreboard = [...rows, ...kept]
   const listed = new Set(scoreboard.map(keyOf))
   const withdrawn = Array.from(new Set([...(prev.withdrawn || []), ...prev.scoreboard.filter(isOff).map(keyOf)]))
@@ -364,7 +374,7 @@ export function mergeLive(prev: LiveFeed | null, next: LiveFeed): LiveFeed {
 
 // ---------------------------------------------------------------------------- NHL goal player
 
-export interface NhlDay { day: string; games: { home: string; away: string; videos: GoalVideo[] }[] }
+export interface NhlDay { day: string; games: { home: string; away: string; recap?: NhlRecap; videos: GoalVideo[] }[] }
 
 // Development only: the league's goal player, matched the way the game page matches it (one
 // game per hockey date and both team codes, components/Game/NhlGoals.tsx). The score after
@@ -377,12 +387,21 @@ export function nhlClips(days: NhlDay[], games: SlateGame[]): HomeClip[] {
     const matches = days.filter((d) => d.day === day).flatMap((d) => d.games)
       .filter((x) => x.home === nhlCode(g.home.abbrev) && x.away === nhlCode(g.away.abbrev))
     if (matches.length !== 1) continue
+    const recap = matches[0].recap
+    if (g.state === 'post' && recap) {
+      out.push({
+        league: 'nhl', game_id: g.game_id, clip_id: recap.id, provider: 'nhl', play_id: null,
+        headline: `${g.away.abbrev} at ${g.home.abbrev} highlights`, poster: recap.thumbnail || null,
+        duration: recap.duration ?? null, occurred_at: null, published_at: null, kind: 'compilation',
+        playback: { kind: 'brightcove', id: recap.id }, source_url: `https://www.nhl.com${recap.path}`, play_score: null,
+      })
+    }
     const home = nhlCode(g.home.abbrev)
     for (const v of matches[0].videos) {
       const scoredHome = v.team === home
       out.push({
         league: 'nhl', game_id: g.game_id, clip_id: v.id, provider: 'nhl', play_id: null,
-        headline: `${v.scorer} scores`, poster: v.thumbnail || null, duration: null,
+        headline: `${v.scorer} scores`, poster: v.thumbnail || null, duration: v.duration ?? null,
         occurred_at: null, published_at: null, kind: 'play',
         playback: { kind: 'brightcove', id: v.id }, source_url: `https://www.nhl.com/video/${v.id}`,
         play_score: {

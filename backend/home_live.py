@@ -8,7 +8,7 @@ visible. This response is small and cached: it rebuilds no research, story or le
               carried across Central midnight;
   clips       one row per stored clip for live games and finals on the slate, read in bulk
               from what the collectors already saved: the NFL.com game-center catalog
-              (nfl_highlights.py), ESPN clip pages named by a stored NFL final, and NHL goal
+              (nfl_highlights.py), ESPN clip pages named by stored game summaries, and NHL goal
               clips (nhl_highlights.py). No publisher request happens here;
   failed      leagues whose scoreboard could not be read. The page keeps its previous rows
               for those leagues and marks them stale rather than dropping them.
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import card_image_capture as audit
 import datetime as dt
+import json
 import logging
 import re
 import time
@@ -106,6 +107,26 @@ def clips_for(con, slate: list, L: Dict[str, Callable], absent: dict) -> list:
         if key not in seen:
             seen.add(key)
             out.append(row)
+
+    # Read only the video arrays for canonical ESPN events in the current slate.
+    # Publisher pages have no verified inline player. Respect their embargo and expiry.
+    from espn_clips import espn_clips
+    for league in ("nba", "ncaaf"):
+        ids = [str(g["game_id"]) for g in slate if g["league"] == league and
+               g["state"] in ("in", "post") and str(g["game_id"]).isdigit()]
+        if not ids:
+            continue
+        try:
+            rows = con.execute(
+                f"""SELECT espn_event_id, json_extract(payload, '$.videos') FROM game_summaries
+                    WHERE league=? AND espn_event_id IN ({','.join('?' for _ in ids)})
+                    AND json_valid(payload)""", (league, *ids))
+            for event, videos in rows:
+                for raw in espn_clips({"videos": json.loads(videos or "[]")}):
+                    kind = "compilation" if COMPILATION.search(raw["title"]) else "play"
+                    add(_clip(league, event, "espn", raw, kind))
+        except Exception as exc:
+            absent[f"clips_{league}"] = f"clip read failed: {type(exc).__name__}"
 
     for g in slate:
         if g["state"] not in ("in", "post"):

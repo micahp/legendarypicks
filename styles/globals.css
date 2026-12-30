@@ -129,3 +129,17 @@ html[data-theme='light'] body:has(.lp-theme) {
 html[data-theme='light'] .lp-theme .lp-team-logo[data-contrast='dark']:not([data-surface='dark']) { background: transparent; padding: 0; border-radius: 0; }
 html[data-theme='light'] .lp-theme .lp-team-logo[data-contrast='light']:not([data-surface='dark']) { background: #27272A; padding: 2px; border-radius: 4px; }
 .lp-team-logo[data-surface='dark'][data-contrast='dark'] { background: #F5F6F8; padding: 8px; border-radius: 16px; }
+
+/* Only mounted Home groups create a break. The strip and carousel share the opening. */
+.lp-home-flow { margin-bottom: 2rem; }
+.lp-home-flow > * + *::before {
+  content: "";
+  display: block;
+  height: 10px;
+  margin: 1.25rem -1rem;
+  background: #000;
+}
+html[data-theme='light'] .lp-home-flow > * + *::before { background: rgb(var(--c-sunk)); }
+@media (min-width: 640px) {
+  .lp-home-flow > * + *::before { margin-inline: 0; }
+}

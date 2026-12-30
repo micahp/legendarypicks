@@ -100,3 +100,27 @@ it('offers no Watch all when nothing in the section can advance on its own', () 
   render(<HomePlayerProvider><WatchAll queue={xClips()} describe={describe_} /></HomePlayerProvider>)
   expect(screen.queryByRole('button', { name: /Watch all/ })).toBeNull()
 })
+
+it('keeps a single player across clips and offers resume after a blocked advance', async () => {
+  const events: Record<string, () => void> = {}
+  const load = jest.fn()
+  const play = jest.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('blocked')).mockResolvedValue(undefined)
+  const factory = jest.fn(() => ({
+    ready: (cb: () => void) => cb(), on: (name: string, cb: () => void) => { events[name] = cb },
+    catalog: { getVideo: (id: string, cb: Function) => cb(null, { id }), load }, play, dispose: jest.fn(),
+  }))
+  ;(window as any).bc = factory
+  try {
+    render(<HomePlayerProvider><WatchAll queue={[clip('a'), clip('b')]} describe={describe_} /></HomePlayerProvider>)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Watch all/ })) })
+    const node = document.querySelector('video-js')
+    await act(async () => { events.ended() })
+    expect(factory).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith({ id: 'b' })
+    expect(document.querySelector('video-js')).toBe(node)
+    fireEvent.click(screen.getByText('Tap to resume'))
+    expect(play).toHaveBeenCalledTimes(3)
+  } finally {
+    delete (window as any).bc
+  }
+})

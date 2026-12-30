@@ -111,3 +111,19 @@ def test_the_edition_keeps_yesterdays_finals_only_when_a_recap_names_them():
     ed = home_edition.build(sqlite3.connect(":memory:"), now=NOW, loaders=L)
     assert [g["game_id"] for g in ed["recent_finals"]] == ["402"]
     assert [g["game_id"] for g in ed["scoreboard"]] == ["410"]
+
+
+def test_stored_basketball_cuts_are_link_only_and_scoped_to_league_and_game():
+    import json
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE game_summaries(league, espn_event_id, payload)")
+    video = {"id": 5, "headline": "Game highlights", "duration": 91,
+             "originalPublishDate": "2020-01-01T00:00:00Z",
+             "timeRestrictions": {"embargoDate": "2020-01-01T00:00:00Z", "expirationDate": "2099-01-01T00:00:00Z"},
+             "links": {"web": {"href": "https://www.espn.com/video/clip/_/id/5"}}}
+    for league, event in [("nba", "1"), ("nba", "2"), ("ncaaf", "1")]:
+        con.execute("INSERT INTO game_summaries VALUES(?,?,?)", (league, event, json.dumps({"videos": [video]})))
+    slate = [dict(_game("1", "post"), league="nba"), dict(_game("2", "pre"), league="nba")]
+    [clip] = home_live.clips_for(con, slate, {}, {})
+    assert (clip["league"], clip["game_id"], clip["kind"], clip["duration"]) == ("nba", "1", "compilation", 91)
+    assert clip["playback"] == {"kind": "link"}

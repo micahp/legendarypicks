@@ -43,7 +43,7 @@ export function Windows({ windows, league, size = 'lg' }: { windows: Window[]; l
         const { percent, graded, pushes } = windowResult(w, league)
         return <div key={w.games} className="px-2 text-center">
           <div className={`text-lp-muted ${size === 'lg' ? 'text-sm' : 'text-[11px]'}`}>Last {w.games}</div>
-          <div className={`font-black tabular-nums text-lp-text ${size === 'lg' ? 'text-3xl' : 'text-lg'}`}>{percent}</div>
+          <div className={`font-black tabular-nums text-lp-text ${size === 'lg' ? 'text-2xl sm:text-3xl' : 'text-lg'}`}>{percent}</div>
           <div className="text-[11px] tabular-nums text-lp-muted">{w.cleared}/{graded}{pushes > 0 && ` · ${pushes} ${pushes === 1 ? "push" : "pushes"}`}</div>
         </div>
       })}
@@ -60,14 +60,14 @@ export interface ChartCardProps {
 // The FREE RESEARCH card beside the lead: the whole research view a subscriber gets, unlocked.
 export default function ResearchChartCard(p: ChartCardProps) {
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-lp-line bg-lp-card p-5">
+    <article className="flex h-full min-w-0 flex-col rounded-2xl border border-lp-line bg-lp-card p-5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-black uppercase tracking-wider text-lp-brand">{p.kicker || 'Free research'}</span>
         <span className="text-[11px] font-semibold text-lp-muted">{LEAGUE_LABEL[p.league] || p.league}</span>
       </div>
       <div className="mt-2 flex items-center gap-2">
         <TeamChip league={p.league} team={p.team} size={22} />
-        <h3 className="truncate text-2xl font-black tracking-tight text-lp-text">{p.player}</h3>
+        <h3 className="min-w-0 text-xl sm:text-2xl font-black tracking-tight text-lp-text">{p.player}</h3>
       </div>
       <div className="mt-1 flex items-end justify-between gap-3">
         <div className="text-sm text-lp-muted">{p.market_label} · {p.provider}</div>

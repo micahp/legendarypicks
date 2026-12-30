@@ -295,6 +295,8 @@ def _story(s):
             "source_count": s["outlets"], "sources": list(sources.values())[1:4],
             "game": game and {"league": game["league"], "game_id": game["game_id"], "title": game["title"],
                               "away": game["away"], "home": game["home"], "start_time": iso(game["start"])},
+            # Around the Leagues can include articles beyond the three linked outlets.
+            "related_headlines": sorted({r["headline"] for r in s["rows"]}),
             "score": s["score"]}
 
 

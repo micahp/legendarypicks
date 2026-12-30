@@ -74,7 +74,11 @@ export function useHomeLive(edition: Edition | null): { live: LiveFeed | null; c
       } finally {
         busy = false
         clearTimeout(timer)
-        if (!ctl.signal.aborted && latest.current && needsRefresh(latest.current)) timer = setTimeout(refresh, LIVE_MS)
+        if (!ctl.signal.aborted && latest.current) {
+          // Publishers can add a reel after the last game ends.
+          if (needsRefresh(latest.current)) timer = setTimeout(refresh, LIVE_MS)
+          else if (latest.current.scoreboard.some(g => g.state === 'post')) timer = setTimeout(refresh, 5 * LIVE_MS)
+        }
       }
     }
 
@@ -97,7 +101,8 @@ export function useHomeLive(edition: Edition | null): { live: LiveFeed | null; c
 
     const onVisible = () => { if (!document.hidden) refresh() }
     resume.current = onVisible
-    refresh()
+    // Let Strict Mode discard its probe mount before starting a request.
+    queueMicrotask(() => { if (!ctl.signal.aborted) refresh() })
     document.addEventListener('visibilitychange', onVisible)
     return () => { resume.current = null; ctl.abort(); clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [ready, day])

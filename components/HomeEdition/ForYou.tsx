@@ -35,7 +35,7 @@ export function liveClock(g: Pick<SlateGame, 'status_detail' | 'clock'>): string
 const communityHref = (league: string, gameId: string, link?: string) =>
   supportsCrowd(league) ? `/game/${league}/${gameId}#community` : (link || `/game/${league}/${gameId}`)
 
-export default function ForYou({ state }: { state: ForYouState }) {
+export default function ForYou({ state, children }: { state: ForYouState; children?: React.ReactNode }) {
   const { feed, filter, setFilter, chosen, setChosen, leagues } = state
   const [editing, setEditing] = useState(false)
   if (!leagues.length && !feed.failed.length) return null
@@ -50,6 +50,21 @@ export default function ForYou({ state }: { state: ForYouState }) {
       </div>
 
       {editing && <Personalize leagues={leagues} chosen={chosen} save={setChosen} />}
+
+      {editing && state.teams.length > 0 && (
+        <fieldset className="mt-4">
+          <legend className="text-sm text-lp-muted">Follow teams from today’s schedule on this device</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {state.teams.map(([id, name]) => (
+              <label key={id} className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={state.follows.includes(id)}
+                  onChange={e => state.setFollows(e.target.checked ? [...state.follows, id] : state.follows.filter(t => t !== id))} />
+                {name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {feed.filters.length > 0 && (
         <div role="group" aria-label="Show in For You" className="mt-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -71,7 +86,8 @@ export default function ForYou({ state }: { state: ForYouState }) {
         </p>
       )}
 
-      {feed.groups.length === 0 && leagues.length > 0 && (
+      {children}
+      {!children && feed.groups.length === 0 && leagues.length > 0 && (
         <p className="mt-5 text-sm text-lp-muted">Nothing from the leagues you chose right now.</p>
       )}
 

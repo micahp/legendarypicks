@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import ScoreStrip from '../components/HomeEdition/ScoreStrip'
 import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
-import TopStories from '../components/HomeEdition/TopStories'
-import GameFeedView from '../components/HomeEdition/GameFeed'
+import TopStories, { otherNews, type TopStory } from '../components/HomeEdition/TopStories'
+import GameFeedView, { LiveMoments, hasMoment } from '../components/HomeEdition/GameFeed'
 import { HomePlayerProvider, advances, usePlayer, xClips } from '../components/HomeEdition/HomePlayer'
-import { buildGameFeed, pinOf, recapQueue, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
+import { buildGameFeed, liveStrip, phaseOf, pinOf, recapQueue, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
 import { useHomeLive } from '../components/HomeEdition/useHomeLive'
 import ForYou from '../components/HomeEdition/ForYou'
 import { useForYou } from '../components/HomeEdition/useForYou'
@@ -35,7 +35,8 @@ function useEdition(): Load<Edition> {
         .then((data: Edition) => { loaded = true; setState({ status: 'ready', data }) })
         .catch((e) => { if (e?.name !== 'AbortError' && !loaded) setState({ status: 'error' }) })
     }
-    load()
+    // Let Strict Mode discard its probe mount before starting a request.
+    queueMicrotask(() => { if (!ctl.signal.aborted) load() })
     const timer = setInterval(load, EDITION_MS)
     return () => { ctl.abort(); clearInterval(timer) }
   }, [])
@@ -115,35 +116,32 @@ function EditionView({ e: edition }: { e: Edition }) {
   useEffect(() => {
     if (s?.mode === 'all' && !recap.length) player?.stop()
   }, [s, player, recap.length])
-  // For You (docs/specifications/HOME-FOR-YOU-COMMUNITY.md) sits below the game feed and its
-  // carousel, mounted once for both layouts. Your Picks shares its picks read and leaves out the
-  // picks For You shows.
-  const forYou = useForYou(scoreboard, e.stories)
+  const [top, setTop] = useState<TopStory[]>([])
+  const moments = feed.live.filter(hasMoment)
+  const forYou = useForYou(scoreboard, e.stories, moments.map(i => i.game.league))
   const picks = Array.isArray(forYou.picks.picks) ? forYou.picks.picks : null
   const hide = forYou.feed.shownPicks
+  const visible = moments.filter(({ game }) => forYou.feed.filters.includes(game.league) &&
+    (forYou.filter === 'All' || forYou.filter === game.league))
   return (
     <>
-      <ScoreStrip games={scoreboard} />
-
-      <div className="mt-6">
+      <ScoreStrip games={liveStrip(scoreboard, (picks || []).filter(p => !p.result).map(p => p.matchKey), forYou.follows)} />
+      <div className="lp-home-flow">
         <FeaturedGames edition={e} ordered={feed.slides} />
-        <TopStories />
-        <GameFeedView feed={feed} recap={recap} />
+        <TopStories onStories={setTop} />
+        <ForYou state={forYou}>
+          {visible.length > 0 && <LiveMoments items={visible} witching={feed.witching} featuredKey={feed.featuredKey} />}
+        </ForYou>
+        <GameFeedView feed={feed} recap={recap} picks={picks || []} />
+        <AroundTheLeagues items={otherNews(e.around, top)} />
       </div>
-      {(forYou.leagues.length > 0 || forYou.feed.failed.length > 0) && (
-        <div className="mb-10 md:grid md:grid-cols-[65fr_35fr] md:gap-8">
-          <div className="min-w-0"><ForYou state={forYou} /></div>
-        </div>
-      )}
-
       <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
         <div className="min-w-0 space-y-10">
           <TodayStories stories={feed.unmatched.stories} games={scoreboard} />
           <Discoveries leads={feed.unmatched.discoveries} games={scoreboard} />
-          <AroundTheLeagues items={e.around} />
         </div>
         <aside className="min-w-0 space-y-8">
-          <TodaysGames games={scoreboard} />
+          <TodaysGames games={scoreboard.filter(g => phaseOf(g) !== 'past')} />
           <FreeResearchToday cards={feed.unmatched.free} />
           <TrendingResearch items={e.trending} />
           <YourPicks shared={picks} hide={hide} />

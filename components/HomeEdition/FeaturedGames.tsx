@@ -24,11 +24,11 @@ export default function FeaturedGames({ edition, ordered }: { edition: Pick<Edit
   const chart = free_research.find(c => c.league === game.league && c.game_id === game.game_id &&
     c.player_id === f.player_id && c.market === f.market && c.line === f.line)
   return (
-    <section aria-label="Featured games" className="mb-8 mt-3 space-y-2 md:mb-10"
+    <section aria-label="Featured games" className="mt-3 space-y-2"
       {...(slides.length > 1 ? swipe : {})}>
       <FeaturedControls item="prop" index={index} choose={choose}
         cards={slides.map(g => ({ key: gameKey(g), label: g.header }))} />
-      <div key={gameKey(game)} aria-live="polite" className={`grid items-stretch gap-5 ${chart ? 'md:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]' : ''}`}>
+      <div key={gameKey(game)} aria-live="polite" className={`grid grid-cols-1 items-stretch gap-5 ${chart ? 'md:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]' : ''}`}>
         <LeadStory lead={game} />
         {chart && <ResearchChartCard {...chart} kicker={chart.frozen ? 'Pregame research' : undefined} />}
       </div>

@@ -30,3 +30,10 @@ it.each([
   await act(async () => {})
   expect(container.innerHTML).toBe('')
 })
+
+it('excludes related coverage beyond the displayed outlet links', () => {
+  const { otherNews } = require('./TopStories')
+  const other = { url: 'https://d.test', headline: 'Other development' }
+  expect(otherNews([story, story.sources[0], { url: 'https://c.test', headline: 'More on the move' }, other, other],
+    [{ ...story, related_headlines: ['More on the move'] }])).toEqual([other])
+})

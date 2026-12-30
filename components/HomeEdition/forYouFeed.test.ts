@@ -124,3 +124,11 @@ describe('a saved pick stays put', () => {
     expect(up.kind === 'upcoming' && [up.game.game_id, up.pick?.side]).toEqual([nextPre.game_id, 'B'])
   })
 })
+
+it('finds leagues below the initial live and next-up limits', () => {
+  const slate = ['nba','nba','nfl'].map((league, i) => ({ ...nflLive, league, game_id: String(i) }))
+  const picks = slate.map(g => ({ league: g.league, matchKey: g.league + ':' + g.game_id, side: 'A' }))
+  const input = { games: [...slate, nextPre, { ...nextPre, league: 'nfl', game_id: 'later' }],
+    stories, picks, cards: [], live: {}, now: NOW, filter: 'nfl' }
+  expect(forYouFeed(input).groups.flat().map(i => i.key)).toEqual(['win:nfl:2', 'next:nfl:later'])
+})

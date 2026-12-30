@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { findScoreGame, videosForGame } from '../../lib/nhlGoals'
+import { findScoreGame, recapForGame, videosForGame } from '../../lib/nhlGoals'
 
 // One public score feed per slate, including direct publisher goal IDs.
 // Share concurrent requests and bound memory when browsing old games.
@@ -14,7 +14,6 @@ const days = new Map<string, { until: number; request: ReturnType<typeof fetchDa
 
 async function fetchThumbnails(gameId: number) {
   const query = new URLSearchParams({ 'context.slug': 'nhl' })
-  query.append('tags.slug', 'goal')
   query.append('tags.slug', 'gameid-' + gameId)
   const response = await fetch('https://forge-dapi.d3.nhle.com/v2/content/en-US/videos?' + query, {
     signal: AbortSignal.timeout(2500),
@@ -22,13 +21,15 @@ async function fetchThumbnails(gameId: number) {
   if (!response.ok) throw new Error('NHL goal thumbnails HTTP ' + response.status)
   const { items } = await response.json()
   if (!Array.isArray(items)) throw new Error('Missing NHL goal thumbnails')
-  const images = new Map<string, string>()
+  const images = new Map<string, { thumbnail: string; duration?: number }>()
   for (const item of items) {
     const id = item.fields?.brightcoveId
     const template = item.thumbnail?.templateUrl
     if (typeof id === 'string' && typeof template === 'string' &&
       /^https:\/\/media\.d3\.nhle\.com\/image\/private\/\{formatInstructions\}\/prd\/[a-z0-9]+$/i.test(template)) {
-      images.set(id, template.replace('{formatInstructions}', 't_ratio16_9-size20'))
+      const parts = /^(\d+):([0-5]\d):([0-5]\d)$/.exec(item.fields.duration || '')
+      const duration = parts ? Number(parts[1]) * 3600 + Number(parts[2]) * 60 + Number(parts[3]) : undefined
+      images.set(id, { thumbnail: template.replace('{formatInstructions}', 't_ratio16_9-size20'), duration })
     }
   }
   return images
@@ -42,7 +43,7 @@ function gameThumbnails(gameId: number) {
   if (thumbnails.size >= 32) thumbnails.delete(thumbnails.keys().next().value)
   const request = fetchThumbnails(gameId).catch(err => {
     console.warn('NHL goal thumbnails unavailable', gameId, err)
-    return new Map<string, string>()
+    return new Map<string, { thumbnail: string; duration?: number }>()
   })
   thumbnails.set(gameId, { until: Date.now() + 30000, request })
   return request
@@ -75,8 +76,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const h = g.homeTeam?.abbrev, a = g.awayTeam?.abbrev
         if (typeof h !== 'string' || typeof a !== 'string') continue
         const videos = videosForGame(games, day, h, a)
-        const images = videos.length && g.id ? await gameThumbnails(g.id) : new Map<string, string>()
-        out.push({ home: h, away: a, videos: videos.map(video => ({ ...video, thumbnail: images.get(video.id) })) })
+        const recap = recapForGame(g)
+        const images = (videos.length || recap) && g.id ? await gameThumbnails(g.id) : undefined
+        out.push({ home: h, away: a, recap: recap && { ...recap, ...images?.get(recap.id) },
+          videos: videos.map(video => ({ ...video, ...images?.get(video.id) })) })
       }
       return res.json({ day, games: out })
     }
@@ -85,7 +88,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader('Cache-Control', 'private, max-age=20')
     if (!gameId) return res.json(videos)
     const images = await gameThumbnails(gameId)
-    return res.json(videos.map(video => ({ ...video, thumbnail: images.get(video.id) })))
+    return res.json(videos.map(video => ({ ...video, thumbnail: images.get(video.id)?.thumbnail })))
   } catch (err) {
     console.warn('NHL goal feed unavailable', day, err)
     return res.status(503).end()

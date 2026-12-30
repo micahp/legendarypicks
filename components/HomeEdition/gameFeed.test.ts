@@ -1,7 +1,7 @@
 import {
   buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, mergeLive, nhlClips, orderMoments,
   phaseOf, pinOf, witchingHour, editionFeed, needsRefresh, reconcileEdition, clipKey, fillFailed,
-  markUnread, recapQueue,
+  markUnread, recapQueue, liveStrip,
 } from './gameFeed'
 import { kickerTime } from './format'
 import type { HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
@@ -393,4 +393,13 @@ it('orders untimed NHL goals by score within the same game', () => {
   const goal = (id: string, away: number, home: number) => clip(id, { league: 'nhl', published_at: null,
     play_score: { away, home, period: 2 } })
   expect(orderMoments([goal('a', 1, 0), goal('z', 3, 1)])[0].clip_id).toBe('z')
+})
+
+it('prioritizes active picks, followed teams and close live games only', () => {
+  const wide = score(game('wide', 'in'), 10, 1)
+  const followed = score(game('team', 'in', { league: 'nba' }), 20, 3)
+  const close = score(game('close', 'in'), 7, 7)
+  const picked = score(game('pick', 'in'), 1, 30)
+  expect(liveStrip([wide, followed, game('pre', 'pre'), game('final', 'post'), close, picked],
+    ['nfl:pick'], ['nba:GB']).map(g => g.game_id)).toEqual(['pick', 'team', 'close', 'wide'])
 })

@@ -125,11 +125,11 @@ export function AroundTheLeagues({ items }: { items: AroundItem[] }) {
   const label: Record<string, string> = { injury: 'Injury', trade: 'Transaction', staff: 'Staff' }
   return (
     <section>
-      <SectionTitle href="/news">Around the leagues</SectionTitle>
-      <ul className="divide-y divide-lp-line rounded-2xl border border-lp-line bg-lp-card">
+      <SectionTitle href="/news">Around the Leagues</SectionTitle>
+      <ul className="space-y-3">
         {items.map((it) => (
           <li key={it.url}>
-            <a href={it.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-lp-sunk">
+            <a href={it.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 py-1 hover:bg-lp-sunk">
               <span className="mt-0.5 w-12 shrink-0 text-[11px] font-black uppercase text-lp-muted">{LEAGUE_LABEL[it.league] || it.league}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-bold leading-snug text-lp-text">{it.headline}</span>
@@ -152,17 +152,16 @@ export function TodaysGames({ games }: { games: SlateGame[] }) {
   return (
     <section>
       <SectionTitle href="/scores" more="Scores">Today&apos;s games</SectionTitle>
-      <ul className="divide-y divide-lp-line rounded-2xl border border-lp-line bg-lp-card">
+      <ul className="space-y-3">
         {games.map((g) => (
           <li key={`${g.league}:${g.game_id}`}>
-            <Link href={g.link} className="flex items-center gap-3 px-4 py-3 hover:bg-lp-sunk">
+            <Link href={g.link} className="flex items-center gap-3 py-2 hover:bg-lp-sunk">
               <span className="w-11 text-[10px] font-black uppercase text-lp-muted">{LEAGUE_LABEL[g.league]}</span>
               <span className="min-w-0 flex-1 space-y-1">
                 {[g.away, g.home].map((t) => (
                   <span key={t.abbrev} className="flex items-center gap-2 text-sm">
                     <Chip league={g.league} team={t.abbrev} />
                     <span className="truncate font-semibold text-lp-text">{t.nickname || t.name}</span>
-                    {g.state !== 'pre' && !blocked(g) && t.score !== null && <span className="ml-auto tabular-nums font-bold text-lp-text">{num(t.score)}</span>}
                   </span>
                 ))}
               </span>
@@ -183,13 +182,13 @@ export function FreeResearchToday({ cards }: { cards: ResearchCard[] }) {
   return (
     <section>
       <SectionTitle href="#research" more="All props">Free research today</SectionTitle>
-      <ul className="divide-y divide-lp-line rounded-2xl border border-lp-line bg-lp-card">
+      <ul className="space-y-3">
         {cards.map((c) => {
           const w5 = c.windows.find((w) => w.games === 5)
           const wl = c.windows[c.windows.length - 1]
           return (
             <li key={`${c.player_id}:${c.market}`}>
-              <Link href={c.history} className="flex items-center gap-3 px-4 py-3 hover:bg-lp-sunk">
+              <Link href={c.history} className="flex items-center gap-3 py-2 hover:bg-lp-sunk">
                 <Chip league={c.league} team={c.team} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-extrabold text-lp-text">{c.player}</span>
@@ -216,10 +215,10 @@ export function TrendingResearch({ items }: { items: TrendingItem[] }) {
   return (
     <section>
       <SectionTitle href="#research">Trending research</SectionTitle>
-      <ul className="divide-y divide-lp-line rounded-2xl border border-lp-line bg-lp-card">
+      <ul className="space-y-3">
         {items.map((t) => (
           <li key={`${t.player_id}:${t.market}`}>
-            <Link href={t.history} className="flex items-center gap-3 px-4 py-3 hover:bg-lp-sunk">
+            <Link href={t.history} className="flex items-center gap-3 py-2 hover:bg-lp-sunk">
               {t.team && <Chip league={t.league} team={t.team} />}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-extrabold text-lp-text">{t.player || `Player ${t.player_id}`}</span>
