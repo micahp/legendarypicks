@@ -83,7 +83,7 @@ describe('Tennis league hub', () => {
     const tennisLink = await within(leagueNav).findByRole('link', { name: 'Tennis' })
     expect(tennisLink.getAttribute('aria-current')).toBe('page')
     expect(tennisLink.getAttribute('href')).toBe('/leagues/tennis?tab=model')
-    expect(within(leagueNav).getByRole('link', { name: 'NBA' }).getAttribute('href')).toBe('/leagues/nba?tab=model')
+    expect(within(leagueNav).getByRole('link', { name: 'NBA' }).getAttribute('href')).toBe('/leagues/nba?tab=for-you')
     expect(within(leagueNav).getByRole('link', { name: 'NFL' }).getAttribute('href')).toBe('/leagues/nfl?tab=model')
     expect(within(leagueNav).getByRole('link', { name: 'NCAAF' }).getAttribute('href')).toBe('/leagues/ncaaf?tab=model')
     expect(within(leagueNav).getByRole('link', { name: 'NHL' }).getAttribute('href')).toBe('/leagues/nhl?tab=model')

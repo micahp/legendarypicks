@@ -45,7 +45,10 @@ import SeasonAvailabilityNote from '../../components/Leagues/SeasonAvailabilityN
 import { useLeagueReadiness } from '../../components/Leagues/hooks/useLeagueReadiness'
 import type { HubTab } from '../../components/Leagues/types'
 
+import NbaForYou from '../../components/Leagues/NbaForYou'
+
 const TAB_LABELS: Record<HubTab, string> = {
+  'for-you': 'For You',
   camp: 'Home',
   standings: 'Standings',
   stats: 'Stats',
@@ -175,7 +178,7 @@ export default function LeagueHubPage() {
         <LeagueSwitcher activeLeague={route.league} />
         <div className="flex items-center gap-3">
           <SportIcon league={route.league} className="h-6 w-6 shrink-0 text-zinc-100" />
-          <h1 className="text-3xl font-extrabold tracking-tight">{leagueName}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">{leagueName}{route.activeTab === 'for-you' ? ' For You' : ''}</h1>
         </div>
         {route.league === 'ncaaf' && (
           <a href="/brackets" className="inline-block text-sm font-semibold text-emerald-400">College Football Playoff Bracket Challenge →</a>
@@ -190,6 +193,8 @@ export default function LeagueHubPage() {
           onSelect={route.selectTab}
           labels={TAB_LABELS}
         />
+
+        {route.league === 'nba' && route.activeTab === 'for-you' && <NbaForYou />}
 
         {/* ── NFL Camp-mode default ── */}
         {route.activeTab === 'camp' && (
@@ -392,7 +397,7 @@ function HubTabs({
   onSelect: (tab: HubTab) => void
   labels: Record<HubTab, string>
 }) {
-  const orderedTabs: HubTab[] = tabs.includes('model')
+  const orderedTabs: HubTab[] = tabs.includes('model') && !tabs.includes('for-you')
     ? ['model', ...tabs.filter(tab => tab !== 'model')]
     : tabs
 
