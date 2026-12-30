@@ -12,6 +12,12 @@ visible. This response is small and cached: it rebuilds no research, story or le
               clips (nhl_highlights.py). No publisher request happens here;
   failed      leagues whose scoreboard could not be read. The page keeps its previous rows
               for those leagues and marks them stale rather than dropping them.
+  leads       for each featured game in the published edition that has started, the game's
+              last pregame lead: the same stored game_story_lead row the game page serves
+              frozen (story_lead.get_lead). The daily edition is built in the morning; the
+              game-leads timer keeps this row current until the start. The page shows this
+              line on the started game's card, so Home and the game page agree. A row whose
+              line was not captured before the start is never served.
 
 Every clip here is a publisher page link (`playback.kind == "link"`): LP has no permission
 to embed or rehost NFL.com or ESPN video, so the page shows a labeled link and no Play
@@ -89,9 +95,65 @@ def load_nhl_clips(con, game_id: str, final: bool) -> list:
     return nhl_highlights.read(con, game_id, final)
 
 
+def load_edition_leads(con) -> set:
+    """(league, game_id) of every lead in the published edition (home_edition_store)."""
+    import home_edition_store
+    row = con.execute("PRAGMA database_list").fetchone()
+    path = row[2] if row else None
+    snapshot = home_edition_store.read(path) if path else None
+    if not snapshot:
+        return set()
+    edition = snapshot[1]
+    return {(l["league"], str(l["game_id"])) for l in [edition.get("lead"), *edition.get("discoveries", [])] if l}
+
+
 LOADERS: Dict[str, Callable] = {
     "nfl_catalog": load_nfl_catalog, "nfl_final_clips": load_nfl_final_clips, "nhl_clips": load_nhl_clips,
+    "edition_leads": load_edition_leads,
 }
+
+# What the Home card and its chart draw from a lead. Same-game alternatives stay on the game page.
+_LEAD_KEYS = ("league", "game_id", "header", "headline", "body", "window_title", "window_text", "caveat",
+              "stakes", "start_time", "updated_at")
+_FEATURED_KEYS = ("player_id", "player", "team", "market", "market_label", "line", "provider", "captured_at",
+                  "windows", "chart", "last_five")
+
+
+def pregame_leads(con, slate: list, L: Dict[str, Callable], absent: dict) -> list:
+    """The last pregame lead of each started featured game, as the game page serves it frozen."""
+    started = [g for g in slate if g["state"] in ("in", "post")]
+    if not started:
+        return []
+    try:
+        featured = L["edition_leads"](con)
+        has_table = con.execute("SELECT 1 FROM sqlite_master WHERE name='game_story_lead'").fetchone()
+    except Exception as exc:
+        absent["leads"] = f"lead read failed: {type(exc).__name__}"
+        return []
+    if not has_table:
+        return []
+    out = []
+    for g in started:
+        lg, gid = g["league"], str(g["game_id"])
+        if (lg, gid) not in featured:
+            continue
+        try:
+            row = con.execute("SELECT payload, built_at, withheld FROM game_story_lead WHERE league=? AND game_id=?",
+                              (lg, gid)).fetchone()
+            lead = story_lead._saved_lead({"payload": row[0], "built_at": row[1], "withheld": row[2]}) if row else None
+        except Exception as exc:  # one game's row never blanks the others
+            absent[f"lead_{lg}_{gid}"] = f"lead read failed: {type(exc).__name__}"
+            continue
+        f = (lead or {}).get("featured") or {}
+        start = story_lead._parse(lead.get("start_time") if lead else None) or story_lead._parse(g.get("start_time"))
+        captured = story_lead._parse(f.get("captured_at"))
+        if not lead or not f or start is None or captured is None or captured >= start:
+            continue  # the game page's rule: only a line captured before the start is a pregame line
+        card = {k: lead.get(k) for k in _LEAD_KEYS}
+        card.update(league=lg, game_id=gid, featured={k: f.get(k) for k in _FEATURED_KEYS},
+                    links={k: (lead.get("links") or {}).get(k) for k in ("history", "props", "share")})
+        out.append(card)
+    return out
 
 
 def clips_for(con, slate: list, L: Dict[str, Callable], absent: dict) -> list:
@@ -136,5 +198,6 @@ def live(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Cal
     failed = sorted(k.split("_", 1)[1] for k in absent if k.startswith("scoreboard_") and k.count("_") == 1)
     return {
         "contract": "home-live-v1", "generated_at": story_lead._iso(now), "day": home_edition.ct_day(now),
-        "scoreboard": slate, "clips": clips_for(con, slate, L, absent), "failed": failed, "absent": absent,
+        "scoreboard": slate, "clips": clips_for(con, slate, L, absent),
+        "leads": pregame_leads(con, slate, L, absent), "failed": failed, "absent": absent,
     }

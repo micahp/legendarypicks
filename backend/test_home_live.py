@@ -1,5 +1,6 @@
 """The homepage live refresh (home_live.py) and the slate rules it shares with the edition."""
 import datetime as dt
+import json
 import sqlite3
 
 import home_edition
@@ -111,3 +112,77 @@ def test_the_edition_keeps_yesterdays_finals_only_when_a_recap_names_them():
     ed = home_edition.build(sqlite3.connect(":memory:"), now=NOW, loaders=L)
     assert [g["game_id"] for g in ed["recent_finals"]] == ["402"]
     assert [g["game_id"] for g in ed["scoreboard"]] == ["410"]
+
+
+# ── the started game's card shows the game page's last pregame line ─────────────────────────
+
+def _lead_db(rows):
+    con = sqlite3.connect(":memory:")
+    con.execute("""CREATE TABLE game_story_lead(league TEXT, game_id TEXT, payload TEXT, evidence_hash TEXT,
+        built_at TEXT, checked_at TEXT, withheld INTEGER DEFAULT 0, input_hash TEXT, evaluation TEXT,
+        PRIMARY KEY(league, game_id))""")
+    for lg, gid, payload, withheld in rows:
+        con.execute("INSERT INTO game_story_lead(league,game_id,payload,built_at,withheld) VALUES(?,?,?,?,?)",
+                    (lg, gid, json.dumps(payload), "2026-12-29T23:05:00Z", withheld))
+    return con
+
+
+def _stored_lead(gid, player, line, captured, start="2026-12-30T00:00:00Z"):
+    return {"league": "nhl", "game_id": gid, "header": f"{gid} header", "headline": f"{player} cleared {line}.",
+            "body": "b", "window_title": "", "window_text": "", "caveat": "c", "stakes": [], "start_time": start,
+            "featured": {"player_id": 25766, "player": player, "team": "DET", "market": "shots",
+                         "market_label": "Shots on goal", "line": line, "side": "over", "provider": "BetMGM (via RotoWire)",
+                         "provider_source": "rotowire:betmgm-sb", "captured_at": captured,
+                         "windows": [{"games": 5, "cleared": 2, "pct": 40}], "chart": [], "last_five": []},
+            "alternatives": [{"headline": "same-game alternative"}],
+            "links": {"history": "/player/25766?league=nhl&market=shots&line=1.5", "props": "/game/nhl/x#props",
+                      "share": f"/game/nhl/{gid}?story=lead"}}
+
+
+def test_a_started_featured_game_carries_the_game_pages_last_pregame_lead():
+    # Dec 29: DET at NYR (401893022) is live; the morning edition featured Dach points 0.5,
+    # captured Dec 28. The game page's last pregame lead is Dach shots 1.5, captured Dec 29.
+    live_now = dt.datetime(2026, 12, 30, 1, 0, tzinfo=dt.timezone.utc)
+    day = "2026-12-29"
+    games = [_game("401893022", "in", detail="2nd", home="NYR", away="DET", date="2026-12-30T00:00Z"),
+             _game("401893023", "in", detail="2nd", home="PIT", away="CAR", date="2026-12-30T00:00Z"),
+             _game("401893026", "pre", detail="9:00 PM", home="COL", away="STL", date="2026-12-30T02:00Z"),
+             _game("401893027", "in", detail="1st", home="UTA", away="NJ", date="2026-12-30T00:00Z")]
+    con = _lead_db([
+        ("nhl", "401893022", _stored_lead("401893022", "Kirby Dach", 1.5, "2026-12-29T19:06:41Z"), 0),
+        # Withheld rows and lines last seen after the start are never served.
+        ("nhl", "401893023", _stored_lead("401893023", "Withheld", 0.5, "2026-12-29T19:06:41Z"), 1),
+        ("nhl", "401893027", _stored_lead("401893027", "After start", 0.5, "2026-12-30T00:05:00Z"), 0),
+        # A game that has not started keeps the edition's own lead.
+        ("nhl", "401893026", _stored_lead("401893026", "Upcoming", 2.5, "2026-12-29T19:06:41Z", "2026-12-30T02:00:00Z"), 0),
+    ])
+    L = loaders({("nhl", day): games})
+    L["edition_leads"] = lambda con: {("nhl", "401893022"), ("nhl", "401893023"), ("nhl", "401893026"), ("nhl", "401893027")}
+    out = home_live.live(con, now=live_now, loaders=L)
+    assert [(l["game_id"], l["featured"]["player"], l["featured"]["line"]) for l in out["leads"]] == \
+        [("401893022", "Kirby Dach", 1.5)]
+    card = out["leads"][0]
+    assert card["featured"]["captured_at"] == "2026-12-29T19:06:41Z"
+    assert card["updated_at"] == "2026-12-29T23:05:00Z"
+    assert "alternatives" not in card and "provider_source" not in card["featured"]
+    # A game the edition did not feature is not read at all.
+    L["edition_leads"] = lambda con: set()
+    assert home_live.live(con, now=live_now, loaders=L)["leads"] == []
+
+
+def test_no_stored_leads_table_means_no_leads_and_no_error():
+    L = loaders({("nfl", TODAY): [_game("401", "in")]})
+    L["edition_leads"] = lambda con: {("nfl", "401")}
+    out = home_live.live(sqlite3.connect(":memory:"), now=NOW, loaders=L)
+    assert out["leads"] == [] and "leads" not in out["absent"]
+
+
+def test_featured_games_come_from_the_published_edition_next_to_the_database(tmp_path):
+    import home_edition_store
+    db = tmp_path / "picks.db"
+    con = sqlite3.connect(db)
+    edition = {"contract": "home-edition-v1", "day": "2026-12-29",
+               "lead": {"league": "nba", "game_id": "401910215"}, "discoveries": [{"league": "nhl", "game_id": 401893023}]}
+    home_edition_store.publish(str(db), edition, [])
+    assert home_live.load_edition_leads(con) == {("nba", "401910215"), ("nhl", "401893023")}
+    assert home_live.load_edition_leads(sqlite3.connect(tmp_path / "other.db")) == set()

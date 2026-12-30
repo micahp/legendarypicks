@@ -30,7 +30,7 @@ It replaces the edition and research board together after a successful build. Th
 a Central day. The API serves the last published edition until the next one replaces it, so Home
 never waits for a build. A provider excluded during the day takes down only the leads, cards,
 stories and rows that quote it. `/api/home/live` refreshes scores and clips every minute, and the
-page marks a lead as started or finished from those scores.
+page marks a lead as started or finished from those scores. For a featured game that has started it also carries the game's last pregame lead (`leads`, read from `game_story_lead`, the row the game page serves frozen; only a line captured before the start). The page shows that line, provider and capture time on the started game's card and chart, so Home and the game page agree even when the morning edition quoted an older line. When the game page features another player, the card drops the edition's photo for the team logo. The daily edition itself is unchanged (2026-12-29).
 
 Seed the provider-health job and publish the first edition for each target database before switching
 its API to the published response. The API returns 503 with Retry-After only when no edition was ever

@@ -4,7 +4,7 @@ import {
   markUnread, recapQueue,
 } from './gameFeed'
 import { kickerTime } from './format'
-import type { HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
+import type { GameLead, HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
 
 // A mixed slate: a live game without video, a late scoring play, two upcoming starts, a final
 // with a recap and a final awaiting its recap (the spec's acceptance fixture).
@@ -397,4 +397,50 @@ it('orders untimed NHL goals by score within the same game', () => {
   const goal = (id: string, away: number, home: number) => clip(id, { league: 'nhl', published_at: null,
     play_score: { away, home, period: 2 } })
   expect(orderMoments([goal('a', 1, 0), goal('z', 3, 1)])[0].clip_id).toBe('z')
+})
+
+describe('a started featured game shows the game page\u2019s last pregame line', () => {
+  // Dec 29: the morning edition featured Kirby Dach points 0.5, last seen Dec 28 6:04 PM CT. By
+  // puck drop the game page's lead was Dach shots on goal 1.5, captured Dec 29 1:06 PM CT.
+  const morning = lead('U1', { featured: { player_id: 25766, player: 'Kirby Dach', team: 'DET', market: 'points',
+    market_label: 'Points', line: 0.5, provider: 'Sleeper (via RotoWire)', captured_at: '2026-12-29T00:04:00Z',
+    windows: [], chart: [], last_five: [] }, images: { hero: null, mobile: { id: 'dach' } as any } })
+  const card = { league: 'nfl', game_id: 'U1', header: 'U1 header', player_id: 25766, player: 'Kirby Dach', team: 'DET',
+    market: 'points', market_label: 'Points', line: 0.5, provider: 'Sleeper (via RotoWire)',
+    captured_at: '2026-12-29T00:04:00Z', windows: [], chart: [], history: '/old', frozen: false } as ResearchCard
+  const gameLead = (id: string, player_id = 25766): GameLead => ({ league: 'nfl', game_id: id, header: `${id} header`,
+    headline: 'Kirby Dach cleared 1.5 shots on goal in 2 of the last five games. Tonight\u2019s line is 1.5.', body: 'b2',
+    window_title: 'w', window_text: 'wt', caveat: 'c', stakes: [], start_time: '2026-12-28T18:00:00Z', updated_at: '2026-12-29T23:05:00Z',
+    featured: { player_id, player: player_id === 25766 ? 'Kirby Dach' : 'Alexis Lafreni\u00e8re', team: 'DET', market: 'shots',
+      market_label: 'Shots on goal', line: 1.5, provider: 'BetMGM (via RotoWire)', captured_at: '2026-12-29T19:06:41Z',
+      windows: [{ games: 5, cleared: 2, pct: 40 }], chart: [], last_five: [] },
+    links: { history: '/player/25766?league=nhl&market=shots&line=1.5', props: '/game/nhl/U1#props', share: '/game/nhl/U1?story=lead' } })
+  const input = { ...edition, lead: morning, discoveries: [lead('U2')], free_research: [card], trending: [],
+    research: { total: 0, free: 0, leagues: [], rows: [] } } as unknown as import('./types').Edition
+  const now = Date.parse('2026-12-28T19:00:00Z')
+  const live = [game('U1', 'in'), game('U2', 'pre', { start_time: '2026-12-29T01:20:00Z' })]
+
+  it('replaces the card and its chart with the game page\u2019s line once the game starts', () => {
+    const e = reconcileEdition(input, live, now, [], [gameLead('U1'), gameLead('U2')])
+    expect(e.lead).toMatchObject({ frozen: true, state: 'in', headline: gameLead('U1').headline,
+      featured: { market: 'shots', line: 1.5, provider: 'BetMGM (via RotoWire)', captured_at: '2026-12-29T19:06:41Z' },
+      links: { history: '/player/25766?league=nhl&market=shots&line=1.5', share: '/game/nfl/U1' } })
+    // Same player: his photo stays.
+    expect(e.lead!.images).toEqual(morning.images)
+    expect(e.free_research[0]).toMatchObject({ game_id: 'U1', market: 'shots', line: 1.5, frozen: true,
+      captured_at: '2026-12-29T19:06:41Z', history: '/player/25766?league=nhl&market=shots&line=1.5' })
+    // A game that has not started keeps the edition's own lead.
+    expect(e.discoveries[0].headline).toBe('U2 headline')
+  })
+
+  it('drops the photo when the game page features another player, and keeps the edition without a game lead', () => {
+    const e = reconcileEdition(input, live, now, [], [gameLead('U1', 26089)])
+    expect(e.lead!.featured.player).toBe('Alexis Lafreni\u00e8re')
+    expect(e.lead!.images).toBeUndefined()
+    const plain = reconcileEdition(input, live, now)
+    expect(plain.lead).toMatchObject({ frozen: true, featured: { market: 'points', line: 0.5 } })
+    expect(plain.free_research[0]).toMatchObject({ line: 0.5, frozen: true })
+    // Before the start nothing changes, whatever the live refresh carries.
+    expect(reconcileEdition(input, [game('U1', 'pre'), live[1]], now, [], [gameLead('U1')]).lead).toBe(morning)
+  })
 })

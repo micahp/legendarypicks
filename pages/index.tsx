@@ -94,7 +94,8 @@ export default function Home() {
 function EditionView({ e: edition }: { e: Edition }) {
   const { live, clips } = useHomeLive(edition)
   const scoreboard = live?.scoreboard || edition.scoreboard
-  const e = useMemo(() => reconcileEdition(edition, scoreboard, Date.now(), live?.withdrawn), [edition, scoreboard, live?.withdrawn])
+  const e = useMemo(() => reconcileEdition(edition, scoreboard, Date.now(), live?.withdrawn, live?.leads),
+    [edition, scoreboard, live?.withdrawn, live?.leads])
   const player = usePlayer()
   const all = useMemo(() => [...clips, ...xClips()], [clips])
   const unpinned = useMemo(() => buildGameFeed({ edition: e, scoreboard, clips: all }), [e, scoreboard, all])

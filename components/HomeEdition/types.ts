@@ -21,9 +21,18 @@ export interface HomeClip {
   occurred_at: string | null; published_at: string | null; first_seen?: string | null
   kind: 'play' | 'compilation'; playback: Playback; source_url: string; play_score: PlayScore | null
 }
+// A started featured game's last pregame lead, as the game page serves it frozen
+// (backend/home_live.py pregame_leads). Absent on older payloads.
+export interface GameLead {
+  league: string; game_id: string; header: string; headline: string; body: string
+  window_title: string; window_text: string; caveat: string; stakes: string[]
+  start_time: string; updated_at?: string | null
+  featured: Lead['featured']; links: { history?: string | null; props?: string | null; share?: string | null }
+}
 export interface LiveFeed {
   contract: string; generated_at: string; day: string
   scoreboard: SlateGame[]; clips: HomeClip[]; failed: string[]; absent?: Record<string, string>
+  leads?: GameLead[]
   // Set by the page (gameFeed.ts mergeLive): games seen called off that have left the slate.
   withdrawn?: string[]
 }

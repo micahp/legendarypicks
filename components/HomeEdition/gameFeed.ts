@@ -2,7 +2,7 @@
 // (docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md). Pure: it reads the edition, the latest
 // live refresh and the clips, and returns Live → Upcoming → Past. It writes no sentence and
 // infers no game state; a piece it cannot join to a game stays in its existing section.
-import type { Edition, HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
+import type { Edition, GameLead, HomeClip, Lead, LiveFeed, ResearchCard, ResearchRow, SlateGame, StoryCard } from './types'
 import { hockeyDate, nhlCode, type GoalVideo } from '../../lib/nhlGoals'
 
 export type Phase = 'live' | 'upcoming' | 'past'
@@ -146,7 +146,29 @@ export interface FeedInput {
 // have started; a game no longer on it is over once its start time has passed. A canceled,
 // postponed or unread pregame game offers nothing. `withdrawn`: games seen canceled or postponed
 // that have since left the slate; they were never played, so they do not become finals.
-export function reconcileEdition(e: Edition, scoreboard: SlateGame[], now = Date.now(), withdrawn: string[] = []): Edition {
+// `gameLeads` (GET /api/home/live): a started featured game's last pregame lead, the one the game
+// page serves frozen. The morning edition's line can be a day old and can differ from the game
+// page's; once the game starts its card and chart show the game page's line, provider and capture
+// time instead. A different player's photo is dropped: the card falls back to the team logo.
+export function withGameLead(lead: Lead, g: GameLead): Lead {
+  const samePlayer = g.featured.player_id === lead.featured.player_id
+  return { ...lead, header: g.header, headline: g.headline, body: g.body, window_title: g.window_title,
+    window_text: g.window_text, caveat: g.caveat, stakes: g.stakes || [], start_time: g.start_time || lead.start_time,
+    updated_at: g.updated_at || lead.updated_at, featured: g.featured,
+    links: { ...lead.links, history: g.links.history || lead.links.history, props: g.links.props || lead.links.props },
+    images: samePlayer ? lead.images : undefined }
+}
+
+export function gameLeadCard(g: GameLead): ResearchCard {
+  const f = g.featured
+  return { league: g.league, game_id: g.game_id, header: g.header, player_id: f.player_id, player: f.player, team: f.team,
+    market: f.market, market_label: f.market_label, line: f.line, provider: f.provider, captured_at: f.captured_at,
+    windows: f.windows, chart: f.chart, history: g.links.history || `/player/${f.player_id}?league=${g.league}&market=${f.market}`,
+    frozen: true }
+}
+
+export function reconcileEdition(e: Edition, scoreboard: SlateGame[], now = Date.now(), withdrawn: string[] = [],
+  gameLeads: GameLead[] = []): Edition {
   const games = new Map(scoreboard.map(g => [keyOf(g), g] as const))
   const leads = e.lead ? [e.lead, ...e.discoveries] : e.discoveries
   const starts = new Map([...e.scoreboard, ...leads].map(g => [keyOf(g), g.start_time] as const))
@@ -158,14 +180,18 @@ export function reconcileEdition(e: Edition, scoreboard: SlateGame[], now = Date
     if (!game) return !off.has(keyOf(item))
     return phaseOf(game) !== null && !(game.stale && game.state === 'pre')
   }
+  const gameLeadBy = new Map(gameLeads.filter(g => g?.featured).map(g => [keyOf(g), g] as const))
   const freeze = (lead: Lead): Lead => {
     const game = games.get(keyOf(lead))
     const state = game || lead.state !== 'post' ? stateOf(keyOf(lead)) : 'post'
-    if (state === 'pre' || (state === lead.state && lead.frozen)) return lead
-    return { ...lead, state, frozen: true, current: undefined,
+    if (state === 'pre') return lead
+    const g = gameLeadBy.get(keyOf(lead))
+    const base = g ? withGameLead(lead, g) : lead
+    if (state === lead.state && lead.frozen) return base
+    return { ...base, state, frozen: true, current: undefined,
       // Gone from the slate is not a final anyone confirmed: the label must not say so.
       unconfirmed: !game && state !== lead.state ? true : lead.unconfirmed,
-      links: { ...lead.links, share: game?.link || `/game/${lead.league}/${lead.game_id}` } }
+      links: { ...base.links, share: game?.link || `/game/${lead.league}/${lead.game_id}` } }
   }
   const gone = (key: string) => !games.has(key) && off.has(key)
   const rows = e.research?.rows.filter(r => !begun(r.start_time) && !gone(keyOf(r)))
@@ -179,8 +205,11 @@ export function reconcileEdition(e: Edition, scoreboard: SlateGame[], now = Date
     }),
     lead: e.lead && available(e.lead) ? freeze(e.lead) : null,
     discoveries: e.discoveries.filter(available).map(freeze),
-    free_research: e.free_research.filter(available).map(card => (
-      card.frozen || stateOf(keyOf(card)) === 'pre' ? card : { ...card, frozen: true })),
+    free_research: e.free_research.filter(available).map(card => {
+      if (stateOf(keyOf(card)) === 'pre') return card
+      const g = gameLeadBy.get(keyOf(card))
+      return g ? gameLeadCard(g) : card.frozen ? card : { ...card, frozen: true }
+    }),
     stories: e.stories.filter(s => s.kind !== 'preview' || games.has(keyOf(s)) || !begun(s.start_time))
       .map(s => (s.kind !== 'preview' || !s.lead?.featured || available(s) ? s : { ...s, lead: { ...s.lead, featured: undefined } })),
     // Same object while nothing started: the research section reads the server again on a change.
