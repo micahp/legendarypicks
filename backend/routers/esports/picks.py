@@ -1,14 +1,6 @@
 from __future__ import annotations
 
-"""Pick ledger — Step 1 of the esports Pick Desk MVP.
-
-Records a device's pick (side A or B) for a match identified by match_key. No
-settlement, scoring, or auth yet — those are later steps. Identity is the
-`X-Device-Id` request header.
-
-This module creates exactly one new table (`esports_picks`) and exposes the
-ledger endpoints. It touches no other table and no other module.
-"""
+"""Device pick ledger. The shared schedule determines the deadline for every mutation."""
 
 import os
 import sqlite3
@@ -18,6 +10,8 @@ from typing import Optional
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import JSONResponse
 
+from .slate_state import open_pick_start
+from .slate import esports_upcoming
 from .results_store import _load_results_store
 
 # Resolve the DB path exactly like the surrounding backend does.
@@ -190,6 +184,12 @@ def settle_finished() -> int:
     return settled
 
 
+def _open_deadline(match_key, now):
+    # The legacy key omits start time. Never guess between two rematches.
+    rows = [m for m in esports_upcoming().get("matches", []) if m.get("matchKey") == match_key]
+    return open_pick_start(rows[0], now) if len(rows) == 1 else None
+
+
 @router.post("/api/esports/picks")
 async def post_pick(request: Request, x_device_id: Optional[str] = Header(None)):
     device_id = _device_id(x_device_id)
@@ -205,7 +205,6 @@ async def post_pick(request: Request, x_device_id: Optional[str] = Header(None))
 
     match_key = data.get("matchKey")
     side = data.get("side")
-    lock_at = data.get("lockAt")
 
     if not match_key or not str(match_key).strip():
         return _json({"error": "matchKey required"}, status=400)
@@ -213,20 +212,19 @@ async def post_pick(request: Request, x_device_id: Optional[str] = Header(None))
         return _json({"error": "side must be A or B"}, status=400)
 
     match_key = str(match_key).strip()
-    if lock_at is not None:
-        try:
-            lock_at = int(lock_at)
-        except Exception:
-            lock_at = None
-
-    now = int(time.time() * 1000)
-
     c = _conn()
     try:
+        c.execute("BEGIN IMMEDIATE")
+        now = int(time.time() * 1000)
+        lock_at = _open_deadline(match_key, now)
+        if lock_at is None:
+            return _json({"error": "picks closed"}, status=409)
         row = c.execute(
-            "SELECT settled_at FROM esports_picks WHERE device_id=? AND match_key=?",
+            "SELECT settled_at, lock_at FROM esports_picks WHERE device_id=? AND match_key=?",
             (device_id, match_key),
         ).fetchone()
+        if row is not None and row["lock_at"] is not None and row["lock_at"] <= now:
+            return _json({"error": "picks closed"}, status=409)
         if row is not None and row["settled_at"] is not None:
             return _json({"error": "already settled"}, status=409)
 
@@ -261,9 +259,14 @@ async def delete_pick(
 
     c = _conn()
     try:
+        c.execute("BEGIN IMMEDIATE")
+        now = int(time.time() * 1000)
+        if _open_deadline(match_key, now) is None:
+            return _json({"error": "picks closed"}, status=409)
         res = c.execute(
-            "DELETE FROM esports_picks WHERE device_id=? AND match_key=? AND settled_at IS NULL",
-            (device_id, match_key),
+            "DELETE FROM esports_picks WHERE device_id=? AND match_key=? AND settled_at IS NULL "
+            "AND (lock_at IS NULL OR lock_at > ?)",
+            (device_id, match_key, now),
         )
         c.commit()
         deleted = (res.rowcount or 0) > 0

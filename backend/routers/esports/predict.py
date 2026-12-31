@@ -6,12 +6,15 @@ matches for one game title, so this module projects the existing cached slate
 instead of rebuilding or fetching a second feed.
 """
 
+import time
+from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
 from .common import _ESPORTS_TITLES, _TITLE_SLUG
 from .slate import esports_upcoming
+from .slate_state import open_pick_start
 
 
 router = APIRouter()
@@ -118,7 +121,7 @@ def _title_slug(value: Optional[str]) -> Optional[str]:
     return _TITLE_SLUG.get(str(value).strip())
 
 
-def _is_pickable(match: Dict[str, Any]) -> bool:
+def _is_visible(match: Dict[str, Any]) -> bool:
     return bool(
         not match.get("finished")
         and str(match.get("teamA") or "").strip()
@@ -144,7 +147,7 @@ def _title_options(all_matches: List[Any]) -> List[Dict[str, Any]]:
             continue
         if match.get("finished"):
             result_counts[display] += 1
-        elif _is_pickable(match):
+        elif _is_visible(match):
             open_by_title[display].append(match)
 
     options = []
@@ -187,6 +190,18 @@ def build_predict_slate(
     if title and not all_titles and not requested_slug:
         raise ValueError("unsupported esports title")
 
+    # Keep live cards for watching. Stale scheduled rows must not take a
+    # place in the bounded list or inflate the title counts.
+    now_ms = int(time.time() * 1000)
+    # Mirror the ledger's refusal to guess between rematches sharing a key.
+    key_counts = Counter(row.get("matchKey") for row in all_matches if isinstance(row, dict))
+    all_matches = [
+        row for row in all_matches if isinstance(row, dict) and (
+            row.get("finished") or row.get("live")
+            or (row.get("matchKey") and key_counts[row["matchKey"]] == 1
+                and open_pick_start(row, now_ms) is not None)
+        )
+    ]
     title_options = _title_options(all_matches)
 
     if requested_slug is None and not all_titles:
@@ -203,7 +218,7 @@ def build_predict_slate(
                 if all_titles
                 else match.get("title") == selected_display
             )
-            and _is_pickable(match)
+            and _is_visible(match)
         ],
         key=lambda row: (not bool(row.get("live")), _start_sort(row)),
     )

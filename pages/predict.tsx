@@ -175,13 +175,35 @@ export default function PredictPage() {
     return () => { active = false }
   }, [myPicks, crowd, isEsports, isUfc])
 
+  useEffect(() => {
+    if (!isEsports || !slate) return
+    const now = Date.now()
+    const deadline = Math.min(...slate.matches
+      .filter(match => !match.live && !match.finished && match.startTime != null && match.startTime > now)
+      .map(match => Number(match.startTime)))
+    if (!Number.isFinite(deadline)) return
+    const refresh = () => setReloadTick(t => t + 1)
+    // A tab may sleep through the deadline. Refresh on return as well.
+    const timer = window.setTimeout(refresh, Math.min(2147483647, deadline - now))
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [isEsports, slate])
+
   const makePick = async (match: Match, side: Side) => {
+    if (isEsports && (match.live || match.finished || !match.startTime || match.startTime <= Date.now())) {
+      setReloadTick(t => t + 1)
+      return
+    }
     setSubmittingKey(match.matchKey)
     try {
       const endpoint = isEsports ? '/api/esports/picks' : isUfc ? '/api/ufc/picks' : '/api/sports/picks'
-      const body = isUfc ? { fightKey: match.matchKey, side: side === 'A' ? 'away' : 'home', method: null } : isEsports ? { matchKey: match.matchKey, side, lockAt: match.startTime } : { league: match.league, matchKey: match.matchKey, side }
+      const body = isUfc ? { fightKey: match.matchKey, side: side === 'A' ? 'away' : 'home', method: null } : isEsports ? { matchKey: match.matchKey, side } : { league: match.league, matchKey: match.matchKey, side }
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Id': getDeviceId() }, body: JSON.stringify(body) })
       if (response.ok) { trackPickMade({ league: match.league, surface: 'predict', pick_id: match.matchKey }); await loadPicks() }
+      else if (isEsports && response.status === 409) setReloadTick(t => t + 1)
     } finally { setSubmittingKey(null) }
   }
   const selectSport = (group: SportGroup) => {

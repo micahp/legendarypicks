@@ -19,6 +19,6 @@ export default function TeamLogo({ league, team, size = 20, className = '', fall
     <img src={src} alt={alt} aria-hidden={!alt || undefined} width={size} height={size} loading="lazy"
       decoding="async" referrerPolicy="no-referrer"
       data-contrast={asset ? index?.lowContrast[asset] : undefined} data-surface={onDark ? 'dark' : undefined} onError={() => { imageFailure('TeamLogo', src); setFailed(src) }}
-      className={`lp-team-logo inline-block shrink-0 object-contain ${className}`} />
+      className={`lp-team-logo aspect-square inline-block shrink-0 object-contain ${className}`} />
   )
 }
