@@ -156,7 +156,7 @@ export default function NativeScoreDetail({path, game: gameProp, children, activ
     refreshControl={<RefreshControl refreshing={detailRes.loading||res.loading} onRefresh={refresh} tintColor={c.action}/>}>
     <Text style={s.muted}>{league.toUpperCase()}</Text>
     <Text accessibilityRole="header" style={s.title}>{subtitle||'Matchup'}</Text>
-    {!!status&&<Text style={s.muted}>{status}</Text>}
+    {!!status&&<Text style={['in','Live'].includes(h.state)?s.live:s.muted}>{status}</Text>}
     {!!date&&<Text style={s.muted}>{date}</Text>}
     <View style={s.group}>
       {teams.map((team,index)=><View key={index} style={s.row}>
@@ -197,7 +197,7 @@ const makeStyles=c=>StyleSheet.create({
   section:{gap:8},group:{padding:14,borderRadius:12,backgroundColor:c.surface,gap:8},
   row:{flexDirection:'row',alignItems:'center',minHeight:30,gap:10},play:{gap:4,paddingVertical:8,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:c.line},
   team:{fontSize:17,fontWeight:'600',color:c.fg},score:{fontSize:24,fontWeight:'700',fontVariant:['tabular-nums'],color:c.fg},
-  body:{color:c.fg,fontSize:15,lineHeight:22},muted:{color:c.muted},mutedFlex:{color:c.muted,flex:1},
+  body:{color:c.fg,fontSize:15,lineHeight:22},muted:{color:c.muted},live:{color:c.live,fontSize:18,fontWeight:'700',fontVariant:['tabular-nums']},mutedFlex:{color:c.muted,flex:1},
   value:{color:c.fg,flex:1,textAlign:'right',fontVariant:['tabular-nums']},
   stat:{color:c.fg,width:65,textAlign:'right',fontVariant:['tabular-nums']},player:{color:c.fg,width:165},
   tabs:{gap:8},tab:{paddingHorizontal:12,paddingVertical:10,borderRadius:20,backgroundColor:c.surface},
