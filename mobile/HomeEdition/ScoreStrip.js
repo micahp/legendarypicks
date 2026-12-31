@@ -55,9 +55,9 @@ export default function ScoreStrip({ cells, onPress, edge = 'bottom', inset = 0 
   const c = useContext(Theme);
   if (!cells?.length) return null;
   return (
-    <View accessibilityLabel="Games" style={{ borderColor: c.line, borderBottomWidth: edge === 'none' ? 0 : 1, borderTopWidth: edge === 'both' ? 1 : 0, marginHorizontal: -inset }}>
+    <View accessibilityLabel="Games" style={{ borderColor: c.line, borderBottomWidth: 1, borderTopWidth: edge === 'both' ? 1 : 0, marginHorizontal: -inset }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {cells.map((cell, i) => <Cell key={cell.key} cell={cell} first={edge === 'none' || i === 0} onPress={onPress} c={c} />)}
+        {cells.map((cell, i) => <Cell key={cell.key} cell={cell} first={i === 0} onPress={onPress} c={c} />)}
       </ScrollView>
     </View>
   );

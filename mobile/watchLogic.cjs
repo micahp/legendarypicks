@@ -87,34 +87,8 @@ function playerDocument(src, title = '') {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe src="${escapeAttr(src)}" title="${escapeAttr(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></body></html>`;
 }
 
-// The Home highlight player: the same page, but built with YouTube's iframe API so the app hears
-// an error. 101 and 150 mean the owner turned off playback on other sites; any other code, or
-// no player within 20 seconds, counts as a failure that may be retried.
-function reelDocument(videoId, title = '') {
-  if (!VIDEO_ID.test(String(videoId))) return null;
-  const vars = JSON.stringify({ rel: 0, playsinline: 1, autoplay: 1, origin: PLAYER_ORIGIN });
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>${escapeAttr(title)}</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p,iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head><body><div id="p"></div><script>
-var sent=false;function say(m){if(sent)return;sent=true;window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(m));}
-var t=setTimeout(function(){say({type:'reel',state:'failed'});},20000);
-function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${videoId}',playerVars:${vars},events:{
-onStateChange:function(e){if(e.data===1){clearTimeout(t);}},
-onError:function(e){clearTimeout(t);say({type:'reel',state:'failed',code:e.data});}}});}
-</script><script src="https://www.youtube.com/iframe_api" onerror="say({type:'reel',state:'failed'})"></script></body></html>`;
-}
-
-// What a message from reelDocument means: 'refused' (show the publisher link), 'failed' (offer
-// Retry and the link) or null for anything else.
-function reelFailure(data) {
-  let m;
-  try { m = typeof data === 'string' ? JSON.parse(data) : data; } catch { return null; }
-  if (!m || m.type !== 'reel' || m.state !== 'failed') return null;
-  return m.code === 101 || m.code === 150 ? 'refused' : 'failed';
-}
-
 module.exports = {
   PLAYER_ORIGIN,
-  reelDocument,
-  reelFailure,
   STATUS_COPY,
   broadcastsFrom,
   columnsFor,

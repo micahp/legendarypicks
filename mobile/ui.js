@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState } from "react";
 import { View, Text, Modal, Pressable, ScrollView, TextInput } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-export const HomeSurface = createContext(false);
 export const Theme = createContext(null);
 export function palette(dark) {
   return dark
@@ -155,7 +154,6 @@ export function Button({
 }
 export function Item({ title, subtitle, onPress, leading, trailing }) {
   const c = useContext(Theme);
-  const home = useContext(HomeSurface);
   const Container = onPress ? Pressable : View;
   return (
     <Container
@@ -164,7 +162,7 @@ export function Item({ title, subtitle, onPress, leading, trailing }) {
       style={[
         horizontal,
         {
-          borderTopWidth: home ? 0 : 1,
+          borderTopWidth: 1,
           borderColor: c.line,
           paddingVertical: 14,
           minHeight: 52,

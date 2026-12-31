@@ -6,13 +6,11 @@ import {
   Icon,
   Item,
   Theme,
-  HomeSurface,
   Segments,
   horizontal,
   wrap,
   Search,
 } from "./ui";
-import { Band, Heading } from "./HomeEdition/Layout";
 import { scoreboard, headlines, region } from "./coverage.cjs";
 import { sports, colleges, fold } from "./directory.cjs";
 import { useResource, useScores } from "./data";
@@ -32,7 +30,6 @@ export function Notice({ resource, empty }) {
 }
 function Score({ game, open }) {
   const c = useContext(Theme);
-  const home = useContext(HomeSurface);
   const live = game.state === "Live";
   const status =
     game.state === "Scheduled" && !game.dayOnly
@@ -47,7 +44,7 @@ function Score({ game, open }) {
       accessibilityLabel={[game.subtitle, game.title, status].filter(Boolean).join(", ")}
       style={[
         horizontal,
-        { borderTopWidth: home ? 0 : 1, borderColor: c.line, paddingVertical: 10 },
+        { borderTopWidth: 1, borderColor: c.line, paddingVertical: 10 },
       ]}
     >
       <View style={{ flex: 1, gap: 4 }}>
@@ -216,7 +213,9 @@ function Section({ p, area, board, open }) {
           <Icon name={isSchool ? "school" : "pin"} />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          <Heading title={area.title} />
+          <T bold size={26}>
+            {area.title}
+          </T>
           {isSchool && area.school.name !== area.title ? (
             <T size={14} color={c.muted}>
               {area.school.name}
@@ -290,9 +289,7 @@ export function HomeAreas({ p, open, edit, jump, active }) {
   const national = board.rows?.filter((g) => extras.includes(g.league));
   return (
     <View style={{ gap: 20 }}>
-      <Band />
       {stateArea && <Section {...{ p, board, open }} area={stateArea} />}
-      {!!stateArea && !!schoolArea && <Band />}
       {chosen.length > 1 && (
         <View style={wrap}>
           {chosen.map((a) => (
@@ -313,7 +310,9 @@ export function HomeAreas({ p, open, edit, jump, active }) {
       )}
       {!!extras.length && (
           <View style={{ gap: 10 }}>
-            <Heading title="Also following" />
+            <T bold size={23}>
+              Also following
+            </T>
             <Games
               {...{ p, open }}
               board={{

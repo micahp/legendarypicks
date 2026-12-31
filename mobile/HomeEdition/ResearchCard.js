@@ -53,10 +53,10 @@ export function Windows({ windows, league, size = 'lg' }) {
   if (!windows || !windows.length) return null;
   return (
     <View style={{ flexDirection: 'row' }}>
-      {windows.map(w => {
+      {windows.map((w, i) => {
         const { pct, graded, pushes } = windowResult(w, league);
         return (
-          <View key={w.games} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 6 }}>
+          <View key={w.games} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 6, borderLeftWidth: i ? 1 : 0, borderColor: c.line }}>
             <Text style={{ color: c.muted, fontSize: size === 'lg' ? 13 : 11 }}>Last {w.games}</Text>
             <Text style={{ color: c.fg, fontSize: size === 'lg' ? 28 : 18, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{rateText(pct)}</Text>
             <Text style={{ color: c.muted, fontSize: 11, fontVariant: ['tabular-nums'] }}>{w.cleared}/{graded}{pushes > 0 ? ` · ${pushes} ${pushes === 1 ? "push" : "pushes"}` : ""}</Text>
@@ -72,7 +72,7 @@ export default function ResearchCard({ card, navigate, kicker = 'FREE RESEARCH' 
   if (!card) return null;
   const path = appPath(card.history);
   return (
-    <View style={{ paddingVertical: 8, gap: 4 }}>
+    <View style={{ backgroundColor: k.card, borderColor: c.line, borderWidth: 1, borderRadius: 18, padding: 18, gap: 4 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ color: k.kicker, fontSize: 12, fontWeight: '900', letterSpacing: 0.8 }}>{kicker}</Text>
         <Text style={{ color: c.muted, fontSize: 11, fontWeight: '600' }}>{LEAGUE_LABEL[card.league] || card.league}</Text>
@@ -80,20 +80,20 @@ export default function ResearchCard({ card, navigate, kicker = 'FREE RESEARCH' 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
         <TeamLogo league={card.league} team={{ abbrev: card.team }} size={22} />
         <Text style={{ color: c.muted, fontSize: 13, fontWeight: '800' }}>{card.team}</Text>
-        <Text style={{ color: c.fg, fontSize: 24, fontWeight: '900', letterSpacing: -0.5, flexShrink: 1 }}>{card.player}</Text>
+        <Text numberOfLines={1} style={{ color: c.fg, fontSize: 24, fontWeight: '900', letterSpacing: -0.5, flexShrink: 1 }}>{card.player}</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
         <Text style={{ color: c.muted, fontSize: 14, flexShrink: 1 }}>{card.market_label} · {card.provider}</Text>
         <Text style={{ color: c.fg, fontSize: 30, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{num(card.line)}</Text>
       </View>
       <View style={{ marginTop: 8 }}><LineBars bars={card.chart} line={card.line} /></View>
-      <View style={{ paddingTop: 12, marginTop: 4 }}><Windows windows={card.windows} league={card.league} /></View>
+      <View style={{ borderTopWidth: 1, borderColor: c.line, paddingTop: 12, marginTop: 4 }}><Windows windows={card.windows} league={card.league} /></View>
       <Text style={{ color: c.muted, fontSize: 11, lineHeight: 15, marginTop: 6 }}>
         Every past game read against today's {num(card.line)}. Line captured {stampCT(card.captured_at)}.
       </Text>
       {path && (
         <Pressable accessibilityRole="button" onPress={() => navigate(path)}
-          style={{ marginTop: 12, minHeight: 46, borderRadius: 24, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ marginTop: 12, minHeight: 46, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: k.onAccent, fontSize: 14, fontWeight: '800' }}>Explore prop history →</Text>
         </Pressable>
       )}

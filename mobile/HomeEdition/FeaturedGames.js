@@ -43,7 +43,7 @@ export default function FeaturedGames({ slides, fallbackCard, navigate }) {
         </View>
       )}
       <View style={styles.section} {...(multiple ? swipe.panHandlers : {})}>
-        <LeadStory key={active.key} lead={active.story} line={active.card?.line} onPress={() => navigate(active.path)} />
+        <LeadStory key={active.key} lead={active.story} onPress={() => navigate(active.path)} />
         <ResearchCard card={active.card} navigate={navigate} kicker={active.story.frozen ? 'PREGAME RESEARCH' : undefined} />
       </View>
     </View>
