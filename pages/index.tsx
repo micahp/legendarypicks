@@ -9,6 +9,7 @@ import { HomePlayerProvider, advances, usePlayer, xClips } from '../components/H
 import { buildGameFeed, liveStrip, phaseOf, pinOf, recapQueue, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
 import { useHomeLive } from '../components/HomeEdition/useHomeLive'
 import ForYou from '../components/HomeEdition/ForYou'
+import HomeDiscovery, { useDiscoveryRules, usePersonalized } from '../components/Onboarding/HomeDiscovery'
 import { useForYou } from '../components/HomeEdition/useForYou'
 import {
   AroundTheLeagues, Discoveries, FreeResearchToday, TodayStories, TodaysGames, TrendingResearch, YourPicks,
@@ -119,6 +120,12 @@ function EditionView({ e: edition }: { e: Edition }) {
   const [top, setTop] = useState<TopStory[]>([])
   const moments = feed.live.filter(hasMoment)
   const forYou = useForYou(scoreboard, e.stories, moments.map(i => i.game.league), live?.generated_at, moments.map(i => i.game))
+  // Onboarding choices order items inside sections; they never add or remove any
+  // (docs/specifications/MOBILE-ONBOARDING.md, "Home layout"). The live strip keeps its own order
+  // (HOMEPAGE-LIVE-UPCOMING-PAST.md: picked games, followed teams, then the closest games).
+  const rules = useDiscoveryRules()
+  const stories = usePersonalized(rules, feed.unmatched.stories, 'previews')
+  const discoveries = usePersonalized(rules, feed.unmatched.discoveries, 'discoveries')
   const picks = Array.isArray(forYou.picks.picks) ? forYou.picks.picks : null
   const hide = forYou.feed.shownPicks
   const visible = moments.filter(({ game }) => forYou.matches?.(game))
@@ -136,10 +143,11 @@ function EditionView({ e: edition }: { e: Edition }) {
       </div>
       <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
         <div className="min-w-0 space-y-10">
-          <TodayStories stories={feed.unmatched.stories} games={scoreboard} />
-          <Discoveries leads={feed.unmatched.discoveries} games={scoreboard} />
+          <TodayStories stories={stories} games={scoreboard} />
+          <Discoveries leads={discoveries} games={scoreboard} />
         </div>
         <aside className="min-w-0 space-y-8">
+          <HomeDiscovery d={rules} />
           <TodaysGames games={scoreboard.filter(g => phaseOf(g) !== 'past')} />
           <FreeResearchToday cards={feed.unmatched.free} />
           <TrendingResearch items={e.trending} />

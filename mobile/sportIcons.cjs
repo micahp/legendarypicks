@@ -42,10 +42,12 @@ const SPORT_KEY_ALIASES = {
 };
 
 // App-only sport names with no web twin: the welcome screen's sport picker uses
-// 'College Football' (directory.cjs). NFL, NBA, UFC and the rest resolve through their
+// 'College Football', 'Liga MX' and 'PWHL' (directory.cjs). NFL, NBA, UFC and the rest resolve through their
 // league codes once lowercased.
 const APP_ALIASES = {
   'college football': 'Football',
+  'liga mx': 'Soccer',
+  pwhl: 'Hockey',
 };
 
 // Same order as the web: a glyph name, then a navigation key, then a league code; anything

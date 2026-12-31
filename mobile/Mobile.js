@@ -11,12 +11,17 @@ import {
   Platform,
   Linking,
   Modal,
+  AppState,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import Storage from "expo-sqlite/kv-store";
 import { preferences, states } from "./directory.cjs";
+import { upgrade, setFollow, legacyEntity, keyOf, followed, destination, choiceById, leagueOfFeed, syncPayload, mergeRemote, hometownLabel, nextStep, previousStep } from "./discovery.cjs";
+import { track, measure, flush, setOwner, setActivityPrefs, clearActivity, useArm, useActivity } from "./discoveryEvents";
+import { FollowingSection, DiscoverSection, MutedList } from "./Following";
+import { requestJson } from "./apiClient.cjs";
 import { games, stories } from "./pilot.cjs";
 import { athletes, followedAthletes } from "./coverage.cjs";
 import Onboarding from "./Onboarding";
@@ -55,7 +60,7 @@ import NativeScoreDetail from "./NativeScoreDetail";
 import Collection from "./Collection";
 import { classifyUrl } from "./navigation.cjs";
 import { MORE, nativePathFor, predictPath, screenFor } from "./nativeRoutes.cjs";
-import { AuthProvider, AccountPanel } from "./AuthContext";
+import { AuthProvider, AccountPanel, useAuth } from "./AuthContext";
 import { PickRecordProvider, usePickRecord, useReloadWhenActive } from "./PickRecord";
 import { recordText, streakText, recordByLeague } from "./pickRecord.cjs";
 import { ordinal } from "./competitions.cjs";
@@ -81,7 +86,7 @@ Notifications.setNotificationHandler({
 
 function load() {
   try {
-    return preferences(JSON.parse(Storage.getItemSync(key) || "{}"));
+    return upgrade(preferences(JSON.parse(Storage.getItemSync(key) || "{}")));
   } catch {
     return null;
   }
@@ -125,12 +130,77 @@ export default function Mobile() {
         <StatusBar barStyle={colors.dark ? "light-content" : "dark-content"} />
         <AuthProvider>
           <RadioProvider>
+            <AccountSync {...{ p, save }} />
             <Experience {...{ p, save }} />
           </RadioProvider>
         </AuthProvider>
       </SafeAreaView>
     </Theme.Provider>
   );
+}
+// Deliberate opens across the app, for "Learn from activity". One open is weak evidence; the
+// scorer counts each entity once per session and lets older visits fade (activity.cjs).
+function activityFor(screen) {
+  const sportOf = (league) => leagueOfFeed(league)?.sport || null;
+  switch (screen.type) {
+    case "Player": {
+      const l = screen.person?.league;
+      return [{ action: "open", entity: l ? "athlete:" + l + ":" + screen.person.id : null, sport: sportOf(l), content: String(screen.person?.id ?? "") }];
+    }
+    case "Prop history": {
+      const l = screen.person?.league;
+      return [{ action: "research", entity: l ? "athlete:" + l + ":" + screen.person.id : null, sport: sportOf(l), content: String(screen.person?.id ?? "") }];
+    }
+    case "Game":
+      return (screen.game?.teams || []).map((team) => ({ action: "open", entity: "team:" + screen.game.league + ":" + team, sport: sportOf(screen.game.league), content: screen.game.id }));
+    case "Matchup": {
+      const [, , league, id] = String(screen.path || "").split("/");
+      return [{ action: "open", sport: sportOf(league), content: league + "/" + id }];
+    }
+    case "League":
+      return [{ action: "open", entity: "league:" + screen.league, sport: sportOf(screen.league) }];
+    case "Roster":
+      return [{ action: "open", entity: "team:pwhl:" + screen.team?.id, sport: "hockey" }];
+    case "Esports":
+      return [{ action: "open", entity: "league:esports", sport: "esports" }];
+    default:
+      return [];
+  }
+}
+
+// Signed-in follows across devices: on sign-in, the phone's choices merge into the account with
+// no duplicates (newest change per key wins), then every later change is saved to the account.
+// The activity log is kept per account and per guest, so signing out never mixes histories.
+function AccountSync({ p, save }) {
+  const auth = useAuth();
+  const id = auth.me?.id || null;
+  const token = auth.token;
+  const merged = useRef(null);
+  const payload = JSON.stringify(syncPayload(p));
+  useEffect(() => { setOwner(id); }, [id]);
+  useEffect(() => {
+    if (!token || !id || merged.current === id) return;
+    let active = true;
+    requestJson("/compete/preferences", { headers: { Authorization: "Bearer " + token } })
+      .then((remote) => {
+        if (!active) return;
+        merged.current = id;
+        const next = mergeRemote(p, remote && remote.preferences);
+        save(next);
+        return requestJson("/compete/preferences", { method: "PUT", headers: { Authorization: "Bearer " + token }, body: syncPayload(next) });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [token, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!token || merged.current !== id) return;
+    const timer = setTimeout(() => {
+      requestJson("/compete/preferences", { method: "PUT", headers: { Authorization: "Bearer " + token }, body: JSON.parse(payload) }).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [payload, token, id]);
+  useEffect(() => { if (!token) merged.current = null; }, [token]);
+  return null;
 }
 function Experience({ p, save }) {
   const c = useContext(Theme);
@@ -148,7 +218,31 @@ function Experience({ p, save }) {
     setVisited((old) => (old.includes(next) ? old : [...old, next]));
   };
   const nbaPreviewRecord = useNbaDfs(NBA_PREVIEW_ENABLED);
-  const open = (screen) => setStack((old) => [...old, screen]);
+  const open = (screen) => {
+    for (const event of activityFor(screen)) track({ ...event, surface: "app" });
+    setStack((old) => [...old, screen]);
+  };
+  const arm = useArm();
+  const activity = useActivity(p.activityOff);
+  useEffect(() => { setActivityPrefs({ activityOff: p.activityOff, arm }); }, [p.activityOff, arm]);
+  // A session start, for the 7- and 30-day return measure.
+  useEffect(() => {
+    measure("app_open", { surface: "app", version: arm === "activity" && !p.activityOff ? "activity-v1" : "baseline-v1" });
+    const sub = AppState.addEventListener("change", (state) => { if (state === "active") { measure("app_open", { surface: "app" }); flush(); } });
+    return () => sub.remove();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Active reading: a story counts as read after 15 seconds on screen with the app in front.
+  const top = stack.at(-1);
+  useEffect(() => {
+    if (!top || !["Story", "Game article", "News article"].includes(top.type)) return;
+    const story = top.story || {};
+    const timer = setTimeout(() => {
+      if (AppState.currentState !== "active") return;
+      track({ action: "read", sport: leagueOfFeed(story.league)?.sport || null, surface: "reader",
+        content: String(story.id || story.game_id || story.url || "").slice(0, 120) });
+    }, 15000);
+    return () => clearTimeout(timer);
+  }, [top]);
   const close = () => setStack((old) => old.slice(0, -1));
   const navigate = (path, item) => {
     const next = screenFor(path, item);
@@ -189,15 +283,14 @@ function Experience({ p, save }) {
   }, []);
   const edit = (step) => save({ step, editing: true });
   const done = () => {
-    if (save({ step: "Home", editing: false })) {
+    if (save({ step: "Home", editing: false, completedAt: p.completedAt || Date.now() })) {
       jump("Home");
     }
   };
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (stack.length) close();
-      else if (p.step === "Interests") save({ step: "Schools" });
-      else if (p.step === "Schools") save({ step: "Places" });
+      else if (p.step !== "Home" && previousStep(p.step)) save({ step: previousStep(p.step) });
       else if (p.editing) done();
       else if (tab !== "Home") jump("Home");
       else return false;
@@ -205,30 +298,37 @@ function Experience({ p, save }) {
     });
     return () => sub.remove();
   });
-  if (p.step !== "Home")
-    return <><Onboarding {...{ p, save, done }} editing={p.editing} /><RadioBar key="radio" /></>;
-  const follow = (id, name, person) => {
-    const yes = p.follows.includes(id);
+  // One follow state for onboarding, Home, Explore, Player, Story and Profile. Only a deliberate
+  // Follow creates membership; activity never does.
+  const setFollowing = (entity, on, { surface = "app", intro } = {}) => {
+    save(setFollow(p, entity, on));
+    track({ action: on ? "follow" : "unfollow", entity: keyOf(entity), sport: choiceById[entity.league]?.sport || null, surface, intro });
+  };
+  const follow = (id, name, person, ctx) => {
+    const isStory = typeof id === "string" && !legacyEntity(id, {}) && stories.some((s) => s.id === id);
+    if (isStory) {
+      const yes = p.savedStories.includes(id);
+      return (
+        <Button key={id} selected={yes} label={yes ? "Saved · " + name : "Save story"}
+          onPress={() => save({ savedStories: yes ? p.savedStories.filter((x) => x !== id) : [...p.savedStories, id] })} />
+      );
+    }
+    const parsed = typeof id === "object" ? id : legacyEntity(id, {}) || (person ? { type: "athlete", ...person } : null);
+    if (!parsed) return null;
+    const entity = { ...parsed, ...(person || {}), type: parsed.type, id: String(parsed.id), name: (person && person.name) || (typeof id === "object" ? parsed.name : name) || parsed.name };
+    const yes = !!p.followSet[keyOf(entity)]?.on;
     return (
       <Button
-        key={id}
+        key={keyOf(entity)}
         selected={yes}
         label={name ? (yes ? "Following · " : "Follow ") + name : "Unfollow"}
-        onPress={() => {
-          const followedPlayers = { ...p.followedPlayers };
-          if (yes) delete followedPlayers[id];
-          else if (person) followedPlayers[id] = person;
-          save({
-            follows: yes
-              ? p.follows.filter((x) => x !== id)
-              : [...p.follows, id],
-            followedPlayers,
-          });
-        }}
+        onPress={() => setFollowing(entity, !yes, ctx || {})}
       />
     );
   };
-  const shared = { p, save, follow, open, jump, edit, navigate, openExternal, homeRefresh, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
+  if (p.step !== "Home")
+    return <><Onboarding {...{ p, save, done }} follow={setFollowing} editing={p.editing} /><RadioBar key="radio" /></>;
+  const shared = { p, save, follow, setFollowing, activity, open, jump, edit, navigate, openExternal, homeRefresh, nbaPreviewRecord, nbaPreviewEnabled:NBA_PREVIEW_ENABLED };
   return (
     <>
       <PickRecordProvider phonePicks={p.picks} dfsEnabled={NBA_PREVIEW_ENABLED}>
@@ -369,9 +469,13 @@ function Screen({ screen, ...props }) {
   const { open, navigate, openExternal } = props;
   switch (screen.type) {
     case "Home":
-      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={(league) => navigate(predictPath(league))} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("Places")}
-        people={followedAthletes(props.p)} prefs={props.p} openPlayer={person => open({ type: "Player", person })}
-        openSheet={() => open({ type: "Explore" })}><HomeAreas {...props} /></NativeHome>;
+      return <NativeHome navigate={navigate} refreshToken={props.homeRefresh} active={props.active} onPicks={(league) => navigate(predictPath(league))} openDfs={() => open(dfsRoute())} onPersonalize={() => props.edit("From")}
+        people={followedAthletes(props.p)} openPlayer={person => open({ type: "Player", person })} prefs={props.p} activity={props.activity}
+        openSheet={() => open({ type: "Explore" })}>
+        <FollowingSection {...props} />
+        <DiscoverSection {...props} />
+        <HomeAreas {...props} />
+      </NativeHome>;
     case "Scores":
       return <NativeScores active={props.active} openGame={navigate} />;
     case "Scoreboard":
@@ -467,7 +571,7 @@ function Reminders() {
 
 // From app.json, plus the commit app.config.js adds.
 const appVersion = ["Legendary Picks " + Constants.expoConfig?.version, Constants.expoConfig?.extra?.commit].filter(Boolean).join(" · ");
-function Profile({ p, save, edit, follow, open, jump, active }) {
+function Profile({ p, save, edit, follow, setFollowing, open, jump, active }) {
   const c = useContext(Theme);
   const picks = usePickRecord();
   useReloadWhenActive(active);
@@ -500,31 +604,13 @@ function Profile({ p, save, edit, follow, open, jump, active }) {
       <T size={22} bold>
         Preferences
       </T>
-      <T color={c.muted}>Saved on this device</T>
+      <T color={c.muted}>{picks.account ? "Leagues, follows and hidden suggestions are saved to your account. Hometown and schools stay on this phone." : "Saved on this phone. Sign in to keep your follows on any phone."}</T>
       <View>
-        <Item
-          title="Home state and hometown"
-          subtitle={
-            [p.hometown, states[p.homeState]].filter(Boolean).join(", ") ||
-            "Choose a state"
-          }
-          onPress={() => edit("Places")}
-        />
-        <Item
-          title="Schools"
-          subtitle={
-            p.inputs
-              .filter((a) => a.kind === "school")
-              .map((a) => a.name)
-              .join(", ") || "Add a school"
-          }
-          onPress={() => edit("Schools")}
-        />
-        <Item
-          title="Favorite sports"
-          subtitle={p.sports.join(" · ") || "Choose sports"}
-          onPress={() => edit("Interests")}
-        />
+        <Item title="Leagues and sports" subtitle={p.sports.join(" · ") || "Choose at least one"} onPress={() => edit("Follow")} />
+        <Item title="Hometown and schools"
+          subtitle={[hometownLabel(p), ...p.inputs.filter((a) => a.kind === "school").map((a) => a.name)].filter(Boolean).join(" · ") || "Add your hometown or school"}
+          onPress={() => edit("From")} />
+        <Item title="Discover something new" subtitle="See who you might follow" onPress={() => edit("Discover")} />
       </View>
       <T size={22} bold>
         Appearance
@@ -542,39 +628,39 @@ function Profile({ p, save, edit, follow, open, jump, active }) {
       <T size={22} bold>
         Following
       </T>
-      {p.follows.map((id) => {
-        const person = athletes.find((a) => a.follow === id) || p.followedPlayers?.[id],
-          story = stories.find((s) => s.id === id);
-        if (!person && !story) return follow(id, id);
-        return (
-          <Item
-            key={id}
-            title={person?.name || story.name}
-            trailing={follow(id)}
-            onPress={() =>
-              open(
-                person ? { type: "Player", person } : { type: "Story", story },
-              )
-            }
-          />
-        );
-      })}
-      <Button
-        label="Find people and teams"
-        onPress={() => open({ type: "Explore" })}
-      />
-      {[...new Set([...p.known, ...p.hidden])].map((id) => (
-        <Button
-          key={id}
-          label={"Suggest " + stories.find((s) => s.id === id)?.name + " again"}
-          onPress={() =>
-            save({
-              known: p.known.filter((x) => x !== id),
-              hidden: p.hidden.filter((x) => x !== id),
-            })
-          }
-        />
-      ))}
+      {!followed(p).length && <T color={c.muted}>Nobody yet. Follow athletes, teams and leagues to see their updates on Home.</T>}
+      <View>
+        {followed(p).map((f) => {
+          const to = destination(f);
+          return (
+            <Item key={f.key} title={f.name}
+              subtitle={[{ athlete: "Athlete", team: "Team", league: "League" }[f.type], choiceById[f.league]?.label, f.team].filter(Boolean).join(" · ")}
+              trailing={<Button plain label="Unfollow" onPress={() => setFollowing(f, false, { surface: "profile" })} />}
+              onPress={to ? () => open(to) : undefined} />
+          );
+        })}
+      </View>
+      <Button label="Find people and teams" onPress={() => open({ type: "Explore" })} />
+      {!!p.savedStories.length && <T size={19} bold>Saved stories</T>}
+      <View>
+        {p.savedStories.map((id) => stories.find((s) => s.id === id)).filter(Boolean).map((story) => (
+          <Item key={story.id} title={story.name} subtitle={story.title} onPress={() => open({ type: "Story", story })} />
+        ))}
+      </View>
+      <MutedList p={p} save={save} />
+      <T size={22} bold>
+        Suggestions from your activity
+      </T>
+      <T color={c.muted}>
+        When this is on, the games, players and stories you open, the highlights you watch and the props you research on this phone help order suggestions. Your follows never change on their own, and places, schools, searches and pick details are never used. History older than a few weeks counts less.
+      </T>
+      <View style={wrap}>
+        <Button label="Use my activity" selected={!p.activityOff} onPress={() => save({ activityOff: !p.activityOff })} />
+        <Button label="Clear activity history" onPress={() => Alert.alert("Clear activity history?", "Your follows stay. Suggestions go back to your leagues, follows and connections.", [
+          { text: "Cancel", style: "cancel" },
+          { text: "Clear", style: "destructive", onPress: () => clearActivity() },
+        ])} />
+      </View>
       <T size={13} color={c.muted}>{appVersion}</T>
     </>
   );

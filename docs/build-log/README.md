@@ -142,6 +142,8 @@ Layout: `docs/build-log/legendary-picks/<YYYY-MM-DD>-<feature>/<file>`. The date
 | [legendary-picks/2026-12-30-web-onboarding](legendary-picks/2026-12-30-web-onboarding/) | 62 | server agent |
 | [legendary-picks/research-charts](legendary-picks/research-charts/) | 6 | branch feat/ceg-play-export-2026-12-01, branch feat/fbs-archive, branch feat/fbs-data-audit, branch research/nhl-multi-agent-movement-2026-10-23 |
 | [legendary-picks/undated-docs-screenshots](legendary-picks/undated-docs-screenshots/) | 3 | dev docs/screenshots |
+| [local-maps/2026-12-24-map-layers-and-doors](local-maps/2026-12-24-map-layers-and-doors/) | 15 | server agent |
+| [local-maps/2026-12-24-review-sheets](local-maps/2026-12-24-review-sheets/) | 8 | server agent |
 
 ## December mobile video sources
 

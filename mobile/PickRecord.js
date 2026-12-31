@@ -11,6 +11,8 @@ import {
 import { competitions } from './competitions.cjs';
 import { logEvent } from './participation';
 import { syncReminders } from './pickReminders';
+import { track } from './discoveryEvents';
+import { leagueOfFeed } from './discovery.cjs';
 
 // The leagues whose next games Play offers to pick, and whose slates feed the competition list.
 export const PICK_SLATE_LEAGUES = ['nba', 'nhl', 'nfl', 'ncaaf'];
@@ -110,6 +112,9 @@ export function PickRecordProvider({ phonePicks, dfsEnabled = false, children })
       throw new Error('Your pick was not saved. Try again.');
     }
     logEvent('pick_made', 'game');
+    // Interest in the matchup for suggestions. Neither side establishes loyalty, so only the
+    // sport is kept: never the side, the teams or anything about stakes.
+    track({ action: 'pick', sport: leagueOfFeed(game.league)?.sport || null, surface: 'pick', content: String(matchKey).slice(0, 80) });
     await reload();
   }, [reload, headers]);
 

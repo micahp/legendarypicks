@@ -3,6 +3,7 @@ import { AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'rea
 import { API_BASE, getJson } from './apiClient.cjs';
 import { HOME_PATHS, bracketAction, eligibleFights, readJson } from './homeData.cjs';
 import { appPath, editionFeed, withLiveScores } from './homeEdition.cjs';
+import { personalizeFeed } from './discovery.cjs';
 import { bracketLine, crowdShare, heroFight, pickProgress } from './forYou.cjs';
 import { Bar, SkeletonCard } from './Skeleton';
 import { loadCard, loadCrowd, loadPool, savePick } from './ufcData';
@@ -116,7 +117,7 @@ function PicksCard({ picks, onPicks, navigate }) {
   );
 }
 
-export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, prefs, openPlayer, active, onPicks, openDfs, children }) {
+export default function NativeHome({ navigate, openSheet = () => {}, refreshToken = 0, onPersonalize, people, openPlayer, active, onPicks, openDfs, prefs, activity, children }) {
   const s = useStyles();
   const myPicks = usePickRecord();
   const latestPicks = React.useRef(myPicks);
@@ -318,7 +319,8 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const bracketInfo = bracketLine(bracket.data, bracket.status);
   const openFights = eligibleFights(card, clock);
   const fights = openFights.filter(f => f.fightKey !== hero?.fightKey);
-  const feed = editionFeed(data.edition);
+  // The shared edition, ordered inside each section by the fan's leagues, follows and activity.
+  const feed = prefs ? personalizeFeed(editionFeed(data.edition), prefs, activity) : editionFeed(data.edition);
 
   return (
     <ScrollView style={s.root} contentContainerStyle={s.content}
