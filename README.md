@@ -4,6 +4,10 @@ Legendary Picks is a sports data and prediction product for following live games
 
 This repository began as an FCL / NBA Top Shot experiment. NBA Top Shot moved into the core product space, so Legendary Picks pivoted away from that dependency and became an independent, data-first sports product. The old Flow setup is historical scaffolding, not the product architecture or a supported development path.
 
+## Get the Android app
+
+**[Download the Android beta](https://github.com/micahp/legendarypicks/releases/download/android-beta-7fc079ed/LegendaryPicks-7fc079ed.apk)** and follow the [install steps](docs/INSTALL-ANDROID.md). It needs Android 7 or newer.
+
 ## Run the mobile app (iOS / Android)
 
 The Expo SDK 58 app lives in `mobile/`. Install Node.js 22.13+ and a compatible Expo Go app on your phone. From the repository root:
