@@ -1,5 +1,5 @@
 import {
-  buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, mergeLive, nhlClips, orderMoments,
+  buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, isHighlight, mergeLive, nhlClips, orderMoments,
   phaseOf, pinOf, witchingHour, editionFeed, needsRefresh, reconcileEdition, clipKey, fillFailed,
   markUnread, recapQueue, liveStrip,
 } from './gameFeed'
@@ -130,6 +130,19 @@ describe('live moments', () => {
     expect(isBigPlay('nfl', { period: 2, away: 21, home: 21, before: { away: 14, home: 21 } })).toBe(false) // not late
     expect(isBigPlay('nfl', { period: 4, away: 21, home: 21 })).toBe(false) // no score before the play
     expect(isBigPlay('nhl', { period: 3, away: 2, home: 2, before: { away: 1, home: 2 } })).toBe(true)
+  })
+
+  it('ranks every touchdown as a highlight but labels only plays that changed the game', () => {
+    // CLE at BAL, 2026-12-27: Q4 1:37 fumble-return touchdown, 13-20 to 19-20, extra point to 20-20.
+    const ward = { period: 4, clock: '1:37', away: 19, home: 20, before: { away: 13, home: 20 }, touchdown: true,
+      conversion: { points: 1, team: 'away' as const, away: 20, home: 20 } }
+    expect(isHighlight('nfl', ward)).toBe(true)
+    expect(isBigPlay('nfl', ward)).toBe(false) // a one-point game before and after the play itself
+    // An early touchdown in a rout: a highlight, never "Changed the game".
+    const early = { period: 1, away: 0, home: 6, before: { away: 0, home: 0 }, touchdown: true }
+    expect(isHighlight('nfl', early)).toBe(true)
+    expect(isBigPlay('nfl', early)).toBe(false)
+    expect(isHighlight('nfl', { period: 2, away: 3, home: 0, before: { away: 0, home: 0 } })).toBe(false)
   })
 
   it('puts big plays first, then newest, and compilations after single plays', () => {

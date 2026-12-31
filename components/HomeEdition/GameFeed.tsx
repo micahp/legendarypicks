@@ -3,7 +3,7 @@ import type { PickRow } from './forYouFeed'
 import { supportsCrowd } from '../Game/Community'
 import { useState } from 'react'
 import type { GameFeed, GameItem, Phase } from './gameFeed'
-import { flagLabel, isBigPlay, keyOf } from './gameFeed'
+import { flagLabel, isBigPlay, isHighlight, keyOf } from './gameFeed'
 import type { HomeClip, SlateGame } from './types'
 import { LEAGUE_LABEL, ago, num, stampCT, windowResult } from './format'
 import TeamChip from './TeamChip'
@@ -146,6 +146,7 @@ function LiveCard({ item, featured }: { item: GameItem; featured: boolean }) {
           <InlineClip clip={c} compact={index > 0} />
           {c.play_score && <p className="text-xs text-lp-muted">
             At the play: P{c.play_score.period} {c.play_score.clock} · {g.away.abbrev} {c.play_score.away}–{c.play_score.home} {g.home.abbrev}
+            {c.play_score.conversion ? ` · ${conversionText(c.play_score.conversion)}, ${c.play_score.conversion.away}–${c.play_score.conversion.home}` : ''}
             {isBigPlay(g.league, c.play_score) ? ' · Changed the game' : ''}
           </p>}
         </div>
@@ -243,10 +244,15 @@ function RecapPicture({ item }: { item: GameItem }) {
 // Past: final score with any OT detail, the postgame headline and recap, decisive plays or
 // recap video, the featured prop's verified result, and a link to the full game.
 // Prefer a playable game reel, then verified decisive moments. Links stay links.
+// The try written into a touchdown's row, said once after the play's own score.
+export function conversionText(c: { points: number }) {
+  return c.points === 2 ? 'two-point try good' : c.points === 1 ? 'extra point good' : 'try no good'
+}
+
 export function finalClips(clips: HomeClip[]) {
   const priority = (c: HomeClip) => {
     const condensed = ['nba', 'wnba', 'ncaab'].includes(c.league) && c.duration != null && c.duration >= 60 && c.duration <= 120
-    const kind = c.kind === 'compilation' ? (condensed ? 0 : 1) : isBigPlay(c.league, c.play_score) ? 2 : 3
+    const kind = c.kind === 'compilation' ? (condensed ? 0 : 1) : isHighlight(c.league, c.play_score) ? 2 : 3
     return (playable(c) ? 0 : 4) + kind
   }
   return [...clips].sort((a, b) => priority(a) - priority(b))

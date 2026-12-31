@@ -115,6 +115,51 @@ class Reels(unittest.TestCase):
 
 
 class Plays(unittest.TestCase):
+    # Real rows from CLE at BAL, 2026-12-27 (event 401873149), as GET /api/nfl/game/401873149/
+    # playbyplay returned them on Dec 30. ESPN writes the extra point into the touchdown's row.
+    BOSTON = ("(No Huddle, Shotgun) S.Sanders pass short left to D.Boston for 5 yards, TOUCHDOWN. The Replay "
+              "Official reviewed the pass completion ruling, and the play was Upheld. The ruling on the field "
+              "stands. A.Szmyt extra point is GOOD, Center-R.Sunahara, Holder-C.Bojorquez.")
+    WARD = ("D.Henry up the middle to CLV 45 for 5 yards (J.Verse). FUMBLES (J.Verse), touched at 50, RECOVERED "
+            "by CLV-D.Ward at CLV 47. D.Ward for 53 yards, TOUCHDOWN. A.Szmyt extra point is GOOD, "
+            "Center-R.Sunahara, Holder-C.Bojorquez.")
+
+    def row(self, key, away, home, text, kind, clock):
+        return dict(id=key, awayScore=away, homeScore=home, period={"number": 4}, clock={"displayValue": clock},
+                    type={"text": kind}, text=text)
+
+    def test_the_extra_point_in_a_touchdown_row_is_not_the_plays_score(self):
+        for kind in ("Fumble Recovery (Opponent)", "Fumble Return Touchdown"):
+            plays = [self.row("4018731493861", 13, 20, self.BOSTON, "Passing Touchdown", "2:12"),
+                     self.row("4018731494055", 20, 20, self.WARD, kind, "1:37")]
+            clips = [{"playId": "4018731494055"}]
+            attach(plays, clips)
+            s = clips[0]["playScore"]
+            self.assertEqual((s["away"], s["home"], s["before"]), (19, 20, {"away": 13, "home": 20}))
+            self.assertTrue(s["touchdown"])
+            self.assertEqual(s["conversion"], {"points": 1, "team": "away", "away": 20, "home": 20})
+
+    def test_conversions_read_from_the_text(self):
+        from home_play_context import conversion
+        self.assertEqual(conversion(self.WARD), 1)
+        self.assertEqual(conversion("TOUCHDOWN. J.Tucker extra point is No Good, Wide Right"), 0)
+        self.assertEqual(conversion("TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. L.Jackson pass to M.Andrews. ATTEMPT SUCCEEDS."), 2)
+        self.assertEqual(conversion("TOUCHDOWN. TWO-POINT CONVERSION ATTEMPT. L.Jackson rush. ATTEMPT FAILS."), 0)
+        self.assertIsNone(conversion("J.Hill left end for 24 yards, TOUCHDOWN."))
+
+    def test_a_score_change_the_text_cannot_explain_gets_no_score(self):
+        cases = [
+            (21, 20, "S.Sanders pass to D.Boston, TOUCHDOWN. A.Szmyt extra point is GOOD", "Passing Touchdown"),  # +8 with a 1-point try
+            (21, 20, "D.Henry up the middle for 5 yards", "Rush"),          # +8 with no touchdown
+            (19, 20, "D.Henry up the middle for 5 yards", "Rush"),          # +6 with no touchdown
+            (13, 33, "D.Henry for 5 yards, TOUCHDOWN.", "Rushing Touchdown"),  # +13
+            (20, 27, "D.Henry for 5 yards, TOUCHDOWN.", "Rushing Touchdown"),  # both sides moved
+        ]
+        for away, home, text, kind in cases:
+            clips = [{"playId": "2"}]
+            attach([self.row("1", 13, 20, "", "Rush", "3:00"), self.row("2", away, home, text, kind, "2:00")], clips)
+            self.assertNotIn("playScore", clips[0], (away, home, text))
+
     def test_td_and_conversion_stay_separate(self):
         clips = [{"playId": key} for key in ("1112", "1113", "2")]
         def play(key, away, kind):

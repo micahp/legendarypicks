@@ -65,11 +65,12 @@ const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 const LATE: Record<string, number> = { nfl: 4, ncaaf: 4, nhl: 3, nba: 4 }
 
-// A play that changes a late game: a tie, a lead change, or (football) a score that brings
-// the margin within one possession, 1–8 points. Compares the scores immediately before and
-// after the play; never today's score or a clip title. Unknown without both.
+// "Changed the game": a play that changes a late game: a tie, a lead change, or (football) a
+// score that brings the margin within one possession, 1–8 points. Compares the scores
+// immediately before and after the play alone (a touchdown row's extra point is kept apart as
+// `conversion`); never today's score or a clip title. Unknown without both. A touchdown is not
+// enough on its own: that only makes the clip a highlight (isHighlight).
 export function isBigPlay(league: string, s: HomeClip['play_score']): boolean {
-  if (s?.before && s.touchdown) return true
   if (!s || !s.before || !(s.period >= (LATE[league] || 99))) return false
   const before = s.before.home - s.before.away
   const after = s.home - s.away
@@ -80,6 +81,12 @@ export function isBigPlay(league: string, s: HomeClip['play_score']): boolean {
   if (before === 0) return true // go-ahead from a tie
   if (league === 'nfl' || league === 'ncaaf') return Math.abs(after) <= 8 && Math.abs(before) > 8
   return false
+}
+
+// Whether a verified play ranks ahead of ordinary plays: one that changed the game, or any
+// touchdown or takeaway with a verified score. This orders clips; only isBigPlay earns the label.
+export function isHighlight(league: string, s: HomeClip['play_score']): boolean {
+  return isBigPlay(league, s) || !!(s?.before && (s.touchdown || s.turnover))
 }
 
 // The Witching Hour: two or more NFL games live at once, in the fourth quarter or overtime,
@@ -120,6 +127,7 @@ function goalOrder(a: HomeClip, b: HomeClip) {
 export function orderMoments(clips: HomeClip[]): HomeClip[] {
   return [...clips].sort((a, b) =>
     Number(isBigPlay(b.league, b.play_score)) - Number(isBigPlay(a.league, a.play_score))
+    || Number(isHighlight(b.league, b.play_score)) - Number(isHighlight(a.league, a.play_score))
     || Number(a.kind === 'compilation') - Number(b.kind === 'compilation')
     || (clipTime(b) ?? 0) - (clipTime(a) ?? 0)
     || goalOrder(a, b)

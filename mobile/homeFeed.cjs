@@ -104,10 +104,10 @@ const clipKey = c => `${c.league}:${c.game_id}:${c.provider}:${c.clip_id}`;
 const clipTime = c => ms(c.occurred_at) ?? ms(c.published_at) ?? ms(c.first_seen) ?? 0;
 const LATE = { nfl: 4, ncaaf: 4, nhl: 3, nba: 4 };
 
-// A late tie, lead change or (football) a score into one possession, from the scores just before
-// and after the play. Unknown without both.
+// "Changed the game": a late tie, lead change or (football) a score into one possession, from the
+// scores just before and after the play alone (a touchdown row's extra point is kept apart as
+// play_score.conversion). Unknown without both. A touchdown alone is not enough (see highlight).
 function bigPlay(league, s) {
-  if (s?.before && s.touchdown) return true;
   if (!s || !s.before || !(s.period >= (LATE[league] || 99))) return false;
   const before = s.before.home - s.before.away, after = s.home - s.away;
   if (s.turnover && Math.abs(before) <= 8) return true;
@@ -116,6 +116,12 @@ function bigPlay(league, s) {
   if (Math.sign(before) !== Math.sign(after)) return true;
   if (league === 'nfl' || league === 'ncaaf') return Math.abs(after) <= 8 && Math.abs(before) > 8;
   return false;
+}
+
+// A verified play that ranks ahead of ordinary plays: one that changed the game, or any touchdown
+// or takeaway with a verified score.
+function highlight(league, s) {
+  return bigPlay(league, s) || !!(s?.before && (s.touchdown || s.turnover));
 }
 
 // Repeated provider versions collapse by verified play id, otherwise by source and clip id.
@@ -139,6 +145,7 @@ function orderResultClips(clips) {
     || Number(condensed(b)) - Number(condensed(a))
     || Number(b.kind === 'compilation') - Number(a.kind === 'compilation')
     || Number(bigPlay(b.league, b.play_score)) - Number(bigPlay(a.league, a.play_score))
+    || Number(highlight(b.league, b.play_score)) - Number(highlight(a.league, a.play_score))
     || clipTime(b) - clipTime(a) || cmp(clipKey(a), clipKey(b)));
 }
 
@@ -146,6 +153,7 @@ function orderResultClips(clips) {
 function orderLiveClips(clips) {
   return clips.filter(c => c.kind === 'play').sort((a, b) =>
     Number(bigPlay(b.league, b.play_score)) - Number(bigPlay(a.league, a.play_score))
+    || Number(highlight(b.league, b.play_score)) - Number(highlight(a.league, a.play_score))
     || clipTime(b) - clipTime(a) || cmp(clipKey(a), clipKey(b)));
 }
 
@@ -355,6 +363,6 @@ function recentlySettled(picks, now = Date.now()) {
 module.exports = {
   RECHECK_MS, RECENT_POLL_MS, recentlySettled,
   flagOf, phaseOf, close, areas, followedTeams, alumniLine, stripGames, bigPlay, dedupe,
-  orderResultClips, orderLiveClips, sourceName, duration, linkable, games, standing, crowdLine,
+  highlight, orderResultClips, orderLiveClips, sourceName, duration, linkable, games, standing, crowdLine,
   pickResult, pickName, forYou, newsLeagues, topStories, aroundTheLeagues, HOME_LEAGUES, keyOf, gameKey,
 };

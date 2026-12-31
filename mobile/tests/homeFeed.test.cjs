@@ -135,3 +135,20 @@ test('picks graded in the last two days keep Home re-reading results', () => {
   assert.equal(recentlySettled([{ settledAt: null }, { result: null }], now), false);
   assert.equal(recentlySettled(null, now), false);
 });
+
+test('every touchdown is a highlight, but only a game-changer outranks it', () => {
+  const h = require('../homeFeed.cjs');
+  // CLE at BAL, 2026-12-27: Q4 1:37 fumble-return touchdown, 13-20 to 19-20; the extra point is apart.
+  const ward = { period: 4, clock: '1:37', away: 19, home: 20, before: { away: 13, home: 20 }, touchdown: true,
+    conversion: { points: 1, team: 'away', away: 20, home: 20 } };
+  const early = { period: 1, away: 0, home: 6, before: { away: 0, home: 0 }, touchdown: true };
+  assert.equal(h.highlight('nfl', ward), true);
+  assert.equal(h.bigPlay('nfl', ward), false);
+  assert.equal(h.highlight('nfl', early), true);
+  assert.equal(h.bigPlay('nfl', early), false);
+  const clip = (id, s, at) => ({ league: 'nfl', game_id: '1', provider: 'nfl', clip_id: id, kind: 'play', play_score: s, occurred_at: at });
+  const tie = clip('tie', { period: 4, away: 20, home: 20, before: { away: 17, home: 20 } }, '2026-12-28T01:00:00Z');
+  const td = clip('td', early, '2026-12-28T02:00:00Z');
+  const plain = clip('plain', { period: 2, away: 3, home: 0, before: { away: 0, home: 0 } }, '2026-12-28T03:00:00Z');
+  assert.deepEqual(h.orderLiveClips([plain, td, tie]).map(c => c.clip_id), ['tie', 'td', 'plain']);
+});

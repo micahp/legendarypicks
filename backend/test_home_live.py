@@ -141,7 +141,8 @@ def test_nfl_context_uses_only_existing_summary_and_exact_event():
     url = espn_client._SITE.format(path="football/nfl") + "/summary?event=" + event
     summary = {"header": {"id": event}, "plays": [
         dict(id=event+"4113", homeScore=21, awayScore=7, period={"number": 4}),
-        dict(id=event+"4114", homeScore=21, awayScore=13, period={"number": 4}, clock={"displayValue": "1:15"})]}
+        dict(id=event+"4114", homeScore=21, awayScore=13, period={"number": 4}, clock={"displayValue": "1:15"},
+             type={"text": "Passing Touchdown"})]}
     with patch.dict(espn_client._CACHE, {url: (time.time() + 10, summary)}), patch.object(espn_client, "summary") as upstream:
         assert get()["play_score"]["before"] == {"away": 7, "home": 21}
         summary["header"]["id"] = "wrong"
