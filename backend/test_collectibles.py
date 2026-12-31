@@ -230,6 +230,71 @@ class Packs(unittest.TestCase):
         self.assertEqual(c.pack_title("nhl", info), "Battle of Alberta")
 
 
+class Corrections(unittest.TestCase):
+    """A final corrected after grading (Discussion 82): rewards follow the new grade."""
+
+    def _store_final(self, con):
+        from settlement import stored_summary
+        stored_summary.ensure_table(con)
+        con.execute("INSERT INTO game_summaries VALUES('nhl', ?, ?, 'post', 1, '2026-12-29T05:00Z', 'test')",
+                    (GAME, json.dumps(FINAL)))
+        con.commit()
+
+    def _graded_night(self, winner="win"):
+        con = _db()
+        Packs._night(None, con, "d1", winner_result=winner)
+        c.run(con, lambda *_: FINAL, BOLDY_OT + 60 * MIN_)
+        return con
+
+    def test_a_win_corrected_to_a_loss_revokes_the_winner_card_and_the_pack_and_both_come_back(self):
+        con = self._graded_night()
+        pack = c.my_collection(con, "d1", None)["packs"][0]
+        c.open_pack(con, pack["code"], "d1", None)
+        self.assertEqual(len(c.my_collection(con, "d1", None)["cards"]), 6)
+        con.execute("UPDATE predictions SET result='loss', settled_at=?", (c.now_ms(),))
+        report = c.reconcile_corrections(con)
+        self.assertEqual(report["cards"], {"revoked": 1, "reinstated": 0})
+        self.assertEqual(report["packs"]["revoked"], 1)
+        mine = c.my_collection(con, "d1", None)
+        self.assertEqual(mine["packs"], [])
+        self.assertEqual(sorted(x["ribbon"] for x in mine["cards"] if x["status"] == "active"),
+                         ["Next goal scorer", "Next goal scorer"])
+        voided = {x["ribbon"]: x["voidReason"] for x in mine["cards"] if x["status"] == "void"}
+        self.assertEqual(voided, {"Game winner": c.CORRECTED, "Game night": c.PACK_REVOKED})
+        self.assertIsNone(c.open_pack(con, pack["code"], "d1", None))
+        # Running again changes nothing.
+        again = c.reconcile_corrections(con)
+        self.assertEqual((again["cards"]["revoked"], again["packs"]["revoked"]), (0, 0))
+        # Corrected back: the same card and the same pack return, nothing duplicated.
+        con.execute("UPDATE predictions SET result='win', settled_at=?", (c.now_ms(),))
+        back = c.reconcile_corrections(con)
+        self.assertEqual((back["cards"]["reinstated"], back["packs"]["reinstated"], back["packs"]["awarded"]), (1, 1, 0))
+        mine = c.my_collection(con, "d1", None)
+        self.assertEqual([p["code"] for p in mine["packs"]], [pack["code"]])
+        self.assertEqual(sum(1 for x in mine["cards"] if x["status"] == "active"), 6)
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM collectible_cards").fetchone()[0], 6)
+
+    def test_a_loss_corrected_to_a_win_issues_the_card_and_awards_the_pack(self):
+        con = self._graded_night(winner="loss")
+        self._store_final(con)
+        self.assertEqual(c.my_collection(con, "d1", None)["packs"], [])
+        self.assertEqual(c.games_to_settle(con), [])  # The final was already judged.
+        con.execute("UPDATE predictions SET result='win', settled_at=?", (c.now_ms(),))
+        report = c.run(con, lambda *_: FINAL, BOLDY_OT + 60 * MIN_)
+        self.assertEqual((report["winner_cards"], report["corrections"]["packs"]["awarded"]), (1, 1))
+        self.assertEqual(len(c.my_collection(con, "d1", None)["packs"]), 1)
+
+    def test_welcome_packs_are_never_judged(self):
+        con = _db()
+        _scoreboard(con)
+        with unittest.mock.patch.object(c, "now_ms", return_value=NOW):
+            pack = c.claim_welcome_pack(con, "nhl", GAME, "d9", None, FINAL)
+        # d9 made no picks on this game; an earned pack would be revoked, a welcome pack is not.
+        self.assertEqual(c.rejudge_packs(con, "nhl", GAME)["revoked"], 0)
+        self.assertEqual(c.welcome_pack(con, "d9", None)["code"], pack["code"])
+        self.assertEqual(len(c.open_pack(con, pack["code"], "d9", None)["cards"]), 3)
+
+
 def _scoreboard(con, game_id=GAME, start="2026-12-28T19:00Z", state="post"):
     if not c._has_table(con, "scoreboard_snapshots"):
         con.execute("CREATE TABLE scoreboard_snapshots (league TEXT, game_date TEXT, game_id TEXT, payload TEXT,"

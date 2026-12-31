@@ -381,13 +381,73 @@ def settle_sports_picks():
                     (now, "win" if won else "loss", points, share, int(won), pick["id"]),
                 )
                 settled += 1
+        corrected = _recheck_settled(con, now, unsettleable)
         con.commit()
     return {
         "settled": settled,
         "voided": voided,
         "pending": pending,
+        "corrected": corrected,
         "unsettleable": unsettleable,
     }
+
+
+# A publisher can correct a final after we graded it (Discussion 82). Picks graded in the last
+# RECHECK_MS are compared with the newest stored final; a changed outcome is re-graded, and its
+# settled_at moves to now so readers that refresh recent results pick it up. The crowd share
+# stays the one recorded at the first grade. collectibles.reconcile_corrections then revokes or
+# reinstates the cards and packs that depended on the old grade.
+RECHECK_MS = 48 * 3600 * 1000
+
+
+def _recheck_settled(con, now, unsettleable):
+    corrected = 0
+    recent = con.execute(
+        "SELECT DISTINCT league, game_id, match_key FROM predictions"
+        " WHERE device_id IS NOT NULL AND settled_at IS NOT NULL AND settled_at >= ?",
+        (now - RECHECK_MS,),
+    ).fetchall()
+    for game in recent:
+        snapshot = con.execute(
+            "SELECT payload FROM scoreboard_snapshots WHERE league=? AND game_id=? AND state='post'"
+            " ORDER BY fetched_at DESC LIMIT 1", (game["league"], game["game_id"]),
+        ).fetchone()
+        if not snapshot:
+            continue
+        try:
+            outcome, reason = _published_outcome(game["league"], json.loads(snapshot["payload"]))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            outcome, reason = None, "invalid_snapshot_json"
+        if outcome is None:
+            # Never re-grade from an unreadable final; the earlier grade stands and is reported.
+            unsettleable.append({"league": game["league"], "gameId": game["game_id"],
+                                 "matchKey": game["match_key"], "reason": "recheck_" + str(reason)})
+            continue
+        counts = None
+        for pick in con.execute(
+            "SELECT id, side, result, crowd_share_at_lock FROM predictions WHERE league=? AND match_key=?"
+            " AND device_id IS NOT NULL AND settled_at IS NOT NULL AND settled_at >= ?",
+            (game["league"], game["match_key"], now - RECHECK_MS),
+        ).fetchall():
+            if outcome == "void":
+                if pick["result"] != "void":
+                    con.execute("UPDATE predictions SET settled_at=?, result='void', points=NULL,"
+                                " crowd_share_at_lock=NULL, correct=NULL WHERE id=?", (now, pick["id"]))
+                    corrected += 1
+                continue
+            won = pick["side"] == outcome
+            if pick["result"] == ("win" if won else "loss"):
+                continue
+            share = pick["crowd_share_at_lock"]
+            if share is None:
+                counts = counts or _tally(con, game["league"], game["match_key"])
+                total = sum(counts.values())
+                share = counts.get(pick["side"], 0) / total if total else None
+            points = 1.0 + _CONTRARIAN_K * (1.0 - share) if won and share is not None else (1.0 if won else 0.0)
+            con.execute("UPDATE predictions SET settled_at=?, result=?, points=?, crowd_share_at_lock=?,"
+                        " correct=? WHERE id=?", (now, "win" if won else "loss", points, share, int(won), pick["id"]))
+            corrected += 1
+    return corrected
 
 
 @router.get("/api/sports/predict")

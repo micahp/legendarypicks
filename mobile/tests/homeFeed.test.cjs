@@ -126,3 +126,12 @@ test('Alief keeps its label while selecting the Houston market', () => {
   assert.ok(town.teams.includes('Houston Rockets'));
   assert.ok(!town.teams.includes('Dallas Mavericks'));
 });
+
+test('picks graded in the last two days keep Home re-reading results', () => {
+  const { recentlySettled, RECHECK_MS } = require('../homeFeed.cjs');
+  const now = Date.parse('2026-12-30T18:00:00Z');
+  assert.equal(recentlySettled([{ settledAt: now - 3600e3 }], now), true);
+  assert.equal(recentlySettled([{ settledAt: now - RECHECK_MS - 1 }], now), false);
+  assert.equal(recentlySettled([{ settledAt: null }, { result: null }], now), false);
+  assert.equal(recentlySettled(null, now), false);
+});

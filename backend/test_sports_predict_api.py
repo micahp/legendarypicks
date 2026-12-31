@@ -272,7 +272,7 @@ def test_stored_final_settles_without_publisher_fetch(tmp_path):
         con.commit()
     with patch.object(games, "_db", lambda: _connection(path)):
         assert predictions.settle_sports_picks() == {
-            "settled": 3, "voided": 0, "pending": 0, "unsettleable": [],
+            "settled": 3, "voided": 0, "pending": 0, "corrected": 0, "unsettleable": [],
         }
     with closing(_connection(path)) as con:
         rows = con.execute("SELECT device_id,result,points FROM predictions ORDER BY device_id").fetchall()
@@ -308,7 +308,7 @@ def test_non_draw_league_ties_void_both_sides_end_to_end(tmp_path):
         report = predictions.settle_sports_picks()
 
     assert report == {
-        "settled": 14, "voided": 14, "pending": 0, "unsettleable": [],
+        "settled": 14, "voided": 14, "pending": 0, "corrected": 0, "unsettleable": [],
     }
     with closing(_connection(path)) as con:
         rows = con.execute(
@@ -344,6 +344,7 @@ def test_settlement_reports_unsettleable_final_and_retryable_pending(tmp_path):
         "settled": 0,
         "voided": 0,
         "pending": 1,
+        "corrected": 0,
         "unsettleable": [{
             "league": "nfl", "gameId": "broken", "matchKey": "nfl:broken",
             "reason": "invalid_snapshot_json",
@@ -411,6 +412,58 @@ def test_scheduled_settle_script_grades_open_picks_from_stored_finals(tmp_path, 
     assert json.loads(capsys.readouterr().out)["settled"] == 2
     assert mine["picks"][0]["result"] == "win"
     assert mine["record"] == {"wins": 1, "losses": 0, "voids": 0, "streak": 1}
+
+
+def test_a_corrected_final_regrades_recent_picks_and_their_rewards(tmp_path, capsys):
+    """Discussion 82: a final corrected after grading. The pick is re-graded, settled_at moves
+    so readers refresh it, the winner card is revoked, and a second correction reinstates it."""
+    import collectibles
+    import settle_sports_picks
+
+    path = tmp_path / "predict.db"
+    _create_db(path)
+    ended = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+    iso = ended.isoformat()
+    with closing(_connection(path)) as con:
+        collectibles.ensure_tables(con)
+        con.execute("""INSERT INTO predictions(
+            league,game_id,predicted_winner,created_at,device_id,match_key,side,
+            team_a,team_b,event_date,created_at_ms,lock_at
+        ) VALUES('nba','g9','x',?,'fan','nba:g9','A','Away','Home',?,1,2)""", (iso, ended.date().isoformat()))
+        con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+            "nba", ended.date().isoformat(), "g9", _payload("g9", iso, "post", "99", "101", "away"), "post", iso, iso))
+        con.commit()
+    with patch.object(games, "_db", lambda: _connection(path)), patch("_core.DB", str(path)):
+        assert settle_sports_picks.main() == 0
+        first = json.loads(capsys.readouterr().out)
+        assert (first["settled"], first["winner_cards"]) == (1, 1)
+        with closing(_connection(path)) as con:
+            graded_at = con.execute("SELECT settled_at FROM predictions").fetchone()[0]
+            # The publisher corrects the final: the home side won.
+            later = (ended + dt.timedelta(minutes=40)).isoformat()
+            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+                "nba", ended.date().isoformat(), "g9", _payload("g9", iso, "post", "103", "101", "home"), "post", iso, later))
+            con.commit()
+        assert settle_sports_picks.main() == 0
+        second = json.loads(capsys.readouterr().out)
+        assert second["corrected"] == 1
+        assert second["reward_corrections"]["cards"] == {"revoked": 1, "reinstated": 0}
+        mine = _body(predictions.get_my_sports_picks(None, "fan"))
+        assert mine["picks"][0]["result"] == "loss"
+        with closing(_connection(path)) as con:
+            row = con.execute("SELECT settled_at, points, correct FROM predictions").fetchone()
+            assert row["settled_at"] >= graded_at and (row["points"], row["correct"]) == (0.0, 0)
+            card = con.execute("SELECT status, void_reason FROM collectible_cards").fetchone()
+            assert tuple(card) == ("void", collectibles.CORRECTED)
+            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+                "nba", ended.date().isoformat(), "g9", _payload("g9", iso, "post", "99", "101", "away"), "post", iso,
+                (ended + dt.timedelta(minutes=80)).isoformat()))
+            con.commit()
+        assert settle_sports_picks.main() == 0
+        third = json.loads(capsys.readouterr().out)
+        assert (third["corrected"], third["reward_corrections"]["cards"]["reinstated"]) == (1, 1)
+        with closing(_connection(path)) as con:
+            assert tuple(con.execute("SELECT COUNT(*), MIN(status) FROM collectible_cards").fetchone()) == (1, "active")
 
 
 def _seed_live_and_final(path):

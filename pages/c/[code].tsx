@@ -12,7 +12,7 @@ type Card = {
   code: string; kind: string; league: string; gameId: string; subject: string; name: string
   team?: string; teamName?: string; color?: string; altColor?: string; jersey?: string; ribbon: string
   away?: string; home?: string; gameDate?: string; lockedAt?: number; eventAt?: number; eventLabel?: string
-  statLine?: string; signature?: string; status?: string
+  statLine?: string; signature?: string; status?: string; voidReason?: string | null
   rarity?: { count: number; total: number; percent: number | null; text: string } | null
   photo?: { url: string; credit?: string; license?: string; source?: string; focal?: { x: number; y: number } } | null
   clip?: { url?: string; title?: string } | null
@@ -125,7 +125,11 @@ export default function SharedCard({ card, error }: { card: Card | null; error: 
       {card && (
         <>
           <h1>{card.kind === 'game_night' ? 'GAME NIGHT' : 'CALLED IT!'}</h1>
-          {card.status === 'void' && <p className="err">This card was voided: the goal it was earned on was taken off the board.</p>}
+          {card.status === 'void' && <p className="err">{card.voidReason === 'result_corrected'
+            ? 'This card was voided: the game\'s final result was corrected and the pick no longer won.'
+            : card.voidReason === 'pack_revoked'
+              ? 'This card was voided: a corrected result means its pack was no longer earned.'
+              : 'This card was voided: the goal it was earned on was taken off the board.'}</p>}
           <button className={`card ${flipped ? 'flipped' : ''}`} onClick={() => setFlipped(f => !f)} aria-label={flipped ? 'Show the front' : 'Flip the card'}>
             <Front card={card} />
             <Back card={card} />

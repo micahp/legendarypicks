@@ -202,10 +202,33 @@ export interface ForYouState {
   savedGoal: string | null; setSavedGoal: (gameId: string | null) => void
 }
 
+// A publisher can correct a final after it was graded, and the server re-grades picks settled in
+// the last two days (routers/games/predictions.py RECHECK_MS) every half hour. While the fan has
+// such a pick, Home reads picks and cards again every RECENT_POLL_MS, and whenever the tab comes
+// back, so a corrected result and its revoked or restored card show without a reload.
+export const RECHECK_MS = 48 * 3600 * 1000
+export const RECENT_POLL_MS = 3 * 60 * 1000
+export const recentlySettled = (picks: Remote<PickRow[]>, now = Date.now()) =>
+  Array.isArray(picks) && picks.some(p => typeof p.settledAt === 'number' && now - p.settledAt < RECHECK_MS)
+
+export function useRecentResults(picks: PicksState, refreshCards: () => void) {
+  const watching = recentlySettled(picks.picks)
+  const { refresh } = picks
+  useEffect(() => {
+    const again = () => { void refresh(); refreshCards() }
+    const back = () => { if (document.visibilityState === 'visible') again() }
+    document.addEventListener('visibilitychange', back)
+    const timer = watching ? window.setInterval(() => { if (document.visibilityState === 'visible') again() }, RECENT_POLL_MS) : undefined
+    return () => { document.removeEventListener('visibilitychange', back); if (timer) clearInterval(timer) }
+  }, [watching, refresh, refreshCards])
+}
+
 export function useForYou(games: SlateGame[], stories: StoryCard[], momentLeagues: string[] = [], revision?: string, moments: SlateGame[] = []): ForYouState {
   const picks = useMyPicks()
-  const [cardRevision, refreshCards] = useState(0)
+  const [cardRevision, setCardRevision] = useState(0)
+  const refreshCards = useCallback(() => setCardRevision(n => n + 1), [])
   const cards = useMyCards(cardRevision)
+  useRecentResults(picks, refreshCards)
   const last = useRef<string | undefined>(undefined)
   const phases = useRef(new Map(games.map(g => [keyOf(g.league, g.game_id), g.state])))
   useEffect(() => {
@@ -215,11 +238,11 @@ export function useForYou(games: SlateGame[], stories: StoryCard[], momentLeague
     const pending = Array.isArray(picks.picks) && picks.picks.some(p => !p.result && finals.includes(p.matchKey))
     if (changed || (last.current && pending)) {
       void picks.refresh()
-      refreshCards(n => n + 1)
+      refreshCards()
     }
     last.current = revision
     phases.current = new Map(games.map(g => [keyOf(g.league, g.game_id), g.state]))
-  }, [revision, games, picks.picks, picks.refresh])
+  }, [revision, games, picks.picks, picks.refresh, refreshCards])
   const { live, read } = useLiveMarkets(games, picks.picks)
   const readLive = useCallback((league: string, gameId: string) => read(league, gameId, true), [read])
   const [chosen, setChosen] = useChosenLeagues()

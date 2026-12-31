@@ -118,6 +118,25 @@ describe('homepage edition', () => {
     expect(within(strip.querySelector(`a[href="${canceled.link}"]`) as HTMLElement).queryByText('Final')).toBeNull()
   })
 
+  it('shows a corrected result: a win re-graded as a loss when the fan comes back to the tab', async () => {
+    const g = { ...edition.scoreboard[0], state: 'post', status: 'STATUS_FINAL', status_detail: 'Final',
+      away: { ...edition.scoreboard[0].away, score: '20' }, home: { ...edition.scoreboard[0].home, score: '23' } }
+    const key = `${g.league}:${g.game_id}`
+    let result = 'win'
+    ;(global as any).fetch = jest.fn((url: string) => {
+      if (url === '/api/home/edition') return Promise.resolve({ ok: true, json: () => Promise.resolve({ ...edition, scoreboard: [g] }) })
+      if (url.startsWith('/api/sports/picks/me')) return Promise.resolve({ ok: true, json: () => Promise.resolve({ picks: [
+        { league: g.league, matchKey: key, side: 'A', result, settledAt: Date.now() - 3600 * 1000 }] }) })
+      return respond(url)
+    })
+    await act(async () => { render(<Home />) })
+    await waitFor(() => expect(screen.getAllByText(`Your pick · ${g.away.abbrev} · win`).length).toBeGreaterThan(0))
+    result = 'loss'
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(screen.getAllByText(`Your pick · ${g.away.abbrev} · loss`).length).toBeGreaterThan(0))
+    expect(screen.queryByText(`Your pick · ${g.away.abbrev} · win`)).toBeNull()
+  })
+
   it('says the edition could not load instead of drawing numbers', async () => {
     (global as any).fetch = jest.fn(() => Promise.reject(new Error('down')))
     await act(async () => { render(<Home />) })

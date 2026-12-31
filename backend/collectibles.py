@@ -631,24 +631,19 @@ def pack_title(league: str, info: Dict[str, Any]) -> str:
     return RIVALRIES.get((league, pair)) or "Game Night"
 
 
-def award_packs(con: sqlite3.Connection, league: str, game_id: str, summary: Dict[str, Any]) -> Tuple[int, bool]:
-    """At the final: a pack for every fan whose picks on this game were all correct.
-
-    Returns (packs awarded, waiting). Waiting means a pick on the game is not graded yet, so
-    the night cannot be judged and the job must look at this game again."""
-    info = game_info(summary)
-    if not (info["state"] == "post" and info["completed"]):
-        return 0, True
+def night_results(con: sqlite3.Connection, league: str, game_id: str) -> Optional[Dict[str, Dict[str, Any]]]:
+    """Every fan's graded picks on one game, by device: {"account", "results"}. None while any
+    pick on the game is still ungraded, because the night cannot be judged yet."""
     if con.execute("SELECT 1 FROM live_picks WHERE league=? AND game_id=? AND settled_at IS NULL",
                    (league, str(game_id))).fetchone():
-        return 0, True
+        return None
     owners: Dict[str, Dict[str, Any]] = {}
     for row in con.execute("SELECT device_id, account_id, result FROM live_picks WHERE league=? AND game_id=?",
                            (league, str(game_id))).fetchall():
         o = owners.setdefault(row["device_id"], {"account": row["account_id"], "results": []})
         o["account"] = o["account"] or row["account_id"]
         o["results"].append(row["result"])
-    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='predictions'").fetchone():
+    if _has_table(con, "predictions"):
         cols = {r[1] for r in con.execute("PRAGMA table_info(predictions)")}
         account = "account_id" if "account_id" in cols else "NULL AS account_id"
         for row in con.execute("SELECT device_id, " + account + ", result, settled_at FROM predictions"
@@ -657,14 +652,33 @@ def award_packs(con: sqlite3.Connection, league: str, game_id: str, summary: Dic
             if row["device_id"] not in owners:
                 continue  # A winner pick alone cannot reach three picks.
             if row["settled_at"] is None:
-                return 0, True  # Wait for the winner pick to be graded before judging the night.
+                return None  # Wait for the winner pick to be graded before judging the night.
             owners[row["device_id"]]["results"].append(row["result"])
+    return owners
+
+
+def earns_pack(results: List[Optional[str]]) -> bool:
+    graded = [r for r in results if r in ("win", "loss")]
+    return len(graded) >= PACK_MIN_PICKS and all(r == "win" for r in graded)
+
+
+def award_packs(con: sqlite3.Connection, league: str, game_id: str, summary: Dict[str, Any]) -> Tuple[int, bool]:
+    """At the final: a pack for every fan whose picks on this game were all correct.
+
+    Returns (packs awarded, waiting). Waiting means a pick on the game is not graded yet, so
+    the night cannot be judged and the job must look at this game again."""
+    info = game_info(summary)
+    if not (info["state"] == "post" and info["completed"]):
+        return 0, True
+    owners = night_results(con, league, game_id)
+    if owners is None:
+        return 0, True
     performers = None
     awarded = 0
     t = now_ms()
     for device_id, owner in owners.items():
         graded = [r for r in owner["results"] if r in ("win", "loss")]
-        if len(graded) < PACK_MIN_PICKS or any(r != "win" for r in graded):
+        if not earns_pack(owner["results"]):
             continue
         if con.execute("SELECT 1 FROM collectible_packs WHERE device_id=? AND league=? AND game_id=?",
                        (device_id, league, str(game_id))).fetchone():
@@ -862,6 +876,7 @@ def pack_view(row: Dict[str, Any]) -> Dict[str, Any]:
         "homeColor": row["home_color"], "gameDate": row["game_date"], "picksCorrect": row["picks_correct"],
         "picksTotal": row["picks_total"], "cardCount": row["card_count"], "openedAt": row["opened_at"],
         "kind": "welcome" if row.get("is_welcome") else "earned",
+        "status": "void" if row.get("cards_held") and not row.get("cards_active") else "active",
         "createdAt": row["created_at"],
     }
 
@@ -900,7 +915,8 @@ def my_collection(con: sqlite3.Connection, device_id: str, account_id: Optional[
     if game_id:
         pwhere += " AND p.game_id=?"
         pparams.append(str(game_id))
-    packs = con.execute(_PACKS + " WHERE " + pwhere + " ORDER BY p.created_at DESC, p.id DESC", pparams).fetchall()
+    packs = con.execute("SELECT * FROM (" + _PACKS + " WHERE " + pwhere + ") WHERE 1" + _LIVE_PACK
+                        + " ORDER BY created_at DESC, id DESC", pparams).fetchall()
     clips: Dict[Tuple[str, str], Dict[str, Any]] = {}
     out_cards = []
     for row in cards:
@@ -911,15 +927,19 @@ def my_collection(con: sqlite3.Connection, device_id: str, account_id: Optional[
     return {"cards": out_cards, "packs": [pack_view(dict(r)) for r in packs]}
 
 
-_PACKS = ("SELECT p.*, (w.pack_id IS NOT NULL) AS is_welcome FROM collectible_packs p"
-          " LEFT JOIN collectible_welcome w ON w.pack_id=p.id")
+_PACKS = ("SELECT p.*, (w.pack_id IS NOT NULL) AS is_welcome,"
+          " (SELECT COUNT(*) FROM collectible_cards c WHERE c.pack_id=p.id) AS cards_held,"
+          " (SELECT COUNT(*) FROM collectible_cards c WHERE c.pack_id=p.id AND c.status='active') AS cards_active"
+          " FROM collectible_packs p LEFT JOIN collectible_welcome w ON w.pack_id=p.id")
+# A pack revoked by a corrected result (see corrections) has cards and none active.
+_LIVE_PACK = " AND NOT (cards_held > 0 AND cards_active = 0)"
 
 
 def open_pack(con: sqlite3.Connection, code: str, device_id: str, account_id: Optional[str]) -> Optional[Dict[str, Any]]:
     where, params = _owner_clause(device_id, account_id, "p")
     row = con.execute(_PACKS + " WHERE p.code=? AND " + where, [code] + params).fetchone()
-    if not row:
-        return None
+    if not row or (row["cards_held"] and not row["cards_active"]):
+        return None  # Not this fan's, or revoked by a corrected result.
     if row["opened_at"] is None:
         con.execute("UPDATE collectible_packs SET opened_at=? WHERE id=?", (now_ms(), row["id"]))
         con.commit()
@@ -1000,6 +1020,97 @@ def claim(con: sqlite3.Connection, device_id: str, account_id: str) -> int:
     return n
 
 
+# --------------------------------------------------------------------------- corrections
+#
+# A publisher can correct a final after it was graded (Discussion 82: a pick shown as a win that
+# became a loss). routers/games/predictions.py re-grades winner picks settled in the last
+# RECHECK_MS against the newest stored final; this section makes the rewards follow.
+#
+# * A winner card whose pick is no longer a win is voided with CORRECTED; it comes back, the same
+#   card with the same code, if a later correction makes the pick a win again.
+# * A game pack whose night no longer earns one has every card voided with PACK_REVOKED, and the
+#   pack is hidden from the collection; it comes back the same way. collectible_packs itself is
+#   never altered: a pack is revoked when it has cards and none is active.
+# * A fan whose corrected night now earns a pack gets one from the stored completed summary.
+# Welcome packs are gifts, never judged.
+
+CORRECTED = "result_corrected"
+PACK_REVOKED = "pack_revoked"
+RECHECK_MS = 48 * 3600 * 1000
+
+
+def reconcile_winner_cards(con: sqlite3.Connection) -> Dict[str, int]:
+    out = {"revoked": 0, "reinstated": 0}
+    if not _has_table(con, "predictions"):
+        return out
+    out["revoked"] = con.execute(
+        "UPDATE collectible_cards SET status='void', void_reason=? WHERE status='active'"
+        " AND source LIKE 'prediction:%' AND EXISTS (SELECT 1 FROM predictions p WHERE"
+        " 'prediction:' || p.id = collectible_cards.source AND (p.result IS NULL OR p.result != 'win'))",
+        (CORRECTED,)).rowcount
+    out["reinstated"] = con.execute(
+        "UPDATE collectible_cards SET status='active', void_reason=NULL WHERE status='void' AND void_reason=?"
+        " AND source LIKE 'prediction:%' AND EXISTS (SELECT 1 FROM predictions p WHERE"
+        " 'prediction:' || p.id = collectible_cards.source AND p.result='win' AND p.settled_at IS NOT NULL)",
+        (CORRECTED,)).rowcount
+    con.commit()
+    return out
+
+
+def rejudge_packs(con: sqlite3.Connection, league: str, game_id: str) -> Dict[str, int]:
+    """Make one game's earned packs match its graded picks as they stand now."""
+    out = {"revoked": 0, "reinstated": 0, "awarded": 0, "waiting": 0}
+    owners = night_results(con, league, game_id)
+    if owners is None:
+        out["waiting"] = 1
+        return out
+    packs = con.execute(
+        "SELECT p.id, p.device_id, (SELECT COUNT(*) FROM collectible_cards c WHERE c.pack_id=p.id AND c.status='active') AS active,"
+        " (SELECT COUNT(*) FROM collectible_cards c WHERE c.pack_id=p.id) AS cards"
+        " FROM collectible_packs p LEFT JOIN collectible_welcome w ON w.pack_id=p.id"
+        " WHERE p.league=? AND p.game_id=? AND w.pack_id IS NULL", (league, str(game_id))).fetchall()
+    held = set()
+    for pack in packs:
+        held.add(pack["device_id"])
+        earned = earns_pack((owners.get(pack["device_id"]) or {}).get("results") or [])
+        if not earned and pack["active"]:
+            con.execute("UPDATE collectible_cards SET status='void', void_reason=? WHERE pack_id=? AND status='active'",
+                        (PACK_REVOKED, pack["id"]))
+            out["revoked"] += 1
+        elif earned and pack["cards"] and not pack["active"]:
+            con.execute("UPDATE collectible_cards SET status='active', void_reason=NULL WHERE pack_id=? AND void_reason=?",
+                        (pack["id"], PACK_REVOKED))
+            out["reinstated"] += 1
+    con.commit()
+    if any(earns_pack(o["results"]) for d, o in owners.items() if d not in held):
+        summary = completed_summary(con, league, game_id)
+        if summary is None:
+            out["waiting"] = 1  # The stored final is missing; the next pass tries again.
+        else:
+            out["awarded"], waiting = award_packs(con, league, game_id, summary)
+            out["waiting"] = int(waiting)
+    return out
+
+
+def reconcile_corrections(con: sqlite3.Connection, now: Optional[int] = None) -> Dict[str, Any]:
+    """Revoke and reinstate rewards for every game with a pick graded in the last RECHECK_MS."""
+    con.row_factory = sqlite3.Row
+    since = (now_ms() if now is None else int(now)) - RECHECK_MS
+    report: Dict[str, Any] = {"cards": reconcile_winner_cards(con),
+                              "packs": {"revoked": 0, "reinstated": 0, "awarded": 0, "waiting": 0}}
+    games = {(r[0], str(r[1])) for r in con.execute(
+        "SELECT DISTINCT league, game_id FROM live_picks WHERE settled_at >= ?", (since,))}
+    if _has_table(con, "predictions"):
+        games |= {(r[0], str(r[1])) for r in con.execute(
+            "SELECT DISTINCT league, game_id FROM predictions WHERE device_id IS NOT NULL AND settled_at >= ?", (since,))}
+    games |= {(r[0], str(r[1])) for r in con.execute(
+        "SELECT DISTINCT league, game_id FROM collectible_packs WHERE created_at >= ?", (since,))}
+    for league, game_id in sorted(games):
+        for k, v in rejudge_packs(con, league, game_id).items():
+            report["packs"][k] += v
+    return report
+
+
 # --------------------------------------------------------------------------- the scheduled job
 
 def games_to_settle(con: sqlite3.Connection) -> List[Tuple[str, str]]:
@@ -1039,6 +1150,7 @@ def run(con: sqlite3.Connection, fetch_summary, as_of_ms: Optional[int] = None) 
                 con.commit()
         report["games"].append(game_report)
     report["winner_cards"] = issue_winner_cards(con, summaries)
+    report["corrections"] = reconcile_corrections(con)
     return report
 
 

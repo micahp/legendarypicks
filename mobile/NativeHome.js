@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { API_BASE, getJson } from './apiClient.cjs';
 import { HOME_PATHS, bracketAction, eligibleFights, readJson } from './homeData.cjs';
 import { appPath, editionFeed, withLiveScores } from './homeEdition.cjs';
@@ -16,7 +16,7 @@ import { fromEdition } from './HomeEdition/scoreStrip.cjs';
 import FeaturedGames from './HomeEdition/FeaturedGames';
 import { Discoveries, FreeResearchToday, ResearchToday, TodayStories, TrendingResearch } from './HomeEdition/Sections';
 import { AroundTheLeagues, Band, Completed, ForYou, TopStories, Upcoming } from './HomeEdition/Feed';
-import { aroundTheLeagues, areas, followedTeams, forYou, games, newsLeagues, stripGames, topStories } from './homeFeed.cjs';
+import { RECENT_POLL_MS, aroundTheLeagues, areas, followedTeams, forYou, games, newsLeagues, recentlySettled, stripGames, topStories } from './homeFeed.cjs';
 import { requestJson } from './apiClient.cjs';
 import { useLpHeaders } from './GameCollectibles';
 
@@ -123,6 +123,16 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   latestPicks.current = myPicks;
   const [settlement, recheck] = useState(0);
   useReloadWhenActive(active);
+  // A corrected final re-grades a recent pick on the server: read picks and cards again while
+  // one is recent, and whenever the app comes back to the foreground.
+  const watching = myPicks.status === 'ready' && recentlySettled(myPicks.picks);
+  useEffect(() => {
+    if (!active) return;
+    const again = () => { latestPicks.current.reload(); recheck(n => n + 1); };
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') again(); });
+    const timer = watching ? setInterval(() => { if (AppState.currentState === 'active') again(); }, RECENT_POLL_MS) : null;
+    return () => { sub.remove(); if (timer) clearInterval(timer); };
+  }, [active, watching]);
   // The experiment's control cohort sees the same feed without competition promotion (off by default).
   const promote = myPicks.cohort !== 'feed_only';
   const lead = promote && myPicks.status === 'ready' ? homeLead({ picks: myPicks.picks, record: myPicks.record, items: myPicks.items }) : null;

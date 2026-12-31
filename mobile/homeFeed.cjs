@@ -343,7 +343,17 @@ function aroundTheLeagues(editorial, around, top, { now = Date.now() } = {}) {
   return out.sort((a, b) => (ms(b.published) ?? 0) - (ms(a.published) ?? 0) || cmp(a.key, b.key));
 }
 
+// A publisher can correct a final after it was graded; the server re-grades picks settled in the
+// last two days every half hour (backend routers/games/predictions.py RECHECK_MS). While the fan
+// has such a pick, Home reads picks and cards again every RECENT_POLL_MS and when the app returns.
+const RECHECK_MS = 48 * 3600 * 1000;
+const RECENT_POLL_MS = 3 * 60 * 1000;
+function recentlySettled(picks, now = Date.now()) {
+  return list(picks).some(p => Number.isFinite(p?.settledAt) && now - p.settledAt < RECHECK_MS);
+}
+
 module.exports = {
+  RECHECK_MS, RECENT_POLL_MS, recentlySettled,
   flagOf, phaseOf, close, areas, followedTeams, alumniLine, stripGames, bigPlay, dedupe,
   orderResultClips, orderLiveClips, sourceName, duration, linkable, games, standing, crowdLine,
   pickResult, pickName, forYou, newsLeagues, topStories, aroundTheLeagues, HOME_LEAGUES, keyOf, gameKey,
