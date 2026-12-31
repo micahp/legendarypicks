@@ -13,6 +13,7 @@ import { requestJson, getJson } from './apiClient.cjs';
 import { getDeviceId } from './deviceId';
 import { makeEvent, record, scores } from './activity.cjs';
 import { armFor, verifyPwhl } from './discovery.cjs';
+import { createChecks } from './liveChecks.cjs';
 
 const OUTBOX = 'discovery.outbox.v1';
 const MAX_OUTBOX = 300;
@@ -101,40 +102,35 @@ export async function flush() {
   }
 }
 
-// Live checks against Legendary Picks' own PWHL data. Results are kept for the session; a check
-// that times out or fails counts as not verified, so nothing unverified is ever shown.
-const results = {};
-const pending = {};
+// Live checks against Legendary Picks' own PWHL data (liveChecks.cjs): a check that gets no answer
+// shows nothing and is tried again, so one bad connection never hides an introduction for good.
 const TIMEOUT_MS = 4000;
 async function runCheck(check) {
   const [kind, ref] = check.split(':');
   const [teamId] = String(ref).split('/');
+  if (kind !== 'pwhl-team' && kind !== 'pwhl-player') return false;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    if (kind === 'pwhl-team') return verifyPwhl(check, { standings: await getJson('/pwhl/standings', { signal: controller.signal, maxAgeMs: 600000 }) });
-    if (kind === 'pwhl-player') return verifyPwhl(check, { roster: await getJson('/pwhl/teams/' + teamId + '/roster', { signal: controller.signal, maxAgeMs: 600000 }) });
-    return false;
+    const path = kind === 'pwhl-team' ? '/pwhl/standings' : '/pwhl/teams/' + teamId + '/roster';
+    const rows = await getJson(path, { signal: controller.signal, maxAgeMs: 600000 });
+    if (!Array.isArray(rows) || !rows.length) return null;
+    return verifyPwhl(check, kind === 'pwhl-team' ? { standings: rows } : { roster: rows });
   } catch {
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }
 }
+const live = createChecks(runCheck);
 // `revision` changes with every answer. A check that comes back after the answers changed only
 // updates the map; what shows is always computed from the current answers.
 export function useVerified(checks, revision) {
-  const [state, set] = useState({ revision, verified: { ...results } });
+  const [verified, set] = useState({ ...live.results });
   const key = checks.join(',');
   useEffect(() => {
-    let active = true;
-    set((old) => ({ revision, verified: { ...old.verified, ...results } }));
-    for (const check of checks) {
-      if (check in results) continue;
-      pending[check] = pending[check] || runCheck(check).then((ok) => { results[check] = ok; delete pending[check]; return ok; });
-      pending[check].then(() => { if (active) set((old) => ({ revision: old.revision, verified: { ...old.verified, ...results } })); });
-    }
-    return () => { active = false; };
+    set({ ...live.results });
+    return live.watch(checks, set);
   }, [key, revision]); // eslint-disable-line react-hooks/exhaustive-deps
-  return state.verified;
+  return verified;
 }

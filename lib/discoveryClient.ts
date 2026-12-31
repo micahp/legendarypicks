@@ -14,6 +14,7 @@ import { authFetch, sessionToken } from './session'
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const activityRules = require('../mobile/activity.cjs')
+const { createChecks } = require('../mobile/liveChecks.cjs')
 
 const PREFS = 'lp.prefs.v2'
 const OUTBOX = 'lp.discovery.outbox.v1'
@@ -146,9 +147,10 @@ export async function flush() {
   } catch { /* keep the outbox */ } finally { flushing = false }
 }
 
-// ---- Live checks against our own PWHL data ----
-const results: Record<string, boolean> = {}
-async function runCheck(check: string, verify: (c: string, d: any) => boolean): Promise<boolean> {
+// ---- Live checks against our own PWHL data (mobile/liveChecks.cjs, shared with the app) ----
+type Verify = (c: string, d: any) => boolean
+let verifyWith: Verify | null = null
+async function runCheck(check: string): Promise<boolean | null> {
   const [kind, ref] = check.split(':')
   const team = String(ref).split('/')[0]
   const ctl = new AbortController()
@@ -156,22 +158,20 @@ async function runCheck(check: string, verify: (c: string, d: any) => boolean): 
   try {
     const url = kind === 'pwhl-team' ? '/api/pwhl/standings' : '/api/pwhl/teams/' + encodeURIComponent(team) + '/roster'
     const r = await fetch(url, { signal: ctl.signal })
-    if (!r.ok) return false
-    const body = await r.json()
-    return verify(check, kind === 'pwhl-team' ? { standings: body } : { roster: body })
-  } catch { return false } finally { clearTimeout(timer) }
+    const rows = r.ok ? await r.json() : null
+    if (!verifyWith || !Array.isArray(rows) || !rows.length) return null
+    return verifyWith(check, kind === 'pwhl-team' ? { standings: rows } : { roster: rows })
+  } catch { return null } finally { clearTimeout(timer) }
 }
-export function useVerified(checks: string[], verify: ((c: string, d: any) => boolean) | null) {
-  const [verified, set] = useState<Record<string, boolean>>({ ...results })
+const liveChecks = createChecks(runCheck)
+export function useVerified(checks: string[], verify: Verify | null) {
+  const [verified, set] = useState<Record<string, boolean>>({ ...liveChecks.results })
   const key = checks.join(',')
   useEffect(() => {
     if (!verify) return
-    let live = true
-    for (const check of checks) {
-      if (check in results) continue
-      runCheck(check, verify).then((ok) => { results[check] = ok; if (live) set({ ...results }) })
-    }
-    return () => { live = false }
+    verifyWith = verify
+    set({ ...liveChecks.results })
+    return liveChecks.watch(checks, set)
   }, [key, verify]) // eslint-disable-line react-hooks/exhaustive-deps
   return verified
 }
