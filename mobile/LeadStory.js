@@ -28,9 +28,12 @@ function Shade({ id, stops }) {
 export default function LeadStory({ lead, onPress }) {
   const [broken, setBroken] = useState(null);
   const [creditOpen, setCreditOpen] = useState(false);
-  const image = lead.image && broken !== lead.image.uri ? lead.image : null;
+  const picture = lead.image && broken !== lead.image.uri ? lead.image : null;
+  // A photo fills the card. A headshot is a cut-out, so it stands on the team color above the text.
+  const face = picture && picture.headshot ? picture : null;
+  const image = face ? null : picture;
   // The photo's date and the credit its license requires open from the small "i".
-  const credit = image && [image.caption, image.credit !== image.disclosure ? image.credit : null].filter(Boolean).join(' · ');
+  const credit = picture && [picture.caption, picture.credit !== picture.disclosure ? picture.credit : null].filter(Boolean).join(' · ');
   const color = teamColor(lead.league, lead.team);
   const kicker = [LABEL[lead.league] || lead.league.toUpperCase(), GAME_STATE[lead.state]].filter(Boolean).join(' / ');
   return (
@@ -45,23 +48,25 @@ export default function LeadStory({ lead, onPress }) {
           {(image.testOnly || image.disclosure) && (
             <Text style={[s.badge, image.testOnly && s.badgeTest]}>{[image.testOnly ? 'Test only' : null, image.disclosure].filter(Boolean).join(' · ')}</Text>
           )}
-          {!!credit && (
-            <Pressable accessibilityRole="button" accessibilityLabel={creditOpen ? credit + '. Hide photo credit' : 'Photo credit'}
-              hitSlop={8} onPress={() => setCreditOpen(open => !open)} style={s.info}>
-              <Text style={creditOpen ? s.credit : s.infoMark}>{creditOpen ? credit : 'i'}</Text>
-            </Pressable>
-          )}
         </>
       ) : (
         <Shade id="leadTeam" stops={{ diagonal: true, list: [['0', color, 1], ['0.35', color, 1], ['1', '#0b0b0d', 1]] }} />
       )}
+      {face && <Image source={{ uri: face.uri }} recyclingKey={face.uri} cachePolicy="disk" contentFit="contain" contentPosition="bottom"
+        onError={() => setBroken(face.uri)} accessible={false} style={s.face} />}
       <View style={s.body}>
-        {!image && <View style={s.logo}><TeamLogo league={lead.league} team={{ abbrev: lead.team }} size={72} onDark /></View>}
+        {!picture && <View style={s.logo}><TeamLogo league={lead.league} team={{ abbrev: lead.team }} size={72} onDark /></View>}
         <Text style={s.kicker}>{kicker.toUpperCase()}</Text>
         <Text accessibilityRole="header" style={s.headline}>{lead.headline}</Text>
         {!!lead.body && <Text style={s.text} numberOfLines={4}>{lead.header ? lead.header.split(' · ')[0] + '. ' : ''}{lead.body}</Text>}
         <Text style={s.link}>Open game ›</Text>
       </View>
+      {!!credit && (
+        <Pressable accessibilityRole="button" accessibilityLabel={creditOpen ? credit + '. Hide photo credit' : 'Photo credit'}
+          hitSlop={8} onPress={() => setCreditOpen(open => !open)} style={s.info}>
+          <Text style={creditOpen ? s.credit : s.infoMark}>{creditOpen ? credit : 'i'}</Text>
+        </Pressable>
+      )}
     </Pressable>
   );
 }
@@ -70,6 +75,7 @@ export default function LeadStory({ lead, onPress }) {
 const s = StyleSheet.create({
   card: { minHeight: 380, borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end' },
   body: { padding: 20, gap: 10 },
+  face: { width: '100%', height: 200, marginTop: 16, marginBottom: -8 },
   logo: { marginBottom: 6 },
   kicker: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '800', letterSpacing: 0.8 },
   headline: { color: '#FFF', fontSize: 30, lineHeight: 33, fontWeight: '900', letterSpacing: -0.5 },

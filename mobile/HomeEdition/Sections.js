@@ -5,7 +5,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Theme } from '../ui';
 import TeamLogo from '../TeamLogo';
 import { teamColor } from '../teamColors.cjs';
-import { API_BASE, editorialUri } from '../homeData.cjs';
+import { API_BASE, editorialUri, headshotUri } from '../homeData.cjs';
 import { LEAGUE_LABEL, ago, appPath, clockCT, gameStatus, num, providerShort, rateText, windowResult, windowSummary } from '../homeEdition.cjs';
 import { LineBars, homeColors } from './ResearchCard';
 
@@ -72,13 +72,14 @@ function storyTeams(story) {
 function Picture({ image, league, game, names }) {
   const { c } = useHome();
   const [broken, setBroken] = useState(false);
-  const uri = image && editorialUri(image.url);
+  const headshot = headshotUri(image);
+  const uri = headshot || (image && editorialUri(image.url));
   if (uri && !broken) {
     const f = image.focal || {};
     return (
       <View style={{ aspectRatio: 16 / 9, backgroundColor: c.line }}>
-        <Image source={{ uri }} contentFit="cover" cachePolicy="disk" onError={() => setBroken(true)} accessible={false}
-          contentPosition={{ left: `${f.x ?? 50}%`, top: `${f.y ?? 35}%` }} style={StyleSheet.absoluteFill} />
+        <Image source={{ uri }} contentFit={headshot ? 'contain' : 'cover'} cachePolicy="disk" onError={() => setBroken(true)} accessible={false}
+          contentPosition={headshot ? 'bottom' : { left: `${f.x ?? 50}%`, top: `${f.y ?? 35}%` }} style={StyleSheet.absoluteFill} />
         {image.disclosure ? <Text style={styles.disclosure}>{image.disclosure}</Text> : null}
       </View>
     );

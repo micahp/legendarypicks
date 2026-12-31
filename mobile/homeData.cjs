@@ -70,6 +70,10 @@ function gamesForToday(rows, date) {
 // /editorial/x.jpg from the site, so the address is the API's own origin plus that path, and
 // any other kind of path is refused.
 const EDITORIAL_PATH = /^\/(?:api\/)?editorial\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpe?g|png|webp)$/i;
+// When the library has no photo of a player yet, the edition sends their ESPN headshot. Only that
+// exact address shape is accepted from another site.
+const HEADSHOT = /^https:\/\/a\.espncdn\.com\/i\/headshots\/[a-z-]+\/players\/full\/\d+\.png$/;
+const headshotUri = image => image && image.kind === 'headshot' && typeof image.url === 'string' && HEADSHOT.test(image.url) ? image.url : null;
 function editorialUri(path, apiBase = API_BASE) {
   if (typeof path !== 'string' || !EDITORIAL_PATH.test(path) || path.includes('..') || !apiBase) return null;
   return apiBase.replace(/\/api$/, '') + path;
@@ -83,7 +87,8 @@ function editionStory(lead, apiBase = API_BASE) {
   const f = lead?.featured;
   if (!lead?.headline || !lead.league || !f?.team) return null;
   const raw = lead.images?.mobile || null;
-  const uri = raw && editorialUri(raw.url, apiBase);
+  const headshot = headshotUri(raw);
+  const uri = headshot || (raw && editorialUri(raw.url, apiBase));
   const x = percent(raw?.focal?.x), y = percent(raw?.focal?.y);
   return {
     league: lead.league, team: f.team, player: f.player || null,
@@ -93,8 +98,8 @@ function editionStory(lead, apiBase = API_BASE) {
     image: uri ? {
       uri, focal: { x: x ?? 50, y: y ?? 35 }, credit: raw.credit || null,
       testOnly: !!raw.test_only, disclosure: raw.disclosure || null,
-      caption: raw.archive_caption || null,
+      caption: raw.archive_caption || null, ...(headshot ? { headshot: true } : {}),
     } : null,
   };
 }
-module.exports = {API_BASE,resolveApiBase,HOME_PATHS,editorialUri,editionLead,editionStory,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,featuredProp,poolOpen,conversations,gamesForToday};
+module.exports = {API_BASE,resolveApiBase,HOME_PATHS,editorialUri,headshotUri,editionLead,editionStory,PREVIEW_LEAGUES,dayKey,dayBuckets,readJson,eligibleFights,bracketAction,featuredProp,poolOpen,conversations,gamesForToday};

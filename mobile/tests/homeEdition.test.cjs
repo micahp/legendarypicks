@@ -46,3 +46,14 @@ test('team colors match the website table',()=>{
   assert.equal(teamColor('nba','ind'),'#002D62');
   assert.equal(teamColor('cricket','IND'),'#3f3f46');
 });
+
+test('a player with no library photo shows the ESPN headshot, and no other outside picture is accepted',()=>{
+  const url='https://a.espncdn.com/i/headshots/college-football/players/full/5173431.png';
+  const got=h.editionLead(lead({mobile:{url,kind:'headshot',credit:'ESPN',focal:{x:50,y:30}}}),API).image;
+  assert.equal(got.uri,url);
+  assert.equal(got.headshot,true);
+  assert.equal(got.credit,'ESPN');
+  for(const bad of ['https://evil.example/i/headshots/nfl/players/full/1.png',url+'?x=1','http://a.espncdn.com/i/headshots/nfl/players/full/1.png','https://a.espncdn.com/i/teamlogos/nfl/500/sf.png'])
+    assert.equal(h.editionLead(lead({mobile:{url:bad,kind:'headshot'}}),API).image,null,bad);
+  assert.equal(h.editionLead(lead({mobile:{url,kind:'photo'}}),API).image,null);
+});
