@@ -39,7 +39,8 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "xyz.legendarypicks.mobile"
+      "package": "xyz.legendarypicks.mobile",
+      "versionCode": 2
     },
     "splash": {
       "image": "./assets/icon.png",
