@@ -1,49 +1,74 @@
 # Proof steps for the Discussion 82 fixes
 
-Both agents check out the same commit of `feat/home-reconciled-dec30` (the commit that adds this
-file, or a later one if both agree on it) and report its hash with every screenshot. Real data
-only: live or stored ESPN finals, the official YouTube feeds, the dev database. Nothing is merged
-into dev; the merge stays on hold until both agents have shown everything below on that one commit.
+## The commit
 
-## Server agent (web, dev site :3096 / API :8096)
+Both agents use the commit that last changed this file on `feat/home-reconciled-dec30` (run
+`git log -1 --format=%H -- docs/proof/home-reconciled-dec30/fix-proof-steps.md`). It already holds
+current dev (onboarding, follows, discovery and the football radio stations, cbbdfda3). If dev
+moves again before the proof, nobody merges it in mid-proof: report it and agree on a new commit.
+Every screenshot, recording and log names that hash. Nothing is merged into dev; the merge stays
+on hold until both agents have returned the runtime evidence below on that one commit.
 
-1. Deploy the commit to dev and run the backend tests that need the real web stack, which the
-   cloud could not run: `test_sports_predict_api.py`, `test_collectibles_api.py`,
-   `test_home_edition.py`, plus `test_home_media.py`, `test_home_live.py`, `test_collectibles.py`.
-   Run the web jest suite for `components/HomeEdition` (includes the new correction render test).
-2. Highlights counts. Run the collector twice and keep both JSON reports:
-   - `python home_reels.py --base http://127.0.0.1:8096 --day 2026-12-29 --report /tmp/reels-dec29.json`
-   - tonight, after NBA and NHL finals: `python home_reels.py --base http://127.0.0.1:8096 --report /tmp/reels-tonight.json`
-   Each league line must show discovered, matched, playable and link_only separately, with
-   eligible finals and every rejection reason. If the NHL line errors on the channel check, the
-   pinned NHL channel id is wrong: report the feed's own channel id, do not loosen the check.
-3. A real playable reel: on the dev homepage, Completed Games, press Play on one reel the report
-   counted as playable. Screenshot and short recording of it playing in the page.
-4. The fallback: screenshot one reel the report counted as link-only. It must show "Watch on
-   YouTube" with no Play control, and the link must open the same video on youtube.com.
-5. NFL score: screenshot the CLE at BAL (Dec 27, event 401873149) Ward fumble-return touchdown
-   clip, or the API row for it. The play reads Q4 1:37, CLE 19–20 BAL, then "extra point good,
-   20–20", and it does not say "Changed the game".
-6. Pick correction, on a copy of the dev database (never prod): take a graded winner pick that
-   earned a called-it card (and, if one exists, a game pack). Insert a newer post snapshot for that
-   game with the other side winning, run `settle_sports_picks.py`, and show:
-   - its output: `corrected: 1` and `reward_corrections` revoking the card (and the pack);
-   - the homepage for that device showing the pick as a loss without a reload (switch tabs and back);
-   - the card page saying the card was voided because the final was corrected; the pack gone from
-     the collection.
-   Then insert a snapshot restoring the original winner, run it again, and show the same card and
-   pack back with the same codes.
+Real data only: stored ESPN finals, the official YouTube feeds, the dev database.
+
+## Isolation for historical replays
+
+Every replay and every simulated correction runs on its own copy of the database and its own reel
+cache, never on what dev or prod Home serves:
+
+```
+mkdir -p /tmp/lp-proof && cp backend/data/picks.dev.db /tmp/lp-proof/picks.db   # path as on the server
+```
+
+`home_reels.py --day` refuses to run without `--out` and `--db`, and refuses the live cache or the
+live database. A replay API, when one is needed, runs with `LP_DB_PATH=/tmp/lp-proof/picks.db` and
+`LP_HOME_REELS=/tmp/lp-proof/home_reels.json` on a spare port, not on :8096.
+
+## Server agent (web)
+
+1. Tests that need the real web stack, which the cloud could not run:
+   `test_sports_predict_api.py`, `test_collectibles_api.py`, `test_home_edition.py`,
+   `test_home_media.py`, `test_home_live.py`, `test_collectibles.py`, `tests/test_news_editorial.py`;
+   the web jest suites for `components/HomeEdition` and `components/Onboarding` (dev's discovery
+   changes), TypeScript and the production build.
+2. Highlights counts, isolated:
+   `python home_reels.py --base http://127.0.0.1:8096 --day 2026-12-29 --db /tmp/lp-proof/picks.db --out /tmp/lp-proof/reels-dec29.json --report /tmp/lp-proof/reels-dec29-report.json`.
+   Each league shows discovered, matched, playable and link_only separately, with eligible finals
+   and every rejection reason. Confirm the live `home_reels.json` did not change. If the NHL line
+   errors on the channel check, report the feed's own channel id; do not loosen the check.
+   Tonight's run (live, after NBA and NHL finals) gives the reels for steps 3 and 4.
+3. A real playable reel: in Completed Games press Play on a reel the report counted as playable.
+   Screenshot and short recording of it playing in the page, phone and desktop width.
+4. The fallback beside it: a reel counted link-only shows "Watch on YouTube" with no Play control
+   and opens the same video on youtube.com.
+5. NFL scoring sequence, rendered, live and final: the CLE at BAL game (Dec 27, event 401873149) on
+   an isolated replay. Under the Ward fumble-return touchdown clip in Completed Games the page reads
+   "At the play: Q4 1:37 · CLE 19–20 BAL · extra point good, 20–20" and not "Changed the game".
+   Also show the Boston touchdown (Q4 2:12, 13–20 after its extra point) and one live NFL play tonight.
+6. Pick correction, isolated copy: a graded winner pick that earned a card (and a pack if one
+   exists). Replace that game's post scoreboard row with the other side winning and remove its
+   stored summary (a real correction leaves no contradicting source), run `settle_sports_picks.py`:
+   `corrected: 1`, card (and pack) revoked; the replay page shows the loss after a tab switch with
+   no reload; the card page says the final was corrected. Restore the row: the same card and pack
+   return with the same codes.
+7. Contradictory data, isolated copy: with the stored summary still saying the original winner,
+   change only the scoreboard row. `settle_sports_picks.py` reports `recheck_conflicting_finals`,
+   `corrected: 0`, nothing revoked; the card and pack are still in the collection. Repeat with the
+   same game filed under a second day with the original result.
+8. Onboarding regression on this commit: new-user onboarding (Follow, From, Discover), Personalize
+   from Home, and Home's discovery ordering of Today's Stories and Discoveries.
 
 ## Desktop agent (mobile app, Expo)
 
-Point the app at the dev API for this check (the app reads prod by default) and use the same commit.
+Point the app at the server agent's isolated replay API for steps 3 to 5 (the app reads prod by default).
 
-1. `cd mobile && node --test tests/*.test.cjs`.
-2. Home, Completed Games: the same playable reel as the server agent's step 3 plays in the app;
-   screenshot or recording.
-3. The same link-only reel shows "Watch on YouTube ↗" and opens YouTube. If a video refuses
-   playback in the app, the card says the publisher doesn't allow it in the app and offers the link.
-4. With the server agent's corrected copy of the database: open Home, background the app, bring it
-   back, and show the pick now reads as a loss and the called-it card is gone from For You.
-5. Onboarding from dev still works on this branch: the From step from Personalize, Following and
-   Discover sections on Home.
+1. `cd mobile && node --test tests/*.test.cjs` (includes dev's discovery tests).
+2. The same playable reel as server step 3 plays in the app; the same link-only reel shows
+   "Watch on YouTube ↗". A video YouTube refuses says the publisher doesn't allow it in the app and
+   offers the link.
+3. NFL scoring sequence, rendered: under the Ward clip in Completed Games the app reads
+   "At the play: Q4 1:37 · CLE 19–20 BAL · extra point good, 20–20", and one live NFL play tonight.
+4. Correction: after server step 6, background the app and bring it back: the pick reads as a loss
+   and the card is gone from For You. After step 7 the card is still there.
+5. Onboarding regression: Follow, From and Discover; Following and Discover sections on Home;
+   Personalize opens From.
