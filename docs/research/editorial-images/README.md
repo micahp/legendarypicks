@@ -101,3 +101,60 @@ This is an offline catalog, not a live homepage service. For production, keep fi
 `players-needing-images.csv` lists every player on the LP prop board (NFL, NBA, NHL, NCAAF) from December 20 to 26, 1,595 players, read from the production API with `scripts/editorial_image_needs.py` (its first argument is the database that holds the library). Each row gives the league, team, LP player id, name, days on the board and prop lines in those 7 days, whether the player led the homepage or a discovery and had a free card on December 26, and what the library holds for them. 1,592 have no image. Rows are ordered within each league by today's leads first, then days on the board, so the top of each league is the order to fill. Rerun the script on the server to refresh it.
 
 Aaron Nesmith (nba, 25160), the December 26 lead, has no free Pacers-era photo on Commons. The only one, `File:Aaron Nesmith (51688510120).jpg` (CC BY 2.0), shows him with the Boston Celtics in 2021. The pipeline uses it as an identity reference for a generated Pacers illustration, never as the published image.
+
+## Backfill the recent prop-board cohort
+
+A local photo library should be populated before an athlete appears in a preview. Do not mirror
+Commons: the December 29, 2026 media statistics list roughly 152 million files and 1.18 PB,
+and this job needs only the relevant athletes. Use the existing free worker's queue and library;
+never feed this cohort to the paid image job. The dated December 26 inventory contained 1,595
+athletes across NHL (600), NFL (497), NBA (267) and NCAAF (231); regenerate the population
+from the target database rather than importing IDs from another environment.
+
+On the managed host, verify the checkout and LP runtime, then check free memory, filesystem
+capacity and the media directory. On **dev only**, from the backend:
+
+```bash
+PY=/path/to/approved/lp-python
+DB=/root/legendarypicks/backend/data/picks.dev.db
+MEDIA=/root/legendarypicks/backend/data/editorial-media-dev
+df -h "$DB" "$MEDIA"; df -i "$DB" "$MEDIA"; du -sh "$MEDIA"; free -h; uptime
+"$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" backfill --days 7
+```
+
+The default is read-only. It uses the target DB player identity and current team, group by league
+and LP player ID, and the Central game-date window. It reports both hero and mobile slot
+coverage, unresolved identities, existing queue status and new jobs. It covers only supported
+free-worker leagues (NFL, NBA, NHL, MLB, NCAAF). It does not claim to cover every player in
+other sports or the whole player database. The existing daily slate warmer supplies upcoming
+rosters. Review the plan; after the owner approves dev queue writes:
+
+```bash
+"$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" backfill --days 7 --apply
+"$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" work --max-jobs 20 --min-free-gib 5
+"$PY" athlete_photo_worker.py --db "$DB" --media "$MEDIA" backfill --days 7
+```
+
+Do not run a second worker while the timer's worker is busy. The worker lock enforces this.
+The suggested 5 GiB reserve is a starting point for this shared host: increase it if DB or other
+service allocations require more. It is checked between players, not a hard per-file size
+limit. Measure the first batch's wall time, candidate count, free space, bytes retained and
+actual photo coverage; choose the next batch size from that evidence. Existing timer runs
+can drain the queue; before relying on unattended processing, have the server agent confirm
+the configured disk reserve, rate limits, bounded runtime and monitoring. Do not install or
+restart timers without approval.
+
+Re-running the seed command does not duplicate jobs or reset provider retry dates. Confirm that
+the second plan has zero new targets on unchanged input. It leaves completed jobs with missing
+slots visible in the report for investigation instead of repeatedly crawling the same athlete.
+The worker additionally tries direct Wikidata P18 references as candidate titles without
+skipping the existing Commons rights, identity, scene and crop checks. A source outage is
+incomplete, not a negative finding. Respect backoff and do not bypass rate limits.
+
+Acceptance: freeze the target population; report valid photos in both slots, partial coverage,
+no eligible sources, provider failures, pending searches and unresolved identities separately.
+Compare the five featured slides against their actual media URLs on desktop and mobile web.
+Force a single dev edition rebuild with the existing publisher after valid media is acquired
+if needed (the daily snapshot does not automatically pick up every new file). Confirm the
+published edition matches the new library; new photos on disk alone are not success.
+Production/native rollout and automated image-only refresh are separate, not authorized here.

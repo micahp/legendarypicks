@@ -21,6 +21,8 @@ lists him by name.
 
   python backend/athlete_photo_worker.py enqueue --league nhl --player-id 123 --team MIN --priority 1
   python backend/athlete_photo_worker.py warm --days 2                  # rosters of today's and upcoming games
+  python backend/athlete_photo_worker.py --db PATH --media DIR backfill --days 7  # read-only plan
+  python backend/athlete_photo_worker.py --db PATH --media DIR backfill --days 7 --apply
   python backend/athlete_photo_worker.py work --max-jobs 40 [--league nhl]
   python backend/athlete_photo_worker.py coverage --league nhl --date 2026-12-28 [--csv out.csv]
   python backend/athlete_photo_worker.py report --league nhl --player-id 123
@@ -37,8 +39,10 @@ import json
 import logging
 import os
 import sqlite3
+import shutil
 import sys
 import urllib.parse
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -163,7 +167,7 @@ def search_athlete(con, t, media: Path, job: Dict[str, Any], now: dt.datetime) -
     for g in generated:
         g.update(provider="library", evidence_at=now.isoformat(), lp_id=pid)
         rw._save(con, key, g, "rejected", "generated or generatively extended pixels", league)
-    files, missed = rw.file_metadata(t, library_titles + cat_titles + search_titles)
+    files, missed = rw.file_metadata(t, library_titles + athlete.get("images", []) + cat_titles + search_titles)
     counts = rw.evaluate(con, t, media, key, athlete, files, pid, league)
     detail = {"athlete": {k: athlete[k] for k in ("qid", "categories", "colleges", "identity")},
               "searches": states, "files": len(files), "unreadable": len(missed), **counts}
@@ -269,7 +273,12 @@ def work_job(con, t, media: Path, job: Dict[str, Any], now: Optional[dt.datetime
     rows = publish(con, job["league"], str(job["player_id"]), job["team"],
                    _name(con, job["league"], str(job["player_id"]), job.get("player")), media, now)
     if detail["problems"]:
-        hours = SEARCH_RETRY_HOURS if detail["problems"] == [SEARCH_UNFINISHED] else INCOMPLETE_RETRY_HOURS
+        # A search-only outage is less urgent if both featured slots already work.
+        missing_featured_slot = not all(any(row["slots"].get(slot) for row in rows)
+                                        for slot in ("hero", "mobile"))
+        urgent = job["priority"] <= 2 and missing_featured_slot
+        hours = (SEARCH_RETRY_HOURS if detail["problems"] == [SEARCH_UNFINISHED] and not urgent
+                 else INCOMPLETE_RETRY_HOURS)
         status, retry = "incomplete", now + dt.timedelta(hours=hours)
     elif rows:
         status, retry = "complete", None
@@ -304,14 +313,16 @@ def due_jobs(con, now: dt.datetime, limit: int, league: Optional[str] = None) ->
     if league:
         sql += " AND league=?"
         args.append(league)
-    # A player never searched goes before any retry, so a busy source cannot starve the queue.
-    sql += " ORDER BY CASE status WHEN 'queued' THEN 0 ELSE 1 END, priority, updated_at LIMIT ?"
+    # Due featured requests precede speculative roster and board warming.
+    sql += (" ORDER BY CASE WHEN priority <= 2 THEN 0 ELSE 1 END, "
+            "CASE WHEN priority <= 2 THEN priority ELSE 0 END, "
+            "CASE status WHEN 'queued' THEN 0 ELSE 1 END, priority, updated_at LIMIT ?")
     args.append(limit)
     return lib._rows(con, sql, args)
 
 
 def work(con, max_jobs: int = 40, t=None, media: Optional[Path] = None, league: Optional[str] = None,
-         now: Optional[dt.datetime] = None) -> List[Dict[str, Any]]:
+         now: Optional[dt.datetime] = None, min_free_bytes: int = 0) -> List[Dict[str, Any]]:
     """Process due jobs in priority order. One worker at a time (a lock file in the media folder)."""
     init(con)
     media = Path(lib.MEDIA if media is None else media)
@@ -326,6 +337,9 @@ def work(con, max_jobs: int = 40, t=None, media: Optional[Path] = None, league: 
     out = []
     try:
         for job in due_jobs(con, _now(now), max_jobs, league):
+            if min_free_bytes and shutil.disk_usage(media).free < min_free_bytes:
+                LOG.warning("photo worker stopped before the next job: disk reserve reached")
+                break
             stamp = _now(now).isoformat()
             con.execute("""UPDATE athlete_photo_jobs SET status='running', attempts=attempts+1, updated_at=?
                            WHERE league=? AND player_id=? AND team=?""", (stamp, job["league"], job["player_id"], job["team"]))
@@ -423,6 +437,75 @@ def warm(con, days: int = 2, leagues: Iterable[str] = LEAGUES, now: Optional[dt.
     return out
 
 
+# ------------------------------------------------------------------------------ backfill
+
+def backfill(con, days: int = 7, leagues: Iterable[str] = LEAGUES, *,
+             media: Optional[Path] = None, now: Optional[dt.datetime] = None,
+             apply: bool = False) -> Dict[str, Any]:
+    """Seed recent game-dated prop-board athletes into the existing free queue.
+
+    Use the target database's LP identity spine, not ids from a different environment.
+    Dry run is read-only. Existing incomplete/none_found retry dates are preserved.
+    The worker, not this command, performs any network requests or writes media.
+    """
+    leagues = tuple(dict.fromkeys(leagues))
+    if not 1 <= days <= 31 or not leagues or not set(leagues).issubset(LEAGUES):
+        raise ValueError("choose 1–31 days and supported leagues")
+    now = _now(now)
+    today = now.astimezone(ZoneInfo("America/Chicago")).date()
+    first = today - dt.timedelta(days=days - 1)
+    # Refuse a wrong/missing media directory rather than counting valid rows as misses.
+    media = lib._media(media)
+    placeholders = ",".join("?" for _ in leagues)
+    rows = lib._rows(con, f"""SELECT g.league, p.player_id, pl.name AS player, pl.team,
+                             COUNT(DISTINCT g.date) AS board_days, COUNT(*) AS prop_rows
+                              FROM props p JOIN prop_games g ON g.id=p.game_id
+                              LEFT JOIN players pl ON pl.id=p.player_id AND pl.league=g.league
+                              WHERE g.date BETWEEN ? AND ? AND g.league IN ({placeholders})
+                              GROUP BY g.league, p.player_id, pl.name, pl.team
+                              ORDER BY board_days DESC, prop_rows DESC, g.league, p.player_id""",
+                     (first.isoformat(), today.isoformat(), *leagues))
+    has_jobs = con.execute("SELECT 1 FROM sqlite_master WHERE name='athlete_photo_jobs'").fetchone()
+    counts = {}
+    missing = []
+    skipped = []
+    for row in rows:
+        league = row["league"]
+        count = counts.setdefault(league, dict(players=0, covered=0, missing=0, unresolved=0,
+                                              already_queued=0, complete_missing=0, new=0))
+        count["players"] += 1
+        if not row["player_id"] or not row["team"] or not row["player"]:
+            count["unresolved"] += 1
+            skipped.append({**row, "reason": "missing verified league/player/team in target DB"})
+            continue
+        covered = {slot: bool(has_photo(con, league, row["player_id"], row["team"], slot, media))
+                   for slot in ("hero", "mobile")}
+        if all(covered.values()):
+            count["covered"] += 1
+            continue
+        count["missing"] += 1
+        job = con.execute("SELECT status, priority FROM athlete_photo_jobs WHERE league=? AND player_id=? AND team=?",
+                          (league, str(row["player_id"]), row["team"])).fetchone() if has_jobs else None
+        status = job[0] if job else None
+        if status == "complete":
+            count["complete_missing"] += 1
+        elif status is not None:
+            count["already_queued"] += 1
+        else:
+            count["new"] += 1
+        missing.append({**row, "covered": covered, "status": status, "priority": 5,
+                        "needs_enqueue": job is None or (status != "complete" and job[1] > 5),
+                        "reason": "recent prop board backfill"})
+    if apply:
+        init(con)
+        for row in missing:
+            if row["needs_enqueue"]:
+                enqueue(con, row, now)
+    return {"from": first.isoformat(), "through": today.isoformat(), "apply": apply,
+            "by_league": counts, "missing": missing, "unresolved": skipped,
+            "enqueued_or_reprioritized": sum(row["needs_enqueue"] for row in missing) if apply else 0}
+
+
 # ------------------------------------------------------------------------------ coverage
 
 def has_photo(con, league: str, player_id: str, team: str, slot: str = "mobile",
@@ -513,9 +596,14 @@ def main(argv: List[str]) -> int:
     w.add_argument("--days", type=int, default=2)
     w.add_argument("--leagues", default=",".join(LEAGUES))
     w.add_argument("--back", type=int, default=0, help="also queue rosters of the last N days' games")
+    b = sub.add_parser("backfill", help="seed the recent prop-board cohort into the free queue")
+    b.add_argument("--days", type=int, default=7)
+    b.add_argument("--leagues", default=",".join(LEAGUES))
+    b.add_argument("--apply", action="store_true")
     k = sub.add_parser("work")
     k.add_argument("--max-jobs", type=int, default=40)
     k.add_argument("--league")
+    k.add_argument("--min-free-gib", type=float, default=0, help="stop before next player below this free disk reserve")
     c = sub.add_parser("coverage")
     c.add_argument("--league", required=True)
     c.add_argument("--date")
@@ -526,6 +614,16 @@ def main(argv: List[str]) -> int:
     r.add_argument("--player-id", required=True)
     sub.add_parser("status")
     a = p.parse_args(argv)
+    if a.cmd == "backfill":
+        if not a.db or not a.media:
+            p.error("backfill requires explicit --db and --media")
+        mode = "rw" if a.apply else "ro"
+        with sqlite3.connect(Path(a.db).resolve().as_uri() + f"?mode={mode}", uri=True, timeout=60) as con:
+            out = backfill(con, a.days, a.leagues.split(","), media=Path(a.media), apply=a.apply)
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    if a.cmd == "work" and (a.min_free_gib < 0 or a.max_jobs < 1):
+        p.error("--min-free-gib cannot be negative and --max-jobs must be positive")
     if a.db:
         con = sqlite3.connect(a.db, timeout=60)
     else:
@@ -541,7 +639,7 @@ def main(argv: List[str]) -> int:
     elif a.cmd == "warm":
         out = warm(con, a.days, [x for x in a.leagues.split(",") if x], api=a.api, back=a.back)
     elif a.cmd == "work":
-        out = {"results": work(con, a.max_jobs, t, media, a.league), "requests": t.requests, "paid_calls": 0,
+        out = {"results": work(con, a.max_jobs, t, media, a.league, min_free_bytes=int(a.min_free_gib * 1024**3)), "requests": t.requests, "paid_calls": 0,
                "cost_usd": 0.0}
     elif a.cmd == "coverage":
         out = coverage(con, a.league, a.date, media, a.api)
