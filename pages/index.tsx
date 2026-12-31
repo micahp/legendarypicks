@@ -9,6 +9,7 @@ import { HomePlayerProvider, advances, usePlayer, xClips } from '../components/H
 import { buildGameFeed, pinOf, recapQueue, reconcileEdition, type Pin } from '../components/HomeEdition/gameFeed'
 import { useHomeLive } from '../components/HomeEdition/useHomeLive'
 import ForYou from '../components/HomeEdition/ForYou'
+import HomeDiscovery, { useDiscoveryRules, usePersonalized } from '../components/Onboarding/HomeDiscovery'
 import { useForYou } from '../components/HomeEdition/useForYou'
 import {
   AroundTheLeagues, Discoveries, FreeResearchToday, TodayStories, TodaysGames, TrendingResearch, YourPicks,
@@ -119,11 +120,17 @@ function EditionView({ e: edition }: { e: Edition }) {
   // carousel, mounted once for both layouts. Your Picks shares its picks read and leaves out the
   // picks For You shows.
   const forYou = useForYou(scoreboard, e.stories)
+  // Onboarding choices order items inside sections; they never add or remove any
+  // (docs/specifications/MOBILE-ONBOARDING.md, "Home layout").
+  const rules = useDiscoveryRules()
+  const strip = usePersonalized(rules, scoreboard, 'scoreboard')
+  const stories = usePersonalized(rules, feed.unmatched.stories, 'previews')
+  const discoveries = usePersonalized(rules, feed.unmatched.discoveries, 'discoveries')
   const picks = Array.isArray(forYou.picks.picks) ? forYou.picks.picks : null
   const hide = forYou.feed.shownPicks
   return (
     <>
-      <ScoreStrip games={scoreboard} />
+      <ScoreStrip games={strip} />
 
       <div className="mt-6">
         <FeaturedGames edition={e} ordered={feed.slides} />
@@ -138,11 +145,12 @@ function EditionView({ e: edition }: { e: Edition }) {
 
       <div className="grid gap-8 md:grid-cols-[65fr_35fr]">
         <div className="min-w-0 space-y-10">
-          <TodayStories stories={feed.unmatched.stories} games={scoreboard} />
-          <Discoveries leads={feed.unmatched.discoveries} games={scoreboard} />
+          <TodayStories stories={stories} games={scoreboard} />
+          <Discoveries leads={discoveries} games={scoreboard} />
           <AroundTheLeagues items={e.around} />
         </div>
         <aside className="min-w-0 space-y-8">
+          <HomeDiscovery d={rules} />
           <TodaysGames games={scoreboard} />
           <FreeResearchToday cards={feed.unmatched.free} />
           <TrendingResearch items={e.trending} />

@@ -6,6 +6,7 @@ import NflUsageTrend from '../../components/Leagues/NflUsageTrend'
 import StatRankCard from '../../components/Leagues/StatRankCard'
 import InjuryTag from '../../components/Leagues/InjuryTag'
 import { trackPlayerViewed, trackUsageTrendViewed } from '../../lib/analytics'
+import { sportOfLeague, track } from '../../lib/discoveryClient'
 import { leagueLabel, seasonLabel } from '../../components/Leagues/presentation'
 
 // The page was 891 lines and did four jobs: defined what a player is, formatted
@@ -35,6 +36,10 @@ export default function PlayerPage() {
   const [p, setP] = useState<PlayerProfile | null>(null)
   const [state, setState] = useState<FetchState>('loading')
   const [retryTick, setRetryTick] = useState(0)
+  // A deliberate player open, for suggestions (docs/specifications/MOBILE-ONBOARDING.md).
+  useEffect(() => {
+    if (typeof id === 'string' && queryLeague) track({ action: 'open', entity: `athlete:${queryLeague}:${id}`, sport: sportOfLeague(queryLeague), surface: 'web_player', content: id })
+  }, [id, queryLeague])
   const [openProp, setOpenProp] = useState<string | null>(null)
   const [tab, setTab] = useState<PlayerTab>('overview')
   const [news, setNews] = useState<{ articles: Array<{ id: number; headline: string; description: string; published: string; link: string; images: Array<{ url: string; caption: string | null }> }> } | null>(null)

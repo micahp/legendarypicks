@@ -139,6 +139,8 @@ from routers import billing as billing_router  # noqa: E402
 app.include_router(billing_router.router)
 from routers import participation as participation_router  # noqa: E402
 app.include_router(participation_router.router)
+from routers import discovery as discovery_router  # noqa: E402
+app.include_router(discovery_router.router)
 from routers import collectibles as collectibles_router  # noqa: E402
 from routers import image_audit
 app.include_router(collectibles_router.router)

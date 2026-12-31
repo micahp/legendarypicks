@@ -8,6 +8,7 @@ import {
 } from '../../../components/Game/types'
 import { NhlGoalReplays, useNhlGoals } from '../../../components/Game/NhlGoals'
 import GameRadioButton, { stopGameRadio } from '../../../components/Scores/GameRadioButton'
+import { sportOfLeague, track } from '../../../lib/discoveryClient'
 import { audioForGame } from '../../../lib/gameAudio'
 import { useRadioBlackout } from '../../../lib/useRadioBlackouts'
 import ScoreStrip from '../../../components/Game/ScoreStrip'
@@ -269,6 +270,10 @@ export default function GameDetailPage() {
   const [detail, setDetail] = useState<GameDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('props')
+  // A deliberate game open, for suggestions (docs/specifications/MOBILE-ONBOARDING.md).
+  useEffect(() => {
+    if (league && gameId) track({ action: 'open', sport: sportOfLeague(league), surface: 'web_game', content: `${league}/${gameId}`.slice(0, 120) })
+  }, [league, gameId])
 
   useEffect(() => {
     const sync = () => setTab(window.location.hash === '#community' && supportsCrowd((league || '').toLowerCase()) ? 'community' : 'props')
