@@ -3,7 +3,7 @@ import { imageFailure } from '../../lib/imageFailure'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { stopGameRadio } from '../Scores/GameRadioButton'
 import { selections } from '../Game/XHighlights'
-import { clipKey } from './gameFeed'
+import { clipKey, periodLabel } from './gameFeed'
 import type { HomeClip } from './types'
 import { bcFactory, loadBrightcove, playerElement, type BcPlayer } from '../../lib/brightcove'
 
@@ -276,7 +276,7 @@ export function WatchAll({ queue, describe }: {
           </div>
           <div className="text-sm font-bold text-lp-text">{clip.headline}</div>
           <div className="text-xs text-lp-muted">Clip {s.index + 1} of {s.queue.length} · {sourceName(clip)}
-            {clip.play_score?.clock ? ` · P${clip.play_score.period} ${clip.play_score.clock}` : ''}
+            {clip.play_score?.clock ? ` · ${periodLabel(clip.league, clip.play_score.period)} ${clip.play_score.clock}` : ''}
             {' · '}<a href={info.link} className="font-bold text-lp-accent hover:underline">Game</a></div>
         </div>
         <div className="flex items-center gap-2 text-sm font-bold">

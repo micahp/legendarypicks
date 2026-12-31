@@ -89,6 +89,31 @@ export function isHighlight(league: string, s: HomeClip['play_score']): boolean 
   return isBigPlay(league, s) || !!(s?.before && (s.touchdown || s.turnover))
 }
 
+// The period as each sport says it: Q4 and OT in football and basketball, P3 and OT in hockey.
+export function periodLabel(league: string, period: number): string {
+  const football = ['nfl', 'ncaaf'].includes(league)
+  const hockey = league === 'nhl'
+  const regulation = hockey ? 3 : 4
+  if (period > regulation) return period === regulation + 1 ? 'OT' : `${period - regulation}OT`
+  return `${hockey ? 'P' : football || ['nba', 'wnba', 'ncaab'].includes(league) ? 'Q' : 'P'}${period}`
+}
+
+// The try written into a touchdown's row, said once after the play's own score.
+export function conversionText(c: { points: number }) {
+  return c.points === 2 ? 'two-point try good' : c.points === 1 ? 'extra point good' : 'try no good'
+}
+
+// One verified play in words: "At the play: Q4 1:37 · CLE 19–20 BAL · extra point good, 20–20".
+// The score is the play's own; the try comes after it; "Changed the game" only from isBigPlay.
+export function playLine(g: { league: string; away: { abbrev: string }; home: { abbrev: string } }, s: HomeClip['play_score']): string | null {
+  if (!s) return null
+  const parts = [`At the play: ${periodLabel(g.league, s.period)}${s.clock ? ` ${s.clock}` : ''}`,
+    `${g.away.abbrev} ${s.away}–${s.home} ${g.home.abbrev}`]
+  if (s.conversion) parts.push(`${conversionText(s.conversion)}, ${s.conversion.away}–${s.conversion.home}`)
+  if (isBigPlay(g.league, s)) parts.push('Changed the game')
+  return parts.join(' · ')
+}
+
 // The Witching Hour: two or more NFL games live at once, in the fourth quarter or overtime,
 // within one possession.
 export function witchingHour(games: SlateGame[]): boolean {

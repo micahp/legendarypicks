@@ -3,7 +3,7 @@ import type { PickRow } from './forYouFeed'
 import { supportsCrowd } from '../Game/Community'
 import { useState } from 'react'
 import type { GameFeed, GameItem, Phase } from './gameFeed'
-import { flagLabel, isBigPlay, isHighlight, keyOf } from './gameFeed'
+import { flagLabel, isHighlight, keyOf, playLine } from './gameFeed'
 import type { HomeClip, SlateGame } from './types'
 import { LEAGUE_LABEL, ago, num, stampCT, windowResult } from './format'
 import TeamChip from './TeamChip'
@@ -134,6 +134,12 @@ export function LiveMoments({ items, witching, featuredKey }: { items: GameItem[
   )
 }
 
+// The verified score at a play, under its clip, live and final alike.
+function PlayContext({ g, clip }: { g: SlateGame; clip: HomeClip }) {
+  const line = playLine(g, clip.play_score)
+  return line ? <p className="text-xs text-lp-muted">{line}</p> : null
+}
+
 function LiveCard({ item, featured }: { item: GameItem; featured: boolean }) {
   const g = item.game
   const f = item.lead?.featured
@@ -144,11 +150,7 @@ function LiveCard({ item, featured }: { item: GameItem; featured: boolean }) {
       {item.clips.slice(0, 3).map((c, index) => (
         <div key={`${c.provider}:${c.clip_id}`}>
           <InlineClip clip={c} compact={index > 0} />
-          {c.play_score && <p className="text-xs text-lp-muted">
-            At the play: P{c.play_score.period} {c.play_score.clock} · {g.away.abbrev} {c.play_score.away}–{c.play_score.home} {g.home.abbrev}
-            {c.play_score.conversion ? ` · ${conversionText(c.play_score.conversion)}, ${c.play_score.conversion.away}–${c.play_score.conversion.home}` : ''}
-            {isBigPlay(g.league, c.play_score) ? ' · Changed the game' : ''}
-          </p>}
+          <PlayContext g={g} clip={c} />
         </div>
       ))}
       {item.clips.length > 3 && <Link href={`${g.link}#highlights`} className="text-xs font-bold text-lp-accent">More highlights →</Link>}
@@ -244,11 +246,6 @@ function RecapPicture({ item }: { item: GameItem }) {
 // Past: final score with any OT detail, the postgame headline and recap, decisive plays or
 // recap video, the featured prop's verified result, and a link to the full game.
 // Prefer a playable game reel, then verified decisive moments. Links stay links.
-// The try written into a touchdown's row, said once after the play's own score.
-export function conversionText(c: { points: number }) {
-  return c.points === 2 ? 'two-point try good' : c.points === 1 ? 'extra point good' : 'try no good'
-}
-
 export function finalClips(clips: HomeClip[]) {
   const priority = (c: HomeClip) => {
     const condensed = ['nba', 'wnba', 'ncaab'].includes(c.league) && c.duration != null && c.duration >= 60 && c.duration <= 120
@@ -274,12 +271,13 @@ function PastCard({ item, featured, pick }: { item: GameItem; featured: boolean;
       {lead ? <div className="mt-3">
         <InlineClip clip={lead} />
         <span className="text-xs text-lp-muted">{LEAGUE_LABEL[g.league] || g.league} · {lead.kind === 'compilation' ? 'Game highlights' : 'Individual play'}</span>
+        <PlayContext g={g} clip={lead} />
       </div> : !featured && item.recap?.image && <div className="mt-3"><RecapPicture item={item} /></div>}
       {headline && <h3 className="mt-3 text-lg font-black leading-tight tracking-tight text-lp-text">{headline}</h3>}
       {item.recap?.excerpt && <p className="mt-1 line-clamp-3 text-sm text-lp-muted">{item.recap.excerpt}</p>}
       {others.length > 0 && (
         <div className="mt-2 space-y-2">
-          {others.map((c) => <InlineClip key={`${c.provider}:${c.clip_id}`} clip={c} compact />)}
+          {others.map((c) => <div key={`${c.provider}:${c.clip_id}`}><InlineClip clip={c} compact /><PlayContext g={g} clip={c} /></div>)}
         </div>
       )}
       {remaining.length > 3 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}

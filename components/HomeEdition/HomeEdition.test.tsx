@@ -118,6 +118,25 @@ describe('homepage edition', () => {
     expect(within(strip.querySelector(`a[href="${canceled.link}"]`) as HTMLElement).queryByText('Final')).toBeNull()
   })
 
+  it('shows a finished NFL game\'s touchdown with the play\'s own score and the extra point apart', async () => {
+    // CLE at BAL, 2026-12-27 (event 401873149): Q4 1:37 fumble-return touchdown, 13-20 to 19-20.
+    const game = { ...edition.scoreboard[0], league: 'nfl', game_id: '401873149', state: 'post', status: 'STATUS_FINAL',
+      status_detail: 'Final', away: { ...edition.scoreboard[0].away, abbrev: 'CLE', score: '20' },
+      home: { ...edition.scoreboard[0].home, abbrev: 'BAL', score: '23' } }
+    const clip = { league: 'nfl', game_id: '401873149', provider: 'nfl', clip_id: 'ward', kind: 'play',
+      headline: 'Ward returns a fumble for a touchdown', source_url: 'https://www.nfl.com/videos/ward',
+      playback: { kind: 'link' }, play_id: '4018731494055',
+      play_score: { period: 4, clock: '1:37', away: 19, home: 20, before: { away: 13, home: 20 }, touchdown: true,
+        turnover: true, conversion: { points: 1, team: 'away', away: 20, home: 20 } } }
+    const data = { day: edition.day, generated_at: edition.generated_at, scoreboard: [game], clips: [clip], failed: [] }
+    global.fetch = jest.fn((url: string) => url === '/api/home/live'
+      ? Promise.resolve({ ok: true, json: async () => data }) : respond(url)) as any
+    await act(async () => { render(<Home />) })
+    const line = await screen.findByText('At the play: Q4 1:37 · CLE 19–20 BAL · extra point good, 20–20')
+    expect(line.closest('section')?.getAttribute('aria-labelledby')).toBe('phase-past')
+    expect(screen.queryByText(/Changed the game/)).toBeNull()
+  })
+
   it('shows a corrected result: a win re-graded as a loss when the fan comes back to the tab', async () => {
     const g = { ...edition.scoreboard[0], state: 'post', status: 'STATUS_FINAL', status_detail: 'Final',
       away: { ...edition.scoreboard[0].away, score: '20' }, home: { ...edition.scoreboard[0].home, score: '23' } }

@@ -124,6 +124,27 @@ function highlight(league, s) {
   return bigPlay(league, s) || !!(s?.before && (s.touchdown || s.turnover));
 }
 
+// The period as each sport says it: Q4 and OT in football and basketball, P3 and OT in hockey.
+function periodLabel(league, period) {
+  const hockey = league === 'nhl';
+  const regulation = hockey ? 3 : 4;
+  if (period > regulation) return period === regulation + 1 ? 'OT' : `${period - regulation}OT`;
+  return `${!hockey && ['nfl', 'ncaaf', 'nba', 'wnba', 'ncaab'].includes(league) ? 'Q' : 'P'}${period}`;
+}
+
+const conversionText = c => (c.points === 2 ? 'two-point try good' : c.points === 1 ? 'extra point good' : 'try no good');
+
+// One verified play in words, the same line as the website: the play's own score, then the try
+// written into a touchdown's row, then "Changed the game" only when bigPlay says so.
+function playLine(g, s) {
+  if (!s || !g?.away || !g?.home) return null;
+  const parts = [`At the play: ${periodLabel(g.league, s.period)}${s.clock ? ` ${s.clock}` : ''}`,
+    `${g.away.abbrev} ${s.away}–${s.home} ${g.home.abbrev}`];
+  if (s.conversion) parts.push(`${conversionText(s.conversion)}, ${s.conversion.away}–${s.conversion.home}`);
+  if (bigPlay(g.league, s)) parts.push('Changed the game');
+  return parts.join(' · ');
+}
+
 // Repeated provider versions collapse by verified play id, otherwise by source and clip id.
 function dedupe(clips) {
   const out = new Map();
@@ -363,6 +384,6 @@ function recentlySettled(picks, now = Date.now()) {
 module.exports = {
   RECHECK_MS, RECENT_POLL_MS, recentlySettled,
   flagOf, phaseOf, close, areas, followedTeams, alumniLine, stripGames, bigPlay, dedupe,
-  highlight, orderResultClips, orderLiveClips, sourceName, duration, linkable, games, standing, crowdLine,
+  highlight, periodLabel, playLine, orderResultClips, orderLiveClips, sourceName, duration, linkable, games, standing, crowdLine,
   pickResult, pickName, forYou, newsLeagues, topStories, aroundTheLeagues, HOME_LEAGUES, keyOf, gameKey,
 };

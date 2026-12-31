@@ -6,7 +6,7 @@ import { Theme } from '../ui';
 import TeamLogo from '../TeamLogo';
 import { teamColor } from '../teamColors.cjs';
 import { LEAGUE_LABEL, ago, appPath, clockCT, num, providerShort, windowSummary, rateText } from '../homeEdition.cjs';
-import { crowdLine, duration, linkable, pickResult, sourceName } from '../homeFeed.cjs';
+import { crowdLine, duration, linkable, pickResult, playLine, sourceName } from '../homeFeed.cjs';
 import { homeColors } from './ResearchCard';
 import { Picture } from './Sections';
 
@@ -81,7 +81,16 @@ function ScoreRow({ g, big = false }) {
 
 // A clip from a publisher: its poster when it has an https one, otherwise the teams' colors,
 // with the source and duration. Opens on the publisher's page.
-function ClipLink({ clip, g, height = 200, compact = false }) {
+// A clip with the verified score at its play underneath, live and final alike.
+function ClipLink(props) {
+  const { c } = useColors();
+  const line = linkable(props.clip) ? playLine(props.g, props.clip.play_score) : null;
+  const body = <ClipBody {...props} />;
+  if (!line) return body;
+  return <View style={{ gap: 4 }}>{body}<Text style={{ color: c.muted, fontSize: 13 }}>{line}</Text></View>;
+}
+
+function ClipBody({ clip, g, height = 200, compact = false }) {
   const { c, k } = useColors();
   const [broken, setBroken] = useState(false);
   const reel = useContext(Reel);
@@ -132,7 +141,7 @@ function ClipLink({ clip, g, height = 200, compact = false }) {
         {picture}
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Text numberOfLines={2} style={{ color: c.fg, fontSize: 16, fontWeight: '800', lineHeight: 21 }}>{clip.headline}</Text>
-          <Text style={{ color: c.muted, fontSize: 13 }}>{[what, clip.play_score ? `P${clip.play_score.period} ${clip.play_score.clock}` : null, tag].filter(Boolean).join(' · ')}</Text>
+          <Text style={{ color: c.muted, fontSize: 13 }}>{[what, tag].filter(Boolean).join(' · ')}</Text>
         </View>
       </Pressable>
     );

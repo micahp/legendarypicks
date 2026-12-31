@@ -1,5 +1,5 @@
 import {
-  buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, isHighlight, mergeLive, nhlClips, orderMoments,
+  buildGameFeed, dedupeClips, flagLabel, groupResearchRows, isBigPlay, isHighlight, mergeLive, periodLabel, playLine, nhlClips, orderMoments,
   phaseOf, pinOf, witchingHour, editionFeed, needsRefresh, reconcileEdition, clipKey, fillFailed,
   markUnread, recapQueue, liveStrip,
 } from './gameFeed'
@@ -143,6 +143,17 @@ describe('live moments', () => {
     expect(isHighlight('nfl', early)).toBe(true)
     expect(isBigPlay('nfl', early)).toBe(false)
     expect(isHighlight('nfl', { period: 2, away: 3, home: 0, before: { away: 0, home: 0 } })).toBe(false)
+  })
+
+  it('writes the play score with the try apart, in each sport\'s period words', () => {
+    const g = { league: 'nfl', away: { abbrev: 'CLE' }, home: { abbrev: 'BAL' } }
+    const ward = { period: 4, clock: '1:37', away: 19, home: 20, before: { away: 13, home: 20 }, touchdown: true,
+      conversion: { points: 1, team: 'away' as const, away: 20, home: 20 } }
+    expect(playLine(g, ward)).toBe('At the play: Q4 1:37 · CLE 19–20 BAL · extra point good, 20–20')
+    expect(playLine({ ...g, league: 'nhl' }, { period: 4, clock: '2:10', away: 3, home: 2, before: { away: 2, home: 2 } }))
+      .toBe('At the play: OT 2:10 · CLE 3–2 BAL · Changed the game')
+    expect(playLine(g, null)).toBeNull()
+    expect([periodLabel('nfl', 5), periodLabel('nba', 6), periodLabel('nhl', 3)]).toEqual(['OT', '2OT', 'P3'])
   })
 
   it('puts big plays first, then newest, and compilations after single plays', () => {

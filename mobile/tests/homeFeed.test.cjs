@@ -152,3 +152,14 @@ test('every touchdown is a highlight, but only a game-changer outranks it', () =
   const plain = clip('plain', { period: 2, away: 3, home: 0, before: { away: 0, home: 0 } }, '2026-12-28T03:00:00Z');
   assert.deepEqual(h.orderLiveClips([plain, td, tie]).map(c => c.clip_id), ['tie', 'td', 'plain']);
 });
+
+test('the app writes the play score like the website, the extra point apart', () => {
+  const h = require('../homeFeed.cjs');
+  const g = { league: 'nfl', away: { abbrev: 'CLE' }, home: { abbrev: 'BAL' } };
+  const ward = { period: 4, clock: '1:37', away: 19, home: 20, before: { away: 13, home: 20 }, touchdown: true,
+    conversion: { points: 1, team: 'away', away: 20, home: 20 } };
+  assert.equal(h.playLine(g, ward), 'At the play: Q4 1:37 · CLE 19–20 BAL · extra point good, 20–20');
+  assert.equal(h.playLine({ ...g, league: 'nhl' }, { period: 4, clock: '2:10', away: 3, home: 2, before: { away: 2, home: 2 } }),
+    'At the play: OT 2:10 · CLE 3–2 BAL · Changed the game');
+  assert.equal(h.playLine(g, null), null);
+});
