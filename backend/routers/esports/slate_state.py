@@ -31,6 +31,17 @@ _DISTINCT_SQUAD = frozenset({
 })
 
 
+def open_pick_start(match, now_ms):
+    """Only a scheduled fixture with a known future deadline may change picks."""
+    start = match.get("startTime")
+    if (match.get("state", S_SCHEDULED) == S_SCHEDULED
+            and not any(match.get(k) for k in ("live", "finished", "finishedAt", "resultUnknown", "winner"))
+            and isinstance(start, int) and start > now_ms
+            and all(str(match.get(k) or "").strip() for k in ("teamA", "teamB"))):
+        return start
+    return None
+
+
 def _is_placeholder_score(score):
     if not score:
         return True
@@ -91,7 +102,17 @@ def _league_scoped_variant(left, right):
     return bool(left and right) and not (tokens & _DISTINCT_SQUAD)
 
 
-def _same_match_relaxed(left, right):
+def _initials_match(left, right):
+    """Compare a short code to word initials only within an established fixture."""
+    if not _league_scoped_variant(left, right):
+        return False
+    short, long = sorted((left, right), key=lambda name: len(_strip_name(name)))
+    code = _strip_name(short)
+    words = re.findall(r"[a-z0-9]+", _fold(long).lower())
+    return len(code) >= 3 and code == "".join(word[0] for word in words)
+
+
+def _same_match_relaxed(left, right, *, initials_only=False):
     """Return whether one exact side plus league/time evidence proves the same physical fixture."""
     left_start, right_start = left.get("startTime"), right.get("startTime")
     if (not (left_start and right_start)
@@ -102,6 +123,10 @@ def _same_match_relaxed(left, right):
     same_league = _same_league(left, right)
 
     def other_side_matches(first, second):
+        if left_start == right_start and _initials_match(first, second):
+            return True
+        if initials_only:
+            return False
         return (_label_variant(first, second)
                 or (same_league and _league_scoped_variant(first, second)))
 
@@ -163,18 +188,21 @@ def _cluster(rows):
                     base["teamA"], base["teamB"] = ps_twin["teamB"], ps_twin["teamA"]
 
         for other in group[1:]:
-            for field in ("favorite", "model", "logoA", "logoB", "startTime", "endTime", "league", "source"):
+            direct = (_same_team(base.get("teamA", ""), other.get("teamA", ""))
+                      or _same_team(base.get("teamB", ""), other.get("teamB", "")))
+            crossed = (_same_team(base.get("teamA", ""), other.get("teamB", ""))
+                       or _same_team(base.get("teamB", ""), other.get("teamA", "")))
+            flipped = crossed and not direct
+            for side, source_side in zip("AB", "BA" if flipped else "AB"):
+                if not base.get("logo" + side) and other.get("logo" + source_side):
+                    base["logo" + side] = other["logo" + source_side]
+            for field in ("favorite", "model", "startTime", "endTime", "league", "source"):
                 if not base.get(field) and other.get(field):
                     base[field] = other[field]
             better_result = _has_result(other) and not _has_result(base)
             if other.get("finishedAt") and (not base.get("finishedAt") or better_result):
                 base["finishedAt"] = other["finishedAt"]
                 base["finished"] = True
-                direct = (_same_team(base.get("teamA", ""), other.get("teamA", ""))
-                          or _same_team(base.get("teamB", ""), other.get("teamB", "")))
-                crossed = (_same_team(base.get("teamA", ""), other.get("teamB", ""))
-                           or _same_team(base.get("teamB", ""), other.get("teamA", "")))
-                flipped = crossed and not direct
                 if better_result:
                     base["resultUnknown"] = False
                 elif other.get("resultUnknown"):
@@ -200,22 +228,14 @@ def _cluster(rows):
 _DUPE_STATE_RANK = {S_FINISHED: 0, S_LIVE: 1, S_SCHEDULED: 2, S_ENDED_UNKNOWN: 3}
 
 
-def _suppress_display_dupes(matches):
-    """Final safety net (Class A): collapse two board rows that are the SAME physical fixture but
-    reached the assembled board as separate rows because they differ only in team-name CASING /
-    SPACING / PUNCTUATION at the same start time — e.g. 'PARIVISION' vs 'Parivision', 'The Boys' vs
-    'TheBoys'. `_cluster` already unions on identity + time; this catches the residue that slips past
-    it (a source re-spells a team AFTER clustering, or a twin arrives from a different assembly path).
+def _display_rank(match):
+    return (0 if _has_result(match) else 1,
+            _DUPE_STATE_RANK.get(match.get("state"), 9),
+            _ORIGIN_PRIO.get(match.get("_origin"), 9))
 
-    STRICT on purpose, so it can never eat a real rematch or two genuinely different teams:
-    - keys on `_strip_name` (case/space/punct/accent-insensitive ONLY — NOT the generic-word/alias
-      collapse of `_canon_team`), so BOTH sides must be the same spelling modulo formatting. A name
-      VARIANT like '9z' vs '9Z Globant' has an extra token and stays SEPARATE (that's the deliberate
-      Class B case, left to the monitor).
-    - requires both start times within `_START_SLACK_MS` (15 min). Rematches are hours/days apart;
-      same-fixture start-time jitter across sources is a couple minutes — so the window is safe.
-    The surviving twin is the most informative one (has-result > live > scheduled, then origin
-    priority). Its `matchKey`/identity is untouched, so picks + crowd continuity are preserved."""
+
+def _suppress_display_dupes(matches):
+    """Collapse formatting variants within 15 minutes, then simultaneous aliases."""
     def sig(match):
         return (match.get("title"),
                 frozenset((_strip_name(match.get("teamA")), _strip_name(match.get("teamB")))))
@@ -242,13 +262,27 @@ def _suppress_display_dupes(matches):
                 else:
                     rest.append(match)
             remaining = rest
-            fixture.sort(key=lambda match: (
-                0 if _has_result(match) else 1,
-                _DUPE_STATE_RANK.get(match.get("state"), 9),
-                _ORIGIN_PRIO.get(match.get("_origin"), 9),
-            ))
-            kept.append(fixture[0])
-    return kept
+            kept.append(min(fixture, key=_display_rank))
+    # Enrichment can supply a missing time or relabel a team AFTER clustering.
+    # Only revisit simultaneous fixtures in the same title. Keep the whole
+    # winning row (including side order) for the ledger and crowd.
+    slots = {}
+    visible = []
+    for row in kept:
+        if not row.get("startTime") or not row.get("teamA") or not row.get("teamB"):
+            visible.append(row)
+            continue
+        slot = slots.setdefault((row.get("title"), row["startTime"]), [])
+        for index in slot:
+            prior = visible[index]
+            if (_same_pair(row["teamA"], row["teamB"], prior["teamA"], prior["teamB"])
+                    or _same_match_relaxed(row, prior, initials_only=True)):
+                visible[index] = min((prior, row), key=_display_rank)
+                break
+        else:
+            slot.append(len(visible))
+            visible.append(row)
+    return visible
 
 
 def _grid_live_fresh(grid, now_ms, past):

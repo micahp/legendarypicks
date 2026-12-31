@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import asyncio
 import os
 import sys
 import tempfile
@@ -16,7 +17,7 @@ _TEST_DB = tempfile.NamedTemporaryFile(prefix="predict-api-", suffix=".db", dele
 _TEST_DB.close()
 os.environ["LP_DB_PATH"] = _TEST_DB.name
 
-from routers.esports import predict  # noqa: E402
+from routers.esports import predict, picks, slate_state  # noqa: E402
 
 
 def _match(title, team_a, team_b, start, *, live=False, finished=False):
@@ -48,6 +49,8 @@ class EsportsPredictApiTests(unittest.TestCase):
             pass
 
     def setUp(self):
+        # Original fixtures use milliseconds from the epoch.
+        self.enterContext(mock.patch.object(predict.time, "time", return_value=0.75))
         self.upcoming = {
             "source": "fixture",
             "matches": [
@@ -58,6 +61,63 @@ class EsportsPredictApiTests(unittest.TestCase):
                 _match("Valorant", "", "Missing team", 1500),
             ],
         }
+
+    def test_scoped_initials_across_all_titles(self):
+        rows = []
+        for title in predict._ESPORTS_TITLES.values():
+            full = _match(title, "Lynn Vision", "Wept Xyloid Melancholy", 2000)
+            short = _match(title, "Wxm", "Lynn Vision", 2000)
+            full.update(psId=None, logoA=None, logoB=None, _origin="bovada")
+            short.update(league="Other feed", _origin="pandascore")
+            rows.extend([full, short])
+            # A late source rename can bypass the initial clustering pass.
+            live = dict(short, state="live", live=True)
+            self.assertEqual([live], slate_state._suppress_display_dupes(
+                [dict(full, state="scheduled"), live]))
+            for change in ({"teamB": "Other"}, {"startTime": 3000},
+                           {"teamA": "WXM Academy"}):
+                self.assertEqual(2, len(slate_state._cluster([full, {**short, **change}])))
+        merged = slate_state._suppress_display_dupes(slate_state._cluster(rows))
+        self.assertEqual(len(predict._ESPORTS_TITLES), len(merged))
+        for row in merged:
+            self.assertEqual(("b.png", "a.png"), (row["logoA"], row["logoB"]))
+        result = predict.build_predict_slate({"matches": merged}, "all")
+        self.assertTrue(all(t["match_count"] == 1 for t in result["titles"]))
+
+    def test_stale_unknown_and_started_matches_do_not_consume_slots(self):
+        base = self.upcoming["matches"][3]
+        rows = [dict(base, startTime=start, matchKey=str(start)) for start in (None, 749, 750, 751)]
+        rows.append(dict(base, state="ended_unknown"))
+        result = predict.build_predict_slate({"matches": rows}, "cs2")
+        self.assertEqual([751], [m["startTime"] for m in result["matches"]])
+        self.assertEqual(1, sum(t["match_count"] for t in result["titles"]))
+
+    def test_ambiguous_ledger_key_cannot_offer_a_pick(self):
+        base = self.upcoming["matches"][3]
+        rows = [base, dict(base, startTime=90000000)]
+        self.assertFalse(predict.build_predict_slate({"matches": rows}, "cs2")["matches"])
+
+    def test_server_owns_deadline_for_create_change_and_delete(self):
+        row = self.upcoming["matches"][3]
+        key = row["matchKey"]
+        request = mock.Mock()
+        request.json = mock.AsyncMock(return_value={"matchKey": key, "side": "A", "lockAt": 999999})
+        def submit():
+            return asyncio.run(picks.post_pick(request, "fixture-device")).status_code
+
+        with mock.patch.object(picks, "esports_upcoming", return_value=self.upcoming):
+            self.assertEqual(200, submit())
+            request.json.return_value["side"] = "B"
+            for change in ({"live": True}, {"finished": True}, {"startTime": None},
+                           {"startTime": 750}, {"startTime": 749}, {"matchKey": "unknown"}):
+                with mock.patch.dict(row, change):
+                    self.assertEqual(409, submit())
+                    self.assertEqual(409, asyncio.run(picks.delete_pick(key, "fixture-device")).status_code)
+            with picks._conn() as db:
+                saved = db.execute("SELECT side, lock_at FROM esports_picks WHERE match_key=?", (key,)).fetchone()
+                self.assertEqual(("A", 2000), tuple(saved))
+            self.assertEqual(200, submit())
+            self.assertEqual(200, asyncio.run(picks.delete_pick(key, "fixture-device")).status_code)
 
     def test_title_alias_returns_only_open_lightweight_rows(self):
         result = predict.build_predict_slate(self.upcoming, title="cod")
