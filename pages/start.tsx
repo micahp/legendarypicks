@@ -210,10 +210,10 @@ export default function Start() {
                 {lead.body && <p className="text-lg text-lp-muted">{lead.body}</p>}
                 <p className="text-sm text-lp-muted">{lead.reason.text}{lead.dated ? ` Story from ${lead.dated}.` : ''}</p>
                 <div className="flex flex-wrap gap-4 text-sm font-semibold text-lp-accent">
-                  <a href={lead.sources[0]} target="_blank" rel="noreferrer"
+                  {lead.sources[0] && <a href={lead.sources[0]} target="_blank" rel="noreferrer"
                     onClick={() => measure('intro_open', { intro: lead.id, reason: lead.reason.code, rank: lead.rank, version: lead.version, surface: 'web_onboarding', entity: d.keyOf(lead.entity) })}>
                     {lead.story ? 'Read the story ↗' : 'Source ↗'}
-                  </a>
+                  </a>}
                   <button type="button" onClick={() => { save({ known: [...new Set([...(p.known || []), lead.id])] }); track({ action: 'known', entity: d.keyOf(lead.entity), surface: 'web_onboarding', intro: lead }, p) }}>Already knew them</button>
                   <button type="button" onClick={() => { save({ hideSet: d.toggle(p.hideSet, lead.id, true), hidden: [...new Set([...(p.hidden || []), lead.id])] }); track({ action: 'hide', entity: d.keyOf(lead.entity), surface: 'web_onboarding', intro: lead }, p) }}>Not for me</button>
                 </div>
@@ -287,7 +287,7 @@ function Manage({ p, save, onFollow, onEdit }: { p: any; save: (c: any) => void;
             <ul>
               {hidden.map((id) => (
                 <li key={id} className="flex items-center justify-between border-t border-lp-line py-3">
-                  <span className="text-lp-text">{(d.INTROS.find((i: any) => i.id === id)?.title || id).split(' · ')[0]}</span>
+                  <span className="text-lp-text">{d.introTitle(id)}</span>
                   <button type="button" className="text-sm font-semibold text-lp-accent" onClick={() => save({
                     hideSet: d.toggle(p.hideSet, id, false), lessSet: d.toggle(p.lessSet, id, false),
                     hidden: (p.hidden || []).filter((x: string) => x !== id), known: (p.known || []).filter((x: string) => x !== id) })}>Suggest again</button>

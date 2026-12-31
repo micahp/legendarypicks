@@ -209,7 +209,7 @@ function Discover({ p, save, ranked, more, onFollow }) {
           {!!lead.body && <T size={17} color={c.muted}>{lead.body}</T>}
           <T size={14} color={c.muted}>{lead.reason.text}{lead.dated ? " Story from " + lead.dated + "." : ""}</T>
           <View style={wrap}>
-            <Button plain label={lead.story ? "Read the story ↗" : "Source ↗"} onPress={() => readStory(lead)} />
+            {!!lead.sources[0] && <Button plain label={lead.story ? "Read the story ↗" : "Source ↗"} onPress={() => readStory(lead)} />}
             <Button plain label="Already knew them" onPress={() => hide(lead, "known")} />
             <Button plain label="Not for me" onPress={() => hide(lead, "hide")} />
           </View>

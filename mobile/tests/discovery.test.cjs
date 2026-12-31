@@ -118,6 +118,27 @@ test("league-only setup still has a usable discovery screen", () => {
   assert.ok(more.some((r) => r.entity.type === "athlete" && r.entity.league === "nfl"));
 });
 
+test("an NFL fan with no hometown or school meets a current NFL player first, never an old story", () => {
+  let p = { ...fresh(), leagues: ["nfl"] };
+  const ranked = d.rankIntros(p, { now: NOW });
+  assert.equal(ranked[0].entity.type, "athlete");
+  assert.equal(ranked[0].entity.league, "nfl");
+  assert.equal(ranked[0].reason.text, "Shown because you follow the NFL.");
+  assert.ok(ranked.every((r) => !r.dated));
+  assert.ok(d.destination(ranked[0].entity) && d.webPath(ranked[0].entity), "following it opens a page");
+  const first = ranked[0].id;
+  assert.ok(!d.moreToFollow(p, ranked[0], ranked).some((r) => r.id === first), "the lead is not listed twice");
+  p = { ...p, hidden: [first] };
+  const next = d.rankIntros(p, { now: NOW });
+  assert.notEqual(next[0].id, first);
+  assert.ok(!d.moreToFollow(p, next[0], next).some((r) => r.id === first), "Not for me removes them from the list too");
+  assert.equal(d.introTitle(first), ranked[0].title);
+  const texas = d.rankIntros({ ...fresh(), leagues: ["nfl"], homeState: "TX", hometown: "Dallas" }, { now: NOW });
+  assert.match(texas[0].body, /Cowboys|Texans/);
+  const alief = d.rankIntros({ ...fresh(), leagues: ["nfl"], homeState: "TX", hometown: "Alief" }, { now: NOW });
+  assert.equal(alief[0].id, "hills", "the story still leads for someone from there");
+});
+
 test("records past their date stop showing", () => {
   assert.equal(d.factFor(vegas(), VERIFIED, Date.parse("2027-07-02")), null);
 });

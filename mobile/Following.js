@@ -5,7 +5,7 @@ import { View, Linking, Alert } from "react-native";
 import { T, Button, Item, Theme, wrap } from "./ui";
 import { useScores } from "./data";
 import {
-  followed, destination, rankIntros, checksFor, factFor, keyOf, toggle, onIds, choiceById, INTROS,
+  followed, destination, rankIntros, checksFor, factFor, keyOf, toggle, onIds, choiceById, introTitle,
 } from "./discovery.cjs";
 import { measure, track, useActivity, useArm, useVerified } from "./discoveryEvents";
 
@@ -100,7 +100,7 @@ export function DiscoverSection({ p, save, open, follow }) {
           {!!intro.kicker && <T bold size={13} color={c.action}>{intro.kicker.join(" · ").toUpperCase()}{intro.dated ? " · STORY FROM " + intro.dated.toUpperCase() : ""}</T>}
           <T bold size={20}>{intro.title}</T>
           {!!(intro.body || intro.detail) && <T color={c.muted}>{intro.body || intro.detail}</T>}
-          {why && <T size={14} color={c.muted}>{intro.reason.text} Source: {intro.sources[0].replace(/^https:\/\/(www\.)?/, "").split("/")[0]}.</T>}
+          {why && <T size={14} color={c.muted}>{intro.reason.text}{intro.sources[0] ? " Source: " + intro.sources[0].replace(/^https:\/\/(www\.)?/, "").split("/")[0] + "." : ""}</T>}
           {why && intro.entity && (
             <Button plain label={"Don’t suggest " + intro.entity.name} onPress={() => {
               save({ muteSet: toggle(p.muteSet, keyOf(intro.entity), true) });
@@ -110,11 +110,11 @@ export function DiscoverSection({ p, save, open, follow }) {
           )}
           <View style={wrap}>
             {destination(intro.entity) && follow(intro.entity, intro.followLabel ? intro.followLabel.replace(/^Follow /, "") : intro.entity.name, null, { surface: "home", intro })}
-            <Button plain label={intro.story ? "Read ↗" : "Source ↗"} onPress={() => {
+            {!!intro.sources[0] && <Button plain label={intro.story ? "Read ↗" : "Source ↗"} onPress={() => {
               measure("intro_open", { intro: intro.id, reason: intro.reason.code, rank: intro.rank, version: intro.version, surface: "home", entity: keyOf(intro.entity) });
               track({ action: "read", entity: keyOf(intro.entity), sport: (intro.sports || [])[0], surface: "home", intro });
               Linking.openURL(intro.sources[0]).catch(() => Alert.alert("Story unavailable"));
-            }} />
+            }} />}
             <Button plain label={why ? "Hide reason" : "Why this?"} onPress={() => setWhy(!why)} />
             <Button plain label="Less like this" onPress={less} />
           </View>
@@ -131,7 +131,7 @@ export function MutedList({ p, save }) {
   return (
     <View>
       {[...new Set([...hidden, ...(p.known || [])])].map((id) => (
-        <Item key={id} title={(INTROS.find((i) => i.id === id)?.title || id).split(" · ")[0]} subtitle="Hidden suggestion"
+        <Item key={id} title={introTitle(id)} subtitle="Hidden suggestion"
           trailing={<Button plain label="Suggest again" onPress={() => save({
             hideSet: toggle(p.hideSet, id, false), lessSet: toggle(p.lessSet, id, false),
             hidden: (p.hidden || []).filter((x) => x !== id), known: (p.known || []).filter((x) => x !== id),

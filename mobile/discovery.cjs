@@ -382,6 +382,27 @@ function excluded(p, intro, keep = []) {
   else if (intro.entity && isFollowing(p, intro.entity) && !keep.includes(key)) return true;
   return !!(key && onIds(p.muteSet).includes(key));
 }
+// Current players in the chosen leagues, the home state's first. athletes.json is in popularity order.
+function playerIntros(p, keep = [], limit = 3) {
+  const chosen = athletes.filter((a) => (p.leagues || []).includes(a.league));
+  const local = (a) => !!p.homeState && teamState.get(a.team) === p.homeState;
+  const out = [];
+  for (const a of [...chosen.filter(local), ...chosen.filter((x) => !local(x))]) {
+    const league = choiceById[a.league].label;
+    const intro = { id: "athlete-" + a.id, entity: { type: "athlete", league: a.league, id: String(a.id), name: a.name, team: a.team },
+      kicker: [league], title: a.name, body: a.team, detail: a.team, sources: [], sports: [choiceById[a.league].sport], league: a.league, score: 0, rank: 0,
+      reason: local(a) ? { code: "place", text: "Shown because this team plays in " + states[p.homeState] + "." }
+        : { code: "league", text: "Shown because you follow the " + league + "." } };
+    if (excluded(p, intro, keep)) continue;
+    if (out.push(intro) === limit) break;
+  }
+  return out;
+}
+// The name to show for a hidden or known suggestion, curated or a player.
+function introTitle(id) {
+  const found = introById[id] || athletes.find((a) => "athlete-" + a.id === id);
+  return found ? (found.title || found.name).split(" · ")[0] : id;
+}
 // `activity` is activity.cjs scores(); the baseline ignores it.
 function rankIntros(p, { verified = {}, activity = null, arm = "baseline", now = Date.now(), fact = null, keep = [] } = {}) {
   const useActivity = arm === "activity" && !p.activityOff && activity;
@@ -399,6 +420,7 @@ function rankIntros(p, { verified = {}, activity = null, arm = "baseline", now =
       overlap = !!(input && input.start && input.end && +input.start <= intro.seasons[1] && +input.end >= intro.seasons[0]);
     }
     if (!place && !school && !chosenLeague && !related) continue;
+    if (intro.dated && !place && !school) continue; // an old story needs a tie to the fan, not just the sport
     let score = (place ? 4 : 0) + (school ? (overlap ? 7 : 3) : 0) + (place && school ? 2 : 0) +
       (chosenLeague ? 3 : related ? 1 : 0);
     if (fact && fact.intro === intro.id) score += 5;
@@ -426,6 +448,8 @@ function rankIntros(p, { verified = {}, activity = null, arm = "baseline", now =
       if (i > 0) rows.splice(2, 0, rows.splice(i, 1)[0]);
     }
   }
+  // With no sourced introduction for this fan, a current player from a chosen league leads.
+  if (!rows.length) rows.push(...playerIntros(p, keep));
   const version = useActivity ? RANKING.activity : RANKING.baseline;
   return rows.map((r, i) => ({ ...r, rank: i + 1, version }));
 }
@@ -445,7 +469,7 @@ function moreToFollow(p, lead, ranked, limit = 6) {
     if (r) push(r);
   }
   for (const r of ranked) if (r !== lead) push(r);
-  for (const row of popular(p)) push(row);
+  for (const row of popular(p)) if (!excluded(p, row, [keyOf(row.entity)])) push(row);
   return out.slice(0, limit);
 }
 function popular(p) {
@@ -541,7 +565,7 @@ function mergeRemote(p, remote) {
 }
 
 module.exports = {
-  LEAGUE_CHOICES, STEPS, RANKING, FACTS, INTROS, choiceById, sportsOf, sportLabels, leagueOfFeed, sportOfCompetition,
+  LEAGUE_CHOICES, STEPS, RANKING, FACTS, INTROS, introTitle, choiceById, sportsOf, sportLabels, leagueOfFeed, sportOfCompetition,
   keyOf, followed, isFollowing, legacyEntity, setFollow, toggle, onIds, destination, webPath, leagueEntity, upgrade, nextStep, previousStep,
   searchHometown, hometownLabel, factFor, checksFor, verifyPwhl, armFor, rankIntros, moreToFollow, searchFollowable,
   personalizeFeed, syncPayload, mergeRemote, mergeSets, athletes,

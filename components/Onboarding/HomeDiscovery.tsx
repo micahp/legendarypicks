@@ -95,16 +95,16 @@ export default function HomeDiscovery({ d }: { d: Discovery | null }) {
               {intro.kicker && <p className="text-xs font-black uppercase tracking-wide text-lp-accent">{intro.kicker.join(' · ')}{intro.dated ? ` · Story from ${intro.dated}` : ''}</p>}
               <p className="text-lg font-black text-lp-text">{intro.title}</p>
               {(intro.body || intro.detail) && <p className="text-lp-muted">{intro.body || intro.detail}</p>}
-              {why && <p className="text-sm text-lp-muted">{intro.reason.text} Source: {intro.sources[0].replace(/^https:\/\/(www\.)?/, '').split('/')[0]}.</p>}
+              {why && <p className="text-sm text-lp-muted">{intro.reason.text}{intro.sources[0] ? ` Source: ${intro.sources[0].replace(/^https:\/\/(www\.)?/, '').split('/')[0]}.` : ''}</p>}
               <div className="flex flex-wrap items-center gap-4 text-sm font-semibold text-lp-accent">
                 {intro.entity && d.webPath(intro.entity) && (
                   <button type="button" aria-pressed={d.isFollowing(p, intro.entity)} onClick={() => follow(intro.entity, !d.isFollowing(p, intro.entity), intro)}
                     className="rounded-full bg-lp-accent/10 px-4 py-1.5">{d.isFollowing(p, intro.entity) ? 'Following' : intro.followLabel || '+ Follow'}</button>
                 )}
-                <a href={intro.sources[0]} target="_blank" rel="noreferrer" onClick={() => {
+                {intro.sources[0] && <a href={intro.sources[0]} target="_blank" rel="noreferrer" onClick={() => {
                   measure('intro_open', { intro: intro.id, reason: intro.reason.code, rank: intro.rank, version: intro.version, surface: 'web_home', entity: d.keyOf(intro.entity) })
                   track({ action: 'read', entity: d.keyOf(intro.entity), sport: (intro.sports || [])[0], surface: 'web_home', intro }, p)
-                }}>{intro.story ? 'Read ↗' : 'Source ↗'}</a>
+                }}>{intro.story ? 'Read ↗' : 'Source ↗'}</a>}
                 <button type="button" onClick={() => setWhy(!why)}>{why ? 'Hide reason' : 'Why this?'}</button>
                 <button type="button" onClick={less}>Less like this</button>
                 {why && intro.entity && <button type="button" onClick={() => {
