@@ -77,7 +77,7 @@ describe('team radio data', () => {
   })
 
   it('routes verified Varsity Network feeds by NCAAF scoreboard team code', () => {
-    const teams = Object.keys(table.ncaaf)
+    const teams = Object.keys(table.ncaaf).filter(team => table.ncaaf[team].provider === 'Varsity Network')
     expect(teams).toHaveLength(72)
     for (const team of teams) {
       expect(teamAudio('NCAAF', team)).toMatchObject({
@@ -87,6 +87,16 @@ describe('team radio data', () => {
       })
     }
     expect(audioForGame('NCAAF', 'WASH', 'IOWA').map((audio) => audio.team)).toEqual(['WASH', 'IOWA'])
+  })
+
+  it('routes the Fiesta Bowl to Utah first with Miami available as the away feed', () => {
+    const stations = audioForGame('ncaaf', 'UTAH', 'MIA')
+    expect(stations.map(s => s.stream)).toEqual([
+      'https://ais-sa1.streamon.fm/7349_48k.aac',
+      'https://live.amperwave.net/direct/audacy-wqamfmmp3-imc',
+    ])
+    const mobile = require('../../mobile/radio-listen.json').ncaaf
+    for (const team of ['UTAH', 'MIA']) expect(mobile[team]).toEqual(table.ncaaf[team])
   })
 })
 

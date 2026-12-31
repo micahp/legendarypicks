@@ -382,17 +382,27 @@ function excluded(p, intro, keep = []) {
   else if (intro.entity && isFollowing(p, intro.entity) && !keep.includes(key)) return true;
   return !!(key && onIds(p.muteSet).includes(key));
 }
-// Current players in the chosen leagues, the home state's first. athletes.json is in popularity order.
+// College football has no player pages with updates on Home, so its popular choices are teams:
+// the CFP Selection Committee's top teams (Dec 1 2026 release), in committee order.
+const TOP_TEAMS = ["Georgia Bulldogs", "Utah Utes", "Texas Longhorns", "Notre Dame Fighting Irish", "Tennessee Volunteers",
+  "Miami Hurricanes", "Wake Forest Demon Deacons", "BYU Cougars"].map((name) => ({ type: "team", league: "ncaaf", id: name, name, team: "" }));
+const popularRows = [...athletes, ...TOP_TEAMS];
+const rowId = (e) => e.type + "-" + e.id;
+const teamName = (e) => (e.type === "team" ? e.name : e.team);
+const followText = (id) => "Shown because you follow " + (["nfl", "nba", "nhl", "mlb"].includes(id) ? "the " : "") + choiceById[id].label + ".";
+// Current players (or college teams) in the chosen leagues, the home state's first. athletes.json
+// is in popularity order for the NFL and NBA; NHL rows are in 2026-27 points order and MLB rows in
+// 2026 OPS order (400+ plate appearances), three for each team, from Legendary Picks' own stats.
 function playerIntros(p, keep = [], limit = 3) {
-  const chosen = athletes.filter((a) => (p.leagues || []).includes(a.league));
-  const local = (a) => !!p.homeState && teamState.get(a.team) === p.homeState;
+  const chosen = popularRows.filter((a) => (p.leagues || []).includes(a.league));
+  const local = (a) => !!p.homeState && teamState.get(teamName(a)) === p.homeState;
   const out = [];
   for (const a of [...chosen.filter(local), ...chosen.filter((x) => !local(x))]) {
     const league = choiceById[a.league].label;
-    const intro = { id: "athlete-" + a.id, entity: { type: "athlete", league: a.league, id: String(a.id), name: a.name, team: a.team },
+    const intro = { id: rowId(a), entity: { type: a.type, league: a.league, id: String(a.id), name: a.name, team: a.team },
       kicker: [league], title: a.name, body: a.team, detail: a.team, sources: [], sports: [choiceById[a.league].sport], league: a.league, score: 0, rank: 0,
       reason: local(a) ? { code: "place", text: "Shown because this team plays in " + states[p.homeState] + "." }
-        : { code: "league", text: "Shown because you follow the " + league + "." } };
+        : { code: "league", text: followText(a.league) } };
     if (excluded(p, intro, keep)) continue;
     if (out.push(intro) === limit) break;
   }
@@ -400,7 +410,7 @@ function playerIntros(p, keep = [], limit = 3) {
 }
 // The name to show for a hidden or known suggestion, curated or a player.
 function introTitle(id) {
-  const found = introById[id] || athletes.find((a) => "athlete-" + a.id === id);
+  const found = introById[id] || popularRows.find((a) => rowId(a) === id);
   return found ? (found.title || found.name).split(" · ")[0] : id;
 }
 // `activity` is activity.cjs scores(); the baseline ignores it.
@@ -479,12 +489,12 @@ function popular(p) {
     if (e) rows.push({ id: "league-" + id, entity: e, title: e.name, detail: "Scores and news on Home" });
   }
   const home = p.homeState;
-  athletes.filter((a) => home && (p.leagues || []).includes(a.league) && teamState.get(a.team) === home).slice(0, 3)
-    .reverse().forEach((a) => rows.unshift({ id: "athlete-" + a.id, entity: a, title: a.name, detail: a.team + " · plays in " + states[home] }));
-  for (const id of ["nfl", "nba"]) {
+  popularRows.filter((a) => home && (p.leagues || []).includes(a.league) && teamState.get(teamName(a)) === home).slice(0, 3)
+    .reverse().forEach((a) => rows.unshift({ id: rowId(a), entity: a, title: a.name, detail: (a.team || choiceById[a.league].label) + " · plays in " + states[home] }));
+  for (const id of ["nfl", "nba", "nhl", "mlb", "ncaaf"]) {
     if (!(p.leagues || []).includes(id)) continue;
-    athletes.filter((a) => a.league === id).slice(0, 3)
-      .forEach((a) => rows.push({ id: "athlete-" + a.id, entity: a, title: a.name, detail: a.team }));
+    popularRows.filter((a) => a.league === id).slice(0, 3)
+      .forEach((a) => rows.push({ id: rowId(a), entity: a, title: a.name, detail: a.team || choiceById[id].label }));
   }
   return rows;
 }
