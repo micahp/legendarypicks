@@ -1,4 +1,4 @@
-import ReelPlayer from './ReelPlayer'
+import ReelPlayer, { refused } from './ReelPlayer'
 import { imageFailure } from '../../lib/imageFailure'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { stopGameRadio } from '../Scores/GameRadioButton'
@@ -197,7 +197,21 @@ export function InlineClip({ clip, compact = false }: { clip: HomeClip; compact?
 function ClipPlayer({ clip, onEnded, onFailed }: { clip: HomeClip; onEnded?: () => void; onFailed?: () => void }) {
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
-  const fail = useCallback(() => { if (onFailed) onFailed(); else setFailed(true) }, [onFailed])
+  const [blocked, setBlocked] = useState(false)
+  const fail = useCallback((code?: number) => {
+    // Watch all skips to the next clip either way.
+    if (onFailed) onFailed()
+    else if (refused(code)) setBlocked(true)
+    else setFailed(true)
+  }, [onFailed])
+  if (blocked) {
+    return (
+      <div role="status" className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-lp-sunk p-4 text-center text-sm text-lp-muted">
+        The publisher doesn't allow this video to play here.
+        <SourceLink clip={clip} />
+      </div>
+    )
+  }
   if (failed) {
     return (
       <div role="status" className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-lp-sunk p-4 text-center text-sm text-lp-muted">

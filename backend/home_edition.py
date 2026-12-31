@@ -180,7 +180,31 @@ def load_trending(con, day: str) -> list:
             dict(zip(("league", "player_id", "market", "opens", "player", "team"), r)) for r in rows]
 
 
+def load_summary(con, lg: str, event_id: str) -> Optional[dict]:
+    from settlement import stored_summary
+    return stored_summary.load(con, lg, event_id)
+
+
+def summary_meta(summary: Optional[dict]) -> Optional[dict]:
+    """Team names and the exact start from a stored ESPN summary header, or None."""
+    try:
+        comp = ((summary or {}).get("header") or {}).get("competitions")[0]
+    except (TypeError, IndexError, AttributeError):
+        return None
+    sides = {}
+    for c in comp.get("competitors") or []:
+        team = c.get("team") or {}
+        if c.get("homeAway") in ("home", "away") and team.get("abbreviation"):
+            sides[c["homeAway"]] = {"abbrev": team["abbreviation"], "name": team.get("displayName"),
+                                    "nickname": team.get("name") or team.get("shortDisplayName")}
+    date = comp.get("date")
+    if len(sides) != 2 or not (isinstance(date, str) and "T" in date):
+        return None
+    return {"date": date, **sides}
+
+
 LOADERS: Dict[str, Callable] = {
+    "summary": load_summary,
     "games": load_games, "lead": load_lead, "stories": load_stories, "around": load_around,
     "board_props": load_board_props, "provider_health": load_provider_health,
     "trending": load_trending, "image": load_image, "team_image": load_team_image,
@@ -439,7 +463,36 @@ def _detail_ids(con, L, lg: str, games: list) -> list:
         espn_id = g.get("detail_game_id") or L["espn_game_id"](con, lg, str(g.get("game_id")))
         if espn_id:
             g["game_id"] = espn_id
+        _fill_teams(con, L, lg, g)
     return games
+
+
+# The same club under ESPN's and the league's abbreviations.
+_ALIASES = {"TBL": "TB", "NJD": "NJ", "SJS": "SJ", "LAK": "LA", "UTA": "UTAH", "WAS": "WSH", "NO": "NO", "GSW": "GS", "NYK": "NY", "SAS": "SA", "PHO": "PHX"}
+_code = lambda abbrev: _ALIASES.get(str(abbrev or "").upper(), str(abbrev or "").upper())
+
+
+def _fill_teams(con, L, lg: str, g: dict) -> None:
+    """A finished game read back from storage can carry only abbreviations and a calendar day
+    (the NHL source does). Fill the missing team names and exact start from the stored ESPN
+    summary of the same event, only where the abbreviations agree; never overwrite a value."""
+    home, away = g.get("home") or {}, g.get("away") or {}
+    date = g.get("date")
+    if home.get("name") and away.get("name") and isinstance(date, str) and "T" in date:
+        return
+    try:
+        meta = summary_meta(L["summary"](con, lg, str(g.get("game_id"))))
+    except Exception:
+        return
+    if not meta or _code(meta["home"]["abbrev"]) != _code(home.get("abbrev")) or _code(meta["away"]["abbrev"]) != _code(away.get("abbrev")):
+        return
+    for side, row in (("home", home), ("away", away)):
+        for key in ("name", "nickname"):
+            if not row.get(key) and meta[side].get(key):
+                row[key] = meta[side][key]
+        g[side] = row
+    if not (isinstance(date, str) and "T" in date):
+        g["date"] = meta["date"]
 
 
 def load_slate(con, now: dt.datetime, L: Dict[str, Callable], absent: dict) -> tuple:

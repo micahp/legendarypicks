@@ -71,3 +71,19 @@ test('two columns from the website lg breakpoint', () => {
   assert.equal(W.columnsFor(1024), 2);
   assert.equal(W.columnsFor(1440), 2);
 });
+
+test('Home reel page reports YouTube errors and refuses bad ids', () => {
+  const { reelDocument, reelFailure } = require('../watchLogic.cjs');
+  const html = reelDocument('abcdefghijk', 'Lakers at "Pelicans"');
+  assert.match(html, /youtube\.com\/iframe_api/);
+  assert.match(html, /videoId:'abcdefghijk'/);
+  assert.match(html, /"origin":"https:\/\/legendarypicks\.xyz"/);
+  assert.ok(!html.includes('"Pelicans"</title>'));
+  assert.equal(reelDocument("x');alert(1);//"), null);
+  assert.equal(reelFailure('{"type":"reel","state":"failed","code":150}'), 'refused');
+  assert.equal(reelFailure('{"type":"reel","state":"failed","code":101}'), 'refused');
+  assert.equal(reelFailure('{"type":"reel","state":"failed","code":5}'), 'failed');
+  assert.equal(reelFailure('{"type":"reel","state":"failed"}'), 'failed');
+  assert.equal(reelFailure('not json'), null);
+  assert.equal(reelFailure('{"type":"other"}'), null);
+});

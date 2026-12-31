@@ -33,7 +33,11 @@ function youtube(): Promise<API> {
   return loading
 }
 
-export default function ReelPlayer({ id, ended, failed }: { id: string; ended?: () => void; failed: () => void }) {
+// YouTube's error codes 101 and 150 mean the owner turned off playback on other sites. Retrying
+// cannot help, so the caller shows the publisher link instead.
+export const refused = (code?: number) => code === 101 || code === 150
+
+export default function ReelPlayer({ id, ended, failed }: { id: string; ended?: () => void; failed: (code?: number) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const player = useRef<Player | null>(null)
   const [blocked, setBlocked] = useState(false)
@@ -41,11 +45,11 @@ export default function ReelPlayer({ id, ended, failed }: { id: string; ended?: 
   callbacks.current = { ended, failed }
   useEffect(() => {
     let done = false
-    const finish = (error: boolean) => {
+    const finish = (error: boolean, code?: number) => {
       if (done) return
       done = true
       clearTimeout(timer)
-      if (error) callbacks.current.failed()
+      if (error) callbacks.current.failed(code)
       else callbacks.current.ended?.()
     }
     const timer = setTimeout(() => finish(true), 22000)
@@ -57,7 +61,7 @@ export default function ReelPlayer({ id, ended, failed }: { id: string; ended?: 
         videoId: id, width: '100%', height: '100%',
         playerVars: { playsinline: 1, autoplay: 1, origin: window.location.origin, rel: 0 },
         events: {
-          onError: () => finish(true),
+          onError: ({ data }: { data: number }) => finish(true, data),
           onAutoplayBlocked: () => { if (!done) { clearTimeout(timer); setBlocked(true) } },
           onStateChange: ({ data }: { data: number }) => {
             if (done) return

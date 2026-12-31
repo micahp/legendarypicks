@@ -82,7 +82,7 @@ function ScoreRow({ g, big = false }) {
 // A clip from a publisher: its poster when it has an https one, otherwise the teams' colors,
 // with the source and duration. Opens on the publisher's page.
 function ClipLink({ clip, g, height = 200, compact = false }) {
-  const { c } = useColors();
+  const { c, k } = useColors();
   const [broken, setBroken] = useState(false);
   const reel = useContext(Reel);
   if (!linkable(clip)) return null;
@@ -103,8 +103,21 @@ function ClipLink({ clip, g, height = 200, compact = false }) {
   );
   if (reel && clip.playback?.kind === 'youtube' && /^[a-zA-Z0-9_-]{11}$/.test(clip.playback.id)) {
     const id = clip.playback.id;
+    const failure = reel.failed[id];
+    if (reel.playing === id && failure) {
+      return <View style={{ gap: 8 }}>
+        <View style={{ height: compact ? 72 : height, borderRadius: 12, backgroundColor: k.sunk, alignItems: 'center', justifyContent: 'center', padding: 16, gap: 10 }}>
+          <Text style={{ color: c.muted, fontSize: 14, textAlign: 'center' }}>{failure === 'refused' ? "The publisher doesn't allow this video to play in the app." : 'This clip could not play here.'}</Text>
+          <View style={{ flexDirection: 'row', gap: 18 }}>
+            {failure === 'failed' && <Pressable accessibilityRole="button" onPress={() => reel.retry(id)}><Text style={{ color: c.fg, fontWeight: '700' }}>Retry</Text></Pressable>}
+            <Pressable accessibilityRole="link" onPress={() => open(clip.source_url)}><Text style={{ color: c.fg, fontWeight: '700' }}>{tag}</Text></Pressable>
+          </View>
+        </View>
+        <Pressable onPress={() => reel.play(null)}><Text style={{ color: c.fg }}>Close</Text></Pressable>
+      </View>;
+    }
     return reel.playing === id ? <View style={{ gap: 8 }}>
-      <HomeReel videoId={id} title={clip.headline} />
+      <HomeReel key={id + ':' + (reel.attempt[id] || 0)} videoId={id} title={clip.headline} onFailed={why => reel.fail(id, why)} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable onPress={() => open(clip.source_url)}><Text style={{ color: c.fg }}>{tag}</Text></Pressable>
         <Pressable onPress={() => reel.play(null)}><Text style={{ color: c.fg }}>Close</Text></Pressable>
@@ -324,7 +337,11 @@ function UpcomingGame({ item, first, picks, choose, navigate, now }) {
 const Reel = React.createContext(null);
 export function Completed({ items, picks, cards, crowd, navigate, onPicks, active = true }) {
   const [playing, play] = useState(null);
+  const [failed, setFailed] = useState({});
+  const [attempt, setAttempt] = useState({});
   React.useEffect(() => { if (!active) play(null); }, [active]);
+  const fail = (id, why) => setFailed(f => ({ ...f, [id]: why }));
+  const retry = id => { setFailed(f => ({ ...f, [id]: null })); setAttempt(a => ({ ...a, [id]: (a[id] || 0) + 1 })); };
   const [more, setMore] = useState(false);
   if (!items.length) return null;
   const shown = more ? items : items.slice(0, FIRST);
@@ -332,7 +349,7 @@ export function Completed({ items, picks, cards, crowd, navigate, onPicks, activ
     <View style={styles.group}>
       <Heading title="Completed Games" />
       <View style={{ gap: 32 }}>
-        <Reel.Provider value={{ playing: active ? playing : null, play }}>
+        <Reel.Provider value={{ playing: active ? playing : null, play, failed, attempt, fail, retry }}>
         {shown.map(item => <CompletedGame key={item.key} item={item} picks={picks} cards={cards} counts={crowd[item.key]} navigate={navigate} onPicks={onPicks} />)}
         </Reel.Provider>
       </View>
