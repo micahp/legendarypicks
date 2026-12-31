@@ -1,0 +1,167 @@
+name: Legendary Picks Android beta
+on:
+  push:
+    branches: [build/android-beta-7fc079ed]
+permissions:
+  contents: read
+env:
+  SOURCE: 7fc079ed8fdbfc18d27f3c9efc09dc35c2acb773
+  TAG: android-beta-7fc079ed
+  APK: LegendaryPicks-7fc079ed.apk
+  # The permanent Legendary Picks Android key. Every APK must carry it, or it will not install over the last one.
+  CERT_SHA256: 4ec02617cef393f1526ba5cfba556de96937f1c196029f4e496e64b7542d5a14
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /mobile/
+            /components/SportIcon.tsx
+            /lib/teamColors.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test the app and generate Android
+        working-directory: mobile
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          npm ci --no-audit
+          npm test
+          npx expo prebuild -p android --no-install
+      - name: Bundle production JS and assemble standalone APK
+        working-directory: mobile/android
+        env:
+          NODE_ENV: production
+        run: |
+          sed -i 's/networkTimeout=10000/networkTimeout=120000/' gradle/wrapper/gradle-wrapper.properties
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=3 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
+      - name: Sign with the permanent key and verify package
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          export PATH="$tools:$PATH"
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$RUNNER_TEMP/release.p12"' EXIT
+          apksigner sign --ks "$RUNNER_TEMP/release.p12" --ks-type PKCS12 --ks-key-alias legendarypicks --ks-pass env:PASS --out "$APK" mobile/android/app/build/outputs/apk/release/app-release.apk
+          apksigner verify --verbose --print-certs "$APK" | tee certs.txt
+          grep -F "certificate SHA-256 digest: $CERT_SHA256" certs.txt
+          zipalign -c -P 16 4 "$APK"
+          aapt dump badging "$APK" > badging.txt
+          head -5 badging.txt
+          grep -F "package: name='xyz.legendarypicks.mobile' versionCode='2'" badging.txt
+          grep -F 'launchable-activity:' badging.txt
+          ! grep -q application-debuggable badging.txt || exit 1
+          unzip -Z1 "$APK" > files.txt
+          grep -Fx 'assets/index.android.bundle' files.txt
+          grep -F 'lib/arm64-v8a/libreactnative.so' files.txt
+          sha256sum "$APK" | tee "$APK.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-beta
+          path: |
+            LegendaryPicks-7fc079ed.apk
+            LegendaryPicks-7fc079ed.apk.sha256
+          retention-days: 7
+  phone:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-beta
+      - name: Start a clean Android 15 virtual phone
+        run: |
+          sha256sum -c "$APK.sha256"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chown "$USER" /dev/kvm
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n beta -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          ini=$(find "$HOME" "$RUNNER_TEMP" -name beta.ini -print -quit)
+          if [[ -n "$ini" ]]; then export ANDROID_AVD_HOME=$(dirname "$ini"); fi
+          nohup emulator -avd beta -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics >emulator.log 2>&1 </dev/null &
+          trap 'tail -60 emulator.log' ERR
+          timeout 100 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+      - name: Walk the whole setup against production, follow a player, reopen the app
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb install "$APK"
+          adb logcat -c
+          cat > walk.py <<'PY'
+          import re, subprocess, sys, time, xml.etree.ElementTree as ET
+          APP = 'xyz.legendarypicks.mobile'
+          def adb(*a): return subprocess.run(['adb', *a], capture_output=True, timeout=60)
+          def nodes():
+              adb('shell', 'uiautomator', 'dump', '/sdcard/s.xml')
+              raw = adb('exec-out', 'cat', '/sdcard/s.xml').stdout.decode('utf8', 'replace')
+              try: return list(ET.fromstring(raw).iter('node'))
+              except ET.ParseError: return []
+          def words(n): return (n.get('text') or '', n.get('content-desc') or '')
+          def shot(name): open(name + '.png', 'wb').write(adb('exec-out', 'screencap', '-p').stdout)
+          def find(want, tries=20, scroll=False):
+              for i in range(tries):
+                  hits = [n for n in nodes() if any(w == want or (want.endswith('*') and w.startswith(want[:-1])) for w in words(n))]
+                  if hits: return hits[0]
+                  if scroll and i > 1: adb('shell', 'input', 'swipe', '540', '1700', '540', '900', '300')
+                  time.sleep(2)
+              shot('fail'); print('MISSING', want, [w for n in nodes() for w in words(n) if w][:60])
+              print(adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ReactNativeJS:E').stdout.decode()[-4000:]); sys.exit(1)
+          def tap(want, **k):
+              x, y, r, b = map(int, re.findall(r'\d+', find(want, **k).get('bounds')))
+              adb('shell', 'input', 'tap', str((x + r) // 2), str((y + b) // 2)); print('tapped', want); time.sleep(2)
+          def launch(): print(adb('shell', 'am', 'start', '-W', '-n', APP + '/.MainActivity').stdout.decode())
+          launch(); find('What do you follow?'); shot('1-follow')
+          tap('MLB'); tap('Continue')
+          find('Where are you from?'); shot('2-from'); tap('Continue')
+          find('Discover something new'); time.sleep(4); shot('3-discover')
+          find('Yordan Alvarez'); tap('+ Follow'); find('Following'); shot('4-followed')
+          tap('Go to Home'); find('Yordan Alvarez', scroll=True); shot('5-home')
+          tap('Scores'); time.sleep(6); shot('6-scores')
+          adb('shell', 'am', 'force-stop', APP); launch(); time.sleep(8)
+          find('Yordan Alvarez', scroll=True); shot('7-reopened')
+          assert adb('shell', 'pidof', APP).stdout.strip(), 'app is not running'
+          err = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ReactNativeJS:E').stdout.decode()
+          print(err[-3000:]); assert 'FATAL' not in err
+          print('WALK PASSED')
+          PY
+          python3 -u walk.py
+          adb install -r "$APK"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-walk
+          path: '*.png'
+          retention-days: 7
+  publish:
+    needs: phone
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-beta
+      - name: Publish the Android download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c "$APK.sha256"
+          gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease --latest=false --title "Legendary Picks · Android beta · 7fc079ed" --notes "Android beta with the new onboarding. Download the APK on Android. Uses the live Legendary Picks service. Signed with the permanent Legendary Picks key, so later betas install over this one. If you have the earlier b9a1c86 beta, uninstall it first."
