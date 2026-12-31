@@ -595,6 +595,16 @@ def link_prop_game(con: sqlite3.Connection, game_row, espn_games: list) -> str:
     is visibly missing and can be fixed.
     """
     league = game_row["league"]
+    if league == "nfl":
+        from nfl_prop_identity import team
+        pair = team(game_row["home"]), team(game_row["away"])
+        if None in pair or pair[0] == pair[1]:
+            return ""
+        matches = [eg for eg in espn_games
+                   if _slate_day("nfl", eg.get("date")) == game_row["date"]
+                   and tuple(team((eg.get(side) or {}).get("abbrev"))
+                             for side in ("home", "away")) == pair]
+        return (matches[0].get("game_id") or "") if len(matches) == 1 else ""
     if league == "ufc":
         return _link_ufc_fight(game_row, espn_games)
     if league in ("atp", "wta"):
@@ -806,6 +816,13 @@ def _link_existing_games(con: sqlite3.Connection, dry_run: bool = False,
                 ncaaf_event = next((eg for eg in espn_games
                                     if str(eg.get("game_id")) == str(espn_id)), None) \
                     if league == "ncaaf" else None
+                if league == "nfl" and espn_id != prev:
+                    kickoff = next(eg["date"] for eg in espn_games if eg["game_id"] == espn_id)
+                    if con.execute("""SELECT 1 FROM props WHERE game_id=? AND
+                            (julianday(captured_at) IS NULL OR julianday(captured_at)>=julianday(?))
+                            LIMIT 1""", (g["id"], kickoff)).fetchone():
+                        print(f"    holding NFL game {g['id']} for possible live prices")
+                        continue
                 if espn_id != prev:
                     # Another row may already BE this event. That is not an error and not
                     # a bad link -- it is the same fixture stored twice under two calendar

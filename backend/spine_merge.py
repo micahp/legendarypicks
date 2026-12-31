@@ -50,11 +50,12 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import json
 import sqlite3
 import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
-from nfl_identity import espn_assignment_conflict, load_espn_to_gsis
+from nfl_identity import REVIEWED, espn_assignment_conflict, load_espn_to_gsis
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -387,9 +388,14 @@ def _nfl_pair_conflict(rows, crosswalk):
         return "merge combines multiple ESPN or GSIS IDs"
     if not espn_ids or not gsis_ids:
         return None
-    return espn_assignment_conflict(
-        next(iter(espn_ids)), next(iter(gsis_ids)), crosswalk[0], crosswalk[1]
-    )
+    espn, gsis = next(iter(espn_ids)), next(iter(gsis_ids))
+    conflict = espn_assignment_conflict(espn, gsis, crosswalk[0], crosswalk[1])
+    if conflict == "unverified_published_espn_id" and gsis not in crosswalk[0].values():
+        with open(REVIEWED, encoding="utf-8") as source:
+            pair = json.load(source).get("verified_spine_pairs", {}).get(espn)
+        if pair and pair.get("gsis_id") == gsis and pair.get("evidence"):
+            return None
+    return conflict
 
 
 def _identity_count(con, row) -> int:

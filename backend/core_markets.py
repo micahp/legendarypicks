@@ -52,6 +52,33 @@ def ufc_actual(stats: dict, market: str):
         return None if not method else float(method == wanted_method)
     return 0.0 if result in {"L", "D", "NC"} else None
 
+_NFL_KICKING_POINTS = ["fg_made", "fg_made", "fg_made", "pat_made"]
+
+# NFL markets where a player who was on the field and has no stat has a true zero, and the
+# snap column that proves he was on the field. nflverse gives a role's fields only to a player
+# who had that role that week, and no weekly row at all to a player with an empty line. So a
+# receiver's no-target games and a pass rusher's quiet ones (T.J. Watt, 2026 week 5, 51 snaps)
+# dropped out of the chart while settlement graded them 0, and over rates read high.
+# No snap count means unknown, never zero.
+NFL_ZERO_EVIDENCE = {
+    **dict.fromkeys(("sacks", "tackles", "tackles_assists", "solo_tackles", "assisted_tackles"),
+                    "def_snaps"),
+    **dict.fromkeys(("passing_yards", "passing_tds", "passing_touchdowns", "total_passing_touchdowns",
+                     "pass_attempts", "total_passing_attempts", "pass_completions", "total_completions",
+                     "interceptions", "interceptions_thrown", "total_interceptions_thrown",
+                     "passing_rushing_yards", "receptions", "targets", "receiving_yards", "receiving_tds",
+                     "rushing_yards", "rushing_tds", "rushing_touchdowns",
+                     "rush_attempts", "total_rush_attempts", "total_rushing_attempts", "carries",
+                     "rushing_receiving_yards", "rushing_receiving_touchdowns"), "off_snaps"),
+    **dict.fromkeys(("field_goals_made", "extra_points_made", "kicking_points", "total_kicking_points"),
+                    "st_snaps"),
+    **dict.fromkeys(("total_touchdowns", "fumbles_lost"), "any"),
+}
+# The longest-play ingest leaves its key out when a player's plays do not add up. In a game
+# that has a stat row, that missing key means withheld, so it must not be read as zero.
+NFL_WITHHOLDS = {"rec_long", "rush_long", "pass_long"}
+
+
 _MARKET_STAT_KEY = {
     "mlb": {"total_bases": "TB", "hits": "H", "home_runs": "HR", "walks": "BB",
             "doubles": "2B", "total_doubles": "2B", "triples": "3B", "total_triples": "3B",
@@ -100,12 +127,14 @@ _MARKET_STAT_KEY = {
             "receiving_tds": "rec_td", "interceptions": "intc",
             # Compounds the board prices and the logs can already answer. The
             # chart sums the listed fields, so these need no stored column.
-            "total_touchdowns": ["rush_td", "rec_td"],
+            # A player touchdown is any score he is credited with, never a TD pass: the
+            # market settles on returns and defensive scores too, so the chart counts them.
+            "total_touchdowns": ["rush_td", "rec_td", "st_td", "def_td", "fum_rec_td"],
+            "rushing_receiving_touchdowns": ["rush_td", "rec_td"],
             "passing_rushing_yards": ["pass_yds", "rush_yds"],
             "rushing_receiving_yards": ["rush_yds", "rec_yds"],
-            # Deliberately NOT mapped: field_goals_made. nflverse_weekly holds no
-            # kicking fields at all, so mapping it would draw an empty series as
-            # though the market were answerable.
+            # The weekly ingest now stores made field goals and PATs.
+            "field_goals_made": "fg_made", "extra_points_made": "pat_made",
             "carries": "carries", "targets": "targets",
             # The market NAMES the RotoWire relay ships, mapped to the keys
             # nflverse_weekly stores. Added 2026-08-26 alongside the ingest that
@@ -113,9 +142,35 @@ _MARKET_STAT_KEY = {
             # "No history", which is how the eight keys above went unnoticed.
             # `rushing_touchdowns` is the relay's spelling of `rushing_tds`.
             "rushing_touchdowns": "rush_td",
+            "passing_touchdowns": "pass_td",
+            "total_passing_touchdowns": "pass_td",
+            "interceptions_thrown": "intc",
+            "total_interceptions_thrown": "intc",
             "rush_attempts": "carries",
+            "total_rush_attempts": "carries",
             "pass_attempts": "att",
-            "pass_completions": "cmp"},
+            "total_passing_attempts": "att",
+            "pass_completions": "cmp",
+            "total_completions": "cmp",
+            "total_rushing_attempts": "carries",
+            # Longest single play: ingest_nfl_longest_plays.py, from play-by-play.
+            "longest_reception": "rec_long",
+            "longest_rushing_attempt": "rush_long",
+            "total_longest_rushing_attempt_o/u": "rush_long",
+            "longest_pass_completion": "pass_long",
+            # An individual's sacks. `sacks` in a log means the D/ST unit's.
+            "sacks": "def_sacks",
+            # Solo plus assisted, the box score's TOT.
+            "tackles": ["def_tkl_solo", "def_tkl_with_ast", "def_tkl_ast"],
+            "tackles_assists": ["def_tkl_solo", "def_tkl_with_ast", "def_tkl_ast"],
+            # The box score's SOLO counts a tackle he made with help as his own.
+            "solo_tackles": ["def_tkl_solo", "def_tkl_with_ast"],
+            "assisted_tackles": "def_tkl_ast",
+            "fumbles_lost": "fum_lost",
+            # Every reader sums the listed fields, so listing a made field goal three
+            # times IS three points for it, plus one per extra point.
+            "kicking_points": _NFL_KICKING_POINTS,
+            "total_kicking_points": _NFL_KICKING_POINTS},
     # NCAAF's durable ESPN logs use the same compact offensive vocabulary as
     # nflverse. Only map fields those rows actually store: completions, carries,
     # and kicking are intentionally absent until the history ingest publishes

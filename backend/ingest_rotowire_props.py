@@ -23,7 +23,7 @@ and reported every run, never silently dropped, and they want their own table.
 
 An Underdog-style crosswalk, for the same reason: a name is not a key. RotoWire publishes
 its own player id inside `link` (`.../matthew-stafford-5971`), so a player is resolved
-once and bound in `player_source_ids`, and every later run is an id lookup. First
+once and bound in `player_source_ids`. NFL rechecks roster and fixture on every board. First
 resolution is by exact name, then by name plus team, then by a suffix-stripped name plus
 team, because RotoWire drops generational suffixes: it says "Chris Godwin", our spine says
 "Chris Godwin Jr.". Measured on the 2026-08-19 board, that ladder resolves 172 of 172.
@@ -195,9 +195,20 @@ NFL_GAME_MARKETS = {
     17: ("Targets", "targets"),
     21: ("Rush Attempts", "rush_attempts"),
     22: ("Rushing Touchdowns", "rushing_touchdowns"),
+    # ADDED 2026-12-28, once the weekly ingest stored individual defence and the settlement
+    # map had a field for each. The relay had shipped them since 2026-10-05 (6 since 11-17).
+    1: ("Assisted Tackles", "assisted_tackles"),
+    6: ("Fumbles Lost", "fumbles_lost"),
+    27: ("Solo Tackles", "solo_tackles"),
+    28: ("Tackles + Assists", "tackles_assists"),
+    # NOT added: 2 Completion Percentage, a ratio no stored field answers yet.
     # NOT added: 130 Fantasy Score. It is a composite of a scoring formula the
     # publisher does not send, so nothing downstream could settle it -- the same
     # deferral already applied to the MLB and soccer Fantasy Score ids.
+}
+NFL_UNSUPPORTED_GAME_MARKETS = {
+    2: "Completion Percentage",
+    **dict.fromkeys((129, 130, 131, 479), "Fantasy Score"),
 }
 CFB_GAME_MARKETS = {
     99: ("Field Goals Made", "field_goals_made"),
@@ -375,10 +386,20 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
     counts = collections.Counter()
     unmapped_markets = collections.Counter()
     renamed_markets = {}
+    unsupported_markets = collections.Counter()
+    nfl_market_alerts = collections.Counter()
     rows = []
 
     for prop in payload.get("props", []):
         market = published.get(prop.get("marketID"))
+        if league == "nfl":
+            line_count = sum(line.get("line") is not None for line in prop.get("lines") or [])
+            market_id = prop.get("marketID")
+            if not market and any(
+                (entities.get(entity_id) or {}).get("sport") == "NFL"
+                for entity_id in prop.get("entities") or []
+            ) and line_count:
+                nfl_market_alerts[("UNKNOWN", market_id, None)] += line_count
         if not market or market.get("sport") != spec["sport"]:
             continue
         counts["sport_props"] += 1
@@ -395,6 +416,14 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
             known = NBA_NAME_FALLBACKS.get(
                 str(market.get("marketName") or "").strip().lower()
             )
+        if league == "nfl" and not known:
+            unsupported = NFL_UNSUPPORTED_GAME_MARKETS.get(market["marketID"])
+            if unsupported == market.get("marketName") and unsupported is not None:
+                unsupported_markets[(market["marketID"], unsupported)] += line_count
+                continue
+            if line_count:
+                nfl_market_alerts[("RENAMED" if unsupported else "UNKNOWN",
+                                   market["marketID"], market.get("marketName"))] += line_count
         if not known:
             unmapped_markets[(market["marketID"], market.get("marketName"))] += 1
             continue
@@ -403,6 +432,8 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
             # The id we trust now names something else. Report it and take nothing:
             # writing these would file a new market's lines under an old market's key.
             renamed_markets[market["marketID"]] = (expected_name, market.get("marketName"))
+            if league == "nfl" and line_count:
+                nfl_market_alerts[("RENAMED", market["marketID"], market.get("marketName"))] += line_count
             continue
 
         participants = prop.get("entities") or []
@@ -443,6 +474,8 @@ def parse(payload: Dict, league: str) -> Tuple[List[Dict], Dict]:
         "counts": counts,
         "unmapped_markets": unmapped_markets,
         "renamed_markets": renamed_markets,
+        "unsupported_markets": unsupported_markets,
+        "nfl_market_alerts": nfl_market_alerts,
     }
 
 
@@ -458,6 +491,21 @@ def resolve_player(con: sqlite3.Connection, league: str, row: Dict, now: str,
     """
     if league in ("mls", "lcup") and mls_resolution.cutover_enabled():
         return _resolve_membership_gated(con, league, row, now, team_code)
+    if league == "nfl":
+        from nfl_prop_identity import candidates as nfl_candidates
+        clubs = {row["home"], row["away"]}
+        matches = nfl_candidates(con, row["player_name"], team_code, clubs) if team_code else []
+        pid = matches[0] if len(matches) == 1 else None
+        key = row.get("source_player_key")
+        if pid is None:
+            queue_unresolved(con, league, row, now, "ambiguous" if matches else "not_in_spine")
+        elif key:
+            con.execute("""INSERT INTO player_source_ids
+                (source,league,source_player_key,player_id,first_seen,last_seen)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(source,league,source_player_key)
+                DO UPDATE SET player_id=excluded.player_id,last_seen=excluded.last_seen""",
+                (SOURCE, league, key, pid, now, now))
+        return pid
     roster_league = roster_league or league
     # NCAAF resolves under the strict rule (step 2 of the 2026-10-02 repair order):
     # source team = roster team = one fixture team. Everywhere else the historical
@@ -719,6 +767,25 @@ def resolve_game(con: sqlite3.Connection, league: str, row: Dict, now: str,
     later, better-informed run cannot undo: a wrong game row collects props, and every one
     of them is then filed under the wrong league.
     """
+    if league == "nfl":
+        import nfl_prop_identity as nfl
+        scheduled = nfl.fixture(con, row["date"], row["home"], row["away"])
+        captured = dt.datetime.fromisoformat(now.replace("Z", "+00:00"))
+        if not scheduled or not captured.tzinfo or captured >= dt.datetime.fromisoformat(scheduled["start_time"]):
+            return None
+        existing = nfl.game_row(con, scheduled)
+        mapped = con.execute("""SELECT game_id FROM prop_game_source_ids
+            WHERE source=? AND league=? AND source_game_key=?""",
+            (SOURCE, league, row["source_game_key"])).fetchone()
+        if (mapped and (not existing or mapped[0] != existing["id"])) or (not existing and not allow_new):
+            return None
+        game_id = nfl.ensure_game(con, scheduled, existing)
+        con.execute("""INSERT INTO prop_game_source_ids
+            (source,league,source_game_key,game_id,first_seen,last_seen)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(source,league,source_game_key)
+            DO UPDATE SET last_seen=excluded.last_seen""",
+            (SOURCE, league, row["source_game_key"], game_id, now, now))
+        return game_id
     if not allow_new and not con.execute(
             "SELECT 1 FROM prop_game_source_ids WHERE source=? AND league=? "
             "AND source_game_key=?", (SOURCE, league, row["source_game_key"])).fetchone():
@@ -888,11 +955,37 @@ def ingest(rows: List[Dict], league: str, dry_run: bool = False,
 
     vocabulary = team_vocabulary(con, league)
     try:
+        if league == "nfl":
+            con.execute("BEGIN IMMEDIATE")
         for row in rows:
             if vocabulary is not None and not _fixture_is_known(league, row, vocabulary):
                 summary["unknown_team"] += 1
                 continue
             player_key = row.get("source_player_key") or row["player_name"]
+            if league == "nfl":
+                import nfl_prop_identity as nfl
+                fixture_key = (row["source_game_key"], row["date"], row["home"], row["away"])
+                club = nfl.team(row["team"])
+                if not vocabulary or not club or club not in (nfl.team(row["home"]), nfl.team(row["away"])):
+                    summary["unverifiable_fixture"] += 1
+                    continue
+                if fixture_key not in games:
+                    try:
+                        games[fixture_key] = resolve_game(con, league, row, now, vocabulary)
+                    except ValueError:
+                        games[fixture_key] = None
+                game_id = games[fixture_key]
+                if not game_id:
+                    summary["unverifiable_fixture"] += 1
+                    continue
+                player_key = (player_key, club, row["player_name"])
+                if player_key not in players:
+                    players[player_key] = resolve_player(con, league, row, now, club)
+                if not players[player_key]:
+                    summary["unresolved_player_rows"] += 1
+                    continue
+                summary[upsert_prop(con, game_id, players[player_key], row, now)] += 1
+                continue
             if player_key not in players:
                 players[player_key] = resolve_player(
                     con, league, row, now, resolve_team(vocabulary, row["team"]),
@@ -1499,6 +1592,14 @@ def ingest_payload(payload: Dict, league: str, dry_run: bool = False,
             else "rows on a team code the league does not publish"
         )
         print("  {} {}.".format(summary["unknown_team"], label))
+    for (market_id, name), line_count in report["unsupported_markets"].items():
+        print(f"  UNSUPPORTED provider=rotowire league=nfl id={market_id} "
+              f"name={name!r} affected_lines={line_count}")
+    for (reason, market_id, name), line_count in report["nfl_market_alerts"].items():
+        print(f"  {reason} provider=rotowire league=nfl id={market_id} "
+              f"name={name!r} affected_lines={line_count}")
+    if report["nfl_market_alerts"]:
+        return 4  # Provider runner escalates market drift even if another provider succeeds.
     if dry_run:
         print("dry run -- nothing written.")
         return 0
