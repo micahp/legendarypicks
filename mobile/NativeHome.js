@@ -12,11 +12,13 @@ import { usePickRecord, useReloadWhenActive } from './PickRecord';
 import { homeSummary, recordText, summaryText } from './pickRecord.cjs';
 import { homeLead } from './homeLead.cjs';
 import { logOnce } from './participation';
+import { Band, Heading } from './HomeEdition/Layout';
+import { HomeSurface } from './ui';
 import ScoreStrip from './HomeEdition/ScoreStrip';
 import { fromEdition } from './HomeEdition/scoreStrip.cjs';
 import FeaturedGames from './HomeEdition/FeaturedGames';
 import { Discoveries, FreeResearchToday, ResearchToday, TodayStories, TrendingResearch } from './HomeEdition/Sections';
-import { AroundTheLeagues, Band, Completed, ForYou, TopStories, Upcoming } from './HomeEdition/Feed';
+import { AroundTheLeagues, Completed, ForYou, TopStories, Upcoming } from './HomeEdition/Feed';
 import { RECENT_POLL_MS, aroundTheLeagues, areas, followedTeams, forYou, games, newsLeagues, recentlySettled, stripGames, topStories } from './homeFeed.cjs';
 import { requestJson } from './apiClient.cjs';
 import { useLpHeaders } from './GameCollectibles';
@@ -25,7 +27,7 @@ import { useLpHeaders } from './GameCollectibles';
 // docs/design/homepage/LP-Home-Mobile.png, the logic in homeFeed.cjs): the live strip (live games
 // only), Featured Props, Top Stories, For You, Upcoming, Completed Games and Around the Leagues,
 // with a 10 px band between groups. Then the research and stories the edition also carries, and
-// the app's own places to play: the competition cards, the main event pick, fighters, the reader's
+// the app's own places to play: the competitions, the main event pick, fighters, the reader's
 // places and schools (`children`) and their people. The full schedule stays under Scores.
 const C = { bg: '#0f0f11', panel: '#18181b', line: '#27272a', text: '#e5e5e5', muted: '#9ca3af', faint: '#71717a', green: '#22c55e' };
 const lastName = name => String(name || '').trim().split(/\s+/).slice(-1)[0] || name;
@@ -41,10 +43,8 @@ function Section({ title, link, onPress, children }) {
   const s = useStyles();
   return (
     <View style={s.section}>
-      <View style={s.rowBetween}>
-        <Text accessibilityRole="header" style={s.heading}>{title}</Text>
-        {link && <Pressable accessibilityRole="button" onPress={onPress} style={s.touch}><Text style={s.link}>{link}</Text></Pressable>}
-      </View>
+      <Band />
+      <Heading title={title} right={link} onRight={onPress} />
       {children}
     </View>
   );
@@ -81,7 +81,7 @@ function LeadCard({ lead, onPicks, navigate, openDfs }) {
     : (lead.action === 'play' || lead.action === 'record') && onPicks ? () => onPicks(lead.league)
     : () => navigate('/scores');
   return (
-    <View style={[s.panel, s.leadPanel]}>
+    <View style={s.panel}>
       <Text style={s.kicker}>{lead.kicker}</Text>
       <Text style={s.cardTitle}>{lead.title}</Text>
       {!!lead.detail && <Text style={s.muted}>{lead.detail}</Text>}
@@ -329,7 +329,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       {failed.edition && <Text style={s.warning}>Today's edition could not be loaded. Pull to refresh.</Text>}
       {!feed && !failed.edition && feedBusy && <Text style={s.muted}>Loading today's edition…</Text>}
 
-      {feed && strip.length > 0 && <ScoreStrip cells={strip.map(fromEdition)} inset={20} onPress={cell => { const path = appPath(cell.link); if (path) navigate(path); }} />}
+      {feed && strip.length > 0 && <ScoreStrip edge="none" cells={strip.map(fromEdition)} inset={20} onPress={cell => { const path = appPath(cell.link); if (path) navigate(path); }} />}
 
       {feed && <FeaturedGames slides={feed.featuredGames} fallbackCard={feed.freeCards[0]} navigate={navigate} />}
 
@@ -344,24 +344,25 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
             gameFeed.completed.length > 0 && (
               <Completed active={active} key="completed" items={gameFeed.completed} picks={picksList} cards={cards} crowd={gameCrowd} navigate={navigate} onPicks={onPicks} />),
             around.length > 0 && <AroundTheLeagues key="around" items={around} navigate={navigate} />,
-          ].filter(Boolean).map((group, i) => <React.Fragment key={group.key}>{i > 0 && <Band />}{group}</React.Fragment>)}
+          ].filter(Boolean).map((group, i) => <React.Fragment key={group.key}>{(i > 0 || feed.featuredGames.length > 0 || feed.freeCards.length > 0) && <Band />}{group}</React.Fragment>)}
         </View>
       )}
 
       {feed && (
         <View style={s.edition}>
-          <Band />
           <FreeResearchToday cards={feed.freeCards} navigate={navigate} onAll={() => navigate('/props')} />
           <ResearchToday research={feed.research} navigate={navigate} />
-          <TodayStories stories={gameFeed ? gameFeed.unmatched.filter(x => x.kind !== 'recap') : feed.previews} games={feed.scoreboard} navigate={navigate} />
+          <TodayStories stories={gameFeed ? gameFeed.unmatched.filter(x => x.kind !== 'recap') : feed.previews} navigate={navigate} />
+          {gameFeed && <TodayStories stories={gameFeed.unmatched.filter(x => x.kind === 'recap')} title="Final scores" navigate={navigate} />}
           <Discoveries leads={feed.discoveries} games={feed.scoreboard} navigate={navigate} />
           <TrendingResearch items={feed.trending} navigate={navigate} />
         </View>
       )}
+      {!!lead && <Band />}
       <LeadCard lead={lead} onPicks={onPicks} navigate={navigate} openDfs={openDfs} />
 
       <Section title="Get in the game">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
+        <View style={s.rail}>
           {promote && <PicksCard picks={myPicks} onPicks={onPicks} navigate={navigate} />}
           {openFights.length > 0 && (
             <View style={s.gameCard}>
@@ -378,10 +379,11 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
             <Text style={s.muted}>{bracketInfo?.text || 'Loading the bracket…'}</Text>
             <Action label={bracketAction(bracket.data) || 'Open bracket'} onPress={() => navigate('/brackets')} />
           </View>
-        </ScrollView>
+        </View>
       </Section>
 
       {/* Pick the main event. */}
+      {hero && <Band />}
       {hero && (
         <View style={s.panel}>
           <Text style={s.kicker}>{[hero.event, kickerDay(hero.lockAt, clock)].filter(Boolean).join(' · ').toUpperCase()}</Text>
@@ -419,7 +421,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </View>
       )}
 
-      {children}
+      <HomeSurface.Provider value={true}>{children}</HomeSurface.Provider>
 
       {fights.length > 0 && (
         <Section title="Fighters to watch" link="Fight card" onPress={() => navigate('/leagues/ufc?tab=predict')}>
@@ -432,15 +434,13 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </Section>
       )}
 
-      <View style={s.sectionHead}>
-        <Text style={s.heading}>Your people</Text>
-        {onPersonalize && <Pressable accessibilityRole="button" onPress={onPersonalize} style={s.touch}><Text style={s.link}>Personalize</Text></Pressable>}
-      </View>
+      <Band />
+      <Heading title="Your people" right={onPersonalize ? 'Personalize' : null} onRight={onPersonalize} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.people}>
         {people.map(person => (
           <Pressable key={person.id} style={s.person} accessibilityRole="button" onPress={() => openPlayer(person)}>
             <View style={s.avatar}><Text style={s.avatarText}>{person.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('')}</Text></View>
-            <Text style={s.personName} numberOfLines={1}>{person.name}</Text>
+            <Text style={s.personName}>{person.name}</Text>
           </Pressable>
         ))}
         <Pressable accessibilityRole="button" onPress={() => openSheet('explore')} style={s.person}>
@@ -449,6 +449,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </Pressable>
       </ScrollView>
 
+      {openFights.length > 0 && <Band />}
       {openFights.length > 0 && (
         <Pressable accessibilityRole="button" onPress={() => navigate('/leagues/ufc?tab=boards')} style={s.panel}>
           <Text style={s.cardTitle}>Play against people from home</Text>
@@ -457,6 +458,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
         </Pressable>
       )}
 
+      <Band />
       {/* A finite feed: say so at the end instead of loading more. */}
       <View style={s.caughtUp}>
         <Text style={s.cardTitle}>You're caught up</Text>
@@ -469,22 +471,21 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
 const useStyles = themedSheet({
   root: { flex: 1, backgroundColor: C.bg },
   content: { padding: 20, gap: 14, paddingBottom: 32 },
-  section: { gap: 10, marginTop: 8 },
-  edition: { gap: 28, marginTop: 6, marginBottom: 12 },
-  game: { padding: 14, backgroundColor: C.panel, borderRadius: 14, gap: 6 },
-  rail: { gap: 12, paddingRight: 8 },
-  gameCard: { width: 285, padding: 18, borderRadius: 20, backgroundColor: '#202520', gap: 10 },
-  action: { backgroundColor: C.green, minHeight: 44, borderRadius: 10, padding: 9, alignItems: 'center', justifyContent: 'center' },
-  actionSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#3f5343' },
+  section: { gap: 16 },
+  edition: { gap: 20 },
+  game: { gap: 5, paddingVertical: 4 },
+  rail: { gap: 24 },
+  gameCard: { gap: 7 },
+  action: { backgroundColor: C.green, minHeight: 44, borderRadius: 24, padding: 9, alignItems: 'center', justifyContent: 'center' },
+  actionSecondary: { backgroundColor: C.panel },
   actionText: { color: C.bg, fontSize: 14, fontWeight: '700' },
-  panel: { backgroundColor: C.panel, borderRadius: 20, padding: 18, gap: 12 },
-  leadPanel: { borderWidth: 1, borderColor: C.green },
-  caughtUp: { alignItems: 'center', gap: 6, paddingVertical: 28 },
+  panel: { gap: 12 },
+  caughtUp: { alignItems: 'center', gap: 6, paddingVertical: 12 },
   kicker: { color: C.green, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, flexShrink: 1 },
-  heroTitle: { color: C.text, fontSize: 24, fontWeight: '800' },
+  heroTitle: { color: C.text, fontSize: 22, fontWeight: '800' },
   sides: { flexDirection: 'row', gap: 10 },
-  side: { flex: 1, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, gap: 4 },
-  sideOn: { borderColor: C.green, backgroundColor: '#12301d' },
+  side: { flex: 1, borderRadius: 20, backgroundColor: C.panel, padding: 14, gap: 4 },
+  sideOn: { backgroundColor: '#12301d' },
   sideName: { color: C.text, fontSize: 18, fontWeight: '700' },
   sideNameOn: { color: '#bbf7d0' },
   dim: { opacity: 0.6 },
@@ -493,17 +494,14 @@ const useStyles = themedSheet({
   barHome: { backgroundColor: C.green },
   barAway: { backgroundColor: '#52525b' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  heading: { color: C.text, fontSize: 20, fontWeight: '700' },
   people: { gap: 16, paddingRight: 8 },
-  person: { width: 76, alignItems: 'center', gap: 4 },
+  person: { width: 90, alignItems: 'center', gap: 4 },
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#27272a', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: C.text, fontSize: 20, fontWeight: '700' },
-  avatarAdd: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line, borderStyle: 'dashed' },
+  avatarAdd: { backgroundColor: C.panel },
   addText: { color: C.muted, fontSize: 26 },
   personName: { color: C.text, fontSize: 12, fontWeight: '600', textAlign: 'center' },
   cardTitle: { color: C.text, fontSize: 20, fontWeight: '700' },
-  touch: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   body: { color: C.text, fontSize: 15, fontWeight: '500', flexShrink: 1 },
   link: { color: C.green, fontSize: 14, fontWeight: '600' },
   muted: { color: C.muted, fontSize: 13, lineHeight: 19 },

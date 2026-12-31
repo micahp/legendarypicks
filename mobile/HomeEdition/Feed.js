@@ -1,13 +1,14 @@
 import React, { useContext, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { HomeReel } from '../NativeWatch';
 import { Theme } from '../ui';
 import TeamLogo from '../TeamLogo';
 import { teamColor } from '../teamColors.cjs';
-import { LEAGUE_LABEL, ago, appPath, clockCT, num, providerShort, windowSummary, rateText } from '../homeEdition.cjs';
+import { LEAGUE_LABEL, ago, appPath, clockCT, num, previewHeading, providerShort, windowSummary, rateText } from '../homeEdition.cjs';
 import { crowdLine, duration, linkable, pickResult, playLine, sourceName } from '../homeFeed.cjs';
 import { homeColors } from './ResearchCard';
+import { Heading, StoryRow } from './Layout';
 import { Picture } from './Sections';
 
 // The December 30 Home groups for the app (docs/specifications/HOMEPAGE-LIVE-UPCOMING-PAST.md,
@@ -22,24 +23,6 @@ const open = url => url && /^https:\/\//.test(url) && Linking.openURL(url).catch
 function useColors() {
   const c = useContext(Theme);
   return { c, k: homeColors(c) };
-}
-
-// The section break: 10 px, edge to edge. Black in dark mode, the recessed neutral in light.
-export function Band({ inset = 20 }) {
-  const { c } = useColors();
-  return <View accessible={false} style={{ height: 10, marginHorizontal: -inset, backgroundColor: c.dark ? '#000000' : c.line }} />;
-}
-
-function Heading({ title, right, onRight }) {
-  const { c, k } = useColors();
-  return (
-    <View style={styles.headingRow}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: c.fg }]}>{title}</Text>
-      {!!right && (onRight
-        ? <Pressable accessibilityRole="button" onPress={onRight} style={styles.touch}><Text style={[styles.action, { color: k.accent }]}>{right}</Text></Pressable>
-        : <Text style={{ color: c.muted, fontSize: 14, fontWeight: '700' }}>{right}</Text>)}
-    </View>
-  );
 }
 
 function Arrow({ title, onPress, align }) {
@@ -58,12 +41,14 @@ const score = v => (v === null || v === undefined || v === '' ? null : num(Numbe
 function ScoreRow({ g, big = false }) {
   const { c } = useColors();
   const show = g.state !== 'pre';
-  const size = big ? 30 : 24;
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 370;
+  const size = compact ? 20 : big ? 26 : 22;
   const middle = g.state === 'pre' ? 'AT' : g.state === 'in' ? (g.status_detail || 'Live') : (/^Final/.test(g.status_detail || '') ? g.status_detail.toUpperCase() : 'FINAL');
   const side = (t, right) => (
     <View style={[styles.side, right && { flexDirection: 'row-reverse' }]}>
-      <TeamLogo league={g.league} team={{ abbrev: t.abbrev, name: t.name }} size={big ? 34 : 30} />
-      <Text style={{ color: c.fg, fontSize: 17, fontWeight: '800' }}>{t.abbrev}</Text>
+      <TeamLogo league={g.league} team={{ abbrev: t.abbrev, name: t.name }} size={compact ? 20 : 26} />
+      <Text style={{ color: c.fg, fontSize: compact ? 13 : 15, fontWeight: '800' }}>{t.abbrev}</Text>
       {show && score(t.score) !== null && <Text style={{ color: c.fg, fontSize: size, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{score(t.score)}</Text>}
     </View>
   );
@@ -71,7 +56,7 @@ function ScoreRow({ g, big = false }) {
     <View accessible accessibilityLabel={`${g.away.name || g.away.abbrev} ${show ? score(g.away.score) ?? '' : ''} at ${g.home.name || g.home.abbrev} ${show ? score(g.home.score) ?? '' : ''}, ${middle}`}
       style={styles.scoreRow}>
       {side(g.away, false)}
-      <Text numberOfLines={1} style={{ color: g.state === 'in' ? c.live : c.muted, fontSize: 13, fontWeight: '800', flexShrink: 1 }}>
+      <Text style={{ color: g.state === 'in' ? c.live : c.muted, fontSize: 12, fontWeight: '800', textAlign: 'center', flexShrink: 1 }}>
         {g.state === 'in' ? `• ${middle}` : middle}
       </Text>
       {side(g.home, true)}
@@ -140,7 +125,7 @@ function ClipBody({ clip, g, height = 200, compact = false }) {
       <Pressable accessibilityRole="link" accessibilityLabel={`${clip.headline}, ${what.toLowerCase()} on ${sourceName(clip)}`} onPress={() => open(clip.source_url)} style={styles.clipRow}>
         {picture}
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Text numberOfLines={2} style={{ color: c.fg, fontSize: 16, fontWeight: '800', lineHeight: 21 }}>{clip.headline}</Text>
+          <Text style={{ color: c.fg, fontSize: 16, fontWeight: '800', lineHeight: 21 }}>{clip.headline}</Text>
           <Text style={{ color: c.muted, fontSize: 13 }}>{[what, tag].filter(Boolean).join(' · ')}</Text>
         </View>
       </Pressable>
@@ -157,30 +142,16 @@ function ClipBody({ clip, g, height = 200, compact = false }) {
 // ------------------------------------------------------------------------------ Top Stories
 
 export function TopStories({ stories }) {
-  const { c } = useColors();
   if (!stories.length) return null;
   return (
     <View style={styles.group}>
       <Heading title="Top Stories" />
       {stories.map(s => (
-        <Pressable key={s.id} accessibilityRole="link" onPress={() => open(s.url)} style={styles.storyRow}>
-          {!!s.image_url && <StoryImage uri={s.image_url} />}
-          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-            <Text numberOfLines={3} style={{ color: c.fg, fontSize: 17, fontWeight: '800', lineHeight: 22 }}>{s.headline}</Text>
-            <Text style={{ color: c.muted, fontSize: 13 }}>{[label(s.league), s.source, ago(s.published)].filter(Boolean).join('  ·  ')}</Text>
-          </View>
-        </Pressable>
+        <StoryRow key={s.id} title={s.headline} uri={s.image_url} onPress={() => open(s.url)}
+          meta={[label(s.league), s.source, ago(s.published)]} />
       ))}
     </View>
   );
-}
-
-function StoryImage({ uri, width = 120, height = 84 }) {
-  const { c } = useColors();
-  const [broken, setBroken] = useState(false);
-  if (broken) return null;
-  return <Image source={{ uri }} contentFit="cover" cachePolicy="disk" onError={() => setBroken(true)} accessible={false}
-    style={{ width, height, borderRadius: 10, backgroundColor: c.line }} />;
 }
 
 // ------------------------------------------------------------------------------ For You
@@ -220,7 +191,7 @@ function Earned({ item, navigate }) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={[styles.kicker, { color: k.kicker }]}>{['You earned a card', card.ribbon].filter(Boolean).join(' · ').toUpperCase()}</Text>
-      <Text style={{ color: c.fg, fontSize: 22, fontWeight: '900', lineHeight: 27 }}>
+      <Text style={{ color: c.fg, fontSize: 19, fontWeight: '800', lineHeight: 24 }}>
         {card.subject === 'team' ? `You called the ${card.teamName || card.team || card.name} win` : `You called it on ${card.name}`}
       </Text>
       {!!card.statLine && <Text style={{ color: c.muted, fontSize: 15 }}>{card.statLine}</Text>}
@@ -282,7 +253,7 @@ function MoreToggle({ count, more, setMore, first = FIRST }) {
 function UpcomingGame({ item, first, picks, choose, navigate, now }) {
   const { c, k } = useColors();
   const g = item.game, l = item.lead, f = l?.featured;
-  const headline = l?.headline || item.preview?.title || null;
+  const headline = l?.headline ? previewHeading(l.headline, f?.line).title : item.preview?.title;
   const body = l?.body || item.preview?.excerpt || '';
   const path = appPath(g.link);
   const w = f ? windowSummary(item.card?.windows?.length ? item.card.windows : f.windows, g.league) : null;
@@ -310,7 +281,7 @@ function UpcomingGame({ item, first, picks, choose, navigate, now }) {
       {!first && <Text style={{ color: c.muted, fontSize: 13, fontWeight: '800' }}>{label(g.league)} · {clockCT(g.start_time)} CT</Text>}
       <ScoreRow g={g} />
       {!!headline && <Text style={{ color: c.fg, fontSize: 20, fontWeight: '900', lineHeight: 25 }}>{headline}</Text>}
-      {!!body && <Text numberOfLines={3} style={{ color: c.muted, fontSize: 16, lineHeight: 22 }}>{body}</Text>}
+      {!!body && <Text style={{ color: c.muted, fontSize: 16, lineHeight: 22 }}>{body}</Text>}
       {f && (
         <Text style={{ color: c.muted, fontSize: 14 }}>
           <Text style={{ color: c.fg, fontWeight: '800' }}>{f.player} · {f.market_label} {num(f.line)}</Text>
@@ -385,8 +356,8 @@ function CompletedGame({ item, picks, cards, counts, navigate, onPicks }) {
       <ScoreRow g={g} big />
       {lead ? <ClipLink clip={lead} g={g} />
         : item.recap?.image ? <View style={{ borderRadius: 12, overflow: 'hidden' }}><Picture image={item.recap.image} league={g.league} game={g} /></View> : null}
-      {!!headline && <Text style={{ color: c.fg, fontSize: 22, fontWeight: '900', lineHeight: 27 }}>{headline}</Text>}
-      {!!item.recap?.excerpt && <Text numberOfLines={3} style={{ color: c.muted, fontSize: 16, lineHeight: 22 }}>{item.recap.excerpt}</Text>}
+      {!!headline && <Text style={{ color: c.fg, fontSize: 19, fontWeight: '800', lineHeight: 24 }}>{headline}</Text>}
+      {!!item.recap?.excerpt && <Text style={{ color: c.muted, fontSize: 16, lineHeight: 22 }}>{item.recap.excerpt}</Text>}
       <Text style={{ color: c.muted, fontSize: 13 }}>{[label(g.league), item.recap ? 'Recap' : null, item.recap?.story_time ? ago(item.recap.story_time) : null].filter(Boolean).join('  ·  ')}</Text>
       {others.map(clip => <ClipLink key={`${clip.provider}:${clip.clip_id}`} clip={clip} g={g} compact />)}
       <View style={styles.linksRow}>
@@ -418,7 +389,6 @@ function CompletedGame({ item, picks, cards, counts, navigate, onPicks }) {
 // ------------------------------------------------------------------------------ Around the Leagues
 
 export function AroundTheLeagues({ items, navigate }) {
-  const { c } = useColors();
   const [more, setMore] = useState(false);
   if (!items.length) return null;
   const shown = more ? items : items.slice(0, 4);
@@ -426,13 +396,8 @@ export function AroundTheLeagues({ items, navigate }) {
     <View style={styles.group}>
       <Heading title="Around the Leagues" right="News" onRight={() => navigate('/news')} />
       {shown.map(it => (
-        <Pressable key={it.key} accessibilityRole="link" onPress={() => open(it.url)} style={styles.storyRow}>
-          {!!it.image && <StoryImage uri={it.image} />}
-          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-            <Text numberOfLines={3} style={{ color: c.fg, fontSize: 17, fontWeight: '800', lineHeight: 22 }}>{it.headline}</Text>
-            <Text style={{ color: c.muted, fontSize: 13 }}>{[label(it.league), String(it.source || '').replace(/^espn-.*$/, 'ESPN'), ago(it.published)].filter(Boolean).join('  ·  ')}</Text>
-          </View>
-        </Pressable>
+        <StoryRow key={it.key} title={it.headline} uri={it.image} onPress={() => open(it.url)}
+          meta={[label(it.league), String(it.source || '').replace(/^espn-.*$/, 'ESPN'), ago(it.published)]} />
       ))}
       <MoreToggle count={items.length} more={more} setMore={setMore} first={4} />
     </View>
@@ -441,15 +406,12 @@ export function AroundTheLeagues({ items, navigate }) {
 
 const styles = StyleSheet.create({
   group: { gap: 16, paddingVertical: 16 },
-  headingRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
-  heading: { fontSize: 30, fontWeight: '900', letterSpacing: -0.9, flexShrink: 1 },
   action: { fontSize: 15, fontWeight: '800' },
   kicker: { fontSize: 13, fontWeight: '900', letterSpacing: 1 },
   touch: { minHeight: 36, justifyContent: 'center' },
   linksRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  side: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  storyRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5 },
+  side: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   clipRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   duration: { position: 'absolute', right: 8, bottom: 8, color: '#fff', fontSize: 12, fontWeight: '800', backgroundColor: 'rgba(0,0,0,0.65)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
 });
