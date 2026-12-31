@@ -1,0 +1,136 @@
+{
+  "runs": [
+    "week16-hou-phi-100-20261224",
+    "week16-remaining-15-games-100-20261229"
+  ],
+  "models": {
+    "v1.5-reconciled": "SLC 1.5",
+    "v2-simplified-reconciled": "SLC 2 simplified",
+    "ade7ba6": "V1C main ade7ba6",
+    "dcc4112": "V1C dev dcc4112"
+  },
+  "games": {
+    "2026_16_ARI_NO": {
+      "cutoff": "2026-12-27T16:16:42Z",
+      "kickoff": "2026-12-27T18:00:00Z",
+      "batch_verified": true,
+      "file_sha256": "220123e749fce42994dc0c950fc69c31bab23ce0e4565d7bc8bbecbd22ee37df",
+      "snapshot_sha256": "630ed33c921ccae0ea77e8d6290a5e0f0042fc520fa7c8c4df35f172a08fca70"
+    },
+    "2026_16_BUF_DEN": {
+      "cutoff": "2026-12-25T19:46:11Z",
+      "kickoff": "2026-12-25T21:30:00Z",
+      "batch_verified": true,
+      "file_sha256": "f217f6e33ff58cd14158853f7eac5b9c06e10d8aead90cb20d8169e44915b9b0",
+      "snapshot_sha256": "d1358d7ac2ef8e578a248b9c04bec39294bcc4070e3ce41f66c6bcef8483fa5a"
+    },
+    "2026_16_CAR_PIT": {
+      "cutoff": "2026-12-27T16:16:42Z",
+      "kickoff": "2026-12-27T18:00:00Z",
+      "batch_verified": true,
+      "file_sha256": "7b4fc4a7047a9ec685c786264230747f39823e8602dc0005271933c9e7d0a44c",
+      "snapshot_sha256": "dcf721947002f424f452f1c40f5a743cf631242021462b851403cf36262048b4"
+    },
+    "2026_16_CIN_IND": {
+      "cutoff": "2026-12-26T20:00:00Z",
+      "kickoff": "2026-12-26T21:30:00Z",
+      "batch_verified": false,
+      "file_sha256": "c5ab5d96ac0afc9144901736251e90b9483fa5f909d3f31a9e21f8264bbcd6cf",
+      "snapshot_sha256": "485621b0efaf2547711354184325821c4293d55ee1ef52c5421e3fc69582d348"
+    },
+    "2026_16_CLE_BAL": {
+      "cutoff": "2026-12-27T16:16:42Z",
+      "kickoff": "2026-12-27T18:00:00Z",
+      "batch_verified": true,
+      "file_sha256": "501fd2ef7524646f65f6765d9b525c37080972315df20e675405812c50681d57",
+      "snapshot_sha256": "4a9054595756566cea5a740bda8413c0a18016fef6a4a5b90d9fa5c230e1b4be"
+    },
+    "2026_16_GB_CHI": {
+      "cutoff": "2026-12-25T16:16:11Z",
+      "kickoff": "2026-12-25T18:00:00Z",
+      "batch_verified": true,
+      "file_sha256": "3f398984192ab1c4b9e19ea21f88796211bd4113a6c6d64020ad96be26b6f1ea",
+      "snapshot_sha256": "43d49308f176f5cbc1d078b39422b3ef562964e5e4654bd8f75abef5f60b3a0d"
+    },
+    "2026_16_HOU_PHI": {
+      "cutoff": "2026-12-25T00:53:40Z",
+      "kickoff": "2026-12-25T01:15:00Z",
+      "batch_verified": null,
+      "file_sha256": "dc84d93dfa007948455384ed6f25f5794fe5936a39ae85b4c4a7ee38cfac5269",
+      "snapshot_sha256": "4eeaf8616800ba825553f1b489f6f2dad99066f4395b396509a8d1ced7596014"
+    },
+    "2026_16_JAX_DAL": {
+      "cutoff": "2026-12-27T23:36:15Z",
+      "kickoff": "2026-12-28T01:20:00Z",
+      "batch_verified": true,
+      "file_sha256": "91690a973795c530dda19bae703c528c51d30927124b61b6de6c3af06a0dd484",
+      "snapshot_sha256": "1c44e084d828a7e7f78a55c42bc408505805347489340daaae56e7cba2c62472"
+    },
+    "2026_16_LAC_MIA": {
+      "cutoff": "2026-12-27T16:16:42Z",
+      "kickoff": "2026-12-27T18:00:00Z",
+      "batch_verified": true,
+      "file_sha256": "8d7194a9ee93d4f1a880dffb5a9e21373d5dfe700038f65792a671be94ea8cea",
+      "snapshot_sha256": "2470aebbf5ea3f45756c02b9de3c0c26883d38532da9e44bfbb00bfc19e8f0ff"
+    },
+    "2026_16_LA_SEA": {
+      "cutoff": "2026-12-25T23:31:10Z",
+      "kickoff": "2026-12-26T01:15:00Z",
+      "batch_verified": true,
+      "file_sha256": "38256fc133ac931de1cd19c632a2f1f856239aa8a98d0ff9d335ac314f3572e6",
+      "snapshot_sha256": "fbf1e953ef99b456125c783ac807a4193199be506a5e42da7fda1e4a4680a17c"
+    },
+    "2026_16_NE_NYJ": {
+      "cutoff": "2026-12-27T16:16:42Z",
+      "kickoff": "2026-12-27T18:00:00Z",
+      "batch_verified": true,
+      "file_sha256": "e2060050c4a7a31d2f2c81306bdb06b5ca58356730aa5ee24a253e686e0d44b2",
+      "snapshot_sha256": "4f7660428a66d8061019d505b1ec6c14057a3633b2562aa130c3a19153e1c3c5"
+    },
+    "2026_16_NYG_DET": {
+      "cutoff": "2026-12-28T23:31:14Z",
+      "kickoff": "2026-12-29T01:15:00Z",
+      "batch_verified": true,
+      "file_sha256": "228ddc9cf90cb5f769fceff3a9cca2d780ba71b46491fca059db16a3a13e340e",
+      "snapshot_sha256": "3c6ff1118e28a65774cfb7111c8b1ceda146d5aac8ee0ccb92cc00fd1dae03a5"
+    },
+    "2026_16_SF_KC": {
+      "cutoff": "2026-12-27T19:41:14Z",
+      "kickoff": "2026-12-27T21:25:00Z",
+      "batch_verified": true,
+      "file_sha256": "07d0492e37207ccccc3a94cd927ed1e68679b23fd28617f598e604acb500e62d",
+      "snapshot_sha256": "578abe9455dc0e95eab78f59bd10224e79df83779d5ff8ae5c15f82a978d7ce4"
+    },
+    "2026_16_TB_ATL": {
+      "cutoff": "2026-12-27T16:16:42Z",
+      "kickoff": "2026-12-27T18:00:00Z",
+      "batch_verified": true,
+      "file_sha256": "ed95de75fa75e1fec668fc17ea774cfc3c6e2c70d36a5bdadb667bb8c84f0cc6",
+      "snapshot_sha256": "b24ee10e8f99658f5a57c062d19df36d904c8189d8bb49cf327d2bb3e6c083ee"
+    },
+    "2026_16_TEN_LV": {
+      "cutoff": "2026-12-27T19:21:12Z",
+      "kickoff": "2026-12-27T21:05:00Z",
+      "batch_verified": true,
+      "file_sha256": "4d8f25d9228d48c177b3a7cbfcd067c1b8e2e3b5be2d973d16dac3bf83167bc7",
+      "snapshot_sha256": "d1249a921e9de7d7dc03bc79285e5b75e717e76ecfc6b720f6d93de5f2b6e78b"
+    },
+    "2026_16_WAS_MIN": {
+      "cutoff": "2026-12-26T23:30:00Z",
+      "kickoff": "2026-12-27T01:00:00Z",
+      "batch_verified": false,
+      "file_sha256": "5a4563994e07d5634ebbc0beee7aedbbf947dfbb7167b9edeafac6b3a5b93c25",
+      "snapshot_sha256": "9484e00bb819c9515bfba675601bd2039de04a7ab05dd1c3c530aae5bb9e47f6"
+    }
+  },
+  "sha256": {
+    "games.csv": "dc45305c61fc4587551d7413f973f9a4b15e26fe9c982447432c553737dedf41",
+    "eval/seed-facts.jsonl.gz": "134b9f006c454ab990ce1b281d2904261ed2005962a3d5af68bbf4911bfb9bc2",
+    "slc/manifest.json": "fd77941bdb67128a2b2f789e696e525a6a6cc1046a3e68123bc7ea7c7ec193bc",
+    "slc/manifest-15games-20261229.json": "53049d183da2c88a9bc31fb8cdb3baf6db7d63f1ed825c44a7cae5b50c6bf380",
+    "compact.gz": "7e673773153fc82274696637d22a7f58e1cf19b045fb391e38ebdee38da2395f",
+    "props.json": "e59bf8432f0f36e4f0b355526e9e57aa1583f54d10ed192a7fc5cb01f234c01e",
+    "logs.json": "83fd09797c9e304bf4c00f46e2bc8ef48e966db173a4dcfe65b2b416d2b36b3b",
+    "teams.json": "edf4ac3d650fc71e804bbb2afbe2d4ef37fc314888e89c940e3b2470a032378c"
+  }
+}
