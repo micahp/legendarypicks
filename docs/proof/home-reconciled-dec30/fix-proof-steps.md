@@ -13,16 +13,21 @@ Real data only: stored ESPN finals, the official YouTube feeds, the dev database
 
 ## Isolation for historical replays
 
-Every replay and every simulated correction runs on its own copy of the database and its own reel
-cache, never on what dev or prod Home serves:
+Every replay and every simulated correction runs on its own database copy and its own reel cache,
+never on what dev or prod Home serves. Copies are made with SQLite's backup API, never `cp` of a
+database in use:
 
 ```
-mkdir -p /tmp/lp-proof && cp backend/data/picks.dev.db /tmp/lp-proof/picks.db   # path as on the server
+cd backend
+python -c "import home_reels,sys; home_reels.backup_database(*sys.argv[1:])" data/picks.dev.db /tmp/lp-proof/picks.db
 ```
 
-`home_reels.py --day` refuses to run without `--out` and `--db`, and refuses the live cache or the
-live database. A replay API, when one is needed, runs with `LP_DB_PATH=/tmp/lp-proof/picks.db` and
-`LP_HOME_REELS=/tmp/lp-proof/home_reels.json` on a spare port, not on :8096.
+(source path as on the server; the destination must be a new file). `home_reels.py --day` refuses
+to run without `--out` and `--db`, can make the `--db` itself with `--backup-from`, and refuses any
+`--out`, `--db` or `--report` that is the live cache, the live database or its -wal/-shm/-journal,
+or another of the run's own files. A replay API, when needed, runs with
+`LP_DB_PATH=/tmp/lp-proof/picks.db` and `LP_HOME_REELS=/tmp/lp-proof/home_reels.json` on a spare
+port, not on :8096.
 
 ## Server agent (web)
 
@@ -32,7 +37,8 @@ live database. A replay API, when one is needed, runs with `LP_DB_PATH=/tmp/lp-p
    the web jest suites for `components/HomeEdition` and `components/Onboarding` (dev's discovery
    changes), TypeScript and the production build.
 2. Highlights counts, isolated:
-   `python home_reels.py --base http://127.0.0.1:8096 --day 2026-12-29 --db /tmp/lp-proof/picks.db --out /tmp/lp-proof/reels-dec29.json --report /tmp/lp-proof/reels-dec29-report.json`.
+   `python home_reels.py --base http://127.0.0.1:8096 --day 2026-12-29 --backup-from data/picks.dev.db --db /tmp/lp-proof/dec29.db --out /tmp/lp-proof/reels-dec29.json --report /tmp/lp-proof/reels-dec29-report.json`.
+   Also show that `--report` or `--out` pointed at the live cache or the live database is refused.
    Each league shows discovered, matched, playable and link_only separately, with eligible finals
    and every rejection reason. Confirm the live `home_reels.json` did not change. If the NHL line
    errors on the channel check, report the feed's own channel id; do not loosen the check.
@@ -51,10 +57,14 @@ live database. A replay API, when one is needed, runs with `LP_DB_PATH=/tmp/lp-p
    `corrected: 1`, card (and pack) revoked; the replay page shows the loss after a tab switch with
    no reload; the card page says the final was corrected. Restore the row: the same card and pack
    return with the same codes.
-7. Contradictory data, isolated copy: with the stored summary still saying the original winner,
-   change only the scoreboard row. `settle_sports_picks.py` reports `recheck_conflicting_finals`,
-   `corrected: 0`, nothing revoked; the card and pack are still in the collection. Repeat with the
-   same game filed under a second day with the original result.
+7. Contradictory data, isolated copy, both paths:
+   - First grade: an ungraded NFL pick whose final reads away 24, home 17 with the home side
+     flagged the winner. `settle_sports_picks.py` leaves it ungraded and reports
+     `winner_flag_conflicts_with_score`; no card is issued.
+   - Re-grade: a graded winning pick whose final turns into that same contradiction stays a win,
+     `recheck_winner_flag_conflicts_with_score` is reported, `corrected: 0`, the card and pack stay.
+   - With the stored summary still saying the original winner, change only the scoreboard row:
+     `recheck_conflicting_finals`, nothing revoked. Repeat with the game filed under a second day.
 8. Onboarding regression on this commit: new-user onboarding (Follow, From, Discover), Personalize
    from Home, and Home's discovery ordering of Today's Stories and Discoveries.
 
