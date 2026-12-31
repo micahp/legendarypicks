@@ -103,16 +103,39 @@ class Reels(unittest.TestCase):
 
     def test_a_replay_never_writes_the_live_cache_or_reads_the_live_database(self):
         with tempfile.TemporaryDirectory() as root:
-            live_db, copy = Path(root) / "picks.db", Path(root) / "replay" / "picks.db"
+            live_db, cache, copy = Path(root) / "picks.db", root + "/home_reels.json", Path(root) / "replay" / "picks.db"
             copy.parent.mkdir()
             live_db.write_bytes(b""); copy.write_bytes(b"")
+            with patch.dict(os.environ, {"LP_DB_PATH": str(live_db), "LP_HOME_REELS": cache}):
+                ok = dict(day="2026-12-29", out=root + "/replay/reels.json", db=copy, report=root + "/replay/report.json")
+                bad = [dict(ok, out=None), dict(ok, db=None), dict(ok, out=cache), dict(ok, db=live_db),
+                       dict(ok, report=cache), dict(ok, report=live_db), dict(ok, report=str(live_db) + "-wal"),
+                       dict(ok, report=ok["out"]), dict(ok, report=copy), dict(ok, out=copy),
+                       # A live run may write the live cache, but never a report over it or the database.
+                       dict(day=None, out=None, db=None, report=cache), dict(day=None, out=live_db, db=None, report=None),
+                       dict(day=None, out=None, db=None, report=live_db)]
+                for args in bad:
+                    with self.assertRaises(ValueError, msg=args):
+                        reels.check_paths(**args)
+                self.assertEqual(reels.check_paths(**ok)[:2], (Path(ok["out"]).resolve(), copy.resolve()))
+                self.assertEqual(reels.check_paths(report=root + "/r.json")[0], Path(cache).resolve())
+
+    def test_the_replay_database_is_made_with_sqlites_backup_api(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as root:
+            live_db = Path(root) / "picks.db"
+            con = sqlite3.connect(live_db)
+            con.execute("PRAGMA journal_mode=WAL")
+            con.execute("CREATE TABLE t(x)")
+            con.execute("INSERT INTO t VALUES (1)")
+            con.commit()  # Left open with a WAL, as the live database is.
             with patch.dict(os.environ, {"LP_DB_PATH": str(live_db), "LP_HOME_REELS": root + "/home_reels.json"}):
-                for out, db in [(None, copy), (root + "/x.json", None), (root + "/home_reels.json", copy),
-                                (root + "/x.json", live_db), (root + "/x.json", Path(root) / "missing.db")]:
+                copy = reels.backup_database(live_db, Path(root) / "replay" / "picks.db")
+                self.assertEqual(sqlite3.connect(copy).execute("SELECT x FROM t").fetchall(), [(1,)])
+                for dest in (live_db, copy, Path(str(live_db) + "-wal")):
                     with self.assertRaises(ValueError):
-                        reels.replay_paths(out, db)
-                self.assertEqual(reels.replay_paths(root + "/replay/reels.json", copy),
-                                 (Path(root, "replay/reels.json").resolve(), copy.resolve()))
+                        reels.backup_database(live_db, dest)
+            con.close()
 
     def test_reject_ambiguous_wrong_day_wrong_game_and_blocked(self):
         for games in [[self.game] * 2, [dict(self.game, state="in")],

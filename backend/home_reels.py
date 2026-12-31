@@ -219,19 +219,66 @@ def live_db():
     return Path(os.environ.get("LP_DB_PATH") or Path(__file__).parent / "data/picks.db")
 
 
-def replay_paths(out, db):
-    """A historical replay (--day) must not touch what Home serves: it writes its own reel cache
-    and reads its own copy of the database. Returns (out, db) as Paths or raises ValueError."""
-    if not out or not db:
+def _same(a, b):
+    return Path(a).resolve() == Path(b).resolve()
+
+
+def _protected():
+    """Files a run may never write: what Home serves and the database it reads."""
+    db = live_db()
+    return [location(), db, Path(str(db) + "-wal"), Path(str(db) + "-shm"), Path(str(db) + "-journal")]
+
+
+def check_paths(day=None, out=None, db=None, report=None):
+    """Every path a run writes must be its own. A replay (--day) needs --out (its own reel cache)
+    and --db (its own database copy) and may touch neither the live cache nor the live database;
+    no run may write a report or a cache over the live database, the live cache (a report) or
+    another of its own files. Returns (out, db, report) as Paths, or raises ValueError."""
+    if day and (not out or not db):
         raise ValueError("--day needs --out (its own reel cache) and --db (a copy of the database)")
-    out, db = Path(out).resolve(), Path(db).resolve()
-    if out == location().resolve():
-        raise ValueError(f"--out {out} is the reel cache Home serves; give the replay its own file")
-    if db == live_db().resolve():
-        raise ValueError(f"--db {db} is the live database; replay against a copy")
-    if not db.is_file():
-        raise ValueError(f"--db {db} does not exist")
-    return out, db
+    out = Path(out).resolve() if out else location().resolve()
+    db = Path(db).resolve() if db else None
+    report = Path(report).resolve() if report else None
+    named = {"--out": out, "--db": db, "--report": report}
+    live = _protected()
+    for flag, path in named.items():
+        if path is None:
+            continue
+        if flag == "--out" and not day and _same(path, location()):
+            continue  # The live run writes the live cache, and nothing else of Home's.
+        if flag == "--db" and not day:
+            continue  # Read only on a live run.
+        for guarded in live:
+            if _same(path, guarded):
+                raise ValueError(f"{flag} {path} is {'the live reel cache' if _same(guarded, location()) else 'the live database'}; give the run its own file")
+    given = [(f, p) for f, p in named.items() if p is not None]
+    for i, (f1, p1) in enumerate(given):
+        for f2, p2 in given[i + 1:]:
+            if p1 == p2:
+                raise ValueError(f"{f1} and {f2} are the same file: {p1}")
+    return out, db, report
+
+
+def backup_database(source, dest):
+    """A consistent copy of a database that may be in use, through SQLite's backup API (never a
+    file copy, which can catch a write half done). The destination must be a new file of its own."""
+    import sqlite3
+    source, dest = Path(source).resolve(), Path(dest).resolve()
+    if any(_same(dest, guarded) for guarded in _protected()) or source == dest:
+        raise ValueError(f"backup destination {dest} is the live database or the source")
+    if dest.exists():
+        raise ValueError(f"backup destination {dest} already exists; give the replay a new file")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    src = sqlite3.connect(f"file:{source}?mode=ro", uri=True, timeout=30)
+    try:
+        out = sqlite3.connect(str(dest))
+        try:
+            src.backup(out)
+        finally:
+            out.close()
+    finally:
+        src.close()
+    return dest
 
 
 def main():
@@ -241,20 +288,26 @@ def main():
     parser.add_argument("--day", help="replay one past day's finals (YYYY-MM-DD); needs --out and --db")
     parser.add_argument("--out", help="reel cache to write (required with --day; defaults to the live cache)")
     parser.add_argument("--db", help="database copy to read summaries from (required with --day)")
+    parser.add_argument("--backup-from", help="with --day: make --db first, from this database, with SQLite's backup API")
     parser.add_argument("--report", help="write the per-league counts and rejections here as JSON")
     args = parser.parse_args()
     base = args.base.rstrip("/")
     now = dt.datetime.now(dt.timezone.utc)
+    try:
+        if args.backup_from:
+            if not args.day or not args.db:
+                raise ValueError("--backup-from is for a replay: give --day and the new --db")
+            backup_database(args.backup_from, args.db)
+        path, db, report_path = check_paths(args.day, args.out, args.db, args.report)
+        if args.day and not db.is_file():
+            raise ValueError(f"--db {db} does not exist (make it with --backup-from)")
+    except ValueError as exc:
+        raise SystemExit(str(exc))
     if args.day:
-        try:
-            path, db = replay_paths(args.out, args.db)
-        except ValueError as exc:
-            raise SystemExit(str(exc))
         slate = fill_from_db(finals_for(base, args.day), str(db))
         out = {}  # A replay starts empty: nothing from the live cache is carried into it.
     else:
-        path = Path(args.out) if args.out else location()
-        slate = fill_from_db(json.loads(fetch(base + "/api/home/live"))["scoreboard"], args.db)
+        slate = fill_from_db(json.loads(fetch(base + "/api/home/live"))["scoreboard"], str(db) if db else None)
         out = {r["clip_id"]: r for r in read(slate, now, path)}
     failed, reports = [], {}
     for league in CHANNELS:
@@ -269,9 +322,9 @@ def main():
             failed.append((league, str(exc)))
         reports[league] = report
         print(league, json.dumps(report, sort_keys=True))
-    if args.report:
-        Path(args.report).write_text(json.dumps({"as_of": now.isoformat(), "day": args.day, "cache": str(path),
-                                                 "leagues": reports}, indent=1))
+    if report_path:
+        report_path.write_text(json.dumps({"as_of": now.isoformat(), "day": args.day, "cache": str(path),
+                                           "leagues": reports}, indent=1))
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
         json.dump(list(out.values()), f)
