@@ -516,6 +516,54 @@ def test_contradictory_publisher_data_never_revokes_a_valid_reward(tmp_path, cap
             assert tuple(con.execute("SELECT status, void_reason FROM collectible_cards").fetchone()) == ("active", None)
 
 
+def test_a_final_whose_winner_flag_contradicts_its_score_is_never_graded_or_regraded(tmp_path, capsys):
+    """Review of 13c46c85: one NFL final, away 24, home 17, home flagged the winner. Neither the
+    first grade nor a re-grade may accept it."""
+    import collectibles
+    import settle_sports_picks
+
+    assert predictions._published_outcome("nfl", json.loads(_payload("x", "t", "post", "17", "24", "home"))) == (
+        None, "winner_flag_conflicts_with_score")
+    path = tmp_path / "predict.db"
+    _create_db(path)
+    ended = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+    iso, day = ended.isoformat(), ended.date().isoformat()
+    with closing(_connection(path)) as con:
+        collectibles.ensure_tables(con)
+        for game_id in ("first", "later"):
+            con.execute("""INSERT INTO predictions(
+                league,game_id,predicted_winner,created_at,device_id,match_key,side,
+                team_a,team_b,event_date,created_at_ms,lock_at
+            ) VALUES('nfl',?,'x',?,'fan',?,'A','Away','Home',?,1,2)""", (game_id, iso, f"nfl:{game_id}", day))
+        con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+            "nfl", day, "first", _payload("first", iso, "post", "17", "24", "home"), "post", iso, iso))
+        con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+            "nfl", day, "later", _payload("later", iso, "post", "17", "24", "away"), "post", iso, iso))
+        con.commit()
+    with patch.object(games, "_db", lambda: _connection(path)), patch("_core.DB", str(path)):
+        # First grade: the contradictory final is refused; the consistent one is graded (a win).
+        assert settle_sports_picks.main() == 0
+        first = json.loads(capsys.readouterr().out)
+        assert first["settled"] == 1 and first["winner_cards"] == 1
+        assert {"league": "nfl", "gameId": "first", "matchKey": "nfl:first",
+                "reason": "winner_flag_conflicts_with_score"} in first["unsettleable"]
+        # Re-grade: the graded game's final turns into the same contradiction. The win, its card stay.
+        with closing(_connection(path)) as con:
+            con.execute("UPDATE scoreboard_snapshots SET payload=?, fetched_at=? WHERE game_id='later'",
+                        (_payload("later", iso, "post", "17", "24", "home"), (ended + dt.timedelta(minutes=20)).isoformat()))
+            con.commit()
+        assert settle_sports_picks.main() == 0
+        second = json.loads(capsys.readouterr().out)
+        assert second["corrected"] == 0
+        assert {"league": "nfl", "gameId": "later", "matchKey": "nfl:later",
+                "reason": "recheck_winner_flag_conflicts_with_score"} in second["unsettleable"]
+        assert second["reward_corrections"]["cards"] == {"revoked": 0, "reinstated": 0}
+        with closing(_connection(path)) as con:
+            rows = {r["game_id"]: (r["result"], r["settled_at"] is not None) for r in con.execute("SELECT game_id, result, settled_at FROM predictions")}
+            assert rows == {"first": (None, False), "later": ("win", True)}
+            assert tuple(con.execute("SELECT status FROM collectible_cards").fetchone()) == ("active",)
+
+
 def _seed_live_and_final(path):
     _create_db(path)
     now = dt.datetime.now(dt.timezone.utc)
