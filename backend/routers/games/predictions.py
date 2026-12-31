@@ -400,6 +400,51 @@ def settle_sports_picks():
 RECHECK_MS = 48 * 3600 * 1000
 
 
+def _summary_outcome(league, summary):
+    """The result in a stored ESPN summary, through the same rules as a scoreboard final."""
+    try:
+        comp = summary["header"]["competitions"][0]
+        if not ((comp.get("status") or {}).get("type") or {}).get("completed"):
+            return None
+        sides = {c["homeAway"]: c for c in comp["competitors"]}
+        game = {"state": "post"}
+        for side in ("home", "away"):
+            c = sides[side]
+            game[side] = {"score": c.get("score"), "winner": c.get("winner") is True}
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return None
+    return _published_outcome(league, game)[0]
+
+
+def _other_finals(con, league, game_id):
+    """Every definite result the other stored publisher data gives for one game: each post
+    scoreboard row (a game can be filed under two days) and the completed ESPN summary."""
+    outcomes = []
+    for row in con.execute("SELECT payload FROM scoreboard_snapshots WHERE league=? AND game_id=? AND state='post'",
+                           (league, game_id)).fetchall():
+        try:
+            outcomes.append(_published_outcome(league, json.loads(row["payload"]))[0])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            pass
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='game_summaries'").fetchone():
+        row = con.execute("SELECT payload FROM game_summaries WHERE league=? AND espn_event_id=? AND completed=1",
+                          (league, str(game_id))).fetchone()
+        if row:
+            try:
+                outcomes.append(_summary_outcome(league, json.loads(row["payload"])))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                pass
+    return [o for o in outcomes if o is not None]
+
+
+def pick_result_differs(con, game, outcome, now):
+    for pick in con.execute(
+        "SELECT side, result FROM predictions WHERE league=? AND match_key=? AND device_id IS NOT NULL"
+        " AND settled_at IS NOT NULL AND settled_at >= ?", (game["league"], game["match_key"], now - RECHECK_MS)):
+        expected = "void" if outcome == "void" else ("win" if pick["side"] == outcome else "loss")
+        yield pick["result"] != expected
+
+
 def _recheck_settled(con, now, unsettleable):
     corrected = 0
     recent = con.execute(
@@ -422,6 +467,15 @@ def _recheck_settled(con, now, unsettleable):
             # Never re-grade from an unreadable final; the earlier grade stands and is reported.
             unsettleable.append({"league": game["league"], "gameId": game["game_id"],
                                  "matchKey": game["match_key"], "reason": "recheck_" + str(reason)})
+            continue
+        others = _other_finals(con, game["league"], game["game_id"])
+        if any(o != outcome for o in others):
+            # Publishers disagree about the result (another stored scoreboard row, or the ESPN
+            # summary captured at the final). Contradictory data never changes a grade or takes
+            # a reward away; the earlier grade stands and the conflict is reported.
+            if any(pick_result_differs(con, game, outcome, now)):
+                unsettleable.append({"league": game["league"], "gameId": game["game_id"],
+                                     "matchKey": game["match_key"], "reason": "recheck_conflicting_finals"})
             continue
         counts = None
         for pick in con.execute(

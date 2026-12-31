@@ -439,10 +439,11 @@ def test_a_corrected_final_regrades_recent_picks_and_their_rewards(tmp_path, cap
         assert (first["settled"], first["winner_cards"]) == (1, 1)
         with closing(_connection(path)) as con:
             graded_at = con.execute("SELECT settled_at FROM predictions").fetchone()[0]
-            # The publisher corrects the final: the home side won.
+            # The publisher corrects the final: the home side won. scoreboard_store upserts one
+            # row per game and day, so the corrected payload replaces the old one.
             later = (ended + dt.timedelta(minutes=40)).isoformat()
-            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
-                "nba", ended.date().isoformat(), "g9", _payload("g9", iso, "post", "103", "101", "home"), "post", iso, later))
+            con.execute("UPDATE scoreboard_snapshots SET payload=?, fetched_at=? WHERE game_id='g9'",
+                        (_payload("g9", iso, "post", "103", "101", "home"), later))
             con.commit()
         assert settle_sports_picks.main() == 0
         second = json.loads(capsys.readouterr().out)
@@ -455,15 +456,64 @@ def test_a_corrected_final_regrades_recent_picks_and_their_rewards(tmp_path, cap
             assert row["settled_at"] >= graded_at and (row["points"], row["correct"]) == (0.0, 0)
             card = con.execute("SELECT status, void_reason FROM collectible_cards").fetchone()
             assert tuple(card) == ("void", collectibles.CORRECTED)
-            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
-                "nba", ended.date().isoformat(), "g9", _payload("g9", iso, "post", "99", "101", "away"), "post", iso,
-                (ended + dt.timedelta(minutes=80)).isoformat()))
+            con.execute("UPDATE scoreboard_snapshots SET payload=?, fetched_at=? WHERE game_id='g9'",
+                        (_payload("g9", iso, "post", "99", "101", "away"), (ended + dt.timedelta(minutes=80)).isoformat()))
             con.commit()
         assert settle_sports_picks.main() == 0
         third = json.loads(capsys.readouterr().out)
         assert (third["corrected"], third["reward_corrections"]["cards"]["reinstated"]) == (1, 1)
         with closing(_connection(path)) as con:
             assert tuple(con.execute("SELECT COUNT(*), MIN(status) FROM collectible_cards").fetchone()) == (1, "active")
+
+
+def test_contradictory_publisher_data_never_revokes_a_valid_reward(tmp_path, capsys):
+    """A newer scoreboard row that disagrees with the ESPN summary stored at the final, or with
+    the same game filed under another day, leaves the grade and the card as they are."""
+    import collectibles
+    import settle_sports_picks
+    from settlement import stored_summary
+
+    path = tmp_path / "predict.db"
+    _create_db(path)
+    ended = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+    iso, day = ended.isoformat(), ended.date().isoformat()
+    summary = {"header": {"competitions": [{"status": {"type": {"completed": True}}, "competitors": [
+        {"homeAway": "home", "score": "99", "winner": False}, {"homeAway": "away", "score": "101", "winner": True}]}]}}
+    with closing(_connection(path)) as con:
+        collectibles.ensure_tables(con)
+        stored_summary.ensure_table(con)
+        con.execute("INSERT INTO game_summaries VALUES('nba','g7',?,'post',1,?,'test')", (json.dumps(summary), iso))
+        con.execute("""INSERT INTO predictions(
+            league,game_id,predicted_winner,created_at,device_id,match_key,side,
+            team_a,team_b,event_date,created_at_ms,lock_at
+        ) VALUES('nba','g7','x',?,'fan','nba:g7','A','Away','Home',?,1,2)""", (iso, day))
+        con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+            "nba", day, "g7", _payload("g7", iso, "post", "99", "101", "away"), "post", iso, iso))
+        con.commit()
+    with patch.object(games, "_db", lambda: _connection(path)), patch("_core.DB", str(path)):
+        assert settle_sports_picks.main() == 0
+        assert json.loads(capsys.readouterr().out)["winner_cards"] == 1
+        # The scoreboard row now says the home side won; the summary captured at the final says away.
+        with closing(_connection(path)) as con:
+            con.execute("UPDATE scoreboard_snapshots SET payload=?, fetched_at=? WHERE game_id='g7'",
+                        (_payload("g7", iso, "post", "103", "101", "home"), (ended + dt.timedelta(minutes=30)).isoformat()))
+            con.commit()
+        assert settle_sports_picks.main() == 0
+        report = json.loads(capsys.readouterr().out)
+        assert report["corrected"] == 0
+        assert {"league": "nba", "gameId": "g7", "matchKey": "nba:g7", "reason": "recheck_conflicting_finals"} in report["unsettleable"]
+        assert report["reward_corrections"]["cards"] == {"revoked": 0, "reinstated": 0}
+        # Without the summary, two scoreboard rows for the game that disagree also block it.
+        with closing(_connection(path)) as con:
+            con.execute("DELETE FROM game_summaries")
+            con.execute("INSERT INTO scoreboard_snapshots VALUES(?,?,?,?,?,?,?)", (
+                "nba", "2099-01-01", "g7", _payload("g7", iso, "post", "99", "101", "away"), "post", iso, iso))
+            con.commit()
+        assert settle_sports_picks.main() == 0
+        assert json.loads(capsys.readouterr().out)["corrected"] == 0
+        with closing(_connection(path)) as con:
+            assert con.execute("SELECT result FROM predictions").fetchone()[0] == "win"
+            assert tuple(con.execute("SELECT status, void_reason FROM collectible_cards").fetchone()) == ("active", None)
 
 
 def _seed_live_and_final(path):
