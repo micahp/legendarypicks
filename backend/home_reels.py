@@ -170,12 +170,12 @@ def _valid(row):
     return row.get("playback") in ({"kind": "youtube", "id": row["clip_id"]}, {"kind": "link"})
 
 
-def read(slate, now):
+def read(slate, now, path=None):
     """Reels for finals on the slate verified in the last day: playable ones and link-only ones
     (the page draws a link-only reel as a labeled publisher link)."""
     games = {(g["league"], str(g["game_id"])) for g in slate if g["state"] == "post" and not g.get("flag")}
     try:
-        rows = json.loads(location().read_text())
+        rows = json.loads(Path(path or location()).read_text())
         return [r for r in rows if (r["league"], r["game_id"]) in games
                 and 0 <= (now - dt.datetime.fromisoformat(r["verified"])).total_seconds() < 86400 and _valid(r)]
     except (OSError, ValueError, TypeError, KeyError):
@@ -215,18 +215,47 @@ def fill_from_db(rows, db=None):
     return rows
 
 
+def live_db():
+    return Path(os.environ.get("LP_DB_PATH") or Path(__file__).parent / "data/picks.db")
+
+
+def replay_paths(out, db):
+    """A historical replay (--day) must not touch what Home serves: it writes its own reel cache
+    and reads its own copy of the database. Returns (out, db) as Paths or raises ValueError."""
+    if not out or not db:
+        raise ValueError("--day needs --out (its own reel cache) and --db (a copy of the database)")
+    out, db = Path(out).resolve(), Path(db).resolve()
+    if out == location().resolve():
+        raise ValueError(f"--out {out} is the reel cache Home serves; give the replay its own file")
+    if db == live_db().resolve():
+        raise ValueError(f"--db {db} is the live database; replay against a copy")
+    if not db.is_file():
+        raise ValueError(f"--db {db} does not exist")
+    return out, db
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base", default="http://127.0.0.1:8096")
-    parser.add_argument("--day", help="collect for one past day's finals (YYYY-MM-DD), e.g. a replay")
+    parser.add_argument("--day", help="replay one past day's finals (YYYY-MM-DD); needs --out and --db")
+    parser.add_argument("--out", help="reel cache to write (required with --day; defaults to the live cache)")
+    parser.add_argument("--db", help="database copy to read summaries from (required with --day)")
     parser.add_argument("--report", help="write the per-league counts and rejections here as JSON")
     args = parser.parse_args()
     base = args.base.rstrip("/")
-    slate = finals_for(base, args.day) if args.day else json.loads(fetch(base + "/api/home/live"))["scoreboard"]
-    slate = fill_from_db(slate)
     now = dt.datetime.now(dt.timezone.utc)
-    out = {r["clip_id"]: r for r in read(slate, now)}
+    if args.day:
+        try:
+            path, db = replay_paths(args.out, args.db)
+        except ValueError as exc:
+            raise SystemExit(str(exc))
+        slate = fill_from_db(finals_for(base, args.day), str(db))
+        out = {}  # A replay starts empty: nothing from the live cache is carried into it.
+    else:
+        path = Path(args.out) if args.out else location()
+        slate = fill_from_db(json.loads(fetch(base + "/api/home/live"))["scoreboard"], args.db)
+        out = {r["clip_id"]: r for r in read(slate, now, path)}
     failed, reports = [], {}
     for league in CHANNELS:
         if not any(g["league"] == league and g["state"] == "post" for g in slate):
@@ -241,8 +270,8 @@ def main():
         reports[league] = report
         print(league, json.dumps(report, sort_keys=True))
     if args.report:
-        Path(args.report).write_text(json.dumps({"as_of": now.isoformat(), "day": args.day, "leagues": reports}, indent=1))
-    path = location()
+        Path(args.report).write_text(json.dumps({"as_of": now.isoformat(), "day": args.day, "cache": str(path),
+                                                 "leagues": reports}, indent=1))
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
         json.dump(list(out.values()), f)

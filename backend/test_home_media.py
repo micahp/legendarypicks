@@ -2,6 +2,7 @@ import datetime as dt
 import json
 import os
 import tempfile
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -99,6 +100,19 @@ class Reels(unittest.TestCase):
             other = dict(row, home={"abbrev": "TOR"}, away={"abbrev": "LA"})
             self.assertNotIn("name", reels.fill_from_db([other], db)[0]["home"])
             self.assertIsNone(home_edition.summary_meta({"header": {"competitions": [{"date": "2026-12-29"}]}}))
+
+    def test_a_replay_never_writes_the_live_cache_or_reads_the_live_database(self):
+        with tempfile.TemporaryDirectory() as root:
+            live_db, copy = Path(root) / "picks.db", Path(root) / "replay" / "picks.db"
+            copy.parent.mkdir()
+            live_db.write_bytes(b""); copy.write_bytes(b"")
+            with patch.dict(os.environ, {"LP_DB_PATH": str(live_db), "LP_HOME_REELS": root + "/home_reels.json"}):
+                for out, db in [(None, copy), (root + "/x.json", None), (root + "/home_reels.json", copy),
+                                (root + "/x.json", live_db), (root + "/x.json", Path(root) / "missing.db")]:
+                    with self.assertRaises(ValueError):
+                        reels.replay_paths(out, db)
+                self.assertEqual(reels.replay_paths(root + "/replay/reels.json", copy),
+                                 (Path(root, "replay/reels.json").resolve(), copy.resolve()))
 
     def test_reject_ambiguous_wrong_day_wrong_game_and_blocked(self):
         for games in [[self.game] * 2, [dict(self.game, state="in")],
