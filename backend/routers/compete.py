@@ -11,6 +11,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 import bracket_challenge as bc
+import discovery_store
 import competition_delivery as delivery
 import competition_store as store
 from routers.brackets import db as bracket_db
@@ -180,6 +181,31 @@ def delete_account(authorization: str | None = Header(default=None)):
             raise HTTPException(409, "Cancel Legendary Pro on the Pro page before deleting your account.")
         c.execute("DELETE FROM users WHERE id=?", (u["id"],))
     return {"ok": True}
+
+
+# Leagues, follows, hidden and muted suggestions and onboarding completion for a signed-in fan,
+# so they follow the account to another phone or the website (docs/specifications/MOBILE-ONBOARDING.md).
+# Hometown, schools and activity history never leave the device. A PUT merges per key with the
+# newest change winning, so two phones never undo each other's unfollow.
+@router.get("/preferences")
+def get_preferences(response: Response, authorization: str | None = Header(default=None)):
+    response.headers["Cache-Control"] = "no-store"
+    with transaction() as c:
+        u = user(c, authorization)
+        return {"preferences": discovery_store.read_preferences(c, u["id"])}
+
+
+@router.put("/preferences")
+async def put_preferences(request: Request, authorization: str | None = Header(default=None)):
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "Preferences must be JSON")
+    if not isinstance(body, dict) or body.get("v") != 2:
+        raise HTTPException(400, "Unsupported preferences version")
+    with transaction() as c:
+        u = user(c, authorization)
+        return {"preferences": discovery_store.save_preferences(c, u["id"], body)}
 
 
 @router.get("/bracket")

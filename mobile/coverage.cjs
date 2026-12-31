@@ -46,11 +46,19 @@ const athletes = require("./athletes.json").map(
     league,
     team,
     school,
-    follow: id === 29436 ? "nba:4066328" : "lp/" + id,
+    // The typed follow key (mobile/discovery.cjs keyOf): one identity across every screen.
+    follow: "athlete:" + league + ":" + id,
   }),
 );
+// Followed athletes the Player screen can open, from the typed follow state.
 function followedAthletes(p) {
-  return p.follows.map((id) => athletes.find((a) => a.follow === id) || p.followedPlayers?.[id]).filter(Boolean);
+  return Object.entries(p.followSet || {})
+    .filter(([, v]) => v && v.on && v.entity && v.entity.type === "athlete" && v.entity.league !== "pwhl")
+    .map(([key, v]) => athletes.find((a) => a.follow === key) || { id: Number(v.entity.id) || v.entity.id, name: v.entity.name, league: v.entity.league, team: v.entity.team, follow: key });
+}
+// Teams followed by name, as the scoreboards name them.
+function followedTeams(p) {
+  return Object.values(p.followSet || {}).filter((v) => v && v.on && v.entity && v.entity.type === "team").map((v) => v.entity.name);
 }
 function region(p, school) {
   const state = p.homeState;
@@ -65,7 +73,7 @@ function region(p, school) {
   const local = (t) =>
     !school && p.hometown && fold(t).includes(fold(p.hometown));
   const priority = (a) =>
-    (p.follows.includes(a.follow) ? 8 : 0) +
+    ((p.follows || []).includes(a.follow) ? 8 : 0) +
     (likes.includes(a.league) ? 4 : 0) +
     (local(a.team) ? 2 : 0);
   const people = athletes
@@ -81,7 +89,7 @@ function scoreboard(rows, p, area) {
   const likes = p.sports.flatMap((s) => sports[s] || []);
   const priority = (g) =>
     (g.state === "Live" ? 32 : 0) +
-    (g.teams.some((t) => p.follows.includes(t)) ? 16 : 0) +
+    (g.teams.some((t) => followedTeams(p).includes(t)) ? 16 : 0) +
     (likes.includes(g.league) ? 8 : 0) +
     (area && g.teams.some(area.local) ? 4 : 0) +
     (g.state === "Scheduled" ? 2 : 0);
@@ -128,4 +136,4 @@ function headlines(data, area) {
   );
 }
 const collegesByTeam = new Set(Object.values(colleges).map(([, team]) => team));
-module.exports = { region, scoreboard, headlines, athletes, followedAthletes, teamState };
+module.exports = { region, scoreboard, headlines, athletes, followedAthletes, followedTeams, teamState };

@@ -114,7 +114,7 @@ export function Player({ person: given, open, follow }) {
     league: given.league || data?.selected_league || data?.league,
   };
   const entry = athletes.find((x) => String(x.id) === String(person.id));
-  const followId = entry?.follow || (data && "lp/" + data.id);
+  const followId = entry?.follow || (data && person.league && "athlete:" + person.league + ":" + data.id);
   return (
     <>
       <T bold size={34}>

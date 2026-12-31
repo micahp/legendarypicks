@@ -93,14 +93,14 @@ function rank(p) {
       (s) =>
         !p.hidden.includes(s.id) &&
         !p.known.includes(s.id) &&
-        !p.follows.includes(s.id),
+        !(p.savedStories || p.follows || []).includes(s.id),
     )
     .map((s) => {
       const ties = p.inputs.filter((a) => matches(s, a));
       const sports = s.sport
         .split(" ")
         .filter((v) => p.interests.some((i) => i.endsWith("/" + v)));
-      const team = p.follows.includes(s.team);
+      const team = Object.values(p.followSet || {}).some((v) => v && v.on && v.entity && v.entity.name === s.team);
       const score =
         Math.max(
           0,
@@ -151,12 +151,15 @@ function games(rows, league) {
         : {
             pre: "Scheduled",
             in: "Live",
-            post: g.completed ? "Final" : "Unknown",
+            // The PWHL feed has no `completed` flag; its status says Final.
+            post: g.completed || /^final/i.test(status) ? "Final" : "Unknown",
           }[g.state] || "Unknown";
       const teams = [g.away.name, g.home.name];
+      // The PWHL feed sends scores as strings ("4"); a blank or missing score stays unknown.
+      const score = (t) => (t.score === "" || t.score == null ? NaN : Number(t.score));
       const scores =
         ["Live", "Final"].includes(state) &&
-        [g.away, g.home].every((t) => Number.isFinite(t.score));
+        [g.away, g.home].every((t) => Number.isFinite(score(t)));
       return {
         id: league + "/" + g.game_id,
         league,
@@ -169,7 +172,7 @@ function games(rows, league) {
         completed: g.completed,
         date: g.date,
         detail: typeof g.status_detail === "string" ? g.status_detail : "",
-        scores: scores ? [g.away.score, g.home.score] : null,
+        scores: scores ? [score(g.away), score(g.home)] : null,
         dayOnly: g.date_precision === "day",
         teams,
         state,
@@ -177,7 +180,7 @@ function games(rows, league) {
           g.date_precision === "day" ? g.date + "T12:00:00" : g.date,
         ),
         title: [g.away, g.home]
-          .map((t) => t.name + (scores ? " " + t.score : ""))
+          .map((t) => t.name + (scores ? " " + score(t) : ""))
           .join(" at "),
       };
     });
