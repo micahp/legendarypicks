@@ -139,6 +139,25 @@ test("an NFL fan with no hometown or school meets a current NFL player first, ne
   assert.equal(alief[0].id, "hills", "the story still leads for someone from there");
 });
 
+test("NHL, MLB and college football fans with no hometown or school have names to follow", () => {
+  for (const [league, type, label] of [["nhl", "athlete", "the NHL"], ["mlb", "athlete", "the MLB"], ["ncaaf", "team", "College Football"]]) {
+    const p = { ...fresh(), leagues: [league] };
+    const ranked = d.rankIntros(p, { now: NOW });
+    assert.equal(ranked[0].entity.type, type, league);
+    assert.equal(ranked[0].entity.league, league);
+    assert.equal(ranked[0].reason.text, "Shown because you follow " + label + ".");
+    const rows = [ranked[0], ...d.moreToFollow(p, ranked[0], ranked)];
+    assert.ok(rows.filter((r) => r.entity.type === type).length >= 3, league);
+    for (const r of rows) assert.ok(d.destination(r.entity) && d.webPath(r.entity), r.title + " opens a page");
+    assert.equal(new Set(rows.map((r) => d.keyOf(r.entity))).size, rows.length, "nobody is listed twice");
+    assert.ok(!d.rankIntros({ ...p, hidden: [ranked[0].id] }, { now: NOW }).some((r) => r.id === ranked[0].id));
+    assert.equal(d.introTitle(ranked[0].id), ranked[0].title);
+  }
+  const nj = d.rankIntros({ ...fresh(), leagues: ["nhl"], homeState: "NJ" }, { now: NOW });
+  assert.equal(nj[0].body, "New Jersey Devils");
+  assert.equal(d.rankIntros({ ...fresh(), leagues: ["ncaaf"], homeState: "UT" }, { now: NOW })[0].title, "Utah Utes");
+});
+
 test("records past their date stop showing", () => {
   assert.equal(d.factFor(vegas(), VERIFIED, Date.parse("2027-07-02")), null);
 });
