@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { requestJson } from './apiClient.cjs';
-import { PLAYER_ORIGIN, columnsFor, embedSrc, playerDocument, sourceLabel, statusLabel, verifiedLabel, watchView } from './watchLogic.cjs';
+import { PLAYER_ORIGIN, columnsFor, embedSrc, playerDocument, reelDocument, reelFailure, sourceLabel, statusLabel, verifiedLabel, watchView } from './watchLogic.cjs';
 import { themedSheet, useTint } from './themed';
 import { track } from './discoveryEvents';
 import { sportOfCompetition } from './discovery.cjs';
@@ -119,6 +119,35 @@ function BroadcastLine({ row, styles }) {
       </Text>
       {start ? ' · ' + start : ''}{row.competition ? ' · ' + row.competition : ''}
     </Text>
+  );
+}
+
+// A Home highlight. Unlike the Watch page's player it reports a failure, with YouTube's error
+// code, through onFailed('refused' | 'failed'), so Home can show the publisher link instead.
+export function HomeReel({ videoId, title, onFailed }) {
+  const styles = useStyles();
+  if (Platform.OS === 'web') return <Player broadcast={{ videoId, title, competition: "Game highlights" }} styles={styles} />;
+  const html = reelDocument(videoId, title);
+  if (!html) return null;
+  return (
+    <View style={styles.player}>
+      <WebView
+        originWhitelist={['*']}
+        source={{ html, baseUrl: PLAYER_ORIGIN }}
+        style={styles.webview}
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        allowsFullscreenVideo
+        setSupportMultipleWindows={false}
+        onMessage={event => { const why = reelFailure(event.nativeEvent.data); if (why) onFailed?.(why); }}
+        onError={() => onFailed?.('failed')}
+        onShouldStartLoadWithRequest={request => {
+          if (request.isTopFrame === false || request.url.startsWith('about:') || request.url.startsWith(PLAYER_ORIGIN)) return true;
+          if (/^https:\/\/(www\.|m\.)?youtube\.com\/|^https:\/\/youtu\.be\//.test(request.url)) Linking.openURL(request.url);
+          return false;
+        }}
+      />
+    </View>
   );
 }
 

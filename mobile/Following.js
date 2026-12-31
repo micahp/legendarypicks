@@ -2,6 +2,7 @@
 // only what the fan chose; recommendations stay in their own section with a sourced reason.
 import React, { useContext, useMemo, useState } from "react";
 import { View, Linking, Alert } from "react-native";
+import { Band, Heading } from "./HomeEdition/Layout";
 import { T, Button, Item, Theme, wrap } from "./ui";
 import { useScores } from "./data";
 import {
@@ -35,11 +36,9 @@ export function FollowingSection({ p, open, jump, active }) {
   const yesterday = useScores(leagues, -1, active && leagues.length > 0);
   const rows = [...(today.rows || []), ...(yesterday.rows || [])];
   return (
-    <View style={{ gap: 6 }}>
-      <View style={[wrap, { justifyContent: "space-between" }]}>
-        <T bold size={23} accessibilityRole="header">Following</T>
-        {!!list.length && <Button plain label="Manage" onPress={() => jump("Profile")} />}
-      </View>
+    <View style={{ gap: 16 }}>
+      <Band />
+      <Heading title="Following" right={list.length ? "Manage" : null} onRight={() => jump("Profile")} />
       {!list.length ? (
         <>
           <T color={c.muted}>You’re not following anyone yet. Your leagues’ scores still come first.</T>
@@ -87,8 +86,9 @@ export function DiscoverSection({ p, save, open, follow }) {
     setUndo(null);
   };
   return (
-    <View style={{ gap: 8 }}>
-      <T bold size={23} accessibilityRole="header">Discover something new</T>
+    <View style={{ gap: 16 }}>
+      <Band />
+      <Heading title="Discover something new" />
       {undo && (
         <View style={wrap}>
           <T color={c.muted}>Showing less like {undo.title.split(" · ")[0]}.</T>

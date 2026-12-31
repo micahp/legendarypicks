@@ -40,6 +40,17 @@ function appPath(link) {
   return link.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
 }
 
+// Keep the day, without printing the same line twice. Only split the generated
+// suffix when the featured market and the first sentence confirm the value.
+function previewHeading(title, line) {
+  const suffix = /\. (Today|Tonight|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)['’]s line is (\d+(?:\.\d+)?)\.$/.exec(title);
+  if (suffix && Number.isFinite(line) && Number(suffix[2]) === line) {
+    const first = title.slice(0, suffix.index + 1);
+    if (first.split(/\s+/).includes(suffix[2])) return { title: first, day: suffix[1] };
+  }
+  return { title, day: null };
+}
+
 const providerShort = p => String(p || '').replace(/ \(via RotoWire\)$/, '');
 
 const rateText = pct => Number.isFinite(pct) ? `${pct}%` : '—';
@@ -138,4 +149,4 @@ function gameStatus(g) {
   return { text: /^Final/.test(g.status_detail || '') ? g.status_detail : 'Final', live: false };
 }
 
-module.exports = { withLiveScores, LEAGUE_LABEL, num, clockCT, stampCT, ago, appPath, providerShort, rateText, windowResult, windowSummary, editionFeed, gameStatus, RESEARCH_ROWS };
+module.exports = { previewHeading, withLiveScores, LEAGUE_LABEL, num, clockCT, stampCT, ago, appPath, providerShort, rateText, windowResult, windowSummary, editionFeed, gameStatus, RESEARCH_ROWS };
