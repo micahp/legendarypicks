@@ -1,6 +1,6 @@
 """NFL prop identities shared by feed ingestion and historical replay."""
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from zone_info import ZoneInfo
 
 import team_codes
 

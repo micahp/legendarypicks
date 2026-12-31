@@ -43,3 +43,11 @@ def test_late_book_time_does_not_create_a_second_game(db):
     assert link_prop_game(db, game, [dict(event, date="2026-12-27T21:30Z")]) == ""
     db.execute("INSERT INTO nfl_schedule SELECT * FROM nfl_schedule")
     assert nfl.fixture(db, "2026-12-26", "IND", "CIN") is None
+
+
+def test_time_zones_come_from_the_helper_the_scheduled_jobs_can_load():
+    """The props timer runs Python 3.8, which has no zoneinfo. Importing it directly here stopped
+    every RotoWire league from 2026-12-29 to 12-31, because the ingest loads this module mid-run."""
+    source = open(nfl.__file__).read()
+    assert "from zone_info import ZoneInfo" in source
+    assert "zoneinfo" not in source
