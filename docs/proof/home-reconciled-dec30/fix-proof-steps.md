@@ -4,7 +4,8 @@
 
 Both agents use the commit that last changed this file on `feat/home-reconciled-dec30` (run
 `git log -1 --format=%H -- docs/proof/home-reconciled-dec30/fix-proof-steps.md`). It already holds
-current dev (onboarding, follows, discovery and the football radio stations, cbbdfda3). If dev
+current dev through 7000e793 (onboarding, follows, discovery, football radio stations, athlete
+photos and the app's live clock). If dev
 moves again before the proof, nobody merges it in mid-proof: report it and agree on a new commit.
 Every screenshot, recording and log names that hash. Nothing is merged into dev; the merge stays
 on hold until both agents have returned the runtime evidence below on that one commit.
