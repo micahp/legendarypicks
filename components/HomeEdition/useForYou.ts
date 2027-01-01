@@ -36,7 +36,8 @@ export function useMyPicks(): PicksState {
   return { picks, refresh }
 }
 
-export function useMyCards(): Remote<EarnedCard[]> {
+function useCollection() {
+  const [packs, setPacks] = useState<string[]>([])
   const [cards, setCards] = useState<Remote<EarnedCard[]>>(undefined)
   useEffect(() => {
     const ctl = new AbortController()
@@ -46,13 +47,16 @@ export function useMyCards(): Remote<EarnedCard[]> {
         if (r.status === 503) return setCards([])
         if (!r.ok) throw new Error(String(r.status))
         const d = await r.json()
+        setPacks(Array.isArray(d?.packs) ? d.packs.filter(p => p.code && !p.openedAt).map(p => p.code) : [])
         setCards(Array.isArray(d?.cards) ? d.cards : [])
       })
       .catch((e) => { if (e?.name !== 'AbortError') setCards('error') })
     return () => ctl.abort()
   }, [])
-  return cards
+  return { cards, packs }
 }
+
+export function useMyCards() { return useCollection().cards }
 
 type Markets = Record<string, Remote<LiveOptions>>
 const unsettled = (m: Remote<LiveOptions>) => !!m && m !== 'error' && m.picks.some((p) => p.settledAt == null)
@@ -177,6 +181,7 @@ export async function postNextGoalPick(league: string, gameId: string, athleteId
 // picks read and leave out the picks For You already shows.
 
 export interface ForYouState {
+  packs?: string[]
   feed: Feed; filter: string; setFilter: (f: string) => void
   chosen: string[] | null; setChosen: (next: string[] | null) => void
   leagues: string[]   // every league For You could show, before Personalize
@@ -190,7 +195,7 @@ export interface ForYouState {
 
 export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState {
   const picks = useMyPicks()
-  const cards = useMyCards()
+  const { cards, packs } = useCollection()
   const { live, read } = useLiveMarkets(games, picks.picks)
   const readLive = useCallback((league: string, gameId: string) => read(league, gameId, true), [read])
   const [chosen, setChosen] = useChosenLeagues()
@@ -203,7 +208,7 @@ export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState
   const feed = forYouFeed({ ...base, chosen, filter, hold: held })
   const leagues = forYouFeed(base).filters.slice(1)
   const loading = picks.picks === undefined || cards === undefined
-  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
+  return { packs, feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
     held, setHeld, savedGoal, setSavedGoal }
 }
 

@@ -29,7 +29,7 @@ function status(g: SlateGame) {
   return <span className="text-xs font-semibold text-lp-muted">{g.status_detail?.startsWith('Final') ? g.status_detail : 'Final'}</span>
 }
 
-export default function ScoreStrip({ games }: { games: SlateGame[] }) {
+export default function ScoreStrip({ games, mixed = false }: { games: SlateGame[]; mixed?: boolean }) {
   const rail = useRef<HTMLDivElement>(null)
   const [canGoBack, setCanGoBack] = useState(false)
   const [canGoForward, setCanGoForward] = useState(false)
@@ -55,10 +55,10 @@ export default function ScoreStrip({ games }: { games: SlateGame[] }) {
     if (element) element.scrollBy({ left: direction * element.clientWidth * 0.8, behavior: 'smooth' })
   }
   return (
-    <section aria-label="Today's games" className="relative -mx-4 border-b border-lp-line sm:mx-0">
+    <section aria-label={mixed ? 'Scores and upcoming games' : "Today's games"} className="relative -mx-4 border-b border-lp-line sm:mx-0">
       <div className="flex items-stretch">
         <div className="relative hidden shrink-0 items-center pr-4 text-sm font-extrabold text-lp-text sm:flex">
-          <span className={canGoBack ? 'invisible' : undefined}>Today</span>
+          <span className={canGoBack ? 'invisible' : undefined}>{mixed ? 'Scores' : 'Today'}</span>
           {canGoBack && (
             <button type="button" onClick={() => scroll(-1)} aria-label="Previous games"
               className="absolute inset-0 flex items-center justify-center border-r border-lp-line text-lp-text hover:bg-lp-sunk">

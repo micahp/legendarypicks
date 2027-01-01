@@ -111,3 +111,25 @@ def test_the_edition_keeps_yesterdays_finals_only_when_a_recap_names_them():
     ed = home_edition.build(sqlite3.connect(":memory:"), now=NOW, loaders=L)
     assert [g["game_id"] for g in ed["recent_finals"]] == ["402"]
     assert [g["game_id"] for g in ed["scoreboard"]] == ["410"]
+
+
+def test_previous_scores_are_separate_and_only_available_videos_are_linked():
+    import json
+    from settlement import stored_summary
+    con = sqlite3.connect(":memory:")
+    stored_summary.ensure_table(con)
+    video = {"id": "123", "headline": "Game highlights", "originalPublishDate": "2026-12-29T04:00Z",
+             "links": {"web": {"href": "https://www.espn.com/video/clip/_/id/123"}},
+             "timeRestrictions": {"embargoDate": "2026-12-29T04:00Z", "expirationDate": "2026-12-29T07:00Z"}}
+    con.execute("INSERT INTO game_summaries VALUES ('nba','401',?,'post',1,'x','fixture')",
+                (json.dumps({"videos":[video]}),))
+    inputs = loaders({("nba", YESTERDAY): [_game("401", "post", hs=106, as_=105),
+                                           _game("402","post", "Canceled"), _game("403","post",hs=None)],
+                      ("nba", TODAY): [_game("404","pre")]})
+    out = home_live.live(con, NOW, inputs)
+    assert [g["game_id"] for g in out["scoreboard"]] == ["404"]
+    assert [g["game_id"] for g in out["previous_finals"]] == ["401"]
+    assert out["previous_finals"][0]["highlight"]["url"] == video["links"]["web"]["href"]
+    assert out["clips"] == []
+    later = home_live.live(con, NOW + dt.timedelta(hours=1), inputs)
+    assert "highlight" not in later["previous_finals"][0]

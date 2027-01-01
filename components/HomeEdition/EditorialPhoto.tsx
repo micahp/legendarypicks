@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { imageFailure } from '../../lib/imageFailure'
 import PhotoInfo from './PhotoInfo'
 import type { EditorialImage } from './types'
@@ -9,13 +10,15 @@ import type { EditorialImage } from './types'
 export default function EditorialPhoto({ image, className = '', overlay = false }: {
   image: EditorialImage; className?: string; overlay?: boolean
 }) {
+  const [failed, setFailed] = useState<string>()
+  if (failed === image.url) return null
   const label = [image.test_only ? 'Test only' : null, image.disclosure].filter(Boolean).join(' · ')
   const credit = [image.archive_caption, image.credit && image.credit !== image.disclosure ? image.credit : null]
     .filter(Boolean).join(' · ')
   return (
     <figure className={`absolute inset-0 m-0 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image.url} onError={() => imageFailure('EditorialPhoto', image.url)} alt="" loading="lazy" decoding="async"
+      <img src={image.url} onError={() => { setFailed(image.url); imageFailure('EditorialPhoto', image.url) }} alt="" loading="lazy" decoding="async"
         className="h-full w-full object-cover" style={{ objectPosition: `${image.focal.x}% ${image.focal.y}%` }} />
       {overlay && <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />}
       {label && (
