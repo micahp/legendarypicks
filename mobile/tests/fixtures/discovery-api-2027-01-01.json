@@ -1,0 +1,482 @@
+{
+  "/ufc/rankings": {
+    "pound_for_pound": {
+      "men": [
+        {
+          "rank": 0,
+          "fighter": "Islam Makhachev",
+          "champion": true
+        },
+        {
+          "rank": 1,
+          "fighter": "Islam Makhachev"
+        },
+        {
+          "rank": 2,
+          "fighter": "Alexander Volkanovski"
+        },
+        {
+          "rank": 3,
+          "fighter": "Petr Yan"
+        }
+      ],
+      "women": [
+        {
+          "rank": 0,
+          "fighter": "Kayla Harrison",
+          "champion": true
+        },
+        {
+          "rank": 1,
+          "fighter": "Kayla Harrison"
+        },
+        {
+          "rank": 2,
+          "fighter": "Valentina Shevchenko"
+        },
+        {
+          "rank": 3,
+          "fighter": "Zhang Weili"
+        }
+      ]
+    }
+  },
+  "/tennis/rankings?tour=all&limit=6": {
+    "available": true,
+    "source": "tennis_ranking_snapshots",
+    "tours": [
+      {
+        "tour": "atp",
+        "captured_at": "2026-12-31T14:40:13+00:00",
+        "age_seconds": 93882,
+        "source": "espn_world_rankings",
+        "rankings": [
+          {
+            "espn_athlete_id": "2375",
+            "player_id": 59060,
+            "player_name": "Alexander Zverev",
+            "rank": 1,
+            "previous_rank": 1,
+            "points": 10350
+          },
+          {
+            "espn_athlete_id": "3623",
+            "player_id": 59058,
+            "player_name": "Jannik Sinner",
+            "rank": 2,
+            "previous_rank": 2,
+            "points": 7950
+          }
+        ]
+      },
+      {
+        "tour": "wta",
+        "captured_at": "2026-12-31T12:40:12+00:00",
+        "age_seconds": 101083,
+        "source": "espn_world_rankings",
+        "rankings": [
+          {
+            "espn_athlete_id": "3126",
+            "player_id": 59209,
+            "player_name": "Elena Rybakina",
+            "rank": 1,
+            "previous_rank": 1,
+            "points": 8099
+          },
+          {
+            "espn_athlete_id": "9820",
+            "player_id": 59213,
+            "player_name": "Mirra Andreeva",
+            "rank": 2,
+            "previous_rank": 2,
+            "points": 7806
+          }
+        ]
+      }
+    ],
+    "reason": null
+  },
+  "/esports/upcoming": {
+    "matches": [
+      {
+        "teamA": "Rogue Warriors",
+        "teamB": "Edward Gaming",
+        "title": "King of Glory",
+        "logoA": "https://cdn-api.pandascore.co/images/team/image/129039/190px_rogue_warriors_2020_allmode.png",
+        "logoB": "https://cdn-api.pandascore.co/images/team/image/129032/181px_e_dward_gaming_mobile_logo.png",
+        "startTime": 1798869600000,
+        "finished": false
+      }
+    ]
+  },
+  "/players/search?q=Islam%20Makhachev": [
+    {
+      "id": 58224,
+      "name": "Islam Makhachev",
+      "team": "Ian Machado Garry",
+      "league": "ufc",
+      "coverage": {
+        "game_logs": true,
+        "props": true,
+        "season_stats": false,
+        "rankings": false
+      }
+    }
+  ],
+  "/players/search?q=Kayla%20Harrison": [
+    {
+      "id": 71930,
+      "name": "Kayla Harrison",
+      "team": "Amanda Nunes",
+      "league": "ufc",
+      "coverage": {
+        "game_logs": false,
+        "props": true,
+        "season_stats": false,
+        "rankings": false
+      }
+    }
+  ],
+  "/players/search?q=Alexander%20Volkanovski": [
+    {
+      "id": 71713,
+      "name": "Alexander Volkanovski",
+      "team": "Movsar Evloev",
+      "league": "ufc",
+      "coverage": {
+        "game_logs": false,
+        "props": true,
+        "season_stats": false,
+        "rankings": false
+      }
+    }
+  ],
+  "/players/search?q=Valentina%20Shevchenko": [],
+  "/players/search?q=Petr%20Yan": [
+    {
+      "id": 71711,
+      "name": "Petr Yan",
+      "team": "Merab Dvalishvili",
+      "league": "ufc",
+      "coverage": {
+        "game_logs": false,
+        "props": true,
+        "season_stats": false,
+        "rankings": false
+      }
+    }
+  ],
+  "/players/search?q=Zhang%20Weili": [],
+  "/nfl/standings": {
+    "league": "nfl",
+    "season": 2026,
+    "season_label": "2026",
+    "available_seasons": [
+      2026,
+      2025,
+      2024,
+      2023,
+      2022,
+      2021,
+      2020,
+      2019,
+      2018,
+      2017,
+      2016,
+      2015,
+      2014,
+      2013,
+      2012,
+      2011,
+      2010
+    ],
+    "teams": [
+      {
+        "abbrev": "BUF",
+        "name": "Buffalo Bills",
+        "wins": 13,
+        "losses": 2,
+        "win_pct": 0.8667,
+        "differential": 119,
+        "streak": "W3",
+        "last10": null,
+        "games_played": null
+      },
+      {
+        "abbrev": "SF",
+        "name": "San Francisco 49ers",
+        "wins": 13,
+        "losses": 2,
+        "win_pct": 0.8667,
+        "differential": 137,
+        "streak": "L1",
+        "last10": null,
+        "games_played": null
+      }
+    ]
+  },
+  "/nba/standings": {
+    "league": "nba",
+    "season": 2027,
+    "season_label": "2026-27",
+    "available_seasons": [
+      2027,
+      2026,
+      2025
+    ],
+    "teams": [
+      {
+        "abbrev": "SA",
+        "name": "San Antonio Spurs",
+        "wins": 30,
+        "losses": 6,
+        "win_pct": 0.8333,
+        "differential": 396,
+        "streak": "W7",
+        "last10": "9-1",
+        "games_played": null
+      },
+      {
+        "abbrev": "LAL",
+        "name": "Los Angeles Lakers",
+        "wins": 26,
+        "losses": 8,
+        "win_pct": 0.7647,
+        "differential": 155,
+        "streak": "W3",
+        "last10": "8-2",
+        "games_played": null
+      }
+    ]
+  },
+  "/nhl/standings": {
+    "league": "nhl",
+    "season": 2027,
+    "season_label": "2026-27",
+    "source": "nhle.com:standings/now",
+    "source_season": 20262027,
+    "standings_date": "2026-12-31",
+    "teams": [
+      {
+        "abbrev": "CAR",
+        "conference": "Eastern",
+        "differential": 81,
+        "division": "Metropolitan",
+        "games_played": 40,
+        "last10": "8-2-0",
+        "losses": 6,
+        "name": "Carolina Hurricanes",
+        "ot_losses": 3,
+        "point_pct": 0.8125,
+        "points": 65,
+        "rank": 1,
+        "streak": "W4",
+        "win_pct": 0.775,
+        "wins": 31
+      },
+      {
+        "abbrev": "EDM",
+        "conference": "Western",
+        "differential": 38,
+        "division": "Pacific",
+        "games_played": 42,
+        "last10": "8-2-0",
+        "losses": 9,
+        "name": "Edmonton Oilers",
+        "ot_losses": 4,
+        "point_pct": 0.738095,
+        "points": 62,
+        "rank": 2,
+        "streak": "W1",
+        "win_pct": 0.690476,
+        "wins": 29
+      }
+    ],
+    "available_seasons": [
+      2027,
+      2026
+    ],
+    "captured_at": "2027-01-01T16:38:48.968000+00:00"
+  },
+  "/mlb/standings": {
+    "league": "mlb",
+    "season": 2026,
+    "season_label": "2026",
+    "available_seasons": [
+      2026
+    ],
+    "teams": [
+      {
+        "abbrev": "MIL",
+        "name": "Milwaukee Brewers",
+        "wins": 103,
+        "losses": 59,
+        "win_pct": 0.6358,
+        "differential": 214,
+        "streak": "W5",
+        "last10": "8-2",
+        "games_played": 162
+      },
+      {
+        "abbrev": "LAD",
+        "name": "Los Angeles Dodgers",
+        "wins": 100,
+        "losses": 62,
+        "win_pct": 0.6173,
+        "differential": 201,
+        "streak": "W3",
+        "last10": "8-2",
+        "games_played": 162
+      }
+    ]
+  },
+  "/ncaaf/standings": {
+    "league": "ncaaf",
+    "season": 2026,
+    "season_label": "2026",
+    "available_seasons": [
+      2026,
+      2025
+    ],
+    "groups": [
+      {
+        "group": "American Conference",
+        "rows": [
+          {
+            "rank": 1,
+            "abbrev": "UTSA",
+            "name": "UTSA Roadrunners",
+            "played": 14,
+            "wins": 11,
+            "losses": 3
+          },
+          {
+            "rank": 2,
+            "abbrev": "MEM",
+            "name": "Memphis Tigers",
+            "played": 12,
+            "wins": 8,
+            "losses": 4
+          }
+        ]
+      }
+    ]
+  },
+  "/mls/standings": {
+    "league": "mls",
+    "season": 2027,
+    "available_seasons": [
+      2027,
+      2026,
+      2025
+    ],
+    "season_label": "2027 MLS",
+    "phase": "Sprint Season",
+    "in_progress": true,
+    "phase_ends": "2027-05-10T03:59:00+00:00",
+    "as_of": "2027-01-01T16:45:09.631655+00:00",
+    "groups": [
+      {
+        "group": "Eastern Conference",
+        "rows": [
+          {
+            "rank": 1,
+            "abbrev": "ATL",
+            "name": "Atlanta United FC",
+            "played": 0,
+            "wins": 0,
+            "draws": 0,
+            "losses": 0,
+            "gf": 0,
+            "ga": 0,
+            "gd": 0,
+            "points": 0
+          },
+          {
+            "rank": 2,
+            "abbrev": "CLT",
+            "name": "Charlotte FC",
+            "played": 0,
+            "wins": 0,
+            "draws": 0,
+            "losses": 0,
+            "gf": 0,
+            "ga": 0,
+            "gd": 0,
+            "points": 0
+          }
+        ]
+      }
+    ]
+  },
+  "/ligamx/standings": {
+    "league": "ligamx",
+    "season": 2026,
+    "season_label": "2026-27 Liga BBVA MX",
+    "available_seasons": [
+      2026
+    ],
+    "teams": [
+      {
+        "abbrev": "ATL",
+        "name": "Atlante",
+        "wins": 0,
+        "losses": 0,
+        "win_pct": null,
+        "differential": 0,
+        "streak": null,
+        "last10": null,
+        "games_played": 0
+      },
+      {
+        "abbrev": "ATS",
+        "name": "Atlas",
+        "wins": 0,
+        "losses": 0,
+        "win_pct": null,
+        "differential": 0,
+        "streak": null,
+        "last10": null,
+        "games_played": 0
+      }
+    ]
+  },
+  "/pwhl/standings": [
+    {
+      "team_code": "SEA",
+      "losses": "2",
+      "regulation_wins": "5",
+      "points": 15,
+      "streak_wl": "1W",
+      "goals_for": "29",
+      "goals_against": "12",
+      "non_reg_wins": "0",
+      "non_reg_losses": "0",
+      "games_remaining": "23",
+      "percentage": "0.714",
+      "overall_rank": "1",
+      "games_played": "7",
+      "rank": 1,
+      "name": "Seattle Torrent",
+      "team_id": "8"
+    },
+    {
+      "team_code": "MIN",
+      "losses": "2",
+      "regulation_wins": "5",
+      "points": 15,
+      "streak_wl": "4W",
+      "goals_for": "18",
+      "goals_against": "14",
+      "non_reg_wins": "0",
+      "non_reg_losses": "0",
+      "games_remaining": "23",
+      "percentage": "0.714",
+      "overall_rank": "2",
+      "games_played": "7",
+      "rank": 2,
+      "name": "Minnesota Frost",
+      "team_id": "2"
+    }
+  ]
+}

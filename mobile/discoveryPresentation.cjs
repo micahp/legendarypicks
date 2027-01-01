@@ -13,6 +13,10 @@ function heading(row, p) {
   }
   if (code === "place" && row.places) return "From " + p.hometown;
   if (code === "activity") return "Based on your activity";
+  if (e.league === "atp" || e.league === "wta") return "Tennis";
+  if (e.league === "ufc") return "UFC fighters";
+  if (e.league === "esports") return "Esports teams";
+  if (e.league === "ligamx" || e.league === "mls") return choiceById[e.league].label;
   const team = e.type === "team" ? e.name : e.team;
   if (!code || code === "place") {
     if (p.homeState && teamState.get(team) === p.homeState) return "Around " + states[p.homeState];
@@ -44,12 +48,28 @@ function sections(rows, p, lead) {
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(row);
   }
+  // A single local club can identify its entire group. Show the name and mark once.
+  for (const [label, items] of groups) {
+    const team = items[0].entity.team;
+    if (label.startsWith("Around ") && team && items.length > 1 &&
+        items.every(r => r.entity.team === team || (r.entity.type === "team" && r.entity.name === team))) {
+      const club = items.find(r => r.entity.type === "team");
+      const players = items.filter(r => r !== club);
+      groups.set(label, [...(club ? [club] : []), ...players]);
+    }
+  }
   const first = lead && !lead.story ? heading(lead, p) : null;
-  return Array.from(groups, ([label, items]) => ({ label, items, showHeading: label !== first }))
+  return Array.from(groups, ([label, items]) => {
+    const club = items[0].entity;
+    const shared = club.type === "team" && items.length > 1 &&
+      items.slice(1).every(r => r.entity.team === club.name && r.entity.league === club.league);
+    return { label, items, shared, showHeading: label !== first };
+  })
     .sort((a, b) => Number(a.showHeading) - Number(b.showHeading));
 }
 
 function subtitle(row) {
+  if (row.liveFeed) return row.detail;
   if (row.story) {
     // A story's subject can differ from the actual follow target.
     return row.entity.type === "team" ? row.title : row.title.split(" · ").slice(1).join(" · ");

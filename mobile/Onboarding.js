@@ -5,6 +5,9 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View, Modal, FlatList, Pressable, KeyboardAvoidingView, Platform, ScrollView, Keyboard, Linking, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import UpcomingDiscovery from "./UpcomingDiscovery";
+import { useDiscoveryFeeds, usePlayerMatches } from "./useDiscoveryFeeds";
+import { combine, unique } from "./discoveryFeeds.cjs";
 import { DiscoveryMark, StoryCover } from "./DiscoveryArt";
 import { changeFollow } from "./mobileFollows.cjs";
 import { heading, sections, subtitle, discoverySearch, suggestions } from "./discoveryPresentation.cjs";
@@ -171,11 +174,17 @@ function FollowButton({ p, entity, onFollow, label }) {
 }
 
 // Screen 3. The best verified introduction, why it fits, its source and its own Follow.
-function Discover({ p, save, ranked, more, onFollow }) {
+function Discover({ p, save, ranked, more, onFollow, feed }) {
   const c = useContext(Theme);
   const lead = ranked[0];
   const [query, setQuery] = useState("");
-  const hits = useMemo(() => discoverySearch(query), [query]);
+  const remote = usePlayerMatches(query);
+  const hits = useMemo(() => {
+    const q = fold(query);
+    if (q.length < 2) return [];
+    const matches = Object.values(feed.feeds).flat().filter(r => fold(r.title).includes(q));
+    return unique([...matches, ...discoverySearch(query), ...(remote?.rows || [])]).slice(0, 12);
+  }, [query, remote, feed.feeds]);
   useEffect(() => {
     for (const r of ranked.slice(0, 3)) measure("intro_impression", { intro: r.id, reason: r.reason.code, rank: r.rank, version: r.version, surface: "onboarding", entity: keyOf(r.entity) });
   }, [ranked.map((r) => r.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,14 +198,14 @@ function Discover({ p, save, ranked, more, onFollow }) {
     track({ action: kind === "known" ? "known" : "hide", entity: keyOf(intro.entity), surface: "onboarding", intro });
   };
   const [menu, setMenu] = useState(null);
-  const row = (r) => {
+  const row = (r, shared = false) => {
     const detail = subtitle(r);
     return (
-      <View key={keyOf(r.entity)} style={[horizontal, { minHeight: 68, paddingVertical: 7, gap: 12 }]}>
-        <DiscoveryMark entity={r.entity} />
+      <View key={keyOf(r.entity)} style={[horizontal, { paddingLeft: shared ? 18 : 0, minHeight: 68, paddingVertical: 7, gap: 12 }]}>
+        <DiscoveryMark entity={r.entity} hideTeam={shared} />
         <View style={{ flex: 1, gap: 3 }}>
           <T bold size={16}>{r.entity.name}</T>
-          {!!detail && <T size={13} color={c.muted}>{detail}</T>}
+          {!shared && !!detail && <T size={13} color={c.muted}>{detail}</T>}
         </View>
         <FollowButton p={p} entity={r.entity} onFollow={(e, on) => onFollow(e, on, r)} />
       </View>
@@ -260,19 +269,21 @@ function Discover({ p, save, ranked, more, onFollow }) {
           </View>}
         </View>
       ) : !more.length ? (
-        <View style={{ gap: 8 }}>
-          <T bold size={26} accessibilityRole="header">Who else do you follow?</T>
-          <T color={c.muted} size={17}>Search for an athlete or team, or go straight to Home.</T>
-        </View>
+        <T bold size={24} accessibilityRole="header">{feed.loading ? "Finding suggestions…" : "Who else do you follow?"}</T>
       ) : null}
-      {sections(more, p, lead).map(({ label, items, showHeading }) => (
+      {sections(more, p, lead).map(({ label, items, showHeading, shared }) => (
         <View key={label} style={!showHeading && compact ? { marginTop: -20 } : undefined}>
           {showHeading && <T bold size={20} accessibilityRole="header" style={{ marginBottom: 6 }}>{label}</T>}
-          {items.map(row)}
+          {label === "Tennis" && <UpcomingDiscovery league="tennis" />}
+          {label === "UFC fighters" && <UpcomingDiscovery league="ufc" />}
+          {items.map((item, i) => row(item, shared && i > 0))}
         </View>
       ))}
+      {!!feed.failed.length && (
+        <Button plain label="Retry unavailable suggestions" onPress={feed.retry} />
+      )}
       <Search placeholder="Search athletes and teams" value={query} onChangeText={setQuery} returnKeyType="search" />
-      {query.trim().length >= 2 && <View>{hits.length ? hits.map(row) : <T color={c.muted}>No matches you can follow yet.</T>}</View>}
+      {query.trim().length >= 2 && <View>{hits.length ? hits.map(item => row(item)) : <T color={c.muted}>{!remote ? "Searching…" : remote.error ? "Player search unavailable." : "No matches you can follow yet."}</T>}</View>}
     </>
   );
 }
@@ -292,7 +303,9 @@ export default function Onboarding({ p, save, editing, done, follow }) {
   const [kept, keep] = useState([]); // followed during this visit: stay on screen 3 as Following
   useEffect(() => { if (step !== "Discover") keep([]); }, [step]);
   const ranked = useMemo(() => rankIntros(p, { verified, activity, arm, fact, keep: kept }), [p, verified, activity, arm, fact && fact.id, kept]); // eslint-disable-line react-hooks/exhaustive-deps
-  const more = useMemo(() => suggestions(p, ranked, kept), [p, ranked, kept]);
+  const feed = useDiscoveryFeeds(step === "Discover" ? p.leagues : []);
+  const more = useMemo(() => combine(p, ranked, suggestions(p, ranked, kept), feed.feeds, kept),
+    [p, ranked, kept, feed.feeds]);
   const lastFact = useRef(null);
   useEffect(() => {
     if (!p.startedAt && !editing) { save({ startedAt: Date.now() }); measure("onboarding_start", { surface: "onboarding", version: null }); }
@@ -315,8 +328,8 @@ export default function Onboarding({ p, save, editing, done, follow }) {
     if (kind === "school" && !p.inputs.some((a) => a.schoolId === item.id)) save({ inputs: [...p.inputs, schoolFor(item.id)] });
   };
   const onFollow = (entity, on, intro) => {
-    if (on) keep((keys) => [...new Set([...keys, keyOf(entity)])]);
-    follow(entity, on, { surface: "onboarding", intro });
+    if (follow(entity, on, { surface: "onboarding", intro }) === false) return;
+    if (on) keep(keys => [...new Set([...keys, keyOf(entity)])]);
   };
 
   return (
@@ -327,7 +340,7 @@ export default function Onboarding({ p, save, editing, done, follow }) {
         {step !== "Discover" && <T size={34} bold accessibilityRole="header">{TITLES[step]}</T>}
         {step === "Follow" && <Leagues p={p} save={save} />}
         {step === "From" && <From p={p} save={save} pick={pick} fact={fact} />}
-        {step === "Discover" && <Discover p={p} save={save} ranked={ranked} more={more} onFollow={onFollow} />}
+        {step === "Discover" && <Discover p={p} save={save} ranked={ranked} more={more} feed={feed} onFollow={onFollow} />}
         {step !== "Discover" && <>
           <View style={{ flex: 1 }} />
           <Button primary label="Continue" onPress={next} disabled={index === 0 && !p.leagues.length} />

@@ -39,7 +39,7 @@ function check(input, checks) {
   return { lead, groups };
 }
 
-test("each league can reach discovery without recommending itself", () => {
+test("offline fallback never recommends a selected league", () => {
   for (const { id } of d.LEAGUE_CHOICES) {
     for (const live of [{}, verified]) {
       const { lead, groups } = check({ ...initial, leagues: [id] }, live);
@@ -82,7 +82,7 @@ test("athlete identity includes league, team search uses the same bundled logos"
   }
 });
 
-test("every nonempty league subset keeps eligible follow targets with and without live coverage", () => {
+test("offline fallback handles every league subset and both PWHL verification states", () => {
   for (let mask = 1; mask < 2 ** d.LEAGUE_CHOICES.length; mask++) {
     const leagues = d.LEAGUE_CHOICES.filter((_, i) => mask & (1 << i)).map(c => c.id);
     for (const live of [{}, verified]) {

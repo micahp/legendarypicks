@@ -54,7 +54,9 @@ function leagueOfFeed(feed) {
 // is a last-writer-wins record so an unfollow on one phone is not undone by another's copy.
 function keyOf(e) {
   if (!e || !e.type) return null;
-  return e.type === "league" ? "league:" + e.id : e.type + ":" + (e.league || "") + ":" + e.id;
+  // Account sync rejects parentheses, e.g. Miami (OH) RedHawks. Preserve the display name.
+  const id = e.type === "team" ? String(e.id).replace(/[()]/g, "") : e.id;
+  return e.type === "league" ? "league:" + e.id : e.type + ":" + (e.league || "") + ":" + id;
 }
 const athletes = athleteRows.map(([id, name, league, team, school]) => ({
   type: "athlete", league, id: String(id), name, team, school,
@@ -81,6 +83,7 @@ function setFollow(p, entity, on, now = Date.now()) {
 function clean(e) {
   const out = { type: e.type, league: e.league || "", id: String(e.id), name: e.name };
   if (e.team) out.team = e.team;
+  if (e.teamId) out.teamId = String(e.teamId);
   if (e.detail) out.detail = e.detail;
   return out;
 }
@@ -94,9 +97,10 @@ function destination(e) {
   if (!e) return null;
   if (e.type === "athlete") {
     if (e.league === "pwhl") return e.teamId ? { type: "Roster", team: { id: e.teamId, name: e.team } } : null;
-    return ["nfl", "nba", "mlb", "nhl"].includes(e.league) ? { type: "Player", person: { id: Number(e.id) || e.id, name: e.name, league: e.league } } : null;
+    return ["nfl", "nba", "mlb", "nhl", "mls", "ncaaf", "atp", "wta", "ufc"].includes(e.league) ? { type: "Player", person: { id: Number(e.id) || e.id, name: e.name, league: e.league } } : null;
   }
   if (e.type === "team") {
+    if (["ligamx", "esports"].includes(e.league)) return { type: "CompetitionTeam", team: e };
     if (e.league === "pwhl") return { type: "Roster", team: { id: e.id, name: e.name } };
     return ["nfl", "ncaaf", "nba", "mlb", "nhl", "mls"].includes(e.league) ? { type: "League", league: e.league } : null;
   }

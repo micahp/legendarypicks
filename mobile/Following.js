@@ -42,7 +42,7 @@ export function FollowingSection({ p, open, jump, active }) {
       </View>
       {!list.length ? (
         <>
-          <T color={c.muted}>You’re not following anyone yet. Your leagues’ scores still come first.</T>
+          <T color={c.muted}>You’re not following anyone yet.</T>
           <Button label="Find athletes and teams" onPress={() => open({ type: "Explore" })} />
         </>
       ) : (
@@ -51,7 +51,7 @@ export function FollowingSection({ p, open, jump, active }) {
             const to = destination(f);
             return (
               <Item key={f.key} title={f.name}
-                subtitle={updateFor(f, rows) || [TYPE[f.type], choiceById[f.league]?.label, f.team].filter(Boolean).join(" · ")}
+                subtitle={updateFor(f, rows) || (f.type === "league" ? "League" : [TYPE[f.type], choiceById[f.league]?.label || f.league?.toUpperCase(), f.team].filter(Boolean).join(" · "))}
                 onPress={to ? () => { track({ action: "open", entity: f.key, sport: choiceById[f.league]?.sport, surface: "home_following" }); open(to); } : undefined} />
             );
           })}

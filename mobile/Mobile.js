@@ -25,6 +25,7 @@ import { FollowingSection, DiscoverSection, MutedList } from "./Following";
 import { requestJson } from "./apiClient.cjs";
 import { games, stories } from "./pilot.cjs";
 import { athletes, followedAthletes } from "./coverage.cjs";
+import { CompetitionTeam } from "./FollowDetail";
 import Onboarding from "./Onboarding";
 import {
   Theme,
@@ -72,7 +73,7 @@ import NativeNbaDfs, { NBA_PREVIEW_ENABLED, NBA_PREVIEW_ROUTE, useNbaDfs } from 
 // These screens scroll by themselves, so the shell must not wrap them in its own ScrollView.
 const fullHeightScreens = new Set(["Home", "Scores", "Props", "Predict", "Esports", "Watch", "Collection", "UFC", "Bracket",
   "News", "Game article", "News article", "Matchup", "Game"]);
-const screenTitles = { [NBA_PREVIEW_ROUTE]: "NBA Daily Fantasy", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game", Explore: "Search" };
+const screenTitles = { CompetitionTeam: "Team", [NBA_PREVIEW_ROUTE]: "NBA Daily Fantasy", UFC: "UFC picks", Bracket: "Bracket Challenge", Matchup: "Game", Explore: "Search" };
 
 const key = "pilot.v1";
 const tabs = ["Home", "Scores", "Props", "Play", "Profile", "More"];
@@ -305,8 +306,8 @@ function Experience({ p, save }) {
   // One follow state for onboarding, Home, Explore, Player, Story and Profile. Only a deliberate
   // Follow creates membership; activity never does.
   const setFollowing = (entity, on, { surface = "app", intro } = {}) => {
-    save(changeFollow(p, entity, on));
-    track({ action: on ? "follow" : "unfollow", entity: keyOf(entity), sport: choiceById[entity.league]?.sport || null, surface, intro });
+    if (!save(changeFollow(p, entity, on))) return false;
+    track({ action: on ? "follow" : "unfollow", entity: keyOf(entity), sport: leagueOfFeed(entity.league)?.sport || null, surface, intro });
   };
   const follow = (id, name, person, ctx) => {
     const isStory = typeof id === "string" && !legacyEntity(id, {}) && stories.some((s) => s.id === id);
@@ -486,6 +487,8 @@ function Screen({ screen, ...props }) {
       return <Scoreboard {...props} area={screen.area} />;
     case "Players":
       return <AllPlayers area={screen.area} open={open} />;
+    case "CompetitionTeam":
+      return <CompetitionTeam team={screen.team} {...props} />;
     case "Player":
       return <Player {...props} person={screen.person} />;
     case "Game":
@@ -638,7 +641,7 @@ function Profile({ p, save, edit, follow, setFollowing, open, jump, active }) {
           const to = destination(f);
           return (
             <Item key={f.key} title={f.name}
-              subtitle={[{ athlete: "Athlete", team: "Team", league: "League" }[f.type], choiceById[f.league]?.label, f.team].filter(Boolean).join(" · ")}
+              subtitle={f.type === "league" ? "League" : [{ athlete: "Athlete", team: "Team" }[f.type], choiceById[f.league]?.label || f.league?.toUpperCase(), f.team].filter(Boolean).join(" · ")}
               trailing={<Button plain label="Unfollow" onPress={() => setFollowing(f, false, { surface: "profile" })} />}
               onPress={to ? () => open(to) : undefined} />
           );

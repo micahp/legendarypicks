@@ -1,9 +1,17 @@
 // Mobile uses the typed follow set for both the picker and Profile. Keep the ordered
 // league list and sport labels for score feeds and older clients on the v2 wire format.
-const { LEAGUE_CHOICES, leagueEntity, keyOf, onIds, setFollow, sportLabels } = require("./discovery.cjs");
+const { LEAGUE_CHOICES, leagueEntity, keyOf, onIds, setFollow, sportLabels, INTROS } = require("./discovery.cjs");
 
 function reconcileLeagues(p) {
   const followSet = { ...p.followSet };
+  // Older clients dropped the roster ID when saving a PWHL athlete.
+  for (const { entity } of INTROS) {
+    if (!entity.teamId) continue;
+    const key = keyOf(entity);
+    const prior = followSet[key];
+    if (prior?.entity && !prior.entity.teamId && prior.entity.team === entity.team)
+      followSet[key] = { ...prior, entity: { ...prior.entity, teamId: entity.teamId } };
+  }
   const leagues = new Set(p.leagues || []);
   let leaguesAt = p.leaguesAt || 0;
   for (const { id } of LEAGUE_CHOICES) {

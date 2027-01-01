@@ -3,6 +3,7 @@ import { View, Share, Linking, Alert } from "react-native";
 import { Theme, T, Item, Button, Search, wrap } from "./ui";
 import { usePickRecord, useReloadWhenActive } from "./PickRecord";
 import { logOnce } from "./participation";
+import { RankedResults } from "./FollowDetail";
 import { Notice } from "./Boards";
 import { athletes, followedAthletes } from "./coverage.cjs";
 import { fold, schools } from "./directory.cjs";
@@ -113,30 +114,33 @@ export function Player({ person: given, open, follow }) {
     name: given.name || data?.name,
     league: given.league || data?.selected_league || data?.league,
   };
-  const entry = athletes.find((x) => String(x.id) === String(person.id));
-  const followId = entry?.follow || (data && person.league && "athlete:" + person.league + ":" + data.id);
+  const specialized = ["ufc", "atp", "wta"].includes(person.league) && !!person.name;
+  const entry = athletes.find((x) => x.league === person.league && String(x.id) === String(person.id));
+  const followId = entry?.follow || ((data || specialized) && person.league && "athlete:" + person.league + ":" + person.id);
   return (
     <>
       <T bold size={34}>
         {person.name || "Player"}
       </T>
       <T color={c.muted}>
-        {[person.league?.toUpperCase(), data?.team, data?.position]
+        {[person.league?.toUpperCase(), !specialized && data?.team, data?.position]
           .filter(Boolean)
           .join(" · ")}
       </T>
       {!!entry?.school && <T>{schools[entry.school][0]}</T>}
       <View style={wrap}>
         {followId && follow(followId, person.name, entry ? undefined : {
-          id: person.id, name: person.name, league: person.league, team: data.team,
+          id: person.id, name: person.name, league: person.league, team: specialized ? undefined : data?.team,
         })}
-        {data && (
+        {(data || specialized) && (
           <Button
             label="Prop history"
             onPress={() => open({ type: "Prop history", person })}
           />
         )}
       </View>
+      {specialized && <RankedResults person={person} open={open} />}
+      {(!specialized || !!data?.recent_games?.length) && <>
       <T bold size={23}>
         Recent games
       </T>
@@ -153,6 +157,7 @@ export function Player({ person: given, open, follow }) {
           />
         ))
       )}
+      </>}
     </>
   );
 }
