@@ -6,11 +6,12 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View, Modal, FlatList, Pressable, KeyboardAvoidingView, Platform, ScrollView, Keyboard, Linking, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DiscoveryMark, StoryCover } from "./DiscoveryArt";
-import { heading, sections, subtitle, discoverySearch } from "./discoveryPresentation.cjs";
+import { changeFollow } from "./mobileFollows.cjs";
+import { heading, sections, subtitle, discoverySearch, suggestions } from "./discoveryPresentation.cjs";
 import * as Location from "expo-location";
 import { searchDirectory, stateCode, schoolFor, colleges, fold } from "./directory.cjs";
 import {
-  LEAGUE_CHOICES, STEPS, factFor, checksFor, rankIntros, moreToFollow, searchHometown, hometownLabel,
+  LEAGUE_CHOICES, STEPS, factFor, checksFor, rankIntros, leagueEntity, searchHometown, hometownLabel,
   isFollowing, keyOf, toggle, destination,
 } from "./discovery.cjs";
 import { T, Button, Icon, Search, Item, Theme, wrap, horizontal, content } from "./ui";
@@ -40,13 +41,10 @@ function Header({ index, onBack, onSkip, editing, onDone }) {
 // Screen 1. Every covered league on one page with visible checks. Continue waits for one.
 function Leagues({ p, save }) {
   const c = useContext(Theme);
-  const choose = (id) => {
-    const leagues = p.leagues.includes(id) ? p.leagues.filter((x) => x !== id) : [...p.leagues, id];
-    save({ leagues, leaguesAt: Date.now(), sports: LEAGUE_CHOICES.filter((x) => leagues.includes(x.id)).map((x) => x.label) });
-  };
+  const choose = (id) => save(changeFollow(p, leagueEntity(id), !p.leagues.includes(id)));
   return (
     <>
-      <T color={c.muted} size={17}>Pick at least one. We’ll show these scores and picks first.</T>
+      <T color={c.muted} size={17}>Choose at least one league to follow. We’ll show its scores and picks first.</T>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         {LEAGUE_CHOICES.map((choice) => {
           const yes = p.leagues.includes(choice.id);
@@ -262,7 +260,10 @@ function Discover({ p, save, ranked, more, onFollow }) {
           </View>}
         </View>
       ) : !more.length ? (
-        <T color={c.muted} size={17}>Search for an athlete or team, or go straight to Home.</T>
+        <View style={{ gap: 8 }}>
+          <T bold size={26} accessibilityRole="header">Who else do you follow?</T>
+          <T color={c.muted} size={17}>Search for an athlete or team, or go straight to Home.</T>
+        </View>
       ) : null}
       {sections(more, p, lead).map(({ label, items, showHeading }) => (
         <View key={label} style={!showHeading && compact ? { marginTop: -20 } : undefined}>
@@ -289,8 +290,9 @@ export default function Onboarding({ p, save, editing, done, follow }) {
   const verified = useVerified(checksFor(p), revision);
   const fact = factFor(p, verified);
   const [kept, keep] = useState([]); // followed during this visit: stay on screen 3 as Following
+  useEffect(() => { if (step !== "Discover") keep([]); }, [step]);
   const ranked = useMemo(() => rankIntros(p, { verified, activity, arm, fact, keep: kept }), [p, verified, activity, arm, fact && fact.id, kept]); // eslint-disable-line react-hooks/exhaustive-deps
-  const more = useMemo(() => moreToFollow(p, ranked[0], ranked), [p, ranked]);
+  const more = useMemo(() => suggestions(p, ranked, kept), [p, ranked, kept]);
   const lastFact = useRef(null);
   useEffect(() => {
     if (!p.startedAt && !editing) { save({ startedAt: Date.now() }); measure("onboarding_start", { surface: "onboarding", version: null }); }

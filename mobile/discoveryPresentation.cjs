@@ -1,5 +1,5 @@
 // Presentation only. Keep the ranked records intact for follow, attribution and feedback.
-const { choiceById, keyOf, sportsOf, INTROS, searchFollowable } = require("./discovery.cjs");
+const { choiceById, keyOf, sportsOf, INTROS, searchFollowable, moreToFollow, isFollowing } = require("./discovery.cjs");
 const { states, fold } = require("./directory.cjs");
 const { teamState } = require("./coverage.cjs");
 
@@ -13,7 +13,6 @@ function heading(row, p) {
   }
   if (code === "place" && row.places) return "From " + p.hometown;
   if (code === "activity") return "Based on your activity";
-  if (e.type === "league" && !code) return "Your leagues";
   const team = e.type === "team" ? e.name : e.team;
   if (!code || code === "place") {
     if (p.homeState && teamState.get(team) === p.homeState) return "Around " + states[p.homeState];
@@ -22,9 +21,20 @@ function heading(row, p) {
     const sport = row.sports.find(s => sportsOf(p.leagues).includes(s));
     if (sport) return "Because you follow " + sport;
   }
-  if (e.type === "league") return "Your leagues";
+  if (e.type === "league") return "Related leagues";
   const league = choiceById[e.league]?.label || "";
   return (league + (e.type === "team" ? " teams" : " players")).trim();
+}
+
+// The shared web picker also offers selected leagues. Filter before the mobile
+// six-row limit so those rows cannot crowd out new athletes and teams.
+function suggestions(p, ranked, kept = []) {
+  return moreToFollow(p, ranked[0], ranked, Infinity).filter(row => {
+    const e = row.entity;
+    const justFollowed = kept.includes(keyOf(e));
+    if (e.type === "league" && p.leagues.includes(e.id)) return justFollowed && !!row.reason;
+    return justFollowed || !isFollowing(p, e);
+  }).slice(0, 6);
 }
 
 function sections(rows, p, lead) {
@@ -70,4 +80,4 @@ function discoverySearch(query) {
   return rows;
 }
 
-module.exports = { heading, sections, subtitle, markFor, discoverySearch };
+module.exports = { suggestions, heading, sections, subtitle, markFor, discoverySearch };

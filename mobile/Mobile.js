@@ -18,7 +18,8 @@ import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import Storage from "expo-sqlite/kv-store";
 import { preferences, states } from "./directory.cjs";
-import { upgrade, setFollow, legacyEntity, keyOf, followed, destination, choiceById, leagueOfFeed, syncPayload, mergeRemote, hometownLabel, nextStep, previousStep } from "./discovery.cjs";
+import { reconcileLeagues, changeFollow } from "./mobileFollows.cjs";
+import { upgrade, legacyEntity, keyOf, followed, destination, choiceById, leagueOfFeed, syncPayload, mergeRemote, hometownLabel, nextStep, previousStep } from "./discovery.cjs";
 import { track, measure, flush, setOwner, setActivityPrefs, clearActivity, useArm, useActivity } from "./discoveryEvents";
 import { FollowingSection, DiscoverSection, MutedList } from "./Following";
 import { requestJson } from "./apiClient.cjs";
@@ -86,7 +87,7 @@ Notifications.setNotificationHandler({
 
 function load() {
   try {
-    return upgrade(preferences(JSON.parse(Storage.getItemSync(key) || "{}")));
+    return reconcileLeagues(upgrade(preferences(JSON.parse(Storage.getItemSync(key) || "{}"))));
   } catch {
     return null;
   }
@@ -176,6 +177,9 @@ function AccountSync({ p, save }) {
   const id = auth.me?.id || null;
   const token = auth.token;
   const merged = useRef(null);
+  // A league tap while the sign-in request is in flight must survive its reply.
+  const latest = useRef({ p, save });
+  latest.current = { p, save };
   const payload = JSON.stringify(syncPayload(p));
   useEffect(() => { setOwner(id); }, [id]);
   useEffect(() => {
@@ -185,8 +189,8 @@ function AccountSync({ p, save }) {
       .then((remote) => {
         if (!active) return;
         merged.current = id;
-        const next = mergeRemote(p, remote && remote.preferences);
-        save(next);
+        const next = reconcileLeagues(mergeRemote(latest.current.p, remote && remote.preferences));
+        if (!latest.current.save(next)) return;
         return requestJson("/compete/preferences", { method: "PUT", headers: { Authorization: "Bearer " + token }, body: syncPayload(next) });
       })
       .catch(() => {});
@@ -301,7 +305,7 @@ function Experience({ p, save }) {
   // One follow state for onboarding, Home, Explore, Player, Story and Profile. Only a deliberate
   // Follow creates membership; activity never does.
   const setFollowing = (entity, on, { surface = "app", intro } = {}) => {
-    save(setFollow(p, entity, on));
+    save(changeFollow(p, entity, on));
     track({ action: on ? "follow" : "unfollow", entity: keyOf(entity), sport: choiceById[entity.league]?.sport || null, surface, intro });
   };
   const follow = (id, name, person, ctx) => {
