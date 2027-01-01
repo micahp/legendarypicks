@@ -5,11 +5,12 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View, Modal, FlatList, Pressable, KeyboardAvoidingView, Platform, ScrollView, Keyboard, Linking, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "expo-image";
+import { DiscoveryMark, StoryCover } from "./DiscoveryArt";
+import { heading, sections, subtitle, discoverySearch } from "./discoveryPresentation.cjs";
 import * as Location from "expo-location";
 import { searchDirectory, stateCode, schoolFor, colleges, fold } from "./directory.cjs";
 import {
-  LEAGUE_CHOICES, STEPS, factFor, checksFor, rankIntros, moreToFollow, searchFollowable, searchHometown, hometownLabel,
+  LEAGUE_CHOICES, STEPS, factFor, checksFor, rankIntros, moreToFollow, searchHometown, hometownLabel,
   isFollowing, keyOf, toggle, destination,
 } from "./discovery.cjs";
 import { T, Button, Icon, Search, Item, Theme, wrap, horizontal, content } from "./ui";
@@ -168,7 +169,7 @@ function From({ p, save, pick, fact }) {
 function FollowButton({ p, entity, onFollow, label }) {
   const yes = isFollowing(p, entity);
   return <Button selected={yes} label={yes ? "Following" : label || "+ Follow"}
-    onPress={() => onFollow(entity, !yes)} style={{ minHeight: 40, paddingHorizontal: 14 }} />;
+    onPress={() => onFollow(entity, !yes)} style={{ minHeight: 44, paddingHorizontal: 12, maxWidth: "58%", flexShrink: 1 }} />;
 }
 
 // Screen 3. The best verified introduction, why it fits, its source and its own Follow.
@@ -176,7 +177,7 @@ function Discover({ p, save, ranked, more, onFollow }) {
   const c = useContext(Theme);
   const lead = ranked[0];
   const [query, setQuery] = useState("");
-  const hits = useMemo(() => searchFollowable(query), [query]);
+  const hits = useMemo(() => discoverySearch(query), [query]);
   useEffect(() => {
     for (const r of ranked.slice(0, 3)) measure("intro_impression", { intro: r.id, reason: r.reason.code, rank: r.rank, version: r.version, surface: "onboarding", entity: keyOf(r.entity) });
   }, [ranked.map((r) => r.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,38 +190,88 @@ function Discover({ p, save, ranked, more, onFollow }) {
     else save({ hideSet: toggle(p.hideSet, intro.id, true), hidden: [...new Set([...(p.hidden || []), intro.id])] });
     track({ action: kind === "known" ? "known" : "hide", entity: keyOf(intro.entity), surface: "onboarding", intro });
   };
-  const row = (r) => (
-    <Item key={r.id} title={r.title} subtitle={r.detail || r.reason?.text}
-      trailing={<FollowButton p={p} entity={r.entity} onFollow={(e, on) => onFollow(e, on, r)} />} />
+  const [menu, setMenu] = useState(null);
+  const row = (r) => {
+    const detail = subtitle(r);
+    return (
+      <View key={keyOf(r.entity)} style={[horizontal, { minHeight: 68, paddingVertical: 7, gap: 12 }]}>
+        <DiscoveryMark entity={r.entity} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <T bold size={16}>{r.entity.name}</T>
+          {!!detail && <T size={13} color={c.muted}>{detail}</T>}
+        </View>
+        <FollowButton p={p} entity={r.entity} onFollow={(e, on) => onFollow(e, on, r)} />
+      </View>
+    );
+  };
+  const open = !!lead && menu === lead.id;
+  const options = lead && (
+    <Pressable accessibilityRole="button" accessibilityLabel="Why this suggestion and more options"
+      accessibilityState={{ expanded: open }} onPress={() => setMenu(open ? null : lead.id)}
+      style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}>
+      <T bold color={c.muted}>•••</T>
+    </Pressable>
   );
+  const compact = lead && !lead.story && !lead.sources.length;
+  const body = lead?.id === "reyes"
+    ? "Jordy Reyes grew up cheering for the Dynamo with his parents. Years later, he represented Houston in eMLS."
+    : lead?.body;
   return (
     <>
       {lead ? (
         <View style={{ gap: 10 }}>
-          {!!lead.image && (
-            <Image source={{ uri: lead.image }} accessibilityLabel={lead.imageLabel} contentFit="cover"
-              style={{ width: "100%", aspectRatio: 1.9, borderRadius: 18, backgroundColor: c.surface }} />
+          {compact ? (
+            <>
+              <View style={[horizontal, { justifyContent: "space-between" }]}>
+                <T bold size={20} style={{ flex: 1 }} accessibilityRole="header">{heading(lead, p)}</T>
+                {options}
+              </View>
+              {row(lead)}
+            </>
+          ) : lead.story ? (
+            <>
+              <StoryCover intro={lead} />
+              {!!body && <T size={15} color={c.fg} style={{ lineHeight: 22 }}>{body}</T>}
+            </>
+          ) : (
+            <>
+              <T bold size={20} accessibilityRole="header">{heading(lead, p)}</T>
+              <View style={[horizontal, { gap: 14 }]}>
+                <DiscoveryMark entity={lead.entity} size={70} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <T bold size={23} accessibilityRole="header">{lead.title}</T>
+                  <T color={c.muted} size={14}>{subtitle(lead)}</T>
+                </View>
+              </View>
+              {!!body && body !== lead.detail && <T size={15}>{body}</T>}
+            </>
           )}
-          {!!lead.kicker && <T bold size={13} color={c.action}>{lead.kicker.join(" · ").toUpperCase()}</T>}
-          <View style={[horizontal, { justifyContent: "space-between", alignItems: "flex-start" }]}>
-            <T bold size={26} style={{ flex: 1 }} accessibilityRole="header">{lead.title}</T>
+          {!!lead.dated && <T size={13} color={c.muted}>Story from {lead.dated}</T>}
+          {!compact && <View style={[horizontal, { gap: 6 }]}>
+            {!!lead.sources[0] && <Button plain label={lead.story ? "Read the story" : "Source"} onPress={() => readStory(lead)} />}
+            <View style={{ flexGrow: 1 }} />
             {destination(lead.entity) && <FollowButton p={p} entity={lead.entity} label={lead.followLabel} onFollow={(e, on) => onFollow(e, on, lead)} />}
-          </View>
-          {!!lead.body && <T size={17} color={c.muted}>{lead.body}</T>}
-          <T size={14} color={c.muted}>{lead.reason.text}{lead.dated ? " Story from " + lead.dated + "." : ""}</T>
-          <View style={wrap}>
-            {!!lead.sources[0] && <Button plain label={lead.story ? "Read the story ↗" : "Source ↗"} onPress={() => readStory(lead)} />}
-            <Button plain label="Already knew them" onPress={() => hide(lead, "known")} />
-            <Button plain label="Not for me" onPress={() => hide(lead, "hide")} />
-          </View>
+            {options}
+          </View>}
+          {open && <View>
+            <T size={14} color={c.muted}>{lead.reason.text}</T>
+            <View style={wrap}>
+              <Button plain label="Already knew them" onPress={() => { setMenu(null); hide(lead, "known"); }} />
+              <Button plain label="Not for me" onPress={() => { setMenu(null); hide(lead, "hide"); }} />
+            </View>
+          </View>}
         </View>
-      ) : (
-        <T color={c.muted} size={17}>Follow a few athletes, teams or leagues to fill your Home. You can skip this.</T>
-      )}
-      {!!more.length && <T bold size={23}>More to follow</T>}
-      <View>{more.map(row)}</View>
+      ) : !more.length ? (
+        <T color={c.muted} size={17}>Search for an athlete or team, or go straight to Home.</T>
+      ) : null}
+      {sections(more, p, lead).map(({ label, items, showHeading }) => (
+        <View key={label} style={!showHeading && compact ? { marginTop: -20 } : undefined}>
+          {showHeading && <T bold size={20} accessibilityRole="header" style={{ marginBottom: 6 }}>{label}</T>}
+          {items.map(row)}
+        </View>
+      ))}
       <Search placeholder="Search athletes and teams" value={query} onChangeText={setQuery} returnKeyType="search" />
-      {!!query && <View>{hits.length ? hits.map(row) : <T color={c.muted}>No matches you can follow yet.</T>}</View>}
+      {query.trim().length >= 2 && <View>{hits.length ? hits.map(row) : <T color={c.muted}>No matches you can follow yet.</T>}</View>}
     </>
   );
 }
@@ -267,17 +318,26 @@ export default function Onboarding({ p, save, editing, done, follow }) {
   };
 
   return (
-    <ScrollView key={index} contentContainerStyle={[content, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">
-      <Header index={index} editing={editing} onDone={() => { if (p.leagues.length) done(); }}
-        onBack={back} onSkip={index === 1 ? () => save({ step: "Discover" }) : index === 2 ? () => finish("skip") : null} />
-      <T size={34} bold accessibilityRole="header">{TITLES[step]}</T>
-      {step === "Follow" && <Leagues p={p} save={save} />}
-      {step === "From" && <From p={p} save={save} pick={pick} fact={fact} />}
-      {step === "Discover" && <Discover p={p} save={save} ranked={ranked} more={more} onFollow={onFollow} />}
-      <View style={{ flex: 1 }} />
-      <Button primary label={index === 2 ? "Go to Home" : "Continue"} onPress={next} disabled={index === 0 && !p.leagues.length} />
-      {index === 0 && !p.leagues.length && <T size={14} color={c.muted} style={{ textAlign: "center" }}>Choose at least one to continue.</T>}
-      {kind && <Picker kind={kind} select={choose} close={() => pick(null)} />}
-    </ScrollView>
+    <>
+      <ScrollView style={{ flex: 1 }} key={index} contentContainerStyle={[content, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled">
+        <Header index={index} editing={editing} onDone={() => { if (p.leagues.length) done(); }}
+          onBack={back} onSkip={index === 1 ? () => save({ step: "Discover" }) : index === 2 ? () => finish("skip") : null} />
+        {step !== "Discover" && <T size={34} bold accessibilityRole="header">{TITLES[step]}</T>}
+        {step === "Follow" && <Leagues p={p} save={save} />}
+        {step === "From" && <From p={p} save={save} pick={pick} fact={fact} />}
+        {step === "Discover" && <Discover p={p} save={save} ranked={ranked} more={more} onFollow={onFollow} />}
+        {step !== "Discover" && <>
+          <View style={{ flex: 1 }} />
+          <Button primary label="Continue" onPress={next} disabled={index === 0 && !p.leagues.length} />
+        </>}
+        {index === 0 && !p.leagues.length && <T size={14} color={c.muted} style={{ textAlign: "center" }}>Choose at least one to continue.</T>}
+        {kind && <Picker kind={kind} select={choose} close={() => pick(null)} />}
+      </ScrollView>
+      {step === "Discover" && (
+        <View style={{ paddingHorizontal: 20, paddingVertical: 10, backgroundColor: c.bg }}>
+          <Button primary label="Go to Home" onPress={next} />
+        </View>
+      )}
+    </>
   );
 }
