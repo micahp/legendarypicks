@@ -4,6 +4,8 @@
 // updates: a goal may stand for several minutes before settlement.
 // A failed read stays distinct from an empty result.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Wallet } from './Rewards'
+import { authFetch } from '../../lib/session'
 import { getDeviceId } from '../../lib/deviceId'
 import type { SlateGame, StoryCard } from './types'
 import { NEXT_GOAL_LEAGUES, forYouFeed, keyOf } from './forYouFeed'
@@ -36,23 +38,31 @@ export function useMyPicks(): PicksState {
   return { picks, refresh }
 }
 
-export function useMyCards(): Remote<EarnedCard[]> {
+function useCollection() {
+  const [wallet, setWallet] = useState<Wallet>()
+  const [revision, refresh] = useState(0)
+  const refreshCollection = useCallback(() => refresh(v => v + 1), [])
+  const [packs, setPacks] = useState<string[]>([])
   const [cards, setCards] = useState<Remote<EarnedCard[]>>(undefined)
   useEffect(() => {
     const ctl = new AbortController()
-    fetch('/api/collectibles/me', { headers: device(), signal: ctl.signal })
+    authFetch('/api/collectibles/me', { headers: device(), signal: ctl.signal })
       .then(async (r) => {
         // 503 means collectibles are not set up on this server: there is nothing to show, not a failure.
         if (r.status === 503) return setCards([])
         if (!r.ok) throw new Error(String(r.status))
         const d = await r.json()
+        setWallet(d.rewards)
+        setPacks(Array.isArray(d?.packs) ? d.packs.filter(p => p.code && !p.openedAt).map(p => p.code) : [])
         setCards(Array.isArray(d?.cards) ? d.cards : [])
       })
       .catch((e) => { if (e?.name !== 'AbortError') setCards('error') })
     return () => ctl.abort()
-  }, [])
-  return cards
+  }, [revision])
+  return { cards, packs, wallet, setWallet, refreshCollection }
 }
+
+export function useMyCards() { return useCollection().cards }
 
 type Markets = Record<string, Remote<LiveOptions>>
 const unsettled = (m: Remote<LiveOptions>) => !!m && m !== 'error' && m.picks.some((p) => p.settledAt == null)
@@ -177,6 +187,10 @@ export async function postNextGoalPick(league: string, gameId: string, athleteId
 // picks read and leave out the picks For You already shows.
 
 export interface ForYouState {
+  wallet?: Wallet
+  setWallet?: (next: Wallet) => void
+  refreshCollection?: () => void
+  packs?: string[]
   feed: Feed; filter: string; setFilter: (f: string) => void
   chosen: string[] | null; setChosen: (next: string[] | null) => void
   leagues: string[]   // every league For You could show, before Personalize
@@ -190,7 +204,7 @@ export interface ForYouState {
 
 export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState {
   const picks = useMyPicks()
-  const cards = useMyCards()
+  const { cards, packs, wallet, setWallet, refreshCollection } = useCollection()
   const { live, read } = useLiveMarkets(games, picks.picks)
   const readLive = useCallback((league: string, gameId: string) => read(league, gameId, true), [read])
   const [chosen, setChosen] = useChosenLeagues()
@@ -203,7 +217,7 @@ export function useForYou(games: SlateGame[], stories: StoryCard[]): ForYouState
   const feed = forYouFeed({ ...base, chosen, filter, hold: held })
   const leagues = forYouFeed(base).filters.slice(1)
   const loading = picks.picks === undefined || cards === undefined
-  return { feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
+  return { packs, wallet, setWallet, refreshCollection, feed, filter: feed.filters.includes(filter) ? filter : 'All', setFilter, chosen, setChosen, leagues, picks, readLive, loading,
     held, setHeld, savedGoal, setSavedGoal }
 }
 

@@ -1,5 +1,7 @@
 import Head from 'next/head'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import LastNight from '../components/HomeEdition/LastNight'
+import { morning } from '../mobile/homeMorning.cjs'
 import ScoreStrip from '../components/HomeEdition/ScoreStrip'
 import FeaturedGames from '../components/HomeEdition/FeaturedGames'
 import ResearchSection from '../components/HomeEdition/ResearchSection'
@@ -128,12 +130,23 @@ function EditionView({ e: edition }: { e: Edition }) {
   const discoveries = usePersonalized(rules, feed.unmatched.discoveries, 'discoveries')
   const picks = Array.isArray(forYou.picks.picks) ? forYou.picks.picks : null
   const hide = forYou.feed.shownPicks
+  const [hour, setHour] = useState(() => new Date().getHours())
+  useEffect(() => {
+    const tick = () => setHour(new Date().getHours())
+    const timer = setInterval(tick, 30000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick) }
+  }, [])
+  const previousFinals = usePersonalized(rules, live?.previous_finals || [], 'scoreboard')
+  const model = morning(strip, previousFinals, picks, hour)
+  const lastNight = <LastNight key={live?.day} model={model} packs={forYou.packs || []} wallet={forYou.wallet} setWallet={forYou.setWallet} refresh={forYou.refreshCollection} />
   return (
     <>
-      <ScoreStrip games={strip} />
-
+      <ScoreStrip games={model.strip} mixed={model.phase !== 'day' && !!model.finals.length} />
       <div className="mt-6">
+        {model.phase !== 'day' && lastNight}
         <FeaturedGames edition={e} ordered={feed.slides} />
+        {model.phase === 'day' && lastNight}
         <TopStories />
         <GameFeedView feed={feed} recap={recap} />
       </div>

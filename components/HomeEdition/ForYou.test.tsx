@@ -30,6 +30,7 @@ let posts: { url: string; body: any }[]
 const ok = (data: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) })
 
 function respond(url: string, init?: RequestInit) {
+  if (url === '/api/discovery/events') return ok({})
   if (init?.method === 'POST') {
     const body = JSON.parse(String(init.body))
     posts.push({ url, body })

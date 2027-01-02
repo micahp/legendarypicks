@@ -22,8 +22,10 @@ from __future__ import annotations
 
 import card_image_capture as audit
 import datetime as dt
+import json
 import logging
 import re
+import sqlite3
 import time
 from typing import Any, Callable, Dict, List, Optional
 
@@ -127,14 +129,49 @@ def clips_for(con, slate: list, L: Dict[str, Callable], absent: dict) -> list:
     return out
 
 
+def previous_finals(con, earlier, absent, now):
+    """Keep last night's scores separate from the current slate and its playlist.
+    Only read stored metadata. Return at most one publisher link per game."""
+    games = [g for g in earlier if not g["flag"] and g["away"]["abbrev"]
+             and all(g[t]["score"] is not None for t in ("away", "home"))]
+    games.reverse()
+    from espn_clips import espn_clips
+    if not games:
+        return games
+    by_id = {(g["league"], g["game_id"]): g for g in games}
+    try:
+        # A single indexed lookup for the whole slate, limited to the video metadata.
+        values = ",".join("(?,?)" for _ in by_id)
+        rows = con.execute(f"""WITH wanted(lg, gid) AS (VALUES {values})
+            SELECT league, espn_event_id, json_extract(payload, '$.videos')
+            FROM wanted JOIN game_summaries ON league=lg AND espn_event_id=gid
+            WHERE completed=1 AND state='post' AND json_valid(payload)""",
+            [part for key in by_id for part in key])
+        for lg, gid, raw in rows:
+            if not raw:
+                continue
+            try:
+                videos = espn_clips({"videos": json.loads(raw)}, now)
+                if videos:
+                    best = next((v for v in videos if COMPILATION.search(v["title"])), videos[0])
+                    by_id[lg, gid]["highlight"] = {
+                        "url": best["url"], "title": best["title"], "expires": best["expires"]}
+            except (TypeError, ValueError, KeyError, AttributeError) as exc:
+                absent[f"previous_clips_{lg}_{gid}"] = type(exc).__name__
+    except sqlite3.Error as exc:
+        absent["previous_clips"] = type(exc).__name__
+    return games
+
+
 @audit.capture("live")
 def live(con, now: Optional[dt.datetime] = None, loaders: Optional[Dict[str, Callable]] = None) -> Dict[str, Any]:
     L = {**home_edition.LOADERS, **LOADERS, **(loaders or {})}
     now = now or dt.datetime.now(dt.timezone.utc)
     absent: Dict[str, str] = {}
-    slate, _earlier = home_edition.load_slate(con, now, L, absent)
+    slate, earlier = home_edition.load_slate(con, now, L, absent)
     failed = sorted(k.split("_", 1)[1] for k in absent if k.startswith("scoreboard_") and k.count("_") == 1)
     return {
         "contract": "home-live-v1", "generated_at": story_lead._iso(now), "day": home_edition.ct_day(now),
+        "previous_finals": previous_finals(con, earlier, absent, now),
         "scoreboard": slate, "clips": clips_for(con, slate, L, absent), "failed": failed, "absent": absent,
     }

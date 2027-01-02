@@ -321,7 +321,7 @@ export function CardBack({ card, width }) {
               {!!rare.big && <Text style={[st.rareBig, { fontSize: innerW * 0.2 }]}>{rare.big}</Text>}
               <Text style={[st.rareText, { fontSize: innerW * (rare.big ? 0.055 : 0.07) }]}>{rare.text}</Text>
             </View>
-          ) : <Text style={[st.rareText, { fontSize: innerW * 0.055 }]}>{card.kind === 'game_night' ? 'From your game pack' : card.kind === 'welcome' ? 'From your free welcome pack' : 'Earned on Legendary Picks'}</Text>}
+          ) : <Text style={[st.rareText, { fontSize: innerW * 0.055 }]}>{card.kind === 'standard' ? 'From your standard pack' : card.kind === 'game_night' ? 'From your game pack' : card.kind === 'welcome' ? 'From your free welcome pack' : 'Earned on Legendary Picks'}</Text>}
           <Divider />
           <Text numberOfLines={1} adjustsFontSizeToFit style={[st.signature, { fontSize: innerW * 0.11 }]}>@{String(card.signature || 'LP fan').replace(/\s+/g, '').toLowerCase()}</Text>
           {!!card.photo?.credit && <Text numberOfLines={1} adjustsFontSizeToFit style={st.credit}>{photoCredit(card.photo)}</Text>}

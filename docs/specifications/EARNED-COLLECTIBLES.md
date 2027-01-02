@@ -119,3 +119,30 @@ Live reads use `espn_client.summary` (shared 20-second cache).
 - `cd mobile && npm test`.
 - Live proof: real picks placed before goals on real NHL games, graded by `collectibles.run()`, then
   screenshots on dev (web: server agent; app: desktop agent).
+
+## Standard packs and achievements (branch preview)
+
+Apply migration `20270102_001_pack_redemptions` with the existing schema runner
+to enable rewards. Without the table, the collection response omits rewards and
+redemption returns 503. No backfill or change to grading is needed.
+
+- The unfiltered collection returns a device balance, including settled history
+  from sports, UFC and esports. Ten $LGNDRY per point, rounded half up once on the
+  total. Corrections recompute earnings. Spending never changes leaderboard points.
+  Uncovered past spending offsets future earnings. The displayed floor is zero.
+- Streaks use settlement order, breaking ties by lock time, league and match key.
+  Losses break streaks. Pending and void picks are ignored. Heating Up adds ten
+  once at three wins. On Fire offers one free Standard pack at five wins.
+  Called It, First Rip and three leagues won on one Central lock date are badges.
+  A winning day alone issues nothing.
+- POST `/api/collectibles/standard` with integer `sequence` and `cost` from
+  the offer (zero when free, otherwise 20). Replaying the same offer returns
+  the original pack. A single transaction creates the sealed pack, cards and
+  debit. Opening uses the existing endpoint. Welcome and Game Night stay separate.
+- Three distinct winning teams come from recent stored finals in NBA, NFL,
+  NCAAF, NHL, MLB or MLS. Skip Standard games already issued to this device.
+  If fewer than three qualify in seven days, return 409 without a debit.
+- This uses the existing guest device identifier. Keep it private. The esports
+  leaderboard now returns rank instead of deviceId. Previously exposed identifiers
+  remain a risk. Device balances do not sync across logins or devices. Resolve
+  identity and recovery before introducing purchased or transferable balances.

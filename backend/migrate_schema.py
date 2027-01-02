@@ -21,6 +21,7 @@ from typing import Iterable, Sequence
 from urllib.parse import quote
 
 import collectibles as collectibles_schema
+import pack_rewards
 import nba_sportsdataverse as nba_sdv_schema
 import player_game_logs_view
 
@@ -507,6 +508,20 @@ MIGRATIONS: tuple[Migration, ...] = (
             SchemaObject("table", "discovery_events", DISCOVERY_EVENTS_SQL),
             SchemaObject("index", "discovery_events_once", DISCOVERY_EVENTS_UNIQUE_SQL),
         ),
+    ),
+    Migration(
+        migration_id="20270102_001_pack_redemptions",
+        table="pack_redemptions",
+        additions=(),
+        required_columns=(
+            ColumnContract("device_id", "TEXT", not_null=True, primary_key=1),
+            ColumnContract("sequence", "INTEGER", not_null=True, primary_key=2),
+            ColumnContract("pack_id", "INTEGER", not_null=True),
+            ColumnContract("cost", "INTEGER", not_null=True),
+            ColumnContract("created_at", "INTEGER", not_null=True),
+        ),
+        create_sql=pack_rewards.SCHEMA,
+        objects=(SchemaObject("table", "pack_redemptions", pack_rewards.SCHEMA),),
     ),
 )
 

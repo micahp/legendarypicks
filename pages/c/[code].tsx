@@ -111,7 +111,7 @@ function Back({ card }: { card: Card }) {
 
 export default function SharedCard({ card, error }: { card: Card | null; error: string | null }) {
   const [flipped, setFlipped] = useState(false)
-  const title = card ? (card.subject === 'team' ? `Called it: ${card.teamName || card.team} win` : `Called it: ${card.name}, ${card.ribbon}`) : 'Legendary Picks card'
+  const title = card?.kind === 'standard' ? 'Standard pack · ' + card.name : card ? (card.subject === 'team' ? `Called it: ${card.teamName || card.team} win` : `Called it: ${card.name}, ${card.ribbon}`) : 'Legendary Picks card'
   const description = card ? `${[card.away, card.home].filter(Boolean).join(' vs ')} · ${cardDate(card.gameDate)}${card.rarity ? ' · ' + card.rarity.text : ''}` : ''
   return (
     <main className="page">
@@ -124,7 +124,7 @@ export default function SharedCard({ card, error }: { card: Card | null; error: 
       {!card && <p className="err">{error}</p>}
       {card && (
         <>
-          <h1>{card.kind === 'game_night' ? 'GAME NIGHT' : 'CALLED IT!'}</h1>
+          <h1>{card.kind === 'standard' ? 'STANDARD PACK' : card.kind === 'game_night' ? 'GAME NIGHT' : 'CALLED IT!'}</h1>
           {card.status === 'void' && <p className="err">This card was voided: the goal it was earned on was taken off the board.</p>}
           <button className={`card ${flipped ? 'flipped' : ''}`} onClick={() => setFlipped(f => !f)} aria-label={flipped ? 'Show the front' : 'Flip the card'}>
             <Front card={card} />
@@ -135,7 +135,7 @@ export default function SharedCard({ card, error }: { card: Card | null; error: 
             {card.clip?.url && <a className="primary" href={card.clip.url} target="_blank" rel="noreferrer">▶ Watch goal</a>}
             <Link className="ghost" href={`/game/${card.league}/${card.gameId}`}>See the game</Link>
           </div>
-          <p className="how">Cards are earned, not bought: call a winner, or the next goal scorer in a live NHL game, on Legendary Picks.</p>
+          <p className="how">Call a winner or the next NHL goal scorer to earn cards. Collect more game winners with $LGNDRY.</p>
         </>
       )}
       <style jsx>{`

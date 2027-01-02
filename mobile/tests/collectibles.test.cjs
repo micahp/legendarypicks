@@ -65,3 +65,10 @@ test('packs', () => {
   assert.equal(c.welcomeGameLine({ away: 'VGK', home: 'MIN', awayScore: 3, homeScore: 4, gameDate: '2026-12-28' }), 'VGK 3, MIN 4 · DEC 28 2026');
   assert.deepEqual(c.sealedPacks({ packs: [{ code: 'a' }, { code: 'b', openedAt: 1 }] }).map(p => p.code), ['a']);
 });
+
+test('standard packs never claim the collector predicted the team win', () => {
+  const sample = { kind: 'standard', subject: 'team', name: 'Warriors', code: 'a' };
+  assert.equal(c.headline(sample), 'Standard pack');
+  assert.equal(c.packSubtitle(sample), 'Three game winners');
+  assert.doesNotMatch(c.shareMessage(sample), /called/i);
+});

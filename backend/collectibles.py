@@ -861,7 +861,7 @@ def pack_view(row: Dict[str, Any]) -> Dict[str, Any]:
         "away": row["away_abbrev"], "home": row["home_abbrev"], "awayColor": row["away_color"],
         "homeColor": row["home_color"], "gameDate": row["game_date"], "picksCorrect": row["picks_correct"],
         "picksTotal": row["picks_total"], "cardCount": row["card_count"], "openedAt": row["opened_at"],
-        "kind": "welcome" if row.get("is_welcome") else "earned",
+        "kind": "standard" if row["league"] == "standard" else "welcome" if row.get("is_welcome") else "earned",
         "createdAt": row["created_at"],
     }
 

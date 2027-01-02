@@ -2,13 +2,14 @@ import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { requestJson } from './apiClient.cjs';
 import { Theme } from './ui';
+import Rewards from './Rewards';
 import CardViewer, { CardFront, LIME } from './CollectibleCard';
 import PackOpening, { SealedPack } from './PackOpening';
 import { useLpHeaders, useOpenPack } from './GameCollectibles';
 import { packSubtitle, sealedPacks, welcomeGameLine } from './collectibles.cjs';
 
 // Your collection: every earned card and any sealed pack (GET /api/collectibles/me).
-// Cards are earned by picks graded correct; packs by a game where every pick was right.
+// Includes welcome, perfect-game and redeemed Standard packs.
 
 export default function Collection({ active }) {
   const c = useContext(Theme);
@@ -71,12 +72,16 @@ export default function Collection({ active }) {
       {!!data && <Text style={s.muted}>{cards.length} card{cards.length === 1 ? '' : 's'}{packs.length ? ` · ${packs.length} sealed pack${packs.length === 1 ? '' : 's'}` : ''}</Text>}
       {!!error && <Pressable accessibilityRole="button" onPress={load}><Text style={s.error}>{error} · Retry</Text></Pressable>}
       {!data && !error && <ActivityIndicator color={LIME} />}
+      <Rewards expanded wallet={data?.rewards} onRedeemed={({ rewards, pack: made }) => {
+        setData(prev => ({ ...prev, rewards, packs: [made, ...prev.packs.filter(p => p.code !== made.code)] }));
+        setPack(made);
+      }} />
       {packs.map(p => (
         <Pressable key={p.code} accessibilityRole="button" onPress={() => setPack(p)} style={s.pack}>
           <SealedPack pack={p} width={80} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={s.packTitle}>{p.title}</Text>
-            <Text style={s.mutedLight}>{p.away} vs {p.home} · {packSubtitle(p)}</Text>
+            <Text style={s.mutedLight}>{p.kind === 'standard' ? '' : p.away + ' vs ' + p.home + ' · '}{packSubtitle(p)}</Text>
             <View style={s.cta}><Text style={s.ctaText}>Open pack</Text></View>
           </View>
         </Pressable>

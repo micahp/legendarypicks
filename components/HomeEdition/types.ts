@@ -9,6 +9,7 @@ export interface SlateGame {
   // before Central midnight. Absent on older payloads.
   flag?: 'canceled' | 'postponed' | 'suspended' | 'delayed' | null; carried?: boolean
   // Set by the page when the latest refresh could not read this league: last good row kept.
+  highlight?: { url: string; title: string; expires: string }
   stale?: boolean
 }
 // One stored clip (backend/home_live.py, or the development NHL goal feed). `playback` says
@@ -22,6 +23,7 @@ export interface HomeClip {
   kind: 'play' | 'compilation'; playback: Playback; source_url: string; play_score: PlayScore | null
 }
 export interface LiveFeed {
+  previous_finals?: SlateGame[]
   contract: string; generated_at: string; day: string
   scoreboard: SlateGame[]; clips: HomeClip[]; failed: string[]; absent?: Record<string, string>
   // Set by the page (gameFeed.ts mergeLive): games seen called off that have left the slate.

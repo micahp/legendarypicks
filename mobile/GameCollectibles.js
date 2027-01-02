@@ -192,7 +192,7 @@ export default function GameCollectibles({ league, gameId, state, active }) {
         <Pressable accessibilityRole="button" onPress={() => setViewing(latest)} style={s.banner}>
           <View style={{ transform: [{ rotate: '-6deg' }] }}><CardFront card={latest} width={84} /></View>
           <View style={{ flex: 1, gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Check /><Text style={s.bannerTitle}>You called it!</Text></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Check /><Text style={s.bannerTitle}>{latest.kind === 'standard' ? 'Standard pack' : 'You called it!'}</Text></View>
             <Text style={s.bannerLine}>{bannerLine(latest)}</Text>
             <View style={s.cta}><Text style={s.ctaText}>View card</Text></View>
           </View>

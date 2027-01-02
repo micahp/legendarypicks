@@ -394,7 +394,8 @@ async def get_leaderboard(window: str = Query("season")):
             seq = seq_by_device.get(r["device_id"], [])
             leaders.append(
                 {
-                    "deviceId": r["device_id"],
+                    # A device identifier is also the guest collection credential.
+                    "rank": len(leaders) + 1,
                     "wins": r["wins"],
                     "losses": r["losses"],
                     "streak": _signed_streak(seq),

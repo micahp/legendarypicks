@@ -49,6 +49,7 @@ function nameLines(card) {
 function headline(card) {
   if (!card) return '';
   if (card.kind === 'game_night') return 'Added to collection';
+  if (card.kind === 'standard') return 'Standard pack';
   if (card.kind === 'welcome') return 'Welcome pack';
   return 'You called it!';
 }
@@ -83,6 +84,7 @@ function shareUrl(card) {
 function shareMessage(card) {
   const url = shareUrl(card);
   if (!card || !url) return null;
+  if (card.kind === 'standard') return 'I collected ' + card.name + ' on Legendary Picks. ' + url;
   const what = card.subject === 'team'
     ? `I called ${card.teamName || card.team} to win`
     : card.ribbon === 'Next goal scorer' ? `I called ${card.name} to score next` : `${card.name}, ${card.ribbon}`;
@@ -91,6 +93,7 @@ function shareMessage(card) {
 
 function packSubtitle(pack) {
   if (!pack) return '';
+  if (pack.kind === 'standard') return 'Three game winners';
   if (pack.kind === 'welcome') return 'Free welcome pack';
   return `${pack.picksCorrect} of ${pack.picksTotal} picks correct`;
 }

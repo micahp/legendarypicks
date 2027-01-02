@@ -12,6 +12,8 @@ import { usePickRecord, useReloadWhenActive } from './PickRecord';
 import { homeSummary, recordText, summaryText } from './pickRecord.cjs';
 import { homeLead } from './homeLead.cjs';
 import { logOnce } from './participation';
+import LastNight from './HomeEdition/LastNight';
+import { morning } from './homeMorning.cjs';
 import ScoreStrip from './HomeEdition/ScoreStrip';
 import { fromEdition } from './HomeEdition/scoreStrip.cjs';
 import FeaturedGames from './HomeEdition/FeaturedGames';
@@ -138,6 +140,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   const [failed, setFailed] = useState({});
   const [feedBusy, setFeedBusy] = useState(true);
   const [clock, setClock] = useState(Date.now());
+  useEffect(() => { if (active) setClock(Date.now()); }, [active]);
 
   useEffect(() => { const id = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(id); }, []);
 
@@ -170,6 +173,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   }, [refresh, refreshToken]);
 
   // Only the scores change during the day. Never hold up the daily edition for them.
+  const [previous, setPrevious] = useState([]);
   const editionDay = data.edition?.day;
   useEffect(() => {
     if (!active || !editionDay) return;
@@ -180,6 +184,7 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       try {
         const live = await readJson(HOME_PATHS.live, fetch, signal);
         if (signal.aborted) return;
+        if (live?.day >= editionDay && Array.isArray(live.previous_finals)) setPrevious(live.previous_finals);
         if (live?.day > editionDay) {
           const edition = await readJson(HOME_PATHS.edition, fetch, signal);
           if (!signal.aborted) { setData({ edition: withLiveScores(edition, live) }); setFailed({}); }
@@ -232,6 +237,9 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
   // The shared edition, ordered inside each section by the fan's leagues, follows and activity.
   const feed = prefs ? personalizeFeed(editionFeed(data.edition), prefs, activity) : editionFeed(data.edition);
 
+  const ordered = prefs ? personalizeFeed({ scoreboard: previous }, prefs, activity).scoreboard : previous;
+  const model = morning(feed?.scoreboard || [], ordered, promote ? myPicks.picks : [], new Date(clock).getHours());
+  const recap = feed && <LastNight key="last-night" model={model} active={active} refresh={refresh + ':' + refreshToken} navigate={navigate} onPicks={onPicks} />;
   return (
     <ScrollView style={s.root} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={(busy || feedBusy) && !!card} onRefresh={() => setRefresh(x => x + 1)} tintColor={tint(C.green)} />}>
@@ -239,10 +247,12 @@ export default function NativeHome({ navigate, openSheet = () => {}, refreshToke
       {failed.edition && <Text style={s.warning}>Today's edition could not be loaded. Pull to refresh.</Text>}
       {!feed && !failed.edition && feedBusy && <Text style={s.muted}>Loading today's edition…</Text>}
 
-      {feed && <ScoreStrip cells={feed.scoreboard.map(fromEdition)} inset={20} onPress={cell => { const path = appPath(cell.link); if (path) navigate(path); }} />}
+      {feed && <ScoreStrip cells={model.strip.map(fromEdition)} inset={20} onPress={cell => { const path = appPath(cell.link); if (path) navigate(path); }} />}
 
+      {model.phase !== 'day' && recap}
       {feed && <FeaturedGames slides={feed.featuredGames} fallbackCard={feed.freeCards[0]} navigate={navigate} />}
-      <LeadCard lead={lead} onPicks={onPicks} navigate={navigate} openDfs={openDfs} />
+      {model.phase === 'day' && recap}
+      <LeadCard lead={model.record && model.phase !== 'day' && lead?.kind === 'results' ? null : lead} onPicks={onPicks} navigate={navigate} openDfs={openDfs} />
 
       {feed && (
         <View style={s.edition}>

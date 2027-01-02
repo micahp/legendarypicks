@@ -6,7 +6,7 @@ backend/collectibles.py; this module only validates the request and reads the st
 Live picks read the game from ESPN's summary through espn_client's shared 20-second cache, so
 many fans on one game cost one publisher request per 20 seconds. Nothing here settles: the
 scheduled job (collectibles.py settle, legendarypicks-collectibles.timer) owns all writes
-except placing a pick and opening a pack.
+except user actions including picks, claims, redemption and opening packs.
 """
 import sqlite3
 import time
@@ -18,6 +18,7 @@ from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import JSONResponse
 
 import collectibles as core
+import pack_rewards
 from _core import _db
 
 router = APIRouter()
@@ -188,8 +189,38 @@ def my_collectibles(league: Optional[str] = None, gameId: Optional[str] = None,
         missing = _unavailable(con)
         if missing:
             return missing
-        return _json(core.my_collection(con, device, _account(authorization),
-                                        league.lower() if league else None, gameId))
+        data = core.my_collection(con, device, _account(authorization),
+                                  league.lower() if league else None, gameId)
+        if not league and not gameId and pack_rewards.ready(con):
+            data["rewards"] = pack_rewards.wallet(con, device)
+        return _json(data)
+
+
+@router.post("/api/collectibles/standard")
+async def redeem_standard(request: Request, x_device_id: Optional[str] = Header(None),
+                          authorization: Optional[str] = Header(None)):
+    device = _device(x_device_id)
+    if not device:
+        return _json({"error": "device id required"}, 400)
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or any(type(data.get(k)) is not int or not 0 <= data[k] < 2**31
+                                        for k in ("sequence", "cost")):
+        return _json({"error": "A valid pack offer is required."}, 400)
+    account = _account(authorization)
+    if isinstance(authorization, str) and authorization and not account:
+        return _json({"error": "Sign in again before redeeming."}, 401)
+    with closing(_con()) as con:
+        if not core.tables_ready(con) or not pack_rewards.ready(con):
+            return _json({"error": "Pack rewards are unavailable."}, 503)
+        try:
+            return _json(pack_rewards.redeem(con, device, account, data["sequence"], data["cost"]))
+        except core.PickError as error:
+            return _json({"error": error.message}, error.status)
+        except sqlite3.OperationalError:
+            return _json({"error": "Rewards temporarily unavailable. Retry this offer."}, 503)
 
 
 @router.post("/api/collectibles/packs/{code}/open")

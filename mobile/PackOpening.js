@@ -65,11 +65,11 @@ function PackBody({ pack, width, height }) {
       <Text style={[st.mark, { top: height * 0.05, left: width * 0.1, fontSize: width * 0.15 }]}>LP</Text>
       <View style={{ position: 'absolute', left: width * 0.07, right: width * 0.07, bottom: height * 0.08, alignItems: 'center', gap: 6 }}>
         {lines.map(line => (
-          <Text key={line} numberOfLines={1} adjustsFontSizeToFit style={[st.packTitle, { fontSize: width * 0.19 }]}>{line}</Text>
+          <Text key={line} numberOfLines={1} adjustsFontSizeToFit style={[st.packTitle, { fontSize: width * (pack.kind === 'standard' ? 0.13 : 0.19) }]}>{line}</Text>
         ))}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 }}>
           <View style={st.rule} />
-          <Text style={[st.matchup, { fontSize: width * 0.085 }]}>{pack.away} <Text style={{ fontSize: width * 0.055 }}>vs</Text> {pack.home}</Text>
+          <Text style={[st.matchup, { fontSize: width * 0.085 }]}>{pack.kind === 'standard' ? 'WINNERS' : <>{pack.away} <Text style={{ fontSize: width * 0.055 }}>vs</Text> {pack.home}</>}</Text>
           <View style={st.rule} />
         </View>
         <View style={[st.tag, { paddingHorizontal: width * 0.06 }]}>
@@ -265,7 +265,7 @@ export default function PackOpening({ pack, visible, onClose, openPack, onOpened
         {stage === 'earned' && (
           <View style={{ flex: 1, alignItems: 'center', gap: 14 }}>
             <Header />
-            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={st.title}>{pack.kind === 'welcome' ? 'YOUR WELCOME PACK' : 'GAME PACK EARNED'}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={st.title}>{pack.kind === 'standard' ? 'STANDARD PACK' : pack.kind === 'welcome' ? 'YOUR WELCOME PACK' : 'GAME PACK EARNED'}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Check /><Text style={st.subtitle}>{packSubtitle(pack).toUpperCase()}</Text>
             </View>
@@ -333,7 +333,7 @@ export default function PackOpening({ pack, visible, onClose, openPack, onOpened
           <View style={{ flex: 1, alignItems: 'center', gap: 16 }}>
             <Header />
             <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={st.title}>{String(pack.title).toUpperCase()}</Text>
-            <Text style={st.subtitle}>{pack.away} vs {pack.home} · {cardDate(pack.gameDate)}</Text>
+            <Text style={st.subtitle}>{pack.kind === 'standard' ? 'Three game winners' : pack.away + ' vs ' + pack.home + ' · ' + cardDate(pack.gameDate)}</Text>
             <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 12 }}>
               {cards.map(c => <CardFront key={c.code} card={c} width={Math.min((width - 68) / 2, 170)} />)}
             </View>
